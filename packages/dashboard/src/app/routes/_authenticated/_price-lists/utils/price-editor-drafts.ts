@@ -1,4 +1,5 @@
 import { formatOptionalMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
+import { parsePriceText, type PriceTextError } from '@/vdb/utils/parse-price-text.js';
 
 import { allowsPercentage, type EntryRead } from '../../_product-variants/utils/variant-prices.js';
 import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
@@ -29,54 +30,13 @@ export interface Draft {
 export type DraftCell = Omit<Draft, 'change'>;
 
 /** Why a typed value is not a price. */
-export type ValueError = 'notANumber' | 'decimals' | 'percentRange' | 'fixedOnly';
+export type ValueError = PriceTextError | 'fixedOnly';
 
 export type ParsedValue = { ok: true; amount: number } | { ok: false; error: ValueError };
 
-/** Digits with at most one `.`. The pattern reads each character once, so a long value stays fast. */
-export const DECIMAL_NUMBER = /^(?=\.?\d)\d*(?:\.\d*)?$/;
-
-/** Digits in groups of three after the first group, such as `1,234,567` or `1.234.567`. */
-const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
-
 /**
- * A typed or pasted number with `.` as its decimal point, or undefined when it is not one that can
- * be read without a guess. Spreadsheets copy amounts with thousands separators, in either style:
- * - With both `,` and `.`, the last one is the decimal point and the other one groups thousands.
- * - Several of the same separator group thousands: `1,234,567` or `1.234.567`.
- * - One `.` is the decimal point.
- * - One `,` is a decimal comma. In a price it is read only when no more digits follow it than
- *   `decimals`, the money precision of the server. Three digits after it, at a precision of three or
- *   more, could be either, so neither is read. A discount has no `decimals`: its comma is decimal.
- * Thousands groups must have three digits each, so a mistyped group is not read as an amount.
- */
-export function decimalText(value: string, decimals: number | undefined): string | undefined {
-    const commas = value.split(',').length - 1;
-    const dots = value.split('.').length - 1;
-    const grouped = (integer: string, separator: ',' | '.') =>
-        THOUSANDS[separator].test(integer) ? integer.split(separator).join('') : undefined;
-    if (commas && dots) {
-        const point = value.lastIndexOf(',') > value.lastIndexOf('.') ? ',' : '.';
-        const at = value.lastIndexOf(point);
-        const integer = grouped(value.slice(0, at), point === ',' ? '.' : ',');
-        return integer === undefined ? undefined : `${integer}.${value.slice(at + 1)}`;
-    }
-    if (commas > 1 || dots > 1) {
-        return grouped(value, commas ? ',' : '.');
-    }
-    if (commas === 1) {
-        const digits = value.length - value.indexOf(',') - 1;
-        if (decimals !== undefined && (digits > decimals || (digits === 3 && decimals >= 3))) {
-            return undefined;
-        }
-        return value.replace(',', '.');
-    }
-    return value;
-}
-
-/**
- * The amount of a typed value: minor units for a fixed price, or the percentage off. Zero is a
- * price. A discount is above 0% and at most 100%, and only lists that allow it take one.
+ * The amount of a typed value: minor units for a fixed price, or the percentage off. Only lists
+ * that allow it take a discount: see {@link parsePriceText} for how the text is read.
  */
 export function parseValue(
     change: { type: EntryType; value: string },
@@ -84,22 +44,11 @@ export function parseValue(
     precision: number,
 ): ParsedValue {
     const discount = change.type === 'PERCENTAGE_DISCOUNT';
-    const value = decimalText(change.value.trim(), discount ? undefined : precision);
-    if (value === undefined || !DECIMAL_NUMBER.test(value)) {
-        return { ok: false, error: 'notANumber' };
+    const parsed = parsePriceText(change.value, discount ? 'percentage' : 'price', precision);
+    if (discount && !allowsPercentage(list) && (parsed.ok || parsed.error !== 'notANumber')) {
+        return { ok: false, error: 'fixedOnly' };
     }
-    const amount = Number(value);
-    if (discount) {
-        if (!allowsPercentage(list)) {
-            return { ok: false, error: 'fixedOnly' };
-        }
-        return amount > 0 && amount <= 100 ? { ok: true, amount } : { ok: false, error: 'percentRange' };
-    }
-    if ((value.split('.')[1]?.length ?? 0) > precision) {
-        return { ok: false, error: 'decimals' };
-    }
-    const minor = Math.round(amount * 10 ** precision);
-    return Number.isSafeInteger(minor) ? { ok: true, amount: minor } : { ok: false, error: 'notANumber' };
+    return parsed;
 }
 
 /**

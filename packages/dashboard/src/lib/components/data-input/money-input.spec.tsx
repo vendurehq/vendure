@@ -25,7 +25,7 @@ vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
 
 const containers: HTMLElement[] = [];
 
-async function renderMoneyInput(value: number | undefined, props: { allowEmpty?: boolean } = {}) {
+async function renderMoneyInput(value: number | undefined, props: { allowEmpty?: boolean; type?: 'money' | 'percentage'; onBlur?: () => void } = {}) {
     const onChange = vi.fn();
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -118,6 +118,48 @@ describe('MoneyInput with allowEmpty', () => {
         await blur();
         expect(onChange).toHaveBeenLastCalledWith(0);
         expect(input.value).toBe('0.000');
+        unmount();
+    });
+});
+
+describe('MoneyInput as a percentage', () => {
+    it('reads and writes the percentage itself, not minor units', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(12.5, {
+            type: 'percentage',
+            allowEmpty: true,
+        });
+        expect(input.value).toBe('12.5');
+        await focus();
+        await type('20');
+        await blur();
+        expect(onChange).toHaveBeenLastCalledWith(20);
+        expect(input.value).toBe('20');
+        unmount();
+    });
+
+    it('shows a percent sign instead of a currency symbol, and keeps an empty input empty', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(undefined, {
+            type: 'percentage',
+            allowEmpty: true,
+        });
+        expect(input.parentElement?.textContent).toContain('%');
+        expect(input.parentElement?.textContent).not.toContain('$');
+        await focus();
+        await type('');
+        await blur();
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+        expect(input.value).toBe('');
+        unmount();
+    });
+});
+
+describe('MoneyInput blur', () => {
+    it('calls the onBlur of the form field', async () => {
+        const onBlur = vi.fn();
+        const { focus, blur, unmount } = await renderMoneyInput(100, { onBlur });
+        await focus();
+        await blur();
+        expect(onBlur).toHaveBeenCalledTimes(1);
         unmount();
     });
 });

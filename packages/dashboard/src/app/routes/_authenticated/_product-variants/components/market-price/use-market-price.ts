@@ -1,6 +1,5 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
@@ -24,7 +23,7 @@ import {
     priceListEntriesDocument,
     priceListListDocument,
 } from '../../../_price-lists/price-lists.graphql.js';
-import { parsePrice, validQuantity, type PriceRow } from '../../utils/variant-prices.js';
+import { rowAmount, validQuantity } from '../../utils/variant-prices.js';
 import type { VariantPriceEditor } from '../use-variant-price-editor.js';
 
 import {
@@ -65,7 +64,6 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const { hasPermissions, hasGlobalPermissions } = usePermissions();
-    const { toMinorUnits } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const { context, access } = editor;
     const variantId = editor.id;
@@ -189,9 +187,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         if (price != null && amount === '') setAmount(formatMoneyInputValue(price, precision));
     }
 
-    const parse = (value: string) =>
-        // parsePrice reads only the value and type of a row.
-        parsePrice({ value, type: 'FIXED_PRICE' } as PriceRow, precision, toMinorUnits);
+    const parse = (value: string) => rowAmount({ value, type: 'FIXED_PRICE' }, precision);
     const price = parse(amount);
     // Compare amounts, not text: formatting "109" as "109.00" on blur is the same price, and must
     // not hold back a Save that the same click is making.
@@ -376,13 +372,11 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         channel,
         setChannel: setChannelChoice,
         amount,
-        setAmount: (value: string) => {
-            setAmount(value);
-            setFailure(undefined);
-        },
         price,
-        formatAmount: () => {
-            if (price !== undefined) setAmount(formatMoneyInputValue(price, precision));
+        /** Sets the typed price, in minor units. No price clears the field. */
+        setPrice: (minor: number | undefined) => {
+            setAmount(minor === undefined ? '' : formatMoneyInputValue(minor, precision));
+            setFailure(undefined);
         },
         quantity,
         setQuantity,

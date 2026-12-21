@@ -43,8 +43,6 @@ export interface ScopeEntityComboboxProps {
 
 /**
  * A searchable, paged list of Stores or Sellers in a popup.
- *
- * Placeholder UI: the data comes from the caller, so a redesign only replaces this file.
  */
 export function ScopeEntityCombobox({
     kind,

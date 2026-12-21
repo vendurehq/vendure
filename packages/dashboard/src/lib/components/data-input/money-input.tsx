@@ -4,7 +4,7 @@ import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AffixedInput } from './affixed-input.js';
 import {
@@ -13,7 +13,13 @@ import {
     getMoneyInputStep,
 } from './money-input-utils.js';
 
-export interface MoneyInputProps extends DashboardFormComponentProps {
+export interface MoneyInputProps
+    extends
+        DashboardFormComponentProps,
+        Pick<
+            React.InputHTMLAttributes<HTMLInputElement>,
+            'id' | 'className' | 'aria-label' | 'aria-invalid' | 'aria-describedby'
+        > {
     currency?: string;
     /**
      * @description
@@ -32,7 +38,20 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
      * @since 4.0.0
      */
     allowEmpty?: boolean;
+    /**
+     * @description
+     * `'money'` reads and writes minor units of the currency. `'percentage'` reads and writes the
+     * percentage itself, such as `12.5` for 12.5%, and shows `%` instead of a currency symbol.
+     *
+     * @default 'money'
+     * @since 4.0.0
+     */
+    type?: 'money' | 'percentage';
 }
+
+const formatPercentage = (value: number | null | undefined) => (value == null ? '' : String(value));
+const formatRequiredPercentage = (value: number | null | undefined) => String(value ?? 0);
+const keepPercentage = (value: number) => value;
 
 /**
  * @description
@@ -43,15 +62,25 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
  * @docsPage MoneyInput
  */
 export function MoneyInput(props: Readonly<MoneyInputProps>) {
-    const { value, onChange, currency, suffix, allowEmpty, ...rest } = props;
+    const { value, onChange, currency, suffix, allowEmpty, type = 'money', ...rest } = props;
+    const percentage = type === 'percentage';
     const { market, store } = useScope();
-    const activeCurrency = currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const activeCurrency = percentage
+        ? undefined
+        : (currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode);
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
     const { bcp47Tag } = useDisplayLocale();
-    const { toMinorUnits } = useLocalFormat();
+    const { toMinorUnits: toMinorMoneyUnits } = useLocalFormat();
+    const toMinorUnits = percentage ? keepPercentage : toMinorMoneyUnits;
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
-    const step = getMoneyInputStep(precision);
-    const formatValue = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
+    const step = percentage ? 1 : getMoneyInputStep(precision);
+    const formatMoney = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
+    const formatPlain = allowEmpty ? formatPercentage : formatRequiredPercentage;
+    const formatValue = useCallback(
+        (minorUnits: number | null | undefined, digits: number) =>
+            percentage ? formatPlain(minorUnits) : formatMoney(minorUnits as number, digits),
+        [percentage, formatPlain, formatMoney],
+    );
     const emptyValue = allowEmpty ? undefined : 0;
     const [displayValue, setDisplayValue] = useState(formatValue(value, precision));
     const isFocused = useRef(false);
@@ -128,30 +157,33 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
                     if (newValue >= 0) {
                         const newMinorUnits = toMinorUnits(newValue);
                         onChange(newMinorUnits);
-                        setDisplayValue(formatMoneyInputValue(newMinorUnits, precision));
+                        setDisplayValue(formatValue(newMinorUnits, precision));
                     }
                 }
             }}
             onBlur={() => {
                 isFocused.current = false;
+                rest.onBlur?.();
                 const inputValue = displayValue;
                 if (inputValue === '') {
                     onChange(emptyValue);
-                    setDisplayValue(allowEmpty ? '' : formatMoneyInputValue(0, precision));
+                    setDisplayValue(formatValue(emptyValue, precision));
                     return;
                 }
                 const newValue = parseFloat(inputValue);
                 if (!isNaN(newValue)) {
                     const newMinorUnits = toMinorUnits(newValue);
                     onChange(newMinorUnits);
-                    setDisplayValue(formatMoneyInputValue(newMinorUnits, precision));
+                    setDisplayValue(formatValue(newMinorUnits, precision));
                 }
             }}
             step={step}
             min="0"
             prefix={shouldPrefix ? currencySymbol : undefined}
             suffix={
-                shouldPrefix ? (
+                percentage ? (
+                    '%'
+                ) : shouldPrefix ? (
                     suffix
                 ) : suffix ? (
                     <>

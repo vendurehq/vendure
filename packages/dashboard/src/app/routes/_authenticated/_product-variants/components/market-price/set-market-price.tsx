@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { CustomerSelector } from '@/vdb/components/shared/customer-selector.js';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -11,9 +12,7 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
@@ -24,6 +23,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { Globe, X } from 'lucide-react';
 import { useState } from 'react';
 
+import { EnumSelect } from '../../../../../common/enum-select.js';
 import { usePriceAudiences } from '../../../_price-lists/hooks/use-variant-price-lists.js';
 import { MAX_QUANTITY } from '../../utils/variant-prices.js';
 import type { VariantPriceEditor } from '../use-variant-price-editor.js';
@@ -262,18 +262,13 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
                         <Trans>No Sales Channel sells in this Market.</Trans>
                     </FieldDescription>
                 ) : (
-                    <NativeSelect
+                    <EnumSelect
                         id="market-price-channel"
                         value={channel?.id ?? ''}
                         disabled={channels.isLoading}
-                        onChange={event => price.setChannel(event.target.value)}
-                    >
-                        {selling.map(item => (
-                            <NativeSelectOption key={item.id} value={item.id}>
-                                {item.code}
-                            </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
+                        onChange={price.setChannel}
+                        options={Object.fromEntries(selling.map(item => [item.id, item.code]))}
+                    />
                 )}
                 {price.channelsTruncated && (
                     <FieldDescription data-testid="market-price-channels-truncated">
@@ -357,20 +352,12 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                         <FieldLabel htmlFor="market-price-store">
                             <Trans>Store</Trans>
                         </FieldLabel>
-                        <NativeSelect
+                        <EnumSelect
                             id="market-price-store"
                             value={store?.id ?? ''}
-                            onChange={event => price.setStore(event.target.value)}
-                        >
-                            <NativeSelectOption value="" disabled>
-                                {t`Choose a Store`}
-                            </NativeSelectOption>
-                            {stores.map(item => (
-                                <NativeSelectOption key={item.id} value={item.id}>
-                                    {item.code}
-                                </NativeSelectOption>
-                            ))}
-                        </NativeSelect>
+                            onChange={price.setStore}
+                            options={Object.fromEntries(stores.map(item => [item.id, item.code]))}
+                        />
                     </Field>
                 )}
                 <Field>
@@ -384,29 +371,23 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                                 : t`Could not load Markets.`}
                         </FieldDescription>
                     ) : (
-                        <NativeSelect
+                        <EnumSelect
                             id="market-price-market"
                             value={market?.id ?? ''}
                             disabled={!store || price.markets.isLoading}
-                            onChange={event => price.setMarket(event.target.value)}
-                        >
-                            <NativeSelectOption value="" disabled>
-                                {t`Choose a Market`}
-                            </NativeSelectOption>
-                            {price.marketItems.map(item => {
-                                const countries = item.countries.filter(country => country.enabled);
-                                const reach = countries.length
-                                    ? countries.length > 3
-                                        ? t`${countries.length} countries`
-                                        : countries.map(country => country.code).join(', ')
-                                    : t`every country`;
-                                return (
-                                    <NativeSelectOption key={item.id} value={item.id}>
-                                        {`${item.code} · ${item.currencyCode} · ${reach}`}
-                                    </NativeSelectOption>
-                                );
-                            })}
-                        </NativeSelect>
+                            onChange={price.setMarket}
+                            options={Object.fromEntries(
+                                price.marketItems.map(item => {
+                                    const countries = item.countries.filter(country => country.enabled);
+                                    const reach = countries.length
+                                        ? countries.length > 3
+                                            ? t`${countries.length} countries`
+                                            : countries.map(country => country.code).join(', ')
+                                        : t`every country`;
+                                    return [item.id, `${item.code} · ${item.currencyCode} · ${reach}`];
+                                }),
+                            )}
+                        />
                     )}
                     {price.marketsTruncated && (
                         <FieldDescription data-testid="market-price-markets-truncated">
@@ -434,19 +415,19 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                             <FieldLabel htmlFor="market-price-amount">
                                 <Trans>Price in {market.code}</Trans>
                             </FieldLabel>
-                            <InputGroup>
-                                <InputGroupInput
-                                    id="market-price-amount"
-                                    inputMode="decimal"
-                                    className="tabular-nums"
-                                    value={price.amount}
-                                    disabled={!!price.foreign || state.isLoading}
-                                    aria-invalid={invalid}
-                                    onChange={event => price.setAmount(event.target.value)}
-                                    onBlur={price.formatAmount}
-                                />
-                                <InputGroupAddon align="inline-end">{market.currencyCode}</InputGroupAddon>
-                            </InputGroup>
+                            <MoneyInput
+                                id="market-price-amount"
+                                name="market-price-amount"
+                                className="tabular-nums"
+                                currency={market.currencyCode}
+                                allowEmpty
+                                value={price.price}
+                                disabled={!!price.foreign || state.isLoading}
+                                aria-invalid={invalid}
+                                onChange={price.setPrice}
+                                onBlur={() => undefined}
+                                ref={() => undefined}
+                            />
                             <FieldDescription>
                                 {market.pricesIncludeTax ? (
                                     <Trans>Includes tax, as the Market’s prices do.</Trans>
