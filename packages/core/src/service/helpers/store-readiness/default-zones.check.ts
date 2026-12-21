@@ -31,7 +31,7 @@ export class DefaultZonesCheck implements StoreReadinessCheck {
                     finding(ctx, {
                         ...common,
                         code: 'store.market.no-default-tax-zone',
-                        message: 'market-no-default-tax-zone',
+                        messageKey: 'market-no-default-tax-zone',
                     }),
                 );
             }
@@ -40,7 +40,7 @@ export class DefaultZonesCheck implements StoreReadinessCheck {
                     finding(ctx, {
                         ...common,
                         code: 'store.market.no-default-shipping-zone',
-                        message: 'market-no-default-shipping-zone',
+                        messageKey: 'market-no-default-shipping-zone',
                     }),
                 );
             }

@@ -24,7 +24,7 @@ export class ShippingZonesCheck implements StoreReadinessCheck {
                 return finding(ctx, {
                     code: 'store.zone.no-enabled-country',
                     severity: StoreReadinessSeverity.WARNING,
-                    message: 'zone-no-enabled-country',
+                    messageKey: 'zone-no-enabled-country',
                     variables: { zone: zone.name },
                     storeId: store?.id,
                     entityType: 'Zone',

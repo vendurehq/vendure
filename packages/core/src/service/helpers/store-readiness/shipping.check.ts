@@ -44,7 +44,7 @@ export class ShippingCheck implements StoreReadinessCheck {
                 finding(ctx, {
                     code: 'store.no-shipping-method',
                     severity: StoreReadinessSeverity.ERROR,
-                    message: 'no-shipping-method',
+                    messageKey: 'no-shipping-method',
                     variables: { store: store.code },
                     storeId: store.id,
                     fixes: [fix(ctx, 'shipping-method.list-options', {}, 'fix-list-shipping-options')],
@@ -56,7 +56,7 @@ export class ShippingCheck implements StoreReadinessCheck {
                 finding(ctx, {
                     code: 'store.no-sellable-variant',
                     severity: StoreReadinessSeverity.ERROR,
-                    message: 'no-sellable-variant',
+                    messageKey: 'no-sellable-variant',
                     variables: { store: store.code, currencyCode: defaultMarket.currencyCode },
                     storeId: store.id,
                 }),
@@ -83,7 +83,7 @@ export class ShippingCheck implements StoreReadinessCheck {
                     finding(ctx, {
                         code: 'store.shipping.no-eligible-method',
                         severity: StoreReadinessSeverity.ERROR,
-                        message: 'no-eligible-shipping-method',
+                        messageKey: 'no-eligible-shipping-method',
                         variables: { store: store.code, zone: zone.name, countryCode },
                         storeId: store.id,
                         entityType: 'Zone',

@@ -128,15 +128,15 @@ export class TaxInclusiveRatesCheck implements StoreReadinessCheck {
                 id: string,
                 target: Record<string, unknown>,
                 name: string,
-                description: string,
-            ) => fix(ctx, id, { name, taxCategoryId: taxCategory.id, target }, description, variables);
+                descriptionKey: string,
+            ) => fix(ctx, id, { name, taxCategoryId: taxCategory.id, target }, descriptionKey, variables);
             findings.push(
                 finding(ctx, {
                     code: 'store.tax.inclusive-rate-unknown',
                     severity: StoreReadinessSeverity.ERROR,
-                    message: 'inclusive-rate-unknown',
+                    messageKey: 'inclusive-rate-unknown',
                     variables,
-                    sentences: [
+                    sentenceKeys: [
                         ...(untaxed === 'none' ? [] : ['inclusive-rate-unknown-untaxed']),
                         ...(shipsOutsideZone ? ['inclusive-rate-unknown-ships-outside-zone'] : []),
                         ...(taxCountryCode

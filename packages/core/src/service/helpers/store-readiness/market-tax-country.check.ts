@@ -47,7 +47,7 @@ export class MarketTaxCountryCheck implements StoreReadinessCheck {
                             ...target,
                             code: 'store.market.no-tax-country',
                             severity: StoreReadinessSeverity.WARNING,
-                            message: 'market-no-tax-country',
+                            messageKey: 'market-no-tax-country',
                             variables,
                         }),
                     );
@@ -63,7 +63,7 @@ export class MarketTaxCountryCheck implements StoreReadinessCheck {
                         ...target,
                         code: 'store.market.tax-country-unknown',
                         severity: StoreReadinessSeverity.ERROR,
-                        message: market.pricesIncludeTax
+                        messageKey: market.pricesIncludeTax
                             ? 'market-tax-country-unknown-gross'
                             : 'market-tax-country-unknown-net',
                         variables,
@@ -81,7 +81,7 @@ export class MarketTaxCountryCheck implements StoreReadinessCheck {
                     ...target,
                     code: 'store.market.tax-country-outside-default-zone',
                     severity: StoreReadinessSeverity.WARNING,
-                    message: market.pricesIncludeTax
+                    messageKey: market.pricesIncludeTax
                         ? 'market-tax-country-outside-default-zone-gross'
                         : 'market-tax-country-outside-default-zone-net',
                     variables: zoneVariables,

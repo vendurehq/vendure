@@ -42,7 +42,7 @@ export class TaxRateOverlapsCheck implements StoreReadinessCheck {
             finding(ctx, {
                 code: 'store.tax.ambiguous-zone-rates',
                 severity: StoreReadinessSeverity.WARNING,
-                message: 'ambiguous-zone-rates',
+                messageKey: 'ambiguous-zone-rates',
                 variables: {
                     countryCode,
                     count: String(taxRates.length),

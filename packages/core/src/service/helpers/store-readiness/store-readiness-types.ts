@@ -1,4 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import i18next from 'i18next';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
@@ -36,10 +37,10 @@ export interface FindingDefinition {
     code: string;
     severity: StoreReadinessSeverity;
     /** The key of the message under `message.store-readiness` in the i18n messages. */
-    message: string;
+    messageKey: string;
     variables?: Record<string, unknown>;
     /** The keys of further sentences of the message, which take the same variables. */
-    sentences?: string[];
+    sentenceKeys?: string[];
     storeId?: ID;
     entityType?: string;
     entityId?: ID;
@@ -51,10 +52,10 @@ export interface FindingDefinition {
 
 /** A finding of a core check, with its message translated in the context of the check. */
 export function finding(ctx: RequestContext, definition: FindingDefinition): StoreReadinessFinding {
-    const { message, variables, sentences, fixes, ...rest } = definition;
+    const { messageKey, variables, sentenceKeys, fixes, ...rest } = definition;
     return {
         ...rest,
-        message: [message, ...(sentences ?? [])].map(key => translate(ctx, key, variables)).join(' '),
+        message: [messageKey, ...(sentenceKeys ?? [])].map(key => translate(ctx, key, variables)).join(' '),
         fixes: fixes ?? [],
     };
 }
@@ -64,15 +65,24 @@ export function fix(
     ctx: RequestContext,
     id: string,
     input: Record<string, unknown>,
-    description: string,
+    descriptionKey: string,
     variables?: Record<string, unknown>,
 ): StoreReadinessFix {
-    return { id, input, description: translate(ctx, description, variables) };
+    return { id, input, description: translate(ctx, descriptionKey, variables) };
 }
 
-/** Translates a key under `message.store-readiness`. */
+/**
+ * Translates a key under `message.store-readiness`, in the language of the request. A context
+ * which no request created, such as one of a script, has no translation of its own, so the key
+ * is translated in the context's language with the server's messages.
+ */
 export function translate(ctx: RequestContext, key: string, variables?: Record<string, unknown>): string {
-    return ctx.translate(`${MESSAGE_KEY_PREFIX}${key}`, variables);
+    const fullKey = `${MESSAGE_KEY_PREFIX}${key}`;
+    const text = ctx.translate(fullKey, variables);
+    if (text !== fullKey || !i18next.isInitialized) {
+        return text;
+    }
+    return i18next.t(fullKey, { ...variables, lng: ctx.languageCode });
 }
 
 /**
@@ -96,7 +106,7 @@ export function noMarketFinding(ctx: RequestContext, store: Store): StoreReadine
     return finding(ctx, {
         code: 'store.no-market',
         severity: StoreReadinessSeverity.ERROR,
-        message: 'no-market',
+        messageKey: 'no-market',
         variables: { store: store.code },
         storeId: store.id,
     });

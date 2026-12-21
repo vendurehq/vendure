@@ -46,7 +46,7 @@ function checkFailedFinding(
     return finding(ctx, {
         code: 'store.check.failed',
         severity: StoreReadinessSeverity.ERROR,
-        message: store ? 'check-failed-in-store' : 'check-failed',
+        messageKey: store ? 'check-failed-in-store' : 'check-failed',
         variables: {
             check,
             store: store?.code,

@@ -39,7 +39,11 @@ import {
     SalesChannelStockLocationsCheck,
     StockLocationsCheck,
 } from './stock-locations.check';
-import { findShippingZones, sampleCountryCode } from './store-readiness-types';
+import {
+    findShippingZones,
+    sampleCountryCode,
+    translate as translateReadiness,
+} from './store-readiness-types';
 import { SuperadminCredentialsCheck } from './superadmin-credentials.check';
 import { TaxInclusiveRatesCheck } from './tax-inclusive-rates.check';
 import { TaxRateOverlapsCheck } from './tax-rate-overlaps.check';
@@ -190,6 +194,22 @@ describe('store readiness messages and codes', () => {
             key => !sources.includes(`'${key}'`),
         );
         expect(unused).toEqual([]);
+    });
+
+    // A script's context has no translation function, and translates a key to the key itself
+    it('translates with the server messages when the context has no translation of its own', async () => {
+        await i18next.use(ICU).init({
+            initAsync: false,
+            lng: 'en',
+            fallbackLng: 'en',
+            resources: { en: { translation: en } },
+            nsSeparator: false,
+            interpolation: { escapeValue: false },
+        });
+        const scriptCtx = { translate: (key: string) => key, languageCode: 'en' } as any;
+        expect(translateReadiness(scriptCtx, 'no-market', { store: 'second' })).toBe(
+            'Store "second" has no market, so none of its product variants have a price.',
+        );
     });
 
     it('every finding code is namespaced, lower-case and unique', () => {
@@ -840,7 +860,6 @@ describe('PricesCheck', () => {
     // No variant has tiers, and every count of unpriced variants is the one for its currency. The
     // Seller Listing query reads the rows of its currency.
     function connection(
-        markets: Array<{ id: number; code: string; currencyCode: CurrencyCode }>,
         unpriced: Record<string, number>,
         sellerRows: Record<string, Array<{ sellerName: string; missing: string }>> = {},
     ) {
@@ -877,7 +896,6 @@ describe('PricesCheck', () => {
         return {
             getRepository: () => ({
                 createQueryBuilder: () => builder,
-                find: () => Promise.resolve(markets),
             }),
         } as any;
     }
@@ -886,15 +904,12 @@ describe('PricesCheck', () => {
     it('reports each Market whose currency some variants have no price in', async () => {
         const findings = await checkPrices(
             input({
-                defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),
-            }),
-            connection(
-                [
-                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
-                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                markets: [
+                    market({ id: 2, code: 'main', currencyCode: CurrencyCode.EUR }),
+                    market({ id: 1, code: 'us', currencyCode: CurrencyCode.USD }),
                 ],
-                { EUR: 2 },
-            ),
+            }),
+            connection({ EUR: 2 }),
             {} as any,
         );
         expect(findings).toEqual([
@@ -922,26 +937,15 @@ describe('PricesCheck', () => {
         );
     });
 
-    it('reports a store with no market', async () => {
-        const findings = await checkPrices(input(), connection([], {}), {} as any);
-        expect(findings).toEqual([
-            expect.objectContaining({ code: 'store.no-market', severity: 'ERROR', storeId: 1 }),
-        ]);
-    });
-
     it("warns of each Seller's approved Listings without a price in a currency of the Store's Markets", async () => {
         const findings = await checkPrices(
             input({
-                defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),
-            }),
-            connection(
-                [
-                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
-                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                markets: [
+                    market({ id: 2, code: 'main', currencyCode: CurrencyCode.EUR }),
+                    market({ id: 1, code: 'us', currencyCode: CurrencyCode.USD }),
                 ],
-                {},
-                { EUR: [{ sellerName: 'Acme', missing: '2' }] },
-            ),
+            }),
+            connection({}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
             {} as any,
         );
         expect(findings).toEqual([

@@ -35,7 +35,7 @@ export class StockLocationsCheck implements StoreReadinessCheck {
             finding(ctx, {
                 code: 'store.no-stock-location',
                 severity: StoreReadinessSeverity.ERROR,
-                message: 'no-stock-location',
+                messageKey: 'no-stock-location',
                 variables: { store: store.code },
                 storeId: store.id,
                 fixes: [
@@ -87,7 +87,7 @@ export class MarketStockLocationsCheck implements StoreReadinessCheck {
                 finding(ctx, {
                     code: 'store.market.no-stock-location',
                     severity: StoreReadinessSeverity.ERROR,
-                    message: 'market-no-stock-location',
+                    messageKey: 'market-no-stock-location',
                     variables: { store: store.code, market: market.code },
                     storeId: store.id,
                     entityType: 'Market',
@@ -150,7 +150,7 @@ export class SalesChannelStockLocationsCheck implements StoreReadinessCheck {
                         finding(ctx, {
                             code: 'store.sales-channel.no-stock-location',
                             severity: StoreReadinessSeverity.ERROR,
-                            message: 'sales-channel-no-stock-location',
+                            messageKey: 'sales-channel-no-stock-location',
                             variables: {
                                 store: store.code,
                                 salesChannel: salesChannel.code,

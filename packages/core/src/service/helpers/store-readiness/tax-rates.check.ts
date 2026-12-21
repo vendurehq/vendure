@@ -93,7 +93,7 @@ export class TaxRatesCheck implements StoreReadinessCheck {
                     finding(ctx, {
                         code: 'store.tax.no-rate',
                         severity: StoreReadinessSeverity.ERROR,
-                        message: 'tax-no-rate',
+                        messageKey: 'tax-no-rate',
                         variables: {
                             store: store.code,
                             zone: zone.name,

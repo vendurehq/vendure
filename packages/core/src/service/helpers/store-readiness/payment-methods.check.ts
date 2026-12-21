@@ -36,7 +36,7 @@ export class PaymentMethodsCheck implements StoreReadinessCheck {
             finding(ctx, {
                 code: 'store.no-payment-method',
                 severity: StoreReadinessSeverity.ERROR,
-                message: handlerCode ? 'no-payment-method' : 'no-payment-method-or-handler',
+                messageKey: handlerCode ? 'no-payment-method' : 'no-payment-method-or-handler',
                 variables: { store: store.code },
                 storeId: store.id,
                 fixes: handlerCode

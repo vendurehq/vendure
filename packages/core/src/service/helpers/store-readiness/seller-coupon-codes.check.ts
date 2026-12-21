@@ -66,7 +66,7 @@ export class SellerCouponCodesCheck implements StoreReadinessCheck {
             finding(ctx, {
                 code: 'store.seller-coupon-code-clash',
                 severity: StoreReadinessSeverity.WARNING,
-                message: 'seller-coupon-code-clash',
+                messageKey: 'seller-coupon-code-clash',
                 variables: { store: store.code, sellerName, couponCode },
                 storeId: store.id,
             }),

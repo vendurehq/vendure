@@ -91,7 +91,7 @@ export class SearchIndexCheck implements StoreReadinessCheck {
                         ...target,
                         code: 'store.search.index-missing',
                         severity: StoreReadinessSeverity.ERROR,
-                        message: 'search-index-missing',
+                        messageKey: 'search-index-missing',
                         variables: { ...names, variants: String(variants) },
                     }),
                 );
@@ -103,7 +103,7 @@ export class SearchIndexCheck implements StoreReadinessCheck {
                         ...target,
                         code: 'store.search.index-incomplete',
                         severity: StoreReadinessSeverity.WARNING,
-                        message: 'search-index-incomplete',
+                        messageKey: 'search-index-incomplete',
                         variables: { ...names, indexed: String(indexed), variants: String(variants) },
                     }),
                 );
@@ -115,7 +115,7 @@ export class SearchIndexCheck implements StoreReadinessCheck {
                         ...target,
                         code: 'store.search.index-stale',
                         severity: StoreReadinessSeverity.WARNING,
-                        message: 'search-index-stale',
+                        messageKey: 'search-index-stale',
                         variables: {
                             ...names,
                             changedAt: changedAt.toISOString(),

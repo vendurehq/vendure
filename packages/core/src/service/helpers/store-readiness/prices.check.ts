@@ -13,7 +13,6 @@ import {
 } from '../../../config/store-readiness/store-readiness-check';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
-import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
@@ -24,7 +23,7 @@ import { sellerPriceListCondition } from '../price-list/store-price-lists';
 import { PriceListResolutionScope, PriceResolver } from '../price-resolver/price-resolver';
 import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
-import { finding, noMarketFinding } from './store-readiness-types';
+import { finding } from './store-readiness-types';
 import { listedVariants, storeListsInCurrency, unpricedVariants } from './variant-queries';
 
 /**
@@ -59,18 +58,17 @@ export class PricesCheck implements StoreReadinessCheck {
         this.priceResolver = injector.get(PriceResolver);
     }
 
-    async check(ctx: RequestContext, { store }: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
-        if (!store) {
+    async check(ctx: RequestContext, input: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        if (!input.store) {
             return [];
         }
         const { connection } = this;
+        const { store } = input;
         const storeId = store.id;
-        const markets = await connection
-            .getRepository(ctx, Market)
-            .find({ where: { storeId }, order: { id: 'ASC' } });
-        if (markets.length === 0) {
-            return [noMarketFinding(ctx, store)];
-        }
+        // The findings follow the order in which the Markets were created
+        const markets = [...input.markets].sort((a, b) =>
+            String(a.id).localeCompare(String(b.id), undefined, { numeric: true }),
+        );
         // A Market sells in its own currency only, so the Store's currencies are its Markets'
         const currencies = new Set(markets.map(market => market.currencyCode));
         const findings: StoreReadinessFinding[] = [];
@@ -91,7 +89,7 @@ export class PricesCheck implements StoreReadinessCheck {
                         finding(ctx, {
                             code: 'store.market.missing-prices',
                             severity: StoreReadinessSeverity.ERROR,
-                            message: 'missing-prices',
+                            messageKey: 'missing-prices',
                             variables: {
                                 store: store.code,
                                 market: market.code,
@@ -121,7 +119,7 @@ export class PricesCheck implements StoreReadinessCheck {
                 finding(ctx, {
                     code: 'store.price-rises-with-quantity',
                     severity: StoreReadinessSeverity.WARNING,
-                    message: sampled ? 'price-rises-with-quantity-sampled' : 'price-rises-with-quantity',
+                    messageKey: sampled ? 'price-rises-with-quantity-sampled' : 'price-rises-with-quantity',
                     variables: { store: store.code, variants: String(rising.size) },
                     storeId: store.id,
                 }),
@@ -172,7 +170,7 @@ async function checkSellerListingPrices(
                 finding(ctx, {
                     code: 'store.seller-listings-missing-prices',
                     severity: StoreReadinessSeverity.WARNING,
-                    message: 'seller-listings-missing-prices',
+                    messageKey: 'seller-listings-missing-prices',
                     variables: {
                         store: store.code,
                         sellerName,

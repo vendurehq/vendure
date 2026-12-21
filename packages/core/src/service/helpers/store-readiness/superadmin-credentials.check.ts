@@ -57,7 +57,7 @@ export class SuperadminCredentialsCheck implements StoreReadinessCheck {
             finding(ctx, {
                 code: 'store.auth.default-superadmin-password',
                 severity: StoreReadinessSeverity.WARNING,
-                message: 'default-superadmin-password',
+                messageKey: 'default-superadmin-password',
                 variables: { identifier },
             }),
         ];
