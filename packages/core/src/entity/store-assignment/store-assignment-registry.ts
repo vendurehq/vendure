@@ -88,7 +88,7 @@ const registry = new Map<Type<any>, RegisteredAssignmentEntityOptions>();
  * @description
  * Returns the options of every class declared with `@StoreAssignmentEntity()`, keyed by class.
  */
-export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignmentEntityOptions> {
+export function getStoreAssignmentEntities(): Map<Type<any>, RegisteredAssignmentEntityOptions> {
     return registry;
 }
 
@@ -113,9 +113,9 @@ export function getStoreAssignmentOf(
 
 /**
  * The property under which the assignment row of the active Store is loaded onto an entity,
- * by the ListQueryBuilder (the `loadChannelAssignment` option) or the TransactionalConnection. Not a
+ * by the ListQueryBuilder (the `loadStoreAssignment` option) or the TransactionalConnection. Not a
  * column, nor part of the GraphQL schema.
  *
  * @internal
  */
-export const LOADED_CHANNEL_ASSIGNMENT_PROPERTY = 'lqb__channelAssignment';
+export const LOADED_STORE_ASSIGNMENT_PROPERTY = 'lqb__storeAssignment';

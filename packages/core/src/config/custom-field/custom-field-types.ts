@@ -129,7 +129,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *
      * - `'global'`: one value for the entity, stored on the entity's own table.
      * - `'store'`: a separate value per {@link Store} ("Store-scoped"). Supported only on entities
-     *   with a Store assignment entity (see `ChannelAssignment`), such as `Product`. Values are
+     *   with a Store assignment entity (see `StoreAssignmentEntity`), such as `Product`. Values are
      *   stored on each Store's assignment row (for example, `ProductStore` for a Product or the
      *   shop's `Listing` for a ProductVariant). The `customFields` API reads and writes the value
      *   for the active Store.
@@ -156,7 +156,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * service or `TransactionalConnection.getRepository(ctx, ...)`, `entity.customFields` contains
      * the values for `ctx.store`. Saving the entity through that repository writes changes back to
      * `ctx.store`. To read another Store's values, relation fields, or the values of an entity
-     * loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
+     * loaded without a RequestContext, use the entity's `getStoreCustomFields(ctx)`.
      *
      * A `unique` Store-scoped field is unique within each Store: the same value can be used in
      * different Stores.

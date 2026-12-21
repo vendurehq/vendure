@@ -49,7 +49,6 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -64,6 +63,7 @@ import {
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
@@ -202,7 +202,7 @@ export class ProductVariantService {
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private basePriceService: BasePriceService,
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
@@ -236,7 +236,7 @@ export class ProductVariantService {
                 ctx,
                 customPropertyMap,
                 // For the Admin API `enabledInChannel` field of each item
-                loadChannelAssignment: ctx.apiType === 'admin',
+                loadStoreAssignment: ctx.apiType === 'admin',
             })
             .getManyAndCount()
             .then(async ([variants, totalItems]) => {
@@ -450,7 +450,7 @@ export class ProductVariantService {
             // A global context without a Store reads the variants of every Store
             const storeId = getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(
+                this.storeAssignmentService.restrictToStoreMembers(
                     qb,
                     ProductVariant,
                     'productvariant',
@@ -645,7 +645,7 @@ export class ProductVariantService {
         // does not count: the Seller's stock is in the Seller's own locations.
         const storeIds =
             (
-                await this.channelAssignmentService.getStoreIdsOfMembers(
+                await this.storeAssignmentService.getStoreIdsOfMembers(
                     ctx,
                     ProductVariant,
                     [variant.id],
@@ -799,7 +799,7 @@ export class ProductVariantService {
             contextStoreIds,
             async () => {
                 if (contextStoreIds.length) {
-                    await this.channelAssignmentService.assignToStores(
+                    await this.storeAssignmentService.assignToStores(
                         ctx,
                         ProductVariant,
                         createdVariant.id,
@@ -862,12 +862,12 @@ export class ProductVariantService {
         // in a global request to the owner Store.
         const { ownerStoreId } = productOwner;
         const productStoreIds = unique([
-            ...(await this.channelAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
+            ...(await this.storeAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
             ...(ownerStoreId != null ? [ownerStoreId] : []),
         ]);
         for (const storeId of productStoreIds) {
             if (!contextStoreIds.some(id => idsAreEqual(id, storeId))) {
-                await this.addVariantsToStoreUnchecked(
+                await this.assignVariantsToStoreUnchecked(
                     ctx,
                     [createdVariant.id],
                     await this.connection.getEntityOrThrow(ctx, Store, storeId),
@@ -1811,25 +1811,25 @@ export class ProductVariantService {
      *
      * @internal
      */
-    async addVariantsToStore(
+    async assignVariantsToStore(
         ctx: RequestContext,
         productVariantIds: ID[],
         store: Store,
         options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
         await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, productVariantIds);
-        return this.addVariantsToStoreUnchecked(ctx, productVariantIds, store, options);
+        return this.assignVariantsToStoreUnchecked(ctx, productVariantIds, store, options);
     }
 
     /**
-     * Adds the variants to the Store, as {@link ProductVariantService.addVariantsToStore} does,
+     * Adds the variants to the Store, as {@link ProductVariantService.assignVariantsToStore} does,
      * without checking that they are not a Seller's. The caller has already checked that the user
      * may do it.
      *
      * When `createSingle()` sets `skipPriceCopy` to `true`, this method returns an empty array.
      * `create()` loads the variants after all listings are in place.
      */
-    private async addVariantsToStoreUnchecked(
+    private async assignVariantsToStoreUnchecked(
         ctx: RequestContext,
         productVariantIds: ID[],
         store: Store,
@@ -1860,10 +1860,10 @@ export class ProductVariantService {
             if (pricing) {
                 await this.applyChannelPriceAndTax(variant, pricing.priceCtx);
             }
-            await this.channelAssignmentService.assignToStores(ctx, Product, variant.productId, [
+            await this.storeAssignmentService.assignToStores(ctx, Product, variant.productId, [
                 targetStoreId,
             ]);
-            await this.channelAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
+            await this.storeAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
                 targetStoreId,
             ]);
             assignedVariantIds.push(variant.id);
@@ -1892,10 +1892,10 @@ export class ProductVariantService {
             }
         }
         // Assigning a variant which was removed from a Store that lists it without a row puts it back
-        // on sale there (see ChannelAssignmentService.relistInStore). Then one update for all
+        // on sale there (see StoreAssignmentService.relistInStore). Then one update for all
         // variants, after assignToChannels() has copied the data of the existing assignments, so
         // that an explicit `enabledInChannel` wins.
-        await this.channelAssignmentService.relistInStore(ctx, ProductVariant, assignedVariantIds, store.id);
+        await this.storeAssignmentService.relistInStore(ctx, ProductVariant, assignedVariantIds, store.id);
         await this.channelEnabledChecker.updateEnabledInChannel(
             ctx,
             ProductVariant,
@@ -1981,10 +1981,10 @@ export class ProductVariantService {
 
     /**
      * Reads the status of the shop's Listing of each variant in the Store, and returns a function
-     * which reads it again after a change. See `ChannelAssignmentService.trackListedValues()`.
+     * which reads it again after a change. See `StoreAssignmentService.trackListedValues()`.
      */
     private trackListingStatus(ctx: RequestContext, variants: ProductVariant[], store: Store) {
-        return this.channelAssignmentService.trackListedValues<ListingStatus>(
+        return this.storeAssignmentService.trackListedValues<ListingStatus>(
             ctx,
             ProductVariant,
             variants.map(v => v.id),
@@ -2136,22 +2136,22 @@ export class ProductVariantService {
         const storeId = store.id;
         const statusChanges = await this.trackListingStatus(ctx, variants, store);
         // A Store which lists a variant without a row keeps it as a paused member: see
-        // ChannelAssignmentService.removeFromStores(). It keeps its base price there, so that assigning it again
+        // StoreAssignmentService.removeFromStores(). It keeps its base price there, so that assigning it again
         // puts it back on sale at that price.
-        const implicitMembers = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+        const implicitMembers = await this.storeAssignmentService.getStoreIdsWithImplicitMembership(
             ctx,
             ProductVariant,
             variants.map(v => v.id),
             [storeId],
         );
         for (const variant of variants) {
-            await this.channelAssignmentService.removeFromStores(ctx, ProductVariant, variant.id, [storeId]);
+            await this.storeAssignmentService.removeFromStores(ctx, ProductVariant, variant.id, [storeId]);
             if (!implicitMembers.get(String(variant.id))?.length) {
                 await this.basePriceService.deleteStorePrices(ctx, [variant.id], storeId);
             }
             // If none of the Product's variants has a Listing in the Store any more, remove the Product
             // from the Store
-            const productHasListings = await this.channelAssignmentService.hasRowsInScope(
+            const productHasListings = await this.storeAssignmentService.hasRowsInScope(
                 ctx,
                 ProductVariant,
                 { productId: variant.productId },
@@ -2161,14 +2161,14 @@ export class ProductVariantService {
                 // A Store which lists the Product without a row keeps it listed, without variants to
                 // buy, as it does before it prices them. So its row is left alone there, and assigning
                 // the variants again makes it purchasable. Removing the Product itself takes it off sale.
-                const implicit = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+                const implicit = await this.storeAssignmentService.getStoreIdsWithImplicitMembership(
                     ctx,
                     Product,
                     [variant.productId],
                     [storeId],
                 );
                 if (!implicit.get(String(variant.productId))?.length) {
-                    await this.channelAssignmentService.removeFromStores(ctx, Product, variant.productId, [
+                    await this.storeAssignmentService.removeFromStores(ctx, Product, variant.productId, [
                         storeId,
                     ]);
                 }

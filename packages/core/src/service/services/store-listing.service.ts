@@ -18,14 +18,14 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { ProductStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Collection } from '../../entity/collection/collection.entity';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { ProductStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 
 import { CollectionService } from './collection.service';
@@ -75,7 +75,7 @@ export interface ProductVariantStoreListing {
  * Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
  * Store id. It lists the Stores the active administrator reads the catalog of. It checks the
  * permissions in each Store, then writes through the Store methods of the services, such as
- * `ProductService.addProductsToStore()`, which publish the same events. Any Store can be unlisted
+ * `ProductService.assignProductsToStore()`, which publish the same events. Any Store can be unlisted
  * from, the default one too.
  *
  * The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
@@ -89,7 +89,7 @@ export class StoreListingService {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private roleService: RoleService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private productService: ProductService,
         private productVariantService: ProductVariantService,
         private collectionService: CollectionService,
@@ -193,7 +193,7 @@ export class StoreListingService {
     /**
      * @description
      * Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
-     * is added to it, with its variants, by `ProductService.addProductsToStore()`. One which is in
+     * is added to it, with its variants, by `ProductService.assignProductsToStore()`. One which is in
      * it is put on or off sale by its row there, which the Store gets if it lists it without one.
      * Unlisting removes it with `ProductService.removeProductsFromStore()`. Returns the
      * listings of the Products in the Stores afterwards.
@@ -216,7 +216,7 @@ export class StoreListingService {
             }
             const enabled = input.status === StoreListingStatus.LISTED;
             if (others.length) {
-                await this.productService.addProductsToStore(ctx, others, store, {
+                await this.productService.assignProductsToStore(ctx, others, store, {
                     enabledInChannel: enabled,
                 });
             }
@@ -258,7 +258,7 @@ export class StoreListingService {
             }
             const enabled = input.status === StoreListingStatus.LISTED;
             if (others.length) {
-                await this.productVariantService.addVariantsToStore(ctx, others, store, {
+                await this.productVariantService.assignVariantsToStore(ctx, others, store, {
                     enabledInChannel: enabled,
                 });
             }
@@ -272,7 +272,7 @@ export class StoreListingService {
 
     /**
      * @description
-     * Lists the Collections in each of the Stores, with `CollectionService.addCollectionsToStore()`,
+     * Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToStore()`,
      * or unlists them with `CollectionService.removeCollectionsFromStore()`.
      */
     async setCollectionsStoreListing(
@@ -288,7 +288,7 @@ export class StoreListingService {
         );
         for (const store of stores) {
             if (input.listed) {
-                await this.collectionService.addCollectionsToStore(ctx, input.collectionIds, store);
+                await this.collectionService.assignCollectionsToStore(ctx, input.collectionIds, store);
             } else {
                 await this.collectionService.removeCollectionsFromStore(ctx, input.collectionIds, store);
             }
@@ -348,12 +348,7 @@ export class StoreListingService {
         }
         const storeIds = stores.map(s => s.id);
         const [implicitStoreIds, rows, variantCounts, shopCounts, pendingCounts] = await Promise.all([
-            this.channelAssignmentService.getStoreIdsWithImplicitMembership(
-                ctx,
-                Product,
-                productIds,
-                storeIds,
-            ),
+            this.storeAssignmentService.getStoreIdsWithImplicitMembership(ctx, Product, productIds, storeIds),
             this.connection.getRepository(ctx, ProductStore).find({
                 where: { productId: In(productIds), storeId: In(storeIds) },
                 select: { productId: true, storeId: true, enabled: true },
@@ -418,7 +413,7 @@ export class StoreListingService {
         const storeIds = stores.map(s => s.id);
         const [implicitStoreIds, listings] = await Promise.all([
             // A variant follows the owner of its Product
-            this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+            this.storeAssignmentService.getStoreIdsWithImplicitMembership(
                 ctx,
                 ProductVariant,
                 productVariantIds,
@@ -501,7 +496,7 @@ export class StoreListingService {
         ids: ID[],
         store: Store,
     ): Promise<{ members: ID[]; others: ID[] }> {
-        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+        const storeIdsOf = await this.storeAssignmentService.getStoreIdsOfMembers(
             ctx,
             entityType,
             unique(ids),

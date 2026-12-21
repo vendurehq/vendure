@@ -353,12 +353,12 @@ them for the active Store. A global context without a Store reads `null` and thr
 
 An entity loaded without a `RequestContext`, e.g. with `rawConnection`, does not have the values: reading
 `product.customFields.storeNote` then throws an error which says how to read it. Use the entity's
-`getChannelCustomFields()` method, which also reads the values of another Store and loads relation fields. The `channelId` option is the id of the Store:
+`getStoreCustomFields()` method, which also reads the values of another Store and loads relation fields. The `storeId` option is the id of the Store:
 
 ```ts
-const storeFields = await product.getChannelCustomFields(ctx, {
+const storeFields = await product.getStoreCustomFields(ctx, {
     relations: ['storeFeaturedAsset'],
-    channelId: otherStore.id,
+    storeId: otherStore.id,
 });
 ```
 
@@ -367,13 +367,13 @@ without a row there. Calls made in the same tick without `relations` are batched
 
 Code which does not run in a request for one Store, such as a search plugin which indexes each Store separately,
 should read the values of the Store it is indexing: either by loading the entities with a `RequestContext` for
-that Store, or with `getChannelCustomFields(ctx, { channelId: store.id })`.
+that Store, or with `getStoreCustomFields(ctx, { storeId: store.id })`.
 
 The `EntityHydrator` does not hydrate Store-scoped relation fields: it throws an error which points to
-`getChannelCustomFields()`.
+`getStoreCustomFields()`.
 
 To copy an entity's custom fields to a new entity, for example in an `EntityDuplicator`, use
-`ChannelAssignmentService.getCustomFieldsToCopy()`, which includes the Store-scoped values in the active Store.
+`StoreCustomFieldService.getCustomFieldsToCopy()`, which includes the Store-scoped values in the active Store.
 
 ## Custom field config properties
 

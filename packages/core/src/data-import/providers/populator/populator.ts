@@ -22,7 +22,7 @@ import {
     RoleService,
     ShippingMethodService,
 } from '../../../service';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { CountryService } from '../../../service/services/country.service';
 import { MarketService } from '../../../service/services/market.service';
 import { SearchService } from '../../../service/services/search.service';
@@ -66,7 +66,7 @@ export class Populator {
         private configService: ConfigService,
         private connection: TransactionalConnection,
         private requestContextService: RequestContextService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private marketService: MarketService,
     ) {}
 
@@ -165,11 +165,11 @@ export class Populator {
                 // row which create() may have written is removed. A Store whose globalCatalog is
                 // SELECTED lists it only with a row, which is written here if it is missing.
                 if (globalCatalog === StoreGlobalCatalog.ALL) {
-                    await this.channelAssignmentService.deleteRows(ctx, Collection, collection.id, [
+                    await this.storeAssignmentService.deleteRows(ctx, Collection, collection.id, [
                         ctx.storeId,
                     ]);
                 } else {
-                    await this.channelAssignmentService.insertRows(ctx, Collection, collection.id, [
+                    await this.storeAssignmentService.insertRows(ctx, Collection, collection.id, [
                         ctx.storeId,
                     ]);
                 }

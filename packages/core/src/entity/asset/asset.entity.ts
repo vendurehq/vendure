@@ -7,16 +7,13 @@ import { Owned, Taggable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { Collection } from '../collection/collection.entity';
 import { CustomAssetFields } from '../custom-entity-fields';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { Store } from '../store/store.entity';
 import { Tag } from '../tag/tag.entity';
 
@@ -91,16 +88,16 @@ export class Asset extends VendureEntity implements Taggable, Owned, HasCustomFi
      * @description
      * Returns the values of the Asset's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. An Asset loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomAssetFields>,
+        options?: StoreCustomFieldsOptions<CustomAssetFields>,
     ): Promise<Partial<CustomAssetFields> | undefined> {
-        return readChannelCustomFields(ctx, Asset, this, options);
+        return readStoreCustomFields(ctx, Asset, this, options);
     }
 
     @OneToMany(type => AssetTranslation, translation => translation.base, { eager: true })

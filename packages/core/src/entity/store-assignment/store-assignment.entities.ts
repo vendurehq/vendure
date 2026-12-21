@@ -20,7 +20,7 @@ import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './channel-assignment';
+import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './store-assignment';
 
 // One Store assignment entity per Store-scoped entity in core. Each maps the entity's table of Store
 // rows, and is where the Store-scoped columns of that entity are added.

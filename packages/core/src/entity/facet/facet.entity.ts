@@ -6,15 +6,12 @@ import { Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { CustomFacetFields } from '../custom-entity-fields';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { Seller } from '../seller/seller.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { Store } from '../store/store.entity';
 
 import { FacetTranslation } from './facet-translation.entity';
@@ -74,15 +71,15 @@ export class Facet extends VendureEntity implements Translatable, HasCustomField
      * @description
      * Returns the values of the Facet's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A Facet loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomFacetFields>,
+        options?: StoreCustomFieldsOptions<CustomFacetFields>,
     ): Promise<Partial<CustomFacetFields> | undefined> {
-        return readChannelCustomFields(ctx, Facet, this, options);
+        return readStoreCustomFields(ctx, Facet, this, options);
     }
 }

@@ -3,7 +3,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
-import { readableOptionGroupCondition } from '../channel-assignment/store-catalog-membership';
+import { readableOptionGroupCondition } from '../store-assignment/store-catalog-membership';
 
 import { getReadableOwners } from './owner-scope';
 

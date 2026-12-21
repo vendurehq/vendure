@@ -3,7 +3,7 @@ import DataLoader from 'dataloader';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { idsAreEqual } from '../../../common/utils';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { RequestContext } from '../../common/request-context';
 
 /**
@@ -15,15 +15,15 @@ import { RequestContext } from '../../common/request-context';
 export function resolveEnabledInStore(
     ctx: RequestContext,
     requestContextCache: RequestContextCacheService,
-    channelAssignmentService: ChannelAssignmentService,
+    storeAssignmentService: StoreAssignmentService,
     entityType: Type<any>,
     cacheKey: string,
     entity: { id: ID },
 ): Promise<boolean> {
     // The row loaded with a list of the Store's entities
-    const loaded = channelAssignmentService.getLoadedAssignment<any>(entityType, entity, ctx.storeId);
+    const loaded = storeAssignmentService.getLoadedAssignment<any>(entityType, entity, ctx.storeId);
     if (loaded) {
-        const { property, listed } = channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
+        const { property, listed } = storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
         return Promise.resolve(loaded[property] === listed);
     }
     return requestContextCache
@@ -32,7 +32,7 @@ export function resolveEnabledInStore(
             cacheKey,
             () =>
                 new DataLoader<ID, boolean>(async ids => {
-                    const listed = await channelAssignmentService.getIdsListedInStore(
+                    const listed = await storeAssignmentService.getIdsListedInStore(
                         ctx,
                         entityType,
                         [...ids],
@@ -52,7 +52,7 @@ export function resolveEnabledInStore(
 export async function resolveStoreIdsOfMember(
     ctx: RequestContext,
     requestContextCache: RequestContextCacheService,
-    channelAssignmentService: ChannelAssignmentService,
+    storeAssignmentService: StoreAssignmentService,
     entityType: Type<any>,
     cacheKey: string,
     entityId: ID,
@@ -63,11 +63,9 @@ export async function resolveStoreIdsOfMember(
             cacheKey,
             () =>
                 new DataLoader<ID, string[]>(async ids => {
-                    const storeIdsById = await channelAssignmentService.getStoreIdsOfMembers(
-                        ctx,
-                        entityType,
-                        [...ids],
-                    );
+                    const storeIdsById = await storeAssignmentService.getStoreIdsOfMembers(ctx, entityType, [
+                        ...ids,
+                    ]);
                     return ids.map(id => storeIdsById.get(String(id)) ?? []);
                 }),
         )

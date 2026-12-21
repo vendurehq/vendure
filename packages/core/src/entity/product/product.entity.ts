@@ -7,10 +7,6 @@ import { LocaleString, Translatable, Translation } from '../../common/types/loca
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { CustomProductFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
@@ -18,6 +14,7 @@ import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Seller } from '../seller/seller.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { Store } from '../store/store.entity';
 
 import { ProductAsset } from './product-asset.entity';
@@ -85,15 +82,15 @@ export class Product extends VendureEntity implements Translatable, HasCustomFie
      * @description
      * Returns the values of the Product's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A Product loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomProductFields>,
+        options?: StoreCustomFieldsOptions<CustomProductFields>,
     ): Promise<Partial<CustomProductFields> | undefined> {
-        return readChannelCustomFields(ctx, Product, this, options);
+        return readStoreCustomFields(ctx, Product, this, options);
     }
 }

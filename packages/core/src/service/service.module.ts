@@ -8,7 +8,6 @@ import { JobQueueModule } from '../job-queue/job-queue.module';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 
 import { ActiveOrderService } from './helpers/active-order/active-order.service';
-import { ChannelAssignmentService } from './helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from './helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from './helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from './helpers/custom-field-relation/custom-field-relation.service';
@@ -45,6 +44,7 @@ import { ShippingCalculator } from './helpers/shipping-calculator/shipping-calcu
 import { SlugValidator } from './helpers/slug-validator/slug-validator';
 import { SlugService } from './helpers/slug.service';
 import { StoreAssignmentService } from './helpers/store-assignment/store-assignment.service';
+import { StoreCustomFieldService } from './helpers/store-custom-field/store-custom-field.service';
 import { StoreLinkService } from './helpers/store-link/store-link.service';
 import { StoredMediaService } from './helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from './helpers/translatable-saver/translatable-saver';
@@ -187,7 +187,7 @@ const helpers = [
     RolePermissionResolver,
     CustomerStoreLinkService,
     StoreLinkService,
-    ChannelAssignmentService,
+    StoreCustomFieldService,
     ChannelEnabledChecker,
     OwnerAccessChecker,
     StoreAssignmentService,

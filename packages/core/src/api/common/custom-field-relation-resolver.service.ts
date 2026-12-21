@@ -13,11 +13,10 @@ import {
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
-import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
+import { getAssignmentScopeId } from '../../entity/store-assignment/assignment-scope-id';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
-import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import {
     getRelationTargetScope,
@@ -26,6 +25,7 @@ import {
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
+import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
@@ -51,7 +51,7 @@ export class CustomFieldRelationResolverService {
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
         private channelEnabledChecker: ChannelEnabledChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -162,7 +162,7 @@ export class CustomFieldRelationResolverService {
         // Fetch the parent -> relation id mapping for all batched parent ids in a single query.
         // Store-scoped fields live on the entity's assignment row in the active Store.
         const assignment = isStoreScopedCustomField(fieldDef)
-            ? this.channelAssignmentService.getMetadataByEntityName(entityName)
+            ? this.storeAssignmentService.getMetadataByEntityName(entityName)
             : undefined;
         // Only the queried table, its id column and the Store condition differ
         const idColumn = assignment ? `entity.${assignment.entityIdProperty}` : 'entity.id';
@@ -290,7 +290,7 @@ export class CustomFieldRelationResolverService {
             // A global context without a Store reads the entities of every Store
             const storeId = getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
+                this.storeAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
             }
         } else if (scope.order) {
             restrictOrdersToReadStore(qb, ctx, qb.alias);

@@ -29,13 +29,13 @@ import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../entity/facet/facet.entity';
 import { EventBus } from '../../event-bus';
 import { FacetValueEvent } from '../../event-bus/events/facet-value-event';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     assertSellerOwnerAllowed,
     OwnerAccessChecker,
 } from '../helpers/owner-access-checker/owner-access-checker';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
@@ -61,7 +61,7 @@ export class FacetValueService {
         private listQueryBuilder: ListQueryBuilder,
         private requestCache: RequestContextCacheService,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     findAll(ctx: RequestContext, lang: LanguageCode): Promise<Array<Translated<FacetValue>>> {
@@ -376,7 +376,7 @@ export class FacetValueService {
                 .leftJoin('product.channels', 'product_channel')
                 .andWhere('product_channel.id = :channelId')
                 .setParameter('channelId', channelId);
-            this.channelAssignmentService.restrictToStoreMembers(
+            this.storeAssignmentService.restrictToStoreMembers(
                 consumingVariantsQb,
                 ProductVariant,
                 'variant',

@@ -2,7 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import { getStoreRecordEntities } from '../../../entity/store-record/store-record-registry';
 import { Store } from '../../../entity/store/store.entity';
 
@@ -45,7 +45,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
     const inheritanceTree = metadata.inheritanceTree;
     if (
         // Rows which only hold custom field values do not say which Stores the entity is in
-        Array.from(getChannelAssignmentEntities().values()).some(
+        Array.from(getStoreAssignmentEntities().values()).some(
             options =>
                 !options.valuesOnly &&
                 options.storage !== 'entity' &&

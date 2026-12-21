@@ -40,8 +40,8 @@ import { checkTaxRates } from './tax-rates.check';
 
 // variantsInStore() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
 // builder stand-ins below do not build. The e2e tests cover that condition.
-vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
-    ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
+vi.mock('../store-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../store-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 // The Market exclusions too: they read the junction tables from the connection's metadata

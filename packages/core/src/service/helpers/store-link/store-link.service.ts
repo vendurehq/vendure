@@ -9,7 +9,7 @@ import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreLinkEvent } from '../../../event-bus/events/store-link-event';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { isPoolScoped } from '../utils/pool-scope';
 
 import { getStoreLinkOptions } from './store-link-visibility';
@@ -18,7 +18,7 @@ import { getStoreLinkOptions } from './store-link-visibility';
  * @description
  * Links {@link PoolScoped} roots to the Stores of their pool, through a {@link StoreLink}
  * subclass. For Customers use the {@link CustomerStoreLinkService}, which also applies the
- * {@link CustomerStoreLinkStrategy} and publishes the {@link CustomerStoreEvent}.
+ * {@link CustomerStoreLinkStrategy}.
  *
  * Like `StoreAssignmentService`, these methods do not check permissions.
  *
@@ -32,7 +32,7 @@ import { getStoreLinkOptions } from './store-link-visibility';
 export class StoreLinkService {
     constructor(
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private eventBus: EventBus,
     ) {}
 
@@ -104,7 +104,7 @@ export class StoreLinkService {
      * @internal
      */
     async insertLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
-        await this.channelAssignmentService.insertRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
+        await this.storeAssignmentService.insertRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
     /**
@@ -113,7 +113,7 @@ export class StoreLinkService {
      * @internal
      */
     async deleteLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
-        await this.channelAssignmentService.deleteRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
+        await this.storeAssignmentService.deleteRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
     private getRootType(linkEntity: Type<StoreLink>): Type<any> {

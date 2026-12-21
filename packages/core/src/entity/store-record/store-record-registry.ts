@@ -1,6 +1,6 @@
 import { Type } from '@vendure/common/lib/shared-types';
 
-// Kept free of entity imports, as the owner and channel assignment registries are.
+// Kept free of entity imports, as the owner and Store assignment registries are.
 
 const storeRecordEntities = new Set<Type<any>>();
 
