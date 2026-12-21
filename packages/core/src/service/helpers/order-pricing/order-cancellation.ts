@@ -7,8 +7,8 @@ import {
     PricedCharge,
     PricedTaxLine,
 } from '../../../common/order-pricing/order-price-snapshot-types';
+import { scaleToUnits } from '../../../common/order-pricing/scale-to-units';
 import { lineTaxShares, rescaledStrategyPartUnitPrices } from '../../../common/order-pricing/strategy-parts';
-import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import {
     CancelledOrderLine,
@@ -256,8 +256,7 @@ export function cancellationIncrease(
 }
 
 function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: number): OrderLinePriceResult {
-    const scale = (base: number) =>
-        remaining <= 0 || quantity <= 0 ? 0 : roundMoney((base * remaining) / quantity);
+    const scale = (base: number) => scaleToUnits(base, remaining, quantity);
     // Cumulative rounding over the running totals, so the parts add up to the rounded total
     const scaleRunning = (start: number, steps: number[]) => {
         let running = start;
