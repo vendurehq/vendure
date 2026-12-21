@@ -64,7 +64,10 @@ export function isUniqueViolation(error: unknown): boolean {
             'SQLITE_CONSTRAINT_UNIQUE',
             'SQLITE_CONSTRAINT_PRIMARYKEY',
         ]) ||
-        messageMatches(error, /\bunique constraint\b|\bPRIMARY KEY constraint failed\b|\bduplicate key\b/i)
+        messageMatches(
+            error,
+            /UNIQUE constraint failed|PRIMARY KEY constraint failed|violates unique constraint|duplicate key value/i,
+        )
     );
 }
 
@@ -89,6 +92,9 @@ export function isForeignKeyViolation(error: unknown): boolean {
  * work can be expected to get past: a deadlock, or a failure to serialize it against a concurrent
  * transaction, which arises at SERIALIZABLE and on Postgres at REPEATABLE READ. MySQL and MariaDB
  * report both as `ER_LOCK_DEADLOCK`.
+ *
+ * `TransactionWrapper` retries the transactions it owns on these errors, so code which catches
+ * errors inside a transaction must rethrow them.
  */
 export function isDeadlockOrSerializationFailure(error: unknown): boolean {
     // node-postgres puts the SQLSTATE in `code`, so a deadlock arrives as '40P01'. The condition

@@ -77,12 +77,22 @@ describe('isUniqueViolation()', () => {
 
     it('does not treat other constraint violations as unique violations', () => {
         expect(isUniqueViolation({ code: '23503', message: 'violates foreign key constraint' })).toBe(false);
-        expect(isUniqueViolation({ code: 1452, message: 'Cannot add or update a child row' })).toBe(false);
+        expect(isUniqueViolation({ errno: 1452, message: 'Cannot add or update a child row' })).toBe(false);
     });
 
     it('does not match on the word "unique" alone', () => {
         expect(isUniqueViolation({ message: 'column "unique_slug" does not exist' })).toBe(false);
         expect(isUniqueViolation({ message: 'Unique index IDX_foo could not be created' })).toBe(false);
+    });
+
+    it('does not match messages which only mention a key or constraint', () => {
+        for (const message of [
+            'ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint',
+            "Duplicate key name 'IDX_foo'",
+        ]) {
+            expect(isUniqueViolation({ message })).toBe(false);
+            expect(isUniqueViolation({ code: 'ER_DUP_KEYNAME', errno: 1061, message })).toBe(false);
+        }
     });
 
     it('handles non-error inputs', () => {
@@ -95,12 +105,19 @@ describe('isUniqueViolation()', () => {
 describe('isForeignKeyViolation()', () => {
     it('recognises foreign key violations across drivers', () => {
         expect(isForeignKeyViolation({ code: '23503', message: 'x' })).toBe(true);
-        expect(isForeignKeyViolation({ code: 1451, message: 'x' })).toBe(true);
+        expect(isForeignKeyViolation({ errno: 1451, message: 'x' })).toBe(true);
         expect(isForeignKeyViolation({ errno: 1452, message: 'x' })).toBe(true);
         expect(isForeignKeyViolation({ code: 'SQLITE_CONSTRAINT_FOREIGNKEY', message: 'x' })).toBe(true);
         expect(isForeignKeyViolation({ message: 'SQLITE_CONSTRAINT: FOREIGN KEY constraint failed' })).toBe(
             true,
         );
+    });
+
+    it('recognises MySQL and MariaDB foreign key violations by code name, whatever the message', () => {
+        for (const code of ['ER_ROW_IS_REFERENCED_2', 'ER_NO_REFERENCED_ROW_2']) {
+            expect(isForeignKeyViolation({ code, message: 'query failed' })).toBe(true);
+            expect(isForeignKeyViolation({ message: 'query failed', driverError: { code } })).toBe(true);
+        }
     });
 
     it('does not treat unique violations as foreign key violations', () => {

@@ -114,8 +114,7 @@ import {
     OrderPricingProblemCode,
     OrderPricingReason,
 } from '../../config/order/order-pricing-strategy';
-import { isDeadlockOrSerializationFailure } from '../../connection/db-errors';
-import { isForeignKeyViolation } from '../../connection/db-errors';
+import { isDeadlockOrSerializationFailure, isForeignKeyViolation } from '../../connection/db-errors';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
