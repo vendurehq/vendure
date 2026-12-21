@@ -1,5 +1,5 @@
-import type { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import type { Store } from '../../entity/store/store.entity';
+import type { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import type { Store } from '../../../entity/store/store.entity';
 
 /**
  * @description

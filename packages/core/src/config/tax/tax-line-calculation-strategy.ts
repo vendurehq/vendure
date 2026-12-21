@@ -3,7 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import {
     ChargeTaxLines,
-    SnapshotTaxLine,
+    PricedTaxLine,
     TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -130,15 +130,15 @@ export interface OrderTaxLinesResult {
      */
     lines: Array<{
         orderLineId: ID;
-        taxLines: SnapshotTaxLine[];
+        taxLines: PricedTaxLine[];
         charges?: ChargeTaxLines[];
     }>;
-    shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    shippingLines: Array<{ shippingLineId: ID; taxLines: PricedTaxLine[] }>;
     /**
      * A Surcharge that isn't saved yet (one that the Order is priced with before it is saved) has
      * a temporary ID in the working copy, which its entry uses.
      */
-    surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
+    surcharges: Array<{ surchargeId: ID; taxLines: PricedTaxLine[] }>;
 }
 
 /**

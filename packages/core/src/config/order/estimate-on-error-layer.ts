@@ -115,7 +115,6 @@ export class EstimateOnErrorLayer extends StrategyLayer.passThrough<
             }
             const result = await this.fallback.priceOrder(ctx, {
                 ...input,
-                priceLines: true,
                 changedLineIds: customerLines.map(line => line.id),
             });
             return {

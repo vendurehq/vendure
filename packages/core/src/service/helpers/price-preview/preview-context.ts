@@ -163,14 +163,14 @@ export class PreviewOverlay {
     }
 
     /**
-     * The tax estimate for the selected destination. Only the built-in tax zone strategies have
-     * a known address-only contract. A custom strategy may need the full Order, its lines or its
-     * billing address, so it makes the estimate unavailable.
+     * The tax estimate for the selected destination. Only a tax zone strategy that sets
+     * `taxZoneSource` reads nothing of the Order but its shipping country. Another strategy may
+     * need the full Order, its lines or its billing address, so it makes the estimate unavailable.
      */
-    taxEstimate(taxZoneStrategyIsBuiltIn: boolean, order: Order | undefined, origin?: TaxOrigin) {
+    taxEstimate(taxZoneFromShippingCountry: boolean, order: Order | undefined, origin?: TaxOrigin) {
         const destination = this.input.destinationCountryCode;
         if (destination && !order) {
-            if (!taxZoneStrategyIsBuiltIn) {
+            if (!taxZoneFromShippingCountry) {
                 throw new PreviewTaxUnavailableError();
             }
             // Both the zone and country selectors read shippingAddress.countryCode. This

@@ -13,6 +13,7 @@ import {
     distributeOrderDiscount,
     OrderPricingStepDeps,
     promotionAmountInLineBasis,
+    quotedLineAdjustmentAmount,
 } from './order-pricing-steps';
 
 describe('promotionAmountInLineBasis() (RFC OSS-1571 9b, #5947)', () => {
@@ -35,14 +36,14 @@ describe('promotionAmountInLineBasis() (RFC OSS-1571 9b, #5947)', () => {
         // -1000 / 1.2 = -833.33
         expect(promotionAmountInLineBasis(line, -1000, true)).toBe(-833);
         // v3 leaves the amount of an unquoted line as the action returned it
-        expect(line.getAdjustmentAmount(-1000, true)).toBe(-1000);
+        expect(quotedLineAdjustmentAmount(line, -1000, true)).toBe(-1000);
     });
 
     it('converts a net amount to the basis of a gross, unquoted line, rounded once', () => {
         const line = unquotedLine(true);
         // -12.4 * 1.2 = -14.88
         expect(promotionAmountInLineBasis(line, -12.4, false)).toBe(-15);
-        expect(line.getAdjustmentAmount(-12.4, false)).toBe(-12.4);
+        expect(quotedLineAdjustmentAmount(line, -12.4, false)).toBe(-12.4);
     });
 
     it('rounds an amount already in the line basis', () => {

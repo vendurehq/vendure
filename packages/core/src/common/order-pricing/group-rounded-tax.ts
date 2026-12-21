@@ -7,11 +7,12 @@ import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
 import { priceReadState } from './frozen-price-reads';
+import { largestRemainder } from './largest-remainder';
 import {
     ChargeTaxLines,
     isTaxedLikeLine,
     PricedCharge,
-    SnapshotTaxLine,
+    PricedTaxLine,
     TaxRateLine,
 } from './order-price-snapshot-types';
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
@@ -32,7 +33,7 @@ const surchargeValues = (surcharge: Surcharge, epoch: number | undefined) =>
 
 /** The group-rounded tax of each part, and of each charge with its own tax lines. */
 export interface GroupRoundedTax {
-    parts: Map<PricedPart, SnapshotTaxLine[]>;
+    parts: Map<PricedPart, PricedTaxLine[]>;
     charges: Map<OrderLine, ChargeTaxLines[]>;
 }
 
@@ -51,7 +52,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
     const { epoch } = priceReadState(order);
     type Part = { key: object; taxLines: readonly TaxRateLine[]; net: number };
     type Entry = { key: object; taxLine: TaxRateLine; exact: number };
-    const amounts = new Map<object, SnapshotTaxLine[]>();
+    const amounts = new Map<object, PricedTaxLine[]>();
     const run = (entriesToRound: Part[]) => {
         const groups = new Map<string, Entry[]>();
         for (const { key, taxLines, net } of entriesToRound) {
@@ -116,7 +117,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
             { adjustmentSource, taxLines: amounts.get(key) ?? [] },
         ]);
     }
-    const parts = new Map<PricedPart, SnapshotTaxLine[]>(
+    const parts = new Map<PricedPart, PricedTaxLine[]>(
         [...(order.lines ?? []), ...(order.surcharges ?? []), ...(order.shippingLines ?? [])].map(part => [
             part,
             amounts.get(part) ?? [],
@@ -184,13 +185,13 @@ export function groupRoundedOrderTotals(order: Order) {
 export function rateTaxAmounts(
     order: Order,
     taxRounding: OrderTaxRounding = 'line',
-): Map<PricedPart, SnapshotTaxLine[]> {
+): Map<PricedPart, PricedTaxLine[]> {
     const { epoch } = priceReadState(order);
     const rounded = taxRounding === 'rate-group' ? groupRoundedTax(order).parts : undefined;
-    const result = new Map<PricedPart, SnapshotTaxLine[]>();
+    const result = new Map<PricedPart, PricedTaxLine[]>();
     // Each part's tax from its rates depends on that part alone, so it is kept while the part's
     // inputs are unchanged. Rounding per rate group couples the parts, so it is computed each time.
-    const set = (part: PricedPart, fromRates: () => SnapshotTaxLine[]) =>
+    const set = (part: PricedPart, fromRates: () => PricedTaxLine[]) =>
         result.set(
             part,
             rounded
@@ -220,13 +221,13 @@ export function rateTaxAmounts(
  * The tax lines of one OrderLine of the Order at its current value, with its tax rounded on its
  * own, as {@link rateTaxAmounts} gives them for `'line'` rounding.
  */
-export function lineRateTaxLines(order: Order, line: OrderLine): SnapshotTaxLine[] {
+export function lineRateTaxLines(order: Order, line: OrderLine): PricedTaxLine[] {
     const { epoch } = priceReadState(order);
     return memoizedRateTaxLines(line, () => withAmounts(line.taxLines ?? [], lineTaxFromRates(line, epoch)));
 }
 
 /** The tax of the line's prorated value, with the charges taxed like it, split over its rates. */
-function lineTaxFromRates(line: OrderLine, epoch: number | undefined): SnapshotTaxLine[] {
+function lineTaxFromRates(line: OrderLine, epoch: number | undefined): PricedTaxLine[] {
     const v = lineValues(line, epoch);
     const taxedLikeLine = priceChargesFromRates(line).filter(isTaxedLikeLine);
     const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
@@ -237,10 +238,7 @@ function lineTaxFromRates(line: OrderLine, epoch: number | undefined): SnapshotT
  * The tax lines with the amounts of `amounts`, matched by description and rate in order, so that
  * the other fields of each tax line, such as its code, stay as they are.
  */
-function withAmounts(
-    taxLines: readonly TaxRateLine[],
-    amounts: readonly SnapshotTaxLine[],
-): SnapshotTaxLine[] {
+function withAmounts(taxLines: readonly TaxRateLine[], amounts: readonly PricedTaxLine[]): PricedTaxLine[] {
     if (sameRates(taxLines, amounts)) {
         // Each tax line has the amount at its own position, as the matching below gives it.
         return taxLines.map(({ description, taxRate, code }, i) => {
@@ -266,7 +264,7 @@ function withAmounts(
 }
 
 /** Whether `amounts` has the description and rate of each tax line, in the same order. */
-function sameRates(taxLines: readonly TaxRateLine[], amounts: readonly SnapshotTaxLine[]): boolean {
+function sameRates(taxLines: readonly TaxRateLine[], amounts: readonly PricedTaxLine[]): boolean {
     if (taxLines.length !== amounts.length) {
         return false;
     }
@@ -309,7 +307,7 @@ export function priceChargesFromRates(line: OrderLine): PricedCharge[] {
  * Splits a part's tax over its tax lines by rate, by largest remainder, so the amounts add up to
  * the tax exactly (I2).
  */
-export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: number): SnapshotTaxLine[] {
+export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: number): PricedTaxLine[] {
     const lines = taxLines ?? [];
     if (!lines.length) {
         return [];
@@ -318,27 +316,4 @@ export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: numb
     const exact = lines.map(t => (totalRate === 0 ? tax / lines.length : (tax * t.taxRate) / totalRate));
     const amounts = largestRemainder(exact, tax);
     return lines.map((t, i) => ({ description: t.description, taxRate: t.taxRate, amount: amounts[i] }));
-}
-
-/**
- * Rounds each value down, then gives the remaining units to the largest remainders, so the
- * results add up to `target`. Works for negative values.
- */
-export function largestRemainder(exact: number[], target: number): number[] {
-    const floors = exact.map(value => Math.floor(value + 1e-9));
-    let remaining = target - floors.reduce((total, value) => total + value, 0);
-    const order = exact
-        .map((value, i) => ({ i, remainder: value - floors[i] }))
-        .sort(
-            (a, b) => (remaining >= 0 ? b.remainder - a.remainder : a.remainder - b.remainder) || a.i - b.i,
-        );
-    const result = [...floors];
-    let k = 0;
-    while (remaining !== 0 && order.length) {
-        const { i } = order[k % order.length];
-        result[i] += remaining > 0 ? 1 : -1;
-        remaining += remaining > 0 ? -1 : 1;
-        k++;
-    }
-    return result;
 }

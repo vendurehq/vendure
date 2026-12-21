@@ -1,4 +1,4 @@
-import { SurchargeSource } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -6,8 +6,8 @@ import {
     OrderPricingStatus,
     PricedAdjustment,
     PricedCharge,
-    SnapshotTaxLine,
-    SnapshotTaxSummaryEntry,
+    PricedTaxLine,
+    PricedTaxSummaryEntry,
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -35,12 +35,16 @@ import { Store } from '../../entity/store/store.entity';
  *   ShippingMethod that is no longer eligible, or a chosen option that is no longer offered, as a
  *   problem with the `shippingLineId` of its ShippingLine, such as `SHIPPING_METHOD_INELIGIBLE` or
  *   `SHIPPING_OPTION_UNAVAILABLE`. The default {@link OrderProcess} refuses the move on such a
- *   problem. {@link DefaultOrderPricingStrategy} reports both; for any other strategy the default
- *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
+ *   problem. A strategy that reports both sets `reportsShippingProblems`, as
+ *   {@link DefaultOrderPricingStrategy} does; for any other strategy the default OrderProcess also
+ *   checks the eligibility of the chosen methods itself. A refused move keeps
  *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
- * - `modification`: a change to a placed Order by `OrderModifier`.
+ * - `modification`: a change to a placed Order by `OrderModifier`. The strategy prices the lines
+ *   that the modification adds or changes (`changedLineIds`). The other lines keep the list prices
+ *   that the Order was placed with, even when the tax target changed, and the lines whose quantity
+ *   it lowers keep their paid values (`keptLines`).
  * - `split`: a seller Order in a multi-vendor split, priced in the Store and Market of the
- *   Aggregate Order, which the seller Order belongs to. It keeps the
+ *   Aggregate Order, which the seller Order belongs to. The strategy keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
  *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
  *   A modification of a seller Order is a `modification` run.
@@ -123,6 +127,10 @@ export interface OrderPricingOptions {
  * they hold the stored values without them. Each line has its `appliedPriceList`, the
  * {@link PriceList} that its `listPrice` comes from, or `null`. Pricing a line again sets it from the
  * `metadata.appliedPriceList` of the new price; Vendure stores the value the line has at the end.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderPricingInput {
     order: Order;
@@ -136,11 +144,6 @@ export interface OrderPricingInput {
      */
     shippingSelectionChanged?: boolean;
     /**
-     * `false` when the caller has already set the list prices of the lines, as an order
-     * modification does. The strategy then keeps them. Defaults to `true`.
-     */
-    priceLines?: boolean;
-    /**
      * Why the Order is being priced.
      */
     reason: OrderPricingReason;
@@ -153,6 +156,24 @@ export interface OrderPricingInput {
      * line. Missing on other runs.
      */
     keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
+    /**
+     * Line prices that an outer layer got from an external system, such as an ERP, for the strategy
+     * it wraps. Vendure never sets it. {@link DefaultOrderPricingStrategy} prices each line it prices
+     * in step 1 from its entry, in place of `orderOptions.orderItemPriceCalculationStrategy`, and
+     * then applies the promotions and the tax to it. When it is given, the default prices every line
+     * of an Order that isn't placed on every run, and every line of a placed Order whenever a line
+     * changes; a line without an entry is priced by the OrderItemPriceCalculationStrategy, and has
+     * no discounts or charges of its own. A `modification` run prices only the lines it changes,
+     * and a `split` run none. The lines of a kit are priced from their kit, never from an entry.
+     *
+     * The discounts and charges of an entry stay on the line, marked `keep`, until the line is
+     * priced again. A run without `linePrices` that prices the line again, for example after the
+     * external system timed out, removes them, so they never stay with a price they don't belong
+     * to. Its other discounts and charges stay.
+     *
+     * @since 4.0.0
+     */
+    linePrices?: ExternalLinePrice[];
     /**
      * What was paid before this run, read-only. Vendure sets it only on the `split` run that
      * creates a seller Order: `lines` holds the lines of the aggregate Order as they were stored,
@@ -202,6 +223,63 @@ export interface OrderPricingInput {
 
 /**
  * @description
+ * The price of a whole OrderLine, for its quantity, from an external system such as an ERP: see
+ * `OrderPricingInput.linePrices`. Use it when the system prices a line as a total that no whole
+ * unit price reproduces: at precision 2, 20 units at 1.235 each are `{ price: 2470 }`, and the
+ * unit price shown for the line is the rounded 1.24.
+ *
+ * Every amount is a line total, an integer in the smallest unit of the configured
+ * {@link MoneyStrategy} precision, in the basis of `priceIncludesTax`.
+ *
+ * The line's own discounts and charges, such as an ERP's discount conditions and its freight or
+ * deposit surcharges, are stored as separate parts, as they are given. They stay on the line,
+ * also in a later run that doesn't price it, until the line gets a new price (see `keep` on
+ * {@link PricedAdjustment}). The promotions are applied after them, so the order totals that
+ * their conditions test include the discounts, and not the charges.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface ExternalLinePrice {
+    orderLineId: ID;
+    /** The line total before any discount. A non-negative integer. */
+    price: number;
+    priceIncludesTax: boolean;
+    /**
+     * As in a {@link PriceCalculationResult}: the line records `metadata.appliedPriceList` as its
+     * `appliedPriceList`.
+     */
+    metadata?: Record<string, any>;
+    /**
+     * Discounts on the line, each zero or negative. A `PROMOTION` adjustment is a discount on the
+     * line, which counts towards its discounted price. A `DISTRIBUTED_ORDER_PROMOTION` adjustment is
+     * the line's share of an order-level discount, which counts towards its prorated price only.
+     * The `adjustmentSource` names the discount in the external system, for example `erp:HB00`. It
+     * must not start with `PROMOTION:`, which marks the adjustments of Vendure's own promotions.
+     */
+    adjustments?: Array<{
+        adjustmentSource: string;
+        type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
+        description: string;
+        amount: number;
+    }>;
+    /**
+     * Positive amounts on the line that are not part of its price, such as a deposit or a freight
+     * charge spread over the items. They count towards the line's prorated price, not its
+     * discounted price. Each `adjustmentSource` must be unique within the line. Without `taxLines`
+     * a charge is taxed like its line; with them it is taxed on its own at those rates (each a
+     * finite number, zero or more), and an empty array means no tax.
+     */
+    charges?: Array<{
+        adjustmentSource: string;
+        description: string;
+        amount: number;
+        taxLines?: Array<{ description: string; taxRate: number }>;
+    }>;
+}
+
+/**
+ * @description
  * What was paid before a pricing run: see `OrderPricingInput.previous`.
  *
  * @docsCategory orders
@@ -235,6 +313,14 @@ export interface OrderCancellationInput {
     cancelShipping: boolean;
 }
 
+/**
+ * @description
+ * The priced values of one line of an Order: its list price, discounts, charges and tax lines.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface OrderLinePriceResult {
     orderLineId: ID;
     linePrice: number;
@@ -257,7 +343,7 @@ export interface OrderLinePriceResult {
      * lines. Their amounts and those of the charges' tax lines add up to
      * `proratedLinePriceWithTax - proratedLinePrice`.
      */
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
     /**
      * For display only. Never read back into a calculation. The prorated unit prices include the
      * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't. A
@@ -272,14 +358,31 @@ export interface OrderLinePriceResult {
     proratedUnitPriceWithTax: number;
 }
 
+/**
+ * @description
+ * The priced values of one shipping line of an Order: its price, discounts and tax lines.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface ShippingLinePriceResult {
     shippingLineId: ID;
     price: number;
     priceWithTax: number;
     discounts: PricedAdjustment[];
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
 }
 
+/**
+ * @description
+ * The priced values of one surcharge of an Order, including the surcharges that the strategy
+ * adds itself, such as a rounding surcharge.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface SurchargePriceResult {
     /**
      * The ID of a surcharge of `order`, which an admin or plugin added. A surcharge that isn't
@@ -299,7 +402,7 @@ export interface SurchargePriceResult {
     sku: string;
     price: number;
     priceWithTax: number;
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
 }
 
 /**
@@ -309,6 +412,10 @@ export interface SurchargePriceResult {
  * counting each in net, in gross, or in its line's price basis (where a share was converted from
  * the Store's price basis to the line's). In the result of `priceCancellation`, `amount` is the
  * discount left on the lines after the cancellation, without the shares of the cancelled units.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderLevelDiscount {
     adjustmentSource: string;
@@ -374,6 +481,10 @@ export interface OrderPricingProblem {
  * @description
  * The parts of a priced order, never the totals. Vendure derives the discounted and prorated
  * values and every order total from them.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderPriceResult {
     lines: OrderLinePriceResult[];
@@ -387,7 +498,7 @@ export interface OrderPriceResult {
     /**
      * When missing, Vendure groups the tax lines by description, rate and code.
      */
-    taxSummary?: SnapshotTaxSummaryEntry[];
+    taxSummary?: PricedTaxSummaryEntry[];
     status: OrderPricingStatus;
     meta?: Record<string, any>;
     problems?: OrderPricingProblem[];
@@ -491,6 +602,9 @@ export interface OrderPricingAfterPricingInput {
  * Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
  * checks that the parts add up and stores the snapshot.
  *
+ * Each method may return a value or a promise. A layer that wraps another strategy should
+ * `await` the inner call, and declare its method `async`.
+ *
  * :::info
  *
  * This is configured via the `orderOptions.orderPricingStrategy` property of
@@ -502,7 +616,50 @@ export interface OrderPricingAfterPricingInput {
  * @since 4.0.0
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
-    priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+    priceOrder(ctx: RequestContext, input: OrderPricingInput): OrderPriceResult | Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Whether the `checkout` run reports a chosen ShippingMethod that is no longer eligible, and a
+     * chosen option that is no longer offered, as problems of their ShippingLines
+     * (`SHIPPING_METHOD_INELIGIBLE` and `SHIPPING_OPTION_UNAVAILABLE`). When it isn't `true`, the
+     * default {@link OrderProcess} checks the eligibility of the chosen methods itself before the
+     * move to `ArrangingPayment`.
+     *
+     * A layer over a strategy that reports them reports them too, unless the layer sets its own
+     * value. A layer whose `priceOrder()` returns its own result without calling `inner` sets it to
+     * `false`, so that the OrderProcess checks the shipping itself.
+     *
+     * @since 4.0.0
+     */
+    readonly reportsShippingProblems?: boolean;
+
+    /**
+     * @description
+     * Optional. The largest total of the `rounding` surcharges that the run of `order` may return,
+     * in stored money units. `limit` is `orderOptions.roundingPartLimit`, or when that isn't set,
+     * one of the currency's smallest units per tax line on the Order. Over the result, Vendure
+     * stores the prices as an `estimate` with a `ROUNDING_LIMIT_EXCEEDED` pricing problem.
+     *
+     * Use it when the limit depends on the Order, for example on its currency. `order` is the
+     * priced working copy: it has its lines, shipping lines, surcharges, currency and totals, but
+     * not its Stores, payments, fulfillments, modifications or seller Orders. Read the Store from
+     * the RequestContext.
+     *
+     * @example
+     * ```ts
+     * export class CashRoundingLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+     *     static priority = 500;
+     *
+     *     roundingPartLimit(ctx: RequestContext, order: Order, limit: number) {
+     *         return order.currencyCode === CurrencyCode.CHF ? 2 : limit;
+     *     }
+     * }
+     * ```
+     *
+     * @since 4.0.0
+     */
+    roundingPartLimit?(ctx: RequestContext, order: Order, limit: number): number | Promise<number>;
 
     /**
      * @description
@@ -548,7 +705,7 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         order: Order,
         cancellation: OrderCancellationInput,
         previous: OrderPriceResult,
-    ): Promise<OrderPriceResult>;
+    ): OrderPriceResult | Promise<OrderPriceResult>;
 
     /**
      * @description
@@ -580,5 +737,5 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         order: Order,
         result: OrderPriceResult,
         input: OrderPricingAfterPricingInput,
-    ): Promise<OrderPricingLineChanges | undefined>;
+    ): OrderPricingLineChanges | undefined | Promise<OrderPricingLineChanges | undefined>;
 }

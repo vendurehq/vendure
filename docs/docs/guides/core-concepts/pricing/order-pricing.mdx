@@ -57,11 +57,11 @@ On a placed Order, a line keeps the tax that was paid while it is unchanged, unl
 
 | I have | I implement |
 |---|---|
-| An ERP or price list that sets line prices | `OrderItemPriceCalculationStrategy.calculateLinePrices()` (step 1). See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| An ERP or price list that sets line prices | An `OrderPricingStrategy` layer that passes `linePrices` to the default strategy (step 1). See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
 | Tax rates, with the amounts computed by Vendure | `TaxLineCalculationStrategy.calculate()` |
 | A tax engine or ERP that returns tax amounts | `TaxLineCalculationStrategy.calculateOrderTaxLines()` (step 5). See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system). |
 | A difference to an ERP's total, a cash rounding or an order fee | An `OrderPricingStrategy` layer that adds a `rounding` or `fee` surcharge. See [Layers](#layers). |
-| Deposits, eco fees or other line charges | Charges returned from `calculateLinePrices()`, or an `OrderPricingStrategy` layer that adds `charges` to the lines |
+| Deposits, eco fees or other line charges | Charges in the `linePrices` of a layer, or an `OrderPricingStrategy` layer that adds `charges` to the lines |
 | An ERP that prices the whole document | `OrderPricingStrategy`, implemented directly |
 | Items the ERP adds itself, such as free goods | `OrderPricingStrategy.afterPricing()`. See [Lines the strategy owns](#lines-the-strategy-owns). |
 | An ERP that can be down | [`EstimateOnErrorLayer`](#when-an-external-system-is-down) |
@@ -120,7 +120,7 @@ export const config: VendureConfig = {
 What a layer can change:
 
 - **Its own surcharges.** A surcharge the strategy adds has the source `PRICING`. Vendure replaces the `PRICING` surcharges with the result of each run, so the layer returns its surcharges on every run, and a stale one is never left behind. A surcharge an administrator or a plugin added with `addSurchargeToOrder()` has the source `INTENT`. A strategy may change its tax, never its price.
-- **Charges and discounts on the lines and shipping lines**, such as a deposit, a loyalty discount or a freight deal. A charge is a positive amount that isn't part of the line's price. Like the strategy's own surcharges, a charge or a non-promotion discount that the strategy adds is an output of the run: Vendure marks it with the source `PRICING`, leaves it out of the next run's input, and replaces it with the result of that run. So the layer returns it on every run, it is never added twice, and a stale one is never left behind. Add these parts to the result, not to the lines of the input. A charge, or a discount of one type, may be on a line once. The charges and discounts of a quote from `calculateLinePrices()` are input: they stay on the line until the next quote replaces them. Return the line's prorated unit prices without the parts that the layer added: Vendure adds their per-unit value, so a layer that includes them counts them twice.
+- **Charges and discounts on the lines and shipping lines**, such as a deposit, a loyalty discount or a freight deal. A charge is a positive amount that isn't part of the line's price. Like the strategy's own surcharges, a charge or a non-promotion discount that the strategy adds is an output of the run: Vendure marks it with the source `PRICING`, leaves it out of the next run's input, and replaces it with the result of that run. So the layer returns it on every run, it is never added twice, and a stale one is never left behind. Add these parts to the result, not to the lines of the input. A charge, or a discount of one type, may be on a line once. The charges and discounts of an entry of `linePrices` are input: the default strategy marks them `keep`, and they stay on the line until the line is priced again. Return the line's prorated unit prices without the parts that the layer added: Vendure adds their per-unit value, so a layer that includes them counts them twice.
 - **The tax of those charges and discounts.** A charge with `taxLines` of its own keeps its tax apart from its line; an empty array means it has no tax. A charge without them, and a discount, are taxed like their line: their tax goes into the line's `taxLines`. For one that the layer adds, give its share of each of those tax lines in `lineTaxLines`, so that the next run can take it off exactly and a placed order keeps the tax it was paid with.
 - **The tax summary**, by returning a `taxSummary`.
 - **The status and the problems**, for example to mark the prices as an estimate.
@@ -143,12 +143,16 @@ A strategy that reports a problem usually also returns the status `estimate`, so
 
 ### The rounding limit
 
-A `rounding` surcharge holds a difference that no line explains, such as an ERP's rounding. To keep a bug from hiding behind it, the `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`. The default is one minor unit per tax line of the Order. A store with cash rounding, or with an ERP that rounds to 0.05, sets a larger limit. It can be a function of the context and the Order:
+A `rounding` surcharge holds a difference that no line explains, such as an ERP's rounding. To keep a bug from hiding behind it, the `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`. When it isn't set, the limit is one minor unit per tax line of the Order. A store with cash rounding, or with an ERP that rounds to 0.05, sets a larger limit. A limit that depends on the Order, such as on its currency, comes from the `roundingPartLimit()` method of the pricing strategy, which gets the configured or default limit:
 
 ```ts
-orderOptions: {
-    roundingPartLimit: (ctx, order, defaultLimit) => (order.currencyCode === 'CHF' ? 2 : defaultLimit),
-},
+export class CashRoundingLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    static priority = 500;
+
+    roundingPartLimit(ctx: RequestContext, order: Order, limit: number) {
+        return order.currencyCode === CurrencyCode.CHF ? 2 : limit;
+    }
+}
 ```
 
 ## When an external system is down
@@ -206,7 +210,7 @@ As a guide, a pricing run of the default strategy takes these times at the media
 
 A large Order is priced faster than in v3, and a small one takes a fraction of a millisecond more. With `taxRounding: 'rate-group'`, the tax of every line is calculated again after each change, and a run of 200 lines takes about 20 ms.
 
-An external system is usually the larger cost. The default strategy calls `calculateLinePrices()` and `calculateOrderTaxLines()` once per run, and Vendure prices an Order at most once per request for the same inputs. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
+An external system is usually the larger cost. A layer that passes `linePrices` asks the external system once per run, the default strategy calls `calculateOrderTaxLines()` once per run, and Vendure prices an Order at most once per request for the same inputs. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
 
 ## Replacing the strategy
 

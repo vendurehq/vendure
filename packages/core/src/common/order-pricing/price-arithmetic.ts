@@ -108,7 +108,7 @@ function getQuote(line: OrderLinePricingInput): { price: number; quantity: numbe
  * `listPrice`: `setOrderLinePrices` sets a quoted line's list price to the quote's unit price, and
  * only it and the copy-back of a run write the list price.
  *
- * The quote is the one that `calculateLinePrices` gave earlier in this request, or else the price
+ * The quote is the one from `OrderPricingInput.linePrices` earlier in this request, or else the price
  * before discounts that the line had when it was loaded, in the tax basis of its list price, when
  * that isn't a whole number of list prices. A line priced from its list price prices the same
  * without a quote, and a line that wasn't loaded has no stored price.
