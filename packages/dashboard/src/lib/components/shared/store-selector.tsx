@@ -52,6 +52,12 @@ const itemKey = (item: StoreSelectorItem) => (item.kind === 'all' ? 'all-stores'
  * as the Store a settings page shows in the All Stores scope. The default Store is named
  * "Default Store".
  *
+ * Use it for a toolbar or a form. Three other pickers exist because they do more than pick one
+ * Store from a list: `StorePickerDialog` (exported) picks several Stores with a confirm step and
+ * disables the Stores where a permission is missing; `ScopeEntityCombobox` picks Stores or
+ * Sellers for a role assignment, with disabled rows and notes; and the `Store` relation input of
+ * a custom field uses `RelationSelector`, which shows the picked Store as a chip.
+ *
  * @docsCategory components
  * @docsPage StoreSelector
  * @since 4.0.0
