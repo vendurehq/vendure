@@ -42,7 +42,7 @@
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/core-concepts/pricing/order-pricing.mdx",
-              "lastModified": "2026-12-21T11:19:04Z"
+              "lastModified": "2026-12-21T15:54:04+01:00"
             },
             {
               "title": "Buyer Visibility",
@@ -51,7 +51,7 @@
               "lastModified": "2026-12-07T23:31:52+01:00"
             }
           ],
-          "lastModified": "2026-12-21T13:17:20Z"
+          "lastModified": "2026-12-21T15:54:04+01:00"
         },
         {
           "title": "Products",
@@ -147,7 +147,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-12-21T10:14:46Z"
+          "lastModified": "2026-12-21T15:54:04+01:00"
         },
         {
           "title": "User Management",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T13:48:13Z"
+              "lastModified": "2026-12-21T15:54:04+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -345,7 +345,7 @@
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx",
-              "lastModified": "2026-12-21T13:21:34Z"
+              "lastModified": "2026-12-21T15:54:04+01:00"
             },
             {
               "title": "Role Assignments",
@@ -6428,7 +6428,8 @@
                 {
                   "title": "NumberInput",
                   "slug": "number-input",
-                  "file": "docs/reference/dashboard/form-components/number-input.mdx"
+                  "file": "docs/reference/dashboard/form-components/number-input.mdx",
+                  "lastModified": "2026-12-11T20:03:46Z"
                 },
                 {
                   "title": "PasswordInput",
@@ -6439,12 +6440,14 @@
                 {
                   "title": "RichTextInput",
                   "slug": "rich-text-input",
-                  "file": "docs/reference/dashboard/form-components/rich-text-input.mdx"
+                  "file": "docs/reference/dashboard/form-components/rich-text-input.mdx",
+                  "lastModified": "2026-12-11T20:03:46Z"
                 },
                 {
                   "title": "SlugInput",
                   "slug": "slug-input",
-                  "file": "docs/reference/dashboard/form-components/slug-input.mdx"
+                  "file": "docs/reference/dashboard/form-components/slug-input.mdx",
+                  "lastModified": "2026-12-18T10:05:30Z"
                 },
                 {
                   "title": "TextareaInput",
@@ -6489,152 +6492,182 @@
                 {
                   "title": "UseAlerts",
                   "slug": "use-alerts",
-                  "file": "docs/reference/dashboard/hooks/use-alerts.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-alerts.mdx",
+                  "lastModified": "2026-11-30T15:51:05+01:00"
                 },
                 {
                   "title": "UseAuth",
                   "slug": "use-auth",
-                  "file": "docs/reference/dashboard/hooks/use-auth.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-auth.mdx",
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "UseContentLanguages",
                   "slug": "use-content-languages",
-                  "file": "docs/reference/dashboard/hooks/use-content-languages.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-content-languages.mdx",
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "UseCustomFieldConfig",
                   "slug": "use-custom-field-config",
-                  "file": "docs/reference/dashboard/hooks/use-custom-field-config.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-custom-field-config.mdx",
+                  "lastModified": "2026-09-29T13:43:24Z"
                 },
                 {
                   "title": "UseDashboardUserContext",
                   "slug": "use-dashboard-user-context",
-                  "file": "docs/reference/dashboard/hooks/use-dashboard-user-context.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-dashboard-user-context.mdx",
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "UseDisplayLocale",
                   "slug": "use-display-locale",
-                  "file": "docs/reference/dashboard/hooks/use-display-locale.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-display-locale.mdx",
+                  "lastModified": "2026-10-12T12:31:30Z"
                 },
                 {
                   "title": "UseDragAndDrop",
                   "slug": "use-drag-and-drop",
-                  "file": "docs/reference/dashboard/hooks/use-drag-and-drop.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-drag-and-drop.mdx",
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "UseEditableBaseData",
                   "slug": "use-editable-base-data",
-                  "file": "docs/reference/dashboard/hooks/use-editable-base-data.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-editable-base-data.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseFacetValueBrowser",
                   "slug": "use-facet-value-browser",
-                  "file": "docs/reference/dashboard/hooks/use-facet-value-browser.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-facet-value-browser.mdx",
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "UseGrantableRoles",
                   "slug": "use-grantable-roles",
-                  "file": "docs/reference/dashboard/hooks/use-grantable-roles.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-grantable-roles.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseInsightsWidgetScope",
                   "slug": "use-insights-widget-scope",
-                  "file": "docs/reference/dashboard/hooks/use-insights-widget-scope.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-insights-widget-scope.mdx",
+                  "lastModified": "2026-12-17T22:56:23+01:00"
                 },
                 {
                   "title": "UseIsServerConfigLoaded",
                   "slug": "use-is-server-config-loaded",
-                  "file": "docs/reference/dashboard/hooks/use-is-server-config-loaded.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-is-server-config-loaded.mdx",
+                  "lastModified": "2026-05-08T12:27:16+02:00"
                 },
                 {
                   "title": "UseLocalFormat",
                   "slug": "use-local-format",
-                  "file": "docs/reference/dashboard/hooks/use-local-format.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-local-format.mdx",
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "UseLocalScope",
                   "slug": "use-local-scope",
-                  "file": "docs/reference/dashboard/hooks/use-local-scope.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-local-scope.mdx",
+                  "lastModified": "2026-12-18T05:06:44Z"
                 },
                 {
                   "title": "UseMarketPicker",
                   "slug": "use-market-picker",
-                  "file": "docs/reference/dashboard/hooks/use-market-picker.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-market-picker.mdx",
+                  "lastModified": "2026-12-17T19:59:07Z"
                 },
                 {
                   "title": "UseOwnerColumn",
                   "slug": "use-owner-column",
-                  "file": "docs/reference/dashboard/hooks/use-owner-column.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-owner-column.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UsePagedList",
                   "slug": "use-paged-list",
-                  "file": "docs/reference/dashboard/hooks/use-paged-list.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-paged-list.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UsePaginatedList",
                   "slug": "use-paginated-list",
-                  "file": "docs/reference/dashboard/hooks/use-paginated-list.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-paginated-list.mdx",
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "UsePermissions",
                   "slug": "use-permissions",
-                  "file": "docs/reference/dashboard/hooks/use-permissions.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-permissions.mdx",
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "UsePermissionScopesByName",
                   "slug": "use-permission-scopes-by-name",
-                  "file": "docs/reference/dashboard/hooks/use-permission-scopes-by-name.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-permission-scopes-by-name.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseScope",
                   "slug": "use-scope",
-                  "file": "docs/reference/dashboard/hooks/use-scope.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-scope.mdx",
+                  "lastModified": "2026-12-16T15:35:01Z"
                 },
                 {
                   "title": "UseScopedApi",
                   "slug": "use-scoped-api",
-                  "file": "docs/reference/dashboard/hooks/use-scoped-api.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-scoped-api.mdx",
+                  "lastModified": "2026-12-17T14:48:02Z"
                 },
                 {
                   "title": "UseScopeLabels",
                   "slug": "use-scope-labels",
-                  "file": "docs/reference/dashboard/hooks/use-scope-labels.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-scope-labels.mdx",
+                  "lastModified": "2026-12-18T05:06:44Z"
                 },
                 {
                   "title": "UseScopeSwitcher",
                   "slug": "use-scope-switcher",
-                  "file": "docs/reference/dashboard/hooks/use-scope-switcher.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-scope-switcher.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseSetListingStatus",
                   "slug": "use-set-listing-status",
-                  "file": "docs/reference/dashboard/hooks/use-set-listing-status.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-set-listing-status.mdx",
+                  "lastModified": "2026-12-17T23:39:04+01:00"
                 },
                 {
                   "title": "UseSortedLanguages",
                   "slug": "use-sorted-languages",
-                  "file": "docs/reference/dashboard/hooks/use-sorted-languages.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-sorted-languages.mdx",
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "UseStoreListings",
                   "slug": "use-store-listings",
-                  "file": "docs/reference/dashboard/hooks/use-store-listings.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-store-listings.mdx",
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "UseUiLanguageLoader",
                   "slug": "use-ui-language-loader",
-                  "file": "docs/reference/dashboard/hooks/use-ui-language-loader.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-ui-language-loader.mdx",
+                  "lastModified": "2026-10-12T12:31:30Z"
                 },
                 {
                   "title": "UseWidgetConfig",
                   "slug": "use-widget-config",
-                  "file": "docs/reference/dashboard/hooks/use-widget-config.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-widget-config.mdx",
+                  "lastModified": "2026-07-16T14:41:21+02:00"
                 },
                 {
                   "title": "UseWidgetFilters",
                   "slug": "use-widget-filters",
-                  "file": "docs/reference/dashboard/hooks/use-widget-filters.mdx"
+                  "file": "docs/reference/dashboard/hooks/use-widget-filters.mdx",
+                  "lastModified": "2026-03-23T10:11:25+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6647,44 +6680,53 @@
                 {
                   "title": "Bulk Actions",
                   "slug": "bulk-actions",
-                  "file": "docs/reference/dashboard/list-views/bulk-actions.mdx"
+                  "file": "docs/reference/dashboard/list-views/bulk-actions.mdx",
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "DataTable",
                   "slug": "data-table",
-                  "file": "docs/reference/dashboard/list-views/data-table.mdx"
+                  "file": "docs/reference/dashboard/list-views/data-table.mdx",
+                  "lastModified": "2026-12-18T12:18:11Z"
                 },
                 {
                   "title": "DataTableCellComponent",
                   "slug": "data-table-cell-component",
-                  "file": "docs/reference/dashboard/list-views/data-table-cell-component.mdx"
+                  "file": "docs/reference/dashboard/list-views/data-table-cell-component.mdx",
+                  "lastModified": "2026-03-23T10:11:25+01:00"
                 },
                 {
                   "title": "DataTableFilterChipLabel",
                   "slug": "data-table-filter-chip-label",
-                  "file": "docs/reference/dashboard/list-views/data-table-filter-chip-label.mdx"
+                  "file": "docs/reference/dashboard/list-views/data-table-filter-chip-label.mdx",
+                  "lastModified": "2026-12-11T20:03:46Z"
                 },
                 {
                   "title": "DataTableFilterEditor",
                   "slug": "data-table-filter-editor",
-                  "file": "docs/reference/dashboard/list-views/data-table-filter-editor.mdx"
+                  "file": "docs/reference/dashboard/list-views/data-table-filter-editor.mdx",
+                  "lastModified": "2026-12-15T16:25:01Z"
                 },
                 {
                   "title": "DataTableViewsTabs",
                   "slug": "data-table-views-tabs",
-                  "file": "docs/reference/dashboard/list-views/data-table-views-tabs.mdx"
+                  "file": "docs/reference/dashboard/list-views/data-table-views-tabs.mdx",
+                  "lastModified": "2026-12-15T16:25:01Z"
                 },
                 {
                   "title": "ListPage",
                   "slug": "list-page",
-                  "file": "docs/reference/dashboard/list-views/list-page.mdx"
+                  "file": "docs/reference/dashboard/list-views/list-page.mdx",
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
-                  "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx"
+                  "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
+                  "lastModified": "2026-12-18T12:18:11Z"
                 }
-              ]
+              ],
+              "lastModified": "2026-01-28T14:49:21+01:00"
             },
             {
               "title": "PageLayout",
@@ -6694,29 +6736,35 @@
                 {
                   "title": "Page",
                   "slug": "page",
-                  "file": "docs/reference/dashboard/page-layout/page.mdx"
+                  "file": "docs/reference/dashboard/page-layout/page.mdx",
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
-                  "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx"
+                  "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
-                  "file": "docs/reference/dashboard/page-layout/page-block.mdx"
+                  "file": "docs/reference/dashboard/page-layout/page-block.mdx",
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
-                  "file": "docs/reference/dashboard/page-layout/page-title.mdx"
+                  "file": "docs/reference/dashboard/page-layout/page-title.mdx",
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "UsePageBlock",
                   "slug": "use-page-block",
-                  "file": "docs/reference/dashboard/page-layout/use-page-block.mdx"
+                  "file": "docs/reference/dashboard/page-layout/use-page-block.mdx",
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 }
-              ]
+              ],
+              "lastModified": "2026-12-17T22:09:56+01:00"
             },
             {
               "title": "Providers",
@@ -6726,9 +6774,11 @@
                 {
                   "title": "ScopeProvider",
                   "slug": "scope-provider",
-                  "file": "docs/reference/dashboard/providers/scope-provider.mdx"
+                  "file": "docs/reference/dashboard/providers/scope-provider.mdx",
+                  "lastModified": "2026-12-16T15:35:01Z"
                 }
-              ]
+              ],
+              "lastModified": "2026-12-08T13:57:27+01:00"
             },
             {
               "title": "Utils",
@@ -6738,64 +6788,77 @@
                 {
                   "title": "DefaultGrantScopes",
                   "slug": "default-grant-scopes",
-                  "file": "docs/reference/dashboard/utils/default-grant-scopes.mdx"
+                  "file": "docs/reference/dashboard/utils/default-grant-scopes.mdx",
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 },
                 {
                   "title": "DefaultScopeKind",
                   "slug": "default-scope-kind",
-                  "file": "docs/reference/dashboard/utils/default-scope-kind.mdx"
+                  "file": "docs/reference/dashboard/utils/default-scope-kind.mdx",
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 },
                 {
                   "title": "GrantableEntityIds",
                   "slug": "grantable-entity-ids",
-                  "file": "docs/reference/dashboard/utils/grantable-entity-ids.mdx"
+                  "file": "docs/reference/dashboard/utils/grantable-entity-ids.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "GrantRefusalAt",
                   "slug": "grant-refusal-at",
-                  "file": "docs/reference/dashboard/utils/grant-refusal-at.mdx"
+                  "file": "docs/reference/dashboard/utils/grant-refusal-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "GrantRefusalReason",
                   "slug": "grant-refusal-reason",
-                  "file": "docs/reference/dashboard/utils/grant-refusal-reason.mdx"
+                  "file": "docs/reference/dashboard/utils/grant-refusal-reason.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ListedEntityIds",
                   "slug": "listed-entity-ids",
-                  "file": "docs/reference/dashboard/utils/listed-entity-ids.mdx"
+                  "file": "docs/reference/dashboard/utils/listed-entity-ids.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PermissionAppliesAt",
                   "slug": "permission-applies-at",
-                  "file": "docs/reference/dashboard/utils/permission-applies-at.mdx"
+                  "file": "docs/reference/dashboard/utils/permission-applies-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PermissionsHeldAt",
                   "slug": "permissions-held-at",
-                  "file": "docs/reference/dashboard/utils/permissions-held-at.mdx"
+                  "file": "docs/reference/dashboard/utils/permissions-held-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "RoleScope",
                   "slug": "role-scope",
-                  "file": "docs/reference/dashboard/utils/role-scope.mdx"
+                  "file": "docs/reference/dashboard/utils/role-scope.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ScopeKindOption",
                   "slug": "scope-kind-option",
-                  "file": "docs/reference/dashboard/utils/scope-kind-option.mdx"
+                  "file": "docs/reference/dashboard/utils/scope-kind-option.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ScopeKindOptions",
                   "slug": "scope-kind-options",
-                  "file": "docs/reference/dashboard/utils/scope-kind-options.mdx"
+                  "file": "docs/reference/dashboard/utils/scope-kind-options.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ToRoleScope",
                   "slug": "to-role-scope",
-                  "file": "docs/reference/dashboard/utils/to-role-scope.mdx"
+                  "file": "docs/reference/dashboard/utils/to-role-scope.mdx",
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 }
-              ]
+              ],
+              "lastModified": "2026-12-08T13:57:27+01:00"
             },
             {
               "title": "Vite Plugin",
@@ -6805,9 +6868,11 @@
                 {
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
-                  "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx"
+                  "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
+                  "lastModified": "2026-12-21T13:06:49Z"
                 }
-              ]
+              ],
+              "lastModified": "2026-01-28T14:49:21+01:00"
             }
           ],
           "lastModified": "2026-12-08T13:57:27+01:00"
@@ -6828,19 +6893,23 @@
             {
               "title": "Products",
               "slug": "products",
-              "file": "docs/user-guide/catalog/products.mdx"
+              "file": "docs/user-guide/catalog/products.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Facets",
               "slug": "facets",
-              "file": "docs/user-guide/catalog/facets.mdx"
+              "file": "docs/user-guide/catalog/facets.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             },
             {
               "title": "Collections",
               "slug": "collections",
-              "file": "docs/user-guide/catalog/collections.mdx"
+              "file": "docs/user-guide/catalog/collections.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             }
-          ]
+          ],
+          "lastModified": "2026-02-12T16:47:03+01:00"
         },
         {
           "title": "Orders",
@@ -6850,24 +6919,29 @@
             {
               "title": "Orders",
               "slug": "orders",
-              "file": "docs/user-guide/orders/orders.mdx"
+              "file": "docs/user-guide/orders/orders.mdx",
+              "lastModified": "2026-12-17T16:36:46+01:00"
             },
             {
               "title": "Draft Orders",
               "slug": "draft-orders",
-              "file": "docs/user-guide/orders/draft-orders.mdx"
+              "file": "docs/user-guide/orders/draft-orders.mdx",
+              "lastModified": "2026-12-17T16:36:46+01:00"
             }
-          ]
+          ],
+          "lastModified": "2026-02-12T16:47:03+01:00"
         },
         {
           "title": "Customers",
           "slug": "customers",
-          "file": "docs/user-guide/customers/index.mdx"
+          "file": "docs/user-guide/customers/index.mdx",
+          "lastModified": "2026-12-18T12:18:15+01:00"
         },
         {
           "title": "Promotions",
           "slug": "promotions",
-          "file": "docs/user-guide/promotions/index.mdx"
+          "file": "docs/user-guide/promotions/index.mdx",
+          "lastModified": "2026-12-17T19:19:58+01:00"
         },
         {
           "title": "Settings",
@@ -6877,47 +6951,57 @@
             {
               "title": "Global Settings",
               "slug": "global-settings",
-              "file": "docs/user-guide/settings/global-settings.mdx"
+              "file": "docs/user-guide/settings/global-settings.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Administrators & Roles",
               "slug": "administrators-roles",
-              "file": "docs/user-guide/settings/administrators-roles.mdx"
+              "file": "docs/user-guide/settings/administrators-roles.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Stores, Markets and Sales Channels",
               "slug": "stores",
-              "file": "docs/user-guide/settings/stores.mdx"
+              "file": "docs/user-guide/settings/stores.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Countries & Zones",
               "slug": "countries-zones",
-              "file": "docs/user-guide/settings/countries-zones.mdx"
+              "file": "docs/user-guide/settings/countries-zones.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             },
             {
               "title": "Payment Methods",
               "slug": "payment-methods",
-              "file": "docs/user-guide/settings/payment-methods.mdx"
+              "file": "docs/user-guide/settings/payment-methods.mdx",
+              "lastModified": "2026-12-17T19:19:58+01:00"
             },
             {
               "title": "Shipping Methods",
               "slug": "shipping-methods",
-              "file": "docs/user-guide/settings/shipping-methods.mdx"
+              "file": "docs/user-guide/settings/shipping-methods.mdx",
+              "lastModified": "2026-12-17T20:57:11+01:00"
             },
             {
               "title": "Taxes",
               "slug": "taxes",
-              "file": "docs/user-guide/settings/taxes.mdx"
+              "file": "docs/user-guide/settings/taxes.mdx",
+              "lastModified": "2026-12-17T18:23:40+01:00"
             }
-          ]
+          ],
+          "lastModified": "2026-12-18T12:18:15+01:00"
         },
         {
           "title": "Localization",
           "slug": "localization",
-          "file": "docs/user-guide/localization/index.mdx"
+          "file": "docs/user-guide/localization/index.mdx",
+          "lastModified": "2026-12-17T22:09:56+01:00"
         }
       ],
-      "hidden": true
+      "hidden": true,
+      "lastModified": "2026-12-17T22:56:23+01:00"
     }
   ],
   "github": {
