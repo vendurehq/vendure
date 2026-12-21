@@ -100,7 +100,6 @@ import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
-import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 
@@ -1876,7 +1875,7 @@ export class OrderModifier {
 
     /**
      * The variant of a new line, with the price of its offer. The shop's offer needs the variant in
-     * the Store. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
+     * the Store of the Order. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
      * so its variant need not be in the Store.
      */
     private async getProductVariantOrThrow(
@@ -1896,7 +1895,7 @@ export class OrderModifier {
                       ctx,
                       ProductVariant,
                       productVariantId,
-                      getStoreIdOfRead(ctx),
+                      order.storeId,
                       options,
                   )
                 : await this.connection.getRepository(ctx, ProductVariant).findOne({

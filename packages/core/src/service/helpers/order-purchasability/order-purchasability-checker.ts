@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ModifyOrderInput } from '@vendure/common/lib/generated-types';
+import { AddItemInput, ModifyOrderInput } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
@@ -20,7 +20,6 @@ import { BuyerIdentityService } from '../../services/buyer-identity.service';
 import { BuyerVisibilityService } from '../../services/buyer-visibility.service';
 import { ProductVariantService } from '../../services/product-variant.service';
 import { RequestContextService } from '../request-context/request-context.service';
-import { getStoreIdOfRead } from '../utils/owner-scope';
 
 /**
  * A variant to price as a new line of an Order.
@@ -31,6 +30,12 @@ export interface LineToPrice {
     customFields?: { [key: string]: any };
     sellerId?: ID | null;
 }
+
+/**
+ * An item to add, with the OrderLine custom fields that the GraphQL input has when they are
+ * configured.
+ */
+type AddItemWithCustomFields = AddItemInput & { customFields?: { [key: string]: any } };
 
 /**
  * @description
@@ -150,11 +155,14 @@ export class OrderPurchasabilityChecker {
 
     /**
      * The variant to add to an Order, with its Product and TaxCategory, or undefined if it is
-     * deleted. The shop's own offer must be in the Store of the context. A Seller's offer is listed
-     * by the Seller's Listing instead, which `getItemGateReason()` checks.
+     * deleted. The shop's own offer must be in the Store of the Order, whatever the Store of the
+     * request: a modification may add a variant that is not enabled, so this is where it is
+     * kept to the Store. A Seller's offer is listed by the Seller's Listing instead, which
+     * `getItemGateReason()` checks.
      */
     async findVariantToAdd(
         ctx: RequestContext,
+        order: Pick<Order, 'storeId'>,
         productVariantId: ID,
         sellerId: ID | null = null,
     ): Promise<ProductVariant | undefined> {
@@ -165,7 +173,7 @@ export class OrderPurchasabilityChecker {
                     deletedAt: IsNull(),
                 },
                 loadEagerRelations: false,
-                ...(sellerId == null ? { channelId: getStoreIdOfRead(ctx) } : {}),
+                ...(sellerId == null ? { storeId: order.storeId } : {}),
             });
         } catch (e: unknown) {
             if (e instanceof EntityNotFoundError) return undefined;
@@ -246,27 +254,33 @@ export class OrderPurchasabilityChecker {
         input: ModifyOrderInput,
         order: Order,
     ): Promise<UnpurchasableVariantError | undefined> {
-        const newLines: LineToPrice[] = [];
-        for (const item of input.addItems ?? []) {
-            const sellerId = item.sellerId ?? null;
-            const variant = await this.findVariantToAdd(ctx, item.productVariantId, sellerId);
-            if (!variant) {
-                continue;
-            }
-            const reason = await this.getItemGateReason(ctx, order, variant, {
-                sellerId,
-                allowDisabled: true,
-            });
-            if (reason) {
-                return new UnpurchasableVariantError(variant.id, reason);
-            }
-            newLines.push({
-                variant,
-                quantity: item.quantity,
-                customFields: (item as any).customFields,
-                sellerId,
-            });
+        const items: AddItemWithCustomFields[] = input.addItems ?? [];
+        const checked = await Promise.all(
+            items.map(async item => {
+                const sellerId = item.sellerId ?? null;
+                const variant = await this.findVariantToAdd(ctx, order, item.productVariantId, sellerId);
+                if (!variant) {
+                    return undefined;
+                }
+                const reason = await this.getItemGateReason(ctx, order, variant, {
+                    sellerId,
+                    allowDisabled: true,
+                });
+                const line: LineToPrice = {
+                    variant,
+                    quantity: item.quantity,
+                    customFields: item.customFields,
+                    sellerId,
+                };
+                return { line, reason };
+            }),
+        );
+        // The first item that is refused, in the order of the input
+        const refused = checked.find(result => result?.reason);
+        if (refused?.reason) {
+            return new UnpurchasableVariantError(refused.line.variant.id, refused.reason);
         }
+        const newLines = checked.flatMap(result => (result ? [result.line] : []));
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         return this.findUnpurchasableLine(ctx, order, [
             ...newLines,
@@ -285,7 +299,7 @@ export class OrderPurchasabilityChecker {
         productVariantId: ID,
         sellerId: ID | null = null,
     ): Promise<boolean> {
-        const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
+        const variant = await this.findVariantToAdd(ctx, order, productVariantId, sellerId);
         if (!variant) {
             return true;
         }

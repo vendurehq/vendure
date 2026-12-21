@@ -706,10 +706,10 @@ export class StockLevelService {
      * @description
      * Returns every {@link StockLevel} of the given {@link ProductVariant}, whatever its
      * {@link StockLocation} or Store, with the write lock of
-     * {@link TransactionalConnection}`.lockRows()` held until the surrounding transaction commits. Use it when the returned figures decide how much
-     * stock to allocate and the allocation happens in the same transaction: a second
-     * transaction for the same variant waits here until the first commits, then reads the
-     * updated `stockAllocated`.
+     * {@link TransactionalConnection}`.lockRows()` held until the surrounding transaction
+     * commits. Use it when the returned figures decide how much stock to allocate and the
+     * allocation happens in the same transaction: a second transaction for the same variant
+     * waits here until the first commits, then reads the updated `stockAllocated`.
      *
      * The rows are read by the locking statement itself. On MySQL and MariaDB a plain SELECT
      * under REPEATABLE READ keeps returning the transaction's opening snapshot, while a locking

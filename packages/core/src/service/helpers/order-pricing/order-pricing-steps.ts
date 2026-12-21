@@ -613,9 +613,10 @@ export function capShippingDiscounts(order: Order) {
         if (discount <= maxDiscount) {
             continue;
         }
-        // The discounts add up to the price exactly, and none is scaled above itself or below 0
+        // The discounts add up to the price exactly, and none is scaled above itself or below 0.
+        // A positive PROMOTION adjustment weighs nothing, so it is scaled to 0 with the rest.
         const scaled = prorate(
-            promotionAdjustments.map(a => -a.amount),
+            promotionAdjustments.map(a => Math.max(0, -a.amount)),
             maxDiscount,
         );
         shippingLine.adjustments = shippingLine.adjustments.map(adjustment => {

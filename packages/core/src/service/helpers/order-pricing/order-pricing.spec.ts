@@ -1863,6 +1863,23 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-1, -1, 0, 0]);
                 });
 
+                it('gives a positive PROMOTION adjustment no weight when scaling the discounts', () => {
+                    const shippingLine = new ShippingLine({
+                        listPrice: 400,
+                        listPriceIncludesTax: false,
+                        taxLines: [],
+                        adjustments: [
+                            promotionAdjustment('PROMOTION:1', -600),
+                            promotionAdjustment('PROMOTION:2', 100),
+                        ],
+                    });
+                    const order = new Order({ shippingLines: [shippingLine] });
+
+                    capShippingDiscounts(order);
+
+                    expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-400, 0]);
+                });
+
                 it('leaves a discount within the shipping price untouched', () => {
                     const shippingLine = new ShippingLine({
                         listPrice: 500,
