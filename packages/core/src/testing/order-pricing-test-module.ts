@@ -88,7 +88,7 @@ export async function createOrderPricingTestModule() {
     const strategy = new DefaultOrderPricingStrategy();
     await strategy.init(new Injector(module as unknown as ModuleRef));
     (config.orderOptions as any).orderPricingStrategy = strategy;
-    (strategy as any).productVariantService = { applyChannelPriceAndTax: (variant: unknown) => variant };
+    (strategy as any).productVariantService = { applyStorePriceAndTax: (variant: unknown) => variant };
     config.orderOptions.orderItemPriceCalculationStrategy = {
         calculateUnitPrice: (ctx, variant: any) => ({
             price: variant.listPrice,

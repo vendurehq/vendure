@@ -239,11 +239,11 @@ export const CacheKey = {
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
-    VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
-    CatalogGates: 'ChannelEnabledChecker.catalogGates',
-    CatalogGateReasonLoader: 'ChannelEnabledChecker.catalogGateReasonLoader',
+    VariantPricedInStoreLoader: (storeId: ID) => `StoreEnabledChecker.pricedLoader:${storeId}`,
+    CatalogGates: 'StoreEnabledChecker.catalogGates',
+    CatalogGateReasonLoader: 'StoreEnabledChecker.catalogGateReasonLoader',
     ListedWithoutRowLoader: (entityName: string, storeId: ID) =>
-        `ChannelEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
+        `StoreEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
     /** `promotionIds`: the ids of the Promotions that were checked, which include the Sellers' of an Order */
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined, promotionIds: ID[]) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}:${promotionIds

@@ -93,7 +93,7 @@ export class ActiveOrderService {
         }
         if (order) {
             order = await this.orderService.followRequestSalesChannel(ctx, order);
-            order = await this.orderService.applyPriceAdjustmentsIfStale(ctx, order);
+            order = await this.orderService.repriceOrderIfStale(ctx, order);
         }
         return order || undefined;
     }

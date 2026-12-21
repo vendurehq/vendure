@@ -1,6 +1,6 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
-import type { PriceListCatalogOffers, PriceListResolutionScope } from './price-list-resolver';
+import type { PriceListCatalogOffers, PriceListResolutionScope } from './price-resolver';
 
 /**
  * The catalog prices which a ProductVariant object carries, by scope: the offers of the shop and of

@@ -373,7 +373,7 @@ function shareOrderDiscount(
     }
     // A discount is negative, so each line's room is its prorated price as a negative amount.
     const room = lines.map(lineRoom);
-    const placedInChannelBasis = lines.map(() => 0);
+    const placedInStoreBasis = lines.map(() => 0);
     const shares = lines.map(() => 0);
     // As in prorate(), lines that all weigh 0 share the discount equally. Otherwise a line that
     // weighs 0 takes none of it.
@@ -391,16 +391,16 @@ function shareOrderDiscount(
         );
         const filled: number[] = [];
         open.forEach((i, k) => {
-            const inChannelBasis = placedInChannelBasis[i] + split[k];
-            const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
+            const inStoreBasis = placedInStoreBasis[i] + split[k];
+            const inLineBasis = adjustmentAmount(deps, lines[i], inStoreBasis, includesTax);
             if (inLineBasis <= room[i]) {
                 // The line takes only its prorated price; the rest of its share goes to the others,
                 // except the part that the weights give its cancelled units, up to what those units
                 // could take at the line's price per unit. That part stays with them (OSS-1820 will
                 // store it on the CancellationLine).
                 shares[i] = room[i];
-                const taken = amountInChannelBasis(deps, lines[i], room[i], includesTax);
-                const cancelledPart = roundMoney((inChannelBasis * cancelledWeights[i]) / lineWeights[i]);
+                const taken = amountInStoreBasis(deps, lines[i], room[i], includesTax);
+                const cancelledPart = roundMoney((inStoreBasis * cancelledWeights[i]) / lineWeights[i]);
                 // Only units that were placed and are gone count. An active order's lines have an
                 // orderPlacedQuantity of 0, and a modification can add units.
                 const { quantity } = lines[i];
@@ -412,15 +412,15 @@ function shareOrderDiscount(
                         : -roundMoney(
                               lineWithTaxBasis(lines[i], lines[i].listPrice, includesTax) * cancelledUnits,
                           );
-                const kept = Math.max(inChannelBasis - taken, cancelledPart, cancelledRoom);
-                placedInChannelBasis[i] = taken + kept;
+                const kept = Math.max(inStoreBasis - taken, cancelledPart, cancelledRoom);
+                placedInStoreBasis[i] = taken + kept;
                 filled.push(i);
             } else {
                 shares[i] = inLineBasis;
-                placedInChannelBasis[i] = inChannelBasis;
+                placedInStoreBasis[i] = inStoreBasis;
             }
         });
-        remaining = amount - placedInChannelBasis.reduce((total, share) => total + share, 0);
+        remaining = amount - placedInStoreBasis.reduce((total, share) => total + share, 0);
         if (!filled.length) {
             break;
         }
@@ -432,7 +432,7 @@ function shareOrderDiscount(
 /**
  * The inverse of `adjustmentAmount`: a share in the line's price basis, in the Store's basis.
  */
-function amountInChannelBasis(
+function amountInStoreBasis(
     deps: OrderPricingStepDeps,
     line: OrderLine,
     amount: number,

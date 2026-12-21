@@ -41,7 +41,7 @@ type ProductVariant implements Node {
     tracksInventory: Boolean!
     """
     The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-    is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+    is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
     StockLocations of the active Store. Use `stockLevels` for the per-location values.
     """
     stockOnHand: Int!
@@ -58,7 +58,7 @@ type ProductVariant implements Node {
     stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"
-    useGlobalOutOfStockThreshold: Boolean!
+    useStoreOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
     """
     The entries of the ProductVariant in every PriceList the context can read, with their lists, so

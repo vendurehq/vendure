@@ -324,11 +324,11 @@ describe('EntityHydrator', () => {
         /**
          * Drives the real hydrate() against a stubbed query builder that returns a fixed
          * hydrated result. The ProductPriceApplicator is the real implementation with stubbed
-         * strategies, so a crash in applyChannelPriceAndTax() is a real crash, not a mock
+         * strategies, so a crash in applyStorePriceAndTax() is a real crash, not a mock
          * artefact. A relation array can contain `null`/`undefined` elements —
          * getRelationEntityAtPath() pushes them deliberately — and the price application at the
          * hydrate() call site must neither skip the whole array because of one (the `[0]` sample
-         * did) nor pass one to applyChannelPriceAndTax(), which dereferences its argument.
+         * did) nor pass one to applyStorePriceAndTax(), which dereferences its argument.
          */
         function createHydrator(children: any[]) {
             const variantMetadata = {

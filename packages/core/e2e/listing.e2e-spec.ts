@@ -351,7 +351,7 @@ describe('Listing', () => {
             const updateVariant = (input: Record<string, unknown>) =>
                 adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_1', ...input }] });
             // Tracked only in the ALL Store, whose threshold applies
-            await updateVariant({ useGlobalOutOfStockThreshold: true, trackInventory: GlobalFlag.INHERIT });
+            await updateVariant({ useStoreOutOfStockThreshold: true, trackInventory: GlobalFlag.INHERIT });
             await updateStore('T_1', false, 0);
             await updateStore(allStoreId, true, -3);
             try {

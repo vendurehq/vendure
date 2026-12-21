@@ -4,7 +4,7 @@ import type { Store } from '../../entity/store/store.entity';
 /**
  * @description
  * Resolves the `outOfStockThreshold` of a ProductVariant: the stock level below which it may not
- * be sold. A variant with `useGlobalOutOfStockThreshold` takes it from the Store, otherwise it
+ * be sold. A variant with `useStoreOutOfStockThreshold` takes it from the Store, otherwise it
  * uses its own `outOfStockThreshold`.
  *
  * Pass the Store the request (or Order) belongs to. `GlobalSettings.outOfStockThreshold` is no
@@ -14,8 +14,8 @@ import type { Store } from '../../entity/store/store.entity';
  * @since 4.0.0
  */
 export function resolveOutOfStockThreshold(
-    variant: Pick<ProductVariant, 'useGlobalOutOfStockThreshold' | 'outOfStockThreshold'>,
+    variant: Pick<ProductVariant, 'useStoreOutOfStockThreshold' | 'outOfStockThreshold'>,
     store: Pick<Store, 'outOfStockThreshold'>,
 ): number {
-    return variant.useGlobalOutOfStockThreshold ? store.outOfStockThreshold : variant.outOfStockThreshold;
+    return variant.useStoreOutOfStockThreshold ? store.outOfStockThreshold : variant.outOfStockThreshold;
 }

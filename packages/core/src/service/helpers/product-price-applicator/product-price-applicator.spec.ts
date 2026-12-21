@@ -124,13 +124,13 @@ describe('ProductPriceApplicator', () => {
         // Apply price with Store A (zoneDefault = 20% standard tax)
         ctx.setScope(storeA);
         const variantA = createVariant();
-        await applicator.applyChannelPriceAndTax(variantA, ctx);
+        await applicator.applyStorePriceAndTax(variantA, ctx);
         expect(variantA.taxRateApplied.value).toBe(20);
 
         // Switch to Store B (zoneOther = 15% standard tax)
         ctx.setScope(storeB);
         const variantB = createVariant();
-        await applicator.applyChannelPriceAndTax(variantB, ctx);
+        await applicator.applyStorePriceAndTax(variantB, ctx);
 
         // Without the fix, this would return 20 (Store A's cached tax zone)
         expect(variantB.taxRateApplied.value).toBe(15);
@@ -138,7 +138,7 @@ describe('ProductPriceApplicator', () => {
         // Switch back to Store A to verify its cache entry is intact
         ctx.setScope(storeA);
         const variantA2 = createVariant();
-        await applicator.applyChannelPriceAndTax(variantA2, ctx);
+        await applicator.applyStorePriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
     });
 
@@ -155,7 +155,7 @@ describe('ProductPriceApplicator', () => {
         it('gives no catalog price in a global context without a Store', async () => {
             const ctx = new RequestContext({ ...contextOptions, isGlobal: true });
             expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
-            const priced = await createApplicator().applyChannelPriceAndTax(variant(), ctx);
+            const priced = await createApplicator().applyStorePriceAndTax(variant(), ctx);
             expect([priced.listPrice, priced.listPriceList]).toEqual([null, null]);
         });
 
@@ -165,7 +165,7 @@ describe('ProductPriceApplicator', () => {
                 seller: new Seller({ id: 'seller-1', name: 'Seller' }),
             });
             expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
-            const priced = await createApplicator().applyChannelPriceAndTax(variant(), ctx);
+            const priced = await createApplicator().applyStorePriceAndTax(variant(), ctx);
             expect([priced.listPrice, priced.listPriceList]).toEqual([null, null]);
         });
 
@@ -177,7 +177,7 @@ describe('ProductPriceApplicator', () => {
             });
             expect(ctx.store).toBeDefined();
             expect(ctx.market).toBeUndefined();
-            await expect(createApplicator().applyChannelPriceAndTax(variant(), ctx)).rejects.toThrow(
+            await expect(createApplicator().applyStorePriceAndTax(variant(), ctx)).rejects.toThrow(
                 'error.request-context-scope-not-set',
             );
         });
@@ -208,8 +208,8 @@ describe('ProductPriceApplicator', () => {
             const v2 = new ProductVariant({ id: 'v2', taxCategory: taxCategoryStandard });
 
             await Promise.all([
-                applicator.applyChannelPriceAndTax(v1, ctx),
-                applicator.applyChannelPriceAndTax(v2, ctx),
+                applicator.applyStorePriceAndTax(v1, ctx),
+                applicator.applyStorePriceAndTax(v2, ctx),
             ]);
 
             expect(v1.listPrice).toBe(1000);
@@ -218,7 +218,7 @@ describe('ProductPriceApplicator', () => {
             expect(queries).toEqual([{ variantIds: ['v1', 'v2'], storeId: 'store-a' }]);
         });
 
-        it('preloadChannelPrices() resolves a list in one query', async () => {
+        it('preloadStorePrices() resolves a list in one query', async () => {
             const { resolver, queries } = createResolver(stored);
             const applicator = createApplicator(resolver);
             const ctx = createCtx();
@@ -226,9 +226,9 @@ describe('ProductPriceApplicator', () => {
                 id => new ProductVariant({ id, taxCategory: taxCategoryStandard }),
             );
 
-            await applicator.preloadChannelPrices(ctx, variants);
+            await applicator.preloadStorePrices(ctx, variants);
             for (const variant of variants) {
-                await applicator.applyChannelPriceAndTax(variant, ctx);
+                await applicator.applyStorePriceAndTax(variant, ctx);
             }
 
             expect(variants.map(v => v.listPrice)).toEqual([1000, 3000]);
@@ -240,7 +240,7 @@ describe('ProductPriceApplicator', () => {
             const applicator = createApplicator(resolver);
             const variant = new ProductVariant({ id: 'v3', taxCategory: taxCategoryStandard });
 
-            await applicator.applyChannelPriceAndTax(variant, createCtx());
+            await applicator.applyStorePriceAndTax(variant, createCtx());
 
             expect(variant.listPrice).toBeNull();
             expect(variant.price).toBeNull();
@@ -262,7 +262,7 @@ describe('ProductPriceApplicator', () => {
             const applicator = createApplicator(resolver);
             const variant = new ProductVariant({ id: 'v1', taxCategory: taxCategoryStandard });
 
-            await applicator.applyChannelPriceAndTax(variant, createCtx());
+            await applicator.applyStorePriceAndTax(variant, createCtx());
 
             expect(variant.listPriceIncludesTax).toBe(true);
         });
@@ -278,9 +278,9 @@ describe('ProductPriceApplicator', () => {
                 translations: [{ languageCode: LanguageCode.en, name: 'Variant 1' }],
             });
 
-            await applicator.applyChannelPriceAndTax(variant, ctx);
+            await applicator.applyStorePriceAndTax(variant, ctx);
             const copy = translateEntity(variant, LanguageCode.en);
-            await applicator.applyChannelPriceAndTax(copy, ctx);
+            await applicator.applyStorePriceAndTax(copy, ctx);
 
             expect(copy.listPrice).toBe(1000);
             expect(queries.length).toBe(1);
@@ -293,13 +293,13 @@ describe('ProductPriceApplicator', () => {
             const ctx = createCtx();
             const variant = new ProductVariant({ id: 'v1', taxCategory: taxCategoryStandard });
 
-            await applicator.applyChannelPriceAndTax(variant, ctx);
+            await applicator.applyStorePriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
             ctx.setScope(storeB);
-            await applicator.applyChannelPriceAndTax(variant, ctx);
+            await applicator.applyStorePriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(2000);
             ctx.setScope(storeA);
-            await applicator.applyChannelPriceAndTax(variant, ctx);
+            await applicator.applyStorePriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
 
             expect(queries.map(q => q.storeId)).toEqual(['store-a', 'store-b']);

@@ -40,7 +40,7 @@ import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-produ
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
 import { DefaultVariantComponentStrategy } from './catalog/default-variant-component-strategy';
-import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
+import { MultiStoreStockLocationStrategy } from './catalog/multi-store-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
 import { DefaultMoneyStrategy } from './entity/default-money-strategy';
 import { DefaultSlugStrategy } from './entity/default-slug-strategy';
@@ -163,7 +163,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         listingApprovalStrategy: new DefaultListingApprovalStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         variantComponentStrategy: new DefaultVariantComponentStrategy(),
-        stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+        stockLocationStrategy: new MultiStoreStockLocationStrategy(),
     },
     assetOptions: {
         assetNamingStrategy: new DefaultAssetNamingStrategy(),

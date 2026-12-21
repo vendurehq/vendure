@@ -601,7 +601,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             withOtherLinesOfGroups(order, lines),
             (variant, sellerId) =>
                 sellerId == null
-                    ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+                    ? this.productVariantService.applyStorePriceAndTax(variant, ctx, order)
                     : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
             line => line.initialListPrice == null,
         );

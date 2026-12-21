@@ -1280,7 +1280,7 @@ export type CreateProductVariantInput = {
   taxCategoryId?: InputMaybe<Scalars['ID']['input']>;
   trackInventory?: InputMaybe<GlobalFlag>;
   translations: Array<ProductVariantTranslationInput>;
-  useGlobalOutOfStockThreshold?: InputMaybe<Scalars['Boolean']['input']>;
+  useStoreOutOfStockThreshold?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type CreateProductVariantOptionInput = {
@@ -2598,6 +2598,7 @@ export type FulfillmentStateTransitionError = ErrorResult & {
 
 export enum GlobalFlag {
   FALSE = 'FALSE',
+  /** Take the value from the Store. */
   INHERIT = 'INHERIT',
   TRUE = 'TRUE'
 }
@@ -7032,7 +7033,7 @@ export type ProductVariant = Node & {
   stockMovements: StockMovementList;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand: Scalars['Int']['output'];
@@ -7061,7 +7062,7 @@ export type ProductVariant = Node & {
   translations: Array<ProductVariantTranslation>;
   updatedAt: Scalars['DateTime']['output'];
   /** When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings */
-  useGlobalOutOfStockThreshold: Scalars['Boolean']['output'];
+  useStoreOutOfStockThreshold: Scalars['Boolean']['output'];
 };
 
 
@@ -7124,7 +7125,7 @@ export type ProductVariantFilterParameter = {
   stockLevel?: InputMaybe<StringOperators>;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<NumberOperators>;
@@ -7142,7 +7143,7 @@ export type ProductVariantFilterParameter = {
   tracksInventory?: InputMaybe<BooleanOperators>;
   updatedAt?: InputMaybe<DateOperators>;
   /** When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings */
-  useGlobalOutOfStockThreshold?: InputMaybe<BooleanOperators>;
+  useStoreOutOfStockThreshold?: InputMaybe<BooleanOperators>;
 };
 
 export type ProductVariantList = PaginatedList & {
@@ -7203,7 +7204,7 @@ export type ProductVariantSortParameter = {
   stockLevel?: InputMaybe<SortOrder>;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<SortOrder>;
@@ -7220,7 +7221,7 @@ export type ProductVariantSortParameter = {
   tracksInventory?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
   /** When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings */
-  useGlobalOutOfStockThreshold?: InputMaybe<SortOrder>;
+  useStoreOutOfStockThreshold?: InputMaybe<SortOrder>;
 };
 
 /**
@@ -9254,7 +9255,7 @@ export type Store = Node & {
   globalCatalog: StoreGlobalCatalog;
   id: Scalars['ID']['output'];
   markets: MarketList;
-  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  /** The stock level below which a variant with useStoreOutOfStockThreshold may not be sold */
   outOfStockThreshold: Scalars['Int']['output'];
   /** The CustomerPool which the Store's customers come from */
   pool: CustomerPool;
@@ -9300,7 +9301,7 @@ export type StoreFilterParameter = {
   /** Which globally owned products and collections the Store sells */
   globalCatalog?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
-  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  /** The stock level below which a variant with useStoreOutOfStockThreshold may not be sold */
   outOfStockThreshold?: InputMaybe<NumberOperators>;
   /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
   trackInventory?: InputMaybe<BooleanOperators>;
@@ -9443,7 +9444,7 @@ export type StoreSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
-  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  /** The stock level below which a variant with useStoreOutOfStockThreshold may not be sold */
   outOfStockThreshold?: InputMaybe<SortOrder>;
   /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
   trackInventory?: InputMaybe<SortOrder>;
@@ -10113,7 +10114,7 @@ export type UpdateProductVariantInput = {
   taxCategoryId?: InputMaybe<Scalars['ID']['input']>;
   trackInventory?: InputMaybe<GlobalFlag>;
   translations?: InputMaybe<Array<ProductVariantTranslationInput>>;
-  useGlobalOutOfStockThreshold?: InputMaybe<Scalars['Boolean']['input']>;
+  useStoreOutOfStockThreshold?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /**

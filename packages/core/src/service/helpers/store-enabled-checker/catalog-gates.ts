@@ -7,7 +7,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
 
 // The Market and SalesChannel gates of the catalog (RFC 6.5, 6.6). They come after the Listing
-// gate of the Store (`ChannelEnabledChecker`), and the same for every buyer:
+// gate of the Store (`StoreEnabledChecker`), and the same for every buyer:
 //
 // * MARKET_EXCLUDED: the request's Market excludes the variant or its Product.
 // * NOT_IN_SALES_CHANNEL: the request's SalesChannel does not offer it. Under `ALL_EXCEPT` its

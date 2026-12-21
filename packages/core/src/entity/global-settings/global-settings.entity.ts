@@ -42,7 +42,7 @@ export class GlobalSettings extends VendureEntity implements HasCustomFields {
      * The pre-v4 `GlobalSettings.outOfStockThreshold` value, kept in its original column until
      * `migrateOutOfStockThresholdToChannels()` has copied it to every Store and set it to `null`.
      * It is not exposed in the API and nothing else reads it: from v4.0, `Store.outOfStockThreshold`
-     * is used by every ProductVariant with `useGlobalOutOfStockThreshold`. Keeping the column on the
+     * is used by every ProductVariant with `useStoreOutOfStockThreshold`. Keeping the column on the
      * entity stops `synchronize` and generated migrations from dropping the value before it has
      * been copied.
      *

@@ -273,7 +273,7 @@ a warning that names the dropped layers. To change only the base strategy and ke
 ```ts
 config.catalogOptions.stockLocationStrategy = replaceBase(
     config.catalogOptions.stockLocationStrategy,
-    new MultiChannelStockLocationStrategy(),
+    new MultiStoreStockLocationStrategy(),
 );
 ```
 
