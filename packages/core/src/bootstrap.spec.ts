@@ -8,6 +8,7 @@ import { PriceCalculationResult } from './common/types/common-types';
 import { CustomFieldConfig } from './config/custom-field/custom-field-types';
 import { Logger } from './config/logger/vendure-logger';
 import { mergeConfig } from './config/merge-config';
+import { ActiveOrderStrategy } from './config/order/active-order-strategy';
 import { OrderItemPriceCalculationStrategy } from './config/order/order-item-price-calculation-strategy';
 import {
     composeStrategy,
@@ -604,6 +605,104 @@ describe('runPluginConfigurations() with strategy layers', () => {
         const config = await runPluginConfigurations(projectConfig);
         expect(warn).not.toHaveBeenCalled();
         expect(await callOrder(config)).toEqual(['Layer200', 'TestBasePrice']);
+    });
+});
+
+describe('runPluginConfigurations() with list options', () => {
+    function activeOrderStrategy(name: string) {
+        const strategy = class implements ActiveOrderStrategy {
+            readonly name = name;
+            determineActiveOrder() {
+                return Promise.resolve(undefined);
+            }
+        };
+        Object.defineProperty(strategy, 'name', { value: name });
+        return strategy;
+    }
+
+    const DefaultEntry = activeOrderStrategy('DefaultEntry');
+    const ProjectEntry = activeOrderStrategy('ProjectEntry');
+    const PluginEntry = activeOrderStrategy('PluginEntry');
+
+    function makeListConfig(
+        plugins: RuntimeVendureConfig['plugins'],
+        activeOrder: unknown = [new DefaultEntry(), new ProjectEntry()],
+    ): RuntimeVendureConfig {
+        return {
+            ...makeConfig({ plugins }),
+            orderOptions: { activeOrderStrategy: activeOrder },
+        } as unknown as RuntimeVendureConfig;
+    }
+
+    function pluginSetting(name: string, list: (existing: ActiveOrderStrategy[]) => unknown) {
+        @VendurePlugin({
+            configuration: cfg => {
+                (cfg.orderOptions as any).activeOrderStrategy = list(cfg.orderOptions.activeOrderStrategy);
+                return cfg;
+            },
+        })
+        class ListPlugin {}
+        Object.defineProperty(ListPlugin, 'name', { value: name });
+        return ListPlugin;
+    }
+
+    const names = (config: RuntimeVendureConfig) =>
+        config.orderOptions.activeOrderStrategy.map(s => s.constructor.name);
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('keeps the existing entries when a plugin spreads the list, and logs no warning', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        const plugin = pluginSetting('AddingPlugin', existing => [new PluginEntry(), ...existing]);
+
+        const config = await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(names(config)).toEqual(['PluginEntry', 'DefaultEntry', 'ProjectEntry']);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns with the plugin and the dropped entries when a plugin replaces the list', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        const plugin = pluginSetting('ReplacingPlugin', () => [new PluginEntry()]);
+
+        const config = await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(names(config)).toEqual(['PluginEntry']);
+        expect(warn).toHaveBeenCalledWith(
+            'The plugin "ReplacingPlugin" replaced "orderOptions.activeOrderStrategy" and dropped ' +
+                'DefaultEntry, ProjectEntry. To add an entry, assign a new array that contains the existing entries.',
+        );
+    });
+
+    it('counts an entry that a plugin wrapped with a layer as kept', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        class PassThroughLayer extends StrategyLayer.passThrough<ActiveOrderStrategy>() {
+            static priority = 100;
+        }
+        const plugin = pluginSetting('WrappingPlugin', existing =>
+            existing.map(entry => composeStrategy(PassThroughLayer, entry)),
+        );
+
+        await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('refuses a single activeOrderStrategy in the config', async () => {
+        await expect(runPluginConfigurations(makeListConfig([], new DefaultEntry()))).rejects.toThrow(
+            'The config sets orderOptions.activeOrderStrategy to a single value, not an array.',
+        );
+    });
+
+    it('refuses a nested activeOrderStrategy list and names the plugin that set it', async () => {
+        const plugin = pluginSetting('NestingPlugin', existing => [existing, new PluginEntry()]);
+
+        await expect(runPluginConfigurations(makeListConfig([plugin]))).rejects.toThrow(
+            'The plugin "NestingPlugin" sets orderOptions.activeOrderStrategy to an array that contains an entry ' +
+                'which is not a strategy, such as a nested array.',
+        );
     });
 });
 

@@ -153,11 +153,17 @@ import { TokenActiveOrderStrategy } from './token-active-order-strategy';
 export class TokenCartPlugin {}
 ```
 
-The `configuration` functions can run more than once in a process, for example when the server and the worker are
-bootstrapped in one process, so add an entry only if the list does not have one of its class yet. Put the entry first
-in the new array if it must be called before the existing entries, and last otherwise. The project has the last word
-on the order and the content of a list: it can put a plugin of its own at the end of the `plugins` array and set the
-list there.
+This is the recommended form for every list option. The `configuration` functions can run more than once in a
+process, for example when the server and the worker are bootstrapped in one process, so add an entry only if the list
+does not have one of its class yet. Put the entry first in the new array if it must be called before the existing
+entries, and last otherwise.
+
+Vendure logs a warning when a plugin's `configuration` function drops an entry of a list option, and names the plugin
+and the dropped entries. An entry that the plugin wrapped with a layer counts as kept. Vendure refuses to start when
+`orderOptions.activeOrderStrategy` is not a flat array of strategies.
+
+The project has the last word on the order and the content of a list: it can put a plugin of its own at the end of the
+`plugins` array and set the list there.
 
 ```ts title="src/vendure-config.ts"
 @VendurePlugin({
@@ -177,6 +183,9 @@ export const config: VendureConfig = {
     plugins: [TokenCartPlugin, ActiveOrderListPlugin],
 };
 ```
+
+This plugin replaces the whole list on purpose, so Vendure logs a warning for the entries it drops. Write it only in a
+project's own config, where the project decides the list; a plugin that others install adds its entry as shown above.
 
 ### Changing a configured strategy with layers
 
