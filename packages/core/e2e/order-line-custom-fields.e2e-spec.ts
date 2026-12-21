@@ -310,6 +310,14 @@ const customConfig = mergeConfig(testConfig(), {
             },
             // Only server-side code can set an internal field.
             { name: 'internalField', type: 'string', internal: true, nullable: true },
+            // An internal field that identifies a line, so it always takes part in line matching.
+            {
+                name: 'lineIdentityField',
+                type: 'string',
+                internal: true,
+                nullable: true,
+                orderLineMatching: 'always',
+            },
             {
                 name: 'superAdminField',
                 type: 'string',
@@ -894,6 +902,15 @@ describe('OrderLine Custom Fields', () => {
                 } as any);
         }
 
+        async function setLineIdentity(orderLineId: string, value: string) {
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .update(decodeId(orderLineId), {
+                    customFields: { lineIdentityField: value },
+                } as any);
+        }
+
         it('merges into the existing line when the input has custom fields', async () => {
             const input = { productVariantId: 'T_1', quantity: 1, customFields: { stringField: 'merge' } };
             const { addItemToOrder: first } = await shopClient.query(
@@ -954,6 +971,46 @@ describe('OrderLine Custom Fields', () => {
             expect((matching as any).lines.length).toBe(1);
 
             const different = await addReadonlyValue('other value');
+            expect((different as any).lines.length).toBe(2);
+        });
+
+        it('does not merge a plain add into a line marked by an "always" field', async () => {
+            const input = { productVariantId: 'T_1', quantity: 1 };
+            const { addItemToOrder: first } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(first);
+            await setLineIdentity(first.lines[0].id, 'plan-42');
+
+            const { addItemToOrder: second } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(second);
+
+            expect(second.lines.length).toBe(2);
+        });
+
+        it('merges when server code passes the same "always" field value', async () => {
+            const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            orderGuard.assertSuccess(addItemToOrder);
+            await setLineIdentity(addItemToOrder.lines[0].id, 'plan-42');
+
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const orderService = server.app.get(OrderService);
+            const addWithPlan = (lineIdentityField: string) =>
+                orderService.addItemToOrder(ctx, decodeId(addItemToOrder.id), decodeId('T_1'), 1, {
+                    lineIdentityField,
+                });
+
+            const matching = await addWithPlan('plan-42');
+            expect((matching as any).lines.length).toBe(1);
+
+            const different = await addWithPlan('plan-7');
             expect((different as any).lines.length).toBe(2);
         });
     });
