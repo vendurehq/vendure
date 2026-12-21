@@ -3544,6 +3544,7 @@ export class OrderService implements OnApplicationBootstrap {
                             notPurchasable &&
                             (await this.orderPurchasabilityChecker.isNotListed(
                                 txCtx,
+                                order,
                                 line.productVariantId,
                                 line.sellerId,
                             ))

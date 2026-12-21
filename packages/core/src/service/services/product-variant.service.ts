@@ -1321,7 +1321,7 @@ export class ProductVariantService {
      * `allowDisabled`, the shop's own offer of a variant that is not enabled in the Store, or whose
      * Product is not, passes the listing gate. A Seller's offer still needs its Listing.
      *
-     * @since 4.0.0
+     * @internal
      */
     async getOfferGateReason(
         ctx: RequestContext,

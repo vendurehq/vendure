@@ -135,6 +135,14 @@ const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     }
 `);
 
+const variantPriceDocument = adminGraphql(`
+    query VariantPrice($id: ID!) {
+        productVariant(id: $id) {
+            id
+            price
+        }
+    }
+`);
 const orderMarketDocument = adminGraphql(`
     query OrderMarket($id: ID!) {
         order(id: $id) {
@@ -770,6 +778,10 @@ describe('Order modification', () => {
             expect(prices.length).toBeGreaterThan(0);
             await entries.remove(prices.map(price => entries.create({ ...price })));
             try {
+                const { productVariant } = await adminClient.query(variantPriceDocument, {
+                    id: line.productVariant.id,
+                });
+                expect(productVariant?.price).toBeNull();
                 const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
                     input: {
                         dryRun: true,
@@ -856,6 +868,30 @@ describe('Order modification', () => {
             expect(modifyOrder.totalWithTax).toBe(expectedTotal);
             expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
             await assertOrderIsUnchanged(order!);
+        });
+
+        // An Administrator may replace an item with a variant that the Store no longer sells
+        it('addItems variant that is disabled in the Store', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_5', enabled: false }],
+            });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        addItems: [{ productVariantId: 'T_5', quantity: 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
+                expect(modifyOrder.lines.some(l => l.productVariant.id === 'T_5')).toBe(true);
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: 'T_5', enabled: true }],
+                });
+            }
         });
 
         it('addItems with existing variant id increments existing OrderLine', async () => {

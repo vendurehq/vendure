@@ -3,8 +3,8 @@
  * Rounds each of the `exact` values down, then gives the units that are left to the values with
  * the largest remainders, earlier values first on a tie, so that the results add up to `target`.
  * Works for negative values, and for a `target` below the sum of the rounded-down values, which
- * takes units from the smallest remainders. Every split of an amount into integer parts in order
- * pricing uses it, so that the parts add up in the same way everywhere.
+ * takes units from the smallest remainders. The tax of a group of lines, the price of a kit,
+ * Order discounts and the cap on shipping discounts are split with it.
  */
 export function largestRemainder(exact: number[], target: number): number[] {
     const floors = exact.map(value => Math.floor(value + 1e-9));
@@ -29,9 +29,9 @@ export function largestRemainder(exact: number[], target: number): number[] {
  * @description
  * "Prorate" means "to divide, distribute, or calculate proportionately."
  *
- * Splits the integer `amount` into parts in proportion to the `weights`, which add up to the
- * `amount`, with `largestRemainder()`. When all the weights are 0, the parts are equal. An Order
- * discount is split over the OrderLines in this way.
+ * Splits the integer `amount` into parts in proportion to the `weights`, with
+ * `largestRemainder()`. The parts add up to the `amount`. When all the weights are 0, the parts
+ * are equal. An Order discount is split over the OrderLines in this way.
  */
 export function prorate(weights: number[], amount: number): number[] {
     const totalWeight = weights.reduce((total, weight) => total + weight, 0);

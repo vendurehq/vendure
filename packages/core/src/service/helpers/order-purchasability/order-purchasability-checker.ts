@@ -275,11 +275,13 @@ export class OrderPurchasabilityChecker {
     }
 
     /**
-     * Whether the variant is missing or not listed in the Store. The Shop API reason of an
-     * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
+     * Whether the variant is missing or not listed in the Store of the Order. The Shop API reason
+     * of an ErrorResult cannot tell this from a missing price, so the merge asks for the internal
+     * one.
      */
     async isNotListed(
         ctx: RequestContext,
+        order: Order,
         productVariantId: ID,
         sellerId: ID | null = null,
     ): Promise<boolean> {
@@ -287,11 +289,7 @@ export class OrderPurchasabilityChecker {
         if (!variant) {
             return true;
         }
-        const status = await this.productVariantService.getPurchasableStatus(ctx, variant, {
-            sellerId,
-            fresh: true,
-        });
-        return status.reason === 'NOT_LISTED';
+        return (await this.getItemGateReason(ctx, order, variant, { sellerId })) === 'NOT_LISTED';
     }
 
     /**
