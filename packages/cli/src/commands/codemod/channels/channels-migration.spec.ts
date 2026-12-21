@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { transformFiles } from '../shared/transform-files.js';
 
-import { ApiMessages } from './api-breaks.js';
+import { ApiMessages, renameOutOfStockField } from './api-breaks.js';
 import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
 vi.mock('@clack/prompts', () => ({
@@ -85,6 +85,7 @@ export declare class ProductPriceApplicator { applyChannelPriceAndTax(variant: P
 export declare class ProductVariantService { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
 export declare class OrderService { applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> }
 export declare function gql(strings: TemplateStringsArray, ...values: any[]): any;
+export declare class MultiChannelStockLocationStrategy {}
 export declare class ConfigService { defaultLanguageCode: string }
 export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
@@ -235,6 +236,40 @@ own.applyPriceAdjustmentsIfStale(1);
         expect(text).toContain('own.applyPriceAdjustmentsIfStale(1);');
     });
 
+    it('leaves a same-named method of a locally declared class alone', () => {
+        const { text } = transform(`${DECLARE}
+class Local { applyChannelPriceAndTax() {} applyPriceAdjustmentsIfStale() {} }
+const local = new Local();
+local.applyChannelPriceAndTax();
+local.applyPriceAdjustmentsIfStale();
+`);
+        expect(text).toContain('local.applyChannelPriceAndTax();');
+        expect(text).toContain('local.applyPriceAdjustmentsIfStale();');
+    });
+
+    it('renames a shorthand useGlobalOutOfStockThreshold and keeps the variable', () => {
+        const { text } = transform(`${DECLARE}
+const useGlobalOutOfStockThreshold = true;
+const input = { id: '1', useGlobalOutOfStockThreshold };
+`);
+        expect(text).toContain("{ id: '1', useStoreOutOfStockThreshold: useGlobalOutOfStockThreshold }");
+    });
+
+    it('matches useGlobalOutOfStockThreshold by name only, on any object', () => {
+        const { text } = transform(`${DECLARE}
+const unrelated = { useGlobalOutOfStockThreshold: 1 };
+`);
+        expect(text).toContain('{ useStoreOutOfStockThreshold: 1 }');
+    });
+
+    it('renames the field in the text of a .graphql file', () => {
+        const source =
+            'query { variants { id useGlobalOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays';
+        expect(renameOutOfStockField(source)).toBe(
+            'query { variants { id useStoreOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays',
+        );
+    });
+
     it('renames useGlobalOutOfStockThreshold in objects, reads and gql templates', () => {
         const { text } = transform(`${DECLARE}
 const input = { id: '1', useGlobalOutOfStockThreshold: false };
@@ -245,6 +280,26 @@ const doc = gql\`query { product(id: 1) { variants { useGlobalOutOfStockThreshol
         expect(text).toContain('(input as any).useStoreOutOfStockThreshold;');
         expect(text).toContain('variants { useStoreOutOfStockThreshold }');
         expect(text).not.toContain('useGlobalOutOfStockThreshold');
+    });
+});
+
+describe('the stock location strategy rename', () => {
+    it('renames the import, the uses and the type references of MultiChannelStockLocationStrategy', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from '@vendure/core';
+export const strategy: MultiChannelStockLocationStrategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy } from '@vendure/core';");
+        expect(text).toContain(
+            'strategy: MultiStoreStockLocationStrategy = new MultiStoreStockLocationStrategy()',
+        );
+        expect(text).not.toContain('MultiChannel');
+    });
+
+    it('leaves a class of the same name from another package alone', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from './mine';
+export const strategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain('new MultiChannelStockLocationStrategy()');
     });
 });
 

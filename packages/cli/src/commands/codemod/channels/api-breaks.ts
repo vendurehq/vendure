@@ -279,7 +279,9 @@ export function renameOutOfStockField(text: string): string {
  * Renames `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()`
  * to `applyStorePriceAndTax()`, `OrderService.applyPriceAdjustmentsIfStale()` to `repriceOrderIfStale()`, and the
  * `useGlobalOutOfStockThreshold` field of a ProductVariant to `useStoreOutOfStockThreshold`: as a property of an
- * object literal or a read, and in `gql` and `graphql` templates.
+ * object literal or a read, and in `gql` and `graphql` templates. The field is matched by name only, since the
+ * type of an input object is rarely known. `MultiChannelStockLocationStrategy` imported from `@vendure/core` becomes
+ * `MultiStoreStockLocationStrategy`.
  */
 export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
     const edits: TextEdit[] = [];
@@ -301,6 +303,18 @@ export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
             edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
         }
     }
+    for (const shorthand of sourceFile.getDescendantsOfKind(SyntaxKind.ShorthandPropertyAssignment)) {
+        const node = shorthand.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            // Keeps the local variable of the old name, which the shorthand read
+            edits.push({
+                start: node.getStart(),
+                end: node.getEnd(),
+                text: `${OUT_OF_STOCK_FIELD_RENAME.to}: ${OUT_OF_STOCK_FIELD_RENAME.from}`,
+            });
+        }
+    }
+    edits.push(...planStockLocationStrategyRename(sourceFile));
     for (const template of findGraphqlTemplates(sourceFile)) {
         const start = template.getStart() + 1;
         const source = sourceFile.getFullText().slice(start, template.getEnd() - 1);
@@ -310,6 +324,32 @@ export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
         }
     }
     return edits;
+}
+
+/**
+ * `MultiChannelStockLocationStrategy` is `MultiStoreStockLocationStrategy`. When the file imports
+ * it from `@vendure/core`, renames the import specifier and each use, including type references.
+ */
+function planStockLocationStrategyRename(sourceFile: SourceFile): TextEdit[] {
+    const from = 'MultiChannelStockLocationStrategy';
+    const imported = sourceFile
+        .getImportDeclarations()
+        .some(
+            declaration =>
+                declaration.getModuleSpecifierValue() === '@vendure/core' &&
+                declaration.getNamedImports().some(specifier => specifier.getName() === from),
+        );
+    if (!imported) {
+        return [];
+    }
+    return sourceFile
+        .getDescendantsOfKind(SyntaxKind.Identifier)
+        .filter(identifier => identifier.getText() === from)
+        .map(identifier => ({
+            start: identifier.getStart(),
+            end: identifier.getEnd(),
+            text: 'MultiStoreStockLocationStrategy',
+        }));
 }
 
 function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {
