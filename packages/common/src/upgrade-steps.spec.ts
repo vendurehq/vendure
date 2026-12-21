@@ -535,6 +535,15 @@ describe('upgradeDecisionsProblems()', () => {
         ]);
     });
 
+    it('refuses a key that only an object prototype has', () => {
+        const value = JSON.parse('{"constructor": 1, "toString": 2, "__proto__": 3}');
+        expect(upgradeDecisionsProblems(value)).toEqual([
+            'unknown keys "constructor", "toString", "__proto__". The known keys are customerPools, ' +
+                'defaultChannelAssignments, defaultChannelIsStorefront, sellerChannels, entities, ' +
+                'importedOrders, v38RescaleRan, rolling, pluginSteps',
+        ]);
+    });
+
     it('lists every value of the wrong type', () => {
         expect(
             upgradeDecisionsProblems({

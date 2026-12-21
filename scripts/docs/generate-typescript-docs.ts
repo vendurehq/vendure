@@ -20,15 +20,31 @@ const watchMode = !!process.argv.find(arg => arg === '--watch' || arg === '-w');
 const UPGRADE_ENTRY = 'packages/core/src/upgrade.ts';
 const UPGRADE_PACKAGE = '@vendure/core/upgrade';
 
+/**
+ * The repo-relative source file of a module that the upgrade entry re-exports from: a relative path,
+ * or a module of `@vendure/common`, whose `lib/` is built from `src/`.
+ */
+function sourceFileOf(specifier: string): string {
+    if (specifier.startsWith('.')) {
+        return path.posix.join(path.posix.dirname(UPGRADE_ENTRY), `${specifier}.ts`);
+    }
+    const common = specifier.match(/^@vendure\/common\/lib\/(.+)$/);
+    if (common) {
+        return `packages/common/src/${common[1]}.ts`;
+    }
+    // Fail rather than leave the reference pages of these names with the wrong package
+    throw new Error(`${UPGRADE_ENTRY} re-exports from ${specifier}, which this script cannot map to a file`);
+}
+
 /** The names that the upgrade entry exports, by the repo-relative path of the file that declares them. */
 function readUpgradeExports(): Map<string, Set<string>> {
     const entryPath = path.join(repoRoot, UPGRADE_ENTRY);
     const source = fs.readFileSync(entryPath, 'utf-8');
     const exportsByFile = new Map<string, Set<string>>();
     for (const [, names, specifier] of source.matchAll(
-        /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'(\.[^']+)'/g,
+        /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'([^']+)'/g,
     )) {
-        const file = path.posix.join(path.posix.dirname(UPGRADE_ENTRY), `${specifier}.ts`);
+        const file = sourceFileOf(specifier);
         const fileNames = exportsByFile.get(file) ?? new Set<string>();
         for (const name of names
             .split(',')
