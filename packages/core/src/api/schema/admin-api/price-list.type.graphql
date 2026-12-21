@@ -1,0 +1,73 @@
+"""
+The type of a PriceListEntry.
+
+@since 4.0.0
+"""
+enum PriceListEntryType {
+    "The entry's `price` is the variant's price"
+    FIXED_PRICE
+    "The entry's `percentage` is taken off the variant's base price"
+    PERCENTAGE_DISCOUNT
+}
+
+"""
+Who a PriceList is for. `type` is `public`, `customerGroup`, `customer`, `salesChannel` or a type
+which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
+null for `public`.
+
+@since 4.0.0
+"""
+type PriceListTarget {
+    type: String!
+    targetId: String
+}
+
+"""
+A list of prices for ProductVariants in one currency. See the PriceList entity.
+
+@since 4.0.0
+"""
+type PriceList implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    "The owner of the list"
+    owner: Owner
+    name: String!
+    code: String!
+    currencyCode: CurrencyCode!
+    "The Markets the list applies in. Empty means every Market of its currency within its owner's reach."
+    markets: [Market!]!
+    marketIds: [ID!]!
+    "Whether the amounts include tax. Null means the Market's setting applies."
+    pricesIncludeTax: Boolean
+    priority: Int!
+    validFrom: DateTime
+    validUntil: DateTime
+    enabled: Boolean!
+    "True for the base list of its owner and currency"
+    isBase: Boolean!
+    "A percentage applied to the base price of every variant without an entry. A positive number is a discount."
+    percentageAdjustment: Float
+    targets: [PriceListTarget!]!
+}
+
+"""
+@since 4.0.0
+"""
+type PriceListEntry implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    priceListId: ID!
+    "The list of the entry. Since 4.0.0"
+    priceList: PriceList
+    productVariantId: ID!
+    productVariant: ProductVariant
+    type: PriceListEntryType!
+    "The price of a FIXED_PRICE entry"
+    price: Money
+    "The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"
+    percentage: Float
+    minQuantity: Int!
+}

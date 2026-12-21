@@ -38,15 +38,6 @@ type CustomerHasNoUserError implements ErrorResult {
 
 union CreateCustomerImpersonationCodeResult = CustomerImpersonationCode | CustomerHasNoUserError
 
-type CustomerImpersonationSession implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    expiresAt: DateTime!
-    customer: Customer!
-    administrator: Administrator!
-}
-
 type CustomerImpersonationSessionList implements PaginatedList {
     items: [CustomerImpersonationSession!]!
     totalItems: Int!

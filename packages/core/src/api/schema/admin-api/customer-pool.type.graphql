@@ -1,0 +1,7 @@
+"The customer accounts which one or more Stores share. Since 4.0.0"
+type CustomerPool implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    code: String!
+}
