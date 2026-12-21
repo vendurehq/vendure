@@ -1318,7 +1318,7 @@ function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): Store
  * A Product, ProductVariant or Collection is listed in a Store's catalog, and its listing also
  * assigns its variants, sets its prices and checks its slug. Only the {@link StoreListingService}
  * and the catalog services write it, with `assignRowsToStores()` and `removeRowsFromStores()` for
- * the row.
+ * the row. An entity which the StoreListingService lists belongs in this list.
  */
 function assertNotListedInCatalog(entityType: Type<any>) {
     if (
