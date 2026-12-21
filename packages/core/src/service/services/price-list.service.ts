@@ -15,7 +15,7 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { chunk, getGraphQlInputName } from '@vendure/common/lib/shared-utils';
+import { chunk, compareIds, getGraphQlInputName, uniqueIds } from '@vendure/common/lib/shared-utils';
 import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
@@ -25,7 +25,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, compareIds, idsAreEqual, uniqueIds } from '../../common/utils';
+import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { applyOwnerFilter } from '../../connection/scope/owner-filter';

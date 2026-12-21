@@ -1,9 +1,9 @@
 import { Adjustment, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { compareIds } from '@vendure/common/lib/shared-utils';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
-import { compareIds } from '../common/utils';
 import { isPostgresDatabase } from '../connection/database-type';
 
 import {

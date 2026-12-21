@@ -3,13 +3,14 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { compareIds, uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
-import { compareIds, idsAreEqual, uniqueIds } from '../../../common/utils';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';

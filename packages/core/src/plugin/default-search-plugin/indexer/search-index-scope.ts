@@ -1,9 +1,10 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
-import { idsAreEqual, uniqueIds } from '../../../common/utils';
+import { idsAreEqual } from '../../../common/utils';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { CollectionModificationEvent } from '../../../event-bus/events/collection-modification-event';
 import { ListingEvent } from '../../../event-bus/events/listing-event';

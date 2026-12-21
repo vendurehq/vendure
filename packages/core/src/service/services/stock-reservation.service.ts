@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DeletionResponse, DeletionResult, OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, LessThanOrEqual, MoreThan } from 'typeorm';
@@ -8,7 +9,7 @@ import { In, LessThanOrEqual, MoreThan } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Instrument } from '../../common/instrument-decorator';
-import { idsAreEqual, uniqueIds } from '../../common/utils';
+import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
 import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';

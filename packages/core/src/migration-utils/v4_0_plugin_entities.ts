@@ -1,10 +1,9 @@
 import { Type } from '@vendure/common/lib/shared-types';
-import { chunk } from '@vendure/common/lib/shared-utils';
+import { chunk, compareIds } from '@vendure/common/lib/shared-utils';
 import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
-import { compareIds } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { getScopedEntities } from '../entity/scoped-entity-registry';

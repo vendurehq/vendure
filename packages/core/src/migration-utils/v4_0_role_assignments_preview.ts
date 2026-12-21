@@ -2,13 +2,13 @@
 // migration helpers in v4_0_role_assignments.ts: user scripts import it directly. It only reads
 // the database. It is removed in 5.0.
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
+import { compareIds } from '@vendure/common/lib/shared-utils';
 import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
 
 import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
 import type { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
-import { compareIds } from '../common/utils';
 
 import { qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';

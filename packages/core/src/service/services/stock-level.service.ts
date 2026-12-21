@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, LessThan } from 'typeorm';
@@ -9,7 +10,7 @@ import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { InternalServerError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { idsAreEqual, uniqueIds } from '../../common/utils';
+import { idsAreEqual } from '../../common/utils';
 import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
 import { VariantComponent } from '../../config/catalog/variant-component-strategy';

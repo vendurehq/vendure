@@ -4,7 +4,7 @@
  * ported from the price-list spike's reference resolver.
  */
 
-import { compareIds } from '../../../common/utils';
+import { compareIds } from '@vendure/common/lib/shared-utils';
 export interface ReferenceList {
     id: string;
     code: string;

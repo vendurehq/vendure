@@ -43,7 +43,7 @@ import {
 import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { chunk, getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
+import { chunk, getGraphQlInputName, summate, uniqueIds } from '@vendure/common/lib/shared-utils';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
@@ -102,7 +102,7 @@ import {
 import { Instrument } from '../../common/instrument-decorator';
 import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, idsAreEqual, uniqueIds } from '../../common/utils';
+import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
