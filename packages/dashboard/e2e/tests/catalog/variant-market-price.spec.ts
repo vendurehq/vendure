@@ -60,18 +60,9 @@ test.describe('Market price of a variant', () => {
     }
 
     async function setSharedPrice(price: number) {
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                upsertPriceListEntries(priceListId: $id, entries: $entries) { id }
-            }`,
-            {
-                id: sharedListId,
-                entries: [variantId, raceVariantId].map(id => ({
-                    productVariantId: id,
-                    type: 'FIXED_PRICE',
-                    price,
-                })),
-            },
+        await fixtures.upsertPriceListEntries(
+            sharedListId,
+            [variantId, raceVariantId].map(id => ({ productVariantId: id, type: 'FIXED_PRICE', price })),
         );
     }
 
@@ -89,15 +80,9 @@ test.describe('Market price of a variant', () => {
                 },
             },
         );
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                upsertPriceListEntries(priceListId: $id, entries: $entries) { id }
-            }`,
-            {
-                id: createPriceList.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price }],
-            },
-        );
+        await fixtures.upsertPriceListEntries(createPriceList.id, [
+            { productVariantId: variantId, type: 'FIXED_PRICE', price },
+        ]);
         return createPriceList.id as string;
     }
 

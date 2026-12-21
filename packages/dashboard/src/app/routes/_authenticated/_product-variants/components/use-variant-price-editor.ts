@@ -28,10 +28,7 @@ import {
     type VariantPriceEntry,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import {
-    savePriceListEntryChangesDocument,
-    upsertPriceListEntriesDocument,
-} from '../../_price-lists/price-lists.graphql.js';
+import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { MAX_ENTRY_CHANGES, type PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
@@ -73,7 +70,14 @@ export function useVariantPriceEditor(
     const { toMinorUnits, formatCurrency } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const customFields = useCustomFieldConfig('PriceListEntry');
-    const fields = useMemo(() => getOperationVariablesFields(upsertPriceListEntriesDocument, 'entries'), []);
+    // The fields of the entry which an upsert change writes
+    const fields = useMemo(
+        () =>
+            getOperationVariablesFields(savePriceListEntryChangesDocument, 'input')
+                .find(field => field.name === 'upserts')
+                ?.typeInfo?.find(field => field.name === 'entry')?.typeInfo ?? [],
+        [],
+    );
     const schema = useMemo(() => {
         const custom = createFormSchemaFromFields(
             fields.filter(field => field.name === 'customFields'),

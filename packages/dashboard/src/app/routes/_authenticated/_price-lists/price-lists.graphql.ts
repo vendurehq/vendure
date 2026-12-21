@@ -101,14 +101,6 @@ export const priceListEntriesDocument = graphql(`
     }
 `);
 
-export const upsertPriceListEntriesDocument = graphql(`
-    mutation UpsertPriceListEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-        }
-    }
-`);
-
 /**
  * Saves changes to entries of one or more lists in one transaction: every change, or none. Each
  * change states the entry it was based on, and nothing is saved if that entry changed since.
@@ -130,15 +122,6 @@ export const savePriceListEntryChangesDocument = graphql(`
                 code
                 message
             }
-        }
-    }
-`);
-
-export const deletePriceListEntriesDocument = graphql(`
-    mutation DeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
-        deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
-            result
-            message
         }
     }
 `);
