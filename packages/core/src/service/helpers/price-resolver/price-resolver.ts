@@ -17,6 +17,7 @@ import { PriceListTarget } from '../../../entity/price-list/price-list-target.en
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { escapeQueryWithParameters } from '../../../migration-utils/migration-sql';
 import { PreviewResolutionKind, previewOverlayOf } from '../price-preview/preview-context';
 
 import {
@@ -316,7 +317,7 @@ export class PriceResolver {
                 targetType0: PUBLIC_BUYER_TARGET_TYPE,
                 targetId0: '',
             };
-            const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+            const [query, queryParameters] = escapeQueryWithParameters(dataSource.driver, sql, parameters);
             const rows: ResolutionRow[] = await this.connection
                 .getRepository(ctx, PriceList)
                 .query(query, queryParameters);
@@ -400,7 +401,7 @@ export class PriceResolver {
             parameters[`marketPrice${n}`] = entry.price;
             parameters[`marketPit${n}`] = entry.pricesIncludeTax;
         });
-        const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+        const [query, queryParameters] = escapeQueryWithParameters(dataSource.driver, sql, parameters);
         const rows: ResolutionRow[] = await this.connection
             .getRepository(ctx, PriceList)
             .query(query, queryParameters);
