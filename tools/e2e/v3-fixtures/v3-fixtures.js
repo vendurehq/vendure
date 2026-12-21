@@ -91,7 +91,6 @@ function assertDbType(db) {
     }
 }
 
-/** The fixture database type for the `DB` env var of the e2e tests. */
 function assertVariant(variant, db) {
     if (variant === undefined) {
         return;
@@ -110,6 +109,7 @@ function variantsOf(db) {
     return Object.keys(VARIANTS).filter(variant => VARIANTS[variant].dbs.includes(db));
 }
 
+/** The fixture database type for the `DB` env var of the e2e tests. */
 function fixtureDbOf(dbEnv = process.env.DB) {
     return !dbEnv || dbEnv === 'sqljs' || dbEnv === 'sqlite' ? 'sqlite' : dbEnv;
 }
@@ -716,7 +716,13 @@ async function main(argv) {
                 ? [undefined]
                 : variantArg === 'all'
                   ? variantsOf(db)
-                  : variantArg.split(',').filter(v => VARIANTS[v]?.dbs.includes(db));
+                  : variantArg.split(',').filter(v => {
+                        // An unknown name fails. A known one that is not for this database is left out
+                        if (!VARIANTS[v]) {
+                            assertVariant(v, db);
+                        }
+                        return VARIANTS[v].dbs.includes(db);
+                    });
             for (const variant of variants) {
                 const manifest = await ensureV3Fixture(minor, db, { force, variant });
                 const files = fixtureFiles(minor, db, variant);

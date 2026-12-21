@@ -161,9 +161,11 @@ describe('Order pricing upgrade from v3', () => {
             rows.filter(r => r.orderId != null),
         ];
         expect(detached.length).toBe(ofOrder.length);
-        const pricesOfRow = (row: Record<string, unknown>) => prices.map(p => Number(row[p]));
-        expect(detached.map(pricesOfRow)).toEqual(ofOrder.map(pricesOfRow));
-        expect(pricesOfRow(detached[0]).every(price => price > 0)).toBe(true);
+        // Sorted, as the query returns the rows in no particular order
+        const sortedPrices = (list: Array<Record<string, unknown>>) =>
+            list.map(row => prices.map(p => Number(row[p]))).sort((a, b) => a.join().localeCompare(b.join()));
+        expect(sortedPrices(detached)).toEqual(sortedPrices(ofOrder));
+        expect(sortedPrices(detached)[0].every(price => price > 0)).toBe(true);
     });
 
     // OSS-1839: v4 stores no quote. The backfill reads the quotes of 3.9, the constraints migration

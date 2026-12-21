@@ -18,7 +18,9 @@ import {
     V3OrderRows,
     V3ShippingLineRow,
     V3SurchargeRow,
+    v3ShippingLinePrice,
     v4ColumnValues,
+    v4DetachedShippingLineValues,
 } from './v4_0_order_pricing_backfill_order';
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot_columns';
 import { V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v3_arithmetic';
@@ -1057,5 +1059,38 @@ describe('backfillV3Order() cancellation histories', () => {
                 .cancellationLines[0].priceWithTax;
         expect(refund({ ...row, v38MigrationBasis: 4 })).toBe(1080);
         expect(refund(row)).toBe(839);
+    });
+});
+
+describe('v4DetachedShippingLineValues()', () => {
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+    });
+
+    it.each([
+        ['a net list price', false],
+        ['a gross list price', true],
+    ])('gives a discounted line with %s the values v3 showed', (_, listPriceIncludesTax) => {
+        const row = shippingLine({
+            listPrice: 1299,
+            listPriceIncludesTax,
+            adjustments: [
+                adj(AdjustmentType.PROMOTION, -250, 'PROMOTION:1'),
+                adj(AdjustmentType.PROMOTION, -133, 'PROMOTION:2'),
+            ],
+        });
+        const v3 = new V3ShippingLine(row);
+        const priced = v3ShippingLinePrice(row);
+
+        expect(v4DetachedShippingLineValues(row)).toEqual({
+            id: row.id,
+            price: priced.price,
+            priceWithTax: v3.priceWithTax,
+            discountedPrice: v3.discountedPrice,
+            discountedPriceWithTax: v3.discountedPriceWithTax,
+            adjustments: priced.discounts,
+            taxLines: priced.taxLines,
+        });
+        expect(v3.discountedPrice).toBeLessThan(roundMoney(v3.price));
     });
 });
