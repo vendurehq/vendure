@@ -52,7 +52,7 @@ import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner'
 import { resolveCalculatedColumnJoin } from './calculated-column-join';
 import { getColumnMetadata } from './connection-utils';
 import { getCalculatedColumns } from './get-calculated-columns';
-import { parseFilterParams, WhereCondition, WhereGroup } from './parse-filter-params';
+import { LIKE_ESCAPE_CLAUSE, parseFilterParams, WhereCondition, WhereGroup } from './parse-filter-params';
 import { parseSortParams } from './parse-sort-params';
 import { createSqliteRegexpFunction } from './sqlite-regexp-function';
 
@@ -751,10 +751,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return 'IN';
         } else if (clause.includes(' NOT IN ')) {
             return 'NOT IN';
+        } else if (clause.includes(' NOT LIKE ') || clause.includes(' NOT ILIKE ')) {
+            // Before ' ILIKE ', which ' NOT ILIKE ' contains
+            return clause.includes('ILIKE') ? 'NOT ILIKE' : 'NOT LIKE';
         } else if (clause.includes(' ILIKE ')) {
             return 'ILIKE';
-        } else if (clause.includes(' NOT LIKE ') || clause.includes(' NOT ILIKE ')) {
-            return clause.includes('ILIKE') ? 'NOT ILIKE' : 'NOT LIKE';
         } else if (clause.includes(' LIKE ')) {
             return 'LIKE';
         } else if (clause.includes(' IS NULL')) {
@@ -788,6 +789,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return `${col} IS NOT NULL`;
         } else if (operator === 'BETWEEN') {
             return `${col} BETWEEN :${paramKey}_a AND :${paramKey}_b`;
+        } else if (operator.endsWith('LIKE')) {
+            return `${col} ${operator} :${paramKey} ${LIKE_ESCAPE_CLAUSE}`;
         }
         return `${col} ${operator} :${paramKey}`;
     }
