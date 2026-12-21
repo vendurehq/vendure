@@ -1,4 +1,4 @@
-import { enabledInStoreFilter, ListQueryOptions, Product } from '@vendure/core';
+import { ListQueryOptions, Product } from '@vendure/core';
 import { type ListInput, listOptions } from '@vendure/mcp-sdk';
 
 // Words under four characters are left alone so short words like "gas" or "bus" aren't mangled.
@@ -24,6 +24,9 @@ export function productSearchWords(query: string | undefined, trimPlurals = fals
     return trimPlurals ? words.map(singular) : words;
 }
 
+// The filter of the Shop API `products` query. `McpCatalogQueryService.findPublicProducts()` limits
+// the list to the Store's catalog as `ProductService.findAll()` does for the Shop API, so a Product
+// which only a Seller sells there is found too.
 export function publicProductListOptions(input: ListInput, words: string[] = []): ListQueryOptions<Product> {
     const options = listOptions<Product>({ limit: input.limit, offset: input.offset });
     const wordFilters = words.map(word => ({
@@ -32,7 +35,7 @@ export function publicProductListOptions(input: ListInput, words: string[] = [])
     return {
         ...options,
         filter: {
-            ...enabledInStoreFilter(),
+            enabled: { eq: true },
             ...(wordFilters.length ? { _and: wordFilters } : {}),
         },
     };
