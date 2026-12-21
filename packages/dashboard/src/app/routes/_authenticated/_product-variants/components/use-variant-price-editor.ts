@@ -33,7 +33,7 @@ import { MAX_ENTRY_CHANGES, type PriceListOwner } from '../../_price-lists/utils
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
     allowsPercentage,
-    parsePrice,
+    rowAmount,
     PRICE_LIST_PERMISSIONS,
     priceKey,
     priceTarget,
@@ -82,7 +82,7 @@ export function useVariantPriceEditor(
         updateProducts: hasPermissions(productPermissions),
     };
     const queryClient = useQueryClient();
-    const { toMinorUnits, formatCurrency } = useLocalFormat();
+    const { formatCurrency } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const customFields = useCustomFieldConfig('PriceListEntry');
     const fields = useMemo(entryInputFields, []);
@@ -162,7 +162,7 @@ export function useVariantPriceEditor(
         detail.prices,
         context.scopeLoading ? undefined : context.isGlobal ? product : context.scope,
     );
-    const amount = (row: PriceRow) => parsePrice(row, precision, toMinorUnits);
+    const amount = (row: PriceRow) => rowAmount(row, precision);
     const formatValue = (value: number | null, type: PriceRow['type']) =>
         value == null ? '' : type === 'FIXED_PRICE' ? formatMoneyInputValue(value, precision) : String(value);
     const canEdit = (list: VariantPriceList, quantity: number) => !!priceTarget(list, quantity, access);

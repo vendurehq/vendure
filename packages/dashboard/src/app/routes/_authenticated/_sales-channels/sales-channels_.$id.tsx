@@ -2,7 +2,6 @@ import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
-import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -25,13 +24,14 @@ import { TriangleAlert } from 'lucide-react';
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
-import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
+import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
-    SettingsStore,
-    validateStoreIdSearch,
-} from '../../../common/settings-store/settings-store.js';
+    SettingsPageStore,
+} from '../../../common/store-settings-page/settings-page-store.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
 import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
@@ -69,12 +69,12 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
     },
     loader: detailPageRouteLoader({
         pageId,
-        // The scope of the page's SettingsStoreScope
+        // The scope of the page's SettingsPageStoreScope
         localScope: (location, scopes) =>
             getSettingsPageScope({
                 scopes,
                 record: 'SalesChannel',
-                storeId: validateStoreIdSearch(location.search).storeId,
+                storeId: validateSettingsPageSearch(location.search).store,
             }),
         queryDocument: salesChannelDetailDocument,
         breadcrumb(isNew, entity) {
@@ -90,16 +90,15 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
 function SalesChannelDetailPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope record="SalesChannel" pickedStoreId={search.storeId}>
-            {settingsStore => <SalesChannelDetail settingsStore={settingsStore} />}
-        </SettingsStoreScope>
+        <SettingsPageStoreScope record="SalesChannel" pickedStoreId={search.store}>
+            {settingsPageStore => <SalesChannelDetail settingsPageStore={settingsPageStore} />}
+        </SettingsPageStoreScope>
     );
 }
 
-function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
-    const navigate = Route.useNavigate();
     const { variantId } = search;
     const { t } = useLingui();
     const {
@@ -113,7 +112,7 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
         marketOptions,
         canUpdate,
         assortmentLists,
-    } = useSalesChannelDetail(params.id, settingsStore.storeId, variantId);
+    } = useSalesChannelDetail(params.id, settingsPageStore.storeId, variantId);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -270,19 +269,16 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && settingsStore.needsStore ? (
+                {creatingNewEntity && settingsPageStore.needsStore ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
-                        <StoreSelector
-                            value={settingsStore.storeId}
-                            onChange={id => navigate({ to: '.', search: { storeId: id, variantId } })}
-                        />
+                        <SettingsPageStorePicker value={settingsPageStore.storeId} />
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : storeId ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
-                            {settingsStore.storeId && !settingsStore.needsStore ? (
-                                <SettingsStoreLabel storeId={settingsStore.storeId} />
+                            {settingsPageStore.storeId && !settingsPageStore.needsStore ? (
+                                <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
                             ) : null}
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink

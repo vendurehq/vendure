@@ -332,7 +332,7 @@ describe('variant price editor', () => {
         expect(price).toHaveProperty('value', '49.00');
         expect(screen.getByText('Includes tax')).toBeTruthy();
         expect(screen.getByText('Price')).toBeTruthy();
-        expect(screen.getByTestId('variant-price-list').textContent?.match(/EUR/g)).toHaveLength(1);
+        expect(screen.getByTestId('variant-price-list').textContent?.match(/€/g)).toHaveLength(1);
         expect(screen.queryByText('Regular')).toBeNull();
         expect(screen.queryByText(/Markets/)).toBeNull();
         expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
@@ -467,8 +467,8 @@ describe('variant price editor', () => {
         ]);
         expect(screen.getByText(/Not saved. Changed since read/)).toBeTruthy();
         expect(screen.getByText(/Not saved. Another price in this save failed./)).toBeTruthy();
-        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
-        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120.00');
+        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110.00');
         expect(error).toHaveBeenCalledWith(expect.anything(), {
             description: expect.stringMatching(/Regular.*Austria/),
         });
@@ -553,8 +553,8 @@ describe('variant price editor', () => {
             screen.getByText(/Not saved. Someone else set it to €105\.00 while you were editing\./),
         ).toBeTruthy();
         expect(screen.getByText(/Not saved. Someone else removed it while you were editing\./)).toBeTruthy();
-        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
-        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120.00');
+        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110.00');
         expect(editor.isDirty).toBe(true);
         mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
         await save();

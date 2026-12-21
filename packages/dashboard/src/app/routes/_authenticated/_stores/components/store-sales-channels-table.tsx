@@ -59,7 +59,7 @@ export function StoreSalesChannelsTable({
                                                 to="/sales-channels/$id"
                                                 params={{ id: channel.id }}
                                                 // The sales channel page reads the channel in its Store
-                                                search={{ variantId, storeId }}
+                                                search={{ variantId, store: storeId }}
                                                 preload={false}
                                             />
                                         }
@@ -110,7 +110,7 @@ export function StoreSalesChannelsTable({
                                     <Link
                                         to="/sales-channels/$id"
                                         params={{ id: 'new' }}
-                                        search={{ storeId, variantId }}
+                                        search={{ store: storeId, variantId }}
                                     />
                                 }
                             >
@@ -118,7 +118,7 @@ export function StoreSalesChannelsTable({
                                 <Trans>Add Sales Channel</Trans>
                             </Button>
                         )}
-                        <TextLink render={<Link to="/sales-channels" search={{ storeId }} />}>
+                        <TextLink render={<Link to="/sales-channels" search={{ store: storeId }} />}>
                             <Trans>All Sales Channels</Trans>
                         </TextLink>
                     </div>

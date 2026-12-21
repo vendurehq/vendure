@@ -1,5 +1,6 @@
 import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
@@ -7,7 +8,6 @@ import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -23,6 +23,7 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
+import { EnumSelect } from '../../../common/enum-select.js';
 import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
 import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
 import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
@@ -75,9 +76,8 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
 });
 
 /**
- * The price list page. Placeholder UI: the data, the field rules and the permission checks come
- * from the hooks (`usePriceListDetail`, `useDuplicatePriceList`, `usePriceListEntries`), so a
- * redesign replaces this file and the components in `./components`, never a hook or a document.
+ * The price list page. The data, the field rules and the permission checks come from the hooks
+ * (`usePriceListDetail`, `useDuplicatePriceList`, `usePriceListEntries`).
  */
 function PriceListDetailPage() {
     return (
@@ -179,22 +179,16 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                                 name={'currencyCode' as any}
                                 label={<Trans>Currency</Trans>}
                                 render={({ field }) => (
-                                    <NativeSelect
-                                        aria-label={t`Currency`}
+                                    <CurrencySelector
                                         value={field.value}
-                                        onChange={event => {
-                                            field.onChange(event.target.value);
+                                        availableCurrencyCodes={Array.from(
+                                            new Set([field.value, ...currencies]),
+                                        ).filter(Boolean)}
+                                        onChange={code => {
+                                            field.onChange(code);
                                             form.setValue('marketIds', []);
                                         }}
-                                    >
-                                        {Array.from(new Set([field.value, ...currencies]))
-                                            .filter(Boolean)
-                                            .map(code => (
-                                                <NativeSelectOption key={code} value={code}>
-                                                    {code}
-                                                </NativeSelectOption>
-                                            ))}
-                                    </NativeSelect>
+                                    />
                                 )}
                             />
                         ) : (
@@ -242,22 +236,19 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                             name="pricesIncludeTax"
                             label={<Trans>Prices include tax</Trans>}
                             render={({ field }) => (
-                                <NativeSelect
-                                    aria-label={t`Prices include tax`}
+                                <EnumSelect
+                                    ariaLabel={t`Prices include tax`}
                                     disabled={!rules.pricesIncludeTax}
                                     value={field.value == null ? '' : String(field.value)}
-                                    onChange={event =>
-                                        field.onChange(
-                                            event.target.value === '' ? null : event.target.value === 'true',
-                                        )
-                                    }
-                                >
-                                    {!rules.requiresPricesIncludeTax && (
-                                        <NativeSelectOption value="">{t`As the Market sets`}</NativeSelectOption>
-                                    )}
-                                    <NativeSelectOption value="true">{t`Yes`}</NativeSelectOption>
-                                    <NativeSelectOption value="false">{t`No`}</NativeSelectOption>
-                                </NativeSelect>
+                                    onChange={next => field.onChange(next === '' ? null : next === 'true')}
+                                    options={{
+                                        ...(rules.requiresPricesIncludeTax
+                                            ? {}
+                                            : { '': t`As the Market sets` }),
+                                        true: t`Yes`,
+                                        false: t`No`,
+                                    }}
+                                />
                             )}
                         />
                         {rules.validity && (

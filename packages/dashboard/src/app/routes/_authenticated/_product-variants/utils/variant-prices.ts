@@ -1,5 +1,6 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
 import { deepEqual } from '@/vdb/framework/form-engine/utils.js';
+import { parsePriceText } from '@/vdb/utils/parse-price-text.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 import type {
@@ -80,19 +81,18 @@ export function priceValue(entry: VariantPriceEntry, precision: number) {
     return entry.price == null ? '' : formatMoneyInputValue(entry.price, precision);
 }
 
-// MoneyInput normalizes an empty string to zero. A blank draft must stay invalid until
-// the operator enters an amount or explicitly removes the entry.
-export function parsePrice(row: PriceRow, precision: number, toMinorUnits: (price: number) => number) {
-    const value = row.value.replace(',', '.');
-    if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) {
-        return undefined;
-    }
-    const amount = Number(value);
-    if (row.type === 'PERCENTAGE_DISCOUNT') {
-        return amount > 0 && amount <= 100 ? amount : undefined;
-    }
-    const minor = toMinorUnits(amount);
-    return (value.split('.')[1]?.length ?? 0) <= precision && Number.isSafeInteger(minor) ? minor : undefined;
+/**
+ * The amount of a row's text: minor units for a fixed price, the percentage off for a discount.
+ * Undefined while the text is not a valid amount: a blank row stays invalid until the operator
+ * enters an amount or removes the entry.
+ */
+export function rowAmount(row: Pick<PriceRow, 'value' | 'type'>, precision: number) {
+    const parsed = parsePriceText(
+        row.value,
+        row.type === 'PERCENTAGE_DISCOUNT' ? 'percentage' : 'price',
+        precision,
+    );
+    return parsed.ok ? parsed.amount : undefined;
 }
 
 export function validQuantity(quantity: number) {

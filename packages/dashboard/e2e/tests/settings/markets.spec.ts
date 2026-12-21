@@ -43,7 +43,7 @@ test.describe('Markets', () => {
         ],
         updateFields: [{ label: 'Code', value: 'e2e-test-market-updated' }],
         hasBulkDelete: true,
-        search: () => `?storeId=${crudStoreId}`,
+        search: () => `?store=${crudStoreId}`,
         ownSession: { preparePage: startInAllStores },
     });
 });
@@ -90,7 +90,7 @@ test.describe('Market settings', () => {
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
             await markets.getByRole('link', { name: 'Add Market' }).click();
-            await expect(page).toHaveURL(new RegExp(`/markets/new\\?storeId=${storeId}`));
+            await expect(page).toHaveURL(new RegExp(`/markets/new\\?store=${storeId}`));
 
             const dp = detailPage(page);
             await dp.expectNewPageLoaded();
@@ -203,7 +203,7 @@ test.describe('Markets in the All Stores scope', () => {
             await saveScreenshot(page, 'a4-markets-global-scope');
 
             await page.getByRole('link', { name: 'New Market' }).click();
-            await expect(page).toHaveURL(new RegExp(`/markets/new\\?storeId=${storeId}`));
+            await expect(page).toHaveURL(new RegExp(`/markets/new\\?store=${storeId}`));
             await expect(page.getByTestId('store-picker')).toContainText(storeCode);
             const dp = new BaseDetailPage(page, {
                 newPath: '/markets/new',
@@ -231,7 +231,7 @@ test.describe('Markets of another Store', () => {
     test("should list and open another Store's Markets", async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
-            await page.goto(`/markets?storeId=${crudStoreId}`);
+            await page.goto(`/markets?store=${crudStoreId}`);
             const picker = page.getByTestId('store-picker');
             await expect(picker).toContainText(`e2e-markets-crud-${suffix}`, { timeout: 10_000 });
 
@@ -273,7 +273,7 @@ test.describe('Markets of another Store', () => {
         ]);
         const { page, close } = await fixtures.signIn(browser, `${name}@test.com`);
         try {
-            await page.goto(`/markets?storeId=${storeId}`);
+            await page.goto(`/markets?store=${storeId}`);
             const row = page.locator('tbody').getByRole('link', { name: storeCode, exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
             await row.click();

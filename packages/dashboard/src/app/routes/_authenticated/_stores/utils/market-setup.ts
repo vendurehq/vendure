@@ -1,10 +1,10 @@
 import { validateContentLanguageSearch } from '@/vdb/hooks/use-content-languages.js';
 
-import { validateStoreIdSearch } from '../../../../common/settings-store/settings-store.js';
+import { validateSettingsPageSearch } from '../../../../common/store-search.js';
 
 // Carry a single id through setup. No URL from the caller is ever navigated to.
 export function validateSetupSearch(search: Record<string, unknown>): {
-    storeId?: string;
+    store?: string;
     variantId?: string;
     lang?: string;
 } {
@@ -12,7 +12,7 @@ export function validateSetupSearch(search: Record<string, unknown>): {
     const id =
         typeof variantId === 'number' && Number.isSafeInteger(variantId) ? String(variantId) : variantId;
     return {
-        storeId: validateStoreIdSearch(search).storeId,
+        store: validateSettingsPageSearch(search).store,
         variantId: typeof id === 'string' && /^[\w-]+$/.test(id) && id !== 'new' ? id : undefined,
         // The language of the page's translated fields
         ...validateContentLanguageSearch(search),

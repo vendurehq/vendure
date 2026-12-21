@@ -276,7 +276,7 @@ test.describe('Markets and sales channels of the Store page', () => {
             await saveScreenshot(page, 'oss-2005-7-store-markets');
 
             await markets.getByRole('link', { name: storeCode }).click();
-            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?store=${storeId}$`));
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
         });
     });
@@ -319,14 +319,14 @@ test.describe('Markets and sales channels of the Store page', () => {
 
             // The Market page reads the Market in the Store of the page, not in the Dashboard's
             await markets.getByRole('link', { name: storeCode }).click();
-            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?store=${storeId}$`));
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
 
             // A new Market is created in the Store of the page, which the page names
             await page.goBack();
             await markets.getByRole('link', { name: 'Add Market' }).click();
-            await expect(page).toHaveURL(new RegExp(`/markets/new\\?.*storeId=${storeId}`));
-            await expect(page.getByTestId('settings-store-label')).toContainText(storeCode, {
+            await expect(page).toHaveURL(new RegExp(`/markets/new\\?.*store=${storeId}`));
+            await expect(page.getByTestId('settings-page-store-label')).toContainText(storeCode, {
                 timeout: 10_000,
             });
             await expect(page.getByTestId('store-picker')).toHaveCount(0);

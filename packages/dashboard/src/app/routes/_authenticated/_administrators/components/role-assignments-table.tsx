@@ -66,8 +66,8 @@ type Group = RoleAssignmentGroup<RoleAssignmentRow>;
  * global assignment is one chip, never one per Store. "Add role" opens a row with a Role picker
  * and a scope picker.
  *
- * Placeholder UI: the component takes the assignments and reports changes. The create form and
- * the mutations of an existing User are wired by `RolesPageBlock`.
+ * The component takes the assignments and reports changes. The create form and the mutations of an
+ * existing User are wired by `RolesPageBlock`.
  */
 export function RoleAssignmentsTable({
     assignments,

@@ -352,6 +352,7 @@ msgid "Enter custom reason..."
 msgstr "Enter custom reason..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
@@ -951,8 +952,8 @@ msgid "Visibility"
 msgstr "Visibility"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Choose a Market"
-msgstr "Choose a Market"
+#~ msgid "Choose a Market"
+#~ msgstr "Choose a Market"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -3838,7 +3839,6 @@ msgid "Listings"
 msgstr "Listings"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Choose a Store"
 
@@ -8131,7 +8131,7 @@ msgid "No results found."
 msgstr "No results found."
 
 #: src/app/common/page-store-label.tsx
-#: src/app/common/settings-store/settings-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8591,6 +8591,7 @@ msgctxt "date-range"
 msgid "This week"
 msgstr "This week"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Change"
 msgstr "Change"
@@ -9514,7 +9515,6 @@ msgstr "Other Market, not changed"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -9599,8 +9599,8 @@ msgid "Failed to update role"
 msgstr "Failed to update role"
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
-msgid "Currency of the copy"
-msgstr "Currency of the copy"
+#~ msgid "Currency of the copy"
+#~ msgstr "Currency of the copy"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
@@ -10457,8 +10457,8 @@ msgid "Shipping Methods"
 msgstr "Shipping Methods"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "% off"
-msgstr "% off"
+#~ msgid "% off"
+#~ msgstr "% off"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"

@@ -5,9 +5,9 @@ import { useMemo } from 'react';
 /**
  * Names the Store a settings page works in when the administrator doesn't pick it on the page, as
  * for an administrator of several Stores who comes from the page of one: see
- * `resolveSettingsStore`.
+ * `resolveSettingsPageStore`.
  */
-export function SettingsStoreLabel({
+export function SettingsPageStoreLabel({
     storeId,
     withHeading = false,
 }: Readonly<{
@@ -18,7 +18,7 @@ export function SettingsStoreLabel({
     const scopes = useMemo(() => [{ kind: 'STORE' as const, storeId }], [storeId]);
     const { labelFor } = useScopeLabels(scopes);
     return (
-        <span className="flex items-center gap-2 text-sm" data-testid="settings-store-label">
+        <span className="flex items-center gap-2 text-sm" data-testid="settings-page-store-label">
             {withHeading && (
                 <span className="text-muted-foreground">
                     <Trans>Store</Trans>

@@ -48,7 +48,7 @@ export function hasGlobalSettingsPermissions(
 export function getSettingsPageScope(input: {
     scopes: UserScopes | undefined;
     record: SettingsRecord;
-    /** The `storeId` search parameter, or the Store of the Store page. */
+    /** The `store` search parameter, or the Store of the Store page. */
     storeId: string | undefined;
 }): DashboardScope | undefined {
     const { scopes, record, storeId } = input;
@@ -66,7 +66,7 @@ export function getSettingsPageScope(input: {
 /**
  * The Store whose Markets or SalesChannels a settings page lists or creates.
  */
-export interface SettingsStore {
+export interface SettingsPageStore {
     /** True for an administrator with a global role assignment, who picks the Store on the page. */
     needsStore: boolean;
     /** The Store sent to the server, or undefined to let the server use the Store of the active scope. */
@@ -84,14 +84,14 @@ export interface SettingsStore {
  * the server uses, and a Store picked in the URL is ignored: the page must not list another Store's
  * items.
  */
-export function resolveSettingsStore(input: {
+export function resolveSettingsPageStore(input: {
     scope: DashboardScope | undefined;
     canUseGlobal: boolean;
     coverage: ScopeCoverage;
     isLoading: boolean;
     pickedStoreId: string | undefined;
     firstStoreId: string | undefined;
-}): SettingsStore {
+}): SettingsPageStore {
     const { scope, canUseGlobal, coverage, isLoading, pickedStoreId, firstStoreId } = input;
     if (canUseGlobal) {
         const scopeStoreId = scope?.kind === 'STORE' ? scope.storeId : undefined;
@@ -105,18 +105,18 @@ export function resolveSettingsStore(input: {
 }
 
 /**
- * The Store of a settings page: see {@link resolveSettingsStore}, and the scope the page works in:
+ * The Store of a settings page: see {@link resolveSettingsPageStore}, and the scope the page works in:
  * see {@link getSettingsPageScope}. `pickedStoreId` is the Store picked on the page, normally the
- * `storeId` search parameter. Call it outside the page's `LocalScopeProvider`, so that the Store of
+ * `store` search parameter. Call it outside the page's `LocalScopeProvider`, so that the Store of
  * the Dashboard's scope is the default.
  */
-export function useSettingsStore(
+export function useSettingsPageStore(
     record: SettingsRecord,
     pickedStoreId: string | undefined,
-): SettingsStore & { pageScope: DashboardScope | undefined } {
+): SettingsPageStore & { pageScope: DashboardScope | undefined } {
     const { scopes } = useAuth();
     const { scope, canUseGlobal, coverage, isLoading, stores } = useScope();
-    const settingsStore = resolveSettingsStore({
+    const settingsPageStore = resolveSettingsPageStore({
         scope,
         canUseGlobal,
         coverage,
@@ -124,7 +124,10 @@ export function useSettingsStore(
         pickedStoreId,
         firstStoreId: stores.items[0]?.id,
     });
-    return { ...settingsStore, pageScope: getSettingsPageScope({ scopes, record, storeId: pickedStoreId }) };
+    return {
+        ...settingsPageStore,
+        pageScope: getSettingsPageScope({ scopes, record, storeId: pickedStoreId }),
+    };
 }
 
 /**
@@ -132,17 +135,4 @@ export function useSettingsStore(
  */
 export function isStoreInScope(scope: DashboardScope | undefined, storeId: string): boolean {
     return scope?.kind === 'GLOBAL' || scope?.storeId === storeId;
-}
-
-/**
- * Validates the search of a page with a `storeId` parameter and keeps the other parameters, such
- * as the page and the sort of a list. An id in the URL can be parsed as a number, so it is read
- * as a string.
- */
-export function validateStoreIdSearch(search: Record<string, unknown>): { storeId?: string } {
-    const { storeId, ...rest } = search;
-    return {
-        ...rest,
-        storeId: typeof storeId === 'string' || typeof storeId === 'number' ? String(storeId) : undefined,
-    };
 }

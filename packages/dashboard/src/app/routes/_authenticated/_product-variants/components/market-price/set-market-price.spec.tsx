@@ -2,6 +2,7 @@ import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,7 @@ const { query, mutate, toast, granted } = vi.hoisted(() => ({
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
 vi.mock('sonner', () => ({ toast }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ market: undefined, store: undefined }) }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({
         permissionsLoaded: true,
@@ -297,13 +299,18 @@ describe('SetMarketPrice', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Set Market price' }));
         });
-        const select = await waitFor(() => {
-            const element = screen.getByLabelText('Market') as HTMLSelectElement;
+        const trigger = await waitFor(() => {
+            const element = screen.getByLabelText('Market') as HTMLButtonElement;
             expect(element.disabled).toBe(false);
             return element;
         });
+        const user = userEvent.setup();
         await act(async () => {
-            fireEvent.change(select, { target: { value: marketId } });
+            await user.click(trigger);
+        });
+        const option = await screen.findByRole('option', { name: new RegExp(`^${marketId} · `) });
+        await act(async () => {
+            await user.click(option);
         });
     }
 

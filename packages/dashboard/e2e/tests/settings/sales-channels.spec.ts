@@ -42,7 +42,7 @@ test.describe('Sales Channels', () => {
         ],
         updateFields: [{ label: 'Code', value: 'e2e-test-sales-channel-updated' }],
         hasBulkDelete: true,
-        search: () => `?storeId=${crudStoreId}`,
+        search: () => `?store=${crudStoreId}`,
         ownSession: { preparePage: startInAllStores },
     });
 });
@@ -123,7 +123,7 @@ test.describe('Sales Channels in the All Stores scope', () => {
             });
 
             await page.getByRole('link', { name: 'New Sales Channel' }).click();
-            await expect(page).toHaveURL(new RegExp(`/sales-channels/new\\?storeId=${storeId}`));
+            await expect(page).toHaveURL(new RegExp(`/sales-channels/new\\?store=${storeId}`));
             await expect(page.getByTestId('store-picker')).toContainText(storeCode);
         });
     });
@@ -135,7 +135,7 @@ test.describe('Sales Channels of another Store', () => {
     test("should list and open another Store's SalesChannels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
-            await page.goto(`/sales-channels?storeId=${crudStoreId}`);
+            await page.goto(`/sales-channels?store=${crudStoreId}`);
             const picker = page.getByTestId('store-picker');
             await expect(picker).toContainText(`e2e-sales-channels-crud-${suffix}`, { timeout: 10_000 });
 

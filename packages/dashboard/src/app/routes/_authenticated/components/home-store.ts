@@ -61,10 +61,10 @@ export function getFindingLink(input: {
     homeStoreId: string | undefined;
     /** The Dashboard's scope, outside Home's. */
     dashboardScope: DashboardScope | undefined;
-}): { to: string; search?: { storeId: string } } | undefined {
+}): { to: string; search?: { store: string } } | undefined {
     const { route, homeStoreId, dashboardScope } = input;
     if (route === '/markets' && homeStoreId) {
-        return { to: route, search: { storeId: homeStoreId } };
+        return { to: route, search: { store: homeStoreId } };
     }
     const coversHomeStore =
         dashboardScope?.kind === 'GLOBAL' ||

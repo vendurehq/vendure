@@ -4,13 +4,12 @@ import {
     getSettingsPageScope,
     hasGlobalSettingsPermissions,
     isStoreInScope,
-    resolveSettingsStore,
-    validateStoreIdSearch,
-} from './settings-store.js';
+    resolveSettingsPageStore,
+} from './settings-page-store.js';
 
-describe('resolveSettingsStore', () => {
-    const resolve = (input: Partial<Parameters<typeof resolveSettingsStore>[0]>) =>
-        resolveSettingsStore({
+describe('resolveSettingsPageStore', () => {
+    const resolve = (input: Partial<Parameters<typeof resolveSettingsPageStore>[0]>) =>
+        resolveSettingsPageStore({
             scope: undefined,
             canUseGlobal: false,
             coverage: { global: false, storeIds: ['1'], sellerIds: [] },
@@ -91,13 +90,6 @@ describe('resolveSettingsStore', () => {
             storeId: undefined,
             ready: false,
         });
-    });
-});
-
-describe('validateStoreIdSearch', () => {
-    it('reads the Store id as a string and keeps the other parameters', () => {
-        expect(validateStoreIdSearch({ storeId: 2, page: 3 })).toEqual({ storeId: '2', page: 3 });
-        expect(validateStoreIdSearch({ sort: 'code' })).toEqual({ sort: 'code', storeId: undefined });
     });
 });
 
