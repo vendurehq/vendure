@@ -739,6 +739,12 @@ export type Collection = Node & {
   productVariantCount: Scalars['Int']['output'];
   productVariants: ProductVariantList;
   slug: Scalars['String']['output'];
+  /**
+   * How the active Store lists the Collection: set with setCollectionsStoreListing. A `PAUSED`
+   * Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+   * Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   translations: Array<CollectionTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -771,6 +777,12 @@ export type CollectionFilterParameter = {
   position?: InputMaybe<NumberOperators>;
   productVariantCount?: InputMaybe<NumberOperators>;
   slug?: InputMaybe<StringOperators>;
+  /**
+   * How the active Store lists the Collection: set with setCollectionsStoreListing. A `PAUSED`
+   * Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+   * Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 

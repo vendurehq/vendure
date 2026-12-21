@@ -26,6 +26,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -182,10 +183,27 @@ const createVariantsWithoutCurrencyDocument = graphql(`
     }
 `);
 
+const collectionStoreListingStatusDocument = graphql(`
+    query CollectionStoreListingStatus($id: ID!) {
+        collection(id: $id) {
+            id
+            storeListingStatus
+        }
+    }
+`);
+
+const shopCollectionDocument = shopGraphql(`
+    query ShopCollection($id: ID!) {
+        collection(id: $id) {
+            id
+        }
+    }
+`);
+
 const FORBIDDEN = 'You are not currently authorized to perform this action';
 
 describe('Store listing API', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
     const productEvents: ProductStoreEvent[] = [];
     const storeAdmin = { emailAddress: 'selected-admin@test.com', password: 'test' };
     // T_1 (Laptop) has four variants. Both are global Products.
@@ -196,6 +214,19 @@ describe('Store listing API', () => {
     let marketplace: MarketplaceFixture;
 
     const numericId = (id: string) => Number(id.replace('T_', ''));
+
+    // How the ONLY Store lists the Collection, as its Admin API and its Shop API see it
+    async function collectionInSelectedStore(id: string) {
+        adminClient.setStoreHeader(selectedStoreId);
+        try {
+            const { collection } = await adminClient.query(collectionStoreListingStatusDocument, { id });
+            shopClient.setSalesChannelToken('listing-selected');
+            const { collection: shopCollection } = await shopClient.query(shopCollectionDocument, { id });
+            return { status: collection?.storeListingStatus, inShop: shopCollection != null };
+        } finally {
+            adminClient.setStoreHeader(undefined);
+        }
+    }
 
     function repository<T extends object>(entity: new (...args: any[]) => T) {
         return server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
@@ -240,7 +271,7 @@ describe('Store listing API', () => {
             globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
 
-        // An administrator of the SELECTED Store only, with a Role that Store owns
+        // An administrator of the ONLY Store only, with a Role that Store owns
         adminClient.setSalesChannelToken('listing-selected');
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -268,7 +299,7 @@ describe('Store listing API', () => {
     });
 
     describe('reading', () => {
-        it('a global context reads every Store, with the implicit listings of an ALL Store', async () => {
+        it('a global context reads every Store, with the implicit listings of an ALL_EXCEPT Store', async () => {
             const rows = await listingsByCode();
             expect(rows.get('listing-all')).toEqual({
                 productId,
@@ -753,7 +784,7 @@ describe('Store listing API', () => {
     });
 
     describe('writing', () => {
-        it('pausing in an ALL Store writes one row, and resuming puts it back on sale', async () => {
+        it('pausing in an ALL_EXCEPT Store writes one row, and resuming puts it back on sale', async () => {
             productEvents.length = 0;
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: { productIds: [productId], storeIds: [allStoreId], status: StoreListingStatus.PAUSED },
@@ -852,7 +883,7 @@ describe('Store listing API', () => {
             expect(product?.storeIds).not.toContain(selectedStoreId);
         });
 
-        it('unlisting in an ALL Store pauses the Product, which stays in the Store', async () => {
+        it('unlisting in an ALL_EXCEPT Store pauses the Product, which stays in the Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],
@@ -890,6 +921,10 @@ describe('Store listing API', () => {
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: true }),
             ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.LISTED,
+                inShop: true,
+            });
             // A paused Collection keeps its row in the Store, hidden
             await adminClient.query(setCollectionsStoreListingDocument, {
                 input: {
@@ -901,6 +936,10 @@ describe('Store listing API', () => {
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: false }),
             ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.PAUSED,
+                inShop: false,
+            });
             await adminClient.query(setCollectionsStoreListingDocument, {
                 input: {
                     collectionIds: [createCollection.id],
@@ -911,6 +950,10 @@ describe('Store listing API', () => {
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: true }),
             ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.LISTED,
+                inShop: true,
+            });
             await adminClient.query(setCollectionsStoreListingDocument, {
                 input: {
                     collectionIds: [createCollection.id],
@@ -919,6 +962,11 @@ describe('Store listing API', () => {
                 },
             });
             expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(0);
+            // Out of the Store, the Store's Admin API does not find it either
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: undefined,
+                inShop: false,
+            });
             // Pausing a Collection which is not in the Store adds it, hidden
             await adminClient.query(setCollectionsStoreListingDocument, {
                 input: {
@@ -930,6 +978,10 @@ describe('Store listing API', () => {
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: false }),
             ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.PAUSED,
+                inShop: false,
+            });
             await adminClient.query(setCollectionsStoreListingDocument, {
                 input: {
                     collectionIds: [createCollection.id],
@@ -940,7 +992,7 @@ describe('Store listing API', () => {
         });
 
         // The default Store is an ordinary Store: the Store listing API unlists from it too. It
-        // lists the whole global catalog (ALL), so unlisting pauses, as in any ALL Store.
+        // lists the whole global catalog (ALL_EXCEPT), so unlisting pauses, as in any ALL_EXCEPT Store.
         it('unlists Products, variants and Collections in the default Store', async () => {
             const defaultStoreId = 'T_1';
             const storeId = numericId(defaultStoreId);
@@ -1045,7 +1097,7 @@ describe('Store listing API', () => {
     });
 
     describe('a Store administrator', () => {
-        // A SELECTED Store which does not have the Product
+        // An ONLY Store which does not have the Product
         let otherStoreId: string;
 
         beforeAll(async () => {

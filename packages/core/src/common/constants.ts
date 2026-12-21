@@ -226,6 +226,7 @@ export const CacheKey = {
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionReadableLoader: 'CollectionEntityResolver.readableLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
+    CollectionStoreListingStatusLoader: 'CollectionAdminEntityResolver.storeListingStatusLoader',
     ProductStoreListingStatusLoader: 'ProductAdminEntityResolver.storeListingStatusLoader',
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
