@@ -9,6 +9,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { pickChangedCustomFields } from '@/vdb/framework/form-engine/utils.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -82,7 +83,7 @@ export function CustomerAddressCard({
                 phoneNumber: values.phoneNumber,
                 defaultShippingAddress: values.defaultShippingAddress,
                 defaultBillingAddress: values.defaultBillingAddress,
-                customFields: values.customFields,
+                customFields: pickChangedCustomFields(values.customFields, (address as any).customFields),
             },
         } as any);
         setOpen(false);

@@ -241,12 +241,31 @@ export const e2eCustomFields: CustomFields = {
     Customer: [storeNoteField],
     StockLocation: [storeNoteField],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
+    Order: [
+        {
+            name: 'packingNote',
+            type: 'string',
+            label: [{ languageCode: LanguageCode.en, value: 'Packing Note' }],
+        },
+        {
+            name: 'invoiceNote',
+            type: 'string',
+            label: [{ languageCode: LanguageCode.en, value: 'Invoice Note' }],
+        },
+    ],
     Address: [
         {
             name: 'deliveryNote',
             type: 'string',
             nullable: true,
             label: [{ languageCode: LanguageCode.en, value: 'Delivery Note' }],
+        },
+    ],
+    ApiKey: [
+        {
+            name: 'usageNote',
+            type: 'localeString',
+            label: [{ languageCode: LanguageCode.en, value: 'Usage Note' }],
         },
     ],
 };

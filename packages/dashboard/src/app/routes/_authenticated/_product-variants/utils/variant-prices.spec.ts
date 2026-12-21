@@ -16,6 +16,7 @@ import {
     priceKey,
     priceTarget,
     readableList,
+    rebaseDraft,
     taxBasis,
     validQuantity,
     variantPriceFields,
@@ -289,5 +290,21 @@ describe('variant price identity', () => {
         expect(allowsPercentage(base)).toBe(false);
         expect(allowsPercentage(shared)).toBe(false);
         expect(allowsPercentage({ ...austria, owner: global })).toBe(false);
+    });
+
+    it('puts only the custom fields which the operator changed over the price that is stored now', () => {
+        const read = { ...row, customFields: { note: 'old', terms: '30 days' } };
+        const stored = { ...row, id: 'now', value: '90.00', customFields: { note: 'old', terms: '60 days' } };
+        const draft = { ...read, value: '120.00', customFields: { ...read.customFields, note: 'new' } };
+        expect(rebaseDraft(draft, read, stored)).toMatchObject({
+            id: 'now',
+            value: '120.00',
+            customFields: { note: 'new', terms: '60 days' },
+        });
+        expect(rebaseDraft({ ...read, value: '120.00' }, read, stored)?.customFields).toEqual(
+            stored.customFields,
+        );
+        // The stored price is gone, so the draft creates it again with all its custom fields
+        expect(rebaseDraft(draft, read, undefined)?.customFields).toEqual(draft.customFields);
     });
 });

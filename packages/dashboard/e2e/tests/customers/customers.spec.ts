@@ -196,8 +196,9 @@ test('should report a rejected password when creating a customer', async ({ page
     await expect(page.getByText('Password is invalid')).toBeVisible();
 });
 
-test.describe('Address form country dropdown', () => {
+test.describe('Address form', () => {
     let customerId = '';
+    let addressId = '';
     let countryId = '';
 
     async function createCustomerWithUsAddress(client: VendureAdminClient, name: string) {
@@ -222,7 +223,7 @@ test.describe('Address form country dropdown', () => {
         }
         customerId = customerResult.createCustomer.id;
 
-        await client.gql(
+        const { createCustomerAddress } = await client.gql(
             `mutation CreateCustomerAddress($customerId: ID!, $input: CreateAddressInput!) {
                 createCustomerAddress(customerId: $customerId, input: $input) { id }
             }`,
@@ -236,6 +237,7 @@ test.describe('Address form country dropdown', () => {
                 },
             },
         );
+        addressId = createCustomerAddress.id;
     }
 
     async function openAddressCountrySelect(page: Page) {
@@ -270,6 +272,31 @@ test.describe('Address form country dropdown', () => {
         const countrySelect = await openAddressCountrySelect(page);
 
         await expect(countrySelect).toContainText('United States of America');
+    });
+
+    test('should not overwrite a custom field which someone else changes while the form is open', async ({
+        page,
+    }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        await createCustomerWithUsAddress(client, 'Concurrent');
+        await openAddressCountrySelect(page);
+
+        const customFields = { deliveryNote: 'Ring twice' };
+        await client.gql(
+            `mutation ($input: UpdateAddressInput!) { updateCustomerAddress(input: $input) { id } }`,
+            { input: { id: addressId, customFields } },
+        );
+        const dialog = page.getByRole('dialog', { name: 'Edit Address' });
+        await dialog.getByLabel('Street Address').fill('124 Main Street');
+        await dialog.getByRole('button', { name: 'Save Address' }).click();
+        await expect(page.getByText('Address updated successfully')).toBeVisible();
+
+        const { customer } = await client.gql(
+            `query ($id: ID!) { customer(id: $id) { addresses { streetLine1 customFields { deliveryNote } } } }`,
+            { id: customerId },
+        );
+        expect(customer.addresses).toEqual([{ streetLine1: '124 Main Street', customFields }]);
     });
 
     // #5191 — the dropdown must list countries by name, so a country created after

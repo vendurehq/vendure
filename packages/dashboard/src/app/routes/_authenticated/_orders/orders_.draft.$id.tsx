@@ -7,6 +7,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { useGeneratedForm } from '@/vdb/framework/form-engine/use-generated-form.js';
+import { pickChangedCustomFields } from '@/vdb/framework/form-engine/utils.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     Page,
@@ -444,7 +445,13 @@ function DraftOrder() {
 
     const onSaveCustomFields = (values: any) => {
         setDraftOrderCustomFields({
-            input: { id: entity.id, customFields: values.input?.customFields },
+            input: {
+                id: entity.id,
+                customFields: pickChangedCustomFields(
+                    values.input?.customFields,
+                    orderCustomFieldsForm.formState.defaultValues?.input?.customFields,
+                ),
+            },
             orderId: entity.id,
         });
     };
