@@ -15,17 +15,17 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
+import { getReadPoolId, restrictToPool } from '../../../connection/scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { requireAssignmentScopeId } from '../../../entity/store-assignment/assignment-scope-id';
+import { restrictToStoreStockLocations } from '../../services/store-stock-locations';
+import { getReadScope } from '../scope/owner-scope';
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { StoreCustomFieldService } from '../store-custom-field/store-custom-field.service';
 import { restrictOrdersToReadStore } from '../utils/order-utils';
-import { getReadScope } from '../utils/owner-scope';
-import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
-import { restrictToStore } from '../utils/store-scope';
-import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 import {
     getRelationTargetScope,

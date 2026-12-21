@@ -28,10 +28,10 @@ import { FacetEvent } from '../../event-bus/events/facet-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/owner-assignment';
+import { isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import { isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { FacetValueService } from './facet-value.service';

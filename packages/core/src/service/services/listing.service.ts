@@ -14,6 +14,7 @@ import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../commo
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { getStoreIdsOfSeller } from '../../connection/scope/seller-store-ids';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -24,15 +25,14 @@ import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { resolveStoreOfInput } from '../helpers/scope/store-of-input';
 import {
     canCreateSellerListing,
     canDeleteListing,
     canSetListingStatus,
     getReadableListingFilter,
 } from '../helpers/seller-access/seller-access';
-import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
-import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 /**
  * @description
@@ -113,8 +113,8 @@ export class ListingService {
             sellerWithoutStore && input.storeId != null
                 ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
                 : await resolveStoreOfInput(
-                      this.connection,
                       ctx,
+                      this.connection,
                       input.storeId,
                       'error.listing-store-required',
                   );

@@ -19,9 +19,9 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
 import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
+import { getReadScope, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
-import { getReadScope, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';

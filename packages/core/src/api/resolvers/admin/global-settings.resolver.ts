@@ -31,7 +31,7 @@ import {
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
-import { toOwnerKind } from '../../../service/helpers/utils/owner-scope';
+import { toOwnerKind } from '../../../service/helpers/scope/owner-scope';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';

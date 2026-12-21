@@ -21,11 +21,11 @@ import {
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual, isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { getActivePoolId } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { NativeAuthenticationMethod } from '../../entity/authentication-method/native-authentication-method.entity';
 import { User } from '../../entity/user/user.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
-import { getActivePoolId } from '../helpers/utils/pool-scope';
 import { VerificationTokenGenerator } from '../helpers/verification-token-generator/verification-token-generator';
 
 /**

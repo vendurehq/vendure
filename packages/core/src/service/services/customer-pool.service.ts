@@ -15,6 +15,7 @@ import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound } from '../../common/utils';
+import { isPoolScoped } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -23,7 +24,6 @@ import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { isPoolScoped } from '../helpers/utils/pool-scope';
 
 const POOL_COUNT_CACHE_KEY = 'CustomerPoolService.count';
 const POOL_COUNT_CACHE_TTL_MS = 60_000;

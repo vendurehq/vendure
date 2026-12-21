@@ -6,6 +6,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
+import {
+    getStoreCatalogAssignment,
+    getStoreValuesAssignment,
+    StoreCatalogCondition,
+    storeCatalogCondition,
+} from '../../../connection/scope/store-catalog-membership';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
@@ -14,12 +20,6 @@ import { getStoreAssignmentEntities } from '../../../entity/store-assignment/sto
 import { Store } from '../../../entity/store/store.entity';
 
 import { StoreAssignmentService } from './store-assignment.service';
-import {
-    getStoreCatalogAssignment,
-    getStoreValuesAssignment,
-    StoreCatalogCondition,
-    storeCatalogCondition,
-} from './store-catalog-membership';
 
 /**
  * A Store's condition, given the Store's `globalCatalog`, leaves out the read of the Store's row,

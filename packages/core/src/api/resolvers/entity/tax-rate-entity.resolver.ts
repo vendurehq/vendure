@@ -3,7 +3,7 @@ import { Permission } from '@vendure/common/lib/generated-types';
 
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
 import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 import { TaxRateService } from '../../../service/services/tax-rate.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';

@@ -11,17 +11,17 @@ import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateEntityError } from '../../../common/error/generated-graphql-admin-errors';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
-import { applyOwnerFilter } from '../../../connection/owner-filter';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
+import { applyOwnerFilter } from '../../../connection/scope/owner-filter';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
+import { getStoreScope } from '../../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { restrictToStoreStockLocations } from '../../services/store-stock-locations';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
+import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../scope/catalog-read-by-owner';
+import { getReadScope } from '../scope/owner-scope';
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
-import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { assertOrderIsVisible } from '../utils/order-utils';
-import { getReadScope } from '../utils/owner-scope';
-import { getStoreScope } from '../utils/store-scope';
-import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 /**
  * @description

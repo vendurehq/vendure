@@ -9,11 +9,11 @@ import { ConfigService } from '../../../config/config.service';
 import { CustomFields, isStoreScopedCustomField } from '../../../config/custom-field/custom-field-types';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { joinTreeRelationsDynamically } from '../../../connection/tree-relations-qb-joiner';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ProductPriceApplicator } from '../product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../translator/translator.service';
-import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
 import { HydrateOptions } from './entity-hydrator-types';
 import { mergeDeep } from './merge-deep';

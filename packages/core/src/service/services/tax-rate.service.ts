@@ -30,7 +30,7 @@ import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
-import { isOwnedBySameOwnerOrGlobal, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { isOwnedBySameOwnerOrGlobal, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 /**
@@ -227,7 +227,7 @@ export class TaxRateService {
         taxRate.category = await this.connection.getEntityOrThrow(ctx, TaxCategory, input.categoryId);
         this.assertSingleTarget(input.zoneId, input.regionId);
         if (input.zoneId) {
-            taxRate.zone = await this.getUsableZoneOrThrow(ctx, input.zoneId, taxRate);
+            taxRate.zone = await this.getReadableZoneOrThrow(ctx, input.zoneId, taxRate);
         }
         if (input.regionId) {
             taxRate.region = await this.getCountryOrThrow(ctx, input.regionId);
@@ -270,7 +270,7 @@ export class TaxRateService {
             );
         }
         if (input.zoneId) {
-            updatedTaxRate.zone = await this.getUsableZoneOrThrow(ctx, input.zoneId, updatedTaxRate);
+            updatedTaxRate.zone = await this.getReadableZoneOrThrow(ctx, input.zoneId, updatedTaxRate);
         } else if (nextZoneId == null) {
             updatedTaxRate.zone = null;
             updatedTaxRate.zoneId = null;
@@ -465,7 +465,7 @@ export class TaxRateService {
     /**
      * A Zone which a rate with this owner may target: a global one, or one of the same Store.
      */
-    private async getUsableZoneOrThrow(ctx: RequestContext, zoneId: ID, taxRate: TaxRate): Promise<Zone> {
+    private async getReadableZoneOrThrow(ctx: RequestContext, zoneId: ID, taxRate: TaxRate): Promise<Zone> {
         const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
         if (!isReadableOwned(ctx, zone)) {
             throw new EntityNotFoundError('Zone', zoneId);

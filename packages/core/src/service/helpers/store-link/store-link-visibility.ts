@@ -4,10 +4,10 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { restrictToReadPool } from '../../../connection/scope/pool-scope';
 import type { EntityOwner } from '../../../connection/types';
 import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
-import { restrictToReadPool } from '../utils/pool-scope';
 
 /**
  * Which roots of a kind of {@link StoreLink} a context may see, within its pool:

@@ -13,8 +13,8 @@ import { PaymentMethod } from '../../../entity/payment-method/payment-method.ent
  * @internal
  */
 export async function findPaymentMethodsRestrictedTo(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     restriction: 'markets' | 'salesChannels',
     ids: ID[],
 ): Promise<Map<string, Array<{ id: ID; code: string }>>> {

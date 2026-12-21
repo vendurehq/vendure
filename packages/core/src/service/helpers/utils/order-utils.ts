@@ -7,16 +7,15 @@ import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { FulfillmentState } from '../fulfillment-state-machine/fulfillment-state';
 import { PaymentState } from '../payment-state-machine/payment-state';
-
-import { getReadScope } from './owner-scope';
-import { restrictToStore } from './store-scope';
+import { getReadScope } from '../scope/owner-scope';
 
 /**
  * Returns true if the Order total is covered by Payments in the specified state.

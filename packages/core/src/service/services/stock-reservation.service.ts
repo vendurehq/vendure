@@ -11,7 +11,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -19,8 +19,8 @@ import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { getReadScope } from '../helpers/scope/owner-scope';
 import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
-import { getReadScope } from '../helpers/utils/owner-scope';
 import { getStockSettings } from '../helpers/utils/stock-settings';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';

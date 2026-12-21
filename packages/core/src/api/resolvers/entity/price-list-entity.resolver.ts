@@ -3,7 +3,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 import { BuyerTargetService } from '../../../service/services/buyer-target.service';
 import { PriceListService } from '../../../service/services/price-list.service';
 import { IdCodecService } from '../../common/id-codec.service';

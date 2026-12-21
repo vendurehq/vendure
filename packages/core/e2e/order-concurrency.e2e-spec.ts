@@ -752,7 +752,7 @@ describeOnRealDb('Order concurrency', () => {
         const loginRequest = Promise.race([providerCalled, paymentRequest]).then(() =>
             guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
         );
-        let payment, login;
+        let payment; let login;
         try {
             [payment, login] = await Promise.all([paymentRequest, loginRequest]);
         } finally {
@@ -818,7 +818,7 @@ describeOnRealDb('Order concurrency', () => {
         const addReached = new Promise<void>(resolve => {
             heldAdd = { reached: resolve, release: new Promise<void>(r => (releaseAdd = r)) };
         });
-        let addRequest, loginRequest;
+        let addRequest; let loginRequest;
         try {
             addRequest = guest.query(addItemToOrderDocument, {
                 productVariantId: variantIds[1],

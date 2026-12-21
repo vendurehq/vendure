@@ -2,9 +2,9 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { isPoolScoped } from '../connection/scope/pool-scope';
 import type { StoreLink } from '../entity/store-link/store-link.entity';
 import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-visibility';
-import { isPoolScoped } from '../service/helpers/utils/pool-scope';
 
 import { escTable, MigrationSql } from './migration-sql';
 import {

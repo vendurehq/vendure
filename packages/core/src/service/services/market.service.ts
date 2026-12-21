@@ -42,16 +42,16 @@ import {
     relabelBasePriceLists,
     removeMarketsFromPriceLists,
 } from '../helpers/price-list/base-price-lists';
+import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/scope/catalog-links';
+import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/utils/catalog-links';
-import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
-import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { ListingService } from './listing.service';
+import { findMarketsDeletionBlockers } from './market-deletion-guards';
+import { changedMarketTaxSettings, marketTaxSettingsOf } from './market-tax-settings';
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
 
@@ -113,7 +113,7 @@ export class MarketService {
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+        const id = await resolveStoreOfInput(ctx, this.connection, storeId, 'error.market-store-required');
         return this.findByStore(ctx, id, options, relations);
     }
 
@@ -201,7 +201,7 @@ export class MarketService {
             throw new ForbiddenError();
         }
         if (storeId != null && !ctx.isSellerContext) {
-            await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+            await resolveStoreOfInput(ctx, this.connection, storeId, 'error.market-store-required');
         }
         const storeIds = (await this.listingService.getStoreIdsOfSeller(ctx, sellerId)).filter(
             id =>
@@ -335,7 +335,7 @@ export class MarketService {
         ctx: RequestContext,
         market: Market,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, Market, market.id, ASSORTMENT_LINKS);
+        return getCatalogLinkIds(ctx, this.connection, Market, market.id, ASSORTMENT_LINKS);
     }
 
     /**
@@ -348,8 +348,8 @@ export class MarketService {
      * @since 4.0.0
      */
     async addToAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
-        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await addCatalogLinks(this.connection, ctx, Market, market, ASSORTMENT_LINKS, input);
+        const market = await this.getReadableOrThrow(ctx, input.marketId);
+        await addCatalogLinks(ctx, this.connection, Market, market, ASSORTMENT_LINKS, input);
         const updated = await assertFound(this.findOne(ctx, market.id));
         await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
         return updated;
@@ -363,8 +363,8 @@ export class MarketService {
      * @since 4.0.0
      */
     async removeFromAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
-        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await removeCatalogLinks(this.connection, ctx, Market, market.id, ASSORTMENT_LINKS, input);
+        const market = await this.getReadableOrThrow(ctx, input.marketId);
+        await removeCatalogLinks(ctx, this.connection, Market, market.id, ASSORTMENT_LINKS, input);
         const updated = await assertFound(this.findOne(ctx, market.id));
         await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
         return updated;
@@ -377,8 +377,8 @@ export class MarketService {
      */
     async create(ctx: RequestContext, input: CreateMarketInput): Promise<Market> {
         const storeId = await resolveStoreOfInput(
-            this.connection,
             ctx,
+            this.connection,
             input.storeId,
             'error.market-store-required',
         );
@@ -477,7 +477,7 @@ export class MarketService {
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
-        const market = await this.getAccessibleOrThrow(ctx, input.id);
+        const market = await this.getReadableOrThrow(ctx, input.id);
         const originalCurrencyCode = market.currencyCode;
         const originalTaxSettings = marketTaxSettingsOf(market);
         if (input.code != null && input.code !== market.code) {
@@ -543,14 +543,14 @@ export class MarketService {
      * Market of a SalesChannel, and a Market with Orders can't be deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const market = await this.getAccessibleOrThrow(ctx, id);
+        const market = await this.getReadableOrThrow(ctx, id);
         if (await this.isDefault(ctx, market)) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
             };
         }
-        const blockers = (await findMarketsDeletionBlockers(this.connection, ctx, [id])).get(String(id));
+        const blockers = (await findMarketsDeletionBlockers(ctx, this.connection, [id])).get(String(id));
         if (blockers?.salesChannels.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -655,7 +655,7 @@ export class MarketService {
         }
     }
 
-    private async getAccessibleOrThrow(ctx: RequestContext, id: ID): Promise<Market> {
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<Market> {
         const market = await this.findOne(ctx, id);
         if (!market) {
             throw new EntityNotFoundError('Market', id);

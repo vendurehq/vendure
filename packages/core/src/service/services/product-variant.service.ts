@@ -35,7 +35,7 @@ import { idsAreEqual } from '../../common/utils';
 import { ProductVariantOffer } from '../../config/catalog/offer-selection-strategy';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { ConfigService } from '../../config/config.service';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Order, OrderLine, ProductOptionGroup, StockLevel, StockLocation, TaxCategory } from '../../entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
@@ -62,14 +62,14 @@ import {
 import { priceScopeOf } from '../helpers/price-resolver/price-scope';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { findInCatalogOfRead } from '../helpers/scope/owner-assignment';
+import { getReadScope, getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/scope/owner-scope';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
-import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import { getReadScope, getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/utils/owner-scope';
 import { samplesEach } from '../helpers/utils/samples-each';
 
 import { AssetService } from './asset.service';

@@ -5,7 +5,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';

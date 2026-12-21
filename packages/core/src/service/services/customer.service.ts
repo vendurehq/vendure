@@ -52,6 +52,7 @@ import { assertFound, idsAreEqual, normalizeEmailAddress } from '../../common/ut
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../config/config.service';
 import { getStoreScopedCustomFields } from '../../config/custom-field/custom-field-types';
+import { getActivePoolId } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { Address } from '../../entity/address/address.entity';
@@ -82,7 +83,6 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { addressToLine } from '../helpers/utils/address-to-line';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getActivePoolId } from '../helpers/utils/pool-scope';
 
 import { CountryService } from './country.service';
 import { HistoryService } from './history.service';
@@ -163,7 +163,7 @@ export class CustomerService {
      * Like `findOneInScope()`, but throws an EntityNotFoundError for a missing or soft-deleted
      * Customer, as `getEntityOrThrow()` does.
      */
-    private async getCustomerInScopeOrThrow(
+    private async getReadableOrThrow(
         ctx: RequestContext,
         id: ID,
         options: VendureFindOneOptions<Customer> = {},
@@ -366,7 +366,7 @@ export class CustomerService {
         const hasEmailAddress = (i: any): i is UpdateCustomerInput & { emailAddress: string } =>
             Object.hasOwnProperty.call(i, 'emailAddress');
 
-        const customer = await this.getCustomerInScopeOrThrow(ctx, input.id);
+        const customer = await this.getReadableOrThrow(ctx, input.id);
         // The Store-scoped custom fields belong to the link to the active Store, so UpdateCustomer
         // in the Store is enough for them. The other fields are shared by every Store of the pool.
         if (this.changesPoolFields(input)) {
@@ -689,7 +689,7 @@ export class CustomerService {
         customerId: ID,
         password?: string,
     ): Promise<ErrorResultUnion<VerifyCustomerAccountAdminResult, Customer>> {
-        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
+        const customer = await this.getReadableOrThrow(ctx, customerId, {
             relations: ['user'],
         });
         if (!customer.user) {
@@ -836,7 +836,7 @@ export class CustomerService {
         if (!shopHasNativeAuthStrategy) {
             throw new IllegalOperationError('error.shop-has-no-native-auth-strategy');
         }
-        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
+        const customer = await this.getReadableOrThrow(ctx, customerId, {
             relations: ['user', 'user.authenticationMethods'],
         });
         if (!customer.user) {
@@ -1033,7 +1033,7 @@ export class CustomerService {
      * Creates a new {@link Address} for the given Customer.
      */
     async createAddress(ctx: RequestContext, customerId: ID, input: CreateAddressInput): Promise<Address> {
-        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
+        const customer = await this.getReadableOrThrow(ctx, customerId, {
             where: { deletedAt: IsNull() },
             relations: ['addresses'],
         });
@@ -1129,7 +1129,7 @@ export class CustomerService {
      * the active Store. The result is then `DELETED` with a message which says so.
      */
     async softDelete(ctx: RequestContext, customerId: ID): Promise<DeletionResponse> {
-        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId);
+        const customer = await this.getReadableOrThrow(ctx, customerId);
         if (!(await this.customerStoreLinkService.mayChangePoolCustomer(ctx, customer.id))) {
             // The Customer is shared with other Stores of the pool, which keep it. Deleting it in this
             // Store removes it from this Store only.
@@ -1204,7 +1204,7 @@ export class CustomerService {
     }
 
     async addNoteToCustomer(ctx: RequestContext, input: AddNoteToCustomerInput): Promise<Customer> {
-        const customer = await this.getCustomerInScopeOrThrow(ctx, input.id);
+        const customer = await this.getReadableOrThrow(ctx, input.id);
         await this.historyService.createHistoryEntryForCustomer(
             {
                 ctx,

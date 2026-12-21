@@ -116,7 +116,7 @@ import {
 } from '../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
 import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
 import { Customer } from '../../entity/customer/customer.entity';
@@ -2073,7 +2073,7 @@ export class OrderService implements OnApplicationBootstrap {
      * Returns all {@link Promotion}s associated with an Order.
      */
     async getOrderPromotions(ctx: RequestContext, orderId: ID): Promise<Promotion[]> {
-        const order = await this.getVisibleOrderOrThrow(ctx, orderId, ['promotions']);
+        const order = await this.getReadableOrderOrThrow(ctx, orderId, ['promotions']);
         return order.promotions.map(p => this.translator.translate(p, ctx)) || [];
     }
 
@@ -2885,7 +2885,7 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     async getOrderSurcharges(ctx: RequestContext, orderId: ID): Promise<Surcharge[]> {
-        const order = await this.getVisibleOrderOrThrow(ctx, orderId, ['surcharges']);
+        const order = await this.getReadableOrderOrThrow(ctx, orderId, ['surcharges']);
         return order.surcharges || [];
     }
 
@@ -3205,7 +3205,7 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         orderId: ID,
     ): Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>> {
-        const order = await this.getVisibleOrderOrThrow(ctx, orderId, REFUND_ORDER_RELATIONS);
+        const order = await this.getReadableOrderOrThrow(ctx, orderId, REFUND_ORDER_RELATIONS);
         // Only Settled Payments are listed, since those are the only ones a refund target or a
         // refund destination is allowed to draw on.
         const refundablePayments = order.payments.filter(p => {
@@ -3803,7 +3803,7 @@ export class OrderService implements OnApplicationBootstrap {
      * The Order with only the given relations, if it is visible in the context (see
      * `restrictToVisibleOrders()`), without the priced lines `findOne()` loads.
      */
-    private async getVisibleOrderOrThrow(
+    private async getReadableOrderOrThrow(
         ctx: RequestContext,
         orderId: ID,
         relations: RelationPaths<Order>,
