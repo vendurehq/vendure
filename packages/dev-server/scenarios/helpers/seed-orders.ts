@@ -77,7 +77,7 @@ export async function placeScenarioOrder(
     const orderService = scenario.app.get(OrderService);
     const connection = scenario.app.get(TransactionalConnection);
 
-    const customerWithUser = await connection.rawConnection.getRepository(Customer).findOneOrFail({
+    const customerWithUser = await connection.getRepository(scenario.globalCtx, Customer).findOneOrFail({
         where: { id: input.customer.id },
         relations: { user: true },
     });
@@ -91,6 +91,7 @@ export async function placeScenarioOrder(
         salesChannelToken: input.salesChannelToken,
         marketCode: input.marketCode,
         user: customerUser,
+        ctx: scenario.globalCtx,
     });
 
     const placedOrder = await connection.withTransaction(shopCtx, async txCtx => {
