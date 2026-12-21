@@ -3,7 +3,7 @@
 ## Where shared code goes
 
 - `@vendure/common`: code with no dependencies that clients or other packages share (types, constants, small utilities).
-- `packages/core/src/common`: building blocks that entities and config use (errors, caches, money, tax maths). The order pricing code is in `service/helpers/order-pricing`, with its pure price arithmetic in `arithmetic/`.
+- `packages/core/src/common`: building blocks that entities and config use (errors, caches, money, tax maths). The order pricing code is in `service/helpers/order-pricing`, with its price arithmetic and the per-part price cache in `arithmetic/`.
 - `service/helpers/<topic>/`: helpers of one domain, in a folder named for the topic (for example `owner-access-checker/`, `store-readiness/`). Put a helper that only one service uses next to that service's topic, not in `utils`.
 - `service/helpers/utils`: only small, generic functions with no domain. A function that names a Store, Seller, Market, price list or other entity belongs in a topic folder.
 

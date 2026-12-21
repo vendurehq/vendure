@@ -99,7 +99,6 @@ export interface OrderPricingRunResult {
  * snapshot from its result and checks the invariants. A snapshot that
  * breaks an invariant throws {@link OrderPricingValidationError}.
  *
- *
  * `priceOrder()` doesn't change the Order. `priceAndStore()` writes the result to it, for the
  * caller to save.
  *
