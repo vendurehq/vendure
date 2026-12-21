@@ -189,7 +189,9 @@ export interface OrderPricingInput {
      */
     promotions: Promotion[];
     /**
-     * A stable hash of the intent, used as the request cache key.
+     * A stable hash of the intent: everything the run reads from the Order and the request, and the
+     * inputs of the run itself. A strategy can use it as the key of its own cache, such as one for
+     * the answers of an external system.
      */
     fingerprint: string;
     /**
