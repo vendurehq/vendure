@@ -2,13 +2,6 @@ import { AdjustmentType, SurchargeSource, TaxLine } from '@vendure/common/lib/ge
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RelationPaths } from '../../../api/decorators/relations.decorator';
-import {
-    PricedAdjustment,
-    PricedCharge,
-    PricedTaxLine,
-} from '../../../common/order-pricing/order-price-snapshot-types';
-import { scaleToUnits } from '../../../common/order-pricing/scale-to-units';
-import { lineTaxShares, rescaledStrategyPartUnitPrices } from '../../../common/order-pricing/strategy-parts';
 import { idsAreEqual } from '../../../common/utils';
 import {
     CancelledOrderLine,
@@ -19,7 +12,10 @@ import {
 import { OrderLine, StoredAdjustment } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
+import { scaleToUnits } from './arithmetic/scale-to-units';
 import { OrderPriceSnapshot } from './order-price-snapshot';
+import { PricedAdjustment, PricedCharge, PricedTaxLine } from './order-price-snapshot-types';
+import { lineTaxShares, rescaledStrategyPartUnitPrices } from './strategy-parts';
 
 /**
  * @description

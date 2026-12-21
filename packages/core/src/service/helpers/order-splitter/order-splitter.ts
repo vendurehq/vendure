@@ -6,7 +6,6 @@ import { unique } from '@vendure/common/lib/unique';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
@@ -16,6 +15,7 @@ import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { OrderService } from '../../services/order.service';
+import { lineQuoteOf } from '../order-pricing/arithmetic/price-arithmetic';
 import { readStoredLinePriceResult } from '../order-pricing/order-cancellation';
 
 @Injectable()

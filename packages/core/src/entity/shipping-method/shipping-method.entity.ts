@@ -4,7 +4,6 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
 import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
@@ -18,6 +17,7 @@ import {
 } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { TaxOrigin } from '../../config/tax/tax-zone-strategy';
+import { orderViewOfLines } from '../../service/helpers/order-pricing/order-lines-view';
 import { VendureEntity } from '../base/base.entity';
 import { CustomShippingMethodFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';

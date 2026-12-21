@@ -1,7 +1,8 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PricedTaxLine } from './order-price-snapshot-types';
+import { PricedTaxLine } from '../order-price-snapshot-types';
+
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 
 function part(): any {

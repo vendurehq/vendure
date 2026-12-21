@@ -3,14 +3,6 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { prorate } from '../../../common/order-pricing/largest-remainder';
-import {
-    hasCancelledUnits,
-    lineWithTaxBasis,
-    orderLinePrice,
-    pricingInputOf,
-} from '../../../common/order-pricing/price-arithmetic';
-import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -26,6 +18,15 @@ import {
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
+
+import { prorate } from './arithmetic/largest-remainder';
+import {
+    hasCancelledUnits,
+    lineWithTaxBasis,
+    orderLinePrice,
+    pricingInputOf,
+} from './arithmetic/price-arithmetic';
+import { isPromotionAdjustment } from './promotion-adjustments';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`

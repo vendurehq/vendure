@@ -2,7 +2,6 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../api/common/request-context';
-import { PricedCharge } from '../common/order-pricing/order-price-snapshot-types';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../config';
 import { PromotionCondition } from '../config/promotion/promotion-condition';
 import { OrderTaxRounding } from '../config/tax/order-tax-rounding';
@@ -10,6 +9,7 @@ import { Order } from '../entity/order/order.entity';
 import { Promotion } from '../entity/promotion/promotion.entity';
 import { ShippingLine } from '../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../entity/surcharge/surcharge.entity';
+import { PricedCharge } from '../service/helpers/order-pricing/order-price-snapshot-types';
 
 import { createOrder, taxCategoryReduced, taxCategoryStandard, taxCategoryZero } from './order-test-utils';
 

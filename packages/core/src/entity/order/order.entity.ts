@@ -11,10 +11,13 @@ import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, 
 
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
-import { OrderPricingStatus, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import { StoreRecord } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
+import {
+    OrderPricingStatus,
+    PricedCharge,
+} from '../../service/helpers/order-pricing/order-price-snapshot-types';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
 import { CustomOrderFields } from '../custom-entity-fields';

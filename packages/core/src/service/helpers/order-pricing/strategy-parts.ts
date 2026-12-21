@@ -14,8 +14,8 @@
  *   ({@link withoutStrategyParts}). Their `lineTaxLines` come off the tax lines exactly, so a
  *   placed line keeps the tax that it was paid with, and the strategy adds its parts again.
  */
-import { InternalServerError } from '../error/errors';
-import { roundMoney } from '../round-money';
+import { InternalServerError } from '../../../common/error/errors';
+import { roundMoney } from '../../../common/round-money';
 
 import {
     isTaxedLikeLine,

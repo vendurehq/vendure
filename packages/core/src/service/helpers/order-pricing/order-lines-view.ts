@@ -1,9 +1,9 @@
-import { getConfig } from '../../config/config-helpers';
-import type { OrderLine } from '../../entity/order-line/order-line.entity';
-import type { Order } from '../../entity/order/order.entity';
-import { idsAreEqual } from '../utils';
+import { idsAreEqual } from '../../../common/utils';
+import { getConfig } from '../../../config/config-helpers';
+import type { OrderLine } from '../../../entity/order-line/order-line.entity';
+import type { Order } from '../../../entity/order/order.entity';
 
-import { pricingRunTotals } from './group-rounded-tax';
+import { pricingRunTotals } from './arithmetic/group-rounded-tax';
 
 /**
  * @description

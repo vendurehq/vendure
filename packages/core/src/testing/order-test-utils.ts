@@ -3,9 +3,7 @@ import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext, RequestContextScope } from '../api/common/request-context';
-import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
-import { PricedTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
-import { StoredTaxLine } from '../common/tax-utils';
+import { StoredTaxLine, TaxRateLine } from '../common/tax-utils';
 import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
 import type { TaxOrigin } from '../config/tax/tax-zone-strategy';
 import { Surcharge } from '../entity';
@@ -19,7 +17,9 @@ import { Store } from '../entity/store/store.entity';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
+import { rateTaxAmounts } from '../service/helpers/order-pricing/arithmetic/group-rounded-tax';
 import { groupTaxSummary, TaxSummaryParts } from '../service/helpers/order-pricing/order-price-snapshot';
+import { PricedTaxLine } from '../service/helpers/order-pricing/order-price-snapshot-types';
 import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
 import type { TaxRateTarget } from '../service/services/tax-rate.service';
 

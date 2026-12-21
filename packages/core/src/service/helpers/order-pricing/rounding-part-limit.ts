@@ -1,10 +1,11 @@
 import { SurchargeSource } from '@vendure/common/lib/generated-types';
 
-import type { RequestContext } from '../../api/common/request-context';
-import { OrderPricingProblemCode, SurchargePriceResult } from '../../config/order/order-pricing-strategy';
-import type { OrderPricingStrategy } from '../../config/order/order-pricing-strategy';
-import type { Order } from '../../entity/order/order.entity';
-import type { OrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
+import type { RequestContext } from '../../../api/common/request-context';
+import { OrderPricingProblemCode, SurchargePriceResult } from '../../../config/order/order-pricing-strategy';
+import type { OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
+import type { Order } from '../../../entity/order/order.entity';
+
+import type { OrderPriceSnapshot } from './order-price-snapshot';
 
 /**
  * One of the currency's smallest units, in stored money units: 10^(money precision − the

@@ -8,7 +8,6 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
 import { AdjustmentSource } from '../../common/types/adjustment-source';
 import { Owned, SoftDeletable } from '../../common/types/common-types';
@@ -24,6 +23,7 @@ import {
     PromotionShippingAction,
 } from '../../config/promotion/promotion-action';
 import { PromotionCondition, PromotionConditionState } from '../../config/promotion/promotion-condition';
+import { orderViewOfLines } from '../../service/helpers/order-pricing/order-lines-view';
 import { couponCodesMatch } from '../../service/helpers/utils/coupon-codes-match';
 import { CustomPromotionFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';

@@ -1,21 +1,6 @@
 import { AdjustmentType, Owner } from '@vendure/common/lib/generated-types';
 
-/**
- * @description
- * A tax rate that applies to a part of an Order, without the tax amount. A
- * {@link TaxLineCalculationStrategy} returns these from `calculate()`, and
- * {@link TaxRate}`.apply()` returns one. The tax amounts are set when the Order is priced.
- *
- * @docsCategory tax
- * @since 4.0.0
- */
-export interface TaxRateLine {
-    description: string;
-    /** The nominal rate as a percentage, for example `20` for 20%. */
-    taxRate: number;
-    /** The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it. */
-    code?: string;
-}
+import { TaxRateLine } from '../../../common/tax-utils';
 
 /**
  * @description

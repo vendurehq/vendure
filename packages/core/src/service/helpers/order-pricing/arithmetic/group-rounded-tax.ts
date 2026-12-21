@@ -1,19 +1,13 @@
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { OrderTaxRounding } from '../../config/tax/order-tax-rounding';
-import { Order, OrderLine, ShippingLine, Surcharge } from '../../entity';
-import { InternalServerError } from '../error/errors';
-import { roundMoney } from '../round-money';
-import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
+import { InternalServerError } from '../../../../common/error/errors';
+import { roundMoney } from '../../../../common/round-money';
+import { grossPriceOf, netPriceOf, sumTaxAmounts, TaxRateLine } from '../../../../common/tax-utils';
+import { OrderTaxRounding } from '../../../../config/tax/order-tax-rounding';
+import { Order, OrderLine, ShippingLine, Surcharge } from '../../../../entity';
+import { ChargeTaxLines, isTaxedLikeLine, PricedCharge, PricedTaxLine } from '../order-price-snapshot-types';
 
 import { largestRemainder } from './largest-remainder';
-import {
-    ChargeTaxLines,
-    isTaxedLikeLine,
-    PricedCharge,
-    PricedTaxLine,
-    TaxRateLine,
-} from './order-price-snapshot-types';
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 import {
     orderLinePriceValues,
@@ -24,7 +18,8 @@ import {
 
 /** The price values of a part, kept while its pricing inputs are unchanged. */
 const lineValues = (line: OrderLine) => cachedPriceValues(line, orderLinePriceValues);
-const shippingValues = (shippingLine: ShippingLine) => cachedPriceValues(shippingLine, shippingLinePriceValues);
+const shippingValues = (shippingLine: ShippingLine) =>
+    cachedPriceValues(shippingLine, shippingLinePriceValues);
 const surchargeValues = (surcharge: Surcharge) => cachedPriceValues(surcharge, surchargePriceValues);
 
 /** The group-rounded tax of each part, and of each charge with its own tax lines. */

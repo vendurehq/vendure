@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { setConfig } from '../../config/config-helpers';
-import { DefaultMoneyStrategy } from '../../config/entity/default-money-strategy';
+import { setConfig } from '../../../../config/config-helpers';
+import { DefaultMoneyStrategy } from '../../../../config/entity/default-money-strategy';
 
 import { scaleToUnits } from './scale-to-units';
 

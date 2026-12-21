@@ -1,11 +1,11 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { orderLinePriceValues } from '../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../common/round-money';
 import { StoredTaxLine } from '../common/tax-utils';
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { OrderLine } from '../entity/order-line/order-line.entity';
+import { orderLinePriceValues } from '../service/helpers/order-pricing/arithmetic/price-arithmetic';
 
 import {
     backfillV3Order,

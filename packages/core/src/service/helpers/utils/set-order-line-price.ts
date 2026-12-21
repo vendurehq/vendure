@@ -2,8 +2,6 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { largestRemainder } from '../../../common/order-pricing/largest-remainder';
-import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { AppliedPriceList, PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
@@ -13,6 +11,8 @@ import { OrderLineGroup } from '../../../entity/order-line-group/order-line-grou
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { largestRemainder } from '../order-pricing/arithmetic/largest-remainder';
+import { isPromotionAdjustment } from '../order-pricing/promotion-adjustments';
 
 import { calculateOrderLineUnitPrice } from './calculate-order-line-unit-price';
 

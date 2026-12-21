@@ -1,8 +1,6 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { PricedAdjustment, PricedTaxLine } from '../common/order-pricing/order-price-snapshot-types';
-import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
 import { roundMoney } from '../common/round-money';
 import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
 import { splitTax } from '../config/order/default-order-pricing-strategy';
@@ -17,6 +15,8 @@ import {
     OrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from '../service/helpers/order-pricing/order-price-snapshot';
+import { PricedAdjustment, PricedTaxLine } from '../service/helpers/order-pricing/order-price-snapshot-types';
+import { countTaxLines } from '../service/helpers/order-pricing/rounding-part-limit';
 
 import { hasTaxAmounts, V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v3_arithmetic';
 

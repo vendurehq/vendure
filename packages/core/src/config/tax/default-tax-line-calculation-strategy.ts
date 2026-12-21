@@ -1,4 +1,4 @@
-import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
+import { TaxRateLine } from '../../common/tax-utils';
 
 import { CalculateTaxLinesArgs, TaxLineCalculationStrategy } from './tax-line-calculation-strategy';
 

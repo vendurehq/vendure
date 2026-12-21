@@ -4,8 +4,8 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { shippingLineTaxableTotal } from '../../common/order-pricing/price-arithmetic';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
+import { shippingLineTaxableTotal } from '../../service/helpers/order-pricing/arithmetic/price-arithmetic';
 import { VendureEntity } from '../base/base.entity';
 import { CustomShippingLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';

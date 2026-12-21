@@ -1,4 +1,4 @@
-import { isTaxedLikeLine, PricedTaxLine } from './order-price-snapshot-types';
+import { isTaxedLikeLine, PricedTaxLine } from '../order-price-snapshot-types';
 
 /**
  * The values computed from the pricing inputs of one part (an OrderLine, ShippingLine or

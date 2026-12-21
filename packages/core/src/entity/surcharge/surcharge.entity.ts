@@ -4,8 +4,8 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../common/round-money';
+import { SurchargeType } from '../../service/helpers/order-pricing/order-price-snapshot-types';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
 import { OrderModification } from '../order-modification/order-modification.entity';

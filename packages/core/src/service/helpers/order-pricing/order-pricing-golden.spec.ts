@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { pricingRunTotals, rateTaxAmounts } from '../../../common/order-pricing/group-rounded-tax';
 import { PromotionItemAction } from '../../../config';
 import { MockConfigService } from '../../../config/config.service.mock';
 import { OrderTaxRounding } from '../../../config/tax/order-tax-rounding';
@@ -24,6 +23,7 @@ import {
 import { createOrderPricingTestModule } from '../../../testing/order-pricing-test-module';
 import { createRequestContext } from '../../../testing/order-test-utils';
 
+import { pricingRunTotals, rateTaxAmounts } from './arithmetic/group-rounded-tax';
 import { OrderPricingRunner } from './order-pricing-runner';
 import { OrderPricingStepDeps } from './order-pricing-steps';
 
