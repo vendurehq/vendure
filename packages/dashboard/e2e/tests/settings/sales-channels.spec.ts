@@ -26,14 +26,14 @@ test.afterAll(async () => {
     await fixtures?.cleanUp();
 });
 
-test.describe('Sales channels', () => {
+test.describe('Sales Channels', () => {
     test.describe.configure({ mode: 'serial' });
 
     createCrudTestSuite({
         entityName: 'sales channel',
         entityNamePlural: 'sales channels',
         listPath: '/sales-channels',
-        listTitle: 'Sales channels',
+        listTitle: 'Sales Channels',
         newButtonLabel: 'New Sales Channel',
         newPageTitle: 'New Sales Channel',
         createFields: [
@@ -47,7 +47,7 @@ test.describe('Sales channels', () => {
     });
 });
 
-test.describe('Sales channel assortment', () => {
+test.describe('Sales Channel assortment', () => {
     test.describe.configure({ mode: 'serial' });
 
     test('should offer only the listed products under an ONLY assortment', async ({ browser }) => {
@@ -99,7 +99,7 @@ test.describe('Sales channel assortment', () => {
 
 // With two or more Stores the server needs to know whose SalesChannels to list, so in the All
 // Stores scope the page lists those of the Store picked on it.
-test.describe('Sales channels in the All Stores scope', () => {
+test.describe('Sales Channels in the All Stores scope', () => {
     test('should list the SalesChannels of the Store picked on the page', async ({ browser }) => {
         const code = `e2e-global-sales-channel-${suffix}`;
         await fixtures.gql(
@@ -131,7 +131,7 @@ test.describe('Sales channels in the All Stores scope', () => {
 
 // OSS-2005 — an administrator of all Stores picks another Store on the page than the one of the
 // link, and that Store's SalesChannel opens with that Store's Markets
-test.describe('Sales channels of another Store', () => {
+test.describe('Sales Channels of another Store', () => {
     test("should list and open another Store's SalesChannels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);

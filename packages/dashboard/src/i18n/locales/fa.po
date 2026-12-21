@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "No Sales Channels in this Store"
-msgstr ""
+msgstr "این فروشگاه کانال فروشی ندارد"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -41,7 +41,7 @@ msgstr "انتخاب‌های ذخیره‌شده"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
-msgstr ""
+msgstr "مدیر جدید"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -55,11 +55,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "The countries stay available in other zones."
 msgstr ""
-
-#. placeholder {0}: audiences.channels.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel · {0}"
-msgstr "کانال فروش · {0}"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Next page"
@@ -205,7 +200,7 @@ msgstr "یک دلیل انتخاب کنید..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-msgstr ""
+msgstr "برای یک خریدار مهمان از طریق کانال فروش هر بازار، با تنظیمات مالیاتی بازار. سبدها، تبلیغات و ارسال در نظر گرفته نمی‌شوند."
 
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Implicit"
@@ -218,7 +213,7 @@ msgstr "قیمتی وجود ندارد، بنابراین خریداران در 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
-msgstr ""
+msgstr "جستجوی فروشندگان..."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
@@ -253,7 +248,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
 msgid "A Sales Channel can have a different default Market."
-msgstr ""
+msgstr "یک کانال فروش می‌تواند بازار پیش‌فرض متفاوتی داشته باشد."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -317,10 +312,6 @@ msgstr "مدیریت زبان‌ها"
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Duplicating... ({0}/{1})"
 msgstr "در حال تکثیر... ({0}/{1})"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "No sales channel sells in this Market."
-#~ msgstr "هیچ کانال فروشی در این بازار نمی‌فروشد."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -568,10 +559,6 @@ msgstr ""
 msgid "When enabled, this variant is available in every Store where it is listed"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Could not load sales channels."
-#~ msgstr "بارگذاری کانال‌های فروش ممکن نشد."
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "در حال بارگذاری محصولات برتر…"
@@ -626,7 +613,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
-msgstr ""
+msgstr "انتخاب فروشندگان"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
@@ -662,10 +649,6 @@ msgstr "نقش با موفقیت ایجاد شد"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "هنوز هیچ گروه گزینه‌ای تعریف نشده است. وقتی انواع مختلف بر اساس یک ویژگی مشترک متفاوت هستند، گروه‌های گزینه اضافه کنید (مثلا اندازه، رنگ، جنس). بدون آن‌ها، انواع را یکی‌یکی در پایین اضافه کنید."
 
-#: src/lib/components/shared/purchasable-status.tsx
-#~ msgid "The assortment of this sales channel does not offer the variant."
-#~ msgstr "مجموعه کالاهای این کانال فروش این نوع را عرضه نمی‌کند."
-
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "آیا مطمئن هستید که می‌خواهید این نوع را حذف کنید؟"
@@ -696,7 +679,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The assortment of this Sales Channel does not offer the variant."
-msgstr ""
+msgstr "مجموعه کالاهای این کانال فروش این نوع را عرضه نمی‌کند."
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -970,7 +953,7 @@ msgstr "ایجاد \"{0}\""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "removed"
-msgstr ""
+msgstr "حذف شد"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -1122,6 +1105,11 @@ msgstr "{readOnly, plural, one {# خانه فقط‌خواندنی بود} other
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "بررسی نشد: بازارها بارگیری نشدند"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix these before this Store can take orders."
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -1597,8 +1585,8 @@ msgstr "منطقه مالیاتی پیش‌فرض"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Sales channels"
-msgstr ""
+#~ msgid "Sales channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Close without copying"
@@ -1750,7 +1738,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Sales Channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a Sales Channel."
-msgstr ""
+msgstr "هیچ کانال فروش این فروشگاه به این بازار نمی‌فروشد. <0>فروشگاه را باز کنید</0> تا بازار را در یک کانال فروش مجاز کنید."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
@@ -2048,7 +2036,7 @@ msgstr "نرخ با مالیات نامشخص"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The check needs permission to read Stores, Markets, Sales Channels and price lists."
-msgstr ""
+msgstr "این بررسی به مجوز خواندن فروشگاه‌ها، بازارها، کانال‌های فروش و فهرست‌های قیمت نیاز دارد."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
@@ -2270,6 +2258,10 @@ msgstr "فروشگاه‌های یک استخر، حساب‌های مشتری �
 msgid "Sort by {display}"
 msgstr "مرتب‌سازی بر اساس {display}"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store is ready to take orders."
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "محصولی یافت نشد"
@@ -2335,7 +2327,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
-msgstr ""
+msgstr "برای برآورد قیمت خریدار، یک کانال فروش و تعداد را انتخاب کنید."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2448,6 +2440,14 @@ msgstr "سفارش پیش‌نویس"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "آدرس ایمیل خود را وارد کنید تا لینکی برای بازنشانی رمز عبور برایتان ارسال کنیم"
+
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales Channel"
+msgstr "کانال فروش"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Appearance"
@@ -2632,7 +2632,7 @@ msgstr "لغو پرداخت"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Loading Markets…"
-msgstr ""
+msgstr "در حال بارگذاری بازارها…"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select products from the catalog"
@@ -2692,7 +2692,7 @@ msgstr "بازسازی نامک از فیلد منبع"
 #. placeholder {1}: markets.total
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Load more Markets to edit ({0} of {1})"
-msgstr ""
+msgstr "بارگذاری بازارهای بیشتر برای ویرایش ({0} از {1})"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
@@ -2838,7 +2838,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
-msgstr ""
+msgstr "نقش شما نمی‌تواند کانال‌های فروش را بخواند، بنابراین قیمت‌های خریدار برآورد نمی‌شوند."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #~ msgid "Stored price, from quantity 1"
@@ -2915,21 +2915,6 @@ msgstr "هیچ کشوری یافت نشد"
 msgid "Toggle sidebar"
 msgstr "نمایش یا پنهان کردن نوار کناری"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/owner-label.tsx
-#: src/lib/components/shared/pick-a-store-prompt.tsx
-#: src/lib/components/shared/store-code-label.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-picker-dialog.tsx
-#: src/lib/hooks/use-owner-column.tsx
-#: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
-#~ msgid "Default store"
-#~ msgstr "کانال پیش‌فرض"
-
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Successfully created variants"
@@ -2994,10 +2979,6 @@ msgstr "ایجاد جدید"
 msgid "Refund total"
 msgstr "کل بازپرداخت"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#~ msgid "Not checked: no sales channel sells in this Market"
-#~ msgstr "بررسی نشد: هیچ کانال فروشی در این بازار نمی‌فروشد"
-
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3039,10 +3020,6 @@ msgstr "همه مدیران"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "ویرایش نقطه کانونی"
-
-#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-#~ msgid "A sales channel can have a different default Market."
-#~ msgstr "یک کانال فروش می‌تواند بازار پیش‌فرض متفاوتی داشته باشد."
 
 #~ msgid "No sellers found"
 #~ msgstr "هیچ فروشنده‌ای یافت نشد"
@@ -3328,7 +3305,7 @@ msgstr "مشتری جدید"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default Sales Channel's token."
-msgstr ""
+msgstr "برای حفظ توکن کانال فروش پیش‌فرض، خالی بگذارید."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -3343,10 +3320,6 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "آخرین سفارش‌ها"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
-#~ msgstr "هیچ کانال فروش این فروشگاه به این بازار نمی‌فروشد. <0>فروشگاه را باز کنید</0> تا بازار را در یک کانال فروش مجاز کنید."
-
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "بازگشت"
@@ -3356,10 +3329,6 @@ msgstr "بازگشت"
 msgid "+ {leftOver} more"
 msgstr "+ {leftOver} بیشتر"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Your role cannot read sales channels, so buyer prices are not estimated."
-#~ msgstr "نقش شما نمی‌تواند کانال‌های فروش را بخواند، بنابراین قیمت‌های خریدار برآورد نمی‌شوند."
-
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
@@ -3367,11 +3336,11 @@ msgstr "{0, plural, one {# کشور از منطقه حذف شد} other {# کشو
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Checking the Store setup…"
-msgstr ""
+msgstr "در حال بررسی راه‌اندازی فروشگاه…"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels. <0>Open the Store</0> to see the rest."
-msgstr ""
+msgstr "{shownSalesChannels} از {totalSalesChannels} کانال فروش بررسی شد. <0>فروشگاه را باز کنید</0> تا بقیه را ببینید."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
@@ -3430,10 +3399,6 @@ msgstr "ایجاد کشور ناموفق بود"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "کشورها"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No sales channel"
-#~ msgstr "بدون کانال فروش"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3522,10 +3487,6 @@ msgstr "انتخاب محاسبه‌گر ارسال"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Sample Formatting"
 msgstr "نمونه قالب‌بندی"
-
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-#~ msgstr "برای یک مهمان در کانال فروش {channelCode} بررسی شد. یک ردیف فقط زمانی قیمت خریدار را نشان می‌دهد که استراتژی قیمت‌گذاری همچنان قیمتی بدهد، مانند قیمت تبدیل‌شده. این قیمت کاتالوگ نیست."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -3827,10 +3788,6 @@ msgstr "هنگام ذخیره حذف می‌شود. سپس:"
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {{entityIdsLength} {entityLabel} به {1} کانال اختصاص داده شد} other {{entityIdsLength} {entityLabel} به {2} کانال اختصاص داده شد}}"
 
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-#~ msgid "Leave blank to keep the default sales channel's token."
-#~ msgstr "برای حفظ توکن کانال فروش پیش‌فرض، خالی بگذارید."
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
 msgstr ""
@@ -3853,6 +3810,11 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to create Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store can take orders. These items are worth a look."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -3884,7 +3846,7 @@ msgstr "حذف گونه"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Could not load Sales Channels."
-msgstr ""
+msgstr "بارگذاری کانال‌های فروش ممکن نشد."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "No modifications made"
@@ -3921,10 +3883,6 @@ msgstr "منطقه ارسال پیش‌فرض"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Your role cannot check this Store."
 msgstr "نقش شما نمی‌تواند این فروشگاه را بررسی کند."
-
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-#~ msgid "Ask a Store administrator to check the sales channels for this Market."
-#~ msgstr "از مدیر فروشگاه بخواهید کانال‌های فروش این بازار را بررسی کند."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -4003,7 +3961,7 @@ msgstr "وظیفه زمان‌بندی شده نتوانست اجرا شود"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
-msgstr ""
+msgstr "گروه‌های مشتری"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "The customer group joins the customer pool of this Store."
@@ -4034,7 +3992,7 @@ msgstr "تبلیغات جدید"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
-msgstr ""
+msgstr "به‌عنوان خریدار از ویترین فروشگاه بازدید کنید و مقصد را انتخاب کنید. کانال فروش، بازار فعال و قیمت نمایش‌داده‌شده را بررسی کنید. اجبار کد بازار این آزمون را دور می‌زند."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
@@ -4067,24 +4025,15 @@ msgstr "انتخاب مجموعه‌ها"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
-msgstr ""
+msgstr "فقط {listed} کانال فروش نخست از {total} کانال فروش این فروشگاه نمایش داده می‌شود."
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} علامت‌گذاری شد. برای حذف، دوباره Backspace را فشار دهید."
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
-#~ msgstr "<0>فروشگاه را باز کنید</0> تا ببینید کدام کانال‌های فروش این بازار را مجاز می‌کنند و کدام‌ها از آن به‌عنوان پیش‌فرض استفاده می‌کنند."
-
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
 msgstr ""
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
-#~ msgstr "برآورد برای {0}، تعداد {quantity}، از طریق کانال فروش {1}."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -4109,10 +4058,6 @@ msgstr "30 روز گذشته"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "هیچ مقدار ویژگی وجود ندارد"
-
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "No sales channel sells in this Market, so there are no buyer prices to check."
-#~ msgstr "هیچ کانال فروشی در این بازار نمی‌فروشد، بنابراین قیمت خریداری برای بررسی وجود ندارد."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4300,14 +4245,6 @@ msgstr "یادداشت اضافه شد"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "تعداد را برای تحویل انتخاب کنید و مدیریت تحویل را پیکربندی کنید"
 
-#: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel"
-msgstr "کانال فروش"
-
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
 msgstr "آدرس صورتحساب از سفارش حذف شد"
@@ -4442,7 +4379,7 @@ msgstr "در حال ذخیره بخش {part} از {parts}…"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Could not load Market choices"
-msgstr ""
+msgstr "بارگذاری گزینه‌های بازار ممکن نبود"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -5227,10 +5164,6 @@ msgstr "موارد انتخاب شده"
 msgid "Set shipping zone"
 msgstr "تعیین منطقه ارسال"
 
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "Could not load sales channels"
-#~ msgstr "بارگذاری کانال‌های فروش ممکن نبود"
-
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "مقادیر"
@@ -5374,10 +5307,6 @@ msgstr "مدیریت نماهای عمومی"
 #~ msgid "Select store"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "No sales channels in this Store"
-#~ msgstr "این فروشگاه کانال فروشی ندارد"
-
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
 msgstr "درج تصویر جدید با منبع، عنوان و ابعاد"
@@ -5444,6 +5373,10 @@ msgstr "برنامه"
 msgid "Cannot move a collection into its own descendant"
 msgstr "نمی‌توان یک مجموعه را به زیرمجموعه خودش منتقل کرد"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales Channel changed"
+msgstr "کانال فروش تغییر کرد"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
 msgstr "دسته‌بندی مالیاتی جدید"
@@ -5478,10 +5411,6 @@ msgstr "مشاهده داده‌ها"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "حذف نما"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
-#~ msgstr "{shownSalesChannels} از {totalSalesChannels} کانال فروش بررسی شد. <0>فروشگاه را باز کنید</0> تا بقیه را ببینید."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
@@ -5721,7 +5650,7 @@ msgstr "کانال"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a Sales Channel to the existing Store."
-msgstr ""
+msgstr "برای سفارش‌ها و تیم‌های جداگانه یک فروشگاه ایجاد کنید. برای فروشگاه اینترنتی، برنامه یا صندوق جدیدی که آن‌ها را به اشتراک می‌گذارد، یک کانال فروش به فروشگاه موجود اضافه کنید."
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -5955,7 +5884,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the Store setup."
-msgstr ""
+msgstr "این سرور نمی‌تواند راه‌اندازی فروشگاه را بررسی کند."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
@@ -5981,7 +5910,7 @@ msgstr "بعدی"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Sales Channel"
-msgstr ""
+msgstr "بدون کانال فروش"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -6128,7 +6057,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "No Sales Channel sells in this Market."
-msgstr ""
+msgstr "هیچ کانال فروشی در این بازار نمی‌فروشد."
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
@@ -6228,10 +6157,6 @@ msgstr "با احتساب مالیات"
 msgid "matches regex"
 msgstr "با عبارت باقاعده مطابقت دارد"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#~ msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-#~ msgstr "برای یک خریدار مهمان از طریق کانال فروش هر بازار، با تنظیمات مالیاتی بازار. سبدها، تبلیغات و ارسال در نظر گرفته نمی‌شوند."
-
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #~ msgid "Pick a sales channel"
 #~ msgstr ""
@@ -6292,10 +6217,6 @@ msgstr "به گروه اضافه شد"
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 msgstr "یک قیمت برای خریداران یک بازار. این قیمت در یک فهرست قیمت عمومی فروشگاه برای آن بازار ذخیره می‌شود، بنابراین قیمت مشترک و بازارهای دیگر قیمت خود را حفظ می‌کنند."
-
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "All sales channels"
-#~ msgstr "همه کانال‌های فروش"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #~ msgid "Add market"
@@ -6539,10 +6460,6 @@ msgstr "حذف نما ناموفق بود"
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "قیمت‌ها به دلیل تغییر ارز از {previous} به {currencyCode} پاک شدند."
 
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
-#~ msgid "payment methods"
-#~ msgstr "روش‌های پرداخت"
-
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "آیا مطمئن هستید که می‌خواهید از این صفحه خارج شوید؟ تمام تغییرات ذخیره نشده از بین می‌روند."
@@ -6694,10 +6611,6 @@ msgstr "قیمت برای {0} ({ownerCode}، {1})، تعداد {minQuantity}"
 #~ msgid "Channel defaults"
 #~ msgstr "پیش‌فرض‌های کانال"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-#~ msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
-#~ msgstr "به‌عنوان خریدار از ویترین فروشگاه بازدید کنید و مقصد را انتخاب کنید. کانال فروش، بازار فعال و قیمت نمایش‌داده‌شده را بررسی کنید. اجبار کد بازار این آزمون را دور می‌زند."
-
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "ایجاد دسته‌بندی مالیاتی ناموفق بود"
@@ -6732,6 +6645,14 @@ msgstr "صف کارها"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "The draft order is created in this Store, with its products, prices and customers."
+msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sales Channels"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -6854,10 +6775,6 @@ msgstr "در"
 #~ msgid "Successfully cancelled {fulfilled} jobs"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "Checking the store setup…"
-#~ msgstr "در حال بررسی راه‌اندازی فروشگاه…"
-
 #: src/lib/components/data-input/default-relation-input.tsx
 #~ msgid "Select channels"
 #~ msgstr "انتخاب کانال‌ها"
@@ -6870,7 +6787,7 @@ msgstr "هیچ‌یک از {CANDIDATE_POOL_SIZE} نوع نمونه‌گیری‌
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Product Variants"
-msgstr ""
+msgstr "گونه‌های محصول"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage Global Views"
@@ -6959,10 +6876,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Markets"
 msgstr "همه بازارها"
-
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "This server cannot check the store setup."
-#~ msgstr "این سرور نمی‌تواند راه‌اندازی فروشگاه را بررسی کند."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Type a number, such as 5 or 2.5."
@@ -7195,7 +7108,7 @@ msgstr "درخواست به‌روزرسانی ایمیل"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: no Sales Channel sells in this Market"
-msgstr ""
+msgstr "بررسی نشد: هیچ کانال فروشی در این بازار نمی‌فروشد"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
@@ -7589,7 +7502,7 @@ msgstr ""
 
 #: src/lib/components/shared/store-code-label.tsx
 msgid "Default Store"
-msgstr ""
+msgstr "کانال پیش‌فرض"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Other prices in this Market"
@@ -7907,10 +7820,6 @@ msgstr "ابزارکی برای نمایش وجود ندارد. برای افز�
 msgid "{0} variants"
 msgstr "{0} نوع"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Choose a sales channel and a quantity to estimate the buyer price."
-#~ msgstr "برای برآورد قیمت خریدار، یک کانال فروش و تعداد را انتخاب کنید."
-
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
@@ -8050,10 +7959,6 @@ msgstr "ایجاد گروه مشتری ناموفق بود"
 msgid "Resend"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
-#~ msgid "stock locations"
-#~ msgstr "محل‌های انبار"
-
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -8086,7 +7991,7 @@ msgstr "ایجاد نقش ناموفق بود"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr ""
+msgstr "روش‌های پرداخت"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -8128,8 +8033,8 @@ msgstr "آدرس ایجاد شد"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel can take orders. These items are worth a look."
-msgstr "این کانال می‌تواند سفارش بپذیرد. این موارد ارزش بررسی دارند."
+#~ msgid "This channel can take orders. These items are worth a look."
+#~ msgstr "این کانال می‌تواند سفارش بپذیرد. این موارد ارزش بررسی دارند."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
@@ -8307,7 +8212,7 @@ msgstr "تبدیل به عمومی"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Products"
-msgstr ""
+msgstr "انتخاب محصولات"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select next state"
@@ -8374,7 +8279,7 @@ msgstr "نرخ‌های مالیات هم‌پوشان"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Sales Channels"
-msgstr ""
+msgstr "همه کانال‌های فروش"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8400,10 +8305,6 @@ msgstr "پاک کردن بازه تاریخ"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "نما با موفقیت تکثیر شد"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
-#~ msgstr "این بررسی به مجوز خواندن فروشگاه‌ها، بازارها، کانال‌های فروش و فهرست‌های قیمت نیاز دارد."
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
@@ -8732,7 +8633,7 @@ msgstr "+ {0} بیشتر"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Buyer, quantity and Sales Channel of the estimate"
-msgstr ""
+msgstr "خریدار، تعداد و کانال فروش برآورد"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -8865,8 +8766,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Fix these before this channel can take orders."
-msgstr "پیش از آنکه این کانال بتواند سفارش بپذیرد، این موارد را برطرف کنید."
+#~ msgid "Fix these before this channel can take orders."
+#~ msgstr "پیش از آنکه این کانال بتواند سفارش بپذیرد، این موارد را برطرف کنید."
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Updated the price list"
@@ -9086,7 +8987,7 @@ msgstr "ایجاد منطقه ناموفق بود"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "No Sales Channel sells in this Market, so there are no buyer prices to check."
-msgstr ""
+msgstr "هیچ کانال فروشی در این بازار نمی‌فروشد، بنابراین قیمت خریداری برای بررسی وجود ندارد."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
@@ -9139,8 +9040,8 @@ msgid "File exceeds the server upload size limit"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel is ready to take orders."
-msgstr "این کانال آماده پذیرش سفارش است."
+#~ msgid "This channel is ready to take orders."
+#~ msgstr "این کانال آماده پذیرش سفارش است."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -9465,7 +9366,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Could not load Sales Channels"
-msgstr ""
+msgstr "بارگذاری کانال‌های فروش ممکن نبود"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -9525,7 +9426,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-msgstr ""
+msgstr "برای یک مهمان در کانال فروش {channelCode} بررسی شد. یک ردیف فقط زمانی قیمت خریدار را نشان می‌دهد که استراتژی قیمت‌گذاری همچنان قیمتی بدهد، مانند قیمت تبدیل‌شده. این قیمت کاتالوگ نیست."
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Percentage adjustment"
@@ -9661,7 +9562,7 @@ msgstr "سفارش تحویل شد"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the Sales Channels for this Market."
-msgstr ""
+msgstr "از مدیر فروشگاه بخواهید کانال‌های فروش این بازار را بررسی کند."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
@@ -9936,10 +9837,6 @@ msgstr "بازسازی فهرست جستجو"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Running"
 msgstr "در حال اجرا"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Buyer, quantity and sales channel of the estimate"
-#~ msgstr "خریدار، تعداد و کانال فروش برآورد"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
@@ -10271,7 +10168,12 @@ msgstr "نوع با موفقیت حذف شد"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales channels"
+#~ msgid "Sales channels"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Sales Channels"
 msgstr ""
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
@@ -10448,10 +10350,6 @@ msgstr "خطا"
 msgid "Order modified"
 msgstr "سفارش تغییر کرد"
 
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-#~ msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
-#~ msgstr "برای سفارش‌ها و تیم‌های جداگانه یک فروشگاه ایجاد کنید. برای فروشگاه اینترنتی، برنامه یا صندوق جدیدی که آن‌ها را به اشتراک می‌گذارد، یک کانال فروش به فروشگاه موجود اضافه کنید."
-
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -10528,6 +10426,11 @@ msgstr "{0} مورد انتخاب شده"
 #: src/app/routes/_authenticated/index.tsx
 msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "همه ابزارک‌ها پنهان هستند. برای بازگرداندن آن‌ها از دکمه «افزودن ابزارک» استفاده کنید."
+
+#. placeholder {0}: audiences.channels.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales Channel · {0}"
+msgstr "کانال فروش · {0}"
 
 #: src/lib/components/shared/language-selector.tsx
 #~ msgid "Search languages..."
@@ -10725,7 +10628,7 @@ msgstr "بارگذاری تنظیمات عمومی ناموفق بود"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Stock locations"
-msgstr ""
+msgstr "محل‌های انبار"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
@@ -10796,7 +10699,7 @@ msgstr "موقعیت مجموعه به‌روزرسانی شد"
 #. placeholder {1}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
-msgstr ""
+msgstr "برآورد برای {0}، تعداد {quantity}، از طریق کانال فروش {1}."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #~ msgid "The countries the Market sells into. None means every country."
@@ -11009,10 +10912,6 @@ msgstr "محاسبه قیمت پیکربندی‌شده قابل بررسی نب
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "The selection is deleted. Prices do not change."
 msgstr "انتخاب حذف می‌شود. قیمت‌ها تغییر نمی‌کنند."
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Only the first {listed} of {total} sales channels of this Store are listed."
-#~ msgstr "فقط {listed} کانال فروش نخست از {total} کانال فروش این فروشگاه نمایش داده می‌شود."
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -11349,14 +11248,6 @@ msgstr ""
 msgid "The server did not confirm every price."
 msgstr "سرور همهٔ قیمت‌ها را تأیید نکرد."
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Load more markets to edit ({0} of {1})"
-#~ msgstr "بارگذاری بازارهای بیشتر برای ویرایش ({0} از {1})"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
-#~ msgstr "برآورد برای خریدار مهمان، تعداد {quantity}، از طریق کانال فروش {0}."
-
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
 msgstr "روش ارسال با موفقیت ایجاد شد"
@@ -11576,10 +11467,6 @@ msgstr "خط سفارش به‌روزرسانی شد"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "New Payment Method"
 msgstr "روش پرداخت جدید"
-
-#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
-msgid "Sales channel changed"
-msgstr "کانال فروش تغییر کرد"
 
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
@@ -12016,7 +11903,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which Sales Channels allow this Market and which use it by default."
-msgstr ""
+msgstr "<0>فروشگاه را باز کنید</0> تا ببینید کدام کانال‌های فروش این بازار را مجاز می‌کنند و کدام‌ها از آن به‌عنوان پیش‌فرض استفاده می‌کنند."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/providers/format-messages.ts
@@ -12305,10 +12192,6 @@ msgstr "بازارهای با واحد پول یکسان می‌توانند ق�
 msgid "Negative values allow backorders."
 msgstr ""
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Could not load market choices"
-#~ msgstr "بارگذاری گزینه‌های بازار ممکن نبود"
-
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Clear"
@@ -12464,10 +12347,6 @@ msgstr "صفحه‌بندی"
 msgid "New Seller"
 msgstr "فروشنده جدید"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "Back to store setup"
-#~ msgstr "بازگشت به راه‌اندازی فروشگاه"
-
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "جستجوی دسته‌های مالیاتی..."
@@ -12512,7 +12391,7 @@ msgstr "در بارگذاری آخرین سفارش‌های شما مشکلی �
 #. placeholder {0}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
-msgstr ""
+msgstr "برآورد برای خریدار مهمان، تعداد {quantity}، از طریق کانال فروش {0}."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
@@ -12739,7 +12618,7 @@ msgstr "ایمیل جدید:"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Back to Store setup"
-msgstr ""
+msgstr "بازگشت به راه‌اندازی فروشگاه"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to update payment method"
@@ -12757,7 +12636,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Sales Channel</0> to offer it there."
-msgstr ""
+msgstr "<0>کانال فروش را باز کنید</0> تا آن را آنجا عرضه کنید."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Start or end dates"
@@ -13017,7 +12896,7 @@ msgstr "لینک"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Order total"
-msgstr ""
+msgstr "مجموع سفارش"
 
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
@@ -13030,10 +12909,6 @@ msgstr "خریداران {amount} با مالیات می‌پردازند"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "افزودن پرداخت به سفارش"
-
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Loading markets…"
-#~ msgstr "در حال بارگذاری بازارها…"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -13085,10 +12960,6 @@ msgstr "برای ترکیب‌های گزینه‌هایی که هنوز وجو�
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "شناسه تحویل"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "<0>Open the sales channel</0> to offer it there."
-#~ msgstr "<0>کانال فروش را باز کنید</0> تا آن را آنجا عرضه کنید."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "پرداخت‌ها را برای بازپرداخت انتخاب کنید"

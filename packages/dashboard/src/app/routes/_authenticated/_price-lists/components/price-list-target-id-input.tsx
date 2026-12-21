@@ -64,7 +64,7 @@ export function PriceListTargetIdInput({
         case 'salesChannel':
             return (
                 <NativeSelect
-                    aria-label={t`Sales channel`}
+                    aria-label={t`Sales Channel`}
                     value={value ?? ''}
                     onChange={event => onChange(event.target.value || undefined)}
                 >

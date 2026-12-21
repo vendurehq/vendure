@@ -17,7 +17,7 @@ export function usePriceListTargetTypes(currentTypes: string[]) {
             public: t`Everyone`,
             customerGroup: t`Customer group`,
             customer: t`Customer`,
-            salesChannel: t`Sales channel`,
+            salesChannel: t`Sales Channel`,
         };
         const extensionsByType = new Map(extensions.map(e => [e.type, e]));
         const types = targetTypeOptions(

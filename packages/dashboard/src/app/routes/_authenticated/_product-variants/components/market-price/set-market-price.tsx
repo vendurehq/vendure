@@ -185,7 +185,7 @@ function MarketConflicts({ price, editor }: Readonly<{ price: MarketPrice; edito
                     case 'customer':
                         return t`Customer · ${id}`;
                     case 'salesChannel':
-                        return t`Sales channel · ${audiences.channels.get(id) ?? id}`;
+                        return t`Sales Channel · ${audiences.channels.get(id) ?? id}`;
                     default:
                         return `${type} · ${id}`;
                 }
@@ -249,7 +249,7 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
             </legend>
             <Field>
                 <FieldLabel htmlFor="market-price-channel">
-                    <Trans>Sales channel</Trans>
+                    <Trans>Sales Channel</Trans>
                 </FieldLabel>
                 {channels.isError ? (
                     <FieldDescription>

@@ -35,7 +35,7 @@ describe('Market setup', () => {
         expect(validateSetupSearch({ variantId: 'a_b-123' }).variantId).toBe('a_b-123');
     });
 
-    // The Store, Market and Sales channel detail pages validate their search with it
+    // The Store, Market and Sales Channel detail pages validate their search with it
     it('keeps the language of a setup page, such as the Store detail page', () => {
         expect(validateSetupSearch({ storeId: '7', lang: 'de' })).toEqual({ storeId: '7', lang: 'de' });
         expect(validateSetupSearch({ lang: 3 })).not.toHaveProperty('lang');

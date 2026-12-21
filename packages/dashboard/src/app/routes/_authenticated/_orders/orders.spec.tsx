@@ -171,7 +171,7 @@ describe('the order list', () => {
         expect(mocks.storePicker).toBeUndefined();
     });
 
-    it('hides the Sales channel column from an administrator who cannot read Sales channels', async () => {
+    it('hides the Sales Channel column from an administrator who cannot read Sales Channels', async () => {
         await renderPage();
         expect(mocks.listPage?.customizeColumns.salesChannelId.enableHiding).toBe(true);
         mocks.permissions = ['ReadOrder'];

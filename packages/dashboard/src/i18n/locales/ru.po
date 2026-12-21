@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "No Sales Channels in this Store"
-msgstr ""
+msgstr "В этом магазине нет каналов продаж"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -41,7 +41,7 @@ msgstr "Сохранённые выборки"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
-msgstr ""
+msgstr "Новый администратор"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -55,11 +55,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "The countries stay available in other zones."
 msgstr ""
-
-#. placeholder {0}: audiences.channels.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel · {0}"
-msgstr "Канал продаж · {0}"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Next page"
@@ -205,7 +200,7 @@ msgstr "Выберите причину..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-msgstr ""
+msgstr "Для покупателя-гостя через канал продаж каждого рынка, с налоговыми настройками рынка. Корзины, акции и доставка не учитываются."
 
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Implicit"
@@ -218,7 +213,7 @@ msgstr "Нет цены, поэтому покупатели на рынках �
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
-msgstr ""
+msgstr "Поиск продавцов..."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
@@ -253,7 +248,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
 msgid "A Sales Channel can have a different default Market."
-msgstr ""
+msgstr "У канала продаж может быть другой рынок по умолчанию."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -317,10 +312,6 @@ msgstr "Управление языками"
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Duplicating... ({0}/{1})"
 msgstr "Дублирование... ({0}/{1})"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "No sales channel sells in this Market."
-#~ msgstr "Ни один канал продаж не продаёт на этом рынке."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -568,10 +559,6 @@ msgstr ""
 msgid "When enabled, this variant is available in every Store where it is listed"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Could not load sales channels."
-#~ msgstr "Не удалось загрузить каналы продаж."
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "Загрузка топ-товаров…"
@@ -626,7 +613,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
-msgstr ""
+msgstr "Выберите продавцов"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
@@ -662,10 +649,6 @@ msgstr "Роль успешно создана"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Группы опций ещё не определены. Добавляйте группы опций, когда варианты отличаются общим свойством (например, Размер, Цвет, Материал). Без них добавляйте варианты по одному ниже."
 
-#: src/lib/components/shared/purchasable-status.tsx
-#~ msgid "The assortment of this sales channel does not offer the variant."
-#~ msgstr "Ассортимент этого канала продаж не предлагает вариант."
-
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Вы уверены, что хотите удалить этот вариант?"
@@ -696,7 +679,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The assortment of this Sales Channel does not offer the variant."
-msgstr ""
+msgstr "Ассортимент этого канала продаж не предлагает вариант."
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -970,7 +953,7 @@ msgstr "Создать «{0}»"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "removed"
-msgstr ""
+msgstr "Удалено"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -1122,6 +1105,11 @@ msgstr "{readOnly, plural, one {# ячейка доступна только д�
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Не проверено: не удалось загрузить рынки"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix these before this Store can take orders."
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -1597,8 +1585,8 @@ msgstr "Налоговая зона по умолчанию"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Sales channels"
-msgstr ""
+#~ msgid "Sales channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Close without copying"
@@ -1750,7 +1738,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Sales Channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a Sales Channel."
-msgstr ""
+msgstr "Ни один канал продаж магазина не продаёт на этот рынок. <0>Откройте магазин</0>, чтобы разрешить рынок в канале продаж."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
@@ -2048,7 +2036,7 @@ msgstr "Неизвестная ставка с налогом"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The check needs permission to read Stores, Markets, Sales Channels and price lists."
-msgstr ""
+msgstr "Для проверки нужно разрешение на чтение магазинов, рынков, каналов продаж и прайс-листов."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
@@ -2270,6 +2258,10 @@ msgstr "Магазины в одном пуле используют общие 
 msgid "Sort by {display}"
 msgstr "Сортировать по {display}"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store is ready to take orders."
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Товары не найдены"
@@ -2335,7 +2327,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
-msgstr ""
+msgstr "Выберите канал продаж и количество, чтобы оценить цену для покупателя."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2448,6 +2440,14 @@ msgstr "Черновик заказа"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "Введите свой адрес электронной почты, и мы отправим вам ссылку для сброса пароля"
+
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales Channel"
+msgstr "Канал продаж"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Appearance"
@@ -2632,7 +2632,7 @@ msgstr "Отменить платеж"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Loading Markets…"
-msgstr ""
+msgstr "Загрузка рынков…"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select products from the catalog"
@@ -2692,7 +2692,7 @@ msgstr "Перегенерировать slug из исходного поля"
 #. placeholder {1}: markets.total
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Load more Markets to edit ({0} of {1})"
-msgstr ""
+msgstr "Загрузить ещё рынки для редактирования ({0} из {1})"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
@@ -2838,7 +2838,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
-msgstr ""
+msgstr "Ваша роль не позволяет просматривать каналы продаж, поэтому цены для покупателей не оцениваются."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #~ msgid "Stored price, from quantity 1"
@@ -2915,21 +2915,6 @@ msgstr "Страны не найдены"
 msgid "Toggle sidebar"
 msgstr "Показать или скрыть боковую панель"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/owner-label.tsx
-#: src/lib/components/shared/pick-a-store-prompt.tsx
-#: src/lib/components/shared/store-code-label.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-picker-dialog.tsx
-#: src/lib/hooks/use-owner-column.tsx
-#: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
-#~ msgid "Default store"
-#~ msgstr "Канал по умолчанию"
-
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Successfully created variants"
@@ -2994,10 +2979,6 @@ msgstr "Создать новый"
 msgid "Refund total"
 msgstr "Сумма возврата"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#~ msgid "Not checked: no sales channel sells in this Market"
-#~ msgstr "Не проверено: ни один канал продаж не продаёт на этом рынке"
-
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3039,10 +3020,6 @@ msgstr "Все администраторы"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Изменить фокусную точку"
-
-#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-#~ msgid "A sales channel can have a different default Market."
-#~ msgstr "У канала продаж может быть другой рынок по умолчанию."
 
 #~ msgid "No sellers found"
 #~ msgstr "Продавцы не найдены"
@@ -3328,7 +3305,7 @@ msgstr "Новый клиент"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default Sales Channel's token."
-msgstr ""
+msgstr "Оставьте пустым, чтобы сохранить токен канала продаж по умолчанию."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -3343,10 +3320,6 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "Последние заказы"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
-#~ msgstr "Ни один канал продаж магазина не продаёт на этот рынок. <0>Откройте магазин</0>, чтобы разрешить рынок в канале продаж."
-
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "Назад"
@@ -3356,10 +3329,6 @@ msgstr "Назад"
 msgid "+ {leftOver} more"
 msgstr "+ ещё {leftOver}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Your role cannot read sales channels, so buyer prices are not estimated."
-#~ msgstr "Ваша роль не позволяет просматривать каналы продаж, поэтому цены для покупателей не оцениваются."
-
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
@@ -3367,11 +3336,11 @@ msgstr "{0, plural, one {# страна удалена из зоны} few {# с�
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Checking the Store setup…"
-msgstr ""
+msgstr "Проверка настройки магазина…"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels. <0>Open the Store</0> to see the rest."
-msgstr ""
+msgstr "Проверено {shownSalesChannels} из {totalSalesChannels} каналов продаж. <0>Откройте магазин</0>, чтобы увидеть остальные."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
@@ -3430,10 +3399,6 @@ msgstr "Не удалось создать страну"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Страны"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No sales channel"
-#~ msgstr "Нет канала продаж"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3522,10 +3487,6 @@ msgstr "Выберите калькулятор доставки"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Sample Formatting"
 msgstr "Пример форматирования"
-
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-#~ msgstr "Проверено для гостя в канале продаж {channelCode}. Строка показывает цену для покупателя, только если ценовая стратегия всё же её даёт, например пересчитанную цену. Это не цена из каталога."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -3827,10 +3788,6 @@ msgstr "Будет удалена при сохранении. Затем:"
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Назначено: {entityIdsLength} {entityLabel} в {1} канал} few {Назначено: {entityIdsLength} {entityLabel} в {2} канала} many {Назначено: {entityIdsLength} {entityLabel} в {2} каналов} other {Назначено: {entityIdsLength} {entityLabel} в {2} канала}}"
 
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-#~ msgid "Leave blank to keep the default sales channel's token."
-#~ msgstr "Оставьте пустым, чтобы сохранить токен канала продаж по умолчанию."
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
 msgstr ""
@@ -3853,6 +3810,11 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to create Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store can take orders. These items are worth a look."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -3884,7 +3846,7 @@ msgstr "Удалить вариант"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Could not load Sales Channels."
-msgstr ""
+msgstr "Не удалось загрузить каналы продаж."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "No modifications made"
@@ -3921,10 +3883,6 @@ msgstr "Зона доставки по умолчанию"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Your role cannot check this Store."
 msgstr "Ваша роль не позволяет проверить этот магазин."
-
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-#~ msgid "Ask a Store administrator to check the sales channels for this Market."
-#~ msgstr "Попросите администратора магазина проверить каналы продаж для этого рынка."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -4003,7 +3961,7 @@ msgstr "Запланированная задача не может быть в�
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
-msgstr ""
+msgstr "Группы клиентов"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "The customer group joins the customer pool of this Store."
@@ -4034,7 +3992,7 @@ msgstr "Новая акция"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
-msgstr ""
+msgstr "Откройте витрину как покупатель и выберите место доставки. Проверьте канал продаж, активный рынок и показанную цену. Принудительный код рынка обходит эту проверку."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
@@ -4067,24 +4025,15 @@ msgstr "Выберите коллекции"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
-msgstr ""
+msgstr "Каналы продаж этого магазина: показаны только первые {listed} из {total}."
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label}: отмечено. Нажмите Backspace ещё раз, чтобы удалить."
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
-#~ msgstr "<0>Откройте магазин</0>, чтобы проверить, какие каналы продаж разрешают этот рынок и какие используют его по умолчанию."
-
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
 msgstr ""
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
-#~ msgstr "Оценка для покупателя {0}, количество {quantity}, канал продаж {1}."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -4109,10 +4058,6 @@ msgstr "Последние 30 дней"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "Нет значений фасета"
-
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "No sales channel sells in this Market, so there are no buyer prices to check."
-#~ msgstr "Ни один канал продаж не продаёт на этом рынке, поэтому проверять цены для покупателей нечего."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4300,14 +4245,6 @@ msgstr "Заметка добавлена"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Выберите количество для выполнения и настройте обработчик выполнения"
 
-#: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel"
-msgstr "Канал продаж"
-
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
 msgstr "Адрес выставления счета удален из заказа"
@@ -4442,7 +4379,7 @@ msgstr "Сохранение части {part} из {parts}…"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Could not load Market choices"
-msgstr ""
+msgstr "Не удалось загрузить варианты рынков"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -5227,10 +5164,6 @@ msgstr "Выбранные элементы"
 msgid "Set shipping zone"
 msgstr "Задать зону доставки"
 
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "Could not load sales channels"
-#~ msgstr "Не удалось загрузить каналы продаж"
-
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "Значения"
@@ -5374,10 +5307,6 @@ msgstr "Управление глобальными представлениям
 #~ msgid "Select store"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "No sales channels in this Store"
-#~ msgstr "В этом магазине нет каналов продаж"
-
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
 msgstr "Вставить новое изображение с источником, заголовком и размерами"
@@ -5444,6 +5373,10 @@ msgstr "Расписание"
 msgid "Cannot move a collection into its own descendant"
 msgstr "Невозможно переместить коллекцию в её собственного потомка"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales Channel changed"
+msgstr "Канал продаж изменён"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
 msgstr "Новая налоговая категория"
@@ -5478,10 +5411,6 @@ msgstr "Посмотреть данные"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "Удалить представление"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
-#~ msgstr "Проверено {shownSalesChannels} из {totalSalesChannels} каналов продаж. <0>Откройте магазин</0>, чтобы увидеть остальные."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
@@ -5721,7 +5650,7 @@ msgstr "Канал"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a Sales Channel to the existing Store."
-msgstr ""
+msgstr "Создайте магазин для отдельных заказов и команд. Для нового интернет-магазина, приложения или кассы с общими заказами и командой добавьте канал продаж в существующий магазин."
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -5955,7 +5884,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the Store setup."
-msgstr ""
+msgstr "Этот сервер не может проверить настройку магазина."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
@@ -5981,7 +5910,7 @@ msgstr "Вперёд"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Sales Channel"
-msgstr ""
+msgstr "Нет канала продаж"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -6128,7 +6057,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "No Sales Channel sells in this Market."
-msgstr ""
+msgstr "Ни один канал продаж не продаёт на этом рынке."
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
@@ -6228,10 +6157,6 @@ msgstr "С учётом налога"
 msgid "matches regex"
 msgstr "соответствует regex"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#~ msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-#~ msgstr "Для покупателя-гостя через канал продаж каждого рынка, с налоговыми настройками рынка. Корзины, акции и доставка не учитываются."
-
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #~ msgid "Pick a sales channel"
 #~ msgstr ""
@@ -6292,10 +6217,6 @@ msgstr "Добавлено в группу"
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 msgstr "Одна цена для покупателей одного рынка. Она сохраняется в общедоступном прайс-листе магазина для этого рынка, поэтому общая цена и другие рынки сохраняют свои цены."
-
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#~ msgid "All sales channels"
-#~ msgstr "Все каналы продаж"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #~ msgid "Add market"
@@ -6539,10 +6460,6 @@ msgstr "Не удалось удалить представление"
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "Введённые цены очищены из-за смены валюты с {previous} на {currencyCode}."
 
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
-#~ msgid "payment methods"
-#~ msgstr "способы оплаты"
-
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "Вы уверены, что хотите покинуть эту страницу? Все несохранённые изменения будут потеряны."
@@ -6694,10 +6611,6 @@ msgstr "Цена для {0} ({ownerCode}, {1}), количество {minQuantit
 #~ msgid "Channel defaults"
 #~ msgstr "Настройки канала по умолчанию"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-#~ msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
-#~ msgstr "Откройте витрину как покупатель и выберите место доставки. Проверьте канал продаж, активный рынок и показанную цену. Принудительный код рынка обходит эту проверку."
-
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "Не удалось создать налоговую категорию"
@@ -6732,6 +6645,14 @@ msgstr "Очередь задач"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "The draft order is created in this Store, with its products, prices and customers."
+msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sales Channels"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -6854,10 +6775,6 @@ msgstr "в"
 #~ msgid "Successfully cancelled {fulfilled} jobs"
 #~ msgstr "Успешно отменено {fulfilled} задач"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "Checking the store setup…"
-#~ msgstr "Проверка настройки магазина…"
-
 #: src/lib/components/data-input/default-relation-input.tsx
 #~ msgid "Select channels"
 #~ msgstr "Выберите каналы"
@@ -6870,7 +6787,7 @@ msgstr "Ни один из {CANDIDATE_POOL_SIZE} проверенных вари
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Product Variants"
-msgstr ""
+msgstr "Варианты товара"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage Global Views"
@@ -6959,10 +6876,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Markets"
 msgstr "Все рынки"
-
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "This server cannot check the store setup."
-#~ msgstr "Этот сервер не может проверить настройку магазина."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Type a number, such as 5 or 2.5."
@@ -7195,7 +7108,7 @@ msgstr "Запрошено обновление электронной почт�
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: no Sales Channel sells in this Market"
-msgstr ""
+msgstr "Не проверено: ни один канал продаж не продаёт на этом рынке"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
@@ -7589,7 +7502,7 @@ msgstr ""
 
 #: src/lib/components/shared/store-code-label.tsx
 msgid "Default Store"
-msgstr ""
+msgstr "Канал по умолчанию"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Other prices in this Market"
@@ -7907,10 +7820,6 @@ msgstr "Нет виджетов для отображения. Использу�
 msgid "{0} variants"
 msgstr "{0} вариантов"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Choose a sales channel and a quantity to estimate the buyer price."
-#~ msgstr "Выберите канал продаж и количество, чтобы оценить цену для покупателя."
-
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
@@ -8050,10 +7959,6 @@ msgstr "Не удалось создать группу клиентов"
 msgid "Resend"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
-#~ msgid "stock locations"
-#~ msgstr "складские местоположения"
-
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -8086,7 +7991,7 @@ msgstr "Не удалось создать роль"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr ""
+msgstr "Способы оплаты"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -8128,8 +8033,8 @@ msgstr "Адрес создан"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel can take orders. These items are worth a look."
-msgstr "Этот канал может принимать заказы. Стоит обратить внимание на эти пункты."
+#~ msgid "This channel can take orders. These items are worth a look."
+#~ msgstr "Этот канал может принимать заказы. Стоит обратить внимание на эти пункты."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
@@ -8307,7 +8212,7 @@ msgstr "Сделать глобальным"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Products"
-msgstr ""
+msgstr "Выберите товары"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select next state"
@@ -8374,7 +8279,7 @@ msgstr "Пересекающиеся налоговые ставки"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Sales Channels"
-msgstr ""
+msgstr "Все каналы продаж"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8400,10 +8305,6 @@ msgstr "Очистить диапазон дат"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Представление успешно дублировано"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
-#~ msgstr "Для проверки нужно разрешение на чтение магазинов, рынков, каналов продаж и прайс-листов."
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
@@ -8732,7 +8633,7 @@ msgstr "+ ещё {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Buyer, quantity and Sales Channel of the estimate"
-msgstr ""
+msgstr "Покупатель, количество и канал продаж для оценки"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -8865,8 +8766,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Fix these before this channel can take orders."
-msgstr "Исправьте это, чтобы канал мог принимать заказы."
+#~ msgid "Fix these before this channel can take orders."
+#~ msgstr "Исправьте это, чтобы канал мог принимать заказы."
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Updated the price list"
@@ -9086,7 +8987,7 @@ msgstr "Не удалось создать зону"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "No Sales Channel sells in this Market, so there are no buyer prices to check."
-msgstr ""
+msgstr "Ни один канал продаж не продаёт на этом рынке, поэтому проверять цены для покупателей нечего."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
@@ -9139,8 +9040,8 @@ msgid "File exceeds the server upload size limit"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel is ready to take orders."
-msgstr "Этот канал готов принимать заказы."
+#~ msgid "This channel is ready to take orders."
+#~ msgstr "Этот канал готов принимать заказы."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -9465,7 +9366,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Could not load Sales Channels"
-msgstr ""
+msgstr "Не удалось загрузить каналы продаж"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -9525,7 +9426,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-msgstr ""
+msgstr "Проверено для гостя в канале продаж {channelCode}. Строка показывает цену для покупателя, только если ценовая стратегия всё же её даёт, например пересчитанную цену. Это не цена из каталога."
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Percentage adjustment"
@@ -9661,7 +9562,7 @@ msgstr "Заказ выполнен"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the Sales Channels for this Market."
-msgstr ""
+msgstr "Попросите администратора магазина проверить каналы продаж для этого рынка."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
@@ -9936,10 +9837,6 @@ msgstr "Перестроить поисковый индекс"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Running"
 msgstr "Выполняется"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Buyer, quantity and sales channel of the estimate"
-#~ msgstr "Покупатель, количество и канал продаж для оценки"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
@@ -10271,7 +10168,12 @@ msgstr "Вариант успешно удалён"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales channels"
+#~ msgid "Sales channels"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Sales Channels"
 msgstr ""
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
@@ -10448,10 +10350,6 @@ msgstr "Ошибка"
 msgid "Order modified"
 msgstr "Заказ изменён"
 
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-#~ msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
-#~ msgstr "Создайте магазин для отдельных заказов и команд. Для нового интернет-магазина, приложения или кассы с общими заказами и командой добавьте канал продаж в существующий магазин."
-
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -10528,6 +10426,11 @@ msgstr "{0} элементов выбрано"
 #: src/app/routes/_authenticated/index.tsx
 msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Все виджеты скрыты. Используйте кнопку «Добавить виджет», чтобы вернуть их."
+
+#. placeholder {0}: audiences.channels.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales Channel · {0}"
+msgstr "Канал продаж · {0}"
 
 #: src/lib/components/shared/language-selector.tsx
 #~ msgid "Search languages..."
@@ -10725,7 +10628,7 @@ msgstr "Не удалось загрузить глобальные настро
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Stock locations"
-msgstr ""
+msgstr "Складские местоположения"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
@@ -10796,7 +10699,7 @@ msgstr "Позиция коллекции обновлена"
 #. placeholder {1}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
-msgstr ""
+msgstr "Оценка для покупателя {0}, количество {quantity}, канал продаж {1}."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #~ msgid "The countries the Market sells into. None means every country."
@@ -11009,10 +10912,6 @@ msgstr "Не удалось проверить настроенный расчё
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "The selection is deleted. Prices do not change."
 msgstr "Выборка будет удалена. Цены не изменятся."
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Only the first {listed} of {total} sales channels of this Store are listed."
-#~ msgstr "Каналы продаж этого магазина: показаны только первые {listed} из {total}."
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -11349,14 +11248,6 @@ msgstr ""
 msgid "The server did not confirm every price."
 msgstr "Сервер подтвердил не все цены."
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Load more markets to edit ({0} of {1})"
-#~ msgstr "Загрузить ещё рынки для редактирования ({0} из {1})"
-
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-#~ msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
-#~ msgstr "Оценка для покупателя-гостя, количество {quantity}, канал продаж {0}."
-
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
 msgstr "Способ доставки успешно создан"
@@ -11576,10 +11467,6 @@ msgstr "Строка заказа обновлена"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "New Payment Method"
 msgstr "Новый способ оплаты"
-
-#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
-msgid "Sales channel changed"
-msgstr "Канал продаж изменён"
 
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
@@ -12016,7 +11903,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which Sales Channels allow this Market and which use it by default."
-msgstr ""
+msgstr "<0>Откройте магазин</0>, чтобы проверить, какие каналы продаж разрешают этот рынок и какие используют его по умолчанию."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/providers/format-messages.ts
@@ -12305,10 +12192,6 @@ msgstr "Рынки с одной валютой могут использова�
 msgid "Negative values allow backorders."
 msgstr ""
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Could not load market choices"
-#~ msgstr "Не удалось загрузить варианты рынков"
-
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Clear"
@@ -12464,10 +12347,6 @@ msgstr "Пагинация"
 msgid "New Seller"
 msgstr "Новый продавец"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#~ msgid "Back to store setup"
-#~ msgstr "Назад к настройке магазина"
-
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Поиск налоговых категорий..."
@@ -12512,7 +12391,7 @@ msgstr "Возникла проблема при загрузке последн
 #. placeholder {0}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
-msgstr ""
+msgstr "Оценка для покупателя-гостя, количество {quantity}, канал продаж {0}."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
@@ -12739,7 +12618,7 @@ msgstr "Новая электронная почта:"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Back to Store setup"
-msgstr ""
+msgstr "Назад к настройке магазина"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to update payment method"
@@ -12757,7 +12636,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Sales Channel</0> to offer it there."
-msgstr ""
+msgstr "<0>Откройте канал продаж</0>, чтобы предлагать вариант там."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Start or end dates"
@@ -13017,7 +12896,7 @@ msgstr "Ссылка"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Order total"
-msgstr ""
+msgstr "Сумма заказа"
 
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
@@ -13030,10 +12909,6 @@ msgstr "Покупатели платят {amount} с налогом"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Добавить платёж к заказу"
-
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#~ msgid "Loading markets…"
-#~ msgstr "Загрузка рынков…"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -13085,10 +12960,6 @@ msgstr "Создайте варианты для комбинаций опций
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "ID выполнения"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "<0>Open the sales channel</0> to offer it there."
-#~ msgstr "<0>Откройте канал продаж</0>, чтобы предлагать вариант там."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Выберите платежи для возврата"

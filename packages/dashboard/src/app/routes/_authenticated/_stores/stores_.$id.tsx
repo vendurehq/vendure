@@ -355,7 +355,7 @@ function StoreDetailPage() {
                         <PageBlock
                             column="main"
                             blockId="sales-channels"
-                            title={<Trans>Sales channels</Trans>}
+                            title={<Trans>Sales Channels</Trans>}
                             description={
                                 <Trans>
                                     Connect a web shop, app or till that shares this Store's orders and team.

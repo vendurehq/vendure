@@ -79,7 +79,7 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
         queryDocument: salesChannelDetailDocument,
         breadcrumb(isNew, entity) {
             return [
-                { path: '/sales-channels', label: <Trans>Sales channels</Trans> },
+                { path: '/sales-channels', label: <Trans>Sales Channels</Trans> },
                 isNew ? <Trans>New Sales Channel</Trans> : entity?.code,
             ];
         },

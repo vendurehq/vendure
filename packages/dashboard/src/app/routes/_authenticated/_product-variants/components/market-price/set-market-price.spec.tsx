@@ -639,7 +639,7 @@ describe('SetMarketPrice', () => {
 
     it('lists every Market and sales channel without a note when all fit', async () => {
         await open();
-        await waitFor(() => expect(screen.getByLabelText('Sales channel')).toBeTruthy());
+        await waitFor(() => expect(screen.getByLabelText('Sales Channel')).toBeTruthy());
         expect(screen.queryByTestId('market-price-markets-truncated')).toBeNull();
         expect(screen.queryByTestId('market-price-channels-truncated')).toBeNull();
     });

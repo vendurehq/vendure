@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
     component: SalesChannelListPage,
     // The Store whose items an administrator of all Stores lists
     validateSearch: validateStoreIdSearch,
-    loader: () => ({ breadcrumb: () => <Trans>Sales channels</Trans> }),
+    loader: () => ({ breadcrumb: () => <Trans>Sales Channels</Trans> }),
 });
 
 function SalesChannelListPage() {
@@ -43,7 +43,7 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
     return (
         <ListPage
             pageId="sales-channel-list"
-            title={<Trans>Sales channels</Trans>}
+            title={<Trans>Sales Channels</Trans>}
             listQuery={salesChannelListQuery}
             route={Route}
             transformVariables={variables => ({ ...variables, storeId })}

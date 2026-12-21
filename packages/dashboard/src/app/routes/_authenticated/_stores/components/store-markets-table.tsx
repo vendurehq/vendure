@@ -52,7 +52,7 @@ export function StoreMarketsTable({
                                 <Trans>Tax</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Sales channels</Trans>
+                                <Trans>Sales Channels</Trans>
                             </TableHead>
                         </TableRow>
                     </TableHeader>

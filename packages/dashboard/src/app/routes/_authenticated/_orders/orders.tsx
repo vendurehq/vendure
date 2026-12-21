@@ -129,7 +129,7 @@ function OrderList() {
                 },
                 // Its code is readable with the ReadSettings or ReadSalesChannel permission only
                 salesChannelId: {
-                    header: () => <Trans>Sales channel</Trans>,
+                    header: () => <Trans>Sales Channel</Trans>,
                     enableHiding: canReadSalesChannels,
                     cell: ({ row }) =>
                         row.original.salesChannelId ? (

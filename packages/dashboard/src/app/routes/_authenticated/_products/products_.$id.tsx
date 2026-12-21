@@ -68,7 +68,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
                 { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
-                { column: 'main', blockId: 'product-stores', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'stores', content: 'list', rows: 2, title: true },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
@@ -461,7 +461,7 @@ function ProductDetailPage() {
                     />
                 </PageBlock>
                 {entity && (
-                    <PageBlock column="main" blockId="product-stores" title={<Trans>Stores</Trans>}>
+                    <PageBlock column="main" blockId="stores" title={<Trans>Stores</Trans>}>
                         <ProductStoreListingsBlock
                             productId={entity.id}
                             isSellerOwned={entity.owner?.kind === 'SELLER'}
