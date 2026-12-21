@@ -21,6 +21,7 @@ export const marketCondition = new PromotionCondition({
             type: 'ID',
             list: true,
             label: [{ languageCode: LanguageCode.en, value: 'Markets' }],
+            ui: { component: 'market-form-input' },
         },
     },
     check(ctx, order, args) {

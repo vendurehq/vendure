@@ -431,3 +431,34 @@ test.describe('The owner of a new Promotion', () => {
         }
     });
 });
+
+// The market and sales_channel conditions pick Markets and Sales Channels by code
+test.describe('Promotion limited to a Market', () => {
+    test('picks a Market for the market condition', async ({ page }) => {
+        const dp = new BaseDetailPage(page, {
+            newPath: `/promotions/new?store=${DEFAULT_STORE_ID}`,
+            pathPrefix: '/promotions/',
+            newTitle: 'New promotion',
+        });
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await page.getByRole('button', { name: 'Add condition' }).click();
+        await page.getByRole('menuitem', { name: /Order is placed in a Market/ }).click();
+
+        await page.getByRole('combobox', { name: 'Select markets' }).click();
+        const search = page.getByRole('combobox', { name: 'Search markets...' });
+        const marketCode = (
+            await page
+                .getByRole('dialog', { name: 'Search markets...' })
+                .getByRole('option')
+                .first()
+                .innerText()
+        ).trim();
+        await search.press('ArrowDown');
+        await search.press('Enter');
+        await page.keyboard.press('Escape');
+
+        await expect(page.locator('form').getByText(marketCode, { exact: true })).toBeVisible();
+        await saveScreenshot(page, 'promotion-market-condition');
+    });
+});
