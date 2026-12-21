@@ -116,6 +116,38 @@ export function canSetListingStatus(
 }
 
 /**
+ * True if the context may delete the seller Listing, with `DeleteListing`: a global context, a
+ * context of the Listing's Store, or a context of its Seller. A context with no active user is
+ * trusted server code, and may.
+ *
+ * @internal
+ */
+export function canDeleteListing(
+    ctx: RequestContext,
+    listing: { storeId: ID; sellerId: ID | null },
+    scope: EntityOwner = getSellerActingScope(ctx),
+): boolean {
+    if (ctx.activeUserId == null) {
+        return true;
+    }
+    switch (scope.kind) {
+        case 'global':
+            return ctx.userHasPermissions([Permission.DeleteListing], { kind: 'global' });
+        case 'store':
+            return (
+                idsAreEqual(scope.storeId, listing.storeId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
+            );
+        case 'seller':
+            return (
+                listing.sellerId != null &&
+                idsAreEqual(scope.sellerId, listing.sellerId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
+            );
+    }
+}
+
+/**
  * Which Listings the context reads: every Listing in a global context, those of its Store in a
  * Store context, and its own in a Seller context, in the Store it names, if any.
  *

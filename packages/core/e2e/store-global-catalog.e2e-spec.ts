@@ -486,7 +486,9 @@ describe('Store globalCatalog', () => {
                 storeId: numericId(allChannelId),
             });
             expect(row?.enabled).toBe(false);
-            expect(productEvents.map(e => e.listed)).toEqual([{ before: true, after: false }]);
+            expect(productEvents.map(e => e.status)).toEqual([
+                { before: StoreListingStatus.LISTED, after: StoreListingStatus.PAUSED },
+            ]);
         });
 
         it('keeps it in the Admin API of the Store, disabled', async () => {
@@ -506,7 +508,9 @@ describe('Store globalCatalog', () => {
         it('listing it again puts it on sale again', async () => {
             await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
             await eventsReceived(1);
-            expect(productEvents.map(e => e.listed)).toEqual([{ before: false, after: true }]);
+            expect(productEvents.map(e => e.status)).toEqual([
+                { before: StoreListingStatus.PAUSED, after: StoreListingStatus.LISTED },
+            ]);
             // Unlisting a Product also unlists its variants, and listing the Product again,
             // which now has a row, only puts it on sale. The variants are listed on their own.
             await listVariantsInStores(adminClient, ['T_5', 'T_6'], [allChannelId]);

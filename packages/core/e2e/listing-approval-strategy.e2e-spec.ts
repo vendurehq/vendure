@@ -1,18 +1,22 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import {
     DefaultListingApprovalStrategy,
     EventBus,
+    Listing,
     ListingApprovalInput,
     ListingApprovalStrategy,
     ListingEvent,
     ListingStatus,
     mergeConfig,
     RequestContext,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
+import { IsNull } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
@@ -49,6 +53,14 @@ const sellerListingsDocument = graphql(`
                 storeId
                 status
             }
+        }
+    }
+`);
+
+const deleteListingDocument = graphql(`
+    mutation ListingApprovalDeleteListing($id: ID!) {
+        deleteListing(id: $id) {
+            result
         }
     }
 `);
@@ -98,7 +110,7 @@ describe('ListingApprovalStrategy', () => {
             input: {
                 code: 'seller-listings',
                 description: 'Creates Listings',
-                permissions: [Permission.UpdateListing, Permission.ReadCatalog],
+                permissions: [Permission.CreateListing, Permission.UpdateListing, Permission.ReadCatalog],
             },
         });
         for (const [email, sellerId] of [
@@ -150,6 +162,9 @@ describe('ListingApprovalStrategy', () => {
         });
         expect(createListing.status).toBe(ListingStatus.LISTED);
         expect(await eventsOf(trustedSellerId, 1)).toEqual([{ before: null, after: ListingStatus.LISTED }]);
+        const [event] = events.filter(e => String(e.seller?.id) === trustedSellerId.replace('T_', ''));
+        expect(event.type).toBe('created');
+        expect(String(event.entity.id)).toBe(createListing.id.replace('T_', ''));
     });
 
     it("approves a trusted Seller's own Listing, which its admin could not approve by hand", async () => {
@@ -221,5 +236,48 @@ describe('ListingApprovalStrategy', () => {
                 status: ListingStatus.LISTED,
             }),
         ).rejects.toThrow(NOT_AUTHORIZED);
+    });
+
+    it("needs DeleteListing to delete a Seller's own Listing", async () => {
+        await adminClient.asUserWithCredentials('acme-admin@test.com', 'test');
+        adminClient.setSalesChannelToken(null);
+        const { listings } = await adminClient.query(sellerListingsDocument, {});
+        await expect(adminClient.query(deleteListingDocument, { id: listings.items[0].id })).rejects.toThrow(
+            NOT_AUTHORIZED,
+        );
+    });
+
+    it("deletes a Seller's Listing, and fires a deleted ListingEvent", async () => {
+        const { listings } = await adminClient.query(sellerListingsDocument, {});
+        const outletListing = listings.items.find(
+            l => l.storeId === m.outlet.id && l.status === ListingStatus.LISTED,
+        );
+        if (!outletListing) {
+            throw new Error('The trusted Seller has no Listing in the Outlet');
+        }
+        const before = events.length;
+        const { deleteListing } = await adminClient.query(deleteListingDocument, { id: outletListing.id });
+        expect(deleteListing.result).toBe(DeletionResult.DELETED);
+        const { listings: after } = await adminClient.query(sellerListingsDocument, {});
+        expect(after.items.map(l => l.id)).not.toContain(outletListing.id);
+        const deadline = Date.now() + 5000;
+        while (events.length === before && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        const event = events[events.length - 1];
+        expect(event.type).toBe('deleted');
+        expect(event.status).toEqual({ before: ListingStatus.LISTED, after: null });
+        expect(String(event.entity.id)).toBe(outletListing.id.replace('T_', ''));
+        expect(String(event.input as ID)).toBe(outletListing.id.replace('T_', ''));
+    });
+
+    it("refuses the shop's own Listing", async () => {
+        const shopListing = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Listing)
+            .findOneByOrFail({ sellerId: IsNull() });
+        await expect(adminClient.query(deleteListingDocument, { id: `T_${shopListing.id}` })).rejects.toThrow(
+            "The shop's own Listing is set with setProductVariantsStoreListing",
+        );
     });
 });

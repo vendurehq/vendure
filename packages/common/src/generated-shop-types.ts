@@ -2887,6 +2887,8 @@ export enum Permission {
     CreateCustomerPool = 'CreateCustomerPool',
     /** Grants permission to create Facet */
     CreateFacet = 'CreateFacet',
+    /** Grants permission to create Listing */
+    CreateListing = 'CreateListing',
     /** Grants permission to create Market */
     CreateMarket = 'CreateMarket',
     /** Grants permission to create Order */
@@ -2943,6 +2945,8 @@ export enum Permission {
     DeleteCustomerPool = 'DeleteCustomerPool',
     /** Grants permission to delete Facet */
     DeleteFacet = 'DeleteFacet',
+    /** Grants permission to delete Listing */
+    DeleteListing = 'DeleteListing',
     /** Grants permission to delete Market */
     DeleteMarket = 'DeleteMarket',
     /** Grants permission to delete Order */
@@ -3005,6 +3009,8 @@ export enum Permission {
     ReadCustomerPool = 'ReadCustomerPool',
     /** Grants permission to read Facet */
     ReadFacet = 'ReadFacet',
+    /** Grants permission to read Listing */
+    ReadListing = 'ReadListing',
     /** Grants permission to read Market */
     ReadMarket = 'ReadMarket',
     /** Grants permission to read Order */
@@ -3069,7 +3075,7 @@ export enum Permission {
     UpdateFacet = 'UpdateFacet',
     /** Grants permission to update GlobalSettings */
     UpdateGlobalSettings = 'UpdateGlobalSettings',
-    /** Grants permission to update Listings */
+    /** Grants permission to update Listing */
     UpdateListing = 'UpdateListing',
     /** Grants permission to update Market */
     UpdateMarket = 'UpdateMarket',

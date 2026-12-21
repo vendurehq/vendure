@@ -528,7 +528,7 @@ describe('Store listing API', () => {
                 input: {
                     code: 'acme-seller-only',
                     description: 'Acme seller only',
-                    permissions: [Permission.ReadCatalog, Permission.ReadProduct, Permission.UpdateListing],
+                    permissions: [Permission.ReadCatalog, Permission.ReadProduct, Permission.CreateListing],
                 },
             });
             const email = 'acme-seller-only@test.com';
@@ -773,7 +773,10 @@ describe('Store listing API', () => {
             ]);
             expect(await repository(Listing).countBy({ productVariantId: 1, storeId })).toBe(0);
             await vi.waitFor(() => expect(productEvents.length).toBe(1));
-            expect(productEvents[0].listed).toEqual({ before: true, after: false });
+            expect(productEvents[0].status).toEqual({
+                before: StoreListingStatus.LISTED,
+                after: StoreListingStatus.PAUSED,
+            });
 
             const { setProductsStoreListing: resumed } = await adminClient.query(
                 setProductsStoreListingDocument,

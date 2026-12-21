@@ -99,45 +99,60 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         events.map(e => ({
             id: 'product' in e ? e.product.id : e.collection.id,
             storeId: e.store.id,
-            listed: e.listed,
+            status: e.status,
         }));
 
     const byId = (events: ProductStoreEvent[]) =>
-        Object.fromEntries(events.map(e => [String(e.product.id), e.listed]));
+        Object.fromEntries(events.map(e => [String(e.product.id), e.status]));
 
-    it('listing a Product publishes ProductStoreEvent, listed before false and after true', async () => {
+    it('listing a Product publishes ProductStoreEvent, NOT_LISTED before and LISTED after', async () => {
         await setProductsListing(['T_1'], StoreListingStatus.LISTED);
         await eventsSettled();
 
         expect(summarize(productEvents)).toEqual([
-            { id: 1, storeId: Number(storeId.replace('T_', '')), listed: { before: false, after: true } },
+            {
+                id: 1,
+                storeId: Number(storeId.replace('T_', '')),
+                status: { before: StoreListingStatus.NOT_LISTED, after: StoreListingStatus.LISTED },
+            },
         ]);
     });
 
-    it('listing it again publishes it with listed true before and after', async () => {
+    it('listing it again publishes it with LISTED before and after', async () => {
         await setProductsListing(['T_1'], StoreListingStatus.LISTED);
         await eventsSettled();
 
-        expect(summarize(productEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
+        expect(summarize(productEvents).map(e => e.status)).toEqual([
+            { before: StoreListingStatus.LISTED, after: StoreListingStatus.LISTED },
+        ]);
     });
 
-    it('listing several Products gives each its own listed value', async () => {
+    it('listing several Products gives each its own status', async () => {
         await setProductsListing(['T_1', 'T_2'], StoreListingStatus.LISTED);
         await eventsSettled();
 
         expect(byId(productEvents)).toEqual({
-            1: { before: true, after: true },
-            2: { before: false, after: true },
+            1: { before: StoreListingStatus.LISTED, after: StoreListingStatus.LISTED },
+            2: { before: StoreListingStatus.NOT_LISTED, after: StoreListingStatus.LISTED },
         });
     });
 
-    it('unlisting Products publishes listed after false', async () => {
+    it('pausing a Product publishes PAUSED after', async () => {
+        await setProductsListing(['T_2'], StoreListingStatus.PAUSED);
+        await eventsSettled();
+
+        expect(byId(productEvents)).toEqual({
+            2: { before: StoreListingStatus.LISTED, after: StoreListingStatus.PAUSED },
+        });
+    });
+
+    it('unlisting Products publishes NOT_LISTED after', async () => {
         await setProductsListing(['T_1', 'T_2'], StoreListingStatus.NOT_LISTED);
         await eventsSettled();
 
         expect(byId(productEvents)).toEqual({
-            1: { before: true, after: false },
-            2: { before: true, after: false },
+            1: { before: StoreListingStatus.LISTED, after: StoreListingStatus.NOT_LISTED },
+            2: { before: StoreListingStatus.PAUSED, after: StoreListingStatus.NOT_LISTED },
         });
     });
 
@@ -148,23 +163,29 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
             {
                 id: Number(collectionId.replace('T_', '')),
                 storeId: Number(storeId.replace('T_', '')),
-                listed: { before: false, after: true },
+                status: { before: StoreListingStatus.NOT_LISTED, after: StoreListingStatus.LISTED },
             },
         ]);
 
         collectionEvents.length = 0;
         await setCollectionListed(true);
         await eventsSettled();
-        expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
+        expect(summarize(collectionEvents).map(e => e.status)).toEqual([
+            { before: StoreListingStatus.LISTED, after: StoreListingStatus.LISTED },
+        ]);
 
         collectionEvents.length = 0;
         await setCollectionListed(false);
         await eventsSettled();
-        expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: false }]);
+        expect(summarize(collectionEvents).map(e => e.status)).toEqual([
+            { before: StoreListingStatus.LISTED, after: StoreListingStatus.NOT_LISTED },
+        ]);
 
         collectionEvents.length = 0;
         await setCollectionListed(false);
         await eventsSettled();
-        expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: false, after: false }]);
+        expect(summarize(collectionEvents).map(e => e.status)).toEqual([
+            { before: StoreListingStatus.NOT_LISTED, after: StoreListingStatus.NOT_LISTED },
+        ]);
     });
 });

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { CreateListingInput, ListingStatus } from '@vendure/common/lib/generated-types';
+import {
+    CreateListingInput,
+    DeletionResponse,
+    DeletionResult,
+    ListingStatus,
+} from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -21,6 +26,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     canCreateSellerListing,
+    canDeleteListing,
     canSetListingStatus,
     getReadableListingFilter,
 } from '../helpers/seller-access/seller-access';
@@ -35,7 +41,7 @@ import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
  *
  * A Seller sells a variant in a Store when it has a Listing there. Its Listing is created as
  * `PENDING`, and the Store approves it (`ApproveListing`). Once approved, it can be paused and put
- * back on sale (`UpdateListing`). A Seller in two Stores has a Listing in each, approved in each
+ * back on sale (`UpdateListing`), and it can be deleted (`DeleteListing`). A Seller in two Stores has a Listing in each, approved in each
  * on its own. A marketplace plugin applies its own approval policy by setting the status.
  *
  * The shop's own Listing of a variant is written with `setProductVariantsStoreListing`
@@ -160,7 +166,7 @@ export class ListingService {
             }),
         );
         await this.customFieldRelationService.updateRelations(ctx, Listing, input, saved);
-        await this.publish(ctx, saved, variant, seller, { before: null, after: status });
+        await this.publish(ctx, saved, variant, seller, { before: null, after: status }, input);
         return assertFound(this.findOne(ctx, saved.id));
     }
 
@@ -203,8 +209,39 @@ export class ListingService {
             listing.status = status;
             await this.connection.getRepository(ctx, Listing).save(listing, { reload: false });
         }
-        await this.publish(ctx, listing, variant, seller, { before, after: status });
+        await this.publish(ctx, listing, variant, seller, { before, after: status }, id);
         return assertFound(this.findOne(ctx, listing.id));
+    }
+
+    /**
+     * @description
+     * Deletes a Seller's Listing, which takes the Seller's offer out of the Store. It needs
+     * `DeleteListing`: a Store context in its own Store, and a Seller context for its own Listings.
+     * The shop's own Listing is set with `setProductVariantsStoreListing` instead.
+     *
+     * @since 4.0.0
+     */
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const listing = await this.findOne(ctx, id);
+        if (!listing) {
+            throw new EntityNotFoundError('Listing', id);
+        }
+        if (listing.sellerId == null) {
+            throw new UserInputError('error.listing-shop-status');
+        }
+        if (!canDeleteListing(ctx, listing)) {
+            throw new ForbiddenError();
+        }
+        const [variant, seller] = await Promise.all([
+            this.connection.getEntityOrThrow(ctx, ProductVariant, listing.productVariantId, {
+                includeSoftDeleted: true,
+            }),
+            this.connection.getEntityOrThrow(ctx, Seller, listing.sellerId),
+        ]);
+        const deleted = new Listing(listing);
+        await this.connection.getRepository(ctx, Listing).remove(listing);
+        await this.publish(ctx, deleted, variant, seller, { before: deleted.status, after: null }, id);
+        return { result: DeletionResult.DELETED };
     }
 
     /**
@@ -256,8 +293,11 @@ export class ListingService {
         variant: ProductVariant,
         seller: Seller,
         status: ListingStatusChange,
+        input: CreateListingInput | ID,
     ) {
         const store = await this.connection.getEntityOrThrow(ctx, Store, listing.storeId);
-        await this.eventBus.publish(new ListingEvent(ctx, variant, store, seller, status));
+        await this.eventBus.publish(
+            new ListingEvent(ctx, listing, variant, store, seller, status, false, input),
+        );
     }
 }

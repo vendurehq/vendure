@@ -1894,8 +1894,7 @@ export class ProductVariantService {
                   ctx,
                   variants.map(v => v.id),
               );
-        const statusOf = await statusChanges();
-        await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
+        await this.publishListingEvents(ctx, store, variants, await statusChanges(), !!options.created);
         return result;
     }
 
@@ -1963,13 +1962,42 @@ export class ProductVariantService {
      * Reads the status of the shop's Listing of each variant in the Store, and returns a function
      * which reads it again after a change. See `StoreAssignmentService.trackListedValues()`.
      */
-    private trackListingStatus(ctx: RequestContext, variants: ProductVariant[], store: Store) {
-        return this.storeAssignmentService.trackListedValues<ListingStatus>(
+    /**
+     * Reads the shop's Listing of each variant in the Store, and returns a function which reads it
+     * again after a change. That resolves to the status of each variant before and after, and the
+     * Listing row: the one after the change, or the deleted one.
+     */
+    private async trackListingStatus(
+        ctx: RequestContext,
+        variants: ProductVariant[],
+        store: Store,
+    ): Promise<() => Promise<ShopListingChanges>> {
+        const ids = variants.map(v => v.id);
+        const rowsBefore = await this.storeAssignmentService.getAssignments<Listing>(
             ctx,
             ProductVariant,
-            variants.map(v => v.id),
+            ids,
             store.id,
         );
+        const statusChanges = await this.storeAssignmentService.trackListedValues<ListingStatus>(
+            ctx,
+            ProductVariant,
+            ids,
+            store.id,
+        );
+        return async () => {
+            const statusOf = await statusChanges();
+            const rowsAfter = await this.storeAssignmentService.getAssignments<Listing>(
+                ctx,
+                ProductVariant,
+                ids,
+                store.id,
+            );
+            return {
+                statusOf,
+                rowOf: variantId => rowsAfter.get(String(variantId)) ?? rowsBefore.get(String(variantId)),
+            };
+        };
     }
 
     /**
@@ -1991,8 +2019,7 @@ export class ProductVariantService {
         }
         await change();
         for (const { store, statusChanges } of trackers) {
-            const statusOf = await statusChanges();
-            await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
+            await this.publishListingEvents(ctx, store, variants, await statusChanges(), !!options.created);
         }
     }
 
@@ -2003,22 +2030,25 @@ export class ProductVariantService {
         ctx: RequestContext,
         store: Store,
         variants: ProductVariant[],
-        statusOf: (variantId: ID) => ListingStatusChange,
+        { statusOf, rowOf }: ShopListingChanges,
         variantCreated = false,
     ) {
         for (const variant of variants) {
-            const status = statusOf(variant.id);
+            const changed = statusOf(variant.id);
+            // A new variant had no status before, also where a Store lists it without a row
+            const status = variantCreated ? { before: null, after: changed.after } : changed;
+            // A variant the Store lists without a row has an unsaved Listing
+            const listing =
+                rowOf(variant.id) ??
+                new Listing({
+                    productVariantId: variant.id,
+                    storeId: store.id,
+                    sellerId: null,
+                    status: status.after ?? status.before ?? undefined,
+                });
             // The shop's own Listing: ListingService publishes the events of Sellers' Listings
             await this.eventBus.publish(
-                new ListingEvent(
-                    ctx,
-                    variant,
-                    store,
-                    null,
-                    // A new variant had no status before, also where a Store lists it without a row
-                    variantCreated ? { before: null, after: status.after } : status,
-                    variantCreated,
-                ),
+                new ListingEvent(ctx, listing, variant, store, null, status, variantCreated),
             );
         }
     }
@@ -2326,4 +2356,12 @@ export class ProductVariantService {
         }
         return taxCategory;
     }
+}
+
+/**
+ * The shop's Listing of each variant before and after a change, from `trackListingStatus()`.
+ */
+interface ShopListingChanges {
+    statusOf: (variantId: ID) => ListingStatusChange;
+    rowOf: (variantId: ID) => Listing | undefined;
 }

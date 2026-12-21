@@ -223,7 +223,7 @@
     "user-authentication-methods-not-loaded": "The User's authentication methods are not loaded",
     "zone-owner-mismatch": "The Zone \"{ zoneName }\" is owned by a Store, so only that Store can use it",
     "listing-already-exists": "The Seller already has a Listing of the ProductVariant { productVariantId } in this Store",
-    "listing-shop-status": "The shop's own Listing is set with setProductVariantsStoreListing, not with setListingStatus",
+    "listing-shop-status": "The shop's own Listing is set with setProductVariantsStoreListing, not with setListingStatus or deleteListing",
     "listing-store-required": "A Listing belongs to a Store: pass a storeId in a global context",
     "listing-variant-not-allowed": "The ProductVariant { productVariantId } belongs to another Store or Seller, so the Seller cannot list it here",
     "owner-input-kind-not-allowed": "An owner of kind { kind } is not allowed for this entity",

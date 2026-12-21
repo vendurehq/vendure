@@ -3691,7 +3691,7 @@ export type Mutation = {
   /**
    * Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
    * sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
-   * approves it at once. Since 4.0.0
+   * approves it at once. Needs CreateListing. Since 4.0.0
    */
   createListing: Listing;
   /**
@@ -3783,6 +3783,12 @@ export type Mutation = {
   deleteFacetValues: Array<DeletionResponse>;
   /** Delete multiple existing Facets */
   deleteFacets: Array<DeletionResponse>;
+  /**
+   * Delete a Seller's Listing, which takes the Seller's offer out of its Store. Needs DeleteListing
+   * in the Listing's Store, or for a Seller its own Listing. The shop's own Listing is set with
+   * setProductVariantsStoreListing. Since 4.0.0
+   */
+  deleteListing: DeletionResponse;
   /** Delete a Market. A Store's default Market can't be deleted. Since 4.0.0 */
   deleteMarket: DeletionResponse;
   deleteOrderNote: DeletionResponse;
@@ -4503,6 +4509,11 @@ export type MutationDeleteFacetValuesArgs = {
 export type MutationDeleteFacetsArgs = {
   force?: InputMaybe<Scalars['Boolean']['input']>;
   ids: Array<Scalars['ID']['input']>;
+};
+
+
+export type MutationDeleteListingArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -6099,6 +6110,8 @@ export enum Permission {
   CreateCustomerPool = 'CreateCustomerPool',
   /** Grants permission to create Facet */
   CreateFacet = 'CreateFacet',
+  /** Grants permission to create Listing */
+  CreateListing = 'CreateListing',
   /** Grants permission to create Market */
   CreateMarket = 'CreateMarket',
   /** Grants permission to create Order */
@@ -6155,6 +6168,8 @@ export enum Permission {
   DeleteCustomerPool = 'DeleteCustomerPool',
   /** Grants permission to delete Facet */
   DeleteFacet = 'DeleteFacet',
+  /** Grants permission to delete Listing */
+  DeleteListing = 'DeleteListing',
   /** Grants permission to delete Market */
   DeleteMarket = 'DeleteMarket',
   /** Grants permission to delete Order */
@@ -6217,6 +6232,8 @@ export enum Permission {
   ReadCustomerPool = 'ReadCustomerPool',
   /** Grants permission to read Facet */
   ReadFacet = 'ReadFacet',
+  /** Grants permission to read Listing */
+  ReadListing = 'ReadListing',
   /** Grants permission to read Market */
   ReadMarket = 'ReadMarket',
   /** Grants permission to read Order */
@@ -6281,7 +6298,7 @@ export enum Permission {
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
-  /** Grants permission to update Listings */
+  /** Grants permission to update Listing */
   UpdateListing = 'UpdateListing',
   /** Grants permission to update Market */
   UpdateMarket = 'UpdateMarket',

@@ -813,8 +813,8 @@ function handle(event: ChannelTaxCountryEvent) {}
         expect(flagged).toBe(2);
         expect(text).toContain(
             todo(
-                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). ' +
-                    'Likely ProductStoreEvent.',
+                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, status: { before, after }), ' +
+                    'whose statuses are LISTED, PAUSED or NOT_LISTED. Likely ProductStoreEvent.',
             ) + '\neventBus.ofType',
         );
         expect(text).toContain('Likely MarketTaxSettingsEvent.\nfunction handle');

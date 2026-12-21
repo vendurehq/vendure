@@ -13,7 +13,7 @@ type Mutation {
     """
     Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
     sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
-    approves it at once. Since 4.0.0
+    approves it at once. Needs CreateListing. Since 4.0.0
     """
     createListing(input: CreateListingInput!): Listing!
     """
@@ -23,6 +23,12 @@ type Mutation {
     Since 4.0.0
     """
     setListingStatus(id: ID!, status: ListingStatus!): Listing!
+    """
+    Delete a Seller's Listing, which takes the Seller's offer out of its Store. Needs DeleteListing
+    in the Listing's Store, or for a Seller its own Listing. The shop's own Listing is set with
+    setProductVariantsStoreListing. Since 4.0.0
+    """
+    deleteListing(id: ID!): DeletionResponse!
 }
 
 """

@@ -240,8 +240,7 @@ export class StoreAssignmentService {
      * Returns the ids of the given entities which the Store lists. A Product, ProductVariant or
      * Collection is listed when it is a member of the Store and its row there, if it has one, lists
      * it: see {@link StoreAssignmentService.storeCatalogCondition}. Any other entity is listed when
-     * it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and {@link ListingEvent}
-     * report it before and after a change. Pass another `condition` for the ids which meet it
+     * it has a row in the Store. Pass another `condition` for the ids which meet it
      * instead, such as `offered`, which a Seller's Listing meets too.
      *
      * @since 4.0.0
@@ -312,7 +311,8 @@ export class StoreAssignmentService {
 
     /**
      * @description
-     * Reads which of the given entities the Store lists now, and returns a function which reads it
+     * Reads how the Store lists each of the given entities now (see
+     * {@link StoreAssignmentService.getStoreListingStatuses}), and returns a function which reads it
      * again after a change. That resolves to a function which gives an entity's
      * {@link StoreListingChange} by its id.
      * ProductStoreEvent and CollectionStoreEvent report these changes.
@@ -322,7 +322,7 @@ export class StoreAssignmentService {
      * const listingChanges = await storeAssignmentService.trackStoreListing(ctx, Product, ids, store.id);
      * // ...assign or remove the Products...
      * const changeOf = await listingChanges();
-     * changeOf(product.id); // { before: true, after: false }
+     * changeOf(product.id); // { before: 'LISTED', after: 'PAUSED' }
      * ```
      *
      * @since 4.0.0
@@ -333,10 +333,12 @@ export class StoreAssignmentService {
         entityIds: ID[],
         storeId: ID,
     ): Promise<() => Promise<(entityId: ID) => StoreListingChange>> {
-        const before = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
+        const before = await this.getStoreListingStatuses(ctx, entityType, entityIds, storeId);
         return async () => {
-            const after = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
-            return entityId => ({ before: before.has(String(entityId)), after: after.has(String(entityId)) });
+            const after = await this.getStoreListingStatuses(ctx, entityType, entityIds, storeId);
+            const statusOf = (statuses: Map<string, StoreListingStatus>, entityId: ID) =>
+                statuses.get(String(entityId)) ?? StoreListingStatus.NOT_LISTED;
+            return entityId => ({ before: statusOf(before, entityId), after: statusOf(after, entityId) });
         };
     }
 
