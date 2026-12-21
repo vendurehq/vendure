@@ -14,12 +14,15 @@ function fakeQueryBuilder(type: string, isTransactionActive: boolean | undefined
 }
 
 describe('withLockIfSupported()', () => {
-    it.each(['postgres', 'mysql', 'mariadb'])('runs the query as a locking read in a %s transaction', async type => {
-        const { qb, locked } = fakeQueryBuilder(type, true);
-        const run = vi.fn(async (q: any) => (q === locked ? 'locked' : 'plain'));
+    it.each(['postgres', 'mysql', 'mariadb'])(
+        'runs the query as a locking read in a %s transaction',
+        async type => {
+            const { qb, locked } = fakeQueryBuilder(type, true);
+            const run = vi.fn(async (q: any) => (q === locked ? 'locked' : 'plain'));
 
-        await expect(withLockIfSupported(qb, 'pessimistic_read', run)).resolves.toBe('locked');
-    });
+            await expect(withLockIfSupported(qb, 'pessimistic_read', run)).resolves.toBe('locked');
+        },
+    );
 
     it.each([
         ['the database has no row locks', fakeQueryBuilder('sqljs', true)],

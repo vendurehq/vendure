@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
+import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
-import { Order } from '../../../entity/order/order.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
     MockTaxRateService,
@@ -95,7 +95,12 @@ describe('ProductPriceApplicator', () => {
         const applicator = new (ProductPriceApplicator as any)(
             mockConfigService,
             mockTaxRateService,
-            new (OrderTaxTargetResolver as any)(mockConfigService, mockZoneService, mockTaxRateService, requestCache),
+            new (OrderTaxTargetResolver as any)(
+                mockConfigService,
+                mockZoneService,
+                mockTaxRateService,
+                requestCache,
+            ),
             requestCache,
             withCatalogOffers(resolver as CatalogPricesResolver),
         ) as ProductPriceApplicator;

@@ -286,9 +286,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [10, 9, 10, 2]);
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([2, 9, 10]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2, 9, 10]);
             expect(lockRows).toHaveBeenCalledTimes(3);
         });
 
@@ -302,9 +300,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [1, 2, 3]);
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([1]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([1]);
         });
 
         it("locks variants which inherit inventory tracking when the Store's trackInventory is on", async () => {
@@ -316,9 +312,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [2, 3]);
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([3]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([3]);
         });
 
         it('locks an untracked variant whose only tracked signal is a StockLevel set to TRUE', async () => {
@@ -339,9 +333,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await service.lockStockLevelsForVariants(ctx, [1, 2, 3]);
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([2]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2]);
         });
 
         it('locks variants which do not track inventory when asked to include them', async () => {
@@ -356,9 +348,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 includeUntrackedVariants: true,
             });
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([1, 2, 3]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([1, 2, 3]);
         });
 
         it('deduplicates when including untracked variants', async () => {
@@ -366,9 +356,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 includeUntrackedVariants: true,
             });
 
-            expect(
-                lockRows.mock.calls.map((call: any[]) => call[2].productVariantId),
-            ).toEqual([2, 9, 10]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2, 9, 10]);
         });
 
         it('does not read the ProductVariants at all when including untracked variants', async () => {

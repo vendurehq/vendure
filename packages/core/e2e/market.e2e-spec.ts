@@ -1486,7 +1486,10 @@ describe('Markets', () => {
                     addVariantToDraftOrderDocument,
                     { orderId: inMx.id, productVariantId: 'T_2' },
                 );
-                expect(refused).toEqual({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR', reason: 'MARKET_EXCLUDED' });
+                expect(refused).toEqual({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'MARKET_EXCLUDED',
+                });
 
                 adminClient.setMarketCode('mx');
                 const { addItemToDraftOrder: added } = await adminClient.query(

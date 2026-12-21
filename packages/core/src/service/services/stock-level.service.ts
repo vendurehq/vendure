@@ -18,10 +18,10 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
-import { getStockSettings } from '../helpers/utils/stock-settings';
-import { resolveTrackInventory } from '../helpers/utils/track-inventory';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
+import { getStockSettings } from '../helpers/utils/stock-settings';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
+import { resolveTrackInventory } from '../helpers/utils/track-inventory';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';

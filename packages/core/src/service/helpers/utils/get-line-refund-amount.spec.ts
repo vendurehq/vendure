@@ -40,7 +40,12 @@ describe('getLineRefundAmount() with a MoneyStrategy that rounds half to even', 
             for (let k = 1; k < quantity; k++) {
                 const first = getLineRefundAmount(line, k, 0);
                 const rest = getLineRefundAmount(line, quantity - k, k);
-                expect([priceWithTax, quantity, k, first + rest]).toEqual([priceWithTax, quantity, k, priceWithTax]);
+                expect([priceWithTax, quantity, k, first + rest]).toEqual([
+                    priceWithTax,
+                    quantity,
+                    k,
+                    priceWithTax,
+                ]);
             }
         }
     });

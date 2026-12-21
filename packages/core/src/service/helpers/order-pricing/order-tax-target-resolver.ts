@@ -75,8 +75,10 @@ export class OrderTaxTargetResolver {
         const { taxZoneStrategy } = this.configService.taxOptions;
         // The search indexer switches the Store of a single context, and each Store has its own
         // Zones, so the Store is part of the key
-        const zones = await this.requestContextCache.get(ctx, `${CacheKey.AllZones}:${ctx.store?.id ?? ''}`, () =>
-            this.zoneService.getAllWithMembers(ctx),
+        const zones = await this.requestContextCache.get(
+            ctx,
+            `${CacheKey.AllZones}:${ctx.store?.id ?? ''}`,
+            () => this.zoneService.getAllWithMembers(ctx),
         );
         // An Order is priced in a context of its own Market: see RequestContextService.forOrderMarket()
         const market = ctx.requireMarket();

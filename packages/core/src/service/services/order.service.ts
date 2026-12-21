@@ -164,13 +164,13 @@ import {
     OrderPricingRunner,
     OrderPricingRunResult,
 } from '../helpers/order-pricing/order-pricing-runner';
+import { OrderPurchasabilityChecker } from '../helpers/order-purchasability/order-purchasability-checker';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { shareCarriedCatalogPrices } from '../helpers/price-resolver/carried-catalog-prices';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
-import { OrderPurchasabilityChecker } from '../helpers/order-purchasability/order-purchasability-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import {
     ShippingCalculator,
@@ -1222,7 +1222,11 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(validationError);
                 continue;
             }
-            const variant = await this.orderPurchasabilityChecker.findVariantToAdd(ctx, productVariantId, sellerId);
+            const variant = await this.orderPurchasabilityChecker.findVariantToAdd(
+                ctx,
+                productVariantId,
+                sellerId,
+            );
             if (!variant) {
                 // To a shopper, a variant that the Shop API does not return is unavailable
                 if (ctx.apiType !== 'shop') {
@@ -2400,7 +2404,11 @@ export class OrderService implements OnApplicationBootstrap {
         const { total: previousTotal, totalWithTax: previousTotalWithTax } = order;
         // A new line that cannot be bought fails the modification before anything is written, as
         // does any line when the modification changes the currency of the Order
-        const unpurchasable = await this.orderPurchasabilityChecker.findUnpurchasableModification(ctx, input, order);
+        const unpurchasable = await this.orderPurchasabilityChecker.findUnpurchasableModification(
+            ctx,
+            input,
+            order,
+        );
         if (unpurchasable) {
             return this.toNotPurchasableResult(ctx, unpurchasable);
         }
@@ -3534,7 +3542,11 @@ export class OrderService implements OnApplicationBootstrap {
                         );
                         if (
                             notPurchasable &&
-                            (await this.orderPurchasabilityChecker.isNotListed(txCtx, line.productVariantId, line.sellerId))
+                            (await this.orderPurchasabilityChecker.isNotListed(
+                                txCtx,
+                                line.productVariantId,
+                                line.sellerId,
+                            ))
                         ) {
                             // A variant that is no longer listed fails the merge, which then keeps
                             // the Customer's Order as it was

@@ -18,7 +18,9 @@ function random(seed: number) {
  */
 function splitByLargestError(weights: number[], amount: number): number[] {
     const totalWeight = weights.reduce((total, weight) => total + weight, 0);
-    const actual = weights.map(w => (totalWeight === 0 ? amount / weights.length : amount * (w / totalWeight)));
+    const actual = weights.map(w =>
+        totalWeight === 0 ? amount / weights.length : amount * (w / totalWeight),
+    );
     const rounded = actual.map(value => Math.floor(value));
     const error = actual.map((value, i) => value - rounded[i]);
     let added = rounded.reduce((total, value) => total + value, 0);

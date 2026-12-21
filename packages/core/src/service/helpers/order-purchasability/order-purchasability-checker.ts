@@ -5,12 +5,16 @@ import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { EntityNotFoundError, NotPurchasableReason, UnpurchasableVariantError } from '../../../common/error/errors';
+import {
+    EntityNotFoundError,
+    NotPurchasableReason,
+    UnpurchasableVariantError,
+} from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Order } from '../../../entity/order/order.entity';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { BuyerIdentityService } from '../../services/buyer-identity.service';
 import { BuyerVisibilityService } from '../../services/buyer-visibility.service';
@@ -249,7 +253,10 @@ export class OrderPurchasabilityChecker {
             if (!variant) {
                 continue;
             }
-            const reason = await this.getItemGateReason(ctx, order, variant, { sellerId, allowDisabled: true });
+            const reason = await this.getItemGateReason(ctx, order, variant, {
+                sellerId,
+                allowDisabled: true,
+            });
             if (reason) {
                 return new UnpurchasableVariantError(variant.id, reason);
             }
@@ -271,7 +278,11 @@ export class OrderPurchasabilityChecker {
      * Whether the variant is missing or not listed in the Store. The Shop API reason of an
      * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
      */
-    async isNotListed(ctx: RequestContext, productVariantId: ID, sellerId: ID | null = null): Promise<boolean> {
+    async isNotListed(
+        ctx: RequestContext,
+        productVariantId: ID,
+        sellerId: ID | null = null,
+    ): Promise<boolean> {
         const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
         if (!variant) {
             return true;
