@@ -7,7 +7,7 @@ generated: true
 This helper is used to apply the correct price to a ProductVariant based on the current context
 including active Store, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
 directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
-always be `null` until you use the `applyChannelPriceAndTax()` method:
+always be `null` until you use the `applyStorePriceAndTax()` method:
 
 *Example*
 
@@ -22,7 +22,7 @@ export class MyCustomService {
       .findOne(id, { relations: ['taxCategory'] });
 
     await this.productPriceApplicator
-      .applyChannelPriceAndTax(productVariant, ctx);
+      .applyStorePriceAndTax(productVariant, ctx);
 
     return productVariant;
   }
@@ -31,18 +31,18 @@ export class MyCustomService {
 
 ```ts title="Signature"
 class ProductPriceApplicator {
-    constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceListResolver: PriceListResolver, sellerService: SellerService)
-    applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
+    constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceResolver: PriceResolver, sellerService: SellerService)
+    applyStorePriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
     copyWithOfferPrice(ctx: RequestContext, variant: ProductVariant, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
     calculateResolvedPrice(ctx: RequestContext, variant: ProductVariant, resolvedPrice: PriceListResolvedPrice, order?: Order, sellerId?: ID | null) => Promise<PriceCalculationResult>;
-    preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
+    preloadStorePrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
     getCatalogOffers(ctx: RequestContext, variant: ProductVariant) => Promise<PriceListCatalogOffers | undefined>;
 }
 ```
 
 <div className="members-wrapper">
 
-### applyChannelPriceAndTax
+### applyStorePriceAndTax
 
 <MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}   />
 
@@ -65,7 +65,7 @@ cart gives a `PRICE_MISSING` [UnpurchasableVariantError](/reference/typescript-a
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}  since="4.0.0"  />
 
 Returns a copy of the variant with the price and tax of an offer in the Store of the context
-applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+applied, as `applyStorePriceAndTax()` applies the shop's: for a Seller, the catalog price
 comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
 is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
 no price. The offers are read from those which the given variant carries, so the variants of a
@@ -75,16 +75,16 @@ page need no other query. The variant must have its `taxCategory` joined.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, resolvedPrice: PriceListResolvedPrice, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />
 
 Applies the [ProductVariantPriceCalculationStrategy](/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy) to a price that the [PriceList](/reference/typescript-api/entities/price-list#pricelist)s
-resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
+resolved, for example a buyer price, with the tax zone and rate that `applyStorePriceAndTax()`
 uses for the variant. The variant must have its `taxCategory` joined. For a price of a
 Seller's offer, pass the `sellerId`, so that the tax zone and rate are those of the Seller's
 tax origin, as `copyWithOfferPrice()` uses them.
-### preloadChannelPrices
+### preloadStorePrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variants: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]) => Promise<void>`}  since="4.0.0"  />
 
 Resolves the catalog prices of the given variants in the scope of `ctx`, in one query, unless
-a variant already carries its price there. `applyChannelPriceAndTax()` resolves them itself,
+a variant already carries its price there. `applyStorePriceAndTax()` resolves them itself,
 batched with the variants priced in the same tick, so call this first only when pricing
 variants one after the other, for example in a loop which awaits each one. A variant carries
 its prices on the object and on its translated copies, so a price written afterwards is seen
