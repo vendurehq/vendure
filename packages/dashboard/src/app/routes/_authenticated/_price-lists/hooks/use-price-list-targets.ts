@@ -2,7 +2,7 @@ import { getPriceListTargetInputExtensions } from '@/vdb/framework/price-list/pr
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
-import { targetTypeOptions } from '../utils/price-list-input.js';
+import { targetTypeOptions } from '../../../../common/prices/price-list-input.js';
 
 /**
  * The target types the targets input offers, with their labels, and the inputs that extensions

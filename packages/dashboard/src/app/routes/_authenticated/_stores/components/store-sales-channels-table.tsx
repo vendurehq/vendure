@@ -7,11 +7,10 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
-import { AssortmentLabel } from '../../_sales-channels/components/assortment-label.js';
-import { useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
-import { channelDefault } from '../utils/market-setup.js';
-
-import { StorefrontCheck, StoreSettingsList } from './store-market-setup.js';
+import { AssortmentLabel } from '../../../../common/market-setup/assortment-label.js';
+import { channelDefault } from '../../../../common/market-setup/market-setup.js';
+import { StorefrontCheck, StoreSettingsList } from '../../../../common/market-setup/store-market-setup.js';
+import { useStoreSalesChannels } from '../../../../common/market-setup/use-store-settings-lists.js';
 
 export function StoreSalesChannelsTable({
     storeId,

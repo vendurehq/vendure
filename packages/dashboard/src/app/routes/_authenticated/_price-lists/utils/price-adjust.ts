@@ -1,6 +1,6 @@
 import { DECIMAL_NUMBER, decimalText } from '@/vdb/utils/parse-price-text.js';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import { parseValue, type DraftChange } from './price-editor-drafts.js';
 

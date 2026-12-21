@@ -4,8 +4,8 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { PriceListOwner } from '../../../../common/prices/price-list-input.js';
 import { priceListCurrencyCodesDocument, priceListMarketsDocument } from '../price-lists.graphql.js';
-import { PriceListOwner } from '../utils/price-list-input.js';
 
 /** Placeholder: Markets beyond the first 100 can't be picked. */
 const MARKET_PAGE_SIZE = 100;

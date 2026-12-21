@@ -41,18 +41,18 @@ import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssetsField } from '../../../common/main-form-assets.js';
+import { SharedOptionGroupWarning } from '../../../common/option-groups/shared-option-group-warning.js';
 import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { priceEditorLink } from '../../../common/prices/price-editor-search.js';
+import { useCanEditInPriceEditor } from '../../../common/prices/use-can-edit-in-price-editor.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
-import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
-import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
-import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
 import { createProductDocument, productDetailDocument, updateProductDocument } from './products.graphql.js';
 

@@ -15,7 +15,7 @@ import {
     ownerForKind,
     RoleOwnerKind,
     roleOwnerKinds,
-} from '../utils/role-owner.js';
+} from '../../../../common/owner/role-owner.js';
 
 /**
  * The owner of a new Role, which is never taken from the Dashboard's scope. The owners offered are

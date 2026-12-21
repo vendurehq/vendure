@@ -30,7 +30,8 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { BuyerPrice } from '../../../_product-variants/components/market-price/market-price-preview.js';
+import { BuyerPrice } from '../../../../../common/prices/market-price/market-price-preview.js';
+import type { VariantPriceList } from '../../../../../common/prices/use-variant-price-lists.js';
 import type { PriceEditorData } from '../../hooks/use-price-editor-data.js';
 import {
     usePriceEditorReview,
@@ -38,7 +39,6 @@ import {
     type ReviewRowState,
 } from '../../hooks/use-price-editor-review.js';
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
-import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
 import { priceListListDocument } from '../../price-lists.graphql.js';
 import { rowOutcome, rowsByVariant } from '../../utils/price-editor-review.js';
 

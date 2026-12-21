@@ -10,7 +10,6 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo } from 'react';
 
-import { searchPurchasableVariantIdsDocument } from '../product-variants.graphql.js';
 import {
     applyPurchasableVariantIds,
     extractSearchVariantIds,
@@ -23,7 +22,8 @@ import {
     PURCHASABLE_VARIANT_IDS_QUERY_KEY,
     removePurchasableColumnFilter,
     stripPurchasableFilter,
-} from '../utils/purchasable-filter.js';
+} from '../../../../common/variants/purchasable-filter.js';
+import { searchPurchasableVariantIdsDocument } from '../product-variants.graphql.js';
 
 function hasPurchasableFilter(columnFilters: ColumnFiltersState | undefined) {
     return !!columnFilters?.some(f => f.id === PURCHASABLE_FILTER_ID);

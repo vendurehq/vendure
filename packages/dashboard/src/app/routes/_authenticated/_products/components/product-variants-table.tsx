@@ -27,7 +27,7 @@ import {
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
-} from '../../_product-variants/components/product-variant-bulk-actions.js';
+} from '../../../../common/variants/product-variant-bulk-actions.js';
 import { productVariantListDocument } from '../products.graphql.js';
 
 interface ProductVariantsTableProps {

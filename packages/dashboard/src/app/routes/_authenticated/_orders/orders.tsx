@@ -20,11 +20,11 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { OrderSalesChannelLabel, OrderStoreLabel } from '../../../common/orders/order-list-cells.js';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
-import { OrderSalesChannelLabel, OrderStoreLabel } from './components/order-list-cells.js';
 import { useCreateDraftOrder } from './hooks/use-create-draft-order.js';
 import { orderListDocument } from './orders.graphql.js';
 import { getShippingLineLabel, transformOrderListVariables } from './utils/order-utils.js';

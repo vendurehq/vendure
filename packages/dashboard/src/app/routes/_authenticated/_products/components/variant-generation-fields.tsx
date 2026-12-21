@@ -16,7 +16,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { Control, Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { GeneratedVariant } from '../utils/variant-combinations.js';
+import { GeneratedVariant } from '../../../../common/variants/variant-combinations.js';
 
 import {
     type CreateProductVariantInput,

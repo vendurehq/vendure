@@ -22,7 +22,6 @@ import { useState } from 'react';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
-
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -31,7 +30,8 @@ import {
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
-} from './components/product-variant-bulk-actions.js';
+} from '../../../common/variants/product-variant-bulk-actions.js';
+
 import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
 

@@ -3,7 +3,7 @@ import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useQueries } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
-import { marketPriceChannelsDocument } from '../../_product-variants/components/market-price/market-price.graphql.js';
+import { marketPriceChannelsDocument } from '../../../../common/prices/market-price/market-price.graphql.js';
 import { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
 import type { EditorStores } from '../utils/price-editor-cells.js';
 import { parseValue, type Draft } from '../utils/price-editor-drafts.js';

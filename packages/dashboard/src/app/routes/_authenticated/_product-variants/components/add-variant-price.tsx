@@ -25,10 +25,14 @@ import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { EnumSelect } from '../../../../common/enum-select.js';
-import { usePriceOptions, type VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import { allowsPercentage, canPriceProduct, MAX_QUANTITY, type PriceRow } from '../utils/variant-prices.js';
-
-import type { VariantPriceEditor } from './use-variant-price-editor.js';
+import type { VariantPriceEditor } from '../../../../common/prices/use-variant-price-editor.js';
+import { usePriceOptions, type VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+import {
+    allowsPercentage,
+    canPriceProduct,
+    MAX_QUANTITY,
+    type PriceRow,
+} from '../../../../common/prices/variant-prices.js';
 
 export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEditor }>) {
     const { t } = useLingui();

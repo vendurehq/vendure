@@ -30,23 +30,23 @@ import {
 import { CircleCheck, LockKeyhole, TriangleAlert } from 'lucide-react';
 
 import {
+    MISSING_PRICES_PAGE_SIZE,
+    previewSalesChannel,
+    previewState,
+    type PreviewState,
+    validateMissingPricesSearch,
+} from '../../../common/prices/missing-prices.js';
+import {
     canEditPrices,
     canOpenPriceEditor,
     priceEditorLink,
-} from '../_price-lists/utils/price-editor-search.js';
+} from '../../../common/prices/price-editor-search.js';
 
 import {
     missingPricesDocument,
     missingPricesPreviewDocument,
     missingPricesSalesChannelsDocument,
 } from './markets.graphql.js';
-import {
-    MISSING_PRICES_PAGE_SIZE,
-    previewSalesChannel,
-    previewState,
-    type PreviewState,
-    validateMissingPricesSearch,
-} from './utils/missing-prices.js';
 
 const pageId = 'market-missing-prices';
 

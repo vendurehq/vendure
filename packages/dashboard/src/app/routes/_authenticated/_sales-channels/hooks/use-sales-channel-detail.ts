@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { useChannelMarketOptions } from '../../_stores/hooks/use-store-settings-lists.js';
+import { useChannelMarketOptions } from '../../../../common/market-setup/use-store-settings-lists.js';
 import {
     addToSalesChannelAssortmentDocument,
     createSalesChannelDocument,

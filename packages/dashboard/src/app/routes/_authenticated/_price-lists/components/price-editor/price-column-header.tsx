@@ -1,8 +1,15 @@
 import { Plural, Trans } from '@lingui/react/macro';
 
-import type { usePriceAudiences, VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import {
+    PriceListAudience,
+    PriceListStatus,
+    PriceListTaxBasis,
+} from '../../../../../common/prices/price-list-labels.js';
+import type {
+    usePriceAudiences,
+    VariantPriceList,
+} from '../../../../../common/prices/use-variant-price-lists.js';
 import { reachLabel, type ColumnReach } from '../../utils/price-editor-cells.js';
-import { PriceListAudience, PriceListStatus, PriceListTaxBasis } from '../price-list-labels.js';
 
 /** Where the list applies, in a few words: its Markets, or how many in how many Stores. */
 export function PriceListReach({ list, reach }: Readonly<{ list: VariantPriceList; reach: ColumnReach }>) {

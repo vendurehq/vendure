@@ -24,6 +24,8 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
+import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
 import {
     CountryMultiSelector,
     StockLocationMultiSelector,
@@ -37,8 +39,6 @@ import {
     SettingsPageStore,
 } from '../../../common/store-settings-page/settings-page-store.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
-import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
-import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
 import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
 import { marketDetailDocument } from './markets.graphql.js';

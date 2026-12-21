@@ -9,13 +9,17 @@ import { PlusIcon, Table2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
+    canEditPrices,
+    canOpenPriceEditor,
+    priceEditorLink,
+} from '../../../../common/prices/price-editor-search.js';
+import { PriceListEntryFormValue } from '../../../../common/prices/price-list-input.js';
+import {
     priceListEntriesQueryKey,
     type PriceListEntryRead,
     usePriceListEntries,
-} from '../hooks/use-price-list-entries.js';
+} from '../../../../common/prices/use-price-list-entries.js';
 import { priceListEntriesDocument } from '../price-lists.graphql.js';
-import { canEditPrices, canOpenPriceEditor, priceEditorLink } from '../utils/price-editor-search.js';
-import { PriceListEntryFormValue } from '../utils/price-list-input.js';
 
 import { PriceListEntryDialog } from './price-list-entry-dialog.js';
 

@@ -14,7 +14,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 
 import { EnumSelect } from '../../../../common/enum-select.js';
-import { PriceListEntryFormValue, PriceListEntryType } from '../utils/price-list-input.js';
+import { PriceListEntryFormValue, PriceListEntryType } from '../../../../common/prices/price-list-input.js';
 
 export interface PriceListEntryDialogProps {
     open: boolean;

@@ -3,8 +3,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { PlusIcon, Trash } from 'lucide-react';
 
 import { EnumSelect } from '../../../../common/enum-select.js';
+import { PriceListTargetValue } from '../../../../common/prices/price-list-input.js';
 import { usePriceListTargetTypes } from '../hooks/use-price-list-targets.js';
-import { PriceListTargetValue } from '../utils/price-list-input.js';
 
 import { PriceListTargetIdInput } from './price-list-target-id-input.js';
 

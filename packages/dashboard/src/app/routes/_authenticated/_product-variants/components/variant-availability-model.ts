@@ -1,7 +1,7 @@
 import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
 import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 
-import { allowsMarket } from '../../_stores/utils/market-setup.js';
+import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
 
 // The server evaluates at most 10 contexts in one preview. Each selection here is its own
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.

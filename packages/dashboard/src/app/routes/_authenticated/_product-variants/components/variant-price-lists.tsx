@@ -24,16 +24,18 @@ import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
+import { SetMarketPrice } from '../../../../common/prices/market-price/set-market-price.js';
 import {
     PriceListAudience,
     PriceListStatus,
     PriceListTaxBasis,
-} from '../../_price-lists/components/price-list-labels.js';
+} from '../../../../common/prices/price-list-labels.js';
+import type { VariantPriceEditor } from '../../../../common/prices/use-variant-price-editor.js';
 import {
     usePriceAudiences,
     usePriceOptions,
     type VariantPriceList,
-} from '../../_price-lists/hooks/use-variant-price-lists.js';
+} from '../../../../common/prices/use-variant-price-lists.js';
 import {
     canPriceProduct,
     comparePrices,
@@ -45,11 +47,9 @@ import {
     priceKey,
     readableList,
     type MarketReach,
-} from '../utils/variant-prices.js';
+} from '../../../../common/prices/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
-import { SetMarketPrice } from './market-price/set-market-price.js';
-import type { VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceDetail } from './variant-price-detail.js';
 
 // Marks the `variant-price-lists` position for extension blocks that go before, after

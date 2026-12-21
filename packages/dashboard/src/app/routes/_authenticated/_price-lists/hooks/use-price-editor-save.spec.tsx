@@ -17,6 +17,7 @@ vi.mock('@/vdb/hooks/use-server-config.js', () => ({
     useServerConfig: () => ({ moneyStrategyPrecision: 2 }),
 }));
 
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import {
     priceEditorVariantsDocument,
     validatePriceEditorChangesDocument,
@@ -24,7 +25,6 @@ import {
 import { cellKey, draftOf } from '../utils/price-editor-drafts.js';
 
 import { usePriceEditorSave } from './use-price-editor-save.js';
-import type { VariantPriceList } from './use-variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

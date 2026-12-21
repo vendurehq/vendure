@@ -21,12 +21,13 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
+import { RoleOwnerLabel } from '../../../common/owner/role-owner-label.js';
+import { RoleOwnerPicker } from '../../../common/owner/role-owner-picker.js';
+import { permissionsForOwner } from '../../../common/owner/role-owner.js';
+
 import { PermissionsTableGrid } from './components/permissions-table-grid.js';
-import { RoleOwnerLabel } from './components/role-owner-label.js';
-import { RoleOwnerPicker } from './components/role-owner-picker.js';
 import { useNewRoleOwner } from './hooks/use-new-role-owner.js';
 import { createRoleDocument, roleDetailDocument, updateRoleDocument } from './roles.graphql.js';
-import { permissionsForOwner } from './utils/role-owner.js';
 
 const pageId = 'role-detail';
 

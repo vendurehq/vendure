@@ -2,12 +2,6 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { useMemo, useState } from 'react';
 
-import {
-    isCompleteOwner,
-    ownerForKind,
-    ownerFromActiveScope,
-    RoleOwnerKind,
-} from '../../routes/_authenticated/_roles/utils/role-owner.js';
 import { getStoreSearch, getStoreSearchScope } from '../store-search.js';
 
 import {
@@ -16,6 +10,7 @@ import {
     ownerFromStoreSearch,
     toOwnerInput,
 } from './new-entity-owner.js';
+import { isCompleteOwner, ownerForKind, ownerFromActiveScope, RoleOwnerKind } from './role-owner.js';
 
 /**
  * The owner of a new record, such as a Promotion, picked on its page. Only an administrator with a
