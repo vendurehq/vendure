@@ -258,7 +258,7 @@ import {
     CurrencyCode,
     CurrencyConversionBuyerPriceLayer,
     DefaultProductVariantBuyerPriceStrategy,
-    FixedExchangeRateProvider,
+    FixedExchangeRateStrategy,
     VendureConfig,
 } from '@vendure/core';
 
@@ -267,7 +267,7 @@ export const config: VendureConfig = {
         productVariantBuyerPriceStrategy: composeStrategy(
             CurrencyConversionBuyerPriceLayer.with({
                 sourceCurrencyCode: CurrencyCode.EUR,
-                exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } }),
+                exchangeRateStrategy: new FixedExchangeRateStrategy({ EUR: { CHF: 0.95 } }),
             }),
             new DefaultProductVariantBuyerPriceStrategy(),
         ),
@@ -277,7 +277,7 @@ export const config: VendureConfig = {
 
 - The layer converts only when the variant has no price in the Market's currency. A price list in that currency always wins.
 - The Store needs a Market in the source currency. The price lists of that Market apply, at the same quantity and for the same buyer.
-- `FixedExchangeRateProvider` has the rates that you set. For live rates, implement `ExchangeRateProvider`. When it gives no rate, the variant has no price.
+- `FixedExchangeRateStrategy` has the rates that you set. For live rates, implement `ExchangeRateStrategy`. When it gives no rate, the variant has no price.
 - A converted price is a buyer price. `price`, offer catalog prices and search results stay empty in that currency, so a storefront reads `buyerPrice` or `buyerPrices`.
 
 ## Store-specific pricing

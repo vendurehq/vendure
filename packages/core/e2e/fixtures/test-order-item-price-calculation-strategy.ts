@@ -45,7 +45,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
 export class TestQuotedLinePriceLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
     static priority = 100;
 
-    priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
+    async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
         const linePrices = input.order.lines.flatMap((line): ExternalLinePrice[] => {
             const { quantity } = line;
             if (!(line.customFields as any)?.giftWrap || quantity < 10) {
@@ -56,7 +56,7 @@ export class TestQuotedLinePriceLayer extends StrategyLayer.passThrough<OrderPri
             const price = Math.round((1010 * 95 * quantity) / 100) + fee;
             return [{ orderLineId: line.id, price, priceIncludesTax: true }];
         });
-        return this.inner.priceOrder(ctx, { ...input, linePrices });
+        return await this.inner.priceOrder(ctx, { ...input, linePrices });
     }
 }
 

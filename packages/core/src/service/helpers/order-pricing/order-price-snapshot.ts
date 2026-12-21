@@ -6,8 +6,8 @@ import {
     OrderPricingStatus,
     PricedAdjustment,
     PricedCharge,
-    SnapshotTaxLine,
-    SnapshotTaxSummaryEntry,
+    PricedTaxLine,
+    PricedTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { orderLineUnitPriceChangeSinceAdded } from '../../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../../common/round-money';
@@ -55,7 +55,7 @@ export interface OrderPriceSnapshot {
     shippingWithTax: number;
     total: number;
     totalWithTax: number;
-    taxSummary: SnapshotTaxSummaryEntry[];
+    taxSummary: PricedTaxSummaryEntry[];
     status: OrderPricingStatus;
     meta?: Record<string, any>;
     problems?: OrderPricingProblem[];
@@ -94,7 +94,7 @@ export class OrderPricingValidationError extends InternalServerError {
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sumTaxAmounts(taxLines ?? []);
+const sumTax = (taxLines: PricedTaxLine[] | undefined) => sumTaxAmounts(taxLines ?? []);
 
 export function assembleOrderPriceSnapshot(
     result: OrderPriceResult,
@@ -156,12 +156,12 @@ export function assembleOrderPriceSnapshot(
 /** The values of an Order's parts that its tax summary is grouped from. */
 export interface TaxSummaryParts {
     lines: ReadonlyArray<{
-        taxLines: SnapshotTaxLine[];
+        taxLines: PricedTaxLine[];
         proratedLinePrice: number;
         charges: ReadonlyArray<Pick<PricedCharge, 'amount' | 'taxLines'>>;
     }>;
-    shippingLines: ReadonlyArray<{ taxLines: SnapshotTaxLine[]; discountedPrice: number }>;
-    surcharges: ReadonlyArray<{ taxLines: SnapshotTaxLine[]; price: number }>;
+    shippingLines: ReadonlyArray<{ taxLines: PricedTaxLine[]; discountedPrice: number }>;
+    surcharges: ReadonlyArray<{ taxLines: PricedTaxLine[]; price: number }>;
 }
 
 /**
@@ -169,8 +169,8 @@ export interface TaxSummaryParts {
  * value of the parts that carry that tax line.
  */
 export function groupTaxSummary(snapshot: TaxSummaryParts) {
-    const rows = new Map<string, SnapshotTaxSummaryEntry>();
-    const add = (taxLines: SnapshotTaxLine[], base: number) => {
+    const rows = new Map<string, PricedTaxSummaryEntry>();
+    const add = (taxLines: PricedTaxLine[], base: number) => {
         for (const taxLine of taxLines) {
             const key = `${taxLine.description}:${taxLine.taxRate}:${taxLine.code ?? ''}`;
             const row = rows.get(key);
@@ -242,7 +242,7 @@ export function validateOrderPriceSnapshot(
             }
         });
     };
-    const taxChecks = (part: string, net: number, gross: number, taxLines: SnapshotTaxLine[]) => {
+    const taxChecks = (part: string, net: number, gross: number, taxLines: PricedTaxLine[]) => {
         taxLines.forEach((t, i) => int(part, `taxLines[${i}].amount`, t.amount));
         if (gross - net !== sumTax(taxLines)) {
             fail('I2', part, `gross ${gross} - net ${net} != tax lines ${sumTax(taxLines)}`);

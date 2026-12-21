@@ -31,7 +31,6 @@ import { ListQueryOptions, PriceCalculationResult } from '../../common/types/com
 import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ProductVariantOffer } from '../../config/catalog/offer-selection-strategy';
-import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { ConfigService } from '../../config/config.service';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
@@ -49,6 +48,7 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
+import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';

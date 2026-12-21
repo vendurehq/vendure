@@ -106,6 +106,8 @@ export interface OrderPricingRunResult {
  *
  * `priceOrder()` doesn't change the Order. `priceAndStore()` writes the result to it, for the
  * caller to save.
+ *
+ * @internal
  */
 @Injectable()
 export class OrderPricingRunner {

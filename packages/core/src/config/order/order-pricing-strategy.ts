@@ -6,8 +6,8 @@ import {
     OrderPricingStatus,
     PricedAdjustment,
     PricedCharge,
-    SnapshotTaxLine,
-    SnapshotTaxSummaryEntry,
+    PricedTaxLine,
+    PricedTaxSummaryEntry,
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -127,6 +127,10 @@ export interface OrderPricingOptions {
  * they hold the stored values without them. Each line has its `appliedPriceList`, the
  * {@link PriceList} that its `listPrice` comes from, or `null`. Pricing a line again sets it from the
  * `metadata.appliedPriceList` of the new price; Vendure stores the value the line has at the end.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderPricingInput {
     order: Order;
@@ -308,6 +312,14 @@ export interface OrderCancellationInput {
     cancelShipping: boolean;
 }
 
+/**
+ * @description
+ * The priced values of one line of an Order: its list price, discounts, charges and tax lines.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface OrderLinePriceResult {
     orderLineId: ID;
     linePrice: number;
@@ -330,7 +342,7 @@ export interface OrderLinePriceResult {
      * lines. Their amounts and those of the charges' tax lines add up to
      * `proratedLinePriceWithTax - proratedLinePrice`.
      */
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
     /**
      * For display only. Never read back into a calculation. The prorated unit prices include the
      * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't. A
@@ -345,14 +357,31 @@ export interface OrderLinePriceResult {
     proratedUnitPriceWithTax: number;
 }
 
+/**
+ * @description
+ * The priced values of one shipping line of an Order: its price, discounts and tax lines.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface ShippingLinePriceResult {
     shippingLineId: ID;
     price: number;
     priceWithTax: number;
     discounts: PricedAdjustment[];
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
 }
 
+/**
+ * @description
+ * The priced values of one surcharge of an Order, including the surcharges that the strategy
+ * adds itself, such as a rounding surcharge.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export interface SurchargePriceResult {
     /**
      * The ID of a surcharge of `order`, which an admin or plugin added. A surcharge that isn't
@@ -372,7 +401,7 @@ export interface SurchargePriceResult {
     sku: string;
     price: number;
     priceWithTax: number;
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
 }
 
 /**
@@ -382,6 +411,10 @@ export interface SurchargePriceResult {
  * counting each in net, in gross, or in its line's price basis (where a share was converted from
  * the Store's price basis to the line's). In the result of `priceCancellation`, `amount` is the
  * discount left on the lines after the cancellation, without the shares of the cancelled units.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderLevelDiscount {
     adjustmentSource: string;
@@ -447,6 +480,10 @@ export interface OrderPricingProblem {
  * @description
  * The parts of a priced order, never the totals. Vendure derives the discounted and prorated
  * values and every order total from them.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface OrderPriceResult {
     lines: OrderLinePriceResult[];
@@ -460,7 +497,7 @@ export interface OrderPriceResult {
     /**
      * When missing, Vendure groups the tax lines by description, rate and code.
      */
-    taxSummary?: SnapshotTaxSummaryEntry[];
+    taxSummary?: PricedTaxSummaryEntry[];
     status: OrderPricingStatus;
     meta?: Record<string, any>;
     problems?: OrderPricingProblem[];
@@ -564,6 +601,9 @@ export interface OrderPricingAfterPricingInput {
  * Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
  * checks that the parts add up and stores the snapshot.
  *
+ * Each method may return a value or a promise. A layer that wraps another strategy should
+ * `await` the inner call, and declare its method `async`.
+ *
  * :::info
  *
  * This is configured via the `orderOptions.orderPricingStrategy` property of
@@ -575,7 +615,7 @@ export interface OrderPricingAfterPricingInput {
  * @since 4.0.0
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
-    priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+    priceOrder(ctx: RequestContext, input: OrderPricingInput): OrderPriceResult | Promise<OrderPriceResult>;
 
     /**
      * @description
@@ -663,7 +703,7 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         order: Order,
         cancellation: OrderCancellationInput,
         previous: OrderPriceResult,
-    ): Promise<OrderPriceResult>;
+    ): OrderPriceResult | Promise<OrderPriceResult>;
 
     /**
      * @description
@@ -695,5 +735,5 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         order: Order,
         result: OrderPriceResult,
         input: OrderPricingAfterPricingInput,
-    ): Promise<OrderPricingLineChanges | undefined>;
+    ): OrderPricingLineChanges | undefined | Promise<OrderPricingLineChanges | undefined>;
 }

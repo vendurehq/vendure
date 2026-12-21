@@ -51,7 +51,7 @@ export interface OrderPricingStepDeps {
     onOrderLevelDiscount?: (adjustmentSource: string, amount: number) => void;
     /**
      * Convert every promotion amount to the line's price basis and round it once. Without it, only
-     * quoted lines are converted (`OrderLine.getAdjustmentAmount`). Set by the v4 default pricing
+     * quoted lines are converted ({@link quotedLineAdjustmentAmount}). Set by the v4 default pricing
      * strategy (#5947).
      */
     convertEveryPromotionAmount?: boolean;
@@ -60,7 +60,7 @@ export interface OrderPricingStepDeps {
 /**
  * @description
  * A promotion amount in the Store's tax basis, converted to the line's tax basis and rounded
- * once on the line total. Unlike `OrderLine.getAdjustmentAmount`, this applies to every line,
+ * once on the line total. Unlike {@link quotedLineAdjustmentAmount}, this applies to every line,
  * not only to quoted ones (#5947).
  */
 export function promotionAmountInLineBasis(line: OrderLine, amount: number, includesTax: boolean): number {
@@ -79,7 +79,32 @@ function adjustmentAmount(
 ): number {
     return deps.convertEveryPromotionAmount
         ? promotionAmountInLineBasis(line, amount, includesTax)
-        : line.getAdjustmentAmount(amount, includesTax);
+        : quotedLineAdjustmentAmount(line, amount, includesTax);
+}
+
+/**
+ * Converts a promotion amount in the tax basis of the Store to the tax basis of the line's quote,
+ * rounded once on the line total. A line without a quote keeps the amount as the action returned
+ * it. {@link promotionAmountInLineBasis} converts every line.
+ */
+export function quotedLineAdjustmentAmount(line: OrderLine, amount: number, includesTax: boolean): number {
+    return line.isQuoted() ? promotionAmountInLineBasis(line, amount, includesTax) : amount;
+}
+
+/**
+ * Adds an adjustment to a line. It limits the amount so that the adjustment never takes the line
+ * below zero, and it drops an adjustment of zero.
+ */
+export function addLineAdjustment(line: OrderLine, adjustment: Adjustment): void {
+    const maxDiscount =
+        (line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice) * -1;
+    const limitedAdjustment: Adjustment = {
+        ...adjustment,
+        amount: Math.max(maxDiscount, adjustment.amount),
+    };
+    if (limitedAdjustment.amount !== 0) {
+        line.adjustments = line.adjustments.concat(limitedAdjustment);
+    }
 }
 
 /**
@@ -130,7 +155,7 @@ export async function applyOrderItemPromotions(
                 const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
                 const adjustment = await promotion.apply(ctx, { orderLine: line }, state);
                 if (adjustment) {
-                    line.addAdjustment({
+                    addLineAdjustment(line, {
                         ...adjustment,
                         amount: adjustmentAmount(
                             deps,
@@ -245,7 +270,7 @@ export async function distributeOrderDiscount(
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
         sharedAmount += storedShares[i];
-        line.addAdjustment({
+        addLineAdjustment(line, {
             amount: storedShares[i],
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
@@ -456,7 +481,9 @@ export async function applyShippingPromotions(
     const pricedShippingLines = order.shippingLines.filter(line => line.shippingMethodId != null);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
     // Without an applicable promotion, the adjustments assigned earlier are removed.
-    pricedShippingLines.forEach(line => line.clearAdjustments());
+    pricedShippingLines.forEach(line => {
+        line.adjustments = [];
+    });
     // The totals and tax amounts follow each change, so that each promotion sees current values
     deps.recalculateTotals(order);
     for (const promotion of applicableOrderPromotions) {
@@ -491,7 +518,7 @@ async function applyPromotionToShippingLines(
     for (const shippingLine of shippingLines) {
         const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
         if (adjustment && adjustment.amount !== 0) {
-            shippingLine.addAdjustment(adjustment);
+            shippingLine.adjustments = shippingLine.adjustments.concat(adjustment);
             discounted = true;
         }
     }
