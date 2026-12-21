@@ -1,16 +1,15 @@
 """
-Global, a Store or a Seller. It is the kind of the owner of an entity, which decides who may edit
-the entity's base data, of the scope of a RoleAssignment, and of the scopes at which a permission
-applies.
+Global, a Store or a Seller: the kind of an owner, a role assignment scope, or a permission scope.
+The owner of an entity decides who may edit the entity's base data.
 
 @since 4.0.0
 """
 enum OwnerKind {
-    "Global: for an owner, only a global admin may edit the entity"
+    "Global. Only a global admin may edit an entity with a global owner."
     GLOBAL
-    "A Store: for an owner, an admin of that Store, or a global admin, may edit the entity"
+    "A Store. An admin of the Store, or a global admin, may edit an entity which the Store owns."
     STORE
-    "A Seller: for an owner, an admin of that Seller, or a global admin, may edit the entity"
+    "A Seller. An admin of the Seller, or a global admin, may edit an entity which the Seller owns."
     SELLER
 }
 

@@ -6,7 +6,12 @@ import { Facet } from '../../../entity/facet/facet.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 
-import { getFacetValuesHiddenFromContext, getReadScope, isReadableOwned } from './owner-scope';
+import {
+    getFacetValuesHiddenFromContext,
+    getReadScope,
+    isReadableOwned,
+    toOwnerColumns,
+} from './owner-scope';
 
 const storeA = new Store({ id: '2', code: 'store-a' });
 
@@ -119,5 +124,23 @@ describe('getReadScope()', () => {
         const scope = getReadScope(context({ seller: true }));
         expect(scope.filterStoreId).toBeUndefined();
         expect(scope.catalogStoreId).toBeUndefined();
+    });
+});
+
+describe('toOwnerColumns()', () => {
+    it('gives the columns of each owner kind', () => {
+        expect(toOwnerColumns({ kind: 'global' })).toEqual({ ownerStoreId: null, ownerSellerId: null });
+        expect(toOwnerColumns({ kind: 'store', storeId: '2' })).toEqual({
+            ownerStoreId: '2',
+            ownerSellerId: null,
+        });
+        expect(toOwnerColumns({ kind: 'seller', sellerId: '7' })).toEqual({
+            ownerStoreId: null,
+            ownerSellerId: '7',
+        });
+    });
+
+    it('throws for an owner without a known kind, rather than giving a global owner', () => {
+        expect(() => toOwnerColumns({ storeId: '2' } as any)).toThrow();
     });
 });

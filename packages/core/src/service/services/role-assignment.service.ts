@@ -29,7 +29,7 @@ import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { isSameOwner } from '../helpers/utils/owner-scope';
+import { isSameOwner, toOwnerColumns } from '../helpers/utils/owner-scope';
 import {
     dedupePairs,
     getDeprecatedInputPair,
@@ -757,15 +757,15 @@ export class RoleAssignmentService {
             }
         }
         await repository.save(
-            toAdd.map(
-                ({ roleId, scope }) =>
-                    new RoleAssignment({
-                        userId,
-                        roleId,
-                        storeId: scope.kind === 'store' ? scope.storeId : null,
-                        sellerId: scope.kind === 'seller' ? scope.sellerId : null,
-                    }),
-            ),
+            toAdd.map(({ roleId, scope }) => {
+                const { ownerStoreId, ownerSellerId } = toOwnerColumns(scope);
+                return new RoleAssignment({
+                    userId,
+                    roleId,
+                    storeId: ownerStoreId,
+                    sellerId: ownerSellerId,
+                });
+            }),
         );
         this.roleService.invalidateRequestCachedPermissions(ctx, userId);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));

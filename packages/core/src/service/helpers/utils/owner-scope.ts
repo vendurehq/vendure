@@ -2,6 +2,7 @@ import { Owner, OwnerKind } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
@@ -40,10 +41,19 @@ export function getOwnerOf(columns: OwnerColumnValues): EntityOwner {
  * @internal
  */
 export function toOwnerColumns(owner: EntityOwner): OwnerColumnValues {
-    return {
-        ownerStoreId: owner.kind === 'store' ? owner.storeId : null,
-        ownerSellerId: owner.kind === 'seller' ? owner.sellerId : null,
-    };
+    switch (owner.kind) {
+        case 'global':
+            return { ownerStoreId: null, ownerSellerId: null };
+        case 'store':
+            return { ownerStoreId: owner.storeId, ownerSellerId: null };
+        case 'seller':
+            return { ownerStoreId: null, ownerSellerId: owner.sellerId };
+        default:
+            // An untyped caller, such as a JavaScript config, must not get a global owner by mistake
+            throw new InternalServerError(
+                `Unknown owner kind "${String((owner as { kind?: unknown }).kind)}"`,
+            );
+    }
 }
 
 /**

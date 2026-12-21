@@ -311,8 +311,6 @@ export class CollectionService implements OnModuleInit {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent'],
             storeId: getReadScope(ctx).catalogStoreId,
-            // The Store's catalog decides which Collections are listed
-            owners: null,
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,

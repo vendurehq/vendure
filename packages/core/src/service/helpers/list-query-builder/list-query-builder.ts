@@ -125,13 +125,15 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
     storeId?: ID;
     /**
      * @description
-     * Which owners a list of {@link Owned} entities is limited to. By default, with a `ctx`, they
-     * are the owners which the context reads: every owner in a global context outside the Shop
-     * API, the Seller in a Seller context, and otherwise the global entities and those of the
-     * context's Store. Pass a list such as `[{ kind: 'global' }, { kind: 'store', storeId }]` to
-     * list other owners, or `null` to list every owner, for example where the Store's catalog
-     * already decides which entities are listed. An empty array matches nothing. Only use it with
-     * entities declared with {@link OwnedColumns}.
+     * Which owners a list of {@link Owned} entities is limited to. By default, with a `ctx` and
+     * no `storeId`, they are the owners which the context reads: every owner in a global context
+     * outside the Shop API, the Seller in a Seller context, and otherwise the global entities and
+     * those of the context's Store. A list with a `storeId`, and a list of an entity in a Store's
+     * catalog such as a Product, has no owner filter by default: the Store decides, and its
+     * catalog also lists Seller-owned entities. Pass a list such as
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]` to list other owners, or `null` to list
+     * every owner. An empty array matches nothing. Only use it with entities declared with
+     * {@link OwnedColumns}.
      *
      * @since 4.0.0
      */
@@ -882,7 +884,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     /**
      * Resolves the `owners` option: a list of an {@link Owned} entity with a `ctx` is limited by
      * default to the owners which the context reads, as a list of a PoolScoped entity is to its
-     * pool. The same owners decide `isReadableOwned()`, so a list and a single read agree.
+     * pool. The same owners decide `isReadableOwned()`, so a list and a single read agree. A list
+     * scoped to a Store, by `storeId` or by the Store's catalog, gets no default: a Store's catalog
+     * also has Seller-owned entities, which the owners of the context would leave out.
      */
     private resolveOwners<T extends VendureEntity>(
         entity: Type<T>,
@@ -892,6 +896,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         if (
             owners !== undefined ||
             !ctx ||
+            'storeId' in extendedOptions ||
+            getStoreCatalogAssignment(entity) ||
             !isOwnedEntity(this.connection.rawConnection.getMetadata(entity))
         ) {
             return extendedOptions;

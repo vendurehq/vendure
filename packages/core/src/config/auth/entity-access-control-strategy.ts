@@ -41,9 +41,9 @@ import { VendureEntity } from '../../entity/base/base.entity';
  * `findOneInStore()`, and `findByIdsInStore()`, which all use `getRepository(ctx, ...)`
  * internally.
  *
- * The row-level constraints are added to Vendure's own Store, owner, pool and Seller filters,
- * which apply whatever the strategy does. A strategy can narrow what a read returns, but not
- * widen it.
+ * The query builder which `applyAccessControl()` gets already has Vendure's own Store, owner,
+ * pool and Seller filters. Add conditions with `andWhere()`, so that they narrow what a read
+ * returns: `where()` replaces those filters, and `orWhere()` widens the read past them.
  *
  * @example
  * ```ts

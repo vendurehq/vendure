@@ -125,8 +125,6 @@ export class ProductService {
         const qb = this.listQueryBuilder.build(Product, options, {
             relations: effectiveRelations,
             storeId: getReadScope(ctx).catalogStoreId,
-            // The Store's catalog decides which Products are listed: it has Seller-owned ones too
-            owners: null,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,

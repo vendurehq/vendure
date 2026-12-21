@@ -600,7 +600,7 @@ export class RequestContext {
      * The target defaults to the scope of this context: its Seller in a Seller context, else its
      * Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
      * that Store, and a global role assignment covers it, as it covers every Store. See
-     * {@link EntityOwner} for the targets. Which role assignments cover them:
+     * {@link EntityOwner} for the targets. The role assignments which cover each target:
      *
      * - `{ kind: 'global' }`: only the User's global role assignments count. Use it for
      *   operations on global data.

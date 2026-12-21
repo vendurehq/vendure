@@ -289,8 +289,6 @@ export class StockLocationService {
         return this.listQueryBuilder
             .build(StockLocation, options, {
                 storeId: readsSellerRowsOnly(ctx) ? undefined : getReadScope(ctx).filterStoreId,
-                // The Store's assignments decide which locations are listed, whoever owns them
-                owners: null,
                 relations,
                 ctx,
             })
