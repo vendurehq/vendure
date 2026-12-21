@@ -52,13 +52,13 @@ import { TranslatableSaver } from '../helpers/translatable-saver/translatable-sa
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
 import {
+    getReadScope,
     getDefaultCreateOwner,
-    getReadableOwners,
     isReadableOwned,
     readableOrUndefined,
 } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getReadStoreId, getStoreScope } from '../helpers/utils/store-scope';
+import { getStoreScope } from '../helpers/utils/store-scope';
 
 import { RoleService } from './role.service';
 import { TagService } from './tag.service';
@@ -133,7 +133,6 @@ export class AssetService {
         const qb = this.listQueryBuilder.build(Asset, options, {
             ctx,
             relations: [...(relations ?? []), 'tags'],
-            owners: getReadableOwners(ctx),
         });
         qb.andWhere('asset.usage = :usage', { usage: AssetUsage.LIBRARY });
         const tags = options?.tags;
@@ -172,8 +171,8 @@ export class AssetService {
         const storeScope = getStoreScope(this.connection.rawConnection.getMetadata(entityType));
         const isStoreScoped = storeScope === 'storeAware' || storeScope === 'storeRecord';
         // A global admin context reads StoreAware entities and Store records of every Store
-        const readStoreId = isStoreScoped ? getReadStoreId(ctx) : undefined;
-        // A Seller context reads its own rows, with or without a Store (see getStoreIdOfRead())
+        const readStoreId = isStoreScoped ? getReadScope(ctx).filterStoreId : undefined;
+        // A Seller context reads its own rows, with or without a Store (see `ReadScope.storeId`)
         if (readStoreId != null || (isStoreScoped && readsSellerRowsOnly(ctx))) {
             entityWithFeaturedAsset = await this.connection.findOneInStore(
                 ctx,

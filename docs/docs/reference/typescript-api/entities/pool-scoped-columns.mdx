@@ -1,8 +1,8 @@
 ---
-title: "PoolScopedColumn"
+title: "PoolScopedColumns"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/pool/pool-scoped-column.decorator.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/pool/pool-scoped-columns.decorator.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
 
 Adds the columns of a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) entity: the non-null `poolId`, the `pool` relation and
 an index on it.
@@ -10,7 +10,7 @@ an index on it.
 The entity declares the properties of the [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) interface without decorators:
 
 ```ts
-@PoolScopedColumn()
+@PoolScopedColumns()
 @Entity()
 export class BuyerAccount extends VendureEntity implements PoolScoped {
     poolId: ID;
@@ -28,7 +28,7 @@ starts with `poolId`, such as the Customer's index on `poolId` and `emailAddress
 `{ index: false }` instead.
 
 ```ts title="Signature"
-function PoolScopedColumn(options: { index?: boolean } = {}): void
+function PoolScopedColumns(options: { index?: boolean } = {}): void
 ```
 Parameters
 

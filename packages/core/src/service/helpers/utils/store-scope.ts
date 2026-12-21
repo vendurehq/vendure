@@ -2,11 +2,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
-import { getStoreRecordEntities } from '../../../entity/store-record/store-record-registry';
+import { getScopedEntities } from '../../../entity/scoped-entity-registry';
+import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import { Store } from '../../../entity/store/store.entity';
-
-import { getStoreIdOfRead } from './owner-scope';
 
 /**
  * How an entity is scoped to Stores:
@@ -45,7 +43,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
     const inheritanceTree = metadata.inheritanceTree;
     if (
         // Rows which only hold custom field values do not say which Stores the entity is in
-        Array.from(getChannelAssignmentEntities().values()).some(
+        Array.from(getStoreAssignmentEntities().values()).some(
             options =>
                 !options.valuesOnly &&
                 options.storage !== 'entity' &&
@@ -54,7 +52,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
     ) {
         return 'storeAssignment';
     }
-    const storeRecordEntities = getStoreRecordEntities();
+    const storeRecordEntities = getScopedEntities('storeRecord');
     if (inheritanceTree.some(target => storeRecordEntities.has(target as any))) {
         return 'storeRecord';
     }
@@ -83,18 +81,4 @@ export function restrictToStore<T extends ObjectLiteral>(
         });
     }
     return qb.andWhere(`${alias}.storeId = :${parameter}`, { [parameter]: storeId });
-}
-
-/**
- * The Store whose StoreAware entities and Store records a read in the given context sees, or
- * `undefined` for no limit. A global context outside the Shop API sees every Store's: a global
- * administrator, or a job working on global data. Any other context sees what
- * {@link getStoreIdOfRead} gives it: its own Store's, throwing without one, or in a Seller context
- * the Seller's own rows, which a caller limits with {@link restrictToSellerRows}.
- */
-export function getReadStoreId(ctx: RequestContext): ID | undefined {
-    if (ctx.isGlobal && ctx.apiType !== 'shop') {
-        return undefined;
-    }
-    return getStoreIdOfRead(ctx);
 }

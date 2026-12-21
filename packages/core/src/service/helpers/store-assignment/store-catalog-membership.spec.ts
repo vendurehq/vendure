@@ -5,15 +5,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
+import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
-import { ChannelAssignmentService } from './channel-assignment.service';
+import { StoreAssignmentService } from './store-assignment.service';
 import {
+    getStoreCatalogAssignment,
     getStoreValuesAssignment,
     StoreCatalogCondition,
     storeCatalogCondition,
@@ -123,7 +124,7 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
     });
 
     it('prunes for an API request in the Store only, never for a job or another Store', () => {
-        const service = Object.create(ChannelAssignmentService.prototype) as ChannelAssignmentService;
+        const service = Object.create(StoreAssignmentService.prototype) as StoreAssignmentService;
         const store = new Store({ id: 2, globalCatalog: StoreGlobalCatalog.SELECTED });
         const ctxOf = (req: unknown) => ({ req, store }) as unknown as RequestContext;
         const conditionFor = (ctx: RequestContext, storeId: number) => {
@@ -143,7 +144,7 @@ describe('getStoreValuesAssignment()', () => {
     class LateEntityStore {}
 
     afterEach(() => {
-        getChannelAssignmentEntities().delete(LateEntityStore);
+        getStoreAssignmentEntities().delete(LateEntityStore);
     });
 
     it('finds an assignment entity which is registered after its entity was looked up', () => {
@@ -157,9 +158,19 @@ describe('getStoreValuesAssignment()', () => {
             scope: 'store' as const,
             valuesOnly: true,
         };
-        getChannelAssignmentEntities().set(LateEntityStore, options);
+        getStoreAssignmentEntities().set(LateEntityStore, options);
 
         expect(getStoreValuesAssignment(LateEntity)).toBe(options);
         expect(getStoreValuesAssignment(LateEntitySubclass)).toBe(options);
+    });
+});
+
+describe('getStoreCatalogAssignment()', () => {
+    it('follows the owner of the parent which OwnedVia declares', () => {
+        expect(getStoreCatalogAssignment(ProductVariant)?.ownerVia).toEqual({
+            entity: Product,
+            idProperty: 'productId',
+        });
+        expect(getStoreCatalogAssignment(Product)?.ownerVia).toBeUndefined();
     });
 });

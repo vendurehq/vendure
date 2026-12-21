@@ -1,7 +1,6 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { getStoreAssignmentOf } from '../entity/channel-assignment/channel-assignment-registry';
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
 import { PaymentMethodTranslation } from '../entity/payment-method/payment-method-translation.entity';
@@ -13,6 +12,7 @@ import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { ShippingMethodTranslation } from '../entity/shipping-method/shipping-method-translation.entity';
 import { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../entity/stock-location/stock-location.entity';
+import { getStoreAssignmentOf } from '../entity/store-assignment/store-assignment-registry';
 import { StoreGlobalCatalog } from '../entity/store/store.entity';
 
 import { escTable, MigrationSql } from './migration-sql';

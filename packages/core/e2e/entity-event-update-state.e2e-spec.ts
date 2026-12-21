@@ -332,8 +332,8 @@ describe('Entity event updated state', () => {
             expect(
                 assigned.assignments.map(a => ({
                     roleId: `T_${a.roleId}`,
-                    storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
-                    sellerId: a.scope.sellerId,
+                    storeId: a.scope.kind === 'store' ? `T_${a.scope.storeId}` : null,
+                    sellerId: a.scope.kind === 'seller' ? a.scope.sellerId : null,
                 })),
                 // roleIds assign globally in the default Channel
             ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);

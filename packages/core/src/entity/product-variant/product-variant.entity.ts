@@ -20,21 +20,19 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { globalDefaultPriceListCode } from '../../service/helpers/price-list/global-default-price-list';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { Collection } from '../collection/collection.entity';
 import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OrderLine } from '../order-line/order-line.entity';
+import { OwnedVia } from '../owner/owned-via.decorator';
 import { PriceListEntry } from '../price-list/price-list-entry.entity';
 import { PriceList } from '../price-list/price-list.entity';
 import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
 import { StockLevel } from '../stock-level/stock-level.entity';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { TaxCategory } from '../tax-category/tax-category.entity';
 import { TaxRate } from '../tax-rate/tax-rate.entity';
 
@@ -133,6 +131,7 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
  *
  * @docsCategory entities
  */
+@OwnedVia(() => Product, 'product')
 @Entity()
 export class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>) {
@@ -283,16 +282,16 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
      * @description
      * Returns the values of the ProductVariant's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A ProductVariant loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomProductVariantFields>,
+        options?: StoreCustomFieldsOptions<CustomProductVariantFields>,
     ): Promise<Partial<CustomProductVariantFields> | undefined> {
-        return readChannelCustomFields(ctx, ProductVariant, this, options);
+        return readStoreCustomFields(ctx, ProductVariant, this, options);
     }
 
     // Declared explicitly: TypeORM 1.1.1+ defaults an undeclared inverse junction FK rule to CASCADE (#5594).

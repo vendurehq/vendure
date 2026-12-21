@@ -32,12 +32,15 @@ The person or organization that sells goods in a Store. A Seller offers a Produc
 The set of Customer accounts which one or more Stores share. Every Store references exactly one pool. A pool can change only while its Store has no Customers or Orders.
 
 **Owner**:
-Who may edit an entity's base data: global (a global administrator), one Store, or one Seller. An entity has an owner through the owner columns, never both a Store and a Seller. The three values are the `OwnerKind` enum, the one enum for "global, a Store or a Seller". Other enums and types that repeat these three values will be replaced by it.
+Who may edit an entity's base data: global (a global administrator), one Store, or one Seller. An entity has an owner through the owner columns, `ownerStoreId` and `ownerSellerId`, never both a Store and a Seller. In code an owner is an `EntityOwner`: `{ kind: 'global' }`, `{ kind: 'store', storeId }` or `{ kind: 'seller', sellerId }`. The Admin API returns it as an `Owner`, whose kind is the `OwnerKind` enum, the one enum for "global, a Store or a Seller".
 _Avoid_: using "owner" for the Customer or User who placed an Order.
 
 **Scope**:
-The reach of a Role Assignment or of a request: global, one Store, or one Seller. The same three values as an Owner's kind. A Dashboard page can also work in a local scope of its own, the Store, Seller and Market that its requests send.
-_Avoid_: "scope" for a Settings Store key's isolation (call that its scope key), for `CustomFieldScope` (call that where a custom field's value lives: per entity or per Store), and for the `PermissionScope` enum, which `OwnerKind` replaces.
+The reach of a Role Assignment, of a permission check or of a request: global, one Store, or one Seller, written as an `EntityOwner` like an Owner. A global Role Assignment covers every Store and Seller; a Store or Seller assignment covers only its own. A permission check takes `(ctx, permissions, target)`, and without a target checks the scope of the request: its Seller in a Seller context, global in a global context, and otherwise its Store. A permission definition lists the scopes at which it can be granted as owner kinds (`'global'`, `'store'`, `'seller'`); the Admin API returns them as `OwnerKind` values. A Dashboard page can also work in a local scope of its own, the Store, Seller and Market that its requests send.
+_Avoid_: "scope" for a Settings Store key's isolation (call that its scope key), and for `CustomFieldScope` (call that where a custom field's value lives: per entity or per Store).
+
+**Read Scope**:
+What a read in a request sees. A global context on the Admin API reads every Store, owner and pool. A Seller context reads only its Seller's rows. Any other context reads the global entities and those of its Store, and its Store's pool. The owners and the Store come from `getReadScope(ctx)`, which both the SQL filters and the in-memory checks use, so a list and a single read agree. The pool comes from `getReadPoolId()`, as it can need a query.
 
 **Listing**:
 The offer of a Product Variant in a Store: one row for each variant, Store and Seller. A Listing with no Seller is the shop's own offer. Its status says whether the variant is on sale in the Store. "Listing" is the one word for "a Store sells this". The shop's own offer and a Seller's offer use one set of status words (listed, paused, pending approval); the entity's current words will be renamed to match.

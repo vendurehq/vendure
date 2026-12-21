@@ -54,7 +54,6 @@ import { ProductVariantEvent } from '../../event-bus/events/product-variant-even
 import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -65,16 +64,13 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import {
-    getDefaultCreateOwner,
-    getCatalogStoreIdOfRead,
-    isOwnedBySameOwnerOrGlobal,
-} from '../helpers/utils/owner-scope';
-import { getReadStoreId } from '../helpers/utils/store-scope';
+import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -181,7 +177,7 @@ export class CollectionService implements OnModuleInit {
         private requestContextService: RequestContextService,
         private transactionSubscriber: TransactionSubscriber,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
         private channelEnabledChecker: ChannelEnabledChecker,
     ) {}
@@ -314,7 +310,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<PaginatedList<Translated<Collection>>> {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,
@@ -328,7 +324,7 @@ export class CollectionService implements OnModuleInit {
         if (ctx.apiType === 'shop') {
             // The Shop API leaves out a Collection which is hidden in the Store by a row with
             // `enabled: false`. The Admin API lists it, as a member of the Store.
-            const listed = this.channelAssignmentService.storeCatalogConditionOrThrow(
+            const listed = this.storeAssignmentService.storeCatalogConditionOrThrow(
                 qb,
                 Collection,
                 qb.alias,
@@ -363,7 +359,7 @@ export class CollectionService implements OnModuleInit {
             return;
         }
         if (ctx.apiType === 'shop') {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 [collection.id],
@@ -386,7 +382,7 @@ export class CollectionService implements OnModuleInit {
             loadEagerRelations: true,
         });
         if (ctx.apiType === 'shop' && collections.length) {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 collections.map(c => c.id),
@@ -470,9 +466,9 @@ export class CollectionService implements OnModuleInit {
             }
         } else {
             // A global context without a Store counts the variants of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(
+                this.storeAssignmentService.restrictToStoreMembers(
                     qb,
                     ProductVariant,
                     'productvariant',
@@ -657,7 +653,7 @@ export class CollectionService implements OnModuleInit {
      */
     async filterReadable<T extends Collection>(ctx: RequestContext, collections: T[]): Promise<T[]> {
         const ids = unique(collections.filter(c => !c.isRoot).map(c => c.id));
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         // A global context outside the Shop API reads every Store's Collections
         if (!ids.length || (storeId == null && !ctx.isSellerContext)) {
             return collections;
@@ -667,7 +663,7 @@ export class CollectionService implements OnModuleInit {
             loadEagerRelations: false,
         });
         if (ctx.apiType === 'shop' && readable.length) {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 readable.map(c => c.id),
@@ -869,7 +865,7 @@ export class CollectionService implements OnModuleInit {
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
@@ -938,7 +934,7 @@ export class CollectionService implements OnModuleInit {
         });
         if (ctx.store) {
             // The row in the Store of the context holds the Collection's per-Store data
-            await this.channelAssignmentService.insertRows(ctx, Collection, collection.id, [ctx.store.id]);
+            await this.storeAssignmentService.insertRows(ctx, Collection, collection.id, [ctx.store.id]);
         }
         await this.assetService.updateEntityAssets(ctx, collection, input);
         const collectionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -1550,7 +1546,7 @@ export class CollectionService implements OnModuleInit {
      *
      * @internal
      */
-    async addCollectionsToStore(
+    async assignCollectionsToStore(
         ctx: RequestContext,
         collectionIds: ID[],
         store: Store,
@@ -1575,7 +1571,7 @@ export class CollectionService implements OnModuleInit {
             store.id,
         );
 
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToAssign.map(c => c.id),
@@ -1583,12 +1579,12 @@ export class CollectionService implements OnModuleInit {
         );
         await Promise.all(
             collectionsToAssign.map(collection =>
-                this.channelAssignmentService.assignToStores(ctx, Collection, collection.id, [store.id]),
+                this.storeAssignmentService.assignRowsToStores(ctx, Collection, collection.id, [store.id]),
             ),
         );
         // Assigning a Collection which was removed from a Store that lists it without a row lists it
-        // there again (see ChannelAssignmentService.relistInStore).
-        await this.channelAssignmentService.relistInStore(
+        // there again (see StoreAssignmentService.relistInStore).
+        await this.storeAssignmentService.relistInStore(
             ctx,
             Collection,
             collectionsToAssign.map(c => c.id),
@@ -1637,7 +1633,7 @@ export class CollectionService implements OnModuleInit {
             collectionIds,
         );
 
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToRemove.map(c => c.id),
@@ -1646,7 +1642,7 @@ export class CollectionService implements OnModuleInit {
         await Promise.all(
             collectionsToRemove.map(async collection => {
                 const affectedVariantIds = await this.getCollectionProductVariantIds(collection);
-                await this.channelAssignmentService.removeFromStores(ctx, Collection, collection.id, [
+                await this.storeAssignmentService.removeRowsFromStores(ctx, Collection, collection.id, [
                     store.id,
                 ]);
                 await this.eventBus.publish(

@@ -20,7 +20,7 @@ import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './channel-assignment';
+import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './store-assignment';
 
 // One Store assignment entity per Store-scoped entity in core. Each maps the entity's table of Store
 // rows, and is where the Store-scoped columns of that entity are added.
@@ -196,8 +196,6 @@ export class ProductStore extends StoreAssignment {
     entity: () => ProductOption,
     entityProperty: 'productOption',
     tableName: 'product_option_store',
-    // An option is read where its group is
-    ownerVia: { entity: () => ProductOptionGroup, idProperty: 'groupId' },
 })
 export class ProductOptionStore extends StoreAssignment {
     productOptionId: ID;

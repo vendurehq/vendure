@@ -14,7 +14,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { NotPurchasableReason } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
-import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
+import { getReadScope } from '../../../service/helpers/utils/owner-scope';
 
 /**
  * The reasons which the index records, from the closest to being purchasable. A grouped result
@@ -120,9 +120,9 @@ export function parseCountPairs(value: unknown): Map<ID, number> {
     return result;
 }
 
-/** Whether the context sees an Asset of the given owner: see `getReadableOwners()` */
+/** Whether the context sees an Asset of the given owner: see `ReadScope.owners` */
 function isVisibleTo(ctx: RequestContext, ownerStoreId: ID | null, ownerSellerId: ID | null): boolean {
-    const owners = getReadableOwners(ctx);
+    const owners = getReadScope(ctx).owners;
     if (!owners) {
         return true;
     }

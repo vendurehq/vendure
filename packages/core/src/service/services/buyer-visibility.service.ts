@@ -4,6 +4,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { createHash } from 'crypto';
 import DataLoader from 'dataloader';
 import ms, { StringValue } from 'ms';
+import { filter } from 'rxjs/operators';
 import { QueryRunner, SelectQueryBuilder } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
@@ -21,13 +22,14 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
-import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+import { StoreLinkEvent } from '../../event-bus/events/store-link-event';
 import { previewOverlayOf } from '../helpers/price-preview/preview-context';
 
 import { BuyerIdentityService } from './buyer-identity.service';
@@ -166,9 +168,12 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
                 this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.entity.id] }));
             }
         });
-        this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
-            this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.customerId] }));
-        });
+        this.eventBus
+            .ofType(StoreLinkEvent)
+            .pipe(filter(event => event.linkEntity === CustomerStore))
+            .subscribe(event => {
+                this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.rootId] }));
+            });
     }
 
     /**

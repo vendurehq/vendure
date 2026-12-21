@@ -10,7 +10,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomTaxRateFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import { EntityId } from '../entity-id.decorator';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Region } from '../region/region.entity';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
@@ -35,7 +35,7 @@ import { Zone } from '../zone/zone.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class TaxRate extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<TaxRate>) {

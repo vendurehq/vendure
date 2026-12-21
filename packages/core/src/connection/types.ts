@@ -68,7 +68,7 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      * Limits the result to an {@link Owned} entity with one of the given owners, as
      * {@link TransactionalConnection}`.findOneOwnedBy()` does. An empty array finds nothing, so
      * the entity is reported as not found. Only use it with entities declared with
-     * {@link OwnerColumns}, and not together with `storeId`.
+     * {@link OwnedColumns}, and not together with `storeId`.
      *
      * Owner scoping is opt-in for each call: the owners are not derived from the active
      * RequestContext here. Deriving them from the scope of the active user's role belongs with
@@ -107,8 +107,21 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
 
 /**
  * @description
- * An owner of an {@link Owned} entity, used to limit queries to entities with given owners:
- * entities owned globally (both owner columns null), by a Store, or by a Seller.
+ * Global, a Store or a Seller. This one shape names each of:
+ *
+ * - the owner of an {@link Owned} entity: owned globally (both owner columns null), by a Store,
+ *   or by a Seller. Queries can be limited to entities with given owners;
+ * - the scope of a role assignment (see {@link RoleAssignmentPair});
+ * - the target of a permission check, such as `ctx.userHasPermissions(permissions, target)`.
+ *
+ * Its `kind` alone, `EntityOwner['kind']`, names the scopes at which a permission applies (see
+ * {@link PermissionDefinitionConfig}). The Admin API spells the kind as the `OwnerKind` enum.
+ *
+ * @example
+ * ```ts
+ * ctx.userHasPermissions([Permission.UpdateCatalog], { kind: 'store', storeId });
+ * ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' });
+ * ```
  *
  * @docsCategory data-access
  * @since 4.0.0

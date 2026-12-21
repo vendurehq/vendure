@@ -21,7 +21,7 @@ import {
 import { Logger } from '../../config/logger/vendure-logger';
 import { Region } from '../../entity/region/region.entity';
 import { getPluginAPIExtensions } from '../../plugin/plugin-metadata';
-import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreCustomFieldService } from '../../service/helpers/store-custom-field/store-custom-field.service';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
 import { ApiType } from '../common/get-api-type';
 import { normalizeStructCustomFieldValue } from '../common/normalize-struct-custom-field-value';
@@ -39,7 +39,7 @@ import { GraphQLMoney } from './money-scalar';
 export async function generateResolvers(
     configService: ConfigService,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
-    channelAssignmentService: ChannelAssignmentService,
+    storeCustomFieldService: StoreCustomFieldService,
     apiType: ApiType,
     schema: GraphQLSchema,
 ) {
@@ -167,7 +167,7 @@ export async function generateResolvers(
     const customFieldResolvers = generateCustomFieldResolvers(
         configService,
         customFieldRelationResolverService,
-        channelAssignmentService,
+        storeCustomFieldService,
         schema,
     );
 
@@ -205,7 +205,7 @@ export async function generateResolvers(
 function generateCustomFieldResolvers(
     configService: ConfigService,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
-    channelAssignmentService: ChannelAssignmentService,
+    storeCustomFieldService: StoreCustomFieldService,
     schema: GraphQLSchema,
 ) {
     const ENTITY_ID_KEY = '__entityId__';
@@ -270,7 +270,7 @@ function generateCustomFieldResolvers(
         };
         // Only types with Store-scoped fields need an async resolver. An entity loaded with a
         // RequestContext already has their values on its customFields (see
-        // ChannelAssignmentService.applyChannelCustomFields()), so they are only read otherwise.
+        // StoreCustomFieldService.applyStoreCustomFields()), so they are only read otherwise.
         const hasStoreScopedValues = (source: any) =>
             source.customFields != null &&
             storeScopedFieldNames.every(name =>
@@ -284,7 +284,7 @@ function generateCustomFieldResolvers(
                           : resolveCustomFields(
                                 keys,
                                 source,
-                                await channelAssignmentService.getCustomFieldValues(
+                                await storeCustomFieldService.getCustomFieldValues(
                                     internal_getRequestContext(context.req),
                                     entityName,
                                     // The entity, so that a row loaded with it is reused

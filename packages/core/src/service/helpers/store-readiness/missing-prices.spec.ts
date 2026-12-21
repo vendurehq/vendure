@@ -41,10 +41,7 @@ function deps(permissions: Permission[] = [Permission.ReadSettings, Permission.R
             }),
         },
         roleService: {
-            userHasPermissionOn: vi.fn((_ctx, _target, permission: Permission) =>
-                Promise.resolve(holds([permission])),
-            ),
-            userHasAnyPermissionsOn: vi.fn((_ctx, _target, wanted: Permission[]) =>
+            userHasPermissionsFresh: vi.fn((_ctx, wanted: Permission[], _target) =>
                 Promise.resolve(holds(wanted)),
             ),
         },
@@ -110,10 +107,10 @@ describe('findMissingPrices', () => {
         const d = deps([Permission.ReadSettings, Permission.ReadProduct]);
         const result = await findMissingPrices(storeCtx, d, { marketId: 5 });
         expect(result.items.map(item => item.id)).toEqual([11]);
-        expect(d.roleService.userHasPermissionOn).toHaveBeenCalledWith(
+        expect(d.roleService.userHasPermissionsFresh).toHaveBeenCalledWith(
             storeCtx,
-            { storeId: 2 },
-            Permission.ReadSettings,
+            [Permission.ReadSettings],
+            { kind: 'store', storeId: 2 },
         );
     });
 

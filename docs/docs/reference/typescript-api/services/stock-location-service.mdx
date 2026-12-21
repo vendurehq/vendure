@@ -8,7 +8,7 @@ Contains methods relating to [StockLocation](/reference/typescript-api/entities/
 
 ```ts title="Signature"
 class StockLocationService {
-    constructor(requestContextService: RequestContextService, connection: TransactionalConnection, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
+    constructor(requestContextService: RequestContextService, connection: TransactionalConnection, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker, storeAssignmentService: StoreAssignmentService)
     initStockLocations() => ;
     getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null) => Promise<ID[]>;
     getStockLocationList(ctx: RequestContext, owner: typeof Market | typeof SalesChannel, id: ID) => Promise<StockLocation[]>;

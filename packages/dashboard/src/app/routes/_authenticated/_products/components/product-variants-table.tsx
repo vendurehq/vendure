@@ -160,10 +160,13 @@ function VariantsOfProductTable({
                 currencyCode: hasNoStore
                     ? disabledColumn
                     : {
+                          // Null without a Market: there is no currency to name, as there is no price
                           cell: ({ row: { original } }) =>
-                              original.currencyCode
-                                  ? formatCurrencyName(original.currencyCode, 'full')
-                                  : null,
+                              original.currencyCode ? (
+                                  formatCurrencyName(original.currencyCode, 'full')
+                              ) : (
+                                  <span className="text-muted-foreground">—</span>
+                              ),
                       },
                 price: hasNoStore
                     ? disabledColumn

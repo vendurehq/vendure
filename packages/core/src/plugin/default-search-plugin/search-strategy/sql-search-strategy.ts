@@ -12,7 +12,7 @@ import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
-import { isReadableOwned, readsEveryOwner } from '../../../service/helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
@@ -401,7 +401,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             const ofPage = (alias: string) =>
                 `${alias}.${e('productId')} = paged.${e('productId')}` +
                 (grouped ? '' : ` AND ${alias}.${e('productVariantId')} = paged.${e('productVariantId')}`);
-            const storeIdsWhere = readsEveryOwner(ctx)
+            const storeIdsWhere = getReadScope(ctx).readsEverything
                 ? ofPage('s')
                 : ctx.isSellerContext || !ctx.store
                   ? '1 = 0'
@@ -580,7 +580,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         if (!rawGroups.length) {
             return [];
         }
-        if (readsEveryOwner(ctx)) {
+        if (getReadScope(ctx).readsEverything) {
             return rawGroups;
         }
         const allIds = unique(rawGroups.flat());
@@ -597,7 +597,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
      * to the context: in the Store (and listed + public for Shop API) and readable by owner.
      */
     private async filterResultIds(ctx: RequestContext, items: SearchResult[]): Promise<SearchResult[]> {
-        if (!items.length || readsEveryOwner(ctx)) {
+        if (!items.length || getReadScope(ctx).readsEverything) {
             return items;
         }
         const isShop = ctx.apiType === 'shop';
@@ -661,7 +661,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         }
         const groups: ID[][] = [];
         if (idGroups.length) {
-            if (readsEveryOwner(ctx)) {
+            if (getReadScope(ctx).readsEverything) {
                 groups.push(...idGroups);
             } else {
                 const allIds = unique(idGroups.flat());

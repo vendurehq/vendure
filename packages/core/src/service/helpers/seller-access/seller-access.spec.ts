@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import '../../../entity/index';
 import { RequestContext } from '../../../api/common/request-context';
+import type { EntityOwner } from '../../../connection/types';
 import { ListingStatus } from '../../../entity/listing/listing.entity';
 
 import {
@@ -11,7 +12,6 @@ import {
     canSetListingStatus,
     getListingStatusPermission,
     getReadableListingFilter,
-    SellerActingScope,
 } from './seller-access';
 
 function ctx(options: { activeUserId?: string | null; permissions?: Permission[] } = {}): RequestContext {
@@ -22,9 +22,9 @@ function ctx(options: { activeUserId?: string | null; permissions?: Permission[]
     } as any;
 }
 
-const global: SellerActingScope = { kind: 'global' };
-const store1: SellerActingScope = { kind: 'store', storeId: 1 };
-const seller7: SellerActingScope = { kind: 'seller', sellerId: 7 };
+const global: EntityOwner = { kind: 'global' };
+const store1: EntityOwner = { kind: 'store', storeId: 1 };
+const seller7: EntityOwner = { kind: 'seller', sellerId: 7 };
 
 describe('canActForSeller()', () => {
     it('allows a global context', () => {
@@ -119,11 +119,11 @@ describe('canSetListingStatus()', () => {
             activeUserId: 'user',
             userHasPermissions: (wanted: Permission[], target?: unknown) => {
                 targets.push(target);
-                return target === 'global' && wanted.includes(Permission.ApproveListing);
+                return (target as any)?.kind === 'global' && wanted.includes(Permission.ApproveListing);
             },
         } as any;
         expect(canSetListingStatus(globalChecker, pending, ListingStatus.APPROVED, global)).toBe(true);
-        expect(targets).toEqual(['global']);
+        expect(targets).toEqual([{ kind: 'global' }]);
     });
 
     it('lets trusted code without an active user make any change', () => {

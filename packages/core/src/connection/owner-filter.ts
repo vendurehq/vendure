@@ -1,7 +1,21 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { Brackets, EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+
+import { getScopedEntities } from '../entity/scoped-entity-registry';
 
 import { EntityOwner } from './types';
+
+/**
+ * @description
+ * True if the entity of the given metadata is {@link Owned}: declared with {@link OwnedColumns},
+ * or a subclass of such an entity.
+ *
+ * @internal
+ */
+export function isOwnedEntity(metadata: EntityMetadata): boolean {
+    const ownedEntities = getScopedEntities('owned');
+    return metadata.inheritanceTree.some(target => ownedEntities.has(target as any));
+}
 
 /**
  * @description

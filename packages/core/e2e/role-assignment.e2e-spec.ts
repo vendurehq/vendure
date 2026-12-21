@@ -337,14 +337,20 @@ describe('RoleAssignment', () => {
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const pair = {
                 roleId: createRole.id.replace('T_', ''),
-                scope: { storeId: null, sellerId: null },
+                scope: { kind: 'global' as const },
             };
 
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(false);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(false);
             await roleAssignmentService.createAssignments(ctx, userId, [pair]);
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(true);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(true);
             await roleAssignmentService.deleteAssignments(ctx, userId, [pair]);
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(false);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(false);
 
             await adminClient.query(deleteAdministratorDocument, { id: createAdministrator.id });
             await adminClient.query(deleteRoleDocument, { id: createRole.id });
@@ -794,20 +800,20 @@ describe('RoleAssignment', () => {
 
             await expect(
                 roleAssignmentService.createAssignments(ctx, userId, [
-                    { roleId: superAdminRole, scope: { storeId: otherStore, sellerId: null } },
+                    { roleId: superAdminRole, scope: { kind: 'store', storeId: otherStore } },
                 ]),
             ).rejects.toThrow('error.role-not-assignable-at-scope');
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([]);
 
             await roleAssignmentService.createAssignments(ctx, userId, [
-                { roleId: superAdminRole, scope: { storeId: null, sellerId: null } },
+                { roleId: superAdminRole, scope: { kind: 'global' } },
             ]);
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([
                 { roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope },
             ]);
 
             await roleAssignmentService.deleteAssignments(ctx, userId, [
-                { roleId: superAdminRole, scope: { storeId: null, sellerId: null } },
+                { roleId: superAdminRole, scope: { kind: 'global' } },
             ]);
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([]);
         });
@@ -825,8 +831,8 @@ describe('RoleAssignment', () => {
             const roleId = createRole.id.replace('T_', '');
 
             for (const scope of [
-                { storeId: null, sellerId: null },
-                { storeId: DEFAULT_STORE_ID.replace('T_', ''), sellerId: null },
+                { kind: 'global' as const },
+                { kind: 'store' as const, storeId: DEFAULT_STORE_ID.replace('T_', '') },
             ]) {
                 await expect(
                     roleAssignmentService.createAssignments(ctx, userId, [{ roleId, scope }]),
@@ -1076,7 +1082,7 @@ describe('RoleAssignment', () => {
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             await roleAssignmentService.createAssignments(ctx, sellerSubject.user.id.replace('T_', ''), [
-                { roleId: role.id, scope: { storeId: null, sellerId: sellerId.replace('T_', '') } },
+                { roleId: role.id, scope: { kind: 'seller', sellerId: sellerId.replace('T_', '') } },
             ]);
             expect(await getUserRoleAssignments(sellerSubject.id)).toHaveLength(2);
 

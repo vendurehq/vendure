@@ -305,14 +305,14 @@ describe('Scope visibility', () => {
             const expected = new Map<string, { global: boolean; stores: string[]; sellers: string[] }>();
             for (const role of roles) {
                 const entry = { global: false, stores: [] as string[], sellers: [] as string[] };
-                entry.global = await roleService.canGrant(ctx, role.id, { storeId: null, sellerId: null });
+                entry.global = await roleService.canGrant(ctx, role.id, { kind: 'global' });
                 for (const storeId of stores) {
-                    if (await roleService.canGrant(ctx, role.id, { storeId, sellerId: null })) {
+                    if (await roleService.canGrant(ctx, role.id, { kind: 'store', storeId })) {
                         entry.stores.push(String(storeId));
                     }
                 }
                 for (const sellerId of sellers) {
-                    if (await roleService.canGrant(ctx, role.id, { storeId: null, sellerId })) {
+                    if (await roleService.canGrant(ctx, role.id, { kind: 'seller', sellerId })) {
                         entry.sellers.push(String(sellerId));
                     }
                 }

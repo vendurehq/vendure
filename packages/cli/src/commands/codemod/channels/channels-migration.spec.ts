@@ -64,10 +64,6 @@ export declare class TransactionalConnection {
 export declare class ListQueryBuilder {
     build<T>(entity: new (...args: any[]) => T, options?: any, extra?: { ctx?: RequestContext; channelId?: ID }): any;
 }
-export declare class ChannelAssignmentService {
-    restrictToChannel(qb: any, entityType: new (...args: any[]) => any, alias: string, channelId: ID): void;
-    getChannelsOfMembers(ctx: RequestContext, entityType: new (...args: any[]) => any, ids: ID[]): Promise<Map<string, Channel[]>>;
-}
 export declare class RequestContextService {
     create(config: { apiType: 'admin' | 'shop'; channelOrToken?: Channel | string; salesChannelToken?: string }): Promise<RequestContext>;
 }
@@ -137,10 +133,9 @@ beforeEach(() => {
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────
 
-describe('RequestContextService.create() and ChannelAssignmentService', () => {
-    const DECLARE = `import { Channel, ChannelAssignmentService, RequestContextService } from '@vendure/core';
+describe('RequestContextService.create()', () => {
+    const DECLARE = `import { Channel, RequestContextService } from '@vendure/core';
 declare const requestContextService: RequestContextService;
-declare const channelAssignmentService: ChannelAssignmentService;
 declare const token: string;
 declare const channel: Channel;
 declare const anyChannel: Channel | string;
@@ -177,24 +172,6 @@ requestContextService.create({ apiType: 'admin', channelOrToken: anyChannel });
 `);
         expect(text.split(todo(ApiMessages.channelOrToken)).length).toBe(3);
         expect(text).toContain('channelOrToken: channel });');
-    });
-
-    it('renames restrictToChannel whatever its id argument is', () => {
-        const { text } = transform(`${DECLARE}
-declare const qb: any;
-declare const storeId: string;
-channelAssignmentService.restrictToChannel(qb, Product, 'p', storeId);
-`);
-        expect(text).toContain("channelAssignmentService.restrictToStoreMembers(qb, Product, 'p', storeId);");
-    });
-
-    it('flags getChannelsOfMembers', () => {
-        const { text } = transform(`${DECLARE}
-channelAssignmentService.getChannelsOfMembers(ctx, Product, [1]);
-`);
-        expect(text).toContain(
-            todo(ApiMessages.getChannelsOfMembers) + '\nchannelAssignmentService.getChannelsOfMembers(',
-        );
     });
 });
 
@@ -486,20 +463,15 @@ async function load() {
 
     it('adds no owner note to catalog reads which apply the Store catalog rule', () => {
         const { text, rewritten, reads } = transform(`
-import { ChannelAssignmentService } from '@vendure/core';
-declare const channelAssignmentService: ChannelAssignmentService;
-declare const qb: any;
 async function load() {
     await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
     listQueryBuilder.build(Product, {}, { ctx, channelId: ctx.channelId });
-    channelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId);
 }
 `);
-        expect(rewritten).toBe(3);
+        expect(rewritten).toBe(2);
         expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
-        expect(text).toContain("restrictToStoreMembers(qb, ProductVariant, 'variant', ctx.storeId);");
         expect(text).not.toContain('owner filters');
-        expect(reads.map(r => r.notes)).toEqual([[], [], []]);
+        expect(reads.map(r => r.notes)).toEqual([[], []]);
     });
 
     it('rewrites a non-null channel id as a direct filter', () => {
@@ -728,13 +700,13 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
         expect(text).toContain(
-            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAllPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasAllPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
     });
 
@@ -744,7 +716,7 @@ declare const roleService: RoleService;
 roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channel?.id, ['ReadCatalog']);
 `);
         expect(flagged).toBe(1);
-        expect(text).not.toContain('userHasAnyPermissionsOn(');
+        expect(text).not.toContain('userHasPermissionsFresh(');
     });
 
     it('flags entities that are not core entities', () => {

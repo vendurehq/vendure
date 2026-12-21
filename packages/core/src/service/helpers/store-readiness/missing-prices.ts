@@ -6,6 +6,7 @@ import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../co
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { EntityOwner } from '../../../connection/types';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import type { ProductVariantService } from '../../services/product-variant.service';
@@ -69,15 +70,16 @@ export async function findMissingPrices(
     if (!market) {
         throw new EntityNotFoundError('Market', marketId);
     }
-    const target = { storeId: market.storeId };
+    const target: EntityOwner = { kind: 'store', storeId: market.storeId };
     const allowed =
         // A Store's context reads its own Store only
         canAccessStore(ctx, market.storeId) &&
-        (await roleService.userHasPermissionOn(ctx, target, Permission.ReadSettings)) &&
-        (await roleService.userHasAnyPermissionsOn(ctx, target, [
-            Permission.ReadCatalog,
-            Permission.ReadProduct,
-        ]));
+        (await roleService.userHasPermissionsFresh(ctx, [Permission.ReadSettings], target)) &&
+        (await roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.ReadCatalog, Permission.ReadProduct],
+            target,
+        ));
     if (!allowed) {
         throw new ForbiddenError();
     }

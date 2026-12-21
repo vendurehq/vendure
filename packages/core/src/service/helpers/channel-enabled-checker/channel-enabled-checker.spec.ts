@@ -24,12 +24,12 @@ describe('ChannelEnabledChecker', () => {
 
     beforeEach(() => {
         vi.mocked(getIdsPricedInStore).mockClear();
-        const channelAssignmentService = {
+        const storeAssignmentService = {
             getAssignment: () => Promise.resolve({ status: 'APPROVED' }),
             getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'APPROVED' } }),
         };
         checker = new ChannelEnabledChecker(
-            channelAssignmentService as any,
+            storeAssignmentService as any,
             {} as any,
             new RequestContextCacheService(),
             // No Market exclusions and no assortment list

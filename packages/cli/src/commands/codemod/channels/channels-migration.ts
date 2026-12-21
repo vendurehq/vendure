@@ -8,7 +8,7 @@ import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
+import { planApiBreaks } from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
 import {
     EntityMessages,
@@ -365,7 +365,6 @@ export function transformSourceFile(
         });
     }
 
-    edits.push(...planRestrictToChannelRenames(sourceFile));
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }

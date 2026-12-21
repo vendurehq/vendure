@@ -39,7 +39,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 
@@ -74,7 +74,6 @@ export class PaymentMethodService {
             .build(PaymentMethod, options, {
                 ctx,
                 relations: unique([...relations, 'markets', 'salesChannels']),
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([methods, totalItems]) => {
@@ -200,7 +199,7 @@ export class PaymentMethodService {
         // provides the previously-stored (encrypted) handler/checker values, which are needed to
         // preserve `secret` args that were not re-entered by the caller.
         const existing = await this.connection.getEntityOrThrow(ctx, PaymentMethod, input.id, {
-            owners: getReadableOwners(ctx),
+            owners: getReadScope(ctx).owners,
         });
         await this.ownerAccessChecker.getEditableOrThrow(ctx, existing, [
             Permission.UpdateSettings,
@@ -276,7 +275,7 @@ export class PaymentMethodService {
         force: boolean = false,
     ): Promise<DeletionResponse> {
         const paymentMethod = await this.connection.getEntityOrThrow(ctx, PaymentMethod, paymentMethodId, {
-            owners: getReadableOwners(ctx),
+            owners: getReadScope(ctx).owners,
         });
         // A method without an owner, like a global one, needs a global administrator
         await this.ownerAccessChecker.getEditableOrThrow(ctx, paymentMethod, [

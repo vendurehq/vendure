@@ -265,7 +265,7 @@ async function buildFixture(
         ...(fixture.productAssignments ?? []),
     ];
     for (const { channel: code, products: slugs, priceFactor } of assignments) {
-        await addProductsToStore(
+        await assignProductsToStore(
             server,
             slugs.map(slug => product(slug).id),
             channel(code).id,
@@ -744,7 +744,7 @@ async function insertRows(dataSource: DataSource, entity: new () => object, rows
  * Adds the Products, with their variants, to the Store, with their base prices there at
  * `priceFactor` times their prices in the default Store, as the v3 assign mutation did.
  */
-async function addProductsToStore(
+async function assignProductsToStore(
     server: LoadedFixture['server'],
     productIds: string[],
     storeId: string,
@@ -761,7 +761,7 @@ async function addProductsToStore(
         });
         await server.app
             .get(ProductService)
-            .addProductsToStore(transactionCtx, productIds.map(decodeId), store, { priceFactor });
+            .assignProductsToStore(transactionCtx, productIds.map(decodeId), store, { priceFactor });
     });
 }
 

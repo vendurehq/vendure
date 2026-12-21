@@ -190,7 +190,7 @@ import {
     restrictToVisibleOrders,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
@@ -1606,7 +1606,7 @@ export class OrderService implements OnApplicationBootstrap {
                     deletedAt: IsNull(),
                 },
                 loadEagerRelations: false,
-                ...(sellerId == null ? { channelId: getStoreIdOfRead(ctx) } : {}),
+                ...(sellerId == null ? { channelId: getReadScope(ctx).storeId } : {}),
             });
         } catch (e: unknown) {
             if (e instanceof EntityNotFoundError) return undefined;

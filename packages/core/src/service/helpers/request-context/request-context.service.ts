@@ -22,11 +22,7 @@ import {
     UserInputError,
 } from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
-import {
-    holdsAnyPermission,
-    holdsSomePermissionFor,
-    PermissionTarget,
-} from '../../../common/permission-coverage';
+import { holdsAnyPermission, holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
@@ -37,6 +33,7 @@ import {
     CachedSessionUser,
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { EntityOwner } from '../../../connection/types';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -965,7 +962,7 @@ export class RequestContextService {
             if (user && seller) {
                 await this.assertSellerSellsIn(seller.id, salesChannel.storeId);
             } else if (user) {
-                this.assertCovers(user, { storeId: salesChannel.storeId });
+                this.assertCovers(user, { kind: 'store', storeId: salesChannel.storeId });
             }
             return {
                 scope: await this.scopeOfSalesChannel(undefined, storeScope, salesChannel),
@@ -989,7 +986,8 @@ export class RequestContextService {
         // actually covers that Store (e.g. a multi-Seller admin with no Store/global role stays
         // unscoped instead of inheriting a Store they do not cover).
         const attachOnlyStore =
-            onlyStoreId != null && (!user || holdsSomePermissionFor(user, { storeId: onlyStoreId }));
+            onlyStoreId != null &&
+            (!user || holdsSomePermissionFor(user, { kind: 'store', storeId: onlyStoreId }));
         return {
             scope: attachOnlyStore ? await this.requireStoreScope(undefined, onlyStoreId) : {},
             isGlobal: mayBeGlobal,
@@ -1041,7 +1039,10 @@ export class RequestContextService {
     ): ID | undefined {
         const id = this.getIdOfHeader(req, key);
         if (id != null) {
-            this.assertCovers(user, kind === 'storeId' ? { storeId: id } : { sellerId: id });
+            this.assertCovers(
+                user,
+                kind === 'storeId' ? { kind: 'store', storeId: id } : { kind: 'seller', sellerId: id },
+            );
         }
         return id;
     }
@@ -1062,7 +1063,7 @@ export class RequestContextService {
         return id;
     }
 
-    private assertCovers(user: CachedSessionUser, target: PermissionTarget) {
+    private assertCovers(user: CachedSessionUser, target: EntityOwner) {
         if (!holdsSomePermissionFor(user, target)) {
             throw new ForbiddenError();
         }
@@ -1086,7 +1087,7 @@ export class RequestContextService {
         return holdsAnyPermission(
             user,
             requiredPermissions,
-            'global',
+            { kind: 'global' },
             this.configService.authOptions?.customPermissions ?? [],
         );
     }

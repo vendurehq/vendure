@@ -118,7 +118,7 @@ export class MyCustomService {
 
 ```ts title="Signature"
 class ChannelEnabledChecker {
-    constructor(channelAssignmentService: ChannelAssignmentService, connection: TransactionalConnection, requestContextCache: RequestContextCacheService, storeService: StoreService)
+    constructor(storeAssignmentService: StoreAssignmentService, connection: TransactionalConnection, requestContextCache: RequestContextCacheService, storeService: StoreService)
     isEnabled(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
     isOffered(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
     applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
@@ -138,7 +138,7 @@ class ChannelEnabledChecker {
 
 Returns whether the entity is available in the active Store: enabled globally, and listed
 in the Store, with or without a row there (see
-`ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
+`StoreAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
 [Listing](/reference/typescript-api/entities/listing#listing), which lists it when it is `APPROVED`. A ProductVariant must also have a price
 in the Store, in any currency: an entry in an enabled [PriceList](/reference/typescript-api/entities/price-list#pricelist) of the Store or in a
 global list. So an `ALL` Store sells a global variant without a Listing, at its global price
@@ -160,7 +160,7 @@ The entity must be enabled globally. Whether the shop's own offer is on sale is
 
 Restricts the query to entities which are available in the active Store: enabled globally,
 and listed in the Store, with or without a row there (see
-`ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
+`StoreAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
 in the Store. No separate join on `channels` is needed. `alias` is the alias of the Product
 or ProductVariant in the query, and defaults to the query's main alias.
 

@@ -30,9 +30,9 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { ProductAsset } from '../../../entity/product/product-asset.entity';
 import { ProductTranslation } from '../../../entity/product/product-translation.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
 import { BasePriceService, PriceOwner } from '../../../service/helpers/price-list/base-price.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
 import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
@@ -98,7 +98,7 @@ export class FastImporterService {
         private stockMovementService: StockMovementService,
         private translatableSaver: TranslatableSaver,
         private customFieldRelationService: CustomFieldRelationService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private configService: ConfigService,
         private basePriceService: BasePriceService,
     ) {}
@@ -136,7 +136,7 @@ export class FastImporterService {
             },
         });
         if (storeRowIds.length) {
-            await this.channelAssignmentService.insertRows(ctx, Product, product.id, storeRowIds);
+            await this.storeAssignmentService.insertRows(ctx, Product, product.id, storeRowIds);
         }
         if (input.assetIds) {
             await this.saveAssets(ctx, ProductAsset, 'productId', product.id, input.assetIds, false);
@@ -333,12 +333,7 @@ export class FastImporterService {
             },
         });
         if (storeRowIds.length) {
-            await this.channelAssignmentService.insertRows(
-                ctx,
-                ProductVariant,
-                createdVariant.id,
-                storeRowIds,
-            );
+            await this.storeAssignmentService.insertRows(ctx, ProductVariant, createdVariant.id, storeRowIds);
         }
         if (input.assetIds) {
             await this.saveAssets(

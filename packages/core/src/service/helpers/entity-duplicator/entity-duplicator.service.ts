@@ -14,13 +14,13 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { assertOrderIsVisible } from '../utils/order-utils';
-import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
-import { getReadStoreId, getStoreScope } from '../utils/store-scope';
+import { getReadScope } from '../utils/owner-scope';
+import { getStoreScope } from '../utils/store-scope';
 import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 /**
@@ -37,7 +37,7 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     /**
@@ -137,7 +137,7 @@ export class EntityDuplicatorService {
             await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
             return;
         }
-        if (!scope.owned && !scope.stockLocation && !this.channelAssignmentService.getMetadata(entityType)) {
+        if (!scope.owned && !scope.stockLocation && !this.storeAssignmentService.getMetadata(entityType)) {
             return;
         }
         const qb = this.connection
@@ -151,7 +151,7 @@ export class EntityDuplicatorService {
             }
         } else if (scope.stockLocation) {
             // A global admin context reads every Store's locations
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId == null) {
                 return;
             }
@@ -159,18 +159,18 @@ export class EntityDuplicatorService {
         } else if (scope.owned) {
             // The global entities and those of the Store the context reads; every owner in a global
             // context without a Store
-            const owners = getReadableOwners(ctx);
+            const owners = getReadScope(ctx).owners;
             if (!owners) {
                 return;
             }
             applyOwnerFilter(qb, owners, 'entity');
         } else {
             // A global context without a Store reads every Store's entities
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId == null) {
                 return;
             }
-            this.channelAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
+            this.storeAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
         }
         if (!(await qb.getExists())) {
             throw new EntityNotFoundError(entityName, id);
@@ -183,7 +183,7 @@ export class EntityDuplicatorService {
         entityName: string,
         id: ID,
     ) {
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         // A Seller context has no Store unless it names one, and reads only its own rows
         if (storeId == null && !readsSellerRowsOnly(ctx)) {
             return;
