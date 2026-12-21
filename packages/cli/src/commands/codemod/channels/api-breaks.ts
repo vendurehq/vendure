@@ -33,9 +33,6 @@ export const ApiMessages = {
     channelOrToken:
         'The channelOrToken of RequestContextService.create() was removed in v4. Pass a SalesChannel token as ' +
         'salesChannelToken, or the Store (or its id) as store.',
-    getChannelsOfMembers:
-        'ChannelAssignmentService.getChannelsOfMembers() was removed in v4, since Channels no longer exist. ' +
-        'getStoreIdsOfMembers() returns the ids of the Stores of each member, and the Stores can be loaded from them.',
     sessionCacheStrategy:
         'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +
         'storePermissions, sellerPermissions and customerPoolId, and impersonatingAdministratorId and ' +
@@ -65,7 +62,6 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
         planPermissionCheck(call, plan);
         flagExternalAuthRoles(call, plan);
         planRequestContextCreate(call, plan);
-        flagChannelsOfMembers(call, plan);
     }
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
         const name = access.getName();
@@ -217,40 +213,6 @@ function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
         const name = property.getNameNode();
         plan.edits.push({ start: name.getStart(), end: name.getEnd(), text: 'salesChannelToken' });
     }
-}
-
-function flagChannelsOfMembers(call: CallExpression, plan: ApiBreakPlan) {
-    const callee = call.getExpression();
-    if (
-        Node.isPropertyAccessExpression(callee) &&
-        callee.getName() === 'getChannelsOfMembers' &&
-        getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
-    ) {
-        plan.flags.push({
-            position: callee.getNameNode().getStart(),
-            message: ApiMessages.getChannelsOfMembers,
-        });
-    }
-}
-
-/**
- * `ChannelAssignmentService.restrictToChannel()` is `restrictToStoreMembers()`, with the same
- * arguments. The rename comes after the read rules, which recognise the call by its old name.
- */
-export function planRestrictToChannelRenames(sourceFile: SourceFile): TextEdit[] {
-    const edits: TextEdit[] = [];
-    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-        const callee = call.getExpression();
-        if (
-            Node.isPropertyAccessExpression(callee) &&
-            callee.getName() === 'restrictToChannel' &&
-            getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
-        ) {
-            const name = callee.getNameNode();
-            edits.push({ start: name.getStart(), end: name.getEnd(), text: 'restrictToStoreMembers' });
-        }
-    }
-    return edits;
 }
 
 function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {

@@ -132,7 +132,6 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findByIdsInChannel',
     'findInChannel',
     'getEntityOrThrow',
-    'restrictToChannel',
     'restrictToStoreMembers',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
@@ -618,7 +617,6 @@ const CATALOG_READ_METHODS = new Set([
     'findOneInChannel',
     'findInChannel',
     'findByIdsInChannel',
-    'restrictToChannel',
     'restrictToStoreMembers',
 ]);
 /** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
@@ -748,7 +746,6 @@ function valueNode(access: PropertyAccessExpression): Node {
  * read filters that entity itself:
  * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
  * - `ListQueryBuilder.build(Product, options, { channelId: ctx.channelId })`
- * - `ChannelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId)`
  * - `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`
  * - `getRepository(ctx, Product).createQueryBuilder('product').leftJoin('product.channels', 'channel')
  *   .where('channel.id = :channelId', { channelId: ctx.channelId })`
