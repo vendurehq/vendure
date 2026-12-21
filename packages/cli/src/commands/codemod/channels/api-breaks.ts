@@ -283,7 +283,7 @@ export function renameOutOfStockField(text: string): string {
  * type of an input object is rarely known. `MultiChannelStockLocationStrategy` imported from `@vendure/core` becomes
  * `MultiStoreStockLocationStrategy`.
  */
-export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
+export function planPriceApiRenames(sourceFile: SourceFile, onNameOnlyRename?: () => void): TextEdit[] {
     const edits: TextEdit[] = [];
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
         const name = access.getName();
@@ -314,7 +314,7 @@ export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
             });
         }
     }
-    edits.push(...planStockLocationStrategyRename(sourceFile));
+    edits.push(...planRenamedImports(sourceFile));
     for (const template of findGraphqlTemplates(sourceFile)) {
         const start = template.getStart() + 1;
         const source = sourceFile.getFullText().slice(start, template.getEnd() - 1);
@@ -323,41 +323,59 @@ export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
             edits.push({ start: from, end: from + match[0].length, text: OUT_OF_STOCK_FIELD_RENAME.to });
         }
     }
+    if (edits.some(edit => edit.text.includes(OUT_OF_STOCK_FIELD_RENAME.to))) {
+        onNameOnlyRename?.();
+    }
     return edits;
 }
 
 /**
- * `MultiChannelStockLocationStrategy` is `MultiStoreStockLocationStrategy`. When the file imports
- * it from `@vendure/core`, renames the import specifier and each use, including type references.
+ * Names imported from `@vendure/core` or `@vendure/common` which v4 renames. When a file imports
+ * one, the import specifier and each use of it are renamed. An aliased import (`X as Y`) keeps its
+ * alias, and only the imported name changes.
  */
-function planStockLocationStrategyRename(sourceFile: SourceFile): TextEdit[] {
-    const from = 'MultiChannelStockLocationStrategy';
-    const imported = sourceFile
-        .getImportDeclarations()
-        .some(
-            declaration =>
-                declaration.getModuleSpecifierValue() === '@vendure/core' &&
-                declaration.getNamedImports().some(specifier => specifier.getName() === from),
-        );
-    if (!imported) {
-        return [];
+const RENAMED_IMPORTS = new Map<string, string>([
+    ['MultiChannelStockLocationStrategy', 'MultiStoreStockLocationStrategy'],
+    ['DEFAULT_CHANNEL_TOKEN_KEY', 'DEFAULT_SALES_CHANNEL_TOKEN_KEY'],
+]);
+
+function planRenamedImports(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const declaration of sourceFile.getImportDeclarations()) {
+        const module = declaration.getModuleSpecifierValue();
+        if (module !== '@vendure/core' && !module.startsWith('@vendure/common')) {
+            continue;
+        }
+        for (const specifier of declaration.getNamedImports()) {
+            const from = specifier.getName();
+            const to = RENAMED_IMPORTS.get(from);
+            if (!to) {
+                continue;
+            }
+            const nameNode = specifier.getNameNode();
+            edits.push({ start: nameNode.getStart(), end: nameNode.getEnd(), text: to });
+            if (specifier.getAliasNode()) {
+                continue;
+            }
+            for (const identifier of sourceFile.getDescendantsOfKind(SyntaxKind.Identifier)) {
+                if (
+                    identifier.getText() === from &&
+                    !specifier.containsRange(identifier.getPos(), identifier.getEnd())
+                ) {
+                    edits.push({ start: identifier.getStart(), end: identifier.getEnd(), text: to });
+                }
+            }
+        }
     }
-    return sourceFile
-        .getDescendantsOfKind(SyntaxKind.Identifier)
-        .filter(identifier => identifier.getText() === from)
-        .map(identifier => ({
-            start: identifier.getStart(),
-            end: identifier.getEnd(),
-            text: 'MultiStoreStockLocationStrategy',
-        }));
+    return edits;
 }
 
 /**
  * Renames the `channelTokenKey` of the `apiOptions` of a config to `salesChannelTokenKey`, which
- * takes the same value. A config which already sets `salesChannelTokenKey` is left alone, since the
- * two cannot both be set.
+ * takes the same value. A config which already sets `salesChannelTokenKey` is left alone and reported with
+ * `onLeft`, since the two cannot both be set.
  */
-export function planApiOptionsRenames(sourceFile: SourceFile): TextEdit[] {
+export function planApiOptionsRenames(sourceFile: SourceFile, onLeft?: (line: number) => void): TextEdit[] {
     const edits: TextEdit[] = [];
     for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
         const options = assignment.getParent();
@@ -366,9 +384,12 @@ export function planApiOptionsRenames(sourceFile: SourceFile): TextEdit[] {
             assignment.getName() === 'channelTokenKey' &&
             Node.isObjectLiteralExpression(options) &&
             Node.isPropertyAssignment(owner) &&
-            owner.getName() === 'apiOptions' &&
-            !options.getProperty('salesChannelTokenKey')
+            owner.getName() === 'apiOptions'
         ) {
+            if (options.getProperty('salesChannelTokenKey')) {
+                onLeft?.(assignment.getStartLineNumber());
+                continue;
+            }
             const node = assignment.getNameNode();
             edits.push({ start: node.getStart(), end: node.getEnd(), text: 'salesChannelTokenKey' });
         }

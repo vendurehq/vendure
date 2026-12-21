@@ -158,6 +158,8 @@ These config options are renamed:
 | `defaultChannelToken` | `defaultSalesChannelToken`. It sets the token of the SalesChannel created with the first Store of a new installation, and no longer changes an existing token at startup. |
 | `entityOptions.channelCacheTtl` | `entityOptions.storeCacheTtl` |
 | `apiOptions.channelTokenKey` (`vendure-token`) | `apiOptions.salesChannelTokenKey`, which defaults to `vendure-sales-channel-token`. The `vendure-token` header is no longer read. A storefront that cannot change its header yet sets `salesChannelTokenKey: 'vendure-token'`. The channels codemod renames the option. |
+| `DEFAULT_CHANNEL_TOKEN_KEY` from `@vendure/common` | `DEFAULT_SALES_CHANNEL_TOKEN_KEY`, whose value is `vendure-sales-channel-token`. The channels codemod renames the import and its uses. Code that relied on the old value `vendure-token` needs the string itself. |
+| `uiConfig.api.channelTokenKey` in Dashboard code | Removed. The Dashboard sends the Store, Seller and Market headers, not a Channel token. |
 
 In `@vendure/testing`, `setChannelToken()` is deprecated in favour of `setSalesChannelToken()`, and `createStore()` creates a Store with its Market and SalesChannel.
 
@@ -237,7 +239,7 @@ Removed:
 
 A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadStorePrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyStorePriceAndTax()` or `ProductVariantService.applyStorePriceAndTax()` needs no change.
 
-**Constructor:** `ProductPriceApplicator` takes a `PriceResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+**Constructor:** `ProductPriceApplicator` takes a `PriceResolver` as its last argument. The `PriceResolver` is the service helper that resolves prices. It is not the `PriceListResolver` GraphQL resolver class of the price list API, which has its own name. This only matters if you create it with `new` or subclass it with your own constructor.
 
 Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
 
@@ -405,6 +407,7 @@ The move to `ArrangingPayment` now prices the Order once, and the customer pays 
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade runs in the default currency of its Store's default Market.
+- **`RequestContextService.create()` throws for a `salesChannelToken` that names no SalesChannel.** In v3 a `channelOrToken` with an unknown token was ignored in an installation with one Channel, and the context got that Channel. Now `create()` fails with `error.sales-channel-not-found`, which names the header the token is read from. The same holds for a request: the `vendure-token` header is not read.
 - **Rebuild a worker's context with `RequestContextService.deserialize()`.** It returns the context with its Store, Market and SalesChannel. The static `RequestContext.deserialize()` still works, but its Store, Market and SalesChannel have only their ids and settings: no custom fields, no relations, and no SalesChannel token. The job data holds only those, to keep it minimal.
 - **Re-scope a context to another Store with `RequestContextService.forStore(ctx, storeId)`**, which replaces `ctx.copy(channel)`. It loads the Store, its default Market and its default SalesChannel through the context's transaction. Pass `{ keepCurrencyAndLanguage: true }` to keep the context's currency and language, for example to create a seller's Order from an aggregate Order. The copy is not global. To act on an Order in its own Store, Market and SalesChannel, use `RequestContextService.forOrder(ctx, orderId)`.
 - **`ctx.copy(scope)` takes a Store, Market and SalesChannel**, not a Channel. A copy is never more global than the context it copies: `isGlobal: true` on a copy of a context which is not global has no effect.

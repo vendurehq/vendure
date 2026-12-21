@@ -188,23 +188,29 @@ function ProductVariantList() {
                 currencyCode: hasNoStore
                     ? disabledColumn
                     : {
-                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
+                          // A variant has no currency in a context without a Market, so nothing is shown
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode
+                                  ? formatCurrencyName(original.currencyCode, 'full')
+                                  : null,
                       },
                 price: hasNoStore
                     ? disabledColumn
                     : {
                           meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.price} currency={original.currencyCode} />
-                          ),
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode ? (
+                                  <Money value={original.price} currency={original.currencyCode} />
+                              ) : null,
                       },
                 priceWithTax: hasNoStore
                     ? disabledColumn
                     : {
                           meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.priceWithTax} currency={original.currencyCode} />
-                          ),
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode ? (
+                                  <Money value={original.priceWithTax} currency={original.currencyCode} />
+                              ) : null,
                       },
                 stockLevels: hasNoStore
                     ? disabledColumn

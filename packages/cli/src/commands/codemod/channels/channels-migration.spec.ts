@@ -302,6 +302,43 @@ export const other = { channelTokenKey: 'c' };
     });
 });
 
+describe('imports renamed by v4', () => {
+    it('renames DEFAULT_CHANNEL_TOKEN_KEY from @vendure/common', () => {
+        const { text } =
+            transform(`import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+export const header = DEFAULT_CHANNEL_TOKEN_KEY;
+`);
+        expect(text).toContain(
+            "import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';",
+        );
+        expect(text).toContain('header = DEFAULT_SALES_CHANNEL_TOKEN_KEY;');
+    });
+
+    it('keeps the alias of an aliased import and renames only the imported name', () => {
+        const { text } =
+            transform(`import { MultiChannelStockLocationStrategy as Multi } from '@vendure/core';
+export const strategy = new Multi();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy as Multi } from '@vendure/core';");
+        expect(text).toContain('new Multi()');
+    });
+});
+
+describe('log output of the renames', () => {
+    it('logs a file whose useGlobalOutOfStockThreshold was renamed by name only', () => {
+        const info = vi.mocked(log.info);
+        info.mockClear();
+        transform(`const input = { useGlobalOutOfStockThreshold: true };\n`);
+        expect(info).toHaveBeenCalledWith(expect.stringContaining('renamed useGlobalOutOfStockThreshold'));
+    });
+
+    it('warns when channelTokenKey is left because salesChannelTokenKey is set', () => {
+        vi.mocked(log.warn).mockClear();
+        transform(`export const c = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };\n`);
+        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('channelTokenKey is left'));
+    });
+});
+
 describe('the stock location strategy rename', () => {
     it('renames the import, the uses and the type references of MultiChannelStockLocationStrategy', () => {
         const { text } = transform(`import { MultiChannelStockLocationStrategy } from '@vendure/core';
