@@ -12,7 +12,6 @@ import {
     dummyPaymentHandler,
     LogLevel,
     PluginCommonModule,
-    RequestContext,
     RequestContextService,
     SettingsStoreScopes,
     SettingsStoreService,
@@ -39,12 +38,6 @@ const SERVE_STATIC_DASHBOARD = process.env.VENDURE_SERVE_STATIC_DASHBOARD !== 'f
 const ACTIVE_SCENARIO = process.env.VENDURE_SCENARIO?.trim() || undefined;
 const loadPackage = createRequire(__filename);
 const dashboardUrl = process.env.VENDURE_DASHBOARD_URL || 'http://localhost:3000/dashboard';
-
-class DevImpersonationStrategy extends DefaultCustomerImpersonationStrategy {
-    getStorefrontUrl(_ctx: RequestContext, { code }: { code: string }) {
-        return `${dashboardUrl}/impersonate#code=${code}`;
-    }
-}
 
 const dashboardAppDir =
     path.basename(__dirname) === 'dist'
@@ -108,7 +101,9 @@ const baseDevConfig: VendureConfig = {
             secret: 'abc',
         },
         customerImpersonation: {
-            impersonationStrategy: new DevImpersonationStrategy(),
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy({
+                getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
+            }),
         },
     },
     dbConnectionOptions: {

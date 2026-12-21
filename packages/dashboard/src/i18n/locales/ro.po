@@ -7314,6 +7314,10 @@ msgstr "Caută chei API..."
 msgid "Passwords do not match"
 msgstr "Parolele nu se potrivesc"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Pass a getStorefrontUrl function to the customer impersonation strategy in the auth options."
+msgstr ""
+
 #: src/lib/components/data-input/datetime-input.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
@@ -7512,8 +7516,8 @@ msgid "Successfully created facet value"
 msgstr "Valoarea atributului a fost creată cu succes"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
-msgstr ""
+#~ msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts

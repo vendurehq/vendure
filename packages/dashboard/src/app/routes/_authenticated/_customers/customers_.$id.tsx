@@ -621,7 +621,7 @@ function LogInAsCustomerDialog({ customerId, customerName }: { customerId: strin
             if (!result.storefrontUrl) {
                 tab?.close();
                 toast.error(t`No storefront URL is configured`, {
-                    description: t`Implement getStorefrontUrl() in the customer impersonation strategy of the auth options.`,
+                    description: t`Pass a getStorefrontUrl function to the customer impersonation strategy in the auth options.`,
                 });
                 return;
             }

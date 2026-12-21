@@ -11,8 +11,8 @@ import { Customer } from '../../entity/customer/customer.entity';
  *
  * Use it to add rules, for example to limit an administrator to the Customers of the companies
  * assigned to them. The {@link DefaultCustomerImpersonationStrategy} allows every administrator
- * with the `ImpersonateCustomer` permission in the Store of the context, and returns no
- * storefront URL. Extend it and implement `getStorefrontUrl()` to turn the feature on.
+ * with the `ImpersonateCustomer` permission in the Store of the context. It returns a storefront
+ * URL only when it is given the `getStorefrontUrl` option.
  *
  * @example
  * ```ts
@@ -56,26 +56,47 @@ export interface CustomerImpersonationStrategy extends InjectableStrategy {
     /**
      * @description
      * Returns the URL of the storefront page which exchanges the code for a session. The
-     * Dashboard opens this URL in a new tab. If the strategy does not implement this method, the
-     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
-     * administrator that logging in as a Customer is not configured.
+     * Dashboard opens this URL in a new tab. If the strategy does not implement this method, or
+     * it returns `undefined`, the `createCustomerImpersonationCode` mutation returns no URL and
+     * the Dashboard tells the administrator that logging in as a Customer is not configured.
      *
      * The code is a credential until it is used or expires. Put it in the URL fragment, or let
      * the storefront page redirect to a URL without the code at once, so that it does not stay
      * in browser history, server logs or `Referer` headers. With several storefronts, use
      * `ctx.store` to choose the storefront host.
      *
-     * @example
-     * ```ts
-     * class StorefrontImpersonationStrategy extends DefaultCustomerImpersonationStrategy {
-     *     getStorefrontUrl(ctx: RequestContext, { code }: { code: string }) {
-     *         return `https://shop.example.com/impersonate#code=${code}`;
-     *     }
-     * }
-     * ```
+     * For a URL that needs no services, pass the `getStorefrontUrl` option to the
+     * {@link DefaultCustomerImpersonationStrategy}. Implement this method in a subclass when the
+     * URL needs services from the `Injector`.
      */
     getStorefrontUrl?(
         ctx: RequestContext,
-        input: { code: string; customer: Customer; expiresAt: Date },
+        input: CustomerImpersonationStorefrontUrlInput,
     ): string | undefined | Promise<string | undefined>;
+}
+
+/**
+ * @description
+ * The input of {@link CustomerImpersonationStrategy}`.getStorefrontUrl()`.
+ *
+ * @docsCategory auth
+ * @docsPage CustomerImpersonationStrategy
+ * @since 4.0.0
+ */
+export interface CustomerImpersonationStorefrontUrlInput {
+    /**
+     * @description
+     * The one-time code which the storefront exchanges for a session.
+     */
+    code: string;
+    /**
+     * @description
+     * The Customer who is impersonated.
+     */
+    customer: Customer;
+    /**
+     * @description
+     * The time at which the code expires.
+     */
+    expiresAt: Date;
 }
