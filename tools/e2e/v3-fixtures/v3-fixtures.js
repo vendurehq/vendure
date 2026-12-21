@@ -344,8 +344,9 @@ async function dumpMysql(connection, database, file) {
         dateStrings: true,
         supportBigNumbers: true,
         bigNumberStrings: true,
-        // JSON columns as their text, which an INSERT takes back
-        typeCast: (field, next) => (field.type === 'JSON' ? field.string('utf8') : next()),
+        // Return JSON columns as unparsed text, so that the INSERT statements can load them.
+        // mysql2 parses the JSON columns of MariaDB (LONGTEXT) unless this is set.
+        jsonStrings: true,
     });
     try {
         const out = [
