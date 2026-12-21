@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T17:25:38Z"
+              "lastModified": "2026-12-21T21:44:51+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -600,7 +600,7 @@
           "title": "Public API & Imports",
           "slug": "public-api",
           "file": "docs/guides/extending-the-dashboard/public-api/index.mdx",
-          "lastModified": "2026-12-21T12:10:11Z"
+          "lastModified": "2026-12-21T21:44:51+01:00"
         },
         {
           "title": "Creating Pages",
@@ -673,7 +673,7 @@
               "title": "Extension Targets",
               "slug": "extension-targets",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/extension-targets.mdx",
-              "lastModified": "2026-12-21T17:25:38Z"
+              "lastModified": "2026-12-21T21:44:51+01:00"
             },
             {
               "title": "Insights Widgets",
