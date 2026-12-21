@@ -72,7 +72,8 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: entity.enabled,
             percentageAdjustment: entity.percentageAdjustment,
             targets: entity.targets,
-            customFields: entity.customFields,
+            // useDetailPage adds customFields to the document, which the generated types do not know
+            customFields: (entity as { customFields?: unknown }).customFields,
         }),
         transformCreateInput: input => ({
             ...input,
