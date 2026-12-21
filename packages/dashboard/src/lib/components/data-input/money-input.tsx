@@ -81,12 +81,13 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
     const emptyValue = allowEmpty ? undefined : 0;
     // The text is read by the one parser every price input uses, so a thousands separator, a
     // decimal comma, a percentage out of range and too many decimals are judged the same
-    // everywhere. Text that is not an amount is reported as no value, so the form cannot keep a
-    // stale one.
+    // everywhere.
     const read = (text: string) => parsePriceText(text, percentage ? 'percentage' : 'price', precision);
     // Text that is not an amount is reported as no value only by an input that can hold none
     // (`allowEmpty`). A required input never sends `undefined` to its form: it marks itself
-    // invalid, keeps the last amount, and returns to it on blur.
+    // invalid and keeps the last amount. Leaving the input, which clicking Save does first,
+    // shows that amount again, and Enter is held back while the text is invalid, so what the
+    // form saves is always what the input shows.
     const report = (text: string) => {
         const parsed = read(text);
         if (parsed.ok) {
@@ -142,7 +143,8 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             setDisplayValue(formatValue(emptyValue, precision));
             return;
         }
-        // Text that is not an amount stays as typed, marked invalid, and was reported as no value
+        // Text that is not an amount: an optional input reports no value, a required one shows
+        // its last amount again
         const parsed = read(displayValue);
         if (parsed.ok) {
             onChange(parsed.amount);
@@ -180,10 +182,15 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
                 report(inputValue);
             }}
             onKeyDown={e => {
+                if (e.key === 'Enter' && invalid && !allowEmpty) {
+                    e.preventDefault();
+                    return;
+                }
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                     e.preventDefault();
                     const current = read(displayValue);
-                    const next = (current.ok ? current.amount : 0) + (e.key === 'ArrowUp' ? 1 : -1);
+                    const from = current.ok ? current.amount : (value ?? 0);
+                    const next = from + (e.key === 'ArrowUp' ? 1 : -1);
                     if (next >= 0) {
                         setDisplayValue(formatValue(next, precision));
                         if (percentage) {

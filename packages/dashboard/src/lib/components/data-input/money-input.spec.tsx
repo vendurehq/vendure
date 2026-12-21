@@ -291,8 +291,18 @@ describe('MoneyInput arrow keys', () => {
         unmount();
     });
 
-    it('steps from zero when the text is not an amount, and not below zero', async () => {
-        const { input, onChange, focus, type, press, unmount } = await renderMoneyInput(100, {
+    it('steps from the current value when the text is not an amount', async () => {
+        const { input, onChange, focus, type, press, unmount } = await renderMoneyInput(500);
+        await focus();
+        await type('1.2345');
+        await press('ArrowUp');
+        expect(onChange).toHaveBeenLastCalledWith(501);
+        expect(input.value).toBe('0.501');
+        unmount();
+    });
+
+    it('steps from zero when the text is not an amount and the input has no value, and not below zero', async () => {
+        const { input, onChange, focus, type, press, unmount } = await renderMoneyInput(0, {
             allowEmpty: true,
         });
         await focus();
@@ -333,6 +343,21 @@ describe('MoneyInput without allowEmpty', () => {
         await blur();
         expect(onChange).not.toHaveBeenCalledWith(undefined);
         expect(input.value).toBe('0.275');
+        unmount();
+    });
+
+    it('holds back Enter while the text is invalid, and shows the saved amount once it is left', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(275);
+        await focus();
+        await type('1.2345');
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        await act(async () => {
+            input.dispatchEvent(enter);
+        });
+        expect(enter.defaultPrevented).toBe(true);
+        await blur();
+        expect(input.value).toBe('0.275');
+        expect(onChange).not.toHaveBeenCalled();
         unmount();
     });
 
