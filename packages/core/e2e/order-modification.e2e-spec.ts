@@ -135,6 +135,37 @@ const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     }
 `);
 
+const orderMarketDocument = adminGraphql(`
+    query OrderMarket($id: ID!) {
+        order(id: $id) {
+            marketId
+        }
+    }
+`);
+const addMarketExclusionsDocument = adminGraphql(`
+    mutation AddOrderMarketExclusions($input: MarketExclusionsInput!) {
+        addMarketExclusions(input: $input) {
+            id
+        }
+    }
+`);
+const removeMarketExclusionsDocument = adminGraphql(`
+    mutation RemoveOrderMarketExclusions($input: MarketExclusionsInput!) {
+        removeMarketExclusions(input: $input) {
+            id
+        }
+    }
+`);
+const modifyOrderWithReasonDocument = adminGraphql(`
+    mutation ModifyOrderWithReason($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on VariantNotPurchasableError {
+                errorCode
+                reason
+            }
+        }
+    }
+`);
 // Local document with extended refund fields for testing
 const modifyOrderForTestDocument = adminGraphql(`
     mutation ModifyOrderForTest($input: ModifyOrderInput!) {
@@ -669,6 +700,26 @@ describe('Order modification', () => {
             } finally {
                 recording = false;
                 await entries.save(prices);
+            }
+        });
+
+        // A modification adds items in the Market of the Order, as addItemToOrder does
+        it('addItems variant that the Market of the Order excludes', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const { order: withMarket } = await adminClient.query(orderMarketDocument, { id: orderId });
+            const input = { marketId: withMarket!.marketId!, productVariantIds: ['T_4'] };
+            await adminClient.query(addMarketExclusionsDocument, { input });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderWithReasonDocument, {
+                    input: { dryRun: false, orderId, addItems: [{ productVariantId: 'T_4', quantity: 1 }] },
+                });
+                expect(modifyOrder).toEqual({
+                    errorCode: ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR,
+                    reason: 'MARKET_EXCLUDED',
+                });
+                await assertOrderIsUnchanged(order!);
+            } finally {
+                await adminClient.query(removeMarketExclusionsDocument, { input });
             }
         });
 

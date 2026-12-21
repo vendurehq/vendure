@@ -417,6 +417,32 @@ const addItemToDraftOrderDocument = gql`
     }
 `;
 
+const addVariantToDraftOrderDocument = gql`
+    mutation MarketAddVariantToDraftOrder($orderId: ID!, $productVariantId: ID!) {
+        addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $productVariantId, quantity: 1 }) {
+            ... on Order {
+                lines {
+                    productVariant {
+                        id
+                    }
+                }
+            }
+            ... on VariantNotPurchasableError {
+                errorCode
+                reason
+            }
+        }
+    }
+`;
+
+const deleteDraftOrderDocument = gql`
+    mutation MarketDeleteDraftOrder($orderId: ID!) {
+        deleteDraftOrder(orderId: $orderId) {
+            result
+        }
+    }
+`;
+
 /**
  * A Store sells into Markets: regions with one currency each. Each Store has a default Market,
  * and further Markets are created with the Market API. Each Market has its own currency and tax
@@ -1446,6 +1472,34 @@ describe('Markets', () => {
                 errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
                 reason: 'UNAVAILABLE',
             });
+        });
+
+        // An item added to an Order is checked in the Market of the Order, as its price and its
+        // checkout are, and not in the Market of the request
+        it('refuse an excluded variant in a draft Order of the Market, whatever the Market of the request', async () => {
+            adminClient.setMarketCode('mx');
+            const { createDraftOrder: inMx } = await adminClient.query(createDraftOrderDocument);
+            adminClient.setMarketCode(null);
+            const { createDraftOrder: inDefault } = await adminClient.query(createDraftOrderDocument);
+            try {
+                const { addItemToDraftOrder: refused } = await adminClient.query(
+                    addVariantToDraftOrderDocument,
+                    { orderId: inMx.id, productVariantId: 'T_2' },
+                );
+                expect(refused).toEqual({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR', reason: 'MARKET_EXCLUDED' });
+
+                adminClient.setMarketCode('mx');
+                const { addItemToDraftOrder: added } = await adminClient.query(
+                    addVariantToDraftOrderDocument,
+                    { orderId: inDefault.id, productVariantId: 'T_2' },
+                );
+                expect(added).toEqual({ lines: [{ productVariant: { id: 'T_2' } }] });
+            } finally {
+                adminClient.setMarketCode(null);
+                for (const { id } of [inMx, inDefault]) {
+                    await adminClient.query(deleteDraftOrderDocument, { orderId: id });
+                }
+            }
         });
 
         it('hide the excluded variant among the variants of a Collection', async () => {

@@ -44,7 +44,6 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
-import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
@@ -171,12 +170,12 @@ import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { shareCarriedCatalogPrices } from '../helpers/price-resolver/carried-catalog-prices';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
+import { OrderPurchasabilityChecker } from '../helpers/order-purchasability/order-purchasability-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import {
     ShippingCalculator,
     toShippingMethodQuote,
 } from '../helpers/shipping-calculator/shipping-calculator';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
@@ -190,19 +189,15 @@ import {
     restrictToVisibleOrders,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
-import { BuyerIdentityService } from './buyer-identity.service';
-import { BuyerVisibilityService } from './buyer-visibility.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
 import { FulfillmentService } from './fulfillment.service';
 import { HistoryService } from './history.service';
-import { ListingService } from './listing.service';
 import { PaymentMethodService } from './payment-method.service';
 import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
@@ -334,14 +329,11 @@ export class OrderService implements OnApplicationBootstrap {
         private requestCache: RequestContextCacheService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private storeEnabledChecker: StoreEnabledChecker,
         private requestContextService: RequestContextService,
-        private buyerIdentityService: BuyerIdentityService,
-        private buyerVisibilityService: BuyerVisibilityService,
-        private listingService: ListingService,
         private stockReservationService: StockReservationService,
         private salesChannelService: SalesChannelService,
         private storeService: StoreService,
+        private orderPurchasabilityChecker: OrderPurchasabilityChecker,
     ) {}
 
     /** @internal */
@@ -902,10 +894,10 @@ export class OrderService implements OnApplicationBootstrap {
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
         const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
         // A line of a kit is checked as its kit
-        const groups = await this.getGroupsOfLines(ctx, order.lines);
+        const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
         for (const line of order.lines.filter(l => l.quantity > 0)) {
             const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
-            const error = await this.findUnpurchasableLine(
+            const error = await this.orderPurchasabilityChecker.findUnpurchasableLine(
                 ctx,
                 order,
                 [
@@ -1041,74 +1033,7 @@ export class OrderService implements OnApplicationBootstrap {
         options: { lines?: OrderLine[] } = {},
     ): Promise<OrderLine[]> {
         const lines = options.lines ?? order.lines ?? (await this.getOrderOrThrow(ctx, order.id)).lines;
-        const linesToCheck = lines.filter(line => line.quantity > 0 && line.pricingKey == null);
-        const reasons = new Map<OrderLine, NotPurchasableReason | null>(lines.map(line => [line, null]));
-        if (linesToCheck.length) {
-            const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
-            const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
-            const groups = await this.getGroupsOfLines(orderCtx, linesToCheck);
-            const checkedVariantIdOf = (line: OrderLine) =>
-                (line.groupId != null && groups.get(String(line.groupId))?.productVariantId) ||
-                line.productVariantId;
-            // A variant that is deleted, or for the shop's own offer not in the Order's Store, is not
-            // found, and is NOT_LISTED. A Seller's offer is listed by the Seller's Listing instead.
-            const variantIdsOf = (offerLines: OrderLine[]) => unique(offerLines.map(checkedVariantIdOf));
-            const relations = { product: true, taxCategory: true };
-            const shopVariants = await this.connection.findByIdsInStore(
-                orderCtx,
-                ProductVariant,
-                variantIdsOf(linesToCheck.filter(line => line.sellerId == null)),
-                orderCtx.storeId,
-                { relations, where: { deletedAt: IsNull() } },
-            );
-            const sellerVariantIds = variantIdsOf(linesToCheck.filter(line => line.sellerId != null));
-            // The buyer's visibility keys are resolved again, not taken from the cache, and every
-            // line's variant is checked in one query for each strategy
-            await this.buyerVisibilityService.isVisible(orderCtx, variantIdsOf(linesToCheck), {
-                buyer,
-                fresh: true,
-            });
-            const sellerVariants = sellerVariantIds.length
-                ? await this.connection.getRepository(orderCtx, ProductVariant).find({
-                      where: { id: In(sellerVariantIds), deletedAt: IsNull() },
-                      relations,
-                  })
-                : [];
-            const statuses = await Promise.all(
-                linesToCheck.map(line => {
-                    const sellerId = line.sellerId ?? null;
-                    const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
-                        idsAreEqual(v.id, checkedVariantIdOf(line)),
-                    );
-                    return variant
-                        ? this.productVariantService.getPurchasableStatus(orderCtx, variant, {
-                              buyer,
-                              sellerId,
-                              // The line's own stock reservation does not make it out of stock
-                              orderId: order.id,
-                              fresh: true,
-                          })
-                        : Promise.resolve({ reason: 'NOT_LISTED' as const });
-                }),
-            );
-            linesToCheck.forEach((line, i) => {
-                reasons.set(line, statuses[i].reason ?? null);
-            });
-        }
-        // One update for each reason that changes, rather than one for each line
-        const changed = new Map<NotPurchasableReason | null, OrderLine[]>();
-        for (const [line, reason] of reasons) {
-            if ((line.notPurchasableReason ?? null) !== reason) {
-                changed.set(reason, [...(changed.get(reason) ?? []), line]);
-                line.notPurchasableReason = reason;
-            }
-        }
-        for (const [reason, changedLines] of changed) {
-            await this.connection
-                .getRepository(ctx, OrderLine)
-                .update({ id: In(changedLines.map(line => line.id)) }, { notPurchasableReason: reason });
-        }
-        return linesToCheck.filter(line => line.notPurchasableReason != null);
+        return this.orderPurchasabilityChecker.checkLines(ctx, order, lines);
     }
 
     /**
@@ -1151,24 +1076,6 @@ export class OrderService implements OnApplicationBootstrap {
             await this.checkOrderLines(txCtx, lockedOrder);
             return lockedOrder;
         });
-    }
-
-    /**
-     * The {@link OrderLineGroup}s of the given lines by id, each with the ProductVariant of its kit
-     * and the variant's Product and TaxCategory.
-     */
-    private async getGroupsOfLines(
-        ctx: RequestContext,
-        lines: OrderLine[],
-    ): Promise<Map<string, OrderLineGroup>> {
-        const groupIds = unique(lines.filter(line => line.groupId != null).map(line => String(line.groupId)));
-        const groups = groupIds.length
-            ? await this.connection.getRepository(ctx, OrderLineGroup).find({
-                  where: { id: In(groupIds) },
-                  relations: { productVariant: { product: true, taxCategory: true } },
-              })
-            : [];
-        return new Map(groups.map(group => [String(group.id), group]));
     }
 
     /**
@@ -1296,8 +1203,6 @@ export class OrderService implements OnApplicationBootstrap {
             stockCtx,
             items.map(item => item.productVariantId),
         );
-        // Buyer visibility is that of the Order's Store, as at checkout
-        const visibilityCtx = await this.requestContextService.forOrderMarket(ctx, order);
         for (const item of items) {
             const { productVariantId, quantity, customFields } = item;
             const sellerId = item.sellerId ?? null;
@@ -1317,7 +1222,7 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(validationError);
                 continue;
             }
-            const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
+            const variant = await this.orderPurchasabilityChecker.findVariantToAdd(ctx, productVariantId, sellerId);
             if (!variant) {
                 // To a shopper, a variant that the Shop API does not return is unavailable
                 if (ctx.apiType !== 'shop') {
@@ -1334,24 +1239,13 @@ export class OrderService implements OnApplicationBootstrap {
                 shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
             }
             await this.productVariantService.preloadStorePrices(ctx, [variant]);
-            if (!(await this.isOfferListed(ctx, variant, sellerId))) {
-                errorResults.push(
-                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),
-                );
-                continue;
-            }
-            // The Market and SalesChannel of the request may hide it too
-            const gateReason = await this.storeEnabledChecker.getCatalogGateReason(ctx, variant);
+            // In the Market and SalesChannel of the Order, for its buyer, who in a draft Order is
+            // not the active User
+            const gateReason = await this.orderPurchasabilityChecker.getItemGateReason(ctx, order, variant, {
+                sellerId,
+            });
             if (gateReason) {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
-                continue;
-            }
-            // The Order's buyer, who in a draft order is not the active User, may not see it. The
-            // keys are resolved again, as an item added to an Order must not rest on cached ones
-            if (!(await this.isVisibleToOrderBuyer(visibilityCtx, order, variant.id))) {
-                errorResults.push(
-                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_VISIBLE_TO_BUYER' }),
-                );
                 continue;
             }
             if (await this.stockLevelService.isKit(ctx, variant)) {
@@ -1389,7 +1283,7 @@ export class OrderService implements OnApplicationBootstrap {
             // A line already in the Order keeps its price, so only a new line needs a buyer price
             const unpurchasable = existingOrderLine
                 ? undefined
-                : await this.findUnpurchasableLine(ctx, order, [
+                : await this.orderPurchasabilityChecker.findUnpurchasableLine(ctx, order, [
                       { variant, quantity: correctedQuantity, customFields, sellerId },
                   ]);
             if (unpurchasable) {
@@ -1538,7 +1432,7 @@ export class OrderService implements OnApplicationBootstrap {
         // A group already in the Order keeps its price, so only a new group needs a buyer price
         const unpurchasable = group
             ? undefined
-            : await this.findUnpurchasableLine(ctx, order, [
+            : await this.orderPurchasabilityChecker.findUnpurchasableLine(ctx, order, [
                   { variant: kit, quantity: addedQuantity, customFields, sellerId },
               ]);
         if (unpurchasable) {
@@ -1591,200 +1485,6 @@ export class OrderService implements OnApplicationBootstrap {
                 (currentQuantity + quantityToAdd) * largestComponent,
             )
         );
-    }
-
-    /**
-     * The variant to add to an Order, with its Product and TaxCategory, or undefined if it is
-     * deleted. The shop's own offer must be in the Store of the context. A Seller's offer is listed
-     * by the Seller's Listing instead, which `isOfferListed()` checks.
-     */
-    private async findVariantToAdd(ctx: RequestContext, productVariantId: ID, sellerId: ID | null = null) {
-        try {
-            return await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
-                relations: ['product', 'taxCategory'],
-                where: {
-                    deletedAt: IsNull(),
-                },
-                loadEagerRelations: false,
-                ...(sellerId == null ? { channelId: getStoreIdOfRead(ctx) } : {}),
-            });
-        } catch (e: unknown) {
-            if (e instanceof EntityNotFoundError) return undefined;
-            throw e;
-        }
-    }
-
-    /**
-     * Whether the offer is on sale in the Store of the context. The shop's own offer needs the
-     * variant and its Product enabled there. A Seller's offer needs the Seller's approved Listing
-     * of the variant in the Store, whatever the shop's own Listing is.
-     */
-    private async isOfferListed(
-        ctx: RequestContext,
-        variant: ProductVariant,
-        sellerId: ID | null,
-    ): Promise<boolean> {
-        if (sellerId != null) {
-            return this.listingService.isSellerOfferListed(ctx, {
-                productVariantId: variant.id,
-                storeId: ctx.storeId,
-                sellerId,
-            });
-        }
-        const [variantEnabled, productEnabled] = await Promise.all([
-            this.storeEnabledChecker.isEnabled(ctx, ProductVariant, variant),
-            this.storeEnabledChecker.isEnabled(ctx, Product, variant.product),
-        ]);
-        return variantEnabled && productEnabled;
-    }
-
-    /**
-     * The first of the given lines that cannot be bought because the
-     * ProductVariantBuyerPriceStrategy gives no price for the buyer of the Order, as
-     * `calculateBuyerPriceForOrder()` does when the Order is priced. It runs before anything is
-     * written, so that a rejected item creates no OrderLine, runs no interceptor and publishes no
-     * event. Each variant must have its TaxCategory.
-     */
-    private async findUnpurchasableLine(
-        requestCtx: RequestContext,
-        order: Order,
-        lines: Array<{
-            variant: ProductVariant;
-            quantity: number;
-            customFields?: { [key: string]: any };
-            sellerId?: ID | null;
-        }>,
-        market: Pick<Order, 'storeId' | 'marketId' | 'salesChannelId'> = order,
-    ): Promise<UnpurchasableVariantError | undefined> {
-        // In the Order's Market, or the Market it would move to
-        const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
-        const offerResults = await Promise.all(
-            lines.map(async ({ variant, sellerId = null }) => {
-                try {
-                    // A Seller's line is priced with the Seller's offer
-                    return {
-                        ok: true as const,
-                        variant: await this.productVariantService.applyOfferPriceAndTax(
-                            variant,
-                            ctx,
-                            sellerId,
-                            order,
-                        ),
-                    };
-                } catch (error: unknown) {
-                    return { ok: false as const, error };
-                }
-            }),
-        );
-        const errors = await Promise.all(
-            lines.map(async ({ quantity, customFields, sellerId = null }, i) => {
-                const offer = offerResults[i];
-                if (!offer.ok) {
-                    return offer.error;
-                }
-                try {
-                    await this.productVariantService.calculateBuyerPriceForOrder(ctx, offer.variant, order, {
-                        quantity,
-                        orderLineCustomFields: customFields ?? {},
-                        sellerId,
-                    });
-                    return undefined;
-                } catch (e: unknown) {
-                    return e;
-                }
-            }),
-        );
-        for (const error of errors) {
-            if (error instanceof UnpurchasableVariantError) {
-                return error;
-            }
-            if (error !== undefined) {
-                throw error;
-            }
-        }
-        return undefined;
-    }
-
-    /**
-     * Whether the buyer of the Order can see the variant. The keys are resolved again, as an item
-     * added to an Order must not rest on cached ones. `orderCtx` is in the Order's Store.
-     */
-    private isVisibleToOrderBuyer(orderCtx: RequestContext, order: Order, variantId: ID): Promise<boolean> {
-        return this.buyerVisibilityService.isVisibleToBuyer(orderCtx, variantId, {
-            buyer: this.buyerIdentityService.forCustomer(orderCtx, order.customerId),
-            fresh: true,
-        });
-    }
-
-    /**
-     * The first line of a modification that cannot be bought. A variant that cannot be found is left
-     * to the OrderModifier, which reports it.
-     */
-    private async findUnpurchasableModification(
-        ctx: RequestContext,
-        input: ModifyOrderInput,
-        order: Order,
-    ): Promise<UnpurchasableVariantError | undefined> {
-        const newLines = [];
-        const visibilityCtx = await this.requestContextService.forOrderMarket(ctx, order);
-        for (const item of input.addItems ?? []) {
-            const sellerId = item.sellerId ?? null;
-            const variant = await this.findVariantToAdd(ctx, item.productVariantId, sellerId);
-            if (variant && sellerId != null && !(await this.isOfferListed(ctx, variant, sellerId))) {
-                // A Seller's offer needs the Seller's approved Listing in the Store
-                return new UnpurchasableVariantError(variant.id, 'NOT_LISTED');
-            }
-            if (variant && !(await this.isVisibleToOrderBuyer(visibilityCtx, order, variant.id))) {
-                return new UnpurchasableVariantError(variant.id, 'NOT_VISIBLE_TO_BUYER');
-            }
-            if (variant) {
-                newLines.push({
-                    variant,
-                    quantity: item.quantity,
-                    customFields: (item as any).customFields,
-                    sellerId,
-                });
-            }
-        }
-        const currencyChanged = ctx.currencyCode !== order.currencyCode;
-        return this.findUnpurchasableLine(ctx, order, [
-            ...newLines,
-            ...(currencyChanged ? this.linesToPrice(order) : []),
-        ]);
-    }
-
-    /**
-     * Whether the variant is missing or not listed in the Store. The Shop API reason of an
-     * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
-     */
-    private async isNotListed(
-        ctx: RequestContext,
-        productVariantId: ID,
-        sellerId: ID | null = null,
-    ): Promise<boolean> {
-        const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
-        if (!variant) {
-            return true;
-        }
-        const status = await this.productVariantService.getPurchasableStatus(ctx, variant, {
-            sellerId,
-            fresh: true,
-        });
-        return status.reason === 'NOT_LISTED';
-    }
-
-    /**
-     * The lines of the Order that are priced again when its currency changes.
-     */
-    private linesToPrice(order: Order) {
-        return order.lines
-            .filter(line => line.quantity > 0)
-            .map(line => ({
-                variant: line.productVariant,
-                quantity: line.quantity,
-                customFields: line.customFields,
-                sellerId: line.sellerId ?? null,
-            }));
     }
 
     /**
@@ -2704,7 +2404,7 @@ export class OrderService implements OnApplicationBootstrap {
         const { total: previousTotal, totalWithTax: previousTotalWithTax } = order;
         // A new line that cannot be bought fails the modification before anything is written, as
         // does any line when the modification changes the currency of the Order
-        const unpurchasable = await this.findUnpurchasableModification(ctx, input, order);
+        const unpurchasable = await this.orderPurchasabilityChecker.findUnpurchasableModification(ctx, input, order);
         if (unpurchasable) {
             return this.toNotPurchasableResult(ctx, unpurchasable);
         }
@@ -3838,7 +3538,7 @@ export class OrderService implements OnApplicationBootstrap {
                         );
                         if (
                             notPurchasable &&
-                            (await this.isNotListed(txCtx, line.productVariantId, line.sellerId))
+                            (await this.orderPurchasabilityChecker.isNotListed(txCtx, line.productVariantId, line.sellerId))
                         ) {
                             // A variant that is no longer listed fails the merge, which then keeps
                             // the Customer's Order as it was
