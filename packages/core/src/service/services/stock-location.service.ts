@@ -447,9 +447,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.UpdateStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.UpdateStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -477,9 +479,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.DeleteStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.DeleteStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

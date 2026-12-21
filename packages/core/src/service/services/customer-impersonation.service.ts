@@ -304,7 +304,7 @@ export class CustomerImpersonationService {
      * holds the permission through a global role assignment.
      */
     private isGlobalImpersonator(ctx: RequestContext): boolean {
-        return ctx.isGlobal && ctx.userHasPermissions([Permission.ImpersonateCustomer], 'global');
+        return ctx.isGlobal && ctx.userHasPermissions([Permission.ImpersonateCustomer], { kind: 'global' });
     }
 
     private hashCode(code: string): string {

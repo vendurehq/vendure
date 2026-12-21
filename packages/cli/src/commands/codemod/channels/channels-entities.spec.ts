@@ -27,6 +27,7 @@ export declare class Seller extends VendureEntity {}
 export declare class CustomerPool extends VendureEntity {}
 export interface ChannelAware { channels: Channel[] }
 export interface StoreAware { stores: Store[] }
+export type EntityOwner = { kind: 'global' } | { kind: 'store'; storeId: ID } | { kind: 'seller'; sellerId: ID };
 export interface StoreRecord { storeId: ID }
 export interface Owned { ownerStoreId: ID | null }
 export interface PoolScoped { poolId: ID }
@@ -35,8 +36,8 @@ export declare function OwnerColumns(): ClassDecorator;
 export declare function PoolScopedColumn(): ClassDecorator;
 export declare class RequestContext {
     get channelId(): ID; get storeId(): ID;
-    userHasPermissions(p: string[], target?: 'global' | { storeId?: ID; sellerId?: ID } | ID): boolean;
-    userHasAllPermissions(p: string[], target?: 'global' | { storeId?: ID; sellerId?: ID } | ID): boolean;
+    userHasPermissions(p: string[], target?: EntityOwner | ID): boolean;
+    userHasAllPermissions(p: string[], target?: EntityOwner | ID): boolean;
 }
 export declare class TransactionalConnection {
     findOneInChannel<T>(ctx: RequestContext, entity: new () => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
@@ -441,12 +442,16 @@ roleService.userHasPermissionOnChannel(ctx, channelId, 'ReadCatalog');
         expect(flagged).toBe(2);
         expect(text).toContain(
             todo(ApiMessages.permissionTarget('channelId')) +
-                "\nctx.userHasPermissions(['ReadCatalog'], { storeId: channelId });",
+                "\nctx.userHasPermissions(['ReadCatalog'], { kind: 'store', storeId: channelId });",
         );
-        expect(text).toContain("ctx.userHasAllPermissions(['ReadCatalog'], { storeId: storeId });");
-        expect(text).toContain("ctx.userHasPermissions(['ReadCatalog'], { storeId: ctx.storeId });");
         expect(text).toContain(
-            "roleService.userHasPermissionOn(ctx, { storeId: channelId }, 'ReadCatalog');",
+            "ctx.userHasAllPermissions(['ReadCatalog'], { kind: 'store', storeId: storeId });",
+        );
+        expect(text).toContain(
+            "ctx.userHasPermissions(['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
+        );
+        expect(text).toContain(
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: channelId });",
         );
         const second = again();
         expect(second.rewritten).toBe(0);
@@ -456,8 +461,8 @@ roleService.userHasPermissionOnChannel(ctx, channelId, 'ReadCatalog');
     it('leaves scope and global targets alone', () => {
         const { text, rewritten, flagged } = transform(
             preamble +
-                `ctx.userHasPermissions(['ReadCatalog'], 'global');
-ctx.userHasPermissions(['ReadCatalog'], { sellerId: 1 });
+                `ctx.userHasPermissions(['ReadCatalog'], { kind: 'global' });
+ctx.userHasPermissions(['ReadCatalog'], { kind: 'seller', sellerId: 1 });
 ctx.userHasPermissions(['ReadCatalog']);
 `,
         );

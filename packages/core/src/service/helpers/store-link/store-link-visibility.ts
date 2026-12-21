@@ -4,6 +4,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import type { EntityOwner } from '../../../connection/types';
 import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { restrictToReadPool } from '../utils/pool-scope';
@@ -21,12 +22,8 @@ export type StoreLinkVisibility = { kind: 'all' } | { kind: 'linked'; storeId: I
 
 /**
  * The kind of scope of a context, as far as the visibility of linked roots goes.
- *
- * @internal
  */
-export type StoreLinkVisibilityScope = 'global' | 'store' | 'seller';
-
-function getVisibilityScope(ctx: RequestContext): StoreLinkVisibilityScope {
+function getVisibilityScope(ctx: RequestContext): EntityOwner['kind'] {
     if (ctx.isSellerContext) {
         return 'seller';
     }
@@ -48,7 +45,7 @@ function getVisibilityScope(ctx: RequestContext): StoreLinkVisibilityScope {
 export function getStoreLinkVisibility(
     ctx: RequestContext,
     readPoolPermission: Permission,
-    scope: StoreLinkVisibilityScope = getVisibilityScope(ctx),
+    scope: EntityOwner['kind'] = getVisibilityScope(ctx),
 ): StoreLinkVisibility {
     if (scope === 'seller') {
         return { kind: 'none' };

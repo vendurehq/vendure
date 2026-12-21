@@ -1,4 +1,4 @@
-import { OwnerKind } from '@vendure/common/lib/generated-types';
+import { Owner, OwnerKind } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -8,11 +8,99 @@ import { sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 
 /**
- * The owner columns of an {@link Owned} entity.
+ * @description
+ * The owner columns of an {@link Owned} entity: the column form of an {@link EntityOwner}, which an
+ * entity is created or updated with. {@link getOwnerOf} and {@link toOwnerColumns} convert between
+ * the two.
+ *
+ * @internal
  */
-export interface OwnerColumnValues {
-    ownerStoreId: ID | null;
-    ownerSellerId: ID | null;
+export type OwnerColumnValues = Pick<Owned, 'ownerStoreId' | 'ownerSellerId'>;
+
+/**
+ * @description
+ * The owner of an entity, from its owner columns. The check constraint of the owner columns allows
+ * at most one of them to be set; both null is the global owner.
+ *
+ * @internal
+ */
+export function getOwnerOf(columns: OwnerColumnValues): EntityOwner {
+    if (columns.ownerSellerId != null) {
+        return { kind: 'seller', sellerId: columns.ownerSellerId };
+    }
+    return columns.ownerStoreId != null
+        ? { kind: 'store', storeId: columns.ownerStoreId }
+        : { kind: 'global' };
+}
+
+/**
+ * @description
+ * The owner columns of an entity with the given owner.
+ *
+ * @internal
+ */
+export function toOwnerColumns(owner: EntityOwner): OwnerColumnValues {
+    return {
+        ownerStoreId: owner.kind === 'store' ? owner.storeId : null,
+        ownerSellerId: owner.kind === 'seller' ? owner.sellerId : null,
+    };
+}
+
+/**
+ * @description
+ * True if both are the same owner: both global, the same Store, or the same Seller.
+ *
+ * @internal
+ */
+export function isSameOwner(a: EntityOwner, b: EntityOwner): boolean {
+    if (a.kind === 'store' && b.kind === 'store') {
+        return idsAreEqual(a.storeId, b.storeId);
+    }
+    if (a.kind === 'seller' && b.kind === 'seller') {
+        return idsAreEqual(a.sellerId, b.sellerId);
+    }
+    return a.kind === 'global' && b.kind === 'global';
+}
+
+/**
+ * @description
+ * The owner as the Admin API `Owner` type returns it. The GraphQL `OwnerKind` spells the kind in
+ * upper case.
+ *
+ * @internal
+ */
+export function toGraphQLOwner(owner: EntityOwner): Owner {
+    return {
+        kind: toOwnerKind(owner.kind),
+        storeId: owner.kind === 'store' ? owner.storeId : undefined,
+        sellerId: owner.kind === 'seller' ? owner.sellerId : undefined,
+    };
+}
+
+const OWNER_KINDS: Record<EntityOwner['kind'], OwnerKind> = {
+    global: OwnerKind.GLOBAL,
+    store: OwnerKind.STORE,
+    seller: OwnerKind.SELLER,
+};
+
+/**
+ * @description
+ * The GraphQL `OwnerKind` of an owner kind.
+ *
+ * @internal
+ */
+export function toOwnerKind(kind: EntityOwner['kind']): OwnerKind {
+    return OWNER_KINDS[kind];
+}
+
+/**
+ * @description
+ * The owner kind of a GraphQL `OwnerKind`.
+ *
+ * @internal
+ */
+export function fromOwnerKind(kind: OwnerKind): EntityOwner['kind'] {
+    return kind === OwnerKind.SELLER ? 'seller' : kind === OwnerKind.STORE ? 'store' : 'global';
 }
 
 /**
@@ -61,43 +149,6 @@ export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
         ownerStoreId: ctx.isGlobal ? null : ctx.storeId,
         ownerSellerId: null,
     };
-}
-
-/**
- * @description
- * True if the entity's base data may be edited in the context without a global permission: in a
- * global context, or when the context's Store owns the entity. A Seller context edits only its
- * Seller's own entities.
- *
- * @internal
- */
-export function canEditOwned(ctx: RequestContext, entity: Owned): boolean {
-    if (ctx.isSellerContext) {
-        return entity.ownerSellerId != null && idsAreEqual(entity.ownerSellerId, ctx.sellerId);
-    }
-    if (ctx.isGlobal) {
-        return true;
-    }
-    return (
-        entity.ownerSellerId == null &&
-        entity.ownerStoreId != null &&
-        idsAreEqual(entity.ownerStoreId, ctx.storeId)
-    );
-}
-
-/**
- * @description
- * The owner of an entity as the Admin API `Owner` type returns it.
- *
- * @internal
- */
-export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | null; sellerId: ID | null } {
-    if (entity.ownerSellerId != null) {
-        return { kind: OwnerKind.SELLER, storeId: null, sellerId: entity.ownerSellerId };
-    }
-    return entity.ownerStoreId != null
-        ? { kind: OwnerKind.STORE, storeId: entity.ownerStoreId, sellerId: null }
-        : { kind: OwnerKind.GLOBAL, storeId: null, sellerId: null };
 }
 
 /**
@@ -172,13 +223,8 @@ export function getFacetValuesHiddenFromContext<T extends Owned>(ctx: RequestCon
  * @internal
  */
 export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean {
-    if (entity.ownerStoreId == null && entity.ownerSellerId == null) {
-        return true;
-    }
-    const sameId = (a: ID | null, b: ID | null) => (a == null ? b == null : b != null && idsAreEqual(a, b));
-    return (
-        sameId(entity.ownerStoreId, other.ownerStoreId) && sameId(entity.ownerSellerId, other.ownerSellerId)
-    );
+    const owner = getOwnerOf(entity);
+    return owner.kind === 'global' || isSameOwner(owner, getOwnerOf(other));
 }
 
 /**
@@ -208,15 +254,4 @@ export function getStoreIdOfRead(ctx: RequestContext): ID | undefined {
  */
 export function getCatalogStoreIdOfRead(ctx: RequestContext): ID | undefined {
     return readsEveryOwner(ctx) && ctx.store == null ? undefined : getStoreIdOfRead(ctx);
-}
-
-/**
- * @description
- * True if both have the same owner.
- *
- * @internal
- */
-export function hasSameOwner(a: OwnerColumnValues, b: OwnerColumnValues): boolean {
-    const same = (x: ID | null, y: ID | null) => (x == null ? y == null : y != null && idsAreEqual(x, y));
-    return same(a.ownerStoreId, b.ownerStoreId) && same(a.ownerSellerId, b.ownerSellerId);
 }

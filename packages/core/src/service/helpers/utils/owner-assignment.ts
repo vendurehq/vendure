@@ -12,7 +12,8 @@ import { OwnerAccessChecker, STORE_OR_SELLER_OWNED } from '../owner-access-check
 
 import {
     getCatalogStoreIdOfRead,
-    hasSameOwner,
+    getOwnerOf,
+    isSameOwner,
     isReadableOwned,
     OwnerColumnValues,
     readableOrUndefined,
@@ -45,7 +46,7 @@ export async function changeOwner<T extends Owned & VendureEntity>(
         permissions,
         STORE_OR_SELLER_OWNED,
     );
-    if (hasSameOwner(previous, owner)) {
+    if (isSameOwner(getOwnerOf(previous), getOwnerOf(owner))) {
         return;
     }
     await deps.connection.getRepository(ctx, entityType).update(entity.id, owner as any);

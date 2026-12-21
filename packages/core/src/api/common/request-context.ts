@@ -21,7 +21,6 @@ import {
     holdsAllPermissions,
     holdsAnyPermission,
     holdsPermissionInAnyScope,
-    PermissionTarget,
 } from '../../common/permission-coverage';
 import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
@@ -31,6 +30,7 @@ import {
     CachedSession,
     CachedSessionUser,
 } from '../../config/session-cache/session-cache-strategy';
+import type { EntityOwner } from '../../connection/types';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
@@ -600,12 +600,12 @@ export class RequestContext {
      * The target defaults to the scope of this context: its Seller in a Seller context, else its
      * Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
      * that Store, and a global role assignment covers it, as it covers every Store. See
-     * {@link PermissionTarget} for the targets and which role assignments cover them:
+     * {@link EntityOwner} for the targets. Which role assignments cover them:
      *
-     * - `'global'`: only the User's global role assignments count. Use it for operations on
-     *   global data.
-     * - `{ storeId }`: the User's global assignments and those in that Store.
-     * - `{ sellerId }`: the User's global assignments and those for that Seller.
+     * - `{ kind: 'global' }`: only the User's global role assignments count. Use it for
+     *   operations on global data.
+     * - `{ kind: 'store', storeId }`: the User's global assignments and those in that Store.
+     * - `{ kind: 'seller', sellerId }`: the User's global assignments and those for that Seller.
      *
      * A Store or Seller assignment only counts with the permissions which apply at its scope (see
      * the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
@@ -617,7 +617,7 @@ export class RequestContext {
      * On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
      * with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
      * administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
-     * Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
+     * Explicit targets (e.g. `{ kind: 'global' }`) and scoped contexts always check only that target.
      *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
@@ -628,17 +628,17 @@ export class RequestContext {
      * ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
      *
      * // Returns true if user has UpdateStore in the Store with the given id
-     * ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+     * ctx.userHasPermissions([Permission.UpdateStore], { kind: 'store', storeId });
      *
      * // Returns true only if a global role assignment grants UpdateGlobalSettings
-     * ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
+     * ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' });
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param target What to check the permissions for. Defaults to the scope of this context.
-     * Since 4.0.0. A plain id is deprecated and is read as a Store id.
+     * @param target What to check the permissions for, since 4.0.0. Defaults to the scope of this
+     * context, see {@link RequestContext.permissionTarget}.
      */
-    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
+    userHasPermissions(permissions: Permission[], target?: EntityOwner): boolean {
         const user = this.session?.user;
         if (!user) {
             return false;
@@ -652,7 +652,7 @@ export class RequestContext {
         return holdsAnyPermission(
             user,
             permissions,
-            this.toPermissionTarget(target),
+            target ?? this.permissionTarget,
             getCustomPermissions(),
             this.permissionScopeOfContext,
         );
@@ -675,16 +675,16 @@ export class RequestContext {
      * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
      *
      * // Returns true only if user has BOTH permissions in the Store with the given id
-     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
+     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { kind: 'store', storeId });
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param target What to check the permissions for. Defaults to the scope of this context.
-     * Since 4.0.0. A plain id is deprecated, as in {@link userHasPermissions}.
+     * @param target What to check the permissions for, since 4.0.0. Defaults to the scope of this
+     * context, see {@link RequestContext.permissionTarget}.
      *
      * @since 3.6.0
      */
-    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
+    userHasAllPermissions(permissions: Permission[], target?: EntityOwner): boolean {
         const user = this.session?.user;
         if (!user) {
             return false;
@@ -708,7 +708,7 @@ export class RequestContext {
         return holdsAllPermissions(
             user,
             permissions,
-            this.toPermissionTarget(target),
+            target ?? this.permissionTarget,
             getCustomPermissions(),
             this.permissionScopeOfContext,
         );
@@ -736,17 +736,14 @@ export class RequestContext {
      *
      * @since 4.0.0
      */
-    get permissionTarget(): PermissionTarget {
+    get permissionTarget(): EntityOwner {
         // The kind of context decides: in a Seller context, the Seller's assignments count, and an
         // assignment in the Store which the context may also have does not
         if (this._seller?.id != null) {
-            return { sellerId: this._seller.id };
+            return { kind: 'seller', sellerId: this._seller.id };
         }
-        if (this._isGlobal) {
-            return 'global';
-        }
-        const storeId = this._store?.id;
-        return storeId != null ? { storeId } : 'global';
+        const storeId = this._isGlobal ? undefined : this._store?.id;
+        return storeId != null ? { kind: 'store', storeId } : { kind: 'global' };
     }
 
     /**
@@ -765,17 +762,6 @@ export class RequestContext {
             this.isUnscoped &&
             permissions.includes(Permission.Authenticated)
         );
-    }
-
-    private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {
-        if (target == null) {
-            return this.permissionTarget;
-        }
-        if (target === 'global' || typeof target === 'object') {
-            return target;
-        }
-        // A plain id is a Store id, as it was the id of the Channel which a Store mirrored
-        return { storeId: target };
     }
 
     /**

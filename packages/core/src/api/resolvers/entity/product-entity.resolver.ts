@@ -14,7 +14,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
-import { readableOrUndefined, toOwnerResult } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, readableOrUndefined, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
@@ -178,6 +178,6 @@ export class ProductAdminEntityResolver {
 
     @ResolveField()
     owner(@Parent() product: Product) {
-        return toOwnerResult(product);
+        return toGraphQLOwner(getOwnerOf(product));
     }
 }

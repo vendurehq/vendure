@@ -700,13 +700,13 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
         expect(text).toContain(
-            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAllPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasAllPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
     });
 
@@ -716,7 +716,7 @@ declare const roleService: RoleService;
 roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channel?.id, ['ReadCatalog']);
 `);
         expect(flagged).toBe(1);
-        expect(text).not.toContain('userHasAnyPermissionsOn(');
+        expect(text).not.toContain('userHasPermissionsFresh(');
     });
 
     it('flags entities that are not core entities', () => {
