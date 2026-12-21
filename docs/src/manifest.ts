@@ -659,11 +659,6 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/extending-the-dashboard/navigation/index.mdx'),
                 },
                 {
-                    title: 'Alerts',
-                    slug: 'alerts',
-                    file: file('docs/guides/extending-the-dashboard/alerts/index.mdx'),
-                },
-                {
                     title: 'Hotspot Editor',
                     slug: 'hotspot-editor',
                     file: file('docs/guides/extending-the-dashboard/hotspot-editor/index.mdx'),

@@ -632,7 +632,7 @@ describe('SetMarketPrice', () => {
         );
         await waitFor(() =>
             expect(screen.getByTestId('market-price-channels-truncated').textContent).toBe(
-                'Only the first 1 of 120 sales channels of this Store are listed.',
+                'Only the first 1 of 120 Sales Channels of this Store are listed.',
             ),
         );
     });

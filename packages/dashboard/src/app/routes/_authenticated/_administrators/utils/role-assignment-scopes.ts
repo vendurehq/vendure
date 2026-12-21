@@ -214,25 +214,3 @@ export function filterAssignmentGroups<T extends RoleAssignmentValue>(
         return shown.length ? [{ group, shown }] : [];
     });
 }
-
-/**
- * True if the label contains the search term, ignoring case. An empty term matches everything.
- */
-export function labelMatches(label: string, term: string): boolean {
-    return label.toLowerCase().includes(term.trim().toLowerCase());
-}
-
-/**
- * The list filter for searching Stores. Stores are searched by code, but the default Store is
- * shown as `defaultStoreLabel`, so a term that matches that label finds it too.
- */
-export function storeSearchFilter(term: string, defaultStoreLabel: string, defaultStoreCode: string) {
-    const needle = term.trim();
-    if (!needle) {
-        return {};
-    }
-    const byCode = { code: { contains: needle } };
-    return labelMatches(defaultStoreLabel, needle)
-        ? { _or: [byCode, { code: { eq: defaultStoreCode } }] }
-        : byCode;
-}

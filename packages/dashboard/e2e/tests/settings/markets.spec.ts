@@ -36,7 +36,7 @@ test.describe('Markets', () => {
         listPath: '/markets',
         listTitle: 'Markets',
         newButtonLabel: 'New Market',
-        newPageTitle: 'New market',
+        newPageTitle: 'New Market',
         createFields: [
             { label: 'Code', value: 'e2e-test-market' },
             { label: 'Currency', value: 'Swiss Franc', type: 'select' },
@@ -58,7 +58,7 @@ test.describe('Market settings', () => {
         new BaseDetailPage(page, {
             newPath: '/markets/new',
             pathPrefix: '/markets/',
-            newTitle: 'New market',
+            newTitle: 'New Market',
         });
 
     // The Store page's Markets table and the sidebar Market picker once shared a query key, so in
@@ -84,12 +84,12 @@ test.describe('Market settings', () => {
 
     test('should add a second market to a store from the store page', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            // "Add market" shows where it creates in this Store: in All Stores or the Store's own scope
+            // "Add Market" shows where it creates in this Store: in All Stores or the Store's own scope
             await startInAllStores(page);
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
-            await markets.getByRole('link', { name: 'Add market' }).click();
+            await markets.getByRole('link', { name: 'Add Market' }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/new\\?storeId=${storeId}`));
 
             const dp = detailPage(page);
@@ -97,7 +97,7 @@ test.describe('Market settings', () => {
             await dp.fillInput('Code', marketCode);
             await dp.selectOption('Currency', 'Swiss Franc');
             await dp.clickCreate();
-            await dp.expectSuccessToast(/Successfully created market/);
+            await dp.expectSuccessToast(/Successfully created Market/);
             await dp.expectNavigatedToExisting();
             marketId = page.url().split('/').pop()!;
 
@@ -163,7 +163,7 @@ test.describe('Market settings', () => {
 
             await dp.selectOption('Tax country', 'Austria');
             await dp.clickUpdate();
-            await dp.expectSuccessToast(/Successfully updated market/);
+            await dp.expectSuccessToast(/Successfully updated Market/);
             await page.reload();
             await expect(dp.formItem('Tax country').getByRole('combobox')).toContainText('Austria', {
                 timeout: 10_000,
@@ -171,7 +171,7 @@ test.describe('Market settings', () => {
 
             await dp.selectOption('Tax country', 'None');
             await dp.clickUpdate();
-            await dp.expectSuccessToast(/Successfully updated market/);
+            await dp.expectSuccessToast(/Successfully updated Market/);
             const { market } = await fixtures.gql(`query ($id: ID!) { market(id: $id) { taxCountryCode } }`, {
                 id: marketId,
             });
@@ -193,7 +193,7 @@ test.describe('Markets in the All Stores scope', () => {
             await expect(page.locator('tbody tr').first()).toBeVisible();
 
             await picker.click();
-            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByPlaceholder('Search Stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(picker).toContainText(storeCode);
             // The default Market of a Store has the Store's code
@@ -208,14 +208,14 @@ test.describe('Markets in the All Stores scope', () => {
             const dp = new BaseDetailPage(page, {
                 newPath: '/markets/new',
                 pathPrefix: '/markets/',
-                newTitle: 'New market',
+                newTitle: 'New Market',
             });
             await dp.expectNewPageLoaded();
             const code = `e2e-global-market-${suffix}`;
             await dp.fillInput('Code', code);
             await dp.selectOption('Currency', 'Swiss Franc');
             await dp.clickCreate();
-            await dp.expectSuccessToast(/Successfully created market/);
+            await dp.expectSuccessToast(/Successfully created Market/);
             await dp.expectNavigatedToExisting();
             const { market } = await fixtures.gql(`query ($id: ID!) { market(id: $id) { storeId } }`, {
                 id: page.url().split('/').pop()!,
@@ -236,12 +236,12 @@ test.describe('Markets of another Store', () => {
             await expect(picker).toContainText(`e2e-markets-crud-${suffix}`, { timeout: 10_000 });
 
             await picker.click();
-            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByPlaceholder('Search Stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(picker).toContainText(storeCode);
             const row = page.locator('tbody').getByText(storeCode, { exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
-            await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+            await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
             await saveScreenshot(page, 'oss-2005-3d-markets-global-admin');
 
             await row.click();

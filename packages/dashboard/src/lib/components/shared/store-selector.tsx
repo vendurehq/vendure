@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Combobox,
@@ -7,7 +8,6 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/vdb/components/ui/combobox.js';
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { ScopeStore } from '@/vdb/providers/scope-provider.js';
@@ -19,7 +19,15 @@ import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
-export interface StorePickerProps {
+/**
+ * @description
+ * Props for {@link StoreSelector}.
+ *
+ * @docsCategory components
+ * @docsPage StoreSelector
+ * @since 4.0.0
+ */
+export interface StoreSelectorProps {
     value: string | undefined;
     onChange: (storeId: string) => void;
     /**
@@ -32,35 +40,41 @@ export interface StorePickerProps {
 }
 
 /** An option of the picker: "All Stores", which `allStores` adds, or a Store. */
-type StorePickerItem = { kind: 'all' } | { kind: 'store'; store: ScopeStore };
+type StoreSelectorItem = { kind: 'all' } | { kind: 'store'; store: ScopeStore };
 
-const ALL_STORES_ITEM: StorePickerItem = { kind: 'all' };
+const ALL_STORES_ITEM: StoreSelectorItem = { kind: 'all' };
 
-const itemKey = (item: StorePickerItem) => (item.kind === 'all' ? 'all-stores' : item.store.id);
+const itemKey = (item: StoreSelectorItem) => (item.kind === 'all' ? 'all-stores' : item.store.id);
 
 /**
- * Picks the Store a page shows, such as a settings page in the All Stores scope, from the paged
- * and searchable list of the Stores the administrator covers.
+ * @description
+ * Picks a Store from the paged and searchable list of the Stores the administrator covers, such
+ * as the Store a settings page shows in the All Stores scope. The default Store is named
+ * "Default Store".
+ *
+ * @docsCategory components
+ * @docsPage StoreSelector
+ * @since 4.0.0
  */
-export function StorePicker({ value, onChange, allStores, label }: Readonly<StorePickerProps>) {
+export function StoreSelector({ value, onChange, allStores, label }: Readonly<StoreSelectorProps>) {
     const { t } = useLingui();
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
-    const defaultStoreLabel = t`Default store`;
-    const stores = useScopeStoreList(open, debouncedTerm, defaultStoreLabel);
+    const storeCodeLabel = useStoreCodeLabel();
+    const stores = useScopeStoreList(open, debouncedTerm);
     const scopes = useMemo(() => (value ? [{ kind: 'STORE' as const, storeId: value }] : []), [value]);
     const { labelFor } = useScopeLabels(scopes);
     const anchor = useRef<HTMLButtonElement>(null);
     const allStoresLabel = t`All Stores`;
-    const labelOf = (item: StorePickerItem) => {
+    const labelOf = (item: StoreSelectorItem) => {
         if (item.kind === 'all') {
             return allStoresLabel;
         }
-        return item.store.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : item.store.code;
+        return storeCodeLabel(item.store.code);
     };
     const storeItems = useMemo(
-        () => stores.items.map((store): StorePickerItem => ({ kind: 'store', store })),
+        () => stores.items.map((store): StoreSelectorItem => ({ kind: 'store', store })),
         [stores.items],
     );
     // "All Stores" is not a Store, so a search for Stores leaves it out
@@ -81,7 +95,7 @@ export function StorePicker({ value, onChange, allStores, label }: Readonly<Stor
             items={items}
             filter={null}
             value={selected}
-            onValueChange={(item: StorePickerItem | null) => {
+            onValueChange={(item: StoreSelectorItem | null) => {
                 if (item) {
                     if (item.kind === 'all') {
                         allStores?.onSelect();
@@ -102,7 +116,7 @@ export function StorePicker({ value, onChange, allStores, label }: Readonly<Stor
             inputValue={searchTerm}
             onInputValueChange={setSearchTerm}
             itemToStringLabel={labelOf}
-            isItemEqualToValue={(a: StorePickerItem, b: StorePickerItem) => itemKey(a) === itemKey(b)}
+            isItemEqualToValue={(a: StoreSelectorItem, b: StoreSelectorItem) => itemKey(a) === itemKey(b)}
             onLoadMore={stores.fetchNextPage}
             hasMore={stores.hasNextPage}
             isLoading={stores.isLoading || stores.isFetchingNextPage || searchTerm !== debouncedTerm}
@@ -120,15 +134,15 @@ export function StorePicker({ value, onChange, allStores, label }: Readonly<Stor
             </ComboboxPrimitive.Trigger>
             <ComboboxContent anchor={anchor} className="w-72">
                 <ComboboxInput
-                    aria-label={t`Search stores...`}
-                    placeholder={t`Search stores...`}
+                    aria-label={t`Search Stores...`}
+                    placeholder={t`Search Stores...`}
                     showTrigger={false}
                 />
                 <ComboboxEmpty>
                     <Trans>No results found</Trans>
                 </ComboboxEmpty>
                 <ComboboxList>
-                    {(item: StorePickerItem) => (
+                    {(item: StoreSelectorItem) => (
                         <ComboboxItem key={itemKey(item)} value={item}>
                             {labelOf(item)}
                         </ComboboxItem>

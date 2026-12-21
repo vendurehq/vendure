@@ -142,7 +142,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
             toast.success('Language settings updated successfully');
         },
         onError: (error: any) => {
-            toast.error(`Failed to update market settings: ${error.message}`);
+            toast.error(`Failed to update Market settings: ${error.message}`);
         },
     });
 
@@ -329,7 +329,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                     <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
                                         <AlertCircle className="h-4 w-4 text-muted-foreground" />
                                         <span className="text-sm text-muted-foreground">
-                                            <Trans>You don't have permission to view market settings</Trans>
+                                            <Trans>You don't have permission to view Market settings</Trans>
                                         </span>
                                     </div>
                                 ) : (
@@ -357,7 +357,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                                 <p className="text-xs text-muted-foreground">
                                                     <Trans>
                                                         Select from globally available languages for this
-                                                        market
+                                                        Market
                                                     </Trans>
                                                 </p>
                                             )}

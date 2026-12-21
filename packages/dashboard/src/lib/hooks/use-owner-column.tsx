@@ -1,6 +1,6 @@
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
 import { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import {
     GLOBAL_OWNER_VALUE,
@@ -75,6 +75,7 @@ const hiddenColumn: ColumnDefWithMetaDependencies<any> = {
  */
 export function useOwnerColumn(options: OwnerColumnOptions = {}) {
     const { t } = useLingui();
+    const storeCodeLabel = useStoreCodeLabel();
     const { isGlobal, stores } = useScope();
     const { getOwner, dependencies } = options;
     const storeItems = stores.items;
@@ -96,7 +97,7 @@ export function useOwnerColumn(options: OwnerColumnOptions = {}) {
                 { label: t`Global`, value: GLOBAL_OWNER_VALUE },
                 { label: t`Any Seller`, value: SELLER_OWNER_VALUE },
                 ...storeItems.map(store => ({
-                    label: store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code,
+                    label: storeCodeLabel(store.code),
                     value: storeOwnerValue(store.id),
                 })),
             ],

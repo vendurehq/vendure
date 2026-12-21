@@ -13,7 +13,9 @@ import type {
 } from './market-price.graphql.js';
 
 export type PriceMarket = ResultOf<typeof marketPriceMarketsDocument>['markets']['items'][number];
-export type PriceChannel = ResultOf<typeof marketPriceChannelsDocument>['salesChannels']['items'][number];
+export type PriceSalesChannel = ResultOf<
+    typeof marketPriceChannelsDocument
+>['salesChannels']['items'][number];
 export type MarketPriceEntry = ResultOf<typeof priceListEntriesDocument>['priceListEntries']['items'][number];
 export type BuyerPriceRow = ResultOf<typeof marketPricePreviewDocument>['previewBuyerPrices'][number];
 export type PreviewInput = VariablesOf<typeof marketPricePreviewDocument>['input'];
@@ -23,7 +25,7 @@ export type SaveFailure = ResultOf<
 >['savePriceListEntryChanges']['failures'][number];
 
 /** An empty list of allowed Markets means every Market of the Store. */
-export function allowsMarket(channel: Pick<PriceChannel, 'allowedMarkets'>, marketId: string) {
+export function allowsMarket(channel: Pick<PriceSalesChannel, 'allowedMarkets'>, marketId: string) {
     return !channel.allowedMarkets.length || channel.allowedMarkets.some(market => market.id === marketId);
 }
 
@@ -46,7 +48,7 @@ export type MarketPriceChange = { kind: 'set'; price: number } | { kind: 'remove
  * The sales channel the estimate uses by default: the Store's default channel when it sells in
  * the Market, else the first one that does.
  */
-export function defaultChannel(channels: readonly PriceChannel[], marketId: string) {
+export function defaultChannel(channels: readonly PriceSalesChannel[], marketId: string) {
     const selling = channels.filter(channel => allowsMarket(channel, marketId));
     return selling.find(channel => channel.isDefault) ?? selling[0];
 }
@@ -68,7 +70,7 @@ export interface Destination {
 export function previewDestinations(
     market: PriceMarket,
     markets: readonly PriceMarket[],
-    channel: PriceChannel | undefined,
+    channel: PriceSalesChannel | undefined,
 ) {
     const countries = market.countries.filter(country => country.enabled);
     const own: Destination[] = countries.length

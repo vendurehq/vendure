@@ -42,7 +42,7 @@ export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<Stor
                 ({market.currencyCode})
             </p>
             <p className="text-muted-foreground">
-                <Trans>A sales channel can have a different default Market.</Trans>
+                <Trans>A Sales Channel can have a different default Market.</Trans>
             </p>
             <ReturnToVariant variantId={variantId} />
         </div>

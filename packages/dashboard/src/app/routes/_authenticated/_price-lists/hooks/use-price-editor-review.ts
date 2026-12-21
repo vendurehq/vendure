@@ -19,7 +19,7 @@ import {
     type PreviewRow,
     type ReviewPlan,
     type ReviewRow,
-    type StoreChannels,
+    type StoreSalesChannels,
 } from '../utils/price-editor-review.js';
 
 /** A row of the review: its result, or why it has none. */
@@ -74,10 +74,10 @@ export function usePriceEditorReview({
                 (await api.query(marketPriceChannelsDocument, { storeId }, headers)).salesChannels.items,
         })),
     });
-    const channels = new Map<string, StoreChannels>(
+    const channels = new Map<string, StoreSalesChannels>(
         storeIds.map((storeId, index) => {
             const query = channelQueries[index];
-            const state: StoreChannels = query.data
+            const state: StoreSalesChannels = query.data
                 ? { kind: 'loaded', channels: query.data }
                 : query.isError
                   ? { kind: isForbiddenError(query.error) ? 'forbidden' : 'error' }

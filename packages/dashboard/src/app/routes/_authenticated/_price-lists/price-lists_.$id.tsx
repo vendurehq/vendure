@@ -34,14 +34,29 @@ import { useDuplicatePriceList } from './hooks/use-duplicate-price-list.js';
 import { PRICE_LIST_DETAIL_PAGE_ID, usePriceListDetail } from './hooks/use-price-list-detail.js';
 import { priceListDetailDocument } from './price-lists.graphql.js';
 
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof PRICE_LIST_DETAIL_PAGE_ID = 'price-list-detail';
+
 /** A price list is shared, or owned by a Store or a Seller. */
 const OWNER_KINDS = ['GLOBAL', 'STORE', 'SELLER'] as const;
 
 export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/$id')({
     component: PriceListDetailPage,
     ...storeSearchRouteOptions,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'enabled', rows: 1 },
+                { column: 'side', blockId: 'owner', content: 'list', rows: 1, title: true },
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                { column: 'main', blockId: 'targets', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'entries', content: 'table', rows: 5 },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
-        pageId: PRICE_LIST_DETAIL_PAGE_ID,
+        pageId,
         localScope: getLocationStoreScope,
         queryDocument: priceListDetailDocument,
         breadcrumb: (isNew, entity) => [
@@ -74,7 +89,7 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const duplicate = useDuplicatePriceList(entity ?? undefined);
 
     return (
-        <Page pageId={PRICE_LIST_DETAIL_PAGE_ID} form={form} submitHandler={submitHandler} entity={entity}>
+        <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{isNew ? <Trans>New price list</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
                 <ActionBarItem

@@ -293,9 +293,9 @@ export function SetupChecklist({
 
     const title = <Trans>Store setup</Trans>;
     const description = isError ? (
-        <Trans>This server cannot check the store setup.</Trans>
+        <Trans>This server cannot check the Store setup.</Trans>
     ) : isPending || !report ? (
-        <Trans>Checking the store setup…</Trans>
+        <Trans>Checking the Store setup…</Trans>
     ) : hasErrors ? (
         <Trans>Fix these before this channel can take orders.</Trans>
     ) : findings.length > 0 ? (

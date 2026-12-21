@@ -7,14 +7,12 @@ import {
     GLOBAL_SCOPE,
     groupAssignmentsByRole,
     initialAssignmentScopes,
-    labelMatches,
     removeAssignments,
     RoleAssignmentValue,
     roleIdsInEffectAt,
     scopesInUse,
     sellerScope,
     storeScope,
-    storeSearchFilter,
     toRoleAssignmentInputs,
 } from './role-assignment-scopes.js';
 
@@ -145,23 +143,6 @@ describe('filterAssignmentGroups', () => {
 
     it('drops the roles with no match', () => {
         expect(filterAssignmentGroups(groups, 'nothing', roleLabel, scopeLabel)).toEqual([]);
-    });
-});
-
-describe('storeSearchFilter', () => {
-    it('searches by code, and finds the default Store by its label', () => {
-        expect(storeSearchFilter('', 'Default store', 'default-store')).toEqual({});
-        expect(storeSearchFilter('shop', 'Default store', 'default-store')).toEqual({
-            code: { contains: 'shop' },
-        });
-        expect(storeSearchFilter(' Default ', 'Default store', 'default-store')).toEqual({
-            _or: [{ code: { contains: 'Default' } }, { code: { eq: 'default-store' } }],
-        });
-    });
-
-    it('matches labels ignoring case', () => {
-        expect(labelMatches('Store 12', 'store 1')).toBe(true);
-        expect(labelMatches('Store 12', 'seller')).toBe(false);
     });
 });
 

@@ -232,7 +232,7 @@ function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; 
             )}
             <p>
                 <Trans>
-                    For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts,
+                    For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts,
                     promotions and delivery are not included.
                 </Trans>
             </p>
@@ -507,7 +507,7 @@ function NotCheckedText({ row }: Readonly<{ row: ReviewRowState }>) {
         case 'noChannel':
             return (
                 <p className="text-muted-foreground">
-                    <Trans>Not checked: no sales channel sells in this Market</Trans>
+                    <Trans>Not checked: no Sales Channel sells in this Market</Trans>
                 </p>
             );
         default:

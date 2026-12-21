@@ -715,7 +715,7 @@ test.describe('owners in the product list', () => {
                 await fixtures.createProduct(otherProductName, { salesChannelToken: otherStoreCode });
                 const picker = page.getByTestId('store-picker');
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(otherStoreCode);
+                await page.getByPlaceholder('Search Stores...').fill(otherStoreCode);
                 await page.getByRole('option', { name: otherStoreCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${otherStoreId}\\b`));
                 await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
@@ -835,9 +835,9 @@ test.describe('the Store which sells the products of the list', () => {
                         request.headers()['vendure-store'] === storeId,
                 );
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
-                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
                 await listRequest;
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
@@ -926,10 +926,10 @@ test.describe('the Store which sells the products of the list', () => {
                 await lp.goto();
                 await lp.expectLoaded();
                 await page.getByTestId('store-picker').click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 
                 const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
                 await expect(lp.newButton).toHaveAttribute('href', newProductUrl);

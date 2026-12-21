@@ -17,6 +17,10 @@ msgstr ""
 msgid "You do not have permission to create new options. Choose an existing option."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No Sales Channels in this Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Full Name"
@@ -115,6 +119,10 @@ msgstr "Parolă nouă"
 msgid "New role"
 msgstr "Rol nou"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter Stores..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "This price list no longer exists"
 msgstr "Această listă de prețuri nu mai există"
@@ -195,6 +203,10 @@ msgstr "Varianta este suspendată în acest magazin. <0>Reluați-o din Magazine<
 msgid "Select a reason..."
 msgstr "Alege un motiv..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr ""
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Implicit"
 msgstr ""
@@ -232,11 +244,15 @@ msgstr "Proiecte"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "New store"
-msgstr ""
+#~ msgid "New store"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A Sales Channel can have a different default Market."
 msgstr ""
 
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -265,8 +281,8 @@ msgstr ""
 #~ msgstr "Ești sigur că vrei să ștergi {0} {entityName}?"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add store"
-msgstr ""
+#~ msgid "Add store"
+#~ msgstr ""
 
 #: src/lib/providers/format-messages.ts
 msgid "Displays the mobile sidebar."
@@ -303,8 +319,8 @@ msgid "Duplicating... ({0}/{1})"
 msgstr "Se duplică... ({0}/{1})"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "No sales channel sells in this Market."
-msgstr "Niciun canal de vânzări nu vinde pe această piață."
+#~ msgid "No sales channel sells in this Market."
+#~ msgstr "Niciun canal de vânzări nu vinde pe această piață."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -401,6 +417,8 @@ msgctxt "current channel"
 msgid "Current"
 msgstr "Curent"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 msgid "New Store"
 msgstr ""
@@ -523,6 +541,10 @@ msgstr ""
 msgid "{before} becomes {after}"
 msgstr "{before} devine {after}"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Sales Channel offers only these products and variants."
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-option-list.tsx
@@ -538,8 +560,8 @@ msgid "When enabled, this variant is available in every Store where it is listed
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Could not load sales channels."
-msgstr "Nu s-au putut încărca canalele de vânzări."
+#~ msgid "Could not load sales channels."
+#~ msgstr "Nu s-au putut încărca canalele de vânzări."
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
@@ -629,8 +651,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "Nu au fost definite încă grupuri de opțiuni. Adaugă grupuri de opțiuni atunci când variantele diferă printr-o proprietate comună (ex., Mărime, Culoare, Material). Fără ele, adaugă variantele una câte una mai jos."
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of this sales channel does not offer the variant."
-msgstr "Sortimentul acestui canal de vânzare nu oferă varianta."
+#~ msgid "The assortment of this sales channel does not offer the variant."
+#~ msgstr "Sortimentul acestui canal de vânzare nu oferă varianta."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
@@ -655,6 +677,10 @@ msgstr "Catalogul preia prețul {0} din {1}"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Product variant"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Sales Channel does not offer the variant."
 msgstr ""
 
 #: src/lib/components/layout/command-palette.tsx
@@ -940,6 +966,10 @@ msgstr "{count} filtre"
 msgid "Choose a password to finish setting up your administrator account."
 msgstr ""
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "You don't have permission to view Market settings"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "Nu s-au putut încărca comenzile"
@@ -965,8 +995,8 @@ msgid "breadcrumb"
 msgstr "Fir de navigare"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Successfully updated sales channel"
-msgstr ""
+#~ msgid "Successfully updated sales channel"
+#~ msgstr ""
 
 #. placeholder {0}: scope.storeId
 #: src/lib/hooks/use-scope-labels.ts
@@ -1048,6 +1078,10 @@ msgstr "Acesta este conținutul colecției <0>{collectionName}</0>."
 msgid "private"
 msgstr "privat"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully updated Sales Channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully created product option"
 msgstr "Opțiunea produsului a fost creată cu succes"
@@ -1089,9 +1123,9 @@ msgstr "Oraș"
 msgid "Default billing"
 msgstr ""
 
-#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
+#: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
@@ -1102,8 +1136,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Default market"
-msgstr ""
+#~ msgid "Default market"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1213,8 +1247,8 @@ msgid "Inherit filters"
 msgstr "Moștenește filtre"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view market settings"
-msgstr ""
+#~ msgid "You don't have permission to view market settings"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
@@ -1330,10 +1364,9 @@ msgstr ""
 msgid "Select shipping methods"
 msgstr "Selectează metodele de livrare"
 
-#. placeholder {0}: page + 1
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
-msgstr ""
+#~ msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+#~ msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1697,6 +1730,10 @@ msgstr "Finalizează ciorna"
 msgid "This deletes the administrator. They can no longer use the invite link."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Sales Channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a Sales Channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
 msgstr ""
@@ -1975,8 +2012,8 @@ msgid "Administration"
 msgstr "Administrare"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Successfully created market"
-msgstr ""
+#~ msgid "Successfully created market"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
@@ -1991,13 +2028,17 @@ msgstr "Client"
 msgid "Unknown tax-inclusive rate"
 msgstr "Cotă cu taxă inclusă necunoscută"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, Sales Channels and price lists."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
 msgstr "Metadate returnate de procesatorul de plăți."
 
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select stores"
-msgstr ""
+#~ msgid "Select stores"
+#~ msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Hide it in {channel} without affecting other channels."
@@ -2018,8 +2059,8 @@ msgid "Error loading order history: {0}"
 msgstr "Eroare la încărcarea istoricului comenzii: {0}"
 
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Filter stores..."
-msgstr ""
+#~ msgid "Filter stores..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -2190,6 +2231,10 @@ msgstr "Selectează rândul"
 msgid "Permissions"
 msgstr "Permisiuni"
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully created Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Shipping address changed"
 msgstr "Adresa de livrare a fost modificată"
@@ -2270,6 +2315,10 @@ msgstr "Nu s-a putut crea atributul"
 msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Nu s-au putut anula articolele comenzii"
@@ -2295,6 +2344,10 @@ msgstr "Alocat"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "Prețul pentru {variantName} în {listName}, de la cantitatea {minQuantity}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a Sales Channel"
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2393,6 +2446,10 @@ msgstr "Domeniu"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{0}% markup across the list"
 msgstr "Adaos de {0}% pe întreaga listă"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "Search Sales Channels..."
+msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 #~ msgid "Applies to <0/> only. Each channel has its own value."
@@ -2552,6 +2609,10 @@ msgstr "Deschide opțiunile"
 msgid "Cancel payment"
 msgstr "Anulează plata"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading Markets…"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select products from the catalog"
 msgstr ""
@@ -2571,8 +2632,8 @@ msgid "Loading prices…"
 msgstr "Se încarcă prețurile…"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Not in this sales channel"
-msgstr ""
+#~ msgid "Not in this sales channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx
@@ -2606,6 +2667,12 @@ msgstr "Aici apare varianta salvată. Salvați modificările pentru a le verific
 msgid "Regenerate slug from source field"
 msgstr "Regenerează identificator URL din câmpul sursă"
 
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more Markets to edit ({0} of {1})"
+msgstr ""
+
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
 msgstr ""
@@ -2622,11 +2689,11 @@ msgstr ""
 msgid "Search facets..."
 msgstr "Caută atribute..."
 
-#: src/app/common/settings-store/store-picker.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/components/shared/store-selector.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "No results found"
@@ -2643,6 +2710,10 @@ msgstr "Setează o adresă de livrare și selectează o metodă de livrare"
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax ({country})"
 msgstr "inclusiv taxa de {rate}% ({country})"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Add Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -2741,6 +2812,10 @@ msgstr ""
 msgid "Open the Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #~ msgid "Stored price, from quantity 1"
 #~ msgstr "Preț salvat, de la cantitatea 1"
@@ -2788,6 +2863,10 @@ msgstr ""
 msgid ", {0} selected"
 msgstr ", {0} selectate"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully created Sales Channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Price lists in the columns"
 msgstr "Liste de prețuri în coloane"
@@ -2824,8 +2903,8 @@ msgstr "Comută bara laterală"
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
-msgid "Default store"
-msgstr "Canal implicit"
+#~ msgid "Default store"
+#~ msgstr "Canal implicit"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2889,8 +2968,8 @@ msgid "Refund total"
 msgstr "Total rambursare"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "Not checked: no sales channel sells in this Market"
-msgstr "Neverificat: niciun canal de vânzări nu vinde pe această piață"
+#~ msgid "Not checked: no sales channel sells in this Market"
+#~ msgstr "Neverificat: niciun canal de vânzări nu vinde pe această piață"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -2935,8 +3014,8 @@ msgid "Edit focal point"
 msgstr "Editează punctul focal"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A sales channel can have a different default Market."
-msgstr "Un canal de vânzare poate avea altă piață implicită."
+#~ msgid "A sales channel can have a different default Market."
+#~ msgstr "Un canal de vânzare poate avea altă piață implicită."
 
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
@@ -3215,6 +3294,10 @@ msgid "New Customer"
 msgstr "Client Nou"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default Sales Channel's token."
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Store list"
 msgstr "Lista magazinelor"
@@ -3228,8 +3311,8 @@ msgid "Latest Orders"
 msgstr "Comenzi recente"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
-msgstr "Niciun canal de vânzare al magazinului nu vinde pe această piață. <0>Deschideți magazinul</0> pentru a permite piața într-un canal de vânzare."
+#~ msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+#~ msgstr "Niciun canal de vânzare al magazinului nu vinde pe această piață. <0>Deschideți magazinul</0> pentru a permite piața într-un canal de vânzare."
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
@@ -3241,13 +3324,21 @@ msgid "+ {leftOver} more"
 msgstr "+ încă {leftOver}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Your role cannot read sales channels, so buyer prices are not estimated."
-msgstr "Rolul dvs. nu poate vedea canalele de vânzări, deci prețurile pentru cumpărători nu sunt estimate."
+#~ msgid "Your role cannot read sales channels, so buyer prices are not estimated."
+#~ msgstr "Rolul dvs. nu poate vedea canalele de vânzări, deci prețurile pentru cumpărători nu sunt estimate."
 
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
 msgstr "{0, plural, one {A fost eliminată # țară din zonă} few {Au fost eliminate # țări din zonă} other {Au fost eliminate # de țări din zonă}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Checking the Store setup…"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels. <0>Open the Store</0> to see the rest."
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
@@ -3308,8 +3399,8 @@ msgid "Countries"
 msgstr "Țări"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No sales channel"
-msgstr "Niciun canal de vânzare"
+#~ msgid "No sales channel"
+#~ msgstr "Niciun canal de vânzare"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3338,6 +3429,11 @@ msgstr "Nu s-a putut redenumi vizualizarea"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Countries and stock"
+msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading Stores..."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -3392,8 +3488,8 @@ msgid "Sample Formatting"
 msgstr "Formatare exemplu"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-msgstr "Verificat pentru un vizitator în canalul de vânzări {channelCode}. Un rând arată un preț pentru cumpărător doar când strategia de prețuri oferă totuși unul, de exemplu un preț convertit. Nu este un preț din catalog."
+#~ msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+#~ msgstr "Verificat pentru un vizitator în canalul de vânzări {channelCode}. Un rând arată un preț pentru cumpărător doar când strategia de prețuri oferă totuși unul, de exemplu un preț convertit. Nu este un preț din catalog."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -3402,8 +3498,8 @@ msgstr "Opțiune nouă"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Allowed markets"
-msgstr ""
+#~ msgid "Allowed markets"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "excl. tax"
@@ -3664,6 +3760,10 @@ msgstr ""
 msgid "New tax category"
 msgstr "Categorie de taxă nouă"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to create Sales Channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
@@ -3686,8 +3786,8 @@ msgstr "Se elimină la salvare. Apoi:"
 #~ msgstr "{0, plural, one {S-au atribuit {entityIdsLength} {entityLabel} la {1} canal} few {S-au atribuit {entityIdsLength} {entityLabel} la {2} canale} other {S-au atribuit {entityIdsLength} {entityLabel} la {2} de canale}}"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Leave blank to keep the default sales channel's token."
-msgstr "Lăsați gol pentru a păstra tokenul canalului de vânzare implicit."
+#~ msgid "Leave blank to keep the default sales channel's token."
+#~ msgstr "Lăsați gol pentru a păstra tokenul canalului de vânzare implicit."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
@@ -3709,6 +3809,10 @@ msgstr "Nicio listă de prețuri de comparat"
 msgid "Column options"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to create Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
 msgstr "Setează câmpuri personalizate"
@@ -3728,9 +3832,17 @@ msgstr ""
 msgid "Select Shipping Eligibility Checker"
 msgstr "Selectează verificatorul de eligibilitate pentru livrare"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "Șterge varianta"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load Sales Channels."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "No modifications made"
@@ -3756,8 +3868,8 @@ msgstr "{0, plural, one {# valoare nu este preț} few {# valori nu sunt prețuri
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "All markets"
-msgstr "Toate piețele"
+#~ msgid "All markets"
+#~ msgstr "Toate piețele"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -3769,8 +3881,8 @@ msgid "Your role cannot check this Store."
 msgstr "Rolul tău nu poate verifica acest magazin."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Ask a Store administrator to check the sales channels for this Market."
-msgstr "Cereți unui administrator al magazinului să verifice canalele de vânzare ale acestei piețe."
+#~ msgid "Ask a Store administrator to check the sales channels for this Market."
+#~ msgstr "Cereți unui administrator al magazinului să verifice canalele de vânzare ale acestei piețe."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3838,8 +3950,8 @@ msgstr "Prețurile pentru cumpărători nu au putut fi estimate"
 #~ msgstr "Când este activat, un produs este disponibil în magazin"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter store ID"
-msgstr ""
+#~ msgid "Enter store ID"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -3878,6 +3990,10 @@ msgstr "Dezactivat"
 msgid "New promotion"
 msgstr "Promoție nouă"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Verifică în setările listei unde se aplică exact."
@@ -3907,24 +4023,26 @@ msgstr "Rambursare necesară"
 msgid "Select collections"
 msgstr "Selectează colecțiile"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
+msgstr ""
+
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} marcat. Apăsați din nou Backspace pentru a-l elimina."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
-msgstr "<0>Deschideți magazinul</0> pentru a vedea ce canale de vânzare permit această piață și care o folosesc implicit."
+#~ msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+#~ msgstr "<0>Deschideți magazinul</0> pentru a vedea ce canale de vânzare permit această piață și care o folosesc implicit."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
 msgstr ""
 
-#. placeholder {0}: buyer.name
-#. placeholder {1}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
-msgstr "Estimare pentru {0}, cantitate {quantity}, prin canalul de vânzări {1}."
+#~ msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
+#~ msgstr "Estimare pentru {0}, cantitate {quantity}, prin canalul de vânzări {1}."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3951,8 +4069,8 @@ msgid "No facet values"
 msgstr "Fără valori atribut"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "No sales channel sells in this Market, so there are no buyer prices to check."
-msgstr "Niciun canal de vânzări nu vinde pe această piață, deci nu există prețuri pentru cumpărători de verificat."
+#~ msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+#~ msgstr "Niciun canal de vânzări nu vinde pe această piață, deci nu există prețuri pentru cumpărători de verificat."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4062,6 +4180,10 @@ msgstr "Fiecare parte se salvează integral sau deloc. Celulele marcate cu roșu
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "Profilul a fost actualizat cu succes"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully updated Market"
+msgstr ""
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collection"
@@ -4220,8 +4342,8 @@ msgid "Order delivered"
 msgstr "Comandă livrată"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
-msgid "Search markets..."
-msgstr ""
+#~ msgid "Search markets..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Transfer to {name}"
@@ -4268,6 +4390,10 @@ msgstr "Nu s-a putut atribui grupul de opțiuni"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Saving part {part} of {parts}…"
 msgstr "Se salvează partea {part} din {parts}…"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load Market choices"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -4948,8 +5074,8 @@ msgid "Failed to load Store listings."
 msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this market"
-msgstr ""
+#~ msgid "Select from globally available languages for this market"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
@@ -5053,8 +5179,8 @@ msgid "Set shipping zone"
 msgstr "Setează zona de livrare"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Could not load sales channels"
-msgstr "Nu s-au putut încărca canalele de vânzare"
+#~ msgid "Could not load sales channels"
+#~ msgstr "Nu s-au putut încărca canalele de vânzare"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -5196,12 +5322,12 @@ msgid "Manage global views"
 msgstr "Gestionează vizualizări globale"
 
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select store"
-msgstr ""
+#~ msgid "Select store"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "No sales channels in this Store"
-msgstr "Acest magazin nu are canale de vânzare"
+#~ msgid "No sales channels in this Store"
+#~ msgstr "Acest magazin nu are canale de vânzare"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -5242,8 +5368,8 @@ msgid "Could not save the prices"
 msgstr "Prețurile nu au putut fi salvate"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Add sales channel"
-msgstr ""
+#~ msgid "Add sales channel"
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5299,8 +5425,8 @@ msgid "Delete View"
 msgstr "Șterge vizualizarea"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
-msgstr "Au fost verificate {shownSalesChannels} din {totalSalesChannels} canale de vânzare. <0>Deschideți magazinul</0> pentru a vedea restul."
+#~ msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+#~ msgstr "Au fost verificate {shownSalesChannels} din {totalSalesChannels} canale de vânzare. <0>Deschideți magazinul</0> pentru a vedea restul."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
@@ -5359,8 +5485,8 @@ msgstr ""
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "Loading stores..."
-msgstr ""
+#~ msgid "Loading stores..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -5512,8 +5638,8 @@ msgstr "Se ajustează {0} linii"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "New market"
-msgstr ""
+#~ msgid "New market"
+#~ msgstr ""
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Add facet values"
@@ -5524,8 +5650,8 @@ msgid "New Market price"
 msgstr "Preț nou al pieței"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The sales channel offers only these products and variants."
-msgstr ""
+#~ msgid "The sales channel offers only these products and variants."
+#~ msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "after"
@@ -5534,6 +5660,10 @@ msgstr "după"
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Channel"
 msgstr "Canal"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a Sales Channel to the existing Store."
+msgstr ""
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -5761,6 +5891,10 @@ msgstr "Selectează o opțiune"
 msgid "Remove from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This server cannot check the Store setup."
+msgstr ""
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -5782,6 +5916,10 @@ msgstr "Totalul rambursării depășește suma maximă rambursabilă de {0}"
 #: src/lib/providers/format-messages.ts
 msgid "Next"
 msgstr "Următor"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Sales Channel"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -5923,6 +6061,10 @@ msgstr "Ieri"
 msgid "Product listed in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "No Sales Channel sells in this Market."
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
 msgstr ""
@@ -5981,6 +6123,10 @@ msgstr "Suprascrie"
 #~ msgid "Edit channel"
 #~ msgstr "Editează canalul"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to update Sales Channel"
+msgstr ""
+
 #~ msgid "Notifications"
 #~ msgstr ""
 
@@ -5998,8 +6144,8 @@ msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} în plus"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Failed to update store"
-msgstr ""
+#~ msgid "Failed to update store"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
@@ -6018,12 +6164,12 @@ msgid "matches regex"
 msgstr "se potrivește cu regex"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-msgstr "Pentru un cumpărător invitat prin canalul de vânzări al fiecărei piețe, cu configurarea fiscală a pieței. Coșurile, promoțiile și livrarea nu sunt incluse."
+#~ msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+#~ msgstr "Pentru un cumpărător invitat prin canalul de vânzări al fiecărei piețe, cu configurarea fiscală a pieței. Coșurile, promoțiile și livrarea nu sunt incluse."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-msgid "Pick a sales channel"
-msgstr ""
+#~ msgid "Pick a sales channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -6083,12 +6229,12 @@ msgid "One price for the buyers of one Market. It is saved in a public price lis
 msgstr "Un singur preț pentru cumpărătorii unei piețe. Este salvat într-o listă de prețuri publică a magazinului pentru acea piață, astfel încât prețul comun și celelalte piețe își păstrează prețurile."
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "All sales channels"
-msgstr "Toate canalele de vânzare"
+#~ msgid "All sales channels"
+#~ msgstr "Toate canalele de vânzare"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Add market"
-msgstr ""
+#~ msgid "Add market"
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6100,6 +6246,10 @@ msgstr ""
 #: src/lib/framework/defaults.ts
 #~ msgid "Insights"
 #~ msgstr "Perspective"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Sales Channel offers everything the Store sells except these."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After removal"
@@ -6416,6 +6566,10 @@ msgstr "Este categoria de taxă implicită"
 msgid "No Store price. Buyers get {amount} from {listName}."
 msgstr "Niciun preț al magazinului. Cumpărătorii primesc {amount} din {listName}."
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully created Market"
+msgstr ""
+
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
 msgstr "Identificator-ul URL este setat"
@@ -6473,8 +6627,8 @@ msgstr "Preț pentru {0} ({ownerCode}, {1}), cantitate {minQuantity}"
 #~ msgstr "Valori implicite canal"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
-msgstr "Vizitați magazinul online în calitate de cumpărător și alegeți destinația. Verificați canalul de vânzare, piața activă și prețul afișat. Impunerea unui cod de piață ocolește acest test."
+#~ msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+#~ msgstr "Vizitați magazinul online în calitate de cumpărător și alegeți destinația. Verificați canalul de vânzare, piața activă și prețul afișat. Impunerea unui cod de piață ocolește acest test."
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
@@ -6633,8 +6787,8 @@ msgstr "în"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Checking the store setup…"
-msgstr "Se verifică configurarea magazinului…"
+#~ msgid "Checking the store setup…"
+#~ msgstr "Se verifică configurarea magazinului…"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #~ msgid "Select channels"
@@ -6733,12 +6887,14 @@ msgid "Charges"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Markets"
 msgstr "Toate piețele"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This server cannot check the store setup."
-msgstr "Acest server nu poate verifica configurarea magazinului."
+#~ msgid "This server cannot check the store setup."
+#~ msgstr "Acest server nu poate verifica configurarea magazinului."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Type a number, such as 5 or 2.5."
@@ -6843,8 +6999,8 @@ msgstr "{saved, plural, one {S-a salvat {saved} preț} few {S-au salvat {saved} 
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "New sales channel"
-msgstr ""
+#~ msgid "New sales channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
@@ -6968,6 +7124,10 @@ msgstr "Acest grup de opțiuni este folosit de variante existente. Eliminarea fo
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
 msgstr "Actualizare email solicitată"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no Sales Channel sells in this Market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
@@ -7127,7 +7287,11 @@ msgid "Tax basis unknown"
 msgstr "Regim fiscal necunoscut"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Failed to update market"
+#~ msgid "Failed to update market"
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to create Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -7347,6 +7511,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Percentage off the base price"
+msgstr ""
+
+#: src/lib/components/shared/store-code-label.tsx
+msgid "Default Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
@@ -7608,8 +7776,8 @@ msgid "Successfully created country"
 msgstr "Țara a fost creată cu succes"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Successfully created sales channel"
-msgstr ""
+#~ msgid "Successfully created sales channel"
+#~ msgstr ""
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
@@ -7624,6 +7792,10 @@ msgstr "Prețurile nu au putut fi încărcate"
 msgid "Another price in this save failed."
 msgstr "Un alt preț din această salvare nu a fost salvat."
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Select from globally available languages for this Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
@@ -7631,6 +7803,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Only fixed prices change."
 msgstr "Se schimbă doar prețurile fixe."
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Shop API requests send it to name the Sales Channel. A random token is generated when it is left empty."
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -7655,8 +7831,8 @@ msgid "{0} variants"
 msgstr "{0} variante"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Choose a sales channel and a quantity to estimate the buyer price."
-msgstr "Alegeți un canal de vânzări și o cantitate pentru a estima prețul pentru cumpărător."
+#~ msgid "Choose a sales channel and a quantity to estimate the buyer price."
+#~ msgstr "Alegeți un canal de vânzări și o cantitate pentru a estima prețul pentru cumpărător."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -7679,8 +7855,8 @@ msgid "No billing address"
 msgstr "Fără adresă de facturare"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-msgid "Search sales channels..."
-msgstr ""
+#~ msgid "Search sales channels..."
+#~ msgstr ""
 
 #: src/app/common/relation-multi-selectors.tsx
 msgid "Select stock locations"
@@ -7703,6 +7879,11 @@ msgstr "{0, plural, one {Ștergerea a {1} locație de stoc a eșuat} few {Șterg
 
 #~ msgid "Facet"
 #~ msgstr "Atribut"
+
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems, plural, one {# Store} other {# Stores}})"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
 msgid "Duplicate in another currency"
@@ -7742,8 +7923,8 @@ msgid "Higher priorities win when several lists apply."
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Successfully updated store"
-msgstr ""
+#~ msgid "Successfully updated store"
+#~ msgstr ""
 
 #. placeholder {0}: adjustedKits.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -7803,7 +7984,6 @@ msgstr "Nu s-au găsit rezultate."
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/settings-store/settings-store-label.tsx
-#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -7819,6 +7999,7 @@ msgstr "Nu s-au găsit rezultate."
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Store"
 msgstr ""
 
@@ -7893,6 +8074,10 @@ msgstr "Adaugă grup de opțiuni"
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "All"
 msgstr "Toate"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Add Sales Channel"
+msgstr ""
 
 #. placeholder {0}: formatCurrency(refund.refundTotal, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -8000,6 +8185,10 @@ msgstr "Adresă de email sau identificator"
 msgid "Refund #{0} transitioned to {1}"
 msgstr "Rambursarea #{0} a trecut la {1}"
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to update Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8103,6 +8292,10 @@ msgstr "Cheia API a fost creată cu succes"
 msgid "Overlapping tax rates"
 msgstr "Cote de taxă suprapuse"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All Sales Channels"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
@@ -8129,8 +8322,8 @@ msgid "View duplicated successfully"
 msgstr "Vizualizare duplicată cu succes"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
-msgstr "Verificarea necesită permisiunea de a citi magazine, piețe, canale de vânzare și liste de prețuri."
+#~ msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+#~ msgstr "Verificarea necesită permisiunea de a citi magazine, piețe, canale de vânzare și liste de prețuri."
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
@@ -8181,6 +8374,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
+msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
@@ -8368,8 +8565,8 @@ msgid "does not contain"
 msgstr "nu conține"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Successfully created store"
-msgstr ""
+#~ msgid "Successfully created store"
+#~ msgstr ""
 
 #~ msgid "Option Group"
 #~ msgstr "Grup de opțiuni"
@@ -8443,6 +8640,10 @@ msgstr "ID de căutare"
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "+ {0} more"
 msgstr "+ încă {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyer, quantity and Sales Channel of the estimate"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -8788,6 +8989,10 @@ msgstr "Valoare medie comandă"
 msgid "Failed to create zone"
 msgstr "Nu s-a putut crea zona"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No Sales Channel sells in this Market, so there are no buyer prices to check."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
@@ -8882,8 +9087,8 @@ msgstr "Plată eșuată"
 #~ msgstr "Adaugă canal"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Failed to create sales channel"
-msgstr ""
+#~ msgid "Failed to create sales channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Save as"
@@ -8903,6 +9108,10 @@ msgstr "Salvează ca"
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Add customer groups"
 msgstr "Adaugă grupuri de clienți"
+
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "Search Markets..."
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Available Languages"
@@ -9153,6 +9362,10 @@ msgstr "Crește cu un procent"
 msgid "Failed to save the changes"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load Sales Channels"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
 msgstr "Vezi metadatele plății"
@@ -9205,6 +9418,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
 #~ msgstr "Aceasta este singura dată când cheia API completă va fi afișată. Copiaz-o sau descarc-o acum — nu va putea fi recuperată ulterior."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Percentage adjustment"
@@ -9332,6 +9549,10 @@ msgstr "Nimic de vânzare"
 msgid "Order fulfilled"
 msgstr "Comandă livrată"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the Sales Channels for this Market."
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Se încarcă elementele selectate..."
@@ -9422,6 +9643,7 @@ msgid "List collections in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select Stores"
 msgstr ""
 
@@ -9606,8 +9828,8 @@ msgid "Running"
 msgstr "Rulează"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Buyer, quantity and sales channel of the estimate"
-msgstr "Cumpărătorul, cantitatea și canalul de vânzări pentru estimare"
+#~ msgid "Buyer, quantity and sales channel of the estimate"
+#~ msgstr "Cumpărătorul, cantitatea și canalul de vânzări pentru estimare"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
@@ -9906,8 +10128,8 @@ msgid "No storefront URL is configured"
 msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The code of a Store's default market is the Store's code."
-msgstr ""
+#~ msgid "The code of a Store's default market is the Store's code."
+#~ msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Alerts"
@@ -9940,6 +10162,10 @@ msgstr "Variantă ștearsă cu succes"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Sales channels"
+msgstr ""
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to update Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
@@ -10105,16 +10331,16 @@ msgid "Error"
 msgstr "Eroare"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Failed to update sales channel"
-msgstr ""
+#~ msgid "Failed to update sales channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order modified"
 msgstr "Comandă modificată"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
-msgstr "Creați un magazin pentru comenzi și echipe separate. Pentru un site, o aplicație sau o casă de marcat care le partajează, adăugați un canal de vânzare la magazinul existent."
+#~ msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+#~ msgstr "Creați un magazin pentru comenzi și echipe separate. Pentru un site, o aplicație sau o casă de marcat care le partajează, adăugați un canal de vânzare la magazinul existent."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
@@ -10231,6 +10457,8 @@ msgstr "Cantitate: {0}"
 msgid "Contents"
 msgstr "Conținut"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 msgid "New Sales Channel"
 msgstr ""
@@ -10260,8 +10488,8 @@ msgid "Stored from quantity {minQuantity}. Below that, this base list has no pri
 msgstr "Salvat de la cantitatea {minQuantity}. Sub aceasta, această listă de bază nu are un preț de rezervă."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The sales channel offers everything the Store sells except these."
-msgstr ""
+#~ msgid "The sales channel offers everything the Store sells except these."
+#~ msgstr ""
 
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
@@ -10439,6 +10667,12 @@ msgstr "Reconstrucția indexului de căutare a fost pornită"
 msgid "Collection position updated"
 msgstr "Poziția colecției a fost actualizată"
 
+#. placeholder {0}: buyer.name
+#. placeholder {1}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #~ msgid "The countries the Market sells into. None means every country."
 #~ msgstr ""
@@ -10564,6 +10798,10 @@ msgstr ""
 msgid "This invite link is invalid or has expired"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Sales Channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "Adaugă grup de opțiuni la produs"
@@ -10637,16 +10875,16 @@ msgstr "Calculul de preț configurat nu a putut fi verificat."
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "Search stores..."
-msgstr ""
+#~ msgid "Search stores..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "The selection is deleted. Prices do not change."
 msgstr "Selecția este ștearsă. Prețurile nu se schimbă."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Only the first {listed} of {total} sales channels of this Store are listed."
-msgstr "Canalele de vânzări ale acestui magazin: sunt afișate doar primele {listed} din {total}."
+#~ msgid "Only the first {listed} of {total} sales channels of this Store are listed."
+#~ msgstr "Canalele de vânzări ale acestui magazin: sunt afișate doar primele {listed} din {total}."
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -10848,6 +11086,8 @@ msgstr "Stoc scăzut"
 msgid "Unchanged"
 msgstr "Neschimbat"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
 msgstr ""
@@ -10925,6 +11165,10 @@ msgstr "Tranziție la statusul selectat"
 msgid "Pick a Seller to create this for."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully updated Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
@@ -10971,16 +11215,13 @@ msgstr ""
 msgid "The server did not confirm every price."
 msgstr "Serverul nu a confirmat toate prețurile."
 
-#. placeholder {0}: markets.items.length
-#. placeholder {1}: markets.total
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Load more markets to edit ({0} of {1})"
-msgstr "Încărcați alte piețe pentru editare ({0} din {1})"
+#~ msgid "Load more markets to edit ({0} of {1})"
+#~ msgstr "Încărcați alte piețe pentru editare ({0} din {1})"
 
-#. placeholder {0}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
-msgstr "Estimare pentru un cumpărător vizitator, cantitate {quantity}, prin canalul de vânzări {0}."
+#~ msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
+#~ msgstr "Estimare pentru un cumpărător vizitator, cantitate {quantity}, prin canalul de vânzări {0}."
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -11180,6 +11421,11 @@ msgstr "Altcineva a eliminat prețul în timp ce îl editați. „Actualizare”
 #: src/lib/components/layout/nav-user.tsx
 msgid "Profile"
 msgstr "Profil"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Allowed Markets"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test data has been updated. Click \"Run Test\" to see updated results."
@@ -11391,6 +11637,10 @@ msgstr "Nu s-au putut încărca rezultatele căutării"
 msgid "Metrics"
 msgstr "Metrici"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Enter Store ID"
+msgstr ""
+
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
@@ -11417,8 +11667,8 @@ msgid "Your role cannot save prices for this Market. Ask an administrator who ma
 msgstr "Rolul dvs. nu poate salva prețuri pentru această piață. Cereți ajutor unui administrator care gestionează prețurile în {0}."
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Failed to create market"
-msgstr ""
+#~ msgid "Failed to create market"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund and cancel order"
@@ -11623,6 +11873,11 @@ msgstr ""
 msgid "Store {id}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Store</0> to check which Sales Channels allow this Market and which use it by default."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Value"
@@ -11691,6 +11946,13 @@ msgstr "Nu s-au găsit etichete"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund is required for these changes."
 msgstr "Nu este necesară plată sau rambursare pentru aceste modificări."
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Default Market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "All possible variant combinations already exist."
@@ -11869,8 +12131,8 @@ msgid "The owner has no Markets in another currency."
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "The token of the Store's default sales channel."
-msgstr ""
+#~ msgid "The token of the Store's default sales channel."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "Failed to remove option group from channel: {message}"
@@ -11901,8 +12163,8 @@ msgid "Negative values allow backorders."
 msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Could not load market choices"
-msgstr "Nu s-au putut încărca opțiunile de piață"
+#~ msgid "Could not load market choices"
+#~ msgstr "Nu s-au putut încărca opțiunile de piață"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -11943,6 +12205,10 @@ msgstr "Atribut Nou"
 msgid "Every checked buyer price stays the same."
 msgstr "Fiecare preț verificat pentru cumpărători rămâne același."
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The code of a Store's default Market is the Store's code."
+msgstr ""
+
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"
 msgstr "Continuă"
@@ -11972,6 +12238,11 @@ msgstr "Mesaj eroare"
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
 #~ msgid "Add stock level for another location"
 #~ msgstr "Adaugă nivel de stoc pentru altă locație"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No Stores found."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Cancel price changes"
@@ -12051,8 +12322,8 @@ msgid "New Seller"
 msgstr "Vânzător Nou"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "Back to store setup"
-msgstr "Înapoi la configurarea magazinului"
+#~ msgid "Back to store setup"
+#~ msgstr "Înapoi la configurarea magazinului"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
@@ -12095,6 +12366,11 @@ msgstr "Gestionează Variante"
 msgid "There was a problem loading your latest orders."
 msgstr "A apărut o problemă la încărcarea celor mai recente comenzi."
 
+#. placeholder {0}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
 #~ msgstr ""
@@ -12104,12 +12380,12 @@ msgid "Stock allocated"
 msgstr "Stoc alocat"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Successfully updated market"
-msgstr ""
+#~ msgid "Successfully updated market"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Failed to create store"
-msgstr ""
+#~ msgid "Failed to create store"
+#~ msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than or equal"
@@ -12261,8 +12537,8 @@ msgstr "Sursă necunoscută"
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "No stores found."
-msgstr ""
+#~ msgid "No stores found."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -12312,6 +12588,10 @@ msgstr "Prețul pieței a fost eliminat"
 msgid "New email:"
 msgstr "Email nou:"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store setup"
+msgstr ""
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to update payment method"
 msgstr "Nu s-a putut actualiza metoda de plată"
@@ -12324,6 +12604,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Deleted the price"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Sales Channel</0> to offer it there."
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
@@ -12530,6 +12814,11 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/components/shared/store-selector.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Search Stores..."
 msgstr ""
 
@@ -12594,11 +12883,11 @@ msgid "Add payment to order"
 msgstr "Adaugă plată la comandă"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Loading markets…"
-msgstr "Se încarcă piețele…"
+#~ msgid "Loading markets…"
+#~ msgstr "Se încarcă piețele…"
 
-#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "Se încarcă..."
 
@@ -12649,8 +12938,8 @@ msgid "Fulfillment ID"
 msgstr "ID livrare"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "<0>Open the sales channel</0> to offer it there."
-msgstr "<0>Deschideți canalul de vânzare</0> pentru a o oferi acolo."
+#~ msgid "<0>Open the sales channel</0> to offer it there."
+#~ msgstr "<0>Deschideți canalul de vânzare</0> pentru a o oferi acolo."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Selectează plățile de rambursat"
@@ -12787,6 +13076,10 @@ msgstr ""
 msgid "Search sellers..."
 msgstr "Caută vânzători..."
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The token of the Store's default Sales Channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
 msgid "Another price in this part failed."
 msgstr "Un alt preț din această parte a eșuat."
@@ -12862,8 +13155,8 @@ msgstr "Cheia API a fost actualizată cu succes"
 #~ msgstr "Aceste limbi vor fi disponibile pentru toate canalele"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
-msgstr ""
+#~ msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Store price for {label}"

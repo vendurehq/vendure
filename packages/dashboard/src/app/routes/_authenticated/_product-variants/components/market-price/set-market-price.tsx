@@ -245,7 +245,7 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
     return (
         <fieldset className="grid gap-4 @lg:grid-cols-3" data-testid="market-price-assumptions-form">
             <legend className="sr-only">
-                <Trans>Buyer, quantity and sales channel of the estimate</Trans>
+                <Trans>Buyer, quantity and Sales Channel of the estimate</Trans>
             </legend>
             <Field>
                 <FieldLabel htmlFor="market-price-channel">
@@ -254,12 +254,12 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
                 {channels.isError ? (
                     <FieldDescription>
                         {isForbiddenError(channels.error)
-                            ? t`Your role cannot read sales channels, so buyer prices are not estimated.`
-                            : t`Could not load sales channels.`}
+                            ? t`Your role cannot read Sales Channels, so buyer prices are not estimated.`
+                            : t`Could not load Sales Channels.`}
                     </FieldDescription>
                 ) : !channels.isLoading && !selling.length ? (
                     <FieldDescription>
-                        <Trans>No sales channel sells in this Market.</Trans>
+                        <Trans>No Sales Channel sells in this Market.</Trans>
                     </FieldDescription>
                 ) : (
                     <NativeSelect
@@ -278,7 +278,7 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
                 {price.channelsTruncated && (
                     <FieldDescription data-testid="market-price-channels-truncated">
                         <Trans>
-                            Only the first {listed} of {total} sales channels of this Store are listed.
+                            Only the first {listed} of {total} Sales Channels of this Store are listed.
                         </Trans>
                     </FieldDescription>
                 )}
