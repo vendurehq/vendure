@@ -7033,7 +7033,7 @@ export type ProductVariant = Node & {
   stockMovements: StockMovementList;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand: Scalars['Int']['output'];
@@ -7125,7 +7125,7 @@ export type ProductVariantFilterParameter = {
   stockLevel?: InputMaybe<StringOperators>;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<NumberOperators>;
@@ -7204,7 +7204,7 @@ export type ProductVariantSortParameter = {
   stockLevel?: InputMaybe<SortOrder>;
   /**
    * The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-   * is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+   * is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
    * StockLocations of the active Store. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<SortOrder>;

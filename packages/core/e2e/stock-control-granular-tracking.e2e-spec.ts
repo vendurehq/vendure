@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
- * #2908: granular `trackInventory` controls, run with the MultiChannelStockLocationStrategy.
+ * #2908: granular `trackInventory` controls, run with the MultiStoreStockLocationStrategy.
  * The DefaultStockLocationStrategy is covered by stock-control-granular-tracking-default.e2e-spec.ts.
  *
  * Covers:
@@ -18,7 +18,7 @@ import {
     LanguageCode,
     manualFulfillmentHandler,
     mergeConfig,
-    MultiChannelStockLocationStrategy,
+    MultiStoreStockLocationStrategy,
     NoStockReservationStrategy,
     StockLevelService,
     StockShortfallEvent,
@@ -354,7 +354,7 @@ describe('Stock control: granular trackInventory', () => {
                 paymentMethodHandlers: [testSuccessfulPaymentMethod],
             },
             catalogOptions: {
-                stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+                stockLocationStrategy: new MultiStoreStockLocationStrategy(),
             },
             // These tests check the stock behaviour without stock reservations
             orderOptions: {

@@ -11,7 +11,7 @@ import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './s
 
 /**
  * @description
- * The MultiChannelStockLocationStrategy is the default {@link StockLocationStrategy}. It allocates
+ * The MultiStoreStockLocationStrategy is the default {@link StockLocationStrategy}. It allocates
  * across the StockLocations it is given, in turn. Vendure passes it only the locations which serve
  * the request: those which the Store owns or is assigned to, narrowed by the list of the
  * Market.
@@ -19,7 +19,7 @@ import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './s
  * @docsCategory products & stock
  * @since 3.1.0
  */
-export class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy {
+export class MultiStoreStockLocationStrategy extends BaseStockLocationStrategy {
     /** @internal */
     async getAvailableStock(
         ctx: RequestContext,
