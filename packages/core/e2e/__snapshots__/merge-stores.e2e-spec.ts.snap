@@ -11,7 +11,7 @@ exports[`mergeStores > 'regions' > previews the merge without changing anything 
       "salesChannelProducts": 0,
       "salesChannelVariants": 0,
     },
-    "globalCatalog": "ALL",
+    "globalCatalog": "ALL_EXCEPT",
     "rows": {
       "changed": 0,
       "duplicates": 1,
@@ -268,7 +268,7 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
       "salesChannelProducts": 0,
       "salesChannelVariants": 0,
     },
-    "globalCatalog": "SELECTED",
+    "globalCatalog": "ONLY",
     "rows": {
       "changed": 0,
       "duplicates": 9,

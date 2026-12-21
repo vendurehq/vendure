@@ -5,7 +5,7 @@ import {
     LanguageCode,
     OwnerKind,
     Permission,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -166,7 +166,7 @@ const productStoreIdsDocument = graphql(`
 `);
 
 const setGlobalCatalogDocument = graphql(`
-    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
         updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
             id
         }
@@ -237,7 +237,7 @@ describe('Store listing API', () => {
         allStoreId = await createStore('listing-all');
         await adminClient.query(setGlobalCatalogDocument, {
             id: allStoreId,
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
 
         // An administrator of the SELECTED Store only, with a Role that Store owns
@@ -272,7 +272,7 @@ describe('Store listing API', () => {
             const rows = await listingsByCode();
             expect(rows.get('listing-all')).toEqual({
                 productId,
-                store: { id: allStoreId, code: 'listing-all', globalCatalog: StoreGlobalCatalog.ALL },
+                store: { id: allStoreId, code: 'listing-all', globalCatalog: AssortmentMode.ALL_EXCEPT },
                 storeId: allStoreId,
                 storeCode: 'listing-all',
                 status: StoreListingStatus.LISTED,
@@ -789,7 +789,7 @@ describe('Store listing API', () => {
             expect(await repository(ProductStore).countBy({ productId: 1, storeId })).toBe(1);
         });
 
-        it('lists a Product and its variants in a SELECTED Store', async () => {
+        it('lists a Product and its variants in an ONLY Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],
@@ -833,7 +833,7 @@ describe('Store listing API', () => {
             expect(rows.get('listing-selected')?.variants).toEqual({ listed: 3, paused: 1, notListed: 0 });
         });
 
-        it('unlisting removes a Product from a SELECTED Store', async () => {
+        it('unlisting removes a Product from an ONLY Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],

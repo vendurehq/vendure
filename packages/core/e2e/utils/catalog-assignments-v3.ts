@@ -23,7 +23,7 @@ export async function rewindCatalogAssignmentsToV3Tables(queryRunner: QueryRunne
 
 /**
  * Copies the rows of the v3 tables back to the v4 tables as they were, and drops the v3 tables.
- * It does not use `migrateCatalogAssignmentsToStores()`, which leaves out the rows of an `ALL`
+ * It does not use `migrateCatalogAssignmentsToStores()`, which leaves out the rows of an `ALL_EXCEPT`
  * Store which lists the entity without one.
  */
 export async function restoreCatalogAssignmentsFromV3Tables(queryRunner: QueryRunner): Promise<void> {

@@ -3,7 +3,7 @@ import {
     LanguageCode,
     ListingStatus,
     OwnerKind,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -135,7 +135,7 @@ export const marketplaceScenario: DevScenario = {
         const megamart = await storeService.update(scenario.globalCtx, {
             id: defaultStore.id,
             code: 'megamart',
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
         if (!megamart.defaultMarketId) {
             throw new Error('Expected megamart to have a defaultMarketId');
@@ -176,7 +176,7 @@ export const marketplaceScenario: DevScenario = {
             taxCountryCode: 'DE',
             defaultTaxZoneId: europeZone.id,
             defaultShippingZoneId: europeZone.id,
-            globalCatalog: StoreGlobalCatalog.SELECTED,
+            globalCatalog: AssortmentMode.ONLY,
         });
         const outletCtx = await scenario.createAdminCtx({ storeId: outlet.id });
 

@@ -91,7 +91,7 @@ type ProductStoreListing {
     status: StoreListingStatus!
     """
     True if the Store lists the Product without a row: it owns the Product, or the Product is global
-    and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+    and the Store's globalCatalog is ALL_EXCEPT. Unlisting such a Product pauses it
     """
     implicit: Boolean!
     "The shop's listing of the Product's variants in the Store"

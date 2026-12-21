@@ -6,7 +6,7 @@ import {
     CurrencyCode,
     LanguageCode,
     OwnerKind,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -403,7 +403,7 @@ describe('Product prices', () => {
             const { storeId } = await createStore(adminClient, {
                 code,
                 currencyCode,
-                globalCatalog: StoreGlobalCatalog.SELECTED,
+                globalCatalog: AssortmentMode.ONLY,
             });
             const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
                 input: { name: code, owner: { kind: OwnerKind.STORE, storeId } },
@@ -557,7 +557,7 @@ describe('Product prices', () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'all-eur',
                 currencyCode: CurrencyCode.EUR,
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
             });
             const implicitId = await newProduct('implicit-product');
             const { createProductVariants } = await adminClient.query(createVariants, {
@@ -670,7 +670,7 @@ describe('Product prices', () => {
                 defaultTaxZoneId: 'T_1',
             });
             await adminClient.query(updateStoreDocument, {
-                input: { id: storeId, globalCatalog: StoreGlobalCatalog.ALL },
+                input: { id: storeId, globalCatalog: AssortmentMode.ALL_EXCEPT },
             });
             // The imported products are global, so a Store with the whole global catalog reads them
             const globalProduct = { id: 'T_1' };

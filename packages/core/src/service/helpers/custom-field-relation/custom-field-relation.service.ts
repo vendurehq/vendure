@@ -100,7 +100,7 @@ export class CustomFieldRelationService {
      * custom field option) from `customFieldsInput` to its assignment row in the given Store
      * (defaults to the active Store; for an entity whose assignment rows are per Store, the
      * active Store). A global Product, ProductVariant or Collection which is in the Store without
-     * a row, as in a Store whose `globalCatalog` is `ALL`, gets a row. {@link updateRelations}
+     * a row, as in a Store whose `globalCatalog` is `ALL_EXCEPT`, gets a row. {@link updateRelations}
      * calls this; services which save custom field input without calling {@link updateRelations}
      * must call it after the entity is assigned to the Store.
      *

@@ -921,7 +921,7 @@ describe('Admin buyer price preview', () => {
         `);
         const other = await createStore(adminClient, {
             code: 'unrelated',
-            globalCatalog: 'ALL',
+            globalCatalog: 'ALL_EXCEPT',
             poolId: createCustomerPool.id,
         });
         const channel = await createSalesChannel(adminClient, {

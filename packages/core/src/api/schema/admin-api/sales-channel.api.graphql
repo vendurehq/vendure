@@ -29,19 +29,10 @@ type Mutation {
     removeFromSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
 }
 
-"""
-Which of its Store's products a SalesChannel offers. Since 4.0.0
-"""
-enum SalesChannelAssortment {
-    "Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once"
-    ALL_EXCEPT
-    "Only the Products and ProductVariants of its assortment list. A new product waits until it is added"
-    ONLY
-}
 
 extend type SalesChannel {
     "Which of the Store's products the SalesChannel offers"
-    assortment: SalesChannelAssortment!
+    assortment: AssortmentMode!
     """
     The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
     only ones offered under ONLY
@@ -77,7 +68,7 @@ input CreateSalesChannelInput {
     "Markets of the Store. Empty or not given means every Market of the Store"
     allowedMarketIds: [ID!]
     "Defaults to ALL_EXCEPT"
-    assortment: SalesChannelAssortment
+    assortment: AssortmentMode
     "Stock locations of the Store. Empty or not given means all of the Store's"
     stockLocationIds: [ID!]
 }
@@ -90,7 +81,7 @@ input UpdateSalesChannelInput {
     "Markets of the Store. Empty means every Market of the Store"
     allowedMarketIds: [ID!]
     "Changing it empties the assortment list, whose meaning it reverses"
-    assortment: SalesChannelAssortment
+    assortment: AssortmentMode
     "Stock locations of the Store. Empty means all of the Store's"
     stockLocationIds: [ID!]
 }

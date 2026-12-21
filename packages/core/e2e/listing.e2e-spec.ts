@@ -4,7 +4,7 @@ import {
     CurrencyCode,
     GlobalFlag,
     LanguageCode,
-    StoreGlobalCatalog as StoreGlobalCatalogInput,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -192,7 +192,7 @@ describe('Listing', () => {
         selectedStoreId = await createListingStore('listing-selected');
         allStoreId = await createListingStore('listing-all');
         await adminClient.query(updateStoreDocument, {
-            input: { id: allStoreId, globalCatalog: StoreGlobalCatalogInput.ALL },
+            input: { id: allStoreId, globalCatalog: AssortmentMode.ALL_EXCEPT },
         });
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -200,7 +200,7 @@ describe('Listing', () => {
         await server.destroy();
     });
 
-    describe('in a SELECTED Store', () => {
+    describe('in an ONLY Store', () => {
         it('assigning a variant writes an APPROVED shop Listing', async () => {
             asStore(E2E_DEFAULT_CHANNEL_TOKEN);
             await setVariantsListing(selectedStoreId, ['T_5'], StoreListingStatus.LISTED);

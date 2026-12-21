@@ -286,7 +286,7 @@ class SellerChannelConversion {
             );
             // Insert missing Seller Listings for storefront Stores (excluding pure Seller Channels,
             // which have no Store of their own) that had the variant in v3 without a shop Listing
-            // row (e.g. a globalCatalog = 'ALL' Store or a variant shared with another Seller).
+            // row (e.g. a globalCatalog = 'ALL_EXCEPT' Store or a variant shared with another Seller).
             this.result.sellerListings += await this.sql.run(
                 `INSERT INTO ${tbl('listing')} (${ids.columns}${esc('productVariantId')}, ${esc('storeId')}, ${esc('sellerId')}, ${esc('status')})
                  SELECT ${ids.select}b.${esc('productVariantId')}, b.${esc('channelId')}, :sellerId, 'APPROVED'

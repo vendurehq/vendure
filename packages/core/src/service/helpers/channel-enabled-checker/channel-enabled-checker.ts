@@ -72,7 +72,7 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * is the global value.
  *
  * A Product which the Store lists without a row, such as a global Product in a Store whose
- * `globalCatalog` is `ALL`, is enabled in the Store.
+ * `globalCatalog` is `ALL_EXCEPT`, is enabled in the Store.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
@@ -143,7 +143,7 @@ export class ChannelEnabledChecker {
      * `StoreAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
      * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
-     * global list. So an `ALL` Store sells a global variant without a Listing, at its global price
+     * global list. So an `ALL_EXCEPT` Store sells a global variant without a Listing, at its global price
      * until the Store sets its own. A ProductVariant object which the {@link ProductPriceApplicator}
      * has already priced in the Store needs no price lookup. The row lookups of calls made in the
      * same tick are batched into one query per entity type, and so are the price lookups and the

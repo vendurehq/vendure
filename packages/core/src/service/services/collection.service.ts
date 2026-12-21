@@ -1614,7 +1614,7 @@ export class CollectionService implements OnModuleInit {
     /**
      * @description
      * Unlists the Collections in the Store. A Collection which the Store lists without a row, as
-     * its owner Store or an `ALL` Store does, gets a row which unlists it. The Collections must be
+     * its owner Store or an `ALL_EXCEPT` Store does, gets a row which unlists it. The Collections must be
      * readable in the context; those which are not are ignored. It checks no permission: the
      * caller must have checked the `DeleteCatalog` or `DeleteCollection` permission in the Store.
      *

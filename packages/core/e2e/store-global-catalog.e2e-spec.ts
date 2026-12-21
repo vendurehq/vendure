@@ -4,7 +4,7 @@ import {
     CreateCollectionInput,
     CurrencyCode,
     LanguageCode,
-    StoreGlobalCatalog as StoreGlobalCatalogInput,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -25,7 +25,6 @@ import {
     RequestContext,
     RequestContextService,
     Store,
-    StoreGlobalCatalog,
     StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
@@ -243,7 +242,7 @@ const storeNoteDocument = gql`
     }
 `;
 
-// A Store with globalCatalog ALL lists every global Product and Collection, also without a row.
+// A Store with globalCatalog ALL_EXCEPT lists every global Product and Collection, also without a row.
 // A row with enabled false takes it off sale. A Store with SELECTED lists only those with a row.
 describe('Store globalCatalog', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -339,7 +338,7 @@ describe('Store globalCatalog', () => {
         selectedChannelId = await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
         await adminClient.query(updateStoreDocument, {
-            input: { id: allChannelId, globalCatalog: StoreGlobalCatalogInput.ALL },
+            input: { id: allChannelId, globalCatalog: AssortmentMode.ALL_EXCEPT },
         });
         const { createCollection } = await createGlobalCollection({
             filters: [],
@@ -362,9 +361,9 @@ describe('Store globalCatalog', () => {
     it('the first Store of a new install is ALL, and a new Store is SELECTED', async () => {
         const stores = await repository(Store).find({ order: { id: 'ASC' } });
         expect(stores.map(s => [s.code, s.globalCatalog])).toEqual([
-            ['default-store', StoreGlobalCatalog.ALL],
-            ['selected-store', StoreGlobalCatalog.SELECTED],
-            ['all-store', StoreGlobalCatalog.ALL],
+            ['default-store', AssortmentMode.ALL_EXCEPT],
+            ['selected-store', AssortmentMode.ONLY],
+            ['all-store', AssortmentMode.ALL_EXCEPT],
         ]);
         // The Admin API shows the value of each Store
         const { stores: storeList } = await adminClient.query(storesGlobalCatalogDocument);
@@ -419,7 +418,7 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
-        it('is not in a SELECTED Store', async () => {
+        it('is not in an ONLY Store', async () => {
             asChannel('selected-store');
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(product).toBeNull();
@@ -658,7 +657,7 @@ describe('Store globalCatalog', () => {
             expect(collection?.id).toBe(collectionId);
         });
 
-        it('is not in a SELECTED Store', async () => {
+        it('is not in an ONLY Store', async () => {
             asChannel('selected-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection).toBeNull();
@@ -813,7 +812,7 @@ describe('Store globalCatalog', () => {
                 true,
             ],
             [
-                'a global Product in a SELECTED Store, without a row',
+                'a global Product in an ONLY Store, without a row',
                 () => Promise.resolve({ productId: 1, storeId: numericId(selectedChannelId) }),
                 false,
             ],
@@ -864,7 +863,7 @@ describe('Store globalCatalog', () => {
                     true,
                 ],
                 [
-                    'a variant of a global Product in a SELECTED Store, without a Listing',
+                    'a variant of a global Product in an ONLY Store, without a Listing',
                     () => Promise.resolve({ variantId: 10, storeId: numericId(selectedChannelId) }),
                     false,
                 ],
@@ -1094,7 +1093,7 @@ describe('Store globalCatalog', () => {
         // The indexer loads each Product in the Stores which its rows are written for, not in the
         // Store of the job's context: a global context loads in the default Store, which doesn't
         // need to have a Store's own Product.
-        it('indexes a global Collection which matches a Product owned by a SELECTED Store', async () => {
+        it('indexes a global Collection which matches a Product owned by an ONLY Store', async () => {
             asChannel('selected-store');
             const { createProduct: product } = await adminClient.query(createProductDocument, {
                 input: {
@@ -1208,7 +1207,7 @@ describe('Store globalCatalog', () => {
                 .subscribe(event => events.push(event));
         });
 
-        async function setGlobalCatalog(globalCatalog: StoreGlobalCatalogInput) {
+        async function setGlobalCatalog(globalCatalog: AssortmentMode) {
             events.length = 0;
             await adminClient.query(updateStoreDocument, { input: { id: switchChannelId, globalCatalog } });
         }
@@ -1216,11 +1215,11 @@ describe('Store globalCatalog', () => {
         it('to ALL publishes the change and reindexes the Store, so its global Products are found', async () => {
             asChannel('switch-store');
             expect(await searchProductIds('laptop')).not.toContain('T_1');
-            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await setGlobalCatalog(AssortmentMode.ALL_EXCEPT);
             await vi.waitFor(() => expect(events.length).toBe(1));
             expect(String(events[0].store.id)).toBe(switchChannelId.replace(/^T_/, ''));
-            expect(events[0].store.globalCatalog).toBe(StoreGlobalCatalog.ALL);
-            expect(events[0].previous).toBe(StoreGlobalCatalog.SELECTED);
+            expect(events[0].store.globalCatalog).toBe(AssortmentMode.ALL_EXCEPT);
+            expect(events[0].previous).toBe(AssortmentMode.ONLY);
             // The plugin adds the reindex job after the event, so awaitRunningJobs may run before it exists
             await vi.waitFor(async () => expect(await searchProductIds('laptop')).toContain('T_1'), {
                 timeout: 10_000,
@@ -1228,16 +1227,16 @@ describe('Store globalCatalog', () => {
         });
 
         it('to the same value publishes nothing', async () => {
-            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await setGlobalCatalog(AssortmentMode.ALL_EXCEPT);
             await new Promise(resolve => setTimeout(resolve, 100));
             expect(events).toEqual([]);
         });
 
         it('back to SELECTED takes them out of its search', async () => {
             asChannel('switch-store');
-            await setGlobalCatalog(StoreGlobalCatalogInput.SELECTED);
+            await setGlobalCatalog(AssortmentMode.ONLY);
             await vi.waitFor(() => expect(events.length).toBe(1));
-            expect(events[0].previous).toBe(StoreGlobalCatalog.ALL);
+            expect(events[0].previous).toBe(AssortmentMode.ALL_EXCEPT);
             await vi.waitFor(async () => expect(await searchProductIds('laptop')).not.toContain('T_1'), {
                 timeout: 10_000,
             });

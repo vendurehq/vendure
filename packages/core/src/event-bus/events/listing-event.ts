@@ -34,7 +34,7 @@ export interface ListingStatusChange {
  * `variantCreated` is `true` when the Listing is written as the variant is created. Creating a
  * variant publishes it only for the Stores in which the variant gets a Listing row: the active
  * Store, the default Store, the other Stores of its Product and the Product's owner Store. It is not
- * published for the `ALL` Stores which list a new global variant without a row. The
+ * published for the `ALL_EXCEPT` Stores which list a new global variant without a row. The
  * {@link ProductVariantEvent} of type `created` covers the variant in all its Stores, so a
  * subscriber which reacts to both can skip these.
  *

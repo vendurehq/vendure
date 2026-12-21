@@ -3,7 +3,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     LanguageCode,
-    StoreGlobalCatalog as StoreGlobalCatalogInput,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { Product, ProductVariant, TransactionalConnection } from '@vendure/core';
@@ -215,7 +215,7 @@ describe('Slug and SKU uniqueness per Store', () => {
                 await adminClient.query(updateStore, {
                     input: {
                         id: createdStore.storeId,
-                        globalCatalog: StoreGlobalCatalogInput.ALL,
+                        globalCatalog: AssortmentMode.ALL_EXCEPT,
                     },
                 });
             }
@@ -237,16 +237,12 @@ describe('Slug and SKU uniqueness per Store', () => {
         it('renaming a global product names the Store in which it clashes', async () => {
             await newProduct(ALL_TOKEN, 'store-lamp');
             const global = await newProduct(GLOBAL, 'plain-lamp');
-            await expect(rename(GLOBAL, global.id, 'store-lamp')).rejects.toThrow(
-                slugTaken('store-lamp'),
-            );
+            await expect(rename(GLOBAL, global.id, 'store-lamp')).rejects.toThrow(slugTaken('store-lamp'));
         });
 
         it('creating a global product with the slug of a Store product names the Store', async () => {
             await newProduct(ALL_TOKEN, 'store-desk');
-            await expect(newProduct(GLOBAL, 'store-desk')).rejects.toThrow(
-                slugTaken('store-desk'),
-            );
+            await expect(newProduct(GLOBAL, 'store-desk')).rejects.toThrow(slugTaken('store-desk'));
         });
 
         it('only the requested slug is rejected, a taken suffix is skipped', async () => {
@@ -258,9 +254,7 @@ describe('Slug and SKU uniqueness per Store', () => {
         it('a global product cannot take the slug of a Seller product in a Store', async () => {
             const owned = await newProduct(ALL_TOKEN, 'seller-bench');
             await makeSellerOwned(owned.id);
-            await expect(newProduct(GLOBAL, 'seller-bench')).rejects.toThrow(
-                slugTaken('seller-bench'),
-            );
+            await expect(newProduct(GLOBAL, 'seller-bench')).rejects.toThrow(slugTaken('seller-bench'));
         });
 
         it('a global product may take the slug of a Store which does not list it', async () => {
@@ -297,7 +291,7 @@ describe('Slug and SKU uniqueness per Store', () => {
             expect(await suggest(SELECTED_TOKEN)).toBe('suggest-me');
         });
 
-        it('renaming into the slug of a global product listed by a row in a SELECTED Store', async () => {
+        it('renaming into the slug of a global product listed by a row in an ONLY Store', async () => {
             const global = await newProduct(GLOBAL, 'rowed-stool');
             adminClient.setSalesChannelToken(GLOBAL);
             await adminClient.query(listProducts, {
@@ -322,24 +316,20 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('without an ALL Store, a global product ignores the slugs of Stores', async () => {
-            const setAll = (globalCatalog: StoreGlobalCatalogInput) => {
+            const setAll = (globalCatalog: AssortmentMode) => {
                 adminClient.setSalesChannelToken(GLOBAL);
                 return adminClient.query(updateStore, {
                     input: { id: storeIds[ALL_TOKEN], globalCatalog },
                 });
             };
             await newProduct(SELECTED_TOKEN, 'no-all-chest');
-            await setAll(StoreGlobalCatalogInput.SELECTED);
+            await setAll(AssortmentMode.ONLY);
             try {
                 // The default Store of a new install is ALL, which does not count
-                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe(
-                    'no-all-chest',
-                );
-                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe(
-                    'no-all-chest-2',
-                );
+                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe('no-all-chest');
+                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe('no-all-chest-2');
             } finally {
-                await setAll(StoreGlobalCatalogInput.ALL);
+                await setAll(AssortmentMode.ALL_EXCEPT);
             }
         });
 
@@ -382,9 +372,7 @@ describe('Slug and SKU uniqueness per Store', () => {
             await newCollection(GLOBAL, 'global-sale');
             expect((await newCollection(ALL_TOKEN, 'global-sale')).slug).toBe('global-sale-2');
             await newCollection(ALL_TOKEN, 'store-sale');
-            await expect(newCollection(GLOBAL, 'store-sale')).rejects.toThrow(
-                slugTaken('store-sale'),
-            );
+            await expect(newCollection(GLOBAL, 'store-sale')).rejects.toThrow(slugTaken('store-sale'));
         });
     });
 
@@ -455,9 +443,7 @@ describe('Slug and SKU uniqueness per Store', () => {
             await makeSellerOwned(second);
             // The same SKU as global data
             expect((await newVariant(GLOBAL, first, 'SELLER')).sku).toBe('SELLER');
-            await expect(newVariant(GLOBAL, second, 'SELLER')).rejects.toThrow(
-                skuTaken('SELLER'),
-            );
+            await expect(newVariant(GLOBAL, second, 'SELLER')).rejects.toThrow(skuTaken('SELLER'));
         });
 
         it('numbers the copies of two variants which share a SKU', async () => {

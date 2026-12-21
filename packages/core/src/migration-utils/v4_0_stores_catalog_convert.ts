@@ -88,7 +88,7 @@ class CatalogSql extends MigrationSql {
         const e = this.esc;
         return `(${productAlias}.${e('ownerStoreId')} = ${storeRef} OR (${this.isGlobal(productAlias)}
              AND EXISTS (SELECT 1 FROM ${this.tbl('store')} ims WHERE ims.${e('id')} = ${storeRef}
-                 AND ims.${e('globalCatalog')} = 'ALL')))`;
+                 AND ims.${e('globalCatalog')} = 'ALL_EXCEPT')))`;
     }
 
     /**
@@ -113,7 +113,7 @@ class CatalogSql extends MigrationSql {
 /**
  * The condition that an assignment row (`rowAlias`, whose Store or Channel id is in
  * `scopeIdColumn`) of a Product, Collection or ProductVariant is for a Store which lists the
- * entity without a row: the Store owns it, or it is global and the Store is `ALL`.
+ * entity without a row: the Store owns it, or it is global and the Store is `ALL_EXCEPT`.
  *
  * @internal
  */
@@ -198,7 +198,7 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
 
 /**
  * Undoes what an earlier run which stopped part-way wrote, so that the conversion starts from the
- * v3 assignments again: every Store `SELECTED`, no Store owners, no shop Listings, and no
+ * v3 assignments again: every Store `ONLY`, no Store owners, no shop Listings, and no
  * `product_store` or `collection_store` row without a v3 row. The caller then copies the v3 rows
  * again. Before the first run this changes nothing.
  *
@@ -207,7 +207,7 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
 export async function resetStoreCatalogConversion(queryRunner: QueryRunner): Promise<void> {
     const sql = new CatalogSql(queryRunner);
     const e = sql.esc;
-    await sql.run(`UPDATE ${sql.tbl('store')} SET ${e('globalCatalog')} = 'SELECTED'`);
+    await sql.run(`UPDATE ${sql.tbl('store')} SET ${e('globalCatalog')} = 'ONLY'`);
     for (const t of ownedCatalogTables) {
         await sql.run(
             `UPDATE ${sql.tbl(t.table)} SET ${e('ownerStoreId')} = NULL WHERE ${e('ownerStoreId')} IS NOT NULL`,
@@ -566,9 +566,9 @@ async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Pr
 }
 
 /**
- * The default Channel's Store becomes `ALL`. With `'detect'`, so does every other Store whose
- * Channel had every global Product which is in some Channel. The others become `SELECTED`. With no
- * such global Product, only the default Channel's Store becomes `ALL`, so that the others do not
+ * The default Channel's Store becomes `ALL_EXCEPT`. With `'detect'`, so does every other Store whose
+ * Channel had every global Product which is in some Channel. The others become `ONLY`. With no
+ * such global Product, only the default Channel's Store becomes `ALL_EXCEPT`, so that the others do not
  * start listing global Products which are created later.
  */
 async function setGlobalCatalogs(
@@ -596,8 +596,8 @@ async function setGlobalCatalogs(
         (allStores === 'detect' && Number(store.missing) === 0 && Number(count) > 0);
     const all = stores.filter(isAll);
     for (const [value, list] of [
-        ['ALL', all],
-        ['SELECTED', stores.filter(s => !isAll(s))],
+        ['ALL_EXCEPT', all],
+        ['ONLY', stores.filter(s => !isAll(s))],
     ] as const) {
         for (const chunk of chunks(list.map(s => s.id))) {
             await sql.run(
@@ -615,7 +615,7 @@ async function setGlobalCatalogs(
 }
 
 /**
- * In each `ALL` Store, writes a row with `enabled: false` for every global Product or Collection
+ * In each `ALL_EXCEPT` Store, writes a row with `enabled: false` for every global Product or Collection
  * which its Channel did not have, so that the Store does not start showing it: a Product the
  * default Channel lacked, a Product in no Channel, or a Collection.
  */
@@ -800,7 +800,7 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
          FROM ${sql.tbl('product_variant')} pv
          INNER JOIN ${sql.tbl('product')} p ON p.${e('id')} = pv.${e('productId')}
          INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = p.${e('ownerStoreId')}
-             OR (${sql.isGlobal('p')} AND s.${e('globalCatalog')} = 'ALL')
+             OR (${sql.isGlobal('p')} AND s.${e('globalCatalog')} = 'ALL_EXCEPT')
          WHERE pv.${e('deletedAt')} IS NULL AND p.${e('deletedAt')} IS NULL
          AND NOT EXISTS (SELECT 1 FROM ${legacy} l
              WHERE l.${e('productVariantId')} = pv.${e('id')} AND l.${e('channelId')} = s.${e('id')})

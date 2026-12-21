@@ -4,7 +4,7 @@ import {
     OwnerKind,
     Permission,
     PriceListEntryType,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -76,7 +76,7 @@ export const b2bPricingVisibilityScenario: DevScenario = {
         const store = await storeService.update(scenario.globalCtx, {
             id: defaultStore.id,
             code: 'wholesale',
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
         const storeCtx = await scenario.createAdminCtx({ storeId: store.id });
 

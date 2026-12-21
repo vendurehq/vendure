@@ -452,7 +452,7 @@ export class ProductService {
     /**
      * @description
      * Removes the Products, with their variants, from the Store's catalog. A Product which the Store
-     * lists without a row, as its owner Store or an `ALL` Store does, gets a row which takes it off
+     * lists without a row, as its owner Store or an `ALL_EXCEPT` Store does, gets a row which takes it off
      * sale. The Products must be readable in the context; those which are not are ignored. It
      * checks no permission: the caller must have checked the `UpdateCatalog` or `UpdateProduct`
      * permission in the Store.

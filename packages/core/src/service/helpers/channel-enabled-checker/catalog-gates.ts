@@ -1,10 +1,11 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 
 // The Market and SalesChannel gates of the catalog (RFC 6.5, 6.6). They come after the Listing
 // gate of the Store (`ChannelEnabledChecker`), and the same for every buyer:
@@ -28,7 +29,7 @@ export interface CatalogGates {
     /** The Market whose exclusions apply */
     marketId?: ID;
     /** The SalesChannel whose assortment list applies */
-    salesChannel?: { id: ID; assortment: SalesChannelAssortment };
+    salesChannel?: { id: ID; assortment: AssortmentMode };
 }
 
 export type CatalogGateReason = 'MARKET_EXCLUDED' | 'NOT_IN_SALES_CHANNEL';
@@ -64,10 +65,10 @@ export async function findCatalogGates(
 ): Promise<CatalogGates> {
     const market = ctx.market;
     const salesChannel = ctx.salesChannel;
-    const assortment = salesChannel?.assortment ?? SalesChannelAssortment.ALL_EXCEPT;
+    const assortment = salesChannel?.assortment ?? AssortmentMode.ALL_EXCEPT;
     const [marketHasRows, salesChannelHasRows] = await Promise.all([
         market ? lookup(Market, market.id) : false,
-        salesChannel && assortment === SalesChannelAssortment.ALL_EXCEPT
+        salesChannel && assortment === AssortmentMode.ALL_EXCEPT
             ? lookup(SalesChannel, salesChannel.id)
             : true,
     ]);
@@ -126,7 +127,7 @@ export function catalogGateFailsCondition(
         ['assortmentProducts', 'assortmentVariants'],
         alias,
     );
-    return gates.salesChannel.assortment === SalesChannelAssortment.ONLY ? `NOT ${listed}` : listed;
+    return gates.salesChannel.assortment === AssortmentMode.ONLY ? `NOT ${listed}` : listed;
 }
 
 /**

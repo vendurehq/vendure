@@ -132,13 +132,13 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                 .filter(s => result.allStores.includes(s.code))
                 .map(s => s.id);
             const stores = esc('store');
-            await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'SELECTED'`);
+            await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'ONLY'`);
             try {
                 expect(await assertCatalogAssignmentsMigrated(queryRunner)).toBeUndefined();
                 expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
             } finally {
                 await queryRunner.query(
-                    `UPDATE ${stores} SET ${esc('globalCatalog')} = 'ALL' WHERE ${esc('id')} IN (${allIds.join(', ')})`,
+                    `UPDATE ${stores} SET ${esc('globalCatalog')} = 'ALL_EXCEPT' WHERE ${esc('id')} IN (${allIds.join(', ')})`,
                 );
             }
             expect(await readRows(queryRunner)).toEqual(rows);
@@ -399,7 +399,7 @@ export async function readRows(queryRunner: QueryRunner) {
 /**
  * Rebuilds the v3 `product_channels_channel`, `collection_channels_channel` and
  * `product_variant_channels_channel` tables from what each Store lists, then deletes the v4 rows,
- * makes every catalog row global again and every Store `SELECTED`.
+ * makes every catalog row global again and every Store `ONLY`.
  */
 export async function rewindStoreCatalogToV3(queryRunner: QueryRunner): Promise<void> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
@@ -423,7 +423,7 @@ export async function rewindStoreCatalogToV3(queryRunner: QueryRunner): Promise<
     await queryRunner.query(`DELETE FROM ${esc('product_store')}`);
     await queryRunner.query(`DELETE FROM ${esc('collection_store')}`);
     await queryRunner.query(`DELETE FROM ${esc('listing')} WHERE ${esc('sellerId')} IS NULL`);
-    await queryRunner.query(`UPDATE ${esc('store')} SET ${esc('globalCatalog')} = 'SELECTED'`);
+    await queryRunner.query(`UPDATE ${esc('store')} SET ${esc('globalCatalog')} = 'ONLY'`);
     for (const table of ['product', 'collection', 'facet', 'facet_value', 'asset', 'product_option_group']) {
         await queryRunner.query(`UPDATE ${esc(table)} SET ${esc('ownerStoreId')} = NULL`);
     }

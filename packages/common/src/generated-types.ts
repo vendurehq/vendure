@@ -450,6 +450,19 @@ export type AssignRolesToUserInput = {
   userId: Scalars['ID']['input'];
 };
 
+/**
+ * Which items of the level above a scope offers: a Store's global Products and Collections
+ * (`Store.globalCatalog`), or the Store's catalog for a Market or a SalesChannel (`assortment`).
+ *
+ * @since 4.0.0
+ */
+export enum AssortmentMode {
+  /** Everything the level above offers, except the items on the scope's list. New items appear at once */
+  ALL_EXCEPT = 'ALL_EXCEPT',
+  /** Only the items on the scope's list. A new item waits until it is added */
+  ONLY = 'ONLY'
+}
+
 export type AuthenticationInput = {
   native?: InputMaybe<NativeAuthInput>;
 };
@@ -1332,7 +1345,7 @@ export type CreateSalesChannelInput = {
   /** Markets of the Store. Empty or not given means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Defaults to ALL_EXCEPT */
-  assortment?: InputMaybe<SalesChannelAssortment>;
+  assortment?: InputMaybe<AssortmentMode>;
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /**
@@ -1394,8 +1407,8 @@ export type CreateStoreInput = {
   defaultLanguageCode: LanguageCode;
   defaultShippingZoneId: Scalars['ID']['input'];
   defaultTaxZoneId: Scalars['ID']['input'];
-  /** Defaults to SELECTED */
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  /** Defaults to ONLY */
+  globalCatalog?: InputMaybe<AssortmentMode>;
   /** Defaults to 0 */
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   /** Defaults to the default CustomerPool */
@@ -6914,7 +6927,7 @@ export type ProductStoreListing = {
   __typename?: 'ProductStoreListing';
   /**
    * True if the Store lists the Product without a row: it owns the Product, or the Product is global
-   * and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+   * and the Store's globalCatalog is ALL_EXCEPT. Unlisting such a Product pauses it
    */
   implicit: Scalars['Boolean']['output'];
   /** The number of Sellers' Listings of the Product's variants waiting for the Store's approval */
@@ -8496,7 +8509,7 @@ export type SalesChannel = Node & {
   /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
   allowedMarkets: Array<Market>;
   /** Which of the Store's products the SalesChannel offers */
-  assortment: SalesChannelAssortment;
+  assortment: AssortmentMode;
   /**
    * The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
    * only ones offered under ONLY
@@ -8523,14 +8536,6 @@ export type SalesChannel = Node & {
   token: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
-
-/** Which of its Store's products a SalesChannel offers. Since 4.0.0 */
-export enum SalesChannelAssortment {
-  /** Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once */
-  ALL_EXCEPT = 'ALL_EXCEPT',
-  /** Only the Products and ProductVariants of its assortment list. A new product waits until it is added */
-  ONLY = 'ONLY'
-}
 
 export type SalesChannelAssortmentInput = {
   /** Products of the Store's catalog, with all their variants */
@@ -9248,8 +9253,12 @@ export type Store = Node & {
   defaultMarket: Market;
   /** The SalesChannel of admin requests in the Store */
   defaultSalesChannel: SalesChannel;
-  /** Which globally owned products and collections the Store sells */
-  globalCatalog: StoreGlobalCatalog;
+  /**
+   * Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+   * it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+   * Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+   */
+  globalCatalog: AssortmentMode;
   id: Scalars['ID']['output'];
   markets: MarketList;
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
@@ -9295,7 +9304,11 @@ export type StoreFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   /** The language of the Store's admin contexts, which have no Market */
   defaultLanguageCode?: InputMaybe<StringOperators>;
-  /** Which globally owned products and collections the Store sells */
+  /**
+   * Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+   * it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+   * Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+   */
   globalCatalog?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
@@ -9304,14 +9317,6 @@ export type StoreFilterParameter = {
   trackInventory?: InputMaybe<BooleanOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
-
-/** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
-export enum StoreGlobalCatalog {
-  /** Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale. */
-  ALL = 'ALL',
-  /** Only those with a row in the Store. */
-  SELECTED = 'SELECTED'
-}
 
 export type StoreList = PaginatedList & {
   __typename?: 'StoreList';
@@ -10165,7 +10170,7 @@ export type UpdateSalesChannelInput = {
   /** Markets of the Store. Empty means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Changing it empties the assortment list, whose meaning it reverses */
-  assortment?: InputMaybe<SalesChannelAssortment>;
+  assortment?: InputMaybe<AssortmentMode>;
   code?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
@@ -10218,7 +10223,7 @@ export type UpdateStoreInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /** Also the default language of the Store's default Market */
   defaultLanguageCode?: InputMaybe<LanguageCode>;
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  globalCatalog?: InputMaybe<AssortmentMode>;
   id: Scalars['ID']['input'];
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   /** Only available in a global context */

@@ -392,7 +392,7 @@ describe('Store Admin API', () => {
                     defaultTaxZoneId: zoneId,
                     defaultShippingZoneId: zoneId,
                     poolId: createCustomerPool.id,
-                    globalCatalog: 'ALL',
+                    globalCatalog: 'ALL_EXCEPT',
                     trackInventory: false,
                     outOfStockThreshold: 5,
                 },
@@ -401,7 +401,7 @@ describe('Store Admin API', () => {
             expect(store).toMatchObject({
                 code: 'new-store',
                 defaultLanguageCode: LanguageCode.en,
-                globalCatalog: 'ALL',
+                globalCatalog: 'ALL_EXCEPT',
                 trackInventory: false,
                 outOfStockThreshold: 5,
                 pool: { code: 'b2b' },
@@ -423,7 +423,7 @@ describe('Store Admin API', () => {
                 },
             });
             expect(store).toMatchObject({
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 0,
                 pool: { code: 'default' },
@@ -480,14 +480,14 @@ describe('Store Admin API', () => {
                     id: createdId,
                     code: 'renamed-store',
                     token: 'renamed-store-token',
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                     trackInventory: true,
                     outOfStockThreshold: 2,
                 },
             });
             expect(updateStore).toMatchObject({
                 code: 'renamed-store',
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 2,
                 // Renaming the Store leaves the code of its Markets alone

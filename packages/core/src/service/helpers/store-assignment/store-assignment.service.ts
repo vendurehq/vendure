@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { EntityMetadata, FindOptionsWhere, In, SelectQueryBuilder } from 'typeorm';
@@ -26,7 +27,7 @@ import {
     RegisteredAssignmentEntityOptions,
 } from '../../../entity/store-assignment/store-assignment-registry';
 import { StoreLink } from '../../../entity/store-link/store-link.entity';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreAssignmentEvent } from '../../../event-bus/events/store-assignment-event';
 import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
@@ -275,7 +276,7 @@ export class StoreAssignmentService {
      * listed in it (`'listed'`). Returns undefined for any other entity.
      *
      * - A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
-     *   the Store's `globalCatalog` is `ALL`. A ProductVariant has no owner of its own: its Product's
+     *   the Store's `globalCatalog` is `ALL_EXCEPT`. A ProductVariant has no owner of its own: its Product's
      *   owner decides, and its row is the shop's {@link Listing}. The Admin API lists and finds the
      *   members of a Store.
      * - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
@@ -284,7 +285,7 @@ export class StoreAssignmentService {
      *
      * When `ctx` is an API request's context in the Store, the condition takes the Store's
      * `globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
-     * plan for a `SELECTED` Store. That value can be up to `storeCacheTtl` old on another
+     * plan for an `ONLY` Store. That value can be up to `storeCacheTtl` old on another
      * instance after the Store changes. A job's context always reads the row. Leave `ctx` out
      * where the condition must see a change made earlier in the same request.
      *
@@ -466,7 +467,7 @@ export class StoreAssignmentService {
      * @description
      * Returns the ids of the given Stores of which each of the given Products or Collections is a
      * member even without a row there, keyed by entity id: its owner Store, and every Store whose
-     * `globalCatalog` is `ALL` if it is global. Deleting its row there would not take it out of the
+     * `globalCatalog` is `ALL_EXCEPT` if it is global. Deleting its row there would not take it out of the
      * Store, so it is taken off sale with a row with `enabled: false` instead.
      *
      * @since 4.0.0
@@ -763,7 +764,7 @@ export class StoreAssignmentService {
      * @description
      * Deletes the entity's Store assignment rows in the given Stores, as `removeFromStores()` does. A
      * Product, Collection or ProductVariant stays in a Store which lists it without a row, such as a
-     * Store with `globalCatalog: ALL`, so removing it there writes a row which takes it off sale
+     * Store with `globalCatalog: ALL_EXCEPT`, so removing it there writes a row which takes it off sale
      * (`enabled: false`, or a `PAUSED` Listing) instead. Returns `undefined` if the entity does not
      * exist or nothing was removed.
      *
@@ -1309,7 +1310,7 @@ export function findStoreAssignmentEntity(
  * `storeCacheTtl` old. A job's or a hand-built context may carry an older Store, so its
  * condition reads the Store's row.
  */
-function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
+function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): AssortmentMode | undefined {
     const store = ctx?.req ? ctx.store : undefined;
     return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
 }

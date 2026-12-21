@@ -334,7 +334,7 @@ Analytics queries, ERP syncs, and custom SQL sorting that read v3 Channel join t
 | `role_channels_channel` (and `user_roles_role`) | `role_assignment` (`userId`, `roleId`, `storeId`, `sellerId`) | Dropped. Global grants have `storeId IS NULL AND sellerId IS NULL`; Store grants set `storeId`; Seller grants set `sellerId`. |
 | `stock_location_channels_channel` | `stock_location."ownerStoreId"` + `stock_location_store` | `stock_location` now carries `ownerStoreId` and `ownerSellerId`. The `stock_location_store` table holds the assignments of shared locations to other Stores, so a Store's locations match `stock_location."ownerStoreId" = <storeId>` or a `stock_location_store` row with that `storeId`. Market and SalesChannel narrowing lives in `market_stock_locations_stock_location` and `sales_channel_stock_locations_stock_location` (empty means all of the Store's locations). |
 | `customer_channels_channel` | `customer_store` (`customerId`, `storeId`) and `customer."poolId"` | Dropped. `customer."poolId"` identifies the Customer's `CustomerPool`; `customer_store` records which Stores of that pool the Customer is linked to. |
-| `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
+| `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL_EXCEPT'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
 
 Reading a Store's base catalog price for a variant in SQL:
 

@@ -655,7 +655,7 @@ describe('SearchIndexScopeMapper', () => {
         const scope = mapper.forStoreGlobalCatalogEvent({
             ctx,
             store: { id: 3 },
-            previous: 'SELECTED',
+            previous: 'ONLY',
         } as any);
         expect(scope.stores).toEqual([3]);
     });

@@ -114,13 +114,13 @@ The match is among the variants with the same owner as the import: global produc
 
 An import in a global context is a **shared import**. The `importProducts` mutation in a global context, `populate()` without a SalesChannel token, and the `Importer` with a `LanguageCode` all run in a global context. A shared import writes only global data: products, variants, option groups, the global price and stock. It writes no Store rows, so:
 
-* a new product is on sale at once in every Store whose `globalCatalog` is `ALL`, and waits for the merchant to list it in a Store whose `globalCatalog` is `SELECTED`;
+* a new product is on sale at once in every Store whose `globalCatalog` is `ALL_EXCEPT`, and waits for the merchant to list it in a Store whose `globalCatalog` is `ONLY`;
 * what a Store keeps for a product survives every reimport: its pause, its own price and its values of Store-scoped custom fields;
 * Store-scoped custom field columns are not imported, and the import reports one error for each. Import them in the context of the Store they are for.
 
 A global context without a Store has no Market, so it has no currency. The `price` column needs a context with a currency, for example `RequestContextService.create({ apiType: 'admin', isGlobal: true, currencyCode })`. The `price` field of `createProductVariant` needs a Store. In a global context, give `prices` with currency codes instead.
 
-`populate()` without a SalesChannel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL` lists them without a row.
+`populate()` without a SalesChannel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL_EXCEPT` lists them without a row.
 
 Deleting a variant and importing it again creates a **new** variant. Every Store's pause, price and Store-scoped values for the old variant are gone, so update variants in place rather than deleting them before a reimport.
 

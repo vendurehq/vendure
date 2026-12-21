@@ -23,7 +23,7 @@ export type SellerListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED';
 /**
  * @description
  * Row actions available for a Store listing row based on its current status and whether it is
- * implicitly listed (owned by the Store or global with `globalCatalog: ALL`).
+ * implicitly listed (owned by the Store or global with `globalCatalog: ALL_EXCEPT`).
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
@@ -35,7 +35,7 @@ export const STORE_LISTINGS_PAGE_SIZE = 10;
 
 /**
  * Returns the row actions available for a Product or ProductVariant in a Store.
- * An implicit listing (owned by the Store or via `globalCatalog: ALL`) can be paused or resumed,
+ * An implicit listing (owned by the Store or via `globalCatalog: ALL_EXCEPT`) can be paused or resumed,
  * not unlisted, because unlisting an implicit listing pauses it.
  */
 export function getStoreListingActions(status: StoreListingStatus, implicit: boolean): StoreListingAction[] {

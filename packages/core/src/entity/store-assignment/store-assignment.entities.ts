@@ -72,7 +72,7 @@ export class CollectionStore extends StoreAssignment {
     /**
      * @description
      * Whether the Collection is listed in this Store. A row with `enabled: false` hides a global
-     * Collection in a Store whose `globalCatalog` is `ALL`, where it is listed without a row.
+     * Collection in a Store whose `globalCatalog` is `ALL_EXCEPT`, where it is listed without a row.
      *
      * @default true
      * @since 4.0.0

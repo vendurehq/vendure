@@ -1,6 +1,7 @@
 export {
     AdjustmentType,
     AssetType,
+    AssortmentMode,
     CurrencyCode,
     LanguageCode,
     Permission,

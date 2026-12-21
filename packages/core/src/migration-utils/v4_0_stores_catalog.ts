@@ -71,13 +71,13 @@ export interface CatalogAssignmentsMigrationOptions {
 export interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigrationOptions {
     /**
      * @description
-     * Which Stores become `ALL`, listing every global Product and Collection without a row,
+     * Which Stores become `ALL_EXCEPT`, listing every global Product and Collection without a row,
      * including the global Products created later:
      *
      * - `'detect'`: the default Channel's Store, plus any Store whose v3 Channel contained every
      *   assigned global Product. Their assignment rows for global Products and Collections are
      *   removed unless a row holds its own values.
-     * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `SELECTED` and keeps
+     * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `ONLY` and keeps
      *   its rows and Listings, so a new global Product is listed there only once someone lists it,
      *   as in v3.
      *
@@ -172,7 +172,7 @@ export interface StoreCatalogMigrationResult {
      * table, or the helper has already run. All counts are then 0.
      */
     migrated: boolean;
-    /** The Stores which now list the whole global catalog (`globalCatalog: ALL`). */
+    /** The Stores which now list the whole global catalog (`globalCatalog: ALL_EXCEPT`). */
     allStores: string[];
     /** The Stores which list only the global products and collections they have a row for. */
     selectedStores: string[];
@@ -188,13 +188,13 @@ export interface StoreCatalogMigrationResult {
      */
     madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
     /**
-     * `hidden`: the `product_store` rows with `enabled: false` written in `ALL` Stores, for the
+     * `hidden`: the `product_store` rows with `enabled: false` written in `ALL_EXCEPT` Stores, for the
      * global Products which their Channel did not have. `removed`: the rows deleted because their
      * Product is in the Store without one.
      */
     productStoreRows: { hidden: number; removed: number };
     /**
-     * `hidden`: the `collection_store` rows with `enabled: false` written in `ALL` Stores, for the
+     * `hidden`: the `collection_store` rows with `enabled: false` written in `ALL_EXCEPT` Stores, for the
      * global Collections which their Channel did not have. `removed`: the rows deleted because their
      * Collection is in the Store without one.
      */
@@ -221,8 +221,8 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *
  * In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the
  * default Channel has every one. In v4, a Store lists the global products and collections, and the
- * variants of global products, either all of them (`globalCatalog: ALL`) or only those it has a
- * row for (`SELECTED`). It always lists those it owns. A `Listing` row offers a variant in a Store.
+ * variants of global products, either all of them (`globalCatalog: ALL_EXCEPT`) or only those it has a
+ * row for (`ONLY`). It always lists those it owns. A `Listing` row offers a variant in a Store.
  * This helper carries each Channel's catalog across, so that each Store lists what its Channel
  * did:
  *
@@ -232,14 +232,14 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *   if it is used outside its Store, so that each Store still sees the assets, facet values and
  *   options of what it lists: see `madeGlobal` in the result. ProductVariants and
  *   ProductOptions follow their Product and ProductOptionGroup.
- * - **ALL or SELECTED.** The default Channel's Store becomes `ALL`. With `allStores: 'detect'`
+ * - **ALL_EXCEPT or ONLY.** The default Channel's Store becomes `ALL_EXCEPT`. With `allStores: 'detect'`
  *   (the default), so does each Store whose Channel had every global Product which is in some
- *   Channel; with `'defaultOnly'` no other Store does. The others stay `SELECTED`, so that an
- *   allow-list stays an allow-list. An `ALL` Store lists the global Products created later
+ *   Channel; with `'defaultOnly'` no other Store does. The others stay `ONLY`, so that an
+ *   allow-list stays an allow-list. An `ALL_EXCEPT` Store lists the global Products created later
  *   without a row, unlike a v3 Channel.
  * - **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless
  *   the row holds a value of its own (`enabled: false`, or Store-scoped custom field values). An
- *   `ALL` Store gets a row with `enabled: false` for each global Product and Collection its Channel
+ *   `ALL_EXCEPT` Store gets a row with `enabled: false` for each global Product and Collection its Channel
  *   did not have. The default Channel's rows of Products and Collections owned by another Store are
  *   deleted: in v3 the default Channel had every row, and in v4 the global admin context shows
  *   them, so the default Channel's Store no longer lists them. The rows of a Store whose Channel

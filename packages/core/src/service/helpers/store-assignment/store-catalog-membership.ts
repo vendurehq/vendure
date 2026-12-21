@@ -1,3 +1,4 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
@@ -18,7 +19,7 @@ import {
     RegisteredAssignmentEntityOptions,
     rowFilterSql,
 } from '../../../entity/store-assignment/store-assignment-registry';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store } from '../../../entity/store/store.entity';
 
 /**
  * @description
@@ -26,7 +27,7 @@ import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
  * Collection or ProductVariant in a {@link Store}:
  *
  * - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
- *   global and the Store's `globalCatalog` is `ALL`. A ProductVariant follows the owner of its
+ *   global and the Store's `globalCatalog` is `ALL_EXCEPT`. A ProductVariant follows the owner of its
  *   Product. A ProductVariant with a Seller's `APPROVED` {@link Listing} in the Store is a member
  *   too, and so is its Product, because a Seller sells in a Store through its Listings alone. The
  *   Admin API lists and finds members.
@@ -67,7 +68,7 @@ export interface StoreMembershipOptions {
 
 /**
  * `implicit`: the entity is a member of the Store even without a row there: the Store owns it, or
- * it is global and the Store is `ALL`.
+ * it is global and the Store is `ALL_EXCEPT`.
  */
 type ConditionKind = StoreCatalogCondition | 'implicit';
 
@@ -149,7 +150,7 @@ export function storeCatalogCondition(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
-    globalCatalog?: StoreGlobalCatalog,
+    globalCatalog?: AssortmentMode,
 ): string | undefined {
     const assignment = getStoreCatalogAssignment(entityType);
     if (!assignment) {
@@ -172,7 +173,7 @@ export function storeCatalogConditionOrThrow(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
-    globalCatalog?: StoreGlobalCatalog,
+    globalCatalog?: AssortmentMode,
 ): string {
     const result = storeCatalogCondition(qb, entityType, alias, storeId, condition, globalCatalog);
     if (!result) {
@@ -376,10 +377,10 @@ export function variantOfferedInStoreCondition(
  * The Stores come from simple queries, rather than from testing every Store against
  * {@link storeCatalogCondition}: the Stores of the entities' rows and of the Sellers' `APPROVED`
  * Listings (for `member`), their owner Stores, and, for global entities, the Stores whose
- * `globalCatalog` is `ALL`. Together they are the
+ * `globalCatalog` is `ALL_EXCEPT`. Together they are the
  * members that `buildCondition()` describes. The e2e suite `store-global-catalog` checks that the
  * two agree for a row, the owner Store without a row, and a global entity without a row in an
- * `ALL` and in a `SELECTED` Store. The `marketplace` suite checks a Seller's `APPROVED` Listing.
+ * `ALL_EXCEPT` and in an `ONLY` Store. The `marketplace` suite checks a Seller's `APPROVED` Listing.
  *
  * @internal Injectables use `StoreAssignmentService.getStoreIdsOfMembers()`.
  */
@@ -440,7 +441,7 @@ export async function getStoreIdsOf(
             allStores.push(
                 ...(await manager.getRepository(Store).find({
                     where: {
-                        globalCatalog: StoreGlobalCatalog.ALL,
+                        globalCatalog: AssortmentMode.ALL_EXCEPT,
                         ...(storeIdChunk ? { id: In(storeIdChunk) } : {}),
                     },
                     select: { id: true },
@@ -549,7 +550,7 @@ async function getOwners(
 /**
  * Builds the condition for the Store given as an SQL expression: a parameter, or a column of the
  * query such as `store.id`. When the Store's `globalCatalog` is given, the condition uses it
- * rather than reading the Store's row, so that a `SELECTED` Store's condition has no branch for the
+ * rather than reading the Store's row, so that an `ONLY` Store's condition has no branch for the
  * global entities.
  */
 function buildCondition(
@@ -559,11 +560,11 @@ function buildCondition(
     storeRef: string,
     condition: ConditionKind,
     n: number,
-    globalCatalog?: StoreGlobalCatalog,
+    globalCatalog?: AssortmentMode,
 ): string {
     const allParam = `storeCatalog${n}All`;
     const enabledParam = `storeCatalog${n}Enabled`;
-    qb.setParameter(allParam, StoreGlobalCatalog.ALL);
+    qb.setParameter(allParam, AssortmentMode.ALL_EXCEPT);
 
     const row = (enabledOnly: boolean) => {
         const rowAlias = `${alias}__storeRow${n}${enabledOnly ? 'e' : ''}`;
@@ -590,11 +591,11 @@ function buildCondition(
             .getQuery()}`;
     const ownedBy = (ownerAlias: string) => {
         const own = `${ownerAlias}.ownerStoreId = ${storeRef}`;
-        if (globalCatalog === StoreGlobalCatalog.SELECTED) {
+        if (globalCatalog === AssortmentMode.ONLY) {
             return own;
         }
         const global = `${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL`;
-        return globalCatalog === StoreGlobalCatalog.ALL
+        return globalCatalog === AssortmentMode.ALL_EXCEPT
             ? `${own} OR (${global})`
             : `${own} OR (${global} AND ${storeIsAll()})`;
     };
@@ -676,6 +677,6 @@ function nextSuffix(qb: SelectQueryBuilder<any>): number {
         n++;
     }
     // Reserved at once, so that a nested condition built before this one sets it gets its own
-    root.setParameter(`storeCatalog${n}All`, StoreGlobalCatalog.ALL);
+    root.setParameter(`storeCatalog${n}All`, AssortmentMode.ALL_EXCEPT);
     return n;
 }

@@ -2,7 +2,7 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, AssortmentMode } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
@@ -520,7 +520,7 @@ describe('Import resolver', () => {
 
     // A shared import runs in a global context and writes only global data, so the state a Store
     // keeps for a global variant survives a reimport (the "supplier import" sequence of the v4
-    // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL); the default
+    // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL_EXCEPT); the default
     // Store stands for a second Store which keeps no state of its own. The tests run in order: each
     // builds on the data the tests before it imported.
     describe('shared and Store imports', () => {
@@ -621,7 +621,7 @@ describe('Import resolver', () => {
             storeAId = createdStore.storeId;
             await adminClient.query(setGlobalCatalogDocument, {
                 id: storeAId,
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
             });
         });
 
@@ -1417,7 +1417,7 @@ const updateStoreVariantDocument = gql`
 `;
 
 const setGlobalCatalogDocument = graphql(`
-    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
         updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
             id
         }

@@ -35,11 +35,11 @@ export enum ListingStatus {
  *
  * A Store lists some variants without a row:
  *
- * - the variants of a global Product, in a Store whose `globalCatalog` is `ALL`;
+ * - the variants of a global Product, in a Store whose `globalCatalog` is `ALL_EXCEPT`;
  * - the variants of a Product the Store owns, in that Store.
  *
  * Such a variant is listed as if it had an `APPROVED` Listing. Pausing it there writes a row with
- * `PAUSED`. In a Store whose `globalCatalog` is `SELECTED`, a global variant is listed only with a
+ * `PAUSED`. In a Store whose `globalCatalog` is `ONLY`, a global variant is listed only with a
  * Listing row.
  *
  * The shop's Listing also holds the values of the variant's Store-scoped custom fields in the

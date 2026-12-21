@@ -8,6 +8,7 @@ import {
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
@@ -48,7 +49,7 @@ import { Session } from '../../entity/session/session.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StoreLink } from '../../entity/store-link/store-link.entity';
 import { STORE_STOCK_DEFAULTS } from '../../entity/store/store-stock-defaults';
-import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
@@ -237,7 +238,7 @@ export class StoreService {
                 poolId: pool.id,
                 defaultLanguageCode,
                 // The first Store of a new install sells the whole global catalog
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
                 trackInventory: STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: STORE_STOCK_DEFAULTS.outOfStockThreshold,
             }),
@@ -389,9 +390,7 @@ export class StoreService {
                 code: input.code,
                 poolId: pool.id,
                 defaultLanguageCode,
-                globalCatalog: input.globalCatalog
-                    ? StoreGlobalCatalog[input.globalCatalog]
-                    : StoreGlobalCatalog.SELECTED,
+                globalCatalog: input.globalCatalog ? input.globalCatalog : AssortmentMode.ONLY,
                 trackInventory: input.trackInventory ?? STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: input.outOfStockThreshold ?? STORE_STOCK_DEFAULTS.outOfStockThreshold,
                 customFields: (input as { customFields?: any }).customFields,
@@ -465,7 +464,7 @@ export class StoreService {
             store.pool = pool;
         }
         if (globalCatalog) {
-            store.globalCatalog = StoreGlobalCatalog[globalCatalog];
+            store.globalCatalog = globalCatalog;
         }
         await storeRepository.save(store, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Store, input, store);

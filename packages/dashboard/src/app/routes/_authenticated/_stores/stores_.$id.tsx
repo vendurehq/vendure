@@ -199,7 +199,7 @@ function StoreDetailPage() {
                             name="globalCatalog"
                             label={<Trans>Global catalog</Trans>}
                             description={
-                                form.watch('globalCatalog') === 'ALL' ? (
+                                form.watch('globalCatalog') === 'ALL_EXCEPT' ? (
                                     <Trans>
                                         Includes current and future global products and collections
                                         automatically. Items paused in this Store stay paused.
@@ -216,7 +216,7 @@ function StoreDetailPage() {
                                     value={field.value}
                                     onChange={field.onChange}
                                     ariaLabel={t`Global catalog`}
-                                    options={{ SELECTED: t`Listed items only`, ALL: t`All global items` }}
+                                    options={{ ONLY: t`Listed items only`, ALL_EXCEPT: t`All global items` }}
                                 />
                             )}
                         />

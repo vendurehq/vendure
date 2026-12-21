@@ -1,3 +1,4 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { CollectionTranslation } from '../entity/collection/collection-translation.entity';
@@ -7,7 +8,6 @@ import { Market } from '../entity/market/market.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Product } from '../entity/product/product.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
-import { StoreGlobalCatalog } from '../entity/store/store.entity';
 import { storeCatalogCondition } from '../service/helpers/store-assignment/store-catalog-membership';
 
 import { escTable, getExplicitIdClauses } from './migration-sql';
@@ -155,15 +155,15 @@ export class StoreMergeCatalog {
 
     /**
      * Once the rows and the owners have moved: the target lists the union of what the merged Stores
-     * listed, as an `ALL` Store when any of them was one, and the exclusions keep each Market or
+     * listed, as an `ALL_EXCEPT` Store when any of them was one, and the exclusions keep each Market or
      * SalesChannel to what its old Store listed.
      */
     async reconcile(before: CatalogSnapshot): Promise<void> {
         const { esc, tbl } = this.sql;
         const { target, targetId } = this.merge;
-        const globalCatalog = this.merge.stores.some(s => s.globalCatalog === StoreGlobalCatalog.ALL)
-            ? StoreGlobalCatalog.ALL
-            : StoreGlobalCatalog.SELECTED;
+        const globalCatalog = this.merge.stores.some(s => s.globalCatalog === AssortmentMode.ALL_EXCEPT)
+            ? AssortmentMode.ALL_EXCEPT
+            : AssortmentMode.ONLY;
         this.catalog.globalCatalog = globalCatalog;
         if (globalCatalog !== target.globalCatalog) {
             await this.merge.exec(

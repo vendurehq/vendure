@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigurableOperationInput } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 
@@ -13,7 +14,7 @@ import {
 import { manualFulfillmentHandler } from '../../../config/fulfillment/manual-fulfillment-handler';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Collection, FacetValue } from '../../../entity';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store } from '../../../entity/store/store.entity';
 import {
     CollectionService,
     FacetValueService,
@@ -123,7 +124,7 @@ export class Populator {
      * @description
      * Should be run *after* the products have been populated, otherwise the expected FacetValues will not
      * yet exist. Without a `store`, the Collections are created in a global context, so they are
-     * global, and a Store whose `globalCatalog` is `ALL` lists them without a `CollectionStore`
+     * global, and a Store whose `globalCatalog` is `ALL_EXCEPT` lists them without a `CollectionStore`
      * row. With a `store`, they are owned by the Store.
      */
     async populateCollections(data: InitialData, store?: Store) {
@@ -161,10 +162,10 @@ export class Populator {
                 inheritFilters: collectionDef.inheritFilters ?? true,
             });
             if (globalCatalog && collection.ownerStoreId == null) {
-                // A Store whose globalCatalog is ALL lists a global Collection without a row, so the
+                // A Store whose globalCatalog is ALL_EXCEPT lists a global Collection without a row, so the
                 // row which create() may have written is removed. A Store whose globalCatalog is
                 // SELECTED lists it only with a row, which is written here if it is missing.
-                if (globalCatalog === StoreGlobalCatalog.ALL) {
+                if (globalCatalog === AssortmentMode.ALL_EXCEPT) {
                     await this.storeAssignmentService.deleteRows(ctx, Collection, collection.id, [
                         ctx.storeId,
                     ]);
@@ -183,9 +184,7 @@ export class Populator {
     }
 
     /** The `globalCatalog` of the Store of a global context, and undefined in any other context. */
-    private async getGlobalCatalogOfGlobalContext(
-        ctx: RequestContext,
-    ): Promise<StoreGlobalCatalog | undefined> {
+    private async getGlobalCatalogOfGlobalContext(ctx: RequestContext): Promise<AssortmentMode | undefined> {
         if (!ctx.isGlobal || !ctx.store) {
             return undefined;
         }

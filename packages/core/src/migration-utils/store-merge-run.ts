@@ -1,3 +1,4 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
@@ -13,7 +14,6 @@ import { ShippingMethodTranslation } from '../entity/shipping-method/shipping-me
 import { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../entity/stock-location/stock-location.entity';
 import { getStoreAssignmentOf } from '../entity/store-assignment/store-assignment-registry';
-import { StoreGlobalCatalog } from '../entity/store/store.entity';
 
 import { escTable, MigrationSql } from './migration-sql';
 import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
@@ -33,7 +33,7 @@ export interface StoreRow {
     id: ID;
     code: string;
     poolId: ID;
-    globalCatalog: StoreGlobalCatalog;
+    globalCatalog: AssortmentMode;
     trackInventory: unknown;
     outOfStockThreshold: unknown;
     defaultLanguageCode: string;

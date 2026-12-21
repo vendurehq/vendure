@@ -65,7 +65,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
  *
  * Entities scoped by `storeAssignment` are limited by
  * `restrictToStoreMembers()` instead: it also finds the members a Store
- * has without a row, such as the global ones of an `ALL` Store.
+ * has without a row, such as the global ones of an `ALL_EXCEPT` Store.
  */
 export function restrictToStore<T extends ObjectLiteral>(
     qb: SelectQueryBuilder<T>,

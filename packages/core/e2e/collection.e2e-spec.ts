@@ -7,7 +7,7 @@ import {
     DeletionResult,
     LanguageCode,
     SortOrder,
-    StoreGlobalCatalog,
+    AssortmentMode,
 } from '@vendure/common/lib/generated-types';
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import {
@@ -2785,7 +2785,7 @@ describe('Collection resolver', () => {
 
     // A global Collection's filters run once, in a global context, however many Stores list it.
     // Each Store's reads keep only the variants that Store sells.
-    describe('filters of a global Collection with a SELECTED and an ALL Store', () => {
+    describe('filters of a global Collection with an ONLY and an ALL Store', () => {
         const STORE_A_TOKEN = 'filters-selected-store';
         const STORE_B_TOKEN = 'filters-all-store';
         let storeAId: string;
@@ -2805,7 +2805,7 @@ describe('Collection resolver', () => {
             },
         ];
 
-        async function createStoreWithCatalog(token: string, globalCatalog: StoreGlobalCatalog) {
+        async function createStoreWithCatalog(token: string, globalCatalog: AssortmentMode) {
             adminClient.setSalesChannelToken(null);
             const { storeId } = await createStore(adminClient, {
                 code: token,
@@ -2846,8 +2846,8 @@ describe('Collection resolver', () => {
         }
 
         beforeAll(async () => {
-            storeAId = await createStoreWithCatalog(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
-            await createStoreWithCatalog(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
+            storeAId = await createStoreWithCatalog(STORE_A_TOKEN, AssortmentMode.ONLY);
+            await createStoreWithCatalog(STORE_B_TOKEN, AssortmentMode.ALL_EXCEPT);
             // Store A sells Product T_3 and its variants. Store B sells every global Product.
             await listProductsInStores(adminClient, ['T_3'], [storeAId]);
             const { product: storeAProduct } = await adminClient.query(productVariantIdsDocument, {

@@ -6,6 +6,7 @@ import {
     SalesChannelAssortmentInput,
     UpdateSalesChannelInput,
 } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In } from 'typeorm';
@@ -19,7 +20,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
-import { SalesChannel, SalesChannelAssortment } from '../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -180,7 +181,7 @@ export class SalesChannelService {
             storeId,
             code: input.code,
             token,
-            assortment: input.assortment ?? SalesChannelAssortment.ALL_EXCEPT,
+            assortment: input.assortment ?? AssortmentMode.ALL_EXCEPT,
             customFields: input.customFields,
         });
         await this.setMarkets(ctx, salesChannel, input, true);

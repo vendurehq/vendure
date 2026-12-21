@@ -256,7 +256,7 @@ describe('migrateStoreCatalog()', () => {
             const [store] = await queryRunner.query(
                 `SELECT ${esc('globalCatalog')} AS ${esc('globalCatalog')} FROM ${esc('store')}`,
             );
-            expect(store.globalCatalog).toBe('ALL');
+            expect(store.globalCatalog).toBe('ALL_EXCEPT');
             expect(
                 (
                     await migrateStoreCatalog(queryRunner, {
