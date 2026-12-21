@@ -652,6 +652,10 @@ An import in a global context is a shared import, and it writes only global data
 - **`FastImporterService.initialize()` and `isSharedImport` are removed.** Drop the `initialize()` call, which did nothing. Every `FastImporterService` method takes the `RequestContext` as a required argument. A global context (`ctx.isGlobal`) makes a shared import, which creates global entities with no owner Store or Seller. A Store context imports into that Store, and the entities belong to it. Its new `updateProduct()`, `updateProductVariant()`, `findProductVariantsBySku()` (which returns a `ProductVariantSkuMatch`), `getProductOptionGroups()` and `findProductOptionGroupByCode()` methods are what the `Importer` uses to upsert. The CSV has no `id` column: a custom importer can update by id with `updateProduct()` and `updateProductVariant()`.
 - **A global context without a Store has no currency.** An import's `price` column needs a context with a currency: `RequestContextService.create({ apiType: 'admin', isGlobal: true, currencyCode })`. The `price` field of `createProductVariant` needs a Store; in a global context, give `prices` with currency codes.
 
+## List filters match `%` and `_` literally
+
+The `contains`, `notContains` and `inList` filters of every list match the value as text. `%` and `_` in the value are no longer SQL wildcards, so `{ sku: { contains: "A_1" } }` finds `A_1` and not `AB1`. A client which relied on the wildcards needs another filter, such as `regex`.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.
