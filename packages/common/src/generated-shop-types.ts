@@ -1891,6 +1891,7 @@ export type Market = Node & {
     /** True for the Store's default Market, the Market of requests which name none */
     isDefault: Scalars['Boolean']['output'];
     pricesIncludeTax: Scalars['Boolean']['output'];
+    store: Store;
     storeId: Scalars['ID']['output'];
     /** The code of the country whose tax rate the Market's tax-inclusive prices include */
     taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -3798,6 +3799,7 @@ export type SalesChannel = Node & {
     id: Scalars['ID']['output'];
     /** True for the Store's default SalesChannel */
     isDefault: Scalars['Boolean']['output'];
+    store: Store;
     storeId: Scalars['ID']['output'];
     /** The token which Shop API requests send to name the SalesChannel */
     token: Scalars['String']['output'];

@@ -9,6 +9,7 @@ import {
     GlobalFlag,
     HistoryEntryType,
     LanguageCode,
+    Permission,
     SortOrder,
     StockMovementType,
 } from '@vendure/common/lib/generated-types';
@@ -47,14 +48,16 @@ import {
     singleStageRefundablePaymentMethod,
     twoStagePaymentMethod,
 } from './fixtures/test-payment-methods';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { FragmentOf as FragmentOfShop, ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import {
     addManualPaymentDocument,
     addNoteToOrderDocument,
     cancelOrderDocument,
     cancelPaymentDocument,
+    createAdministratorDocument,
     createFulfillmentDocument,
+    createRoleDocument,
     createShippingMethodDocument,
     deleteOrderNoteDocument,
     deleteProductDocument,
@@ -99,6 +102,7 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, DEFAULT_STORE_CODE } from './utils/currency-market';
+import { storeScope } from './utils/role-scope';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 describe('Orders resolver', () => {
@@ -263,6 +267,77 @@ describe('Orders resolver', () => {
                 id: 'T_2',
             });
             expect(result.order!.id).toBe('T_2');
+        });
+
+        it('resolves the Store and SalesChannel of an order', async () => {
+            const result = await adminClient.query(
+                graphql(`
+                    query OrderScope($id: ID!) {
+                        order(id: $id) {
+                            storeId
+                            store {
+                                id
+                                code
+                            }
+                            salesChannelId
+                            salesChannel {
+                                id
+                            }
+                        }
+                    }
+                `),
+                { id: 'T_2' },
+            );
+            expect(result.order?.store).toEqual({ id: result.order?.storeId, code: 'default-store' });
+            expect(result.order?.salesChannel).toEqual({ id: result.order?.salesChannelId });
+        });
+
+        it('needs a SalesChannel or Settings permission in the Store of the order for its SalesChannel', async () => {
+            const orderStoreDocument = graphql(`
+                query OrderStore($id: ID!) {
+                    order(id: $id) {
+                        id
+                        storeId
+                    }
+                }
+            `);
+            const orderSalesChannelDocument = graphql(`
+                query OrderSalesChannel($id: ID!) {
+                    order(id: $id) {
+                        id
+                        salesChannel {
+                            id
+                        }
+                    }
+                }
+            `);
+            const { order } = await adminClient.query(orderStoreDocument, { id: 'T_2' });
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'order-reader',
+                    description: 'Reads orders',
+                    permissions: [Permission.ReadOrder],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'order-reader@test.com',
+                    firstName: 'Order',
+                    lastName: 'Reader',
+                    password: 'test-password',
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(order?.storeId ?? '') }],
+                },
+            });
+            await adminClient.asUserWithCredentials('order-reader@test.com', 'test-password');
+            try {
+                const result = await adminClient.query(orderStoreDocument, { id: 'T_2' });
+                expect(result.order?.id).toBe('T_2');
+                await expect(adminClient.query(orderSalesChannelDocument, { id: 'T_2' })).rejects.toThrow(
+                    'You are not currently authorized to perform this action',
+                );
+            } finally {
+                await adminClient.asSuperAdmin();
+            }
         });
 
         it('correctly resolves asset preview urls with edge-case query', async () => {

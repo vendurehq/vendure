@@ -74,6 +74,7 @@ type PriceList implements Node {
     code: String!
     currencyCode: CurrencyCode!
     "The Markets the list applies in. Empty means every Market of its currency within its owner's reach."
+    markets: [Market!]!
     marketIds: [ID!]!
     "Whether the amounts include tax. Null means the Market's setting applies."
     pricesIncludeTax: Boolean

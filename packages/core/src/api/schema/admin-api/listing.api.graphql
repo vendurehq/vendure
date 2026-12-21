@@ -50,6 +50,7 @@ type Listing implements Node {
     updatedAt: DateTime!
     productVariantId: ID!
     productVariant: ProductVariant
+    store: Store!
     storeId: ID!
     "The Seller of the offer. Null for the shop's own offer"
     sellerId: ID

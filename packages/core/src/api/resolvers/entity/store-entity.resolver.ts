@@ -21,7 +21,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
  * A SalesChannel carries its token, so reading one through a Store or the scope of a request
  * needs a SalesChannel permission in the Store which owns it, as the salesChannels query does.
  */
-function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
+export function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
     if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], { storeId })) {
         throw new ForbiddenError();
     }

@@ -7,6 +7,7 @@ type SalesChannel implements Node {
     id: ID!
     createdAt: DateTime!
     updatedAt: DateTime!
+    store: Store!
     storeId: ID!
     "Identifies the SalesChannel within its Store"
     code: String!

@@ -3239,6 +3239,7 @@ export type Listing = Node & {
   /** The Seller of the offer. Null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   status: ListingStatus;
+  store: Store;
   storeId: Scalars['ID']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -3393,6 +3394,7 @@ export type Market = Node & {
   pricesIncludeTax: Scalars['Boolean']['output'];
   /** The stock locations the Market is narrowed to. Empty means all of the Store's */
   stockLocations: Array<StockLocation>;
+  store: Store;
   storeId: Scalars['ID']['output'];
   /** The code of the country whose tax rate the Market's tax-inclusive prices include */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -5268,7 +5270,11 @@ export type Order = Node & {
   pricingStatus: OrderPricingStatus;
   /** Promotions applied to the order. Only gets populated after the payment process has completed. */
   promotions: Array<Promotion>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
+  /**
+   * The SalesChannel the Order was placed through. Needs ReadSettings or ReadSalesChannel in the
+   * Order's Store, since a SalesChannel carries its token. Since 4.0.0
+   */
+  salesChannel?: Maybe<SalesChannel>;
   salesChannelId?: Maybe<Scalars['ID']['output']>;
   /** The Seller of a seller Order. Null for any other Order. Since 4.0.0 */
   seller?: Maybe<Seller>;
@@ -5281,6 +5287,7 @@ export type Order = Node & {
   shippingWithTax: Scalars['Money']['output'];
   state: Scalars['String']['output'];
   /** The Store the Order belongs to. Since 4.0.0 */
+  store?: Maybe<Store>;
   storeId?: Maybe<Scalars['ID']['output']>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -5358,14 +5365,12 @@ export type OrderFilterParameter = {
    * unavailable, and `FINAL` once they are settled.
    */
   pricingStatus?: InputMaybe<StringOperators>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<IdOperators>;
   /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
   sellerId?: InputMaybe<IdOperators>;
   shipping?: InputMaybe<NumberOperators>;
   shippingWithTax?: InputMaybe<NumberOperators>;
   state?: InputMaybe<StringOperators>;
-  /** The Store the Order belongs to. Since 4.0.0 */
   storeId?: InputMaybe<IdOperators>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -5689,14 +5694,12 @@ export type OrderSortParameter = {
    * completed the checkout and the Order is no longer "active"
    */
   orderPlacedAt?: InputMaybe<SortOrder>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<SortOrder>;
   /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
   sellerId?: InputMaybe<SortOrder>;
   shipping?: InputMaybe<SortOrder>;
   shippingWithTax?: InputMaybe<SortOrder>;
   state?: InputMaybe<SortOrder>;
-  /** The Store the Order belongs to. Since 4.0.0 */
   storeId?: InputMaybe<SortOrder>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -6319,8 +6322,9 @@ export type PriceList = Node & {
   id: Scalars['ID']['output'];
   /** True for the base list of its owner and currency */
   isBase: Scalars['Boolean']['output'];
-  /** The Markets the list applies in. Empty means every Market of its currency within its owner's reach. */
   marketIds: Array<Scalars['ID']['output']>;
+  /** The Markets the list applies in. Empty means every Market of its currency within its owner's reach. */
+  markets: Array<Market>;
   name: Scalars['String']['output'];
   /** The owner of the list */
   owner?: Maybe<Owner>;
@@ -8511,6 +8515,7 @@ export type SalesChannel = Node & {
    * all of the Store's
    */
   stockLocations: Array<StockLocation>;
+  store: Store;
   storeId: Scalars['ID']['output'];
   /** The token which Shop API requests send to name the SalesChannel */
   token: Scalars['String']['output'];

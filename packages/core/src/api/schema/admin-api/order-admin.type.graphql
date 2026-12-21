@@ -5,11 +5,16 @@ type Order {
     aggregateOrder: Order
     aggregateOrderId: ID
     "The Store the Order belongs to. Since 4.0.0"
+    store: Store
     storeId: ID
     "The Market whose prices, currency and taxes the Order has. Since 4.0.0"
     market: Market
     marketId: ID
-    "The SalesChannel the Order was placed through. Since 4.0.0"
+    """
+    The SalesChannel the Order was placed through. Needs ReadSettings or ReadSalesChannel in the
+    Order's Store, since a SalesChannel carries its token. Since 4.0.0
+    """
+    salesChannel: SalesChannel
     salesChannelId: ID
     "The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"
     sellerId: ID

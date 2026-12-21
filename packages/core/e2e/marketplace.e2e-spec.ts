@@ -100,6 +100,9 @@ const listingsDocument = graphql(`
             items {
                 id
                 storeId
+                store {
+                    id
+                }
                 sellerId
                 status
                 productVariant {
@@ -813,6 +816,7 @@ describe('Marketplace', () => {
                 expect.objectContaining({
                     id: m.acme.kettleListingId,
                     storeId: m.megaMart.id,
+                    store: { id: m.megaMart.id },
                     status: ListingStatus.APPROVED,
                     productVariant: { id: m.kettle.variantId, sku: 'KETTLE' },
                     seller: { id: m.acme.id, name: 'Acme' },

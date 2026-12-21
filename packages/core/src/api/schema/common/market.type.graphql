@@ -7,6 +7,7 @@ type Market implements Node {
     id: ID!
     createdAt: DateTime!
     updatedAt: DateTime!
+    store: Store!
     storeId: ID!
     "Identifies the Market within its Store, for example in the Market header of a request"
     code: String!

@@ -215,6 +215,9 @@ const shopActiveEnvironmentDocument = shopGraphql(`
             market {
                 id
                 storeId
+                store {
+                    code
+                }
                 code
                 isDefault
                 currencyCode
@@ -242,6 +245,9 @@ const shopActiveEnvironmentDocument = shopGraphql(`
             salesChannel {
                 id
                 storeId
+                store {
+                    code
+                }
                 code
                 token
                 isDefault
@@ -765,6 +771,7 @@ describe('Store Admin API', () => {
             });
             expect(defaultEnv.activeScope.market).toMatchObject({
                 storeId: storeB.storeId,
+                store: { code: 'store-b' },
                 code: 'store-b',
                 isDefault: true,
                 currencyCode: CurrencyCode.EUR,
@@ -776,6 +783,7 @@ describe('Store Admin API', () => {
             });
             expect(defaultEnv.activeScope.salesChannel).toMatchObject({
                 storeId: storeB.storeId,
+                store: { code: 'store-b' },
                 code: 'store-b',
                 token: storeB.token,
                 isDefault: true,
@@ -963,7 +971,10 @@ describe('Store Admin API', () => {
         it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
             shopClient.setChannelToken(storeB.token);
             const forbiddenQueries: Array<[string, string]> = [
-                ['query { activeScope { store { pool { id } } } }', 'Cannot query field "pool" on type "Store"'],
+                [
+                    'query { activeScope { store { pool { id } } } }',
+                    'Cannot query field "pool" on type "Store"',
+                ],
                 [
                     'query { activeScope { store { globalCatalog } } }',
                     'Cannot query field "globalCatalog" on type "Store"',
