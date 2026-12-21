@@ -28,10 +28,10 @@ import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
@@ -64,7 +64,7 @@ export class ProductOptionGroupService {
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -178,7 +178,7 @@ export class ProductOptionGroupService {
             .innerJoin('variant.options', 'option')
             .where('variant.productId = :productId', { productId })
             .andWhere('variant.deletedAt IS NULL');
-        await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'variant');
+        await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'variant');
         await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'variant');
         const rows = await qb.getRawMany<{ id: ID }>();
         const shownOptionIds = new Set(rows.map(row => String(row.id)));

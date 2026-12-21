@@ -28,7 +28,7 @@ Search your project and plugins for each pattern:
 rg -n "orderTaxCalculationStrategy|OrderTaxCalculationStrategy|calculateOrderTotals\(|calculateTaxSummary\("
 rg -n "calculateShippingLineTaxLines|calculateSurchargeTaxLines|calculateLinePrices\("
 rg -n "\.listPrice =|\.listPriceIncludesTax =|addAdjustment\(|clearAdjustments\(|\.adjustments ="
-rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\("
+rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\(|applyPriceAdjustmentsIfStale"
 rg -n "subTotal|surcharges" -g "*.ts" -g "*.sql" -g "*.graphql"
 rg -n "shippingMethod\." -g "*.ts" -g "*.tsx" -g "*.graphql"
 rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
@@ -42,6 +42,7 @@ rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
 | Writes to `listPrice`, `adjustments` or a price field, `addAdjustment(`, `clearAdjustments(` | See [Code that writes prices](#code-that-writes-prices). |
 | `itemDistribution`, `OrderCalculator`, `ApplyPriceAdjustmentsOptions` | See [Promotions](/developer-guide/migrating-from-v3/breaking-api-changes#promotions) and [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals). |
 | `applyPriceAdjustments(` | `OrderService.applyPriceAdjustments()` still works, but is deprecated. Call `OrderService.repriceOrder()` with the reason for the run, as in [Code that writes prices](#code-that-writes-prices). |
+| `applyPriceAdjustmentsIfStale(` | Renamed to `OrderService.repriceOrderIfStale()`, with the same arguments. |
 | `subTotal` in code, reports or SQL on Orders with surcharges | See [`subTotal` no longer includes surcharges](#subtotal-no-longer-includes-surcharges). |
 | `shippingMethod.` on a ShippingLine | It can be `null`. See [Shipping options](/developer-guide/migrating-from-v3/breaking-api-changes#shipping-options). |
 | An `OrderProcess` that refuses `ArrangingPayment` for a tax line without an `amount` | Remove it. See [Checkout](#checkout). |

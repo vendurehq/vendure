@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * #2908: granular `trackInventory` controls with the DefaultStockLocationStrategy, the strategy
- * core configures by default. The MultiChannelStockLocationStrategy is covered by
+ * core configures by default. The MultiStoreStockLocationStrategy is covered by
  * stock-control-granular-tracking.e2e-spec.ts.
  */
 import { initialData } from '@tools/e2e/e2e-initial-data';

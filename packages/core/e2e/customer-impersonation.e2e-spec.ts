@@ -14,6 +14,7 @@ import {
     ConfigService,
     CustomerImpersonationCode,
     CustomerImpersonationEvent,
+    DefaultCustomerImpersonationStrategy,
     EventBus,
     EventBusModule,
     mergeConfig,
@@ -195,7 +196,10 @@ describe('Customer impersonation', () => {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             authOptions: {
                 customerImpersonation: {
-                    getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+                    impersonationStrategy: new DefaultCustomerImpersonationStrategy({
+                        getStorefrontUrl: (ctx, { code }) =>
+                            `https://shop.example.com/impersonate#code=${code}`,
+                    }),
                 },
             },
             plugins: [CaptureImpersonationEventsPlugin],
@@ -414,15 +418,15 @@ describe('Customer impersonation', () => {
             expect(rows.some(row => row.codeHash === sha256(code))).toBe(true);
         });
 
-        it('returns no storefront URL when getStorefrontUrl is not configured', async () => {
+        it('returns no storefront URL when the strategy has no getStorefrontUrl option', async () => {
             const options = server.app.get(ConfigService).authOptions.customerImpersonation;
-            const { getStorefrontUrl } = options;
-            options.getStorefrontUrl = undefined;
+            const { impersonationStrategy } = options;
+            options.impersonationStrategy = new DefaultCustomerImpersonationStrategy();
             try {
                 const result = await createCode(buyer.id);
                 expect(result).toEqual(expect.objectContaining({ storefrontUrl: null }));
             } finally {
-                options.getStorefrontUrl = getStorefrontUrl;
+                options.impersonationStrategy = impersonationStrategy;
             }
         });
 

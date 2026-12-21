@@ -4,7 +4,7 @@ export interface EffectiveStockSettingsInput {
     /** The variant's `trackInventory` value ("INHERIT" defers to the scope's Store). */
     trackInventory: TrackInventorySetting;
     /** Whether the variant uses the Store's out-of-stock threshold instead of its own. */
-    useGlobalOutOfStockThreshold: boolean;
+    useStoreOutOfStockThreshold: boolean;
     /** The variant's own stored threshold, preserved even while the Store's value is used. */
     outOfStockThreshold: number | null | undefined;
     /** The scope's Store's `trackInventory`; undefined until the query loads. */
@@ -45,11 +45,11 @@ export function resolveEffectiveStockSettings(input: EffectiveStockSettingsInput
     return {
         inheritedTrackInventory,
         effectiveTrackInventory,
-        displayedThreshold: input.useGlobalOutOfStockThreshold
+        displayedThreshold: input.useStoreOutOfStockThreshold
             ? (input.storeOutOfStockThreshold ?? 0)
             : (input.outOfStockThreshold ?? 0),
-        thresholdDisabled: input.useGlobalOutOfStockThreshold,
-        effectiveThreshold: input.useGlobalOutOfStockThreshold
+        thresholdDisabled: input.useStoreOutOfStockThreshold,
+        effectiveThreshold: input.useStoreOutOfStockThreshold
             ? (input.storeOutOfStockThreshold ?? undefined)
             : Number.isFinite(input.outOfStockThreshold)
               ? (input.outOfStockThreshold as number)

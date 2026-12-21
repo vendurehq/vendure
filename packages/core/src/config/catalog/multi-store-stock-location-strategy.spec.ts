@@ -10,7 +10,7 @@ import { Store } from '../../entity/store/store.entity';
 import { ensureConfigLoaded } from '../config-helpers';
 
 /**
- * Unit tests for MultiChannelStockLocationStrategy.forAllocation().
+ * Unit tests for MultiStoreStockLocationStrategy.forAllocation().
  */
 
 const store1 = new Store({ id: 1, trackInventory: true, outOfStockThreshold: 0 });
@@ -36,8 +36,8 @@ const stockLevel = new StockLevel({
 
 const stockLocation = new StockLocation({ id: 1 });
 
-describe('MultiChannelStockLocationStrategy', () => {
-    let strategy: import('./multi-channel-stock-location-strategy').MultiChannelStockLocationStrategy;
+describe('MultiStoreStockLocationStrategy', () => {
+    let strategy: import('./multi-store-stock-location-strategy').MultiStoreStockLocationStrategy;
 
     beforeAll(async () => {
         await ensureConfigLoaded();
@@ -46,9 +46,9 @@ describe('MultiChannelStockLocationStrategy', () => {
     beforeEach(async () => {
         ctxChannel1 = contextForStore(store1);
         // Dynamic import to avoid vitest circular dependency issue
-        const { MultiChannelStockLocationStrategy } =
-            await import('./multi-channel-stock-location-strategy.js');
-        strategy = new MultiChannelStockLocationStrategy();
+        const { MultiStoreStockLocationStrategy } =
+            await import('./multi-store-stock-location-strategy.js');
+        strategy = new MultiStoreStockLocationStrategy();
         await strategy.init({ get: () => ({}) } as any);
     });
 
@@ -65,7 +65,7 @@ describe('MultiChannelStockLocationStrategy', () => {
                             ? new ProductVariant({
                                   id: 1,
                                   trackInventory,
-                                  useGlobalOutOfStockThreshold: true,
+                                  useStoreOutOfStockThreshold: true,
                               })
                             : stockLocation,
                     ),

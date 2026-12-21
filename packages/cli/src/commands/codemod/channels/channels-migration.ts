@@ -1,4 +1,5 @@
 import { UPGRADE_ENTITY_MAPPING_FILE } from '@vendure/common/lib/upgrade-steps';
+import fs from 'fs-extra';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
@@ -9,7 +10,13 @@ import { LoadedProject, loadProject } from '../shared/load-project.js';
 import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
+import {
+    planApiBreaks,
+    planApiOptionsRenames,
+    planPriceApiRenames,
+    planRestrictToChannelRenames,
+    renameOutOfStockField,
+} from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
 import {
     EntityMessages,
@@ -170,6 +177,14 @@ export async function channelsMigration(targetPath?: string) {
     }
 
     for (const filePath of graphqlFiles) {
+        const source = await fs.readFile(filePath, 'utf-8');
+        const renamed = renameOutOfStockField(source);
+        if (renamed !== source) {
+            await fs.writeFile(filePath, renamed, 'utf-8');
+            rewritten++;
+            filesRewritten++;
+            report.info(`Updated: ${filePath} (useGlobalOutOfStockThreshold renamed)`);
+        }
         const added = await flagCurrentUserChannelsInFile(filePath).catch((e: unknown) => {
             report.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
             return 0;
@@ -364,7 +379,21 @@ export function transformSourceFile(
         });
     }
 
-    edits.push(...planRestrictToChannelRenames(sourceFile));
+    edits.push(
+        ...planRestrictToChannelRenames(sourceFile),
+        ...planPriceApiRenames(sourceFile, () =>
+            report.info(
+                `${sourceFile.getFilePath()}: renamed useGlobalOutOfStockThreshold by its name only, ` +
+                    'since the type of the object is not known. Check that it is a ProductVariant field.',
+            ),
+        ),
+        ...planApiOptionsRenames(sourceFile, line =>
+            report.warn(
+                `${sourceFile.getFilePath()}:${line}: apiOptions.channelTokenKey is left, since salesChannelTokenKey ` +
+                    'is set too. Remove channelTokenKey: v4 does not read it.',
+            ),
+        ),
+    );
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }

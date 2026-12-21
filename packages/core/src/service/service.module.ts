@@ -9,7 +9,6 @@ import { SchedulerModule } from '../scheduler/scheduler.module';
 
 import { ActiveOrderService } from './helpers/active-order/active-order.service';
 import { ChannelAssignmentService } from './helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from './helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from './helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from './helpers/custom-field-relation/custom-field-relation.service';
 import { CustomerStoreLinkService } from './helpers/customer-store-link/customer-store-link.service';
@@ -31,10 +30,10 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
-import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { PricePreview } from './helpers/price-preview/price-preview';
+import { PriceResolver } from './helpers/price-resolver/price-resolver';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -45,6 +44,7 @@ import { ShippingCalculator } from './helpers/shipping-calculator/shipping-calcu
 import { SlugValidator } from './helpers/slug-validator/slug-validator';
 import { SlugService } from './helpers/slug.service';
 import { StoreAssignmentService } from './helpers/store-assignment/store-assignment.service';
+import { StoreEnabledChecker } from './helpers/store-enabled-checker/store-enabled-checker';
 import { StoreLinkService } from './helpers/store-link/store-link.service';
 import { StoredMediaService } from './helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from './helpers/translatable-saver/translatable-saver';
@@ -179,7 +179,7 @@ const helpers = [
     LocaleStringHydrator,
     ActiveOrderService,
     ProductPriceApplicator,
-    PriceListResolver,
+    PriceResolver,
     PricePreview,
     BasePriceService,
     EntityHydrator,
@@ -188,7 +188,7 @@ const helpers = [
     CustomerStoreLinkService,
     StoreLinkService,
     ChannelAssignmentService,
-    ChannelEnabledChecker,
+    StoreEnabledChecker,
     OwnerAccessChecker,
     StoreAssignmentService,
     TranslatorService,

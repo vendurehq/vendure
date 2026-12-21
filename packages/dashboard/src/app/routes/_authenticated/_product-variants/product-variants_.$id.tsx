@@ -245,7 +245,7 @@ function ProductVariantForm() {
                 prices: entity.prices,
                 trackInventory: entity.trackInventory,
                 outOfStockThreshold: entity.outOfStockThreshold,
-                useGlobalOutOfStockThreshold: entity.useGlobalOutOfStockThreshold,
+                useStoreOutOfStockThreshold: entity.useStoreOutOfStockThreshold,
                 stockLevels: entity.stockLevels.map(stockLevel => ({
                     stockOnHand: stockLevel.stockOnHand,
                     stockLocationId: stockLevel.stockLocation.id,
@@ -342,14 +342,14 @@ function ProductVariantForm() {
         taxCategoryId,
         stockLevels,
         trackInventory,
-        useGlobalOutOfStockThreshold,
+        useStoreOutOfStockThreshold,
         outOfStockThreshold,
     ] = form.watch([
         'prices',
         'taxCategoryId',
         'stockLevels',
         'trackInventory',
-        'useGlobalOutOfStockThreshold',
+        'useStoreOutOfStockThreshold',
         'outOfStockThreshold',
     ]);
 
@@ -601,7 +601,7 @@ function ProductVariantForm() {
 
     const effectiveStock = resolveEffectiveStockSettings({
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
-        useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
+        useStoreOutOfStockThreshold: useStoreOutOfStockThreshold ?? false,
         outOfStockThreshold,
         storeTrackInventory: store?.trackInventory,
         storeOutOfStockThreshold: store?.outOfStockThreshold,
@@ -996,11 +996,11 @@ function ProductVariantForm() {
                             )}
                         />
                         {/* One field for the threshold: the select chooses the Store's value or the
-                            variant's own (useGlobalOutOfStockThreshold), and "Custom" shows the
+                            variant's own (useStoreOutOfStockThreshold), and "Custom" shows the
                             variant's own value (outOfStockThreshold) beside it. */}
                         <FormFieldWrapper
                             control={form.control}
-                            name="useGlobalOutOfStockThreshold"
+                            name="useStoreOutOfStockThreshold"
                             label={<Trans>Out-of-stock threshold</Trans>}
                             description={<Trans>Negative values allow backorders.</Trans>}
                             renderFormControl={false}
@@ -1020,7 +1020,7 @@ function ProductVariantForm() {
                                         disabled={isReadOnly}
                                     >
                                         <SelectTrigger
-                                            id="field-useGlobalOutOfStockThreshold"
+                                            id="field-useStoreOutOfStockThreshold"
                                             className="min-w-0 flex-1"
                                         >
                                             <SelectValue />

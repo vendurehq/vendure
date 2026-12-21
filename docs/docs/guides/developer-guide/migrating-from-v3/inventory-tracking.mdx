@@ -27,9 +27,9 @@ Each stock movement now records whether it changed the stock figures (`StockMove
 
 ### Out-of-stock threshold
 
-A ProductVariant with `useGlobalOutOfStockThreshold: true` now uses `Store.outOfStockThreshold`. In v3 it used `GlobalSettings.outOfStockThreshold`, and the Channel field existed but Vendure never read it. A variant with `useGlobalOutOfStockThreshold: false` still uses its own `outOfStockThreshold`.
+A ProductVariant with `useStoreOutOfStockThreshold: true` now uses `Store.outOfStockThreshold`. In v3 it used `GlobalSettings.outOfStockThreshold`, and the Channel field existed but Vendure never read it. A variant with `useStoreOutOfStockThreshold: false` still uses its own `outOfStockThreshold`.
 
-`GlobalSettings.outOfStockThreshold` is removed from the Admin API. As with tracking, the Order's own Store decides for anything to do with an Order. The field keeps its name, `useGlobalOutOfStockThreshold`, so API clients and imports do not change.
+`GlobalSettings.outOfStockThreshold` is removed from the Admin API. As with tracking, the Order's own Store decides for anything to do with an Order. The field `useGlobalOutOfStockThreshold` is renamed to `useStoreOutOfStockThreshold`, on the `ProductVariant` type and on the `CreateProductVariantInput` and `UpdateProductVariantInput` inputs. Rename it in API clients and imports. The database column keeps its name.
 
 ## Migrating the data
 
@@ -88,7 +88,7 @@ If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers 
 |---|---|
 | Reads or writes `GlobalSettings.trackInventory` (Admin API, `GlobalSettingsService`, the entity) | Use `Store.trackInventory`. Per variant and location, use `ProductVariant.trackInventory` and `StockLevel.trackInventory`. |
 | Reads or writes `GlobalSettings.outOfStockThreshold` (Admin API, `GlobalSettingsService`, the entity) | Use `Store.outOfStockThreshold`. To get the threshold of a variant, call `resolveOutOfStockThreshold(variant, ctx.store)`. |
-| Overrides `getVariantStockSettings()` of `DefaultStockLocationStrategy` or `MultiChannelStockLocationStrategy` | `effectiveOutOfStockThreshold` is now taken from `ctx.store`, not the GlobalSettings. |
+| Overrides `getVariantStockSettings()` of `DefaultStockLocationStrategy` or `MultiChannelStockLocationStrategy` (renamed `MultiStoreStockLocationStrategy`) | `effectiveOutOfStockThreshold` is now taken from `ctx.store`, not the GlobalSettings. |
 | Decides whether a variant is tracked from `variant.trackInventory` alone | Use `StockLevelService.isInventoryTracked(ctx, variant, stockLevel?)`, or the Admin API's resolved `ProductVariant.tracksInventory` and `StockLevel.tracksInventory`. A StockLevel can override the variant. |
 | Implements or extends `StockLocationStrategy` | `getAvailableStock()` gets an optional fourth argument, the variant, and should report `hasUntrackedStock`. Results of `forAllocation()` and the other methods can say whether each part is `tracked`. To apply your own tracking rules, implement `isInventoryTracked()`. |
 | Calls `DefaultStockLocationStrategy.getAvailableStock()` with three arguments | It now returns a Promise. Await it, or pass the variant. |

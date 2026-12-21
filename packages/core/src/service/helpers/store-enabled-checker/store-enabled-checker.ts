@@ -14,7 +14,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { StoreService } from '../../services/store.service';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
+import { carriesCatalogPriceInStore } from '../price-resolver/carried-catalog-prices';
 
 import {
     CatalogGateReason,
@@ -36,10 +36,10 @@ import {
  * The entity types which can be enabled or disabled per Store.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
-export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
+export type StoreEnabledEntityType = Type<Product> | Type<ProductVariant>;
 
 /**
  * @description
@@ -51,11 +51,11 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
  * globally and enabled in that Store. `enabledInChannel` is `undefined` if the entity is not
  * assigned to the Store, in which case it is not available there either.
  *
- * This is the pure form of {@link ChannelEnabledChecker}, for code which already has both values,
+ * This is the pure form of {@link StoreEnabledChecker}, for code which already has both values,
  * such as search indexers.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean | undefined): boolean {
@@ -75,7 +75,7 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * `globalCatalog` is `ALL`, is enabled in the Store.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export interface EnabledInChannelFilter {
@@ -89,7 +89,7 @@ export interface EnabledInChannelFilter {
  * with `_and`.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export function enabledInChannelFilter(): EnabledInChannelFilter {
@@ -111,14 +111,14 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * ```ts
  * export class MyCustomService {
  *   constructor(private connection: TransactionalConnection,
- *               private channelEnabledChecker: ChannelEnabledChecker) {}
+ *               private storeEnabledChecker: StoreEnabledChecker) {}
  *
  *   getAvailableVariants(ctx: RequestContext, productId: ID) {
  *     const qb = this.connection
  *       .getRepository(ctx, ProductVariant)
  *       .createQueryBuilder('variant')
  *       .where('variant.productId = :productId', { productId });
- *     this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+ *     this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
  *     return qb.getMany();
  *   }
  * }
@@ -128,7 +128,7 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * @since 4.0.0
  */
 @Injectable()
-export class ChannelEnabledChecker {
+export class StoreEnabledChecker {
     constructor(
         private channelAssignmentService: ChannelAssignmentService,
         private connection: TransactionalConnection,
@@ -151,7 +151,7 @@ export class ChannelEnabledChecker {
      */
     async isEnabled(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entity: { id: ID; enabled: boolean },
     ): Promise<boolean> {
         if (!entity.enabled) {
@@ -180,7 +180,7 @@ export class ChannelEnabledChecker {
     /**
      * @description
      * Returns whether the Shop API catalog shows the entity in the active Store: the shop sells
-     * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
+     * it, as {@link StoreEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
      * {@link Listing} of it in the Store (of the ProductVariant, or of a variant of the Product).
      * The entity must be enabled globally. Whether the shop's own offer is on sale is
      * `isEnabled()`.
@@ -189,7 +189,7 @@ export class ChannelEnabledChecker {
      */
     async isOffered(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entity: { id: ID; enabled: boolean },
     ): Promise<boolean> {
         if (await this.isEnabled(ctx, entityType, entity)) {
@@ -212,7 +212,7 @@ export class ChannelEnabledChecker {
     // the usual path for a list of entities.
     private isListedWithoutRow(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         id: ID,
     ): Promise<boolean> {
         const storeId = ctx.storeId;
@@ -251,7 +251,7 @@ export class ChannelEnabledChecker {
     async applyToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
         qb: SelectQueryBuilder<T>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string = qb.alias,
     ): Promise<void> {
         this.applyListedInStore(ctx, qb, entityType, alias);
@@ -264,7 +264,7 @@ export class ChannelEnabledChecker {
     private applyListedInStore(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string,
     ): void {
         const condition = (kind: 'listed' | 'offered') =>
@@ -300,7 +300,7 @@ export class ChannelEnabledChecker {
     async applyCatalogGatesToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
         qb: SelectQueryBuilder<T>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string = qb.alias,
     ): Promise<void> {
         const gates = await this.getCatalogGates(ctx);
@@ -367,7 +367,7 @@ export class ChannelEnabledChecker {
      */
     async passesCatalogGates(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         id: ID,
     ): Promise<boolean> {
         const gates = await this.getCatalogGates(ctx);
@@ -450,7 +450,7 @@ export class ChannelEnabledChecker {
      */
     async updateEnabledInChannel(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
         // The context's Store by default
@@ -481,7 +481,7 @@ export class ChannelEnabledChecker {
      */
     async assertNotSellerOwned(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         ids: ID[],
     ): Promise<void> {
         if (await this.hasSellerOwned(ctx, entityType, ids)) {
@@ -491,7 +491,7 @@ export class ChannelEnabledChecker {
 
     private async hasSellerOwned(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         ids: ID[],
     ): Promise<boolean> {
         if (!ids.length) {

@@ -96,7 +96,7 @@ describe('Stock reservations with the NoStockReservationStrategy', () => {
                     id: 'T_1',
                     stockOnHand: 1,
                     trackInventory: GlobalFlag.TRUE,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     outOfStockThreshold: 0,
                 },
             ],

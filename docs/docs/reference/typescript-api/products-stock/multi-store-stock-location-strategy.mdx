@@ -1,16 +1,16 @@
 ---
-title: "MultiChannelStockLocationStrategy"
+title: "MultiStoreStockLocationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/catalog/multi-channel-stock-location-strategy.ts" sourceLine="22" packageName="@vendure/core" since="3.1.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/multi-store-stock-location-strategy.ts" sourceLine="22" packageName="@vendure/core" since="3.1.0" />
 
-The MultiChannelStockLocationStrategy is the default [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy). It allocates
+The MultiStoreStockLocationStrategy is the default [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy). It allocates
 across the StockLocations it is given, in turn. Vendure passes it only the locations which serve
 the request: those which the Store owns or is assigned to, narrowed by the list of the
 Market.
 
 ```ts title="Signature"
-class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy {
+class MultiStoreStockLocationStrategy extends BaseStockLocationStrategy {
     forAllocation(ctx: RequestContext, stockLocations: StockLocation[], orderLine: OrderLine, quantity: number) => Promise<LocationWithQuantity[]>;
 }
 ```

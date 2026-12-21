@@ -5,7 +5,7 @@ interface Codemod {
 }
 
 /** The names of the codemods, which the `transform` input takes. To add one, add its name here. */
-export const CODEMOD_NAMES = ['channels', 'dashboard-base-ui', 'role-assignments'] as const;
+export const CODEMOD_NAMES = ['channels', 'config-options', 'dashboard-base-ui', 'role-assignments'] as const;
 
 export type CodemodName = (typeof CODEMOD_NAMES)[number];
 
@@ -17,6 +17,14 @@ export const CODEMODS: Record<CodemodName, Codemod> = {
         run: async targetPath => {
             const { channelsMigration } = await import('./channels/channels-migration.js');
             await channelsMigration(targetPath);
+        },
+    },
+    'config-options': {
+        description:
+            'Update the VendureConfig options whose shape changed in v4, such as a single orderOptions.activeOrderStrategy',
+        run: async targetPath => {
+            const { configOptionsMigration } = await import('./config-options/config-options-migration.js');
+            await configOptionsMigration(targetPath);
         },
     },
     'dashboard-base-ui': {
