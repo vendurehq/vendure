@@ -3,6 +3,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
+import { isUniqueViolation } from '../connection/db-errors';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
@@ -21,7 +22,7 @@ import { escTable, MigrationSql } from './migration-sql';
 import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
-import { freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
+import { freeCode, isTrue, Junction, normalizeId } from './store-merge-utils';
 import { findStoreMirrorDrift } from './store-mirror';
 import { findTableReferences, lastSegment, TableReference } from './table-references';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
