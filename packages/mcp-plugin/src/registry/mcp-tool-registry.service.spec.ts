@@ -117,7 +117,7 @@ function build(
             customPermissions,
             entityAccessControlStrategy: new DefaultEntityAccessControlStrategy(),
         },
-        orderOptions: { activeOrderStrategy },
+        orderOptions: { activeOrderStrategy: [activeOrderStrategy] },
     };
     // Stands in for TransactionalConnection: mutating tools are handed a transactional context,
     // which here is just the context they were called with.

@@ -215,7 +215,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         changedPriceHandlingStrategy: new DefaultChangedPriceHandlingStrategy(),
         orderLineDiscountDistributionStrategy: new DefaultOrderLineDiscountDistributionStrategy(),
         orderPlacedStrategy: new DefaultOrderPlacedStrategy(),
-        activeOrderStrategy: new DefaultActiveOrderStrategy(),
+        activeOrderStrategy: [new DefaultActiveOrderStrategy()],
         orderSellerStrategy: new DefaultOrderSellerStrategy(),
         guestCheckoutStrategy: new DefaultGuestCheckoutStrategy(),
         orderInterceptors: [],

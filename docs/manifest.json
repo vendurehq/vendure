@@ -1479,12 +1479,6 @@
               "file": "docs/reference/typescript-api/configuration/index.mdx",
               "children": [
                 {
-                  "title": "AddStrategyToList",
-                  "slug": "add-strategy-to-list",
-                  "file": "docs/reference/typescript-api/configuration/add-strategy-to-list.mdx",
-                  "lastModified": "2026-12-11T15:26:13+01:00"
-                },
-                {
                   "title": "ApiOptions",
                   "slug": "api-options",
                   "file": "docs/reference/typescript-api/configuration/api-options.mdx",
@@ -2898,7 +2892,7 @@
                   "title": "BackfillOrderPricingSnapshot",
                   "slug": "backfill-order-pricing-snapshot",
                   "file": "docs/reference/typescript-api/migration/backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-19T07:10:11Z"
+                  "lastModified": "2026-12-21T09:57:44Z"
                 },
                 {
                   "title": "BuildChannelsMigrationReport",
@@ -3222,19 +3216,19 @@
                   "title": "OrderPricingBackfillOptions",
                   "slug": "order-pricing-backfill-options",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-options.mdx",
-                  "lastModified": "2026-12-19T07:10:11Z"
+                  "lastModified": "2026-12-21T09:57:44Z"
                 },
                 {
                   "title": "OrderPricingBackfillPreview",
                   "slug": "order-pricing-backfill-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-preview.mdx",
-                  "lastModified": "2026-12-19T07:10:11Z"
+                  "lastModified": "2026-12-21T09:57:44Z"
                 },
                 {
                   "title": "OrderPricingBackfillResult",
                   "slug": "order-pricing-backfill-result",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-result.mdx",
-                  "lastModified": "2026-12-19T07:10:11Z"
+                  "lastModified": "2026-12-21T09:57:44Z"
                 },
                 {
                   "title": "OrderPricingSnapshotColumn",
@@ -3324,7 +3318,7 @@
                   "title": "PreviewOrderPricingBackfill",
                   "slug": "preview-order-pricing-backfill",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-backfill.mdx",
-                  "lastModified": "2026-12-21T08:29:16Z"
+                  "lastModified": "2026-12-21T09:57:44Z"
                 },
                 {
                   "title": "PreviewOrderPricingUpgrade",

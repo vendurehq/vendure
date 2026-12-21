@@ -960,19 +960,16 @@ export interface OrderOptions {
     orderPlacedStrategy?: OrderPlacedStrategy;
     /**
      * @description
-     * Defines the strategy used to determine the active Order when interacting with Shop API operations
+     * Defines the strategies used to determine the active Order when interacting with Shop API operations
      * such as `activeOrder` and `addItemToOrder`. By default, the strategy uses the active Session.
      *
-     * Note that if multiple strategies are defined, they will be checked in order and the first one that
-     * returns an Order will be used.
-     *
-     * A plugin adds an entry with {@link addStrategyToList}, and a project removes an entry with
-     * {@link removeStrategyFromList}. Core then sorts the list by priority.
+     * The strategies are checked in array order, and the first one that returns an Order is used.
+     * A plugin adds a strategy by assigning a new array that contains the existing entries.
      *
      * @since 1.9.0
-     * @default DefaultActiveOrderStrategy
+     * @default [DefaultActiveOrderStrategy]
      */
-    activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
+    activeOrderStrategy?: Array<ActiveOrderStrategy<any>>;
     /**
      * @description
      * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
