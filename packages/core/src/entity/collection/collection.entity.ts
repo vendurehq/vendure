@@ -21,7 +21,7 @@ import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
 import { CustomCollectionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Seller } from '../seller/seller.entity';
 import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
@@ -36,7 +36,7 @@ import { CollectionTranslation } from './collection-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 @Tree('closure-table')
 export class Collection extends VendureEntity implements Translatable, HasCustomFields, Owned, Orderable {

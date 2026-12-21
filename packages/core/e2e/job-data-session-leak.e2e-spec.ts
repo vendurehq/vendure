@@ -170,8 +170,8 @@ class ContextPermissionsQueuePlugin implements OnApplicationBootstrap {
                 const ctx = await this.requestContextService.deserialize(job.data.ctx);
                 ContextPermissionsQueuePlugin.results.push({
                     inStore: ctx.userHasPermissions([Permission.ReadCatalog]),
-                    globally: ctx.userHasPermissions([Permission.ReadCatalog], 'global'),
-                    globalOnly: ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global'),
+                    globally: ctx.userHasPermissions([Permission.ReadCatalog], { kind: 'global' }),
+                    globalOnly: ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' }),
                 });
             },
         });

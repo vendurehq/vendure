@@ -69,12 +69,8 @@ import { TranslatableSaver } from '../helpers/translatable-saver/translatable-sa
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import {
-    getDefaultCreateOwner,
-    getCatalogStoreIdOfRead,
-    isOwnedBySameOwnerOrGlobal,
-} from '../helpers/utils/owner-scope';
-import { getReadStoreId } from '../helpers/utils/store-scope';
+import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -314,7 +310,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<PaginatedList<Translated<Collection>>> {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,
@@ -470,7 +466,7 @@ export class CollectionService implements OnModuleInit {
             }
         } else {
             // A global context without a Store counts the variants of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
                 this.storeAssignmentService.restrictToStoreMembers(
                     qb,
@@ -657,7 +653,7 @@ export class CollectionService implements OnModuleInit {
      */
     async filterReadable<T extends Collection>(ctx: RequestContext, collections: T[]): Promise<T[]> {
         const ids = unique(collections.filter(c => !c.isRoot).map(c => c.id));
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         // A global context outside the Shop API reads every Store's Collections
         if (!ids.length || (storeId == null && !ctx.isSellerContext)) {
             return collections;
@@ -869,7 +865,7 @@ export class CollectionService implements OnModuleInit {
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,

@@ -8,6 +8,7 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomProductOptionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { OwnedVia } from '../owner/owned-via.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
@@ -20,6 +21,7 @@ import { ProductOptionTranslation } from './product-option-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnedVia(() => ProductOptionGroup, 'group')
 @Entity()
 export class ProductOption extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductOption>) {

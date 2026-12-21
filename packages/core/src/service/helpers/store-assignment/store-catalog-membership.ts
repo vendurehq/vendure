@@ -7,10 +7,10 @@ import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
-import { getOwnedEntities } from '../../../entity/owner/owner-registry';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { getOwnedVia, getScopedEntities } from '../../../entity/scoped-entity-registry';
 import {
     getStoreAssignmentEntities,
     getListedWhen,
@@ -114,8 +114,9 @@ function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignme
         if (options.valuesOnly || options.entity() !== entityType) {
             continue;
         }
-        const ownerEntity = options.ownerVia ? options.ownerVia.entity() : entityType;
-        if (!getOwnedEntities().has(ownerEntity)) {
+        const ownedVia = getOwnedVia(entityType);
+        const ownerEntity = ownedVia ? ownedVia.entity() : entityType;
+        if (!getScopedEntities('owned').has(ownerEntity)) {
             return;
         }
         const listedWhen = getListedWhen(options);
@@ -125,7 +126,7 @@ function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignme
             rowFilter: options.rowFilter ?? {},
             listedProperty: listedWhen.property,
             listedValue: listedWhen.listed,
-            ownerVia: options.ownerVia && { entity: ownerEntity, idProperty: options.ownerVia.idProperty },
+            ownerVia: ownedVia && { entity: ownerEntity, idProperty: `${ownedVia.relation}Id` },
             sellerOffers:
                 entityType === ProductVariant ? 'variant' : entityType === Product ? 'product' : undefined,
         };
@@ -279,7 +280,7 @@ function extendsOrIs(type: Type<any>, base: Type<any>): boolean {
  * Limits an entity whose Store rows only hold values (see {@link getStoreValuesAssignment}) to
  * those the Store reads: the global ones and its own, and of the Assets only the library ones. An
  * option group is also read where a Product which uses it is (see
- * {@link readableOptionGroupCondition}). An entity with `ownerVia`, such as a ProductOption, is read
+ * {@link readableOptionGroupCondition}). An entity declared with `OwnedVia`, such as a ProductOption, is read
  * where the entity it follows is. Returns false for any other entity.
  */
 function restrictToReadByOwner(
@@ -294,14 +295,11 @@ function restrictToReadByOwner(
     }
     let ownerEntity = entityType;
     let ownerAlias = alias;
-    if (assignment.ownerVia) {
-        ownerEntity = assignment.ownerVia.entity();
+    const ownedVia = getOwnedVia(entityType);
+    if (ownedVia) {
+        ownerEntity = ownedVia.entity();
         ownerAlias = `${alias}__owner`;
-        qb.innerJoin(
-            ownerEntity,
-            ownerAlias,
-            `${ownerAlias}.id = ${alias}.${assignment.ownerVia.idProperty}`,
-        );
+        qb.innerJoin(ownerEntity, ownerAlias, `${ownerAlias}.id = ${alias}.${ownedVia.relation}Id`);
     }
     const owners: EntityOwner[] = [{ kind: 'global' }, { kind: 'store', storeId }];
     if (extendsOrIs(ownerEntity, ProductOptionGroup)) {
@@ -328,7 +326,7 @@ function restrictToReadByOwner(
 export function readableOptionGroupCondition(
     qb: SelectQueryBuilder<any>,
     groupAlias: string,
-    owners: EntityOwner[],
+    owners: readonly EntityOwner[],
     storeId: ID | undefined,
     options: { includeSoftDeletedProducts?: boolean } = {},
 ): Brackets {

@@ -5819,16 +5819,17 @@ export type OwnerInput = {
 };
 
 /**
- * The kind of owner of an entity. The owner decides who may edit the entity's base data.
+ * Global, a Store or a Seller: the kind of an owner, a role assignment scope, or a permission scope.
+ * The owner of an entity decides who may edit the entity's base data.
  *
  * @since 4.0.0
  */
 export enum OwnerKind {
-  /** Owned globally: only a global admin may edit it */
+  /** Global. Only a global admin may edit an entity with a global owner. */
   GLOBAL = 'GLOBAL',
-  /** Owned by a Seller: an admin of that Seller, or a global admin, may edit it */
+  /** A Seller. An admin of the Seller, or a global admin, may edit an entity which the Seller owns. */
   SELLER = 'SELLER',
-  /** Owned by a Store: an admin of that Store, or a global admin, may edit it */
+  /** A Store. An admin of the Store, or a global admin, may edit an entity which the Store owns. */
   STORE = 'STORE'
 }
 
@@ -6298,19 +6299,8 @@ export type PermissionDefinition = {
    *
    * Since 4.0.0
    */
-  scopes: Array<PermissionScope>;
+  scopes: Array<OwnerKind>;
 };
-
-/**
- * The kind of scope at which a role can be assigned.
- *
- * Since 4.0.0
- */
-export enum PermissionScope {
-  GLOBAL = 'GLOBAL',
-  SELLER = 'SELLER',
-  STORE = 'STORE'
-}
 
 export type PreviewCollectionVariantsInput = {
   filters: Array<ConfigurableOperationInput>;

@@ -30,7 +30,7 @@ import { getTimestampColumnType } from '../connection/timezone-utils';
 
 import { coreEntitiesMap } from './entities';
 import { EntityId } from './entity-id.decorator';
-import { getScopeKeyColumns } from './owner/owner-registry';
+import { getScopeKeyColumns } from './scoped-entity-registry';
 import { getStoreAssignmentEntities } from './store-assignment/store-assignment';
 import { EncryptedFieldTransformer } from './value-transformers';
 

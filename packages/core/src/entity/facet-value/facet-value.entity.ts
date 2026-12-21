@@ -9,7 +9,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomFacetValueFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Facet } from '../facet/facet.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
@@ -24,7 +24,7 @@ import { FacetValueTranslation } from './facet-value-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class FacetValue extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<FacetValue>) {

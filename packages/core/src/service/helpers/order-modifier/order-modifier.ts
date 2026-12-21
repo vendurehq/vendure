@@ -101,7 +101,7 @@ import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
 import { getOrderLinePriceEntries, withOtherLinesOfGroups } from '../utils/order-line-price-entries';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
-import { getStoreIdOfRead } from '../utils/owner-scope';
+import { getReadScope } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 import { setOrderLinePrices } from '../utils/set-order-line-price';
@@ -1910,7 +1910,7 @@ export class OrderModifier {
                       ctx,
                       ProductVariant,
                       productVariantId,
-                      getStoreIdOfRead(ctx),
+                      getReadScope(ctx).storeId,
                       options,
                   )
                 : await this.connection.getRepository(ctx, ProductVariant).findOne({

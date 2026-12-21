@@ -40,9 +40,9 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
+import { getReadScope } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
-import { getReadStoreId } from '../helpers/utils/store-scope';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { RoleService } from './role.service';
@@ -168,7 +168,7 @@ export class StockLocationService {
         if (!ids.length) {
             return Promise.resolve([]);
         }
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         const where = { id: In(unique(ids)) };
         return storeId == null && !readsSellerRowsOnly(ctx)
             ? this.connection.getRepository(ctx, StockLocation).find({ where })
@@ -288,7 +288,7 @@ export class StockLocationService {
     ): Promise<PaginatedList<StockLocation>> {
         return this.listQueryBuilder
             .build(StockLocation, options, {
-                storeId: readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx),
+                storeId: readsSellerRowsOnly(ctx) ? undefined : getReadScope(ctx).filterStoreId,
                 relations,
                 ctx,
             })
@@ -447,9 +447,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.UpdateStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.UpdateStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -477,9 +479,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.DeleteStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.DeleteStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

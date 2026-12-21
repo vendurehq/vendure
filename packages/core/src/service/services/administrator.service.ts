@@ -51,7 +51,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { StoredMediaUpload } from '../helpers/stored-media/stored-media.service';
 import { checkSuperadminCredentials } from '../helpers/utils/check-superadmin-credentials';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { GLOBAL_SCOPE, RoleAssignmentPair } from '../helpers/utils/role-assignment-scope';
+import { RoleAssignmentPair } from '../helpers/utils/role-assignment-scope';
 import { VerificationTokenGenerator } from '../helpers/verification-token-generator/verification-token-generator';
 
 import { AssetService } from './asset.service';
@@ -623,7 +623,10 @@ export class AdministratorService {
         const identifier = normalizeEmailAddress(input.identifier);
         const outcome = await this.connection.withTransaction(ctx, async txCtx => {
             const superAdminRole = await this.roleService.getSuperAdminRole(txCtx);
-            const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
+            const superAdminPair: RoleAssignmentPair = {
+                roleId: superAdminRole.id,
+                scope: { kind: 'global' },
+            };
             const administrator = await this.findAdministratorByIdentifier(txCtx, identifier);
             if (!administrator) {
                 return {
@@ -1058,7 +1061,7 @@ export class AdministratorService {
         const superAdminRole = await this.roleService.getSuperAdminRole();
         // The SuperAdmin Role is held globally: one row, from which the RolePermissionResolver
         // derives every permission in every Store at check time.
-        const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
+        const superAdminPair: RoleAssignmentPair = { roleId: superAdminRole.id, scope: { kind: 'global' } };
 
         const superAdministrator = await this.findAdministratorByIdentifier(
             ctx,

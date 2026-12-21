@@ -3,8 +3,7 @@ import { Index, ManyToOne } from 'typeorm';
 
 import { StoreRecord } from '../../common/types/common-types';
 import { EntityId } from '../entity-id.decorator';
-
-import { registerStoreRecordEntity } from './store-record-registry';
+import { registerScopedEntity } from '../scoped-entity-registry';
 
 /**
  * @description
@@ -33,11 +32,11 @@ import { registerStoreRecordEntity } from './store-record-registry';
 export function StoreRecordColumns() {
     return (target: Type<StoreRecord>) => {
         const proto = target.prototype;
-        // The target is named, not imported, as in OwnerColumns: Store imports entities which may
+        // The target is named, not imported, as in OwnedColumns: Store imports entities which may
         // use this decorator.
         ManyToOne('Store', { nullable: false, onDelete: 'RESTRICT' })(proto, 'store');
         Index()(proto, 'store');
         EntityId({ nullable: false })(proto, 'storeId');
-        registerStoreRecordEntity(target);
+        registerScopedEntity('storeRecord', target);
     };
 }

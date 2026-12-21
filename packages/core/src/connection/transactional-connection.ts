@@ -602,7 +602,7 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
-        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        // A Seller context may pass no Store (see `ReadScope.storeId`): the key alone scopes its read
         const sellerScoped = readsSellerRowsOnly(ctx) && 'storeId' in options;
         const scoped = sellerScoped || [options.owners, options.storeId].some(o => o != null);
         if ([options.owners, options.storeId].filter(o => o != null).length > 1) {
@@ -1234,7 +1234,7 @@ function restrictToScope(
 }
 
 /**
- * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * A Store id, which a Seller context may leave out (see `ReadScope.storeId`): its reads
  * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
  * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
  */

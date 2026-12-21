@@ -39,7 +39,7 @@ import { StoreAssignmentService } from '../helpers/store-assignment/store-assign
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import { getDefaultCreateOwner, getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
+import { getDefaultCreateOwner, isReadableOwned } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 /**
@@ -94,7 +94,6 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([items, totalItems]) => {
@@ -225,7 +224,6 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                owners: getReadableOwners(ctx),
                 entityAlias: 'facetValue',
             })
             .andWhere('facetValue.facetId = :id', { id })

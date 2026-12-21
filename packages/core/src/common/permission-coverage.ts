@@ -1,27 +1,11 @@
 import { Permission } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 
 import { UserSellerPermissions, UserStorePermissions } from '../config/session-cache/session-cache-strategy';
+import type { EntityOwner } from '../connection/types';
 
-import { PermissionDefinition, PermissionScope } from './permission-definition';
+import { PermissionDefinition } from './permission-definition';
 import { allowedPermissionsAt } from './permission-scopes';
 import { idsAreEqual } from './utils';
-
-/**
- * @description
- * What a permission check is about: the global scope, or a Store, a Seller, or a Seller's work in
- * a Store.
- *
- * - `'global'` is covered only by global role assignments. Use it for operations on global data,
- *   such as the global settings.
- * - `{ storeId }` is covered by global assignments and by assignments in that Store.
- * - `{ sellerId }` is covered by global assignments and by assignments for that Seller.
- * - `{ storeId, sellerId }` is covered by any of the three.
- *
- * @docsCategory auth
- * @since 4.0.0
- */
-export type PermissionTarget = 'global' | { storeId?: ID | null; sellerId?: ID | null };
 
 /**
  * @description
@@ -38,27 +22,10 @@ export interface ScopedPermissions {
 }
 
 /**
- * @description
- * The target which names exactly the scope of a role assignment, with both ids null for a global
- * assignment: `'global'`, `{ storeId }` or `{ sellerId }`.
- *
- * @internal
- */
-export function scopeAsTarget(scope: { storeId?: ID | null; sellerId?: ID | null }): PermissionTarget {
-    if (scope.storeId != null) {
-        return { storeId: scope.storeId };
-    }
-    if (scope.sellerId != null) {
-        return { sellerId: scope.sellerId };
-    }
-    return 'global';
-}
-
-/**
  * The permissions of one scope, with the kind of that scope.
  */
 interface CoveringEntry {
-    kind: PermissionScope;
+    kind: EntityOwner['kind'];
     permissions: Permission[];
 }
 
@@ -71,36 +38,25 @@ interface CoveringEntry {
  * - a global assignment covers every target;
  * - a Store assignment covers a target in its Store, and a Seller assignment a target of its
  *   Seller;
- * - the `'global'` target is covered by global assignments only.
+ * - a global target (`{ kind: 'global' }`) is covered by global assignments only.
  *
  * @internal
  */
-export function getEntriesCoveringTarget(
-    source: ScopedPermissions,
-    target: PermissionTarget,
-): CoveringEntry[] {
+export function getEntriesCoveringTarget(source: ScopedPermissions, target: EntityOwner): CoveringEntry[] {
     const entries: CoveringEntry[] = [];
     if (source.globalPermissions?.length) {
         entries.push({ kind: 'global', permissions: source.globalPermissions });
     }
-    if (target === 'global') {
-        return entries;
-    }
     // The lookups by id are the coverage rule for a Store and a Seller entry
-    const { storeId, sellerId } = target;
-    const storePermissions =
-        storeId != null
-            ? source.storePermissions?.find(entry => idsAreEqual(entry.storeId, storeId))?.permissions
-            : undefined;
-    if (storePermissions?.length) {
-        entries.push({ kind: 'store', permissions: storePermissions });
-    }
-    const sellerPermissions =
-        sellerId != null
-            ? source.sellerPermissions?.find(entry => idsAreEqual(entry.sellerId, sellerId))?.permissions
-            : undefined;
-    if (sellerPermissions?.length) {
-        entries.push({ kind: 'seller', permissions: sellerPermissions });
+    const scopedPermissions =
+        target.kind === 'store'
+            ? source.storePermissions?.find(entry => idsAreEqual(entry.storeId, target.storeId))?.permissions
+            : target.kind === 'seller'
+              ? source.sellerPermissions?.find(entry => idsAreEqual(entry.sellerId, target.sellerId))
+                    ?.permissions
+              : undefined;
+    if (target.kind !== 'global' && scopedPermissions?.length) {
+        entries.push({ kind: target.kind, permissions: scopedPermissions });
     }
     return entries;
 }
@@ -121,9 +77,9 @@ export function getEntriesCoveringTarget(
 export function holdsAnyPermission(
     source: ScopedPermissions,
     permissions: Permission[],
-    target: PermissionTarget,
+    target: EntityOwner,
     customPermissions: PermissionDefinition[],
-    actingAt?: PermissionScope,
+    actingAt?: EntityOwner['kind'],
 ): boolean {
     if (!permissions.length) {
         return false;
@@ -145,9 +101,9 @@ export function holdsAnyPermission(
 export function holdsAllPermissions(
     source: ScopedPermissions,
     permissions: Permission[],
-    target: PermissionTarget,
+    target: EntityOwner,
     customPermissions: PermissionDefinition[],
-    actingAt?: PermissionScope,
+    actingAt?: EntityOwner['kind'],
 ): boolean {
     if (!permissions.length) {
         return holdsSomePermissionFor(source, target);
@@ -165,13 +121,13 @@ export function holdsAllPermissions(
  * @example
  * ```ts
  * const user = ctx.session?.user;
- * const canSeeStore = !!user && holdsSomePermissionFor(user, { storeId });
+ * const canSeeStore = !!user && holdsSomePermissionFor(user, { kind: 'store', storeId });
  * ```
  *
  * @docsCategory auth
  * @since 4.0.0
  */
-export function holdsSomePermissionFor(source: ScopedPermissions, target: PermissionTarget): boolean {
+export function holdsSomePermissionFor(source: ScopedPermissions, target: EntityOwner): boolean {
     return getEntriesCoveringTarget(source, target).length > 0;
 }
 

@@ -1,0 +1,31 @@
+---
+title: "StoreCustomFieldsOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/store-assignment/store-custom-fields.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+Options for reading the Store-scoped custom fields of an entity, e.g. with
+`product.getStoreCustomFields(ctx, options)`.
+
+```ts title="Signature"
+interface StoreCustomFieldsOptions<Fields> {
+    relations?: Array<StoreCustomFieldRelations<Fields>>;
+    storeId?: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### relations
+
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/entities/store-custom-field-relations#storecustomfieldrelations'>StoreCustomFieldRelations</a><Fields>>`}   />
+
+The relation fields to load. Other relation fields are not set.
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The Store to read the values of. Defaults to the active Store of the RequestContext.
+
+
+</div>

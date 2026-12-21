@@ -2,13 +2,9 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../api/common/request-context';
+import type { EntityOwner } from '../connection/types';
 
-import {
-    CrudPermissionDefinition,
-    PermissionDefinition,
-    PermissionMetadata,
-    PermissionScope,
-} from './permission-definition';
+import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } from './permission-definition';
 
 /**
  * This value should be rarely used - only in those contexts where we have no access to the
@@ -47,13 +43,13 @@ export const IMPERSONATION_AUTH_STRATEGY_NAME = 'impersonation';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
 // The scopes of the default permissions. A tag limits only Store and Seller role assignments.
 // Data which every Store shares, and the lifecycle of Stores and Sellers
-const GLOBAL_ONLY: PermissionScope[] = ['global'];
+const GLOBAL_ONLY: Array<EntityOwner['kind']> = ['global'];
 // What a Store team manages, but which a Seller does not own
-const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
+const GLOBAL_STORE: Array<EntityOwner['kind']> = ['global', 'store'];
 // What a Seller can also own or work on: its products, orders, fulfilment setup and team
-const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
+const GLOBAL_STORE_SELLER: Array<EntityOwner['kind']> = ['global', 'store', 'seller'];
 // Only a global role creates or deletes the entity, while `scopes` can read and update it
-const globalLifecycle = (scopes: PermissionScope[]) => ({
+const globalLifecycle = (scopes: Array<EntityOwner['kind']>) => ({
     create: GLOBAL_ONLY,
     read: scopes,
     update: scopes,

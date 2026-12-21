@@ -282,7 +282,7 @@ export class SellerService {
             };
         }
         // The assignment and Role foreign keys use NO ACTION, so they go first, each with its event
-        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { sellerId: id });
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { kind: 'seller', sellerId: id });
         await this.roleService.deleteRolesOwnedBySeller(ctx, id);
         await this.connection.getRepository(ctx, Seller).remove(seller);
         const deletedSeller = new Seller(seller);

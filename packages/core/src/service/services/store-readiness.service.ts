@@ -349,11 +349,10 @@ export class StoreReadinessService {
         }
         if (ctx.store != null && !ctx.isGlobal) {
             if (
-                !(await this.roleService.userHasPermissionOn(
-                    ctx,
-                    { storeId: ctx.store.id },
-                    Permission.ReadSettings,
-                ))
+                !(await this.roleService.userHasPermissionsFresh(ctx, [Permission.ReadSettings], {
+                    kind: 'store',
+                    storeId: ctx.store.id,
+                }))
             ) {
                 throw new ForbiddenError();
             }
@@ -366,7 +365,7 @@ export class StoreReadinessService {
         const hasStoreReadSettings =
             user != null &&
             user.storePermissions.some(entry =>
-                ctx.userHasPermissions([Permission.ReadSettings], { storeId: entry.storeId }),
+                ctx.userHasPermissions([Permission.ReadSettings], { kind: 'store', storeId: entry.storeId }),
             );
         if (!hasStoreReadSettings) {
             throw new ForbiddenError();
@@ -383,7 +382,10 @@ export class StoreReadinessService {
     }
 
     private canRead(ctx: RequestContext, store: Store): Promise<boolean> {
-        return this.roleService.userHasPermissionOn(ctx, { storeId: store.id }, Permission.ReadSettings);
+        return this.roleService.userHasPermissionsFresh(ctx, [Permission.ReadSettings], {
+            kind: 'store',
+            storeId: store.id,
+        });
     }
 
     private async findRequestedStores(ctx: RequestContext, storeIds: ID[]): Promise<Store[]> {

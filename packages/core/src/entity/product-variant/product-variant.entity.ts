@@ -25,6 +25,7 @@ import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OrderLine } from '../order-line/order-line.entity';
+import { OwnedVia } from '../owner/owned-via.decorator';
 import { PriceListEntry } from '../price-list/price-list-entry.entity';
 import { PriceList } from '../price-list/price-list.entity';
 import { ProductOption } from '../product-option/product-option.entity';
@@ -130,6 +131,7 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
  *
  * @docsCategory entities
  */
+@OwnedVia(() => Product, 'product')
 @Entity()
 export class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>) {

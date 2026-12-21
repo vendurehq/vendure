@@ -22,7 +22,12 @@ import { Ctx } from '../../decorators/request-context.decorator';
  * needs a SalesChannel permission in the Store which owns it, as the salesChannels query does.
  */
 function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
-    if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], { storeId })) {
+    if (
+        !ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], {
+            kind: 'store',
+            storeId,
+        })
+    ) {
         throw new ForbiddenError();
     }
 }

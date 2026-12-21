@@ -89,7 +89,7 @@ function build(overrides: Record<string, unknown> = {}) {
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve({ storeId: 1 })) },
-        roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
+        roleService: { userHasPermissionsFresh: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},
         productVariantService: {},
@@ -148,7 +148,7 @@ describe('StoreReadinessService', () => {
     });
 
     it('skips stores the caller may not read, and refuses them when asked for by ID', async () => {
-        const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
+        const denied = build({ roleService: { userHasPermissionsFresh: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 
@@ -236,7 +236,7 @@ describe('StoreReadinessService', () => {
         const stores = vi.fn(() => [store]);
         const { service } = build({
             stores,
-            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(false) },
         });
         const wrongStoreCtx = adminCtx({
             store: new Store({ id: 1, code: 'default' }),
@@ -255,7 +255,7 @@ describe('StoreReadinessService', () => {
         const stores = vi.fn(() => [store]);
         const { service } = build({
             stores,
-            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(false) },
         });
         const noSettingsCtx = adminCtx({
             user: {
@@ -276,7 +276,7 @@ describe('StoreReadinessService', () => {
         const { service } = build({
             zoneService: { getAllWithMembers },
             taxRateService: { findOverlappingZoneRates },
-            roleService: { userHasPermissionOn: () => Promise.resolve(true) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(true) },
         });
         const headerlessMultiStoreAdmin = adminCtx({
             user: {

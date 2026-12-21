@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { OwnedVia } from '../entity/owner/owned-via.decorator';
+import { ProductOption } from '../entity/product-option/product-option.entity';
+import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Seller } from '../entity/seller/seller.entity';
 
 import { getSellerReadShape, sellerReadsGlobalRows } from './seller-read-scope';
@@ -61,9 +64,9 @@ describe('getSellerReadShape()', () => {
     });
 
     it('reads a ProductVariant or a ProductOption by the Seller owner of its nullable parent', () => {
-        class ProductVariant {}
-        class ProductOption {}
+        class ProductVariantSubclass extends ProductVariant {}
         for (const [target, property] of [
+            [ProductVariantSubclass, 'product'],
             [ProductVariant, 'product'],
             [ProductOption, 'group'],
         ] as const) {
@@ -79,6 +82,20 @@ describe('getSellerReadShape()', () => {
             expect(shape.kind).toBe('ownedVia');
             expect(shape.kind === 'ownedVia' && shape.foreignKey).toBe(`${property}Id`);
         }
+    });
+
+    it('reads a plugin entity declared with OwnedVia by the Seller owner of its parent', () => {
+        class Brand {}
+        @OwnedVia(() => Brand, 'brand')
+        class BrandLogo {}
+        const shape = getSellerReadShape(
+            metadata({
+                target: BrandLogo,
+                columns: ['brandId'],
+                manyToOne: [{ propertyName: 'brand', isNullable: false, inverseColumns: ['ownerSellerId'] }],
+            }),
+        );
+        expect(shape.kind === 'ownedVia' && shape.foreignKey).toBe('brandId');
     });
 
     it('reads nothing of an entity with no rows of a Seller', () => {

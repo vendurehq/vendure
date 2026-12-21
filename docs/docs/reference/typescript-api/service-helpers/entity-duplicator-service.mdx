@@ -9,7 +9,7 @@ This service is used to duplicate entities using one of the configured
 
 ```ts title="Signature"
 class EntityDuplicatorService {
-    constructor(configService: ConfigService, configArgService: ConfigArgService, connection: TransactionalConnection, channelAssignmentService: ChannelAssignmentService)
+    constructor(configService: ConfigService, configArgService: ConfigArgService, connection: TransactionalConnection, storeAssignmentService: StoreAssignmentService)
     getEntityDuplicators(ctx: RequestContext) => EntityDuplicatorDefinition[];
     duplicateEntity(ctx: RequestContext, input: DuplicateEntityInput) => Promise<DuplicateEntityResult>;
 }

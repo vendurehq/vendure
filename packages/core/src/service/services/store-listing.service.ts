@@ -525,7 +525,12 @@ export class StoreListingService {
             return [];
         }
         for (const storeId of ids) {
-            if (!(await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, permissions))) {
+            if (
+                !(await this.roleService.userHasPermissionsFresh(ctx, permissions, {
+                    kind: 'store',
+                    storeId,
+                }))
+            ) {
                 throw new ForbiddenError();
             }
         }

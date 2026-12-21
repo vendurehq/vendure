@@ -6,7 +6,7 @@ import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomStockLocationFields } from '../custom-entity-fields';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
 import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
@@ -24,7 +24,7 @@ import { Store } from '../store/store.entity';
  * @docsCategory entities
  */
 @Entity()
-@OwnerColumns()
+@OwnedColumns()
 export class StockLocation extends VendureEntity implements HasCustomFields, Owned {
     constructor(input: DeepPartial<StockLocation>) {
         super(input);

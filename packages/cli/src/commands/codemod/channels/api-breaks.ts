@@ -7,16 +7,18 @@ import {
     CHANNEL_PERMISSION_CHECKS,
     CONTEXT_PERMISSION_CHECKS,
     isRequestContextType,
+    rewriteRoleServiceCheck,
+    storeTarget,
     TextEdit,
 } from './rules.js';
 
 export const ApiMessages = {
     permissionTarget: (text: string) =>
-        `${text} was a Channel id. It is read as a Store id, since the Store of a Channel has its id. ` +
-        'For a Seller, pass { sellerId } instead.',
+        `${text} was a Channel id. It is now the id of a Store, since the Store of a Channel has its id. ` +
+        "For a Seller, pass { kind: 'seller', sellerId } instead.",
     unknownPermissionTarget:
-        'The permission target is a Store, a Seller or global in v4: pass { storeId }, { sellerId } or ' +
-        "'global'. A plain id is deprecated and read as a Store id.",
+        "The permission target is an EntityOwner in v4: pass { kind: 'store', storeId }, " +
+        "{ kind: 'seller', sellerId } or { kind: 'global' }.",
     currentUserChannels:
         'CurrentUser.channels was removed in v4. Use scopes, which lists global, stores { storeId permissions } ' +
         'and sellers { sellerId permissions }.',
@@ -49,8 +51,9 @@ export interface ApiBreakPlan {
  * Plans the rewrites and flags of the role and permission APIs v4 changed, which a read of
  * `ctx.channel` does not reach:
  * - a plain id as the target of `ctx.userHasPermissions()` or `userHasAllPermissions()`, or of the
- *   `RoleService.userHas*OnChannel()` checks, becomes `{ storeId }`. It is flagged unless the id
- *   is clearly a Store's;
+ *   `RoleService.userHas*OnChannel()` checks, becomes `{ kind: 'store', storeId }`, and the
+ *   RoleService checks become `userHasPermissionsFresh()` or `userHasAllPermissionsFresh()`. It is
+ *   flagged unless the id is clearly a Store's;
  * - `CurrentUser.channels`, `SplitOrderContents.channelId`, `setOrderLineSellerChannel()`, the
  *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged.
  *
@@ -123,15 +126,12 @@ function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {
         return;
     }
     plan.rewritten++;
-    if (isRoleServiceCheck) {
-        plan.edits.push({
-            start: callee.getNameNode().getStart(),
-            end: callee.getNameNode().getEnd(),
-            text: method.replace(/Channel$/, ''),
-        });
-    }
     const text = target.getText();
-    plan.edits.push({ start: target.getStart(), end: target.getEnd(), text: `{ storeId: ${text} }` });
+    plan.edits.push(
+        ...(isRoleServiceCheck
+            ? rewriteRoleServiceCheck(call, method, text)
+            : [{ start: target.getStart(), end: target.getEnd(), text: storeTarget(text) }]),
+    );
     if (!/store(Id|\??!?\.id)$/i.test(text)) {
         plan.flags.push({ position: target.getStart(), message: ApiMessages.permissionTarget(text) });
     }

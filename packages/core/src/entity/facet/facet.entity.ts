@@ -8,7 +8,7 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomFacetFields } from '../custom-entity-fields';
 import { FacetValue } from '../facet-value/facet-value.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { Seller } from '../seller/seller.entity';
 import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
@@ -27,7 +27,7 @@ import { FacetTranslation } from './facet-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Index(['code', 'ownerScopeKey'], { unique: true })
 @Entity()
 export class Facet extends VendureEntity implements Translatable, HasCustomFields, Owned {

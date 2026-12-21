@@ -187,7 +187,9 @@ export class PricePreview {
         }
         if (sellerId != null) {
             // A Store role alone cannot read a Seller's price lists.
-            requireAccess(ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], 'global'));
+            requireAccess(
+                ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], { kind: 'global' }),
+            );
         }
     }
 
@@ -336,7 +338,7 @@ export class PricePreview {
             requireAccess(list);
             const isGlobal = list.ownerStoreId == null && list.ownerSellerId == null;
             if (isGlobal || list.ownerSellerId != null) {
-                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, 'global'));
+                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, { kind: 'global' }));
             }
             requireAccess(
                 groups.some(group => {
@@ -419,7 +421,7 @@ export class PricePreview {
                     break;
                 default:
                     // Plugin targets have no general Admin authorization contract.
-                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], 'global'));
+                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'global' }));
             }
         }
         return result;

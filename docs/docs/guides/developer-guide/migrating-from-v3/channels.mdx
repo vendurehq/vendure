@@ -190,7 +190,7 @@ It rewrites:
 
 - the Channel fields that moved: `ctx.channel.defaultCurrencyCode` becomes `ctx.market.currencyCode`; `pricesIncludeTax`, `defaultTaxZone`, `defaultShippingZone`, `taxCountryCode` and `availableLanguageCodes` move to `ctx.market`; `defaultLanguageCode`, `trackInventory` and `outOfStockThreshold` move to `ctx.store`;
 - `ctx.channelId` in a query on a Store-scoped core entity, such as Product or Order, to `ctx.storeId`, and the `channelId` option of the `ListQueryBuilder` to `storeId` for Products and Collections;
-- the permission checks which took a Channel id: `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` becomes `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`, and a plain id as the target of `ctx.userHasPermissions()` becomes `{ storeId: <id> }`, with a comment when the id may be a Seller's;
+- the permission checks which took a Channel id: `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, permission)` becomes `userHasPermissionsFresh(ctx, [permission], { kind: 'store', storeId: ctx.storeId })`, and a plain id as the target of `ctx.userHasPermissions()` becomes `{ kind: 'store', storeId: <id> }`, with a comment when the id may be a Seller's;
 - each `ChannelAware` entity, to the shape that the mapping file names.
 
 The rewrites use a plain `.`, not `?.`. `ctx.store` and `ctx.market` are optional, so in a strict project `tsc` reports each rewritten read, and in a global context, which has no Store or Market, the read throws rather than returning `undefined`.

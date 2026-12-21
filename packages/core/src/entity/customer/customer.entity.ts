@@ -10,7 +10,7 @@ import { CustomCustomerFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { Order } from '../order/order.entity';
-import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
+import { PoolScopedColumns } from '../pool/pool-scoped-columns.decorator';
 import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { User } from '../user/user.entity';
 
@@ -27,7 +27,7 @@ import { User } from '../user/user.entity';
  * @docsCategory entities
  */
 // The index on poolId and emailAddress also serves the pool's foreign key
-@PoolScopedColumn({ index: false })
+@PoolScopedColumns({ index: false })
 @Entity()
 @Index('IDX_CUSTOMER_POOL_EMAIL', ['poolId', 'emailAddress'])
 export class Customer extends VendureEntity implements PoolScoped, HasCustomFields, SoftDeletable {

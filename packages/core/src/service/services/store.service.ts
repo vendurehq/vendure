@@ -600,7 +600,7 @@ export class StoreService {
         const deletedStore = new Store(store);
         const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.getRepository(ctx, Session).delete({ activeStoreId: id });
-        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { kind: 'store', storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await this.connection.getRepository(ctx, Store).update(id, {
             defaultMarketId: null,
@@ -1001,7 +1001,9 @@ export class StoreService {
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
             return;
         }
-        if (!permissions.some(permission => ctx.userHasPermissions([permission], storeId))) {
+        if (
+            !permissions.some(permission => ctx.userHasPermissions([permission], { kind: 'store', storeId }))
+        ) {
             throw new ForbiddenError();
         }
     }

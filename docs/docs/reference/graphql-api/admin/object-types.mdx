@@ -4396,7 +4396,7 @@ type PaymentStateTransitionError {
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    PermissionScope: '/reference/graphql-api/admin/enums#permissionscope',
+    OwnerKind: '/reference/graphql-api/admin/enums#ownerkind',
   }}
 >
 {`type PermissionDefinition {
@@ -4409,7 +4409,7 @@ type PaymentStateTransitionError {
   
   Since 4.0.0
   """
-  scopes: [PermissionScope!]!
+  scopes: [OwnerKind!]!
 }`}
 </GraphQLDoc>
 

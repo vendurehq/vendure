@@ -38,8 +38,12 @@ import { VendureEntity } from '../../entity/base/base.entity';
  *   `getCount`, `getExists`, `getRawMany`, `getRawOne`, `getRawAndEntities`, and `stream`.
  *
  * This covers all standard data access paths including `ListQueryBuilder.build()`,
- * `findOneInChannel()`, and `findByIdsInChannel()`, which all use `getRepository(ctx, ...)`
+ * `findOneInStore()`, and `findByIdsInStore()`, which all use `getRepository(ctx, ...)`
  * internally.
+ *
+ * The query builder which `applyAccessControl()` gets already has Vendure's own Store, owner,
+ * pool and Seller filters. Add conditions with `andWhere()`, so that they narrow what a read
+ * returns: `where()` replaces those filters, and `orWhere()` widens the read past them.
  *
  * @example
  * ```ts
