@@ -432,6 +432,10 @@ msgstr "{0, plural, one {Nepodařilo se smazat {1} skladové místo: {messages}}
 msgid "Shared"
 msgstr ""
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr ""
+
 #. placeholder {0}: store.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
@@ -1559,6 +1563,7 @@ msgstr "Kontrola způsobilosti platby"
 msgid "Default tax zone"
 msgstr "Výchozí daňová zóna"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -1583,6 +1588,7 @@ msgstr "Koncept objednávky je připraven k dokončení"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -4269,6 +4275,7 @@ msgid "Order delivered"
 msgstr "Objednávka doručena"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search markets..."
 msgstr ""
 
@@ -7497,6 +7504,7 @@ msgstr ""
 msgid "Assigned"
 msgstr "Přiřazeno"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "Dostupnost"
@@ -7756,6 +7764,7 @@ msgid "No billing address"
 msgstr "Žádná fakturační adresa"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search sales channels..."
 msgstr ""
 
@@ -8943,6 +8952,10 @@ msgstr "Tento kanál je připraven přijímat objednávky."
 msgid "Unit price"
 msgstr "Jednotková cena"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
 msgstr ""
@@ -9252,6 +9265,10 @@ msgstr "Zvýšit o procento"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -11589,6 +11606,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "Přepnout sloupce"
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr ""
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx

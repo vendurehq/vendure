@@ -432,6 +432,10 @@ msgstr "{0, plural, one {Falha ao excluir {1} local de estoque: {messages}} othe
 msgid "Shared"
 msgstr ""
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr ""
+
 #. placeholder {0}: store.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
@@ -1559,6 +1563,7 @@ msgstr "Verificador de elegibilidade de pagamento"
 msgid "Default tax zone"
 msgstr "Zona fiscal padrão"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -1583,6 +1588,7 @@ msgstr "O rascunho do pedido está pronto para ser concluído"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -4269,6 +4275,7 @@ msgid "Order delivered"
 msgstr "Pedido entregue"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search markets..."
 msgstr ""
 
@@ -7497,6 +7504,7 @@ msgstr ""
 msgid "Assigned"
 msgstr "Atribuido"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "Disponibilidade"
@@ -7756,6 +7764,7 @@ msgid "No billing address"
 msgstr "Nenhum endereço de cobrança"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search sales channels..."
 msgstr ""
 
@@ -8943,6 +8952,10 @@ msgstr "Este canal está pronto para receber pedidos."
 msgid "Unit price"
 msgstr "Preço unitário"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
 msgstr ""
@@ -9252,6 +9265,10 @@ msgstr "Aumentar uma porcentagem"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -11589,6 +11606,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "Mostrar/ocultar colunas"
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr ""
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx

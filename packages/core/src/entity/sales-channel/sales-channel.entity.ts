@@ -35,7 +35,11 @@ export enum SalesChannelAssortment {
  * A SalesChannel is where a sale happens, such as a web storefront, an app or a point of sale. It
  * belongs to one {@link Store}, carries the public token which storefront requests send, and has a
  * default {@link Market}. A SalesChannel never owns data. A Store can have several SalesChannels,
- * each with its own token.
+ * each with its own token. The Order records the SalesChannel it was placed through.
+ *
+ * Like a {@link Market}, a SalesChannel can narrow what the Store offers: its products (its
+ * assortment), its stock locations and its payment methods. An empty list means everything the
+ * Store offers. The commercial terms of a sale, such as currency, prices and tax, are a Market.
  *
  * Each Store has a default SalesChannel (see {@link Store}). Further SalesChannels are created
  * with the {@link SalesChannelService}.

@@ -69,6 +69,15 @@ interface Conflict {
     change: (db: Db) => Promise<void>;
 }
 
+/** The table of a plugin which names a payment method by id, for `Db.paymentDuplicate()` */
+async function createPaymentReferenceTable(db: Db): Promise<() => Promise<void>> {
+    await db.query(
+        `CREATE TABLE merge_e2e_payment (id integer NOT NULL PRIMARY KEY, payment_method_id integer NOT NULL,
+         FOREIGN KEY (payment_method_id) REFERENCES payment_method (id))`,
+    );
+    return async () => void (await db.query('DROP TABLE merge_e2e_payment'));
+}
+
 const cases: MergeCase[] = [
     {
         // The pattern which the migration report calls "regions": one Store per country
@@ -113,13 +122,87 @@ const cases: MergeCase[] = [
                     );
                     expect(orphans).toEqual([]);
                 },
-                prepare: async db => {
-                    await db.query(
-                        `CREATE TABLE merge_e2e_payment (id integer NOT NULL PRIMARY KEY, payment_method_id integer NOT NULL,
-                         FOREIGN KEY (payment_method_id) REFERENCES payment_method (id))`,
+                prepare: createPaymentReferenceTable,
+            },
+            {
+                // ch's method already names ch's Markets and its SalesChannel: the merge moves it as it is
+                name: "moves a source's payment method with its SalesChannel limit",
+                run: async (db, merge) => {
+                    const ch = await db.storeId('ch');
+                    const [method] = await db.query<{ id: ID }>(
+                        'SELECT id FROM payment_method WHERE code = :code AND "ownerStoreId" = :ch',
+                        { code: 'ch-payment', ch },
                     );
-                    return async () => void (await db.query('DROP TABLE merge_e2e_payment'));
+                    const ofCh = (table: string) =>
+                        db.query<{ id: ID; code: string }>(
+                            `SELECT id, code FROM ${table} WHERE "storeId" = :ch`,
+                            {
+                                ch,
+                            },
+                        );
+                    for (const market of await ofCh('market')) {
+                        await db.query(
+                            'INSERT INTO payment_method_markets_market ("paymentMethodId", "marketId") VALUES (:method, :market)',
+                            { method: method.id, market: market.id },
+                        );
+                    }
+                    const [channel] = await ofCh('sales_channel');
+                    await db.query(
+                        'INSERT INTO payment_method_sales_channels_sales_channel ("paymentMethodId", "salesChannelId") VALUES (:method, :channel)',
+                        { method: method.id, channel: channel.id },
+                    );
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    expect(result.paymentMethods).toContainEqual({
+                        code: 'ch-payment',
+                        from: 'ch',
+                        action: 'moved',
+                        salesChannels: [channel.code],
+                    });
                 },
+            },
+            {
+                // The kept method already names the Markets of de and ch, and only de's SalesChannel:
+                // the merge widens its SalesChannel limit alone, and reports that
+                name: 'reports a SalesChannel limit which the merge widens in markets mode',
+                run: async (db, merge) => {
+                    const { keptId } = await db.paymentDuplicate();
+                    const ofStores = (table: string, stores: ID[]) =>
+                        db.query<{ id: ID; code: string }>(
+                            `SELECT id, code FROM ${table} WHERE "storeId" IN (:...stores)`,
+                            { stores },
+                        );
+                    const [de, ch] = [await db.storeId('de'), await db.storeId('ch')];
+                    for (const market of await ofStores('market', [de, ch])) {
+                        await db.query(
+                            'INSERT INTO payment_method_markets_market ("paymentMethodId", "marketId") VALUES (:method, :market)',
+                            { method: keptId, market: market.id },
+                        );
+                    }
+                    const [deChannel] = await ofStores('sales_channel', [de]);
+                    await db.query(
+                        'INSERT INTO payment_method_sales_channels_sales_channel ("paymentMethodId", "salesChannelId") VALUES (:method, :channel)',
+                        { method: keptId, channel: deChannel.id },
+                    );
+                    const channels = await ofStores('sales_channel', [de, ch]);
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    const kept = result.paymentMethods.find(m => m.code === 'de-payment' && m.from === 'de');
+                    expect(kept?.action).toBe('limited-to-sales-channels');
+                    expect([...(kept?.salesChannels ?? [])].sort((a, b) => a.localeCompare(b))).toEqual(
+                        channels.map(c => c.code).sort((a, b) => a.localeCompare(b)),
+                    );
+                    const limit = await db.query<{ id: ID }>(
+                        'SELECT "salesChannelId" AS id FROM payment_method_sales_channels_sales_channel WHERE "paymentMethodId" = :method',
+                        { method: keptId },
+                    );
+                    expect(limit.map(c => String(c.id)).sort((a, b) => a.localeCompare(b))).toEqual(
+                        channels.map(c => String(c.id)).sort((a, b) => a.localeCompare(b)),
+                    );
+                },
+                prepare: createPaymentReferenceTable,
             },
             {
                 // A single-use coupon must not become usable again
@@ -428,8 +511,9 @@ const cases: MergeCase[] = [
         ],
         checks: [
             {
-                // A price list or a method of one Store now applies in the SalesChannels of both
-                name: 'reports the price lists and methods which the merge widens',
+                // A price list or a shipping method of one Store now applies in the SalesChannels of
+                // both, and a payment method is limited to the SalesChannels of its Store
+                name: 'reports the price lists and methods which the merge widens or limits',
                 run: async (db, merge) => {
                     await db.manager.insert(PriceList, {
                         name: 'App sale',
@@ -451,7 +535,8 @@ const cases: MergeCase[] = [
                     expect(preview.paymentMethods).toContainEqual({
                         code: 'app-payment',
                         from: 'app',
-                        action: 'widened',
+                        action: 'limited-to-sales-channels',
+                        salesChannels: ['app'],
                     });
                     expect(preview.shippingMethods).toContainEqual({
                         code: 'app-shipping',

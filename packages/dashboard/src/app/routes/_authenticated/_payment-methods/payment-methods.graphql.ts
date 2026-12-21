@@ -59,6 +59,14 @@ export const paymentMethodDetailDocument = graphql(
                 handler {
                     ...ConfigurableOperation
                 }
+                markets {
+                    id
+                    code
+                }
+                salesChannels {
+                    id
+                    code
+                }
                 customFields
             }
         }

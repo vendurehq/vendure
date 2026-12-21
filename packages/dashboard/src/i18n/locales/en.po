@@ -432,6 +432,10 @@ msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other 
 msgid "Shared"
 msgstr "Shared"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr "Select sales channels"
+
 #. placeholder {0}: store.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
@@ -1559,6 +1563,7 @@ msgstr "Payment eligibility checker"
 msgid "Default tax zone"
 msgstr "Default tax zone"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -1583,6 +1588,7 @@ msgstr "Order draft is ready to be completed"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -4269,6 +4275,7 @@ msgid "Order delivered"
 msgstr "Order delivered"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search markets..."
 msgstr "Search markets..."
 
@@ -7497,6 +7504,7 @@ msgstr "The order can't be completed while its prices are an estimate"
 msgid "Assigned"
 msgstr "Assigned"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "Availability"
@@ -7756,6 +7764,7 @@ msgid "No billing address"
 msgstr "No billing address"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search sales channels..."
 msgstr "Search sales channels..."
 
@@ -8943,6 +8952,10 @@ msgstr "This channel is ready to take orders."
 msgid "Unit price"
 msgstr "Unit price"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr "Leave empty to offer it in every Market of the Store."
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
 msgstr "Try changing your search, asset type, or selected tags."
@@ -9253,6 +9266,10 @@ msgstr "Increase by a percentage"
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
 msgstr "Failed to save the changes"
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
+msgstr "Leave empty to offer it through every sales channel of the Store."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -11589,6 +11606,10 @@ msgstr "Tax and zones"
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "Toggle columns"
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr "Select markets"
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx

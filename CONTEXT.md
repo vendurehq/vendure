@@ -18,11 +18,11 @@ A brand's or tenant's order book, team and merchandising. A Store sells into one
 _Avoid_: using "channel" for a Store. In v4 "channel" means a v3 Channel (upgrade code only) or a Sales Channel.
 
 **Market**:
-A region which a Store sells into, with exactly one currency. It holds the languages, tax settings and default tax and shipping zones of that region. Selling into one region in two currencies takes two Markets. A Market holds the commercial terms of a sale (currency, tax, price basis, countries, languages). It can also narrow what the Store offers (products, stock locations, payment methods), in the same shape as a Sales Channel: an empty list inherits the Store's. Today a Market has an exclusion list and a Sales Channel an assortment mode and list; both will share one model.
+The commercial terms a Store sells under: exactly one currency, the prices which apply, the languages, the tax settings and the countries it sells into, with default tax and shipping zones. A Store usually has one Market per region and currency, so one region in two currencies takes two Markets. A Market can narrow what the Store offers (products, stock locations, payment methods) in the same way as a Sales Channel: an empty list means everything the Store offers. A Market narrows products only by excluding some; a Sales Channel can also offer only a list. A promotion can be limited to Markets with the `market` condition.
 _Avoid_: "Market" for a language or a country alone, and "region" for the unit of sale (a region in two currencies is two Markets).
 
 **Sales Channel**:
-Where a sale happens, such as a web storefront, an app or a point of sale. It belongs to one Store, carries the public token that storefront requests send, has a default Market, and can offer only part of the Store's catalog (its assortment). It is the surface of a sale, where a Market is its commercial terms. A Sales Channel never owns data. Always written "Sales Channel" or `salesChannel`.
+The place where a sale happens, such as a web shop, an app or a till. It belongs to one Store, carries the public token that storefront requests send, has a default Market, and is recorded on the Order. A Sales Channel can narrow what the Store offers (products through its assortment, stock locations, payment methods) in the same way as a Market: an empty list means everything the Store offers. A promotion can be limited to Sales Channels with the `sales_channel` condition. It is the place of a sale, where a Market is its commercial terms. A place of sale that needs its own catalog prices gets its own Market. A Sales Channel never owns data. Always written "Sales Channel" or `salesChannel`.
 _Avoid_: "channel" alone.
 
 **Seller**:
