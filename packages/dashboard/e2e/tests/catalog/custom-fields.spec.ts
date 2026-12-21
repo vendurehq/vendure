@@ -675,7 +675,6 @@ test.describe('Custom Fields', () => {
     });
 });
 
-// #490 — a Store-scoped custom field shows and saves the value of the active Store
 test.describe('Price list custom fields', () => {
     test.describe.configure({ mode: 'serial' });
 
@@ -713,6 +712,7 @@ test.describe('Price list custom fields', () => {
     });
 });
 
+// #490 — a Store-scoped custom field shows and saves the value of the active Store
 test.describe('Store-scoped custom fields', () => {
     test.describe.configure({ mode: 'serial' });
     const storeCode = `e2e-store-scoped-${Date.now()}`;
