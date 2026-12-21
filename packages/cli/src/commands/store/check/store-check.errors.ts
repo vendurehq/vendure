@@ -17,12 +17,20 @@ export const storeCheckErrors = {
             },
         ],
     }),
-    notSupported: defineError<Record<string, never>>({
+    notSupported: defineError<{ message: string }>({
         code: 'store.check.not-supported',
         exit: 1,
-        message: () =>
-            'The Store MCP of the dev server has no check_store tool. It runs a version of ' +
-            '@vendure/mcp-plugin without the store check.',
+        message: ({ message }) =>
+            `The Store MCP of the dev server did not run the check_store tool: ${message}. Either ` +
+            'its @vendure/mcp-plugin has no store check, or the tool is disabled or refused for ' +
+            'this caller.',
+        fix: () => [
+            {
+                path: ['devserver', 'logs'],
+                input: {},
+                description: 'Read the server logs',
+            },
+        ],
     }),
     queryFailed: defineError<{ message: string }>({
         code: 'store.check.query-failed',

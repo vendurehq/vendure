@@ -340,8 +340,8 @@
     "zone-used-in-tax-rates": "The selected Zone cannot be deleted as it is used in the following TaxRates: { taxRateNames }",
     "store-readiness": {
       "ambiguous-zone-rates": "{countryCode} has no country rate and matches {count} zone rates of one tax category ({names}). Which one applies depends on the tax zone strategy.",
-      "check-failed": "The \"{check}\" check failed: {reason}",
-      "check-failed-in-store": "The \"{check}\" check failed for store \"{store}\": {reason}",
+      "check-failed": "The \"{check}\" check failed. The server log has the details.",
+      "check-failed-in-store": "The \"{check}\" check failed for store \"{store}\". The server log has the details.",
       "default-superadmin-password": "The superadmin \"{identifier}\" still has the default password. Anyone who knows Vendure can sign in as it.",
       "fix-add-tax-country-to-zone": "Add {taxCountryCode} to the zone \"{zone}\", as \"memberCountryCodes\". The list replaces the current members, so include any you keep. Or choose a default tax zone that contains it.",
       "fix-add-zone-countries": "Add the countries zone \"{zone}\" covers, as \"memberCountryCodes\". The list replaces the current members, so include any you keep.",

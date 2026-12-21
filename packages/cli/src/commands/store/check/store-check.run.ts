@@ -53,12 +53,11 @@ export async function run(_input: Record<string, never>, ctx: CommandContext) {
     const result = body?.result as
         | { isError?: boolean; content?: Array<{ text?: string }>; structuredContent?: unknown }
         | undefined;
+    // The MCP SDK gives a refused or failed tool call no error code, only a text, so every one
+    // of them is reported with that text
     if (result?.isError) {
         const message = result.content?.[0]?.text ?? 'The tool call failed.';
-        if (message.startsWith('Unknown MCP tool')) {
-            return fail(storeCheckErrors.notSupported, {});
-        }
-        return fail(storeCheckErrors.queryFailed, { message });
+        return fail(storeCheckErrors.notSupported, { message });
     }
     const report = result?.structuredContent as StoreCheckOutput | undefined;
     if (!report || !Array.isArray(report.findings)) {

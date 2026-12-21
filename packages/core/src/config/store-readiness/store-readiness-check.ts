@@ -86,7 +86,8 @@ export type StoreReadinessCheckInput = StoreReadinessSharedInput | StoreReadines
  * - the `storeId`, and the `entityType` and `entityId` of the entity the finding is about;
  * - `fixes`: changes that fix it, each with a namespaced `id`, the `input` the change needs, and a
  *   translated `description`. A client maps the id to the way it makes the change, such as an MCP
- *   tool.
+ *   tool. The MCP plugin maps the fix ids of the core checks only: the fixes of a plugin's check
+ *   reach an agent without a tool, and the agent follows their description.
  *
  * A check is called once for the setup that no Store owns (`input.store` is undefined), when the
  * caller may read the settings of its context, and then once per Store checked, with a context in
@@ -102,10 +103,33 @@ export type StoreReadinessCheckInput = StoreReadinessSharedInput | StoreReadines
  *
  * :::
  *
+ * The core checks, by `name`, in the order they run:
+ *
+ * - `shipping-zones`: a Zone with no enabled country;
+ * - `tax-rate-overlaps`: a country that matches several zone rates of one tax category;
+ * - `superadmin-credentials`: the superadmin still has the default password;
+ * - `default-zones`: a Market without a default tax Zone or default shipping Zone;
+ * - `market-tax-country`: a Market whose tax country is missing, unknown or outside its default tax Zone;
+ * - `prices`: variants without a price in a Market, Seller listings without a price, prices that
+ *   rise with quantity;
+ * - `seller-coupon-codes`: a Seller's promotion with the coupon code of a promotion of the Store;
+ * - `tax-rates`: a Zone the Store ships to without a tax rate;
+ * - `tax-inclusive-rates`: prices that include tax at a rate the Store cannot tell;
+ * - `shipping`: no shipping method, nothing to sell, or no eligible shipping method for a Zone;
+ * - `payment-methods`: no enabled payment method;
+ * - `stock-locations`: no stock location;
+ * - `market-stock-locations`: a Market without a stock location;
+ * - `sales-channel-stock-locations`: a SalesChannel without a stock location;
+ * - `search-index`: a search index that is missing, incomplete or stale.
+ *
+ * The message of a finding is translated in the language of the request. A plugin adds the
+ * translations of its messages with {@link I18nService}, as the example shows.
+ *
  * @example
  * ```ts
- * import { RequestContext, StoreReadinessCheck, StoreReadinessCheckInput, StoreReadinessFinding,
- *     StoreReadinessSeverity, VendurePlugin } from '\@vendure/core';
+ * import { OnApplicationBootstrap } from '\@nestjs/common';
+ * import { I18nService, RequestContext, StoreReadinessCheck, StoreReadinessCheckInput,
+ *     StoreReadinessFinding, StoreReadinessSeverity, VendurePlugin } from '\@vendure/core';
  *
  * class LogoCheck implements StoreReadinessCheck {
  *     readonly name = 'acme-logo';
@@ -135,7 +159,16 @@ export type StoreReadinessCheckInput = StoreReadinessSharedInput | StoreReadines
  *         return config;
  *     },
  * })
- * export class LogoPlugin {}
+ * export class LogoPlugin implements OnApplicationBootstrap {
+ *     constructor(private i18nService: I18nService) {}
+ *
+ *     onApplicationBootstrap() {
+ *         // The keys of `ctx.translate()`, for each language the plugin supports
+ *         this.i18nService.addTranslation('en', {
+ *             message: { 'acme-store-no-logo': 'Store "{code}" has no logo.' },
+ *         });
+ *     }
+ * }
  * ```
  *
  * @docsCategory configuration

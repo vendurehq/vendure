@@ -37,22 +37,16 @@ import { ZoneService } from './zone.service';
 /** How many Stores to load per query. */
 const STORE_PAGE_SIZE = 100;
 
-/** A finding for a check that threw, so one broken check does not hide the others. */
-function checkFailedFinding(
-    ctx: RequestContext,
-    check: string,
-    error: unknown,
-    store?: Store,
-): StoreReadinessFinding {
+/**
+ * A finding for a check that threw, so one broken check does not hide the others. It names the
+ * check but not the error, which can hold database or schema details: the server log has those.
+ */
+function checkFailedFinding(ctx: RequestContext, check: string, store?: Store): StoreReadinessFinding {
     return finding(ctx, {
         code: 'store.check.failed',
         severity: StoreReadinessSeverity.ERROR,
         messageKey: store ? 'check-failed-in-store' : 'check-failed',
-        variables: {
-            check,
-            store: store?.code,
-            reason: error instanceof Error ? error.message : String(error),
-        },
+        variables: { check, store: store?.code },
         storeId: store?.id,
     });
 }
@@ -119,12 +113,13 @@ export class StoreReadinessService {
             try {
                 findings.push(...(await fn()));
             } catch (error) {
+                const where = store ? ` for store "${store.code}"` : '';
                 Logger.error(
-                    `Store readiness check "${name}" failed: ${error instanceof Error ? error.message : String(error)}`,
+                    `Store readiness check "${name}" failed${where}: ${error instanceof Error ? error.message : String(error)}`,
                     undefined,
                     error instanceof Error ? error.stack : undefined,
                 );
-                findings.push(checkFailedFinding(ctx, name, error, store));
+                findings.push(checkFailedFinding(ctx, name, store));
             }
         };
         const runChecks = async (checkCtx: RequestContext, input: StoreReadinessCheckInput) => {
