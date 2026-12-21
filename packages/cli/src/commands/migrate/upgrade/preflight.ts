@@ -1,4 +1,8 @@
-import { MergedUpgradeEntityMapping } from '@vendure/common/lib/upgrade-steps';
+import {
+    defaultChannelJoinTable,
+    MergedUpgradeEntityMapping,
+    UPGRADE_ENTITY_SKIP,
+} from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
@@ -34,6 +38,11 @@ export const PREFLIGHT_CODES = {
     entitiesPackageConflict: 'entities-package-conflict',
     /** The project's entity mapping overrides the shape that a plugin package declares. */
     entitiesPackageOverridden: 'entities-package-overridden',
+    /**
+     * The project's entity mapping skips plugin entities (`Skip`): the upgrade leaves their v3
+     * Channels join tables and rows as they are.
+     */
+    entitiesSkipped: 'entities-skipped',
     /** The migration asks for consent that the database has a backup. */
     backupConsent: 'backup-consent',
     /** `--db-url` was given, so the checks that read the Vendure config did not run. */
@@ -324,13 +333,38 @@ function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
         },
         docs: DOCS_PLUGIN_UPGRADE_STEPS,
     }));
-    if (mapping.overridden.length) {
+    const skipped = mapping.entities.filter(e => e.shape === UPGRADE_ENTITY_SKIP);
+    const skippedTables = new Set(skipped.map(e => e.channelJoinTable));
+    // A skipped declaration is reported as skipped
+    const overridden = mapping.overridden.filter(
+        e =>
+            !skipped.some(s => s.entity === e.entity) &&
+            !skippedTables.has(e.channelJoinTable ?? defaultChannelJoinTable(e.entity)),
+    );
+    if (overridden.length) {
         findings.push({
             code: PREFLIGHT_CODES.entitiesPackageOverridden,
             severity: 'info',
             message:
                 'The entity mapping of the project overrides the v4 shape that plugin packages declare for ' +
-                `${mapping.overridden.map(e => `${e.entity} (${e.package}: ${e.shape})`).join(', ')}.`,
+                `${overridden.map(e => `${e.entity} (${e.package}: ${e.shape})`).join(', ')}.`,
+        });
+    }
+    if (skipped.length) {
+        findings.push({
+            code: PREFLIGHT_CODES.entitiesSkipped,
+            severity: 'info',
+            message:
+                `The entity mapping of the project skips ${skipped
+                    .map(
+                        e =>
+                            `${e.entity} (${e.channelJoinTable}${e.package ? `, declared by ${e.package}` : ''})`,
+                    )
+                    .join(', ')}. ` +
+                'The upgrade does not migrate their v3 Channels, and keeps the join tables and their rows. It drops ' +
+                'only the foreign key of each join table to the v3 channel table, so that the channel table can go: ' +
+                'the channelId values then name Channels which no longer exist.',
+            docs: DOCS_PLUGIN_UPGRADE_STEPS,
         });
     }
     return findings;

@@ -1302,9 +1302,10 @@ describe('the migration of a v3 database with Channels', () => {
             options: { batchSize: 100 },
         });
         const entityMapping = {
-            mapping: { Review: 'PoolScoped', Banner: null, Quote: 'StoreRecord' },
+            mapping: { Review: 'PoolScoped', Banner: null, Quote: 'StoreRecord', Offer: 'Skip' },
             source: 'vendure-v4-upgrade.json',
             packages: { Quote: '@acme/quotes-plugin' },
+            skipped: { Offer: '@acme/offers-plugin' },
         };
         const templates = {
             '1700000000000-v4-upgrade-1-prepare.ts': getChannelsPrepareTemplate(
@@ -1573,6 +1574,62 @@ describe('readUpgradeDecisions()', () => {
             }),
         ).not.toThrow();
         expect(() => assertMappedEntitiesExist(connection, undefined)).not.toThrow();
+    });
+
+    it('skips an entity that a package declares or that is not in the config, but not one of its own', () => {
+        class Quote {}
+        class Brand {}
+        const connection = { entityMetadatas: [{ target: Quote }, { target: Brand }] } as any;
+        const quote = { package: '@acme/quotes-plugin', entity: 'Quote', shape: 'StoreRecord' as const };
+        const offer = { package: '@acme/offers-plugin', entity: 'Offer', shape: 'Owned' as const };
+
+        const entityMapping = readChannelsEntityMapping(
+            { entities: { Quote: 'Skip', Offer: 'Skip', Legacy: 'Skip' } },
+            [quote, offer],
+        );
+        expect(entityMapping).toEqual({
+            mapping: { Quote: 'Skip', Offer: 'Skip', Legacy: 'Skip' },
+            source: 'vendure-v4-upgrade.json',
+            packages: {},
+            skipped: { Legacy: null, Offer: '@acme/offers-plugin', Quote: '@acme/quotes-plugin' },
+        });
+        // Quote is in the config and declared by a package, Offer and Legacy are not in the config
+        expect(() => assertMappedEntitiesExist(connection, entityMapping)).not.toThrow();
+
+        const own = readChannelsEntityMapping({ entities: { Brand: 'Skip' } }, []);
+        expect(own?.skipped).toEqual({ Brand: null });
+        expect(() => assertMappedEntitiesExist(connection, own)).toThrow(
+            'The entity mapping of the upgrade (vendure-v4-upgrade.json) skips Brand, which is an entity of the ' +
+                'Vendure config that no plugin package declares.',
+        );
+    });
+
+    it('marks each skipped entity in the generated mapping, and does not defer its join table', () => {
+        const data = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, {
+            entityMapping: {
+                mapping: { Brand: 'StoreAware', Quote: 'Skip', Legacy: 'Skip' },
+                source: 'vendure-v4-upgrade.json',
+                packages: {},
+                skipped: { Quote: '@acme/quotes-plugin', Legacy: null },
+            },
+        });
+        expect(data).toContain(
+            [
+                '                "Brand": "StoreAware",',
+                '                "Legacy": "Skip", // Skipped: its v3 Channels join table and rows are left as they are',
+                '                "Quote": "Skip", // Skipped: its v3 Channels join table and rows are left as they are. ' +
+                    'Declared by @acme/quotes-plugin',
+            ].join('\n'),
+        );
+        class Quote {}
+        const connection = {
+            options: {},
+            entityMetadatas: [{ target: Quote, tableNameWithoutPrefix: 'quote' }],
+            namingStrategy: { joinTableName: (table: string) => `${table}_channels_channel` },
+        } as any;
+        expect(getDeferredChannelJoinTables(connection, { Quote: 'Skip' })).toEqual([
+            'api_key_channels_channel',
+        ]);
     });
 
     it('refuses packages that declare an entity differently, until the decisions name it', () => {

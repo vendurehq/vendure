@@ -1,7 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { MigrationSql } from './migration-sql';
+import { MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { findTableReferences, lastSegment } from './table-references';
 
@@ -22,8 +22,11 @@ export interface KeptLegacyChannelTable {
      * - `referenced`: other tables, listed in `referencedBy`, still have foreign keys to it.
      * - `withoutStore`: the join table of a StoreRecord plugin entity whose rows do not all have a
      *   Store. It says which Channels those rows were in.
+     * - `skipped`: the join table of a plugin entity which the `entities` mapping skips (`'Skip'`).
+     *   Its rows are kept as they are, but its foreign key to `channel` is dropped, so that
+     *   `channel` can be dropped. Its `channelId` values then name Channels which no longer exist.
      */
-    reason: 'mapped' | 'unmigrated' | 'referenced' | 'withoutStore';
+    reason: 'mapped' | 'unmigrated' | 'referenced' | 'withoutStore' | 'skipped';
     referencedBy?: string[];
 }
 
@@ -54,6 +57,11 @@ export interface LegacyChannelTableDropOptions {
      * Store yet.
      */
     withoutStoreJoinTables?: string[];
+    /**
+     * The v3 join tables, without the prefix, of the plugin entities which the mapping skips. They
+     * are kept with their rows, without their foreign key to `channel`.
+     */
+    skippedJoinTables?: string[];
     /**
      * Whether an entity of the connection maps the table, which is then kept. By default from the
      * metadata of the connection.
@@ -125,26 +133,36 @@ export async function dropLegacyChannelTables(
         .sort((a, b) => a.localeCompare(b));
     const migrated = new Set([...CORE_JOIN_TABLES, ...(options.pluginJoinTables ?? [])]);
     const toDrop: string[] = [];
-    for (const table of referencing.filter(name => name.endsWith(JOIN_TABLE_SUFFIX) || migrated.has(name))) {
+    const skippedJoinTables = new Set(options.skippedJoinTables ?? []);
+    const joinTables = referencing.filter(
+        name => name.endsWith(JOIN_TABLE_SUFFIX) || migrated.has(name) || skippedJoinTables.has(name),
+    );
+    for (const table of joinTables) {
         if (isMapped(table)) {
             result.kept.push({ table, reason: 'mapped' });
         } else if (options.withoutStoreJoinTables?.includes(table)) {
             result.kept.push({ table, reason: 'withoutStore' });
+        } else if (skippedJoinTables.has(table)) {
+            result.kept.push({ table, reason: 'skipped' });
         } else if (!migrated.has(table)) {
             result.kept.push({ table, reason: 'unmigrated' });
         } else {
             toDrop.push(table);
         }
     }
-    const referencedBy = referencing.filter(table => !toDrop.includes(table));
+    const skipped = result.kept.filter(k => k.reason === 'skipped').map(k => k.table);
+    const referencedBy = referencing.filter(table => !toDrop.includes(table) && !skipped.includes(table));
     if (isMapped(CHANNEL_TABLE)) {
         result.kept.push({ table: CHANNEL_TABLE, reason: 'mapped' });
     } else if (referencedBy.length) {
         result.kept.push({ table: CHANNEL_TABLE, reason: 'referenced', referencedBy });
     }
     const dropChannel = !result.kept.some(k => k.table === CHANNEL_TABLE);
-    if (toDrop.length || dropChannel) {
+    if (toDrop.length || skipped.length || dropChannel) {
         await assertChannelsMigrated(sql);
+    }
+    for (const table of skipped) {
+        await dropForeignKeysToChannel(sql, table);
     }
     for (const table of toDrop) {
         await queryRunner.dropTable(sql.qualified(table));
@@ -171,15 +189,37 @@ export async function dropLegacyChannelTables(
                     '(vendure-v4-entities.json) has it as its join table, so its rows may not have been migrated. ' +
                     'Add the entity to the mapping and run migrateChannelsFromV3() again, or drop the table, ' +
                     'then call removeLegacyChannelTables() again.'
-                  : kept.reason === 'withoutStore'
-                    ? `Kept the v3 table ${kept.table}: rows of its StoreRecord entity have no Store, and it ` +
-                      'says which Channels they were in. Give each row its Store, then call ' +
-                      'removeLegacyChannelTables() again.'
-                    : `Kept the v3 table ${kept.table}: ${(kept.referencedBy ?? []).join(', ')} still ` +
-                      'refer to it. Migrate or drop those, then call removeLegacyChannelTables() again.',
+                  : kept.reason === 'skipped'
+                    ? `Kept the v3 table ${kept.table}: the entity mapping skips its plugin entity, so its rows ` +
+                      'were not migrated. Its foreign key to the channel table was dropped, so its channelId ' +
+                      'values name Channels which no longer exist. Drop the table once its rows are not needed.'
+                    : kept.reason === 'withoutStore'
+                      ? `Kept the v3 table ${kept.table}: rows of its StoreRecord entity have no Store, and it ` +
+                        'says which Channels they were in. Give each row its Store, then call ' +
+                        'removeLegacyChannelTables() again.'
+                      : `Kept the v3 table ${kept.table}: ${(kept.referencedBy ?? []).join(', ')} still ` +
+                        'refer to it. Migrate or drop those, then call removeLegacyChannelTables() again.',
         );
     }
     return result;
+}
+
+/**
+ * Drops the foreign keys of a table to `channel`, and keeps the table and its rows. SQLite drops
+ * a foreign key by rebuilding the table, with its foreign keys off, as for a column change.
+ */
+async function dropForeignKeysToChannel(sql: MigrationSql, table: string): Promise<void> {
+    const { queryRunner } = sql;
+    const channel = lastSegment(sql.qualified(CHANNEL_TABLE));
+    const tableSchema = await queryRunner.getTable(sql.qualified(table));
+    const foreignKeys = (tableSchema?.foreignKeys ?? []).filter(
+        fk => lastSegment(fk.referencedTableName) === channel,
+    );
+    if (tableSchema && foreignKeys.length) {
+        await withSqliteForeignKeysOff(queryRunner, () =>
+            queryRunner.dropForeignKeys(tableSchema, foreignKeys),
+        );
+    }
 }
 
 /**

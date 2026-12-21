@@ -1,5 +1,12 @@
 import { Type } from '@vendure/common/lib/shared-types';
-import { UPGRADE_ENTITY_SHAPES, UpgradeEntityShape } from '@vendure/common/lib/upgrade-steps';
+import {
+    defaultChannelJoinTable,
+    isSkippedUpgradeEntity,
+    UPGRADE_ENTITY_SHAPES,
+    UPGRADE_ENTITY_SKIP,
+    UpgradeEntityShape,
+    UpgradeEntitySkip,
+} from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
@@ -126,7 +133,8 @@ export type PluginEntityShape = UpgradeEntityShape;
  * @since 4.0.0
  */
 export interface PluginEntityMappingEntry {
-    shape: PluginEntityShape;
+    /** The v4 shape, or `'Skip'`, see {@link PluginEntityMapping}. */
+    shape: PluginEntityShape | UpgradeEntitySkip;
     /**
      * @description
      * The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
@@ -144,11 +152,19 @@ export interface PluginEntityMappingEntry {
  * the content of the `vendure-v4-entities.json` file in the project root, which
  * `vendure codemod channels` writes and reads. `null` means not decided yet.
  *
+ * `'Skip'` skips the entity: the migration does not migrate its v3 Channels, and
+ * {@link removeLegacyChannelTables} keeps its join table and rows. It drops only the join table's
+ * foreign key to `channel`, so that `channel` can be dropped. It is for an entity which is
+ * not in the Vendure config, such as one of a plugin package that the project does not use.
+ *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
  * @since 4.0.0
  */
-export type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappingEntry | null>;
+export type PluginEntityMapping = Record<
+    string,
+    PluginEntityShape | UpgradeEntitySkip | PluginEntityMappingEntry | null
+>;
 
 const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = UPGRADE_ENTITY_SHAPES;
 
@@ -195,8 +211,8 @@ export interface ChannelsMigrationOptions {
     /**
      * @description
      * The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
-     * `vendure-v4-entities.json`. Every entity must have a shape. The mapping is checked before
-     * anything is written.
+     * `vendure-v4-entities.json`. Every entity must have a shape, or `'Skip'`. The mapping is
+     * checked before anything is written.
      */
     entities?: PluginEntityMapping;
     /**
@@ -517,6 +533,7 @@ export async function migrateChannelsFromV3(
 ): Promise<ChannelsMigrationResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    const skippedEntities = skippedPluginEntities(queryRunner, options.entities ?? {});
     await assertPluginJoinTablesExist(queryRunner, pluginEntities);
     const preview = await previewChannelsMigration(queryRunner, options);
     const result: ChannelsMigrationResult = {
@@ -569,6 +586,15 @@ export async function migrateChannelsFromV3(
             `and ${result.after.salesChannels} SalesChannel(s). Plugin entities: ` +
             `${pluginEntities.length ? pluginEntities.map(e => `${e.name} (${e.shape})`).join(', ') : 'none'}.`,
     );
+    if (skippedEntities.length) {
+        log.warn(
+            'Not applied: the entity mapping skips the plugin entities ' +
+                `${skippedEntities.map(e => `${e.name} (${e.channelJoinTable})`).join(', ')}. Their v3 Channels ` +
+                'were not migrated, and their join tables and rows are kept. removeLegacyChannelTables() drops ' +
+                'the foreign key of each join table to the channel table, so their channelId values will name ' +
+                'Channels which no longer exist.',
+        );
+    }
     return result;
 }
 
@@ -598,7 +624,9 @@ export async function migrateChannelsFromV3(
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
  * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table
  * which an entity of the connection still maps, and a plugin join table which `entities` does not
- * name, as its rows may not have been migrated. It keeps `channel` while another table refers to
+ * name, as its rows may not have been migrated. It keeps the join table of an entity which
+ * `entities` skips (`'Skip'`), with its rows, and drops its foreign key to `channel`, so its
+ * `channelId` values then name Channels which no longer exist. It keeps `channel` while another table refers to
  * it. The result lists each kept table, and it is logged as a warning: migrate or drop it, and
  * call the helper again.
  *
@@ -615,6 +643,7 @@ export async function removeLegacyChannelTables(
 ): Promise<LegacyChannelTablesRemovalResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    const skippedEntities = skippedPluginEntities(queryRunner, options.entities ?? {});
     const sql = new MigrationSql(queryRunner);
     // The refusals come before anything is dropped, as MySQL and MariaDB commit each drop on its
     // own. The Orders which v3 servers created since get their Store while the v3 tables still
@@ -679,6 +708,7 @@ export async function removeLegacyChannelTables(
         log,
         pluginJoinTables: pluginEntities.map(e => e.channelJoinTable),
         withoutStoreJoinTables,
+        skippedJoinTables: skippedEntities.map(e => e.channelJoinTable),
     });
     return {
         catalogAssignments,
@@ -772,13 +802,15 @@ function resolvePluginEntities(
     queryRunner: QueryRunner,
     mapping: PluginEntityMapping,
 ): ResolvedPluginEntity[] {
-    return Object.entries(mapping).map(([name, value]) => {
+    const migrated = Object.entries(mapping).filter(([, value]) => !isSkippedUpgradeEntity(value));
+    return migrated.map(([name, value]) => {
         const entry = value != null && typeof value === 'object' ? value : undefined;
-        const shape: PluginEntityShape | null = entry ? entry.shape : (value as PluginEntityShape | null);
+        const shape = (entry ? entry.shape : value) as PluginEntityShape | null;
         if (shape == null) {
             throw new Error(
                 `migrateChannelsFromV3: the plugin entity "${name}" has no v4 shape in the entity mapping ` +
-                    `(vendure-v4-entities.json). Set it to one of ${PLUGIN_ENTITY_SHAPES.join(', ')}.`,
+                    `(vendure-v4-entities.json). Set it to one of ${PLUGIN_ENTITY_SHAPES.join(', ')}, ` +
+                    `or to ${UPGRADE_ENTITY_SKIP} to leave its v3 Channels as they are.`,
             );
         }
         if (!PLUGIN_ENTITY_SHAPES.includes(shape)) {
@@ -803,6 +835,33 @@ function resolvePluginEntities(
             channelJoinTable: entry?.channelJoinTable ?? defaultChannelJoinTableName(queryRunner, metadata),
         };
     });
+}
+
+/**
+ * The entities which the mapping skips, with their v3 join table: the one of the entry, else the
+ * one the naming strategy gives an entity of the connection, else the default name. A skipped
+ * entity need not be an entity of the connection.
+ */
+function skippedPluginEntities(
+    queryRunner: QueryRunner,
+    mapping: PluginEntityMapping,
+): Array<{ name: string; channelJoinTable: string }> {
+    return Object.entries(mapping)
+        .filter(([, value]) => isSkippedUpgradeEntity(value))
+        .map(([name, value]) => {
+            const entry = value != null && typeof value === 'object' ? value : undefined;
+            const metadata = queryRunner.connection.entityMetadatas.find(
+                m => typeof m.target === 'function' && m.target.name === name,
+            );
+            return {
+                name,
+                channelJoinTable:
+                    entry?.channelJoinTable ??
+                    (metadata
+                        ? defaultChannelJoinTableName(queryRunner, metadata)
+                        : defaultChannelJoinTable(name)),
+            };
+        });
 }
 
 /**

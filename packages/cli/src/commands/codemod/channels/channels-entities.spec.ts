@@ -589,6 +589,16 @@ describe('the mapping file', () => {
         expect(loaded.invalid).toEqual(['Ticket']);
     });
 
+    it('leaves an entity that the upgrade skips unmapped, without a warning', () => {
+        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), {
+            Quote: 'Skip',
+            Offer: { shape: 'Skip', channelJoinTable: 'offers' },
+        });
+        const loaded = readMappingFile(dir);
+        expect(loaded.shapes).toEqual(new Map());
+        expect(loaded.invalid).toEqual([]);
+    });
+
     it('reports invalid shapes and refuses a file that is not an object', () => {
         fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), { Brand: 'Store' });
         expect(readMappingFile(dir).invalid).toEqual(['Brand']);

@@ -167,6 +167,32 @@ describe('dropLegacyChannelTables()', () => {
         expect(warnings[0]).toContain('Kept the v3 table brand_channels_channel: no plugin entity');
     });
 
+    it('keeps the join table and rows of a skipped plugin entity, without its foreign key to channel', async () => {
+        await migrate();
+        await createJoinTable('quote_channels_channel', 'quoteId');
+        await queryRunner.query(`INSERT INTO "quote_channels_channel" VALUES (1, 2)`);
+        const warnings: string[] = [];
+
+        const result = await dropLegacyChannelTables(queryRunner, {
+            log: { info: () => undefined, warn: message => warnings.push(message) },
+            skippedJoinTables: ['quote_channels_channel'],
+        });
+
+        expect(result).toEqual({
+            dropped: ['facet_channels_channel', 'v4_seller_channel', 'channel'],
+            kept: [{ table: 'quote_channels_channel', reason: 'skipped' }],
+        });
+        expect(await queryRunner.query(`SELECT * FROM "quote_channels_channel"`)).toEqual([
+            { quoteId: 1, channelId: 2 },
+        ]);
+        expect((await queryRunner.getTable('quote_channels_channel'))?.foreignKeys).toEqual([]);
+        expect(warnings[0]).toBe(
+            'Kept the v3 table quote_channels_channel: the entity mapping skips its plugin entity, so its rows ' +
+                'were not migrated. Its foreign key to the channel table was dropped, so its channelId values ' +
+                'name Channels which no longer exist. Drop the table once its rows are not needed.',
+        );
+    });
+
     it('drops the join tables of the migrated plugin entities, also one with a name of its own', async () => {
         await migrate();
         await createJoinTable('brand_channels_channel', 'brandId');

@@ -6,7 +6,7 @@ import {
     incomplete,
     isErrorResult,
 } from '@vendure/common/lib/command';
-import type { MergedUpgradeEntity } from '@vendure/common/lib/upgrade-steps';
+import { MergedUpgradeEntity, UPGRADE_ENTITY_SKIP } from '@vendure/common/lib/upgrade-steps';
 import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -168,6 +168,11 @@ function previewOptions(
     entities: MergedUpgradeEntity[],
 ): UpgradePreviewOptions {
     const { decisions } = answered;
+    const migrated = entities.flatMap(e =>
+        e.shape === UPGRADE_ENTITY_SKIP
+            ? []
+            : [[e.entity, { shape: e.shape, channelJoinTable: e.channelJoinTable }] as const],
+    );
     const poolForChannel = decisions.customerPools
         ? module.customerPoolPreset(decisions.customerPools)
         : undefined;
@@ -177,14 +182,9 @@ function previewOptions(
             ? { defaultChannelAssignments: answered.defaultChannelAssignments }
             : {}),
         ...(answered.sellerChannels ? { sellerChannels: answered.sellerChannels } : {}),
-        // The preview connection has no entity metadata, so pass the join table of each entity
-        ...(entities.length
-            ? {
-                  entities: Object.fromEntries(
-                      entities.map(e => [e.entity, { shape: e.shape, channelJoinTable: e.channelJoinTable }]),
-                  ),
-              }
-            : {}),
+        // The preview connection has no entity metadata, so pass the join table of each entity. A
+        // skipped entity has nothing to preview
+        ...(migrated.length ? { entities: Object.fromEntries(migrated) } : {}),
         ...(poolForChannel ? { poolForChannel } : {}),
     };
 }
