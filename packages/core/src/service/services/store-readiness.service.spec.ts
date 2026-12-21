@@ -91,7 +91,7 @@ function build(overrides: Record<string, unknown> = {}) {
         requestContextService: { create: vi.fn(() => Promise.resolve({ storeId: 1 })) },
         roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
-        priceListResolver: {},
+        priceResolver: {},
         productVariantService: {},
         ...overrides,
     };
@@ -107,7 +107,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.requestContextService,
         deps.roleService,
         deps.passwordCipher,
-        deps.priceListResolver,
+        deps.priceResolver,
         deps.productVariantService,
     );
     return { service, deps };

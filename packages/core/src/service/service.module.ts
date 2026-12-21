@@ -31,7 +31,7 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
-import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
+import { PriceResolver } from './helpers/price-resolver/price-resolver';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { PricePreview } from './helpers/price-preview/price-preview';
@@ -179,7 +179,7 @@ const helpers = [
     LocaleStringHydrator,
     ActiveOrderService,
     ProductPriceApplicator,
-    PriceListResolver,
+    PriceResolver,
     PricePreview,
     BasePriceService,
     EntityHydrator,

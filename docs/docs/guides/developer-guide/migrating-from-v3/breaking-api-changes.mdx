@@ -232,7 +232,7 @@ Removed:
 
 A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadStorePrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyStorePriceAndTax()` or `ProductVariantService.applyStorePriceAndTax()` needs no change.
 
-**Constructor:** `ProductPriceApplicator` takes a `PriceListResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+**Constructor:** `ProductPriceApplicator` takes a `PriceResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
 
 Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
 

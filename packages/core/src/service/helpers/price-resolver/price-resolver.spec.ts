@@ -4,19 +4,19 @@ import {
     chunkPairs,
     PRICE_LIST_RESOLUTION_CHUNK,
     PRICE_LIST_RESOLUTION_QUANTITIES,
-} from './price-list-resolver';
+} from './price-resolver';
 import {
     buildMultiSellerCatalogPriceListResolutionSql,
     buildPriceListResolutionSql,
-    PriceListResolverDialect,
-} from './price-list-resolver-sql';
+    PriceResolverDialect,
+} from './price-resolver-sql';
 import {
     RESOLUTION_CASES,
     RESOLUTION_NOW,
     WORLD_MARKET_STORE,
     worldAsReferenceData,
-} from './price-list-resolver.cases';
-import { applyPercentage, resolveReferencePrice } from './price-list-resolver.reference';
+} from './price-resolver.cases';
+import { applyPercentage, resolveReferencePrice } from './price-resolver.reference';
 
 describe('price-list resolution reference', () => {
     const data = worldAsReferenceData();
@@ -63,7 +63,7 @@ describe('buildPriceListResolutionSql()', () => {
         table: (table: string) => `"${table}"`,
         column: (_table: string, column: string) => `"${column}"`,
     };
-    const build = (dialect: PriceListResolverDialect, quantities = [1], targetCount = 1) =>
+    const build = (dialect: PriceResolverDialect, quantities = [1], targetCount = 1) =>
         buildPriceListResolutionSql({ dialect, names, quantities, targetCount });
 
     it('materialises the CTEs on Postgres and SQLite, which MySQL has no hint for', () => {
@@ -130,7 +130,7 @@ describe('buildMultiSellerCatalogPriceListResolutionSql()', () => {
         table: (table: string) => `"${table}"`,
         column: (_table: string, column: string) => `"${column}"`,
     };
-    const build = (dialect: PriceListResolverDialect, targetCount = 1) =>
+    const build = (dialect: PriceResolverDialect, targetCount = 1) =>
         buildMultiSellerCatalogPriceListResolutionSql({ dialect, names, targetCount });
 
     it('partitions window functions by seller_id and respects dialect syntax', () => {

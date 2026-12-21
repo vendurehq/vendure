@@ -14,7 +14,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { StoreService } from '../../services/store.service';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
+import { carriesCatalogPriceInStore } from '../price-resolver/carried-catalog-prices';
 
 import {
     CatalogGateReason,

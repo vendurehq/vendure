@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 
 import { StoreEnabledChecker } from './store-enabled-checker';
 import { getIdsPricedInStore } from './variant-price-rule';

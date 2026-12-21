@@ -14,7 +14,7 @@ import type { Zone } from '../../../entity/zone/zone.entity';
 import type {
     PriceListCatalogOffers,
     PriceListResolvedPrice,
-} from '../price-list-resolver/price-list-resolver';
+} from '../price-resolver/price-resolver';
 
 /** @internal */
 export interface EntryChange {

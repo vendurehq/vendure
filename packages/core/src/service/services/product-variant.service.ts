@@ -54,7 +54,7 @@ import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enab
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
-import { priceScopeOf } from '../helpers/price-list-resolver/price-scope';
+import { priceScopeOf } from '../helpers/price-resolver/price-scope';
 import { BasePrice, BasePriceService } from '../helpers/price-list/base-price.service';
 import {
     PreviewTaxUnavailableError,

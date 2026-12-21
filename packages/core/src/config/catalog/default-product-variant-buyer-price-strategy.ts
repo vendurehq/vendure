@@ -19,9 +19,9 @@ import type { EventBus } from '../../event-bus/event-bus';
 import type {
     PriceListResolutionScope,
     PriceListResolvedPrice,
-    PriceListResolver,
-} from '../../service/helpers/price-list-resolver/price-list-resolver';
-import { priceScopeOf } from '../../service/helpers/price-list-resolver/price-scope';
+    PriceResolver,
+} from '../../service/helpers/price-resolver/price-resolver';
+import { priceScopeOf } from '../../service/helpers/price-resolver/price-scope';
 import {
     sellerPriceListCondition,
     storePriceListCondition,
@@ -66,7 +66,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     private connection: TransactionalConnection;
     private cacheService: CacheService;
     private requestCache: RequestContextCacheService;
-    private priceListResolver: PriceListResolver;
+    private priceResolver: PriceResolver;
     private productPriceApplicator: ProductPriceApplicator;
     private buyerTargetService: BuyerTargetService;
     private priceListSubscription: Subscription | undefined;
@@ -77,8 +77,8 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         const { TransactionalConnection } = await import('../../connection/transactional-connection.js');
         const { CacheService } = await import('../../cache/cache.service.js');
         const { RequestContextCacheService } = await import('../../cache/request-context-cache.service.js');
-        const { PriceListResolver } =
-            await import('../../service/helpers/price-list-resolver/price-list-resolver.js');
+        const { PriceResolver } =
+            await import('../../service/helpers/price-resolver/price-resolver.js');
         const { ProductPriceApplicator } =
             await import('../../service/helpers/product-price-applicator/product-price-applicator.js');
         const { BuyerTargetService } = await import('../../service/services/buyer-target.service.js');
@@ -87,7 +87,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         this.connection = injector.get(TransactionalConnection);
         this.cacheService = injector.get(CacheService);
         this.requestCache = injector.get(RequestContextCacheService);
-        this.priceListResolver = injector.get(PriceListResolver);
+        this.priceResolver = injector.get(PriceResolver);
         this.productPriceApplicator = injector.get(ProductPriceApplicator);
         this.buyerTargetService = injector.get(BuyerTargetService);
         this.priceListSubscription = injector
@@ -338,7 +338,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
                     PriceListResolvedPrice | undefined
                 >(
                     items =>
-                        this.priceListResolver.resolveBuyerPrices(ctx, [...items], { ...scope, targetKeys }),
+                        this.priceResolver.resolveBuyerPrices(ctx, [...items], { ...scope, targetKeys }),
                     { cache: false },
                 ),
         );

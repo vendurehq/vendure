@@ -19,10 +19,10 @@ import { PreviewResolutionKind, previewOverlayOf } from '../price-preview/previe
 import {
     buildMultiSellerCatalogPriceListResolutionSql,
     buildPriceListResolutionSql,
-    PriceListResolverDialect,
-    PriceListResolverNames,
-    PriceListResolverTable,
-} from './price-list-resolver-sql';
+    PriceResolverDialect,
+    PriceResolverNames,
+    PriceResolverTable,
+} from './price-resolver-sql';
 
 /**
  * @description
@@ -167,8 +167,8 @@ interface ChunkResult {
  * @internal
  */
 @Injectable()
-export class PriceListResolver {
-    private names: PriceListResolverNames | undefined;
+export class PriceResolver {
+    private names: PriceResolverNames | undefined;
 
     constructor(private connection: TransactionalConnection) {}
 
@@ -432,9 +432,9 @@ export class PriceListResolver {
         return { prices, sellerListings };
     }
 
-    private getNames(dataSource: DataSource): PriceListResolverNames {
+    private getNames(dataSource: DataSource): PriceResolverNames {
         if (!this.names) {
-            const metadata: Record<Exclude<PriceListResolverTable, 'priceListMarket'>, EntityMetadata> = {
+            const metadata: Record<Exclude<PriceResolverTable, 'priceListMarket'>, EntityMetadata> = {
                 listing: dataSource.getMetadata(Listing),
                 priceList: dataSource.getMetadata(PriceList),
                 priceListTarget: dataSource.getMetadata(PriceListTarget),
@@ -538,7 +538,7 @@ function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
     });
 }
 
-function dialectOf(dataSource: DataSource): PriceListResolverDialect {
+function dialectOf(dataSource: DataSource): PriceResolverDialect {
     switch (dataSource.options.type) {
         case 'postgres':
         case 'cockroachdb':

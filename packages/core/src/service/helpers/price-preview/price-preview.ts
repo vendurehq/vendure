@@ -35,7 +35,7 @@ import { BuyerIdentityService } from '../../services/buyer-identity.service';
 import { BuyerTargetService } from '../../services/buyer-target.service';
 import { ProductVariantService } from '../../services/product-variant.service';
 import { TaxRateService } from '../../services/tax-rate.service';
-import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-list-resolver/price-list-resolver';
+import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-resolver/price-resolver';
 import { assertPriceListEntryRules } from '../price-list/price-list-rules';
 import { findInCatalogOfRead } from '../utils/owner-assignment';
 import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';

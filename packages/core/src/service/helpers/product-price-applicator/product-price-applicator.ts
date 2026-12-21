@@ -19,15 +19,15 @@ import { Zone } from '../../../entity/zone/zone.entity';
 import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
-import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 import {
     appliedPriceListOf,
     PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
-    PriceListResolver,
-} from '../price-list-resolver/price-list-resolver';
-import { priceScopeOf } from '../price-list-resolver/price-scope';
+    PriceResolver,
+} from '../price-resolver/price-resolver';
+import { priceScopeOf } from '../price-resolver/price-scope';
 import { previewOverlayOf } from '../price-preview/preview-context';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
@@ -66,7 +66,7 @@ export class ProductPriceApplicator {
         private taxRateService: TaxRateService,
         private zoneService: ZoneService,
         private requestCache: RequestContextCacheService,
-        private priceListResolver: PriceListResolver,
+        private priceResolver: PriceResolver,
         private sellerService: SellerService,
     ) {}
 
@@ -328,7 +328,7 @@ export class ProductPriceApplicator {
             () =>
                 new DataLoader<ID, PriceListCatalogOffers | undefined>(
                     async variantIds => {
-                        const offers = await this.priceListResolver.resolveCatalogOffers(
+                        const offers = await this.priceResolver.resolveCatalogOffers(
                             ctx,
                             variantIds as ID[],
                             scope,

@@ -15,7 +15,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
-import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
+import { PriceListResolutionScope, PriceResolver } from '../price-resolver/price-resolver';
 import { sellerPriceListCondition } from '../price-list/store-price-lists';
 
 import {
@@ -94,7 +94,7 @@ export const RISING_PRICE_SAMPLE = 500;
 export async function checkPrices(
     { ctx, store, storeId }: StoreReadinessInput,
     connection: TransactionalConnection,
-    priceListResolver: PriceListResolver,
+    priceResolver: PriceResolver,
 ): Promise<StoreReadinessFinding[]> {
     const markets = await connection
         .getRepository(ctx, Market)
@@ -137,7 +137,7 @@ export async function checkPrices(
                     ),
                 );
             }
-            for (const id of await findRisingPrices(ctx, priceListResolver, scope, tiers.quantities)) {
+            for (const id of await findRisingPrices(ctx, priceResolver, scope, tiers.quantities)) {
                 rising.add(id);
             }
         }
@@ -213,7 +213,7 @@ function listedVariants(ctx: RequestContext, connection: TransactionalConnection
  * A query of the listed variants without a catalog price in the Market, at the alias `variant`,
  * which resolves no price. A variant has one exactly when it has a fixed entry at quantity 1 in a
  * public list which applies: a percentage only changes a price which such an entry gives. These are
- * the conditions of the `PriceListResolver`, which must change with them. A variant which the
+ * the conditions of the `PriceResolver`, which must change with them. A variant which the
  * Market excludes is left out, by the gate the purchasable status uses.
  *
  * The `store.market.missing-prices` finding counts this query, and `storeReadinessMissingPrices`
@@ -356,7 +356,7 @@ async function findRisingTiers(
  */
 export async function findRisingPrices(
     ctx: RequestContext,
-    priceListResolver: PriceListResolver,
+    priceResolver: PriceResolver,
     scope: PriceListResolutionScope,
     tiers: Map<ID, number[]>,
 ): Promise<string[]> {
@@ -366,7 +366,7 @@ export async function findRisingPrices(
     if (items.length === 0) {
         return [];
     }
-    const prices = await priceListResolver.resolveBuyerPrices(ctx, items, { ...scope, targetKeys: [] });
+    const prices = await priceResolver.resolveBuyerPrices(ctx, items, { ...scope, targetKeys: [] });
     const previous = new Map<string, number>();
     const rising = new Set<string>();
     items.forEach(({ productVariantId }, i) => {
