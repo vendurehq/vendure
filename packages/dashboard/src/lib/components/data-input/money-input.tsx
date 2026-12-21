@@ -1,7 +1,6 @@
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { parsePriceText } from '@/vdb/utils/parse-price-text.js';
@@ -52,7 +51,6 @@ export interface MoneyInputProps
 
 const formatPercentage = (value: number | null | undefined) => (value == null ? '' : String(value));
 const formatRequiredPercentage = (value: number | null | undefined) => String(value ?? 0);
-const keepPercentage = (value: number) => value;
 
 /**
  * @description
@@ -71,8 +69,6 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
         : (currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode);
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
     const { bcp47Tag } = useDisplayLocale();
-    const { toMinorUnits: toMinorMoneyUnits } = useLocalFormat();
-    const toMinorUnits = percentage ? keepPercentage : toMinorMoneyUnits;
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const step = percentage ? 1 : getMoneyInputStep(precision);
     const formatMoney = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
@@ -83,20 +79,22 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
         [percentage, formatPlain, formatMoney],
     );
     const emptyValue = allowEmpty ? undefined : 0;
-    // A percentage is above 0 and at most 100, as everywhere a price text is read. Text that is
-    // not one is reported as no value, so the form cannot keep a stale one.
-    const percentageOf = (text: string) => parsePriceText(text, 'percentage', precision);
+    // The text is read by the one parser every price input uses, so a thousands separator, a
+    // decimal comma, a percentage out of range and too many decimals are judged the same
+    // everywhere.
+    const read = (text: string) => parsePriceText(text, percentage ? 'percentage' : 'price', precision);
+    // Text that is not an amount is reported as no value only by an input that can hold none
+    // (`allowEmpty`). A required input never sends `undefined` to its form: it marks itself
+    // invalid and keeps the last amount. Leaving the input, which clicking Save does first,
+    // shows that amount again, and Enter is held back while the text is invalid, so what the
+    // form saves is always what the input shows.
     const report = (text: string) => {
-        const typed = parseFloat(text);
-        if (Number.isNaN(typed)) {
-            return;
+        const parsed = read(text);
+        if (parsed.ok) {
+            onChange(parsed.amount);
+        } else if (allowEmpty) {
+            onChange(undefined);
         }
-        if (percentage) {
-            const parsed = percentageOf(text);
-            onChange(parsed.ok ? parsed.amount : undefined);
-            return;
-        }
-        onChange(toMinorUnits(typed));
     };
     const [displayValue, setDisplayValue] = useState(formatValue(value, precision));
     const isFocused = useRef(false);
@@ -138,33 +136,30 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
         return parts.find(p => p.type === 'currency')?.value ?? activeCurrency;
     }, [activeCurrency, bcp47Tag]);
 
-    const invalidPercentage = percentage && displayValue !== '' && !percentageOf(displayValue).ok;
+    const invalid = displayValue.trim() !== '' && !read(displayValue).ok;
     const commitOnBlur = () => {
-        if (displayValue === '') {
+        if (displayValue.trim() === '') {
             onChange(emptyValue);
             setDisplayValue(formatValue(emptyValue, precision));
             return;
         }
-        const typed = parseFloat(displayValue);
-        if (Number.isNaN(typed)) {
-            return;
+        // Text that is not an amount: an optional input reports no value, a required one shows
+        // its last amount again
+        const parsed = read(displayValue);
+        if (parsed.ok) {
+            onChange(parsed.amount);
+            setDisplayValue(formatValue(parsed.amount, precision));
+        } else if (allowEmpty) {
+            onChange(undefined);
+        } else {
+            setDisplayValue(formatValue(value, precision));
         }
-        if (percentage) {
-            // An invalid percentage stays as typed, marked invalid, and was reported as no value
-            const parsed = percentageOf(displayValue);
-            if (parsed.ok) {
-                setDisplayValue(formatValue(parsed.amount, precision));
-            }
-            return;
-        }
-        const newMinorUnits = toMinorUnits(typed);
-        onChange(newMinorUnits);
-        setDisplayValue(formatValue(newMinorUnits, precision));
     };
 
     return (
         <AffixedInput
             type="text"
+            inputMode="decimal"
             value={displayValue}
             disabled={readOnly}
             {...rest}
@@ -173,28 +168,36 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             }}
             onChange={e => {
                 const inputValue = e.target.value;
-                // Allow empty input
-                if (inputValue === '') {
-                    setDisplayValue('');
+                // Allow empty input, and treat spaces alone as empty
+                if (inputValue.trim() === '') {
+                    setDisplayValue(inputValue);
                     onChange(emptyValue);
                     return;
                 }
-                // Only allow numbers and one decimal point
-                if (!/^[0-9.]*$/.test(inputValue)) {
+                // Digits, the separators a spreadsheet or a locale uses, and spaces around them
+                if (!/^[\d.,\s]*$/.test(inputValue)) {
                     return;
                 }
                 setDisplayValue(inputValue);
                 report(inputValue);
             }}
             onKeyDown={e => {
+                if (e.key === 'Enter' && invalid && !allowEmpty) {
+                    e.preventDefault();
+                    return;
+                }
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                     e.preventDefault();
-                    const currentValue = parseFloat(displayValue) || 0;
-                    const newValue = currentValue + (e.key === 'ArrowUp' ? step : -step);
-                    if (newValue >= 0) {
-                        const newMinorUnits = toMinorUnits(newValue);
-                        setDisplayValue(formatValue(newMinorUnits, precision));
-                        report(String(newValue));
+                    const current = read(displayValue);
+                    const from = current.ok ? current.amount : (value ?? 0);
+                    const next = from + (e.key === 'ArrowUp' ? 1 : -1);
+                    if (next >= 0) {
+                        setDisplayValue(formatValue(next, precision));
+                        if (percentage) {
+                            report(String(next));
+                        } else {
+                            onChange(next);
+                        }
                     }
                 }
             }}
@@ -206,7 +209,7 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             step={percentage ? 'any' : step}
             min="0"
             max={percentage ? 100 : undefined}
-            aria-invalid={rest['aria-invalid'] || invalidPercentage || undefined}
+            aria-invalid={rest['aria-invalid'] || invalid || undefined}
             prefix={shouldPrefix ? currencySymbol : undefined}
             suffix={
                 percentage ? (

@@ -85,7 +85,7 @@ msgstr "Hiçbir alıcı fiyatı değişmiyor"
 msgid "No products found."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer · {id}"
 msgstr "Müşteri · {id}"
 
@@ -210,8 +210,8 @@ msgstr ""
 msgid "No price, so buyers in the Markets this list reaches can't buy it."
 msgstr "Fiyat yok, bu yüzden bu listenin ulaştığı pazarlardaki alıcılar onu satın alamaz."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr "Satıcıları ara..."
 
@@ -293,7 +293,7 @@ msgstr "Satır işlemleri"
 msgid "Countries in one Market share its prices and settings."
 msgstr "Bir pazardaki ülkeler aynı fiyatları ve ayarları paylaşır."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "Bu hedef kitle için pazar fiyatının önüne geçer."
 
@@ -385,7 +385,7 @@ msgstr "Promosyon seçin"
 msgid "Search (command palette)"
 msgstr "Ara (komut paleti)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Base list setting"
 msgstr "Temel liste ayarı"
 
@@ -416,7 +416,7 @@ msgstr ""
 #. placeholder {0}: row.list.name
 #. placeholder {1}: row.list.currencyCode
 #. placeholder {2}: row.minQuantity
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "{0} ({1}, minimum quantity {2})"
 msgstr "{0} ({1}, minimum miktar {2})"
 
@@ -431,9 +431,9 @@ msgstr "Teslimat yok"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {{1} stok konumu silinemedi: {messages}} other {{2} stok konumu silinemedi: {messages}}}"
 
+#: src/app/common/owner/role-owner-label.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
@@ -442,7 +442,7 @@ msgid "Select sales channels"
 msgstr ""
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
 msgstr "Rolünüz fiyat listesi oluşturamıyor ve bu pazarın henüz kendine ait bir fiyat listesi yok. {0} mağazasında fiyatları yöneten bir yöneticiye başvurun."
 
@@ -521,7 +521,7 @@ msgid "Order items"
 msgstr "Sipariş kalemleri"
 
 #. placeholder {0}: audiences.groups.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer group · {0}"
 msgstr "Müşteri grubu · {0}"
 
@@ -529,7 +529,7 @@ msgstr "Müşteri grubu · {0}"
 msgid "File Size"
 msgstr "Dosya boyutu"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -563,7 +563,7 @@ msgstr ""
 #~ msgid "Loading top products…"
 #~ msgstr "En çok satan ürünler yükleniyor…"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Same priority: the lower price wins."
 msgstr "Aynı öncelik: düşük olan fiyat geçerli olur."
 
@@ -611,7 +611,7 @@ msgstr "Bu kargo yöntemini uygun olup olmadığını ve kargo maliyetinin ne ol
 msgid "Stock Locations"
 msgstr "Stok Konumları"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr "Satıcıları seçin"
 
@@ -784,7 +784,7 @@ msgstr "Eklenecek widget yok"
 msgid "{minQuantity} or more"
 msgstr "{minQuantity} veya daha fazla"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Satıcı teklifleri"
 
@@ -919,7 +919,7 @@ msgstr "İndirim yüzdesi"
 msgid "Failed to delete assets: {message}"
 msgstr "Varlıklar silinemedi: {message}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "List variants in Store"
 msgstr ""
 
@@ -931,9 +931,9 @@ msgstr "Stoka iade et"
 msgid "Visibility"
 msgstr "Görünürlük"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Choose a Market"
-#~ msgstr "Bir pazar seçin"
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Choose a Market"
+msgstr "Bir pazar seçin"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "Kargo yöntemi bu sipariş için uygun değildir"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Showing {shown} of {total}"
 msgstr "{shown} / {total} gösteriliyor"
 
@@ -1033,7 +1033,7 @@ msgstr "Vergi oranı"
 
 #. placeholder {0}: roleLabel(groupToRemove)
 #. placeholder {1}: groupToRemove.assignments.length
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} from {1} scopes?"
 msgstr ""
 
@@ -1050,7 +1050,7 @@ msgid "Select facet values"
 msgstr "Özellik değerlerini seçin"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "{0} için planlandı"
 
@@ -1129,7 +1129,7 @@ msgstr "Şehir"
 msgid "Default billing"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -1160,7 +1160,7 @@ msgstr ""
 msgid "Go to next page"
 msgstr "Sonraki sayfaya git"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Add role"
 msgstr "Rol ekle"
 
@@ -1200,7 +1200,7 @@ msgstr ""
 msgid "Code block"
 msgstr "Kod bloğu"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Search options..."
 msgstr "Seçenek ara..."
 
@@ -1244,7 +1244,7 @@ msgstr "Mağazanın satış yapacağı bir pazarı yok. <0>Pazar ekleyin</0>."
 msgid "Add stock location"
 msgstr "Stok konumu ekle"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+#: src/app/common/role-assignment/effective-permissions-panel.tsx
 msgid "Effective permissions at"
 msgstr ""
 
@@ -1300,7 +1300,7 @@ msgstr "{count} daha"
 msgid "Edit option group {name}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
@@ -1345,7 +1345,7 @@ msgstr ""
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "{selectionLength} {entityType} kanaldan başarıyla kaldırıldı"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Could not check price coverage"
 msgstr "Fiyat kapsamı kontrol edilemedi"
 
@@ -1394,8 +1394,8 @@ msgstr "Taban fiyattan kayıtlı indirim, {minQuantity} adetten itibaren"
 msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 msgstr "{dropped, plural, one {# değer sığmadı ve atıldı} other {# değer sığmadı ve atıldı}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit facet values"
 msgstr "Özellik değerlerini düzenle"
@@ -1404,7 +1404,7 @@ msgstr "Özellik değerlerini düzenle"
 msgid "Adding..."
 msgstr "Ekleniyor..."
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
@@ -1421,9 +1421,9 @@ msgstr "Kaydettikten sonra paylaşılan bir konum atayın veya <0>Stok Konumlar�
 msgid "Move Collections"
 msgstr "Koleksiyonları Taşı"
 
+#: src/app/common/role-assignment/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1431,7 +1431,7 @@ msgid "Roles"
 msgstr ""
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} sells to {names}"
 msgstr "{0} satış bölgesi: {names}"
 
@@ -1597,19 +1597,19 @@ msgstr "Biçimlendirmeyi temizle"
 msgid "Order draft is ready to be completed"
 msgstr "Sipariş taslağı tamamlanmaya hazır"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
 msgstr "Pazarlar"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -1632,7 +1632,7 @@ msgstr "Tekrar deneyin"
 msgid "Failed to set shipping method for order: {0}"
 msgstr "Sipariş için kargo yöntemi ayarlanamadı: {0}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Filter..."
 msgstr "Filtrele..."
@@ -1669,12 +1669,12 @@ msgstr "Daha az göster"
 msgid "Short date"
 msgstr "Kısa tarih"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove Market price"
 msgstr "Pazar fiyatını kaldır"
 
@@ -1689,7 +1689,7 @@ msgstr "Pazar fiyatını kaldır"
 msgid "Search customers..."
 msgstr "Müşteri ara..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{name}, list-wide adjustment"
 msgstr "{name}, tüm listeye uygulanan ayarlama"
 
@@ -1838,8 +1838,8 @@ msgstr "Şifreyi göster"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
@@ -1858,7 +1858,7 @@ msgstr ""
 msgid "(max: {0})"
 msgstr "(maks: {0})"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Unlist variants from Store"
 msgstr ""
 
@@ -1866,7 +1866,7 @@ msgstr ""
 msgid "Show dev mode details"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
 msgstr ""
 
@@ -1921,7 +1921,7 @@ msgstr ""
 msgid "Order line removed"
 msgstr "Sipariş satırı kaldırıldı"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
 msgstr "Pazar fiyatı {MARKET_PRICE_PRIORITY} önceliğini korur. Hangi fiyatın geçerli olacağını değiştirmek için bu listeleri düzenleyin."
 
@@ -1971,7 +1971,7 @@ msgstr "Onayla"
 msgid "Failed to complete draft order: {0}"
 msgstr "Taslak sipariş tamamlanamadı: {0}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {# varyant için özellik değerlerini ekleyin veya kaldırın} other {# varyant için özellik değerlerini ekleyin veya kaldırın}}"
 
@@ -2019,11 +2019,11 @@ msgstr "Yönetim"
 #~ msgid "Successfully created market"
 #~ msgstr ""
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer"
 msgstr "Müşteri"
@@ -2288,7 +2288,7 @@ msgstr "Öncesine satır ekle"
 msgid "Scroll tabs left"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
 msgstr "“Güncelle” tek seferde en fazla {max} fiyat kaydedebilir ve siz {count} fiyatı değiştirdiniz. Bazı değişiklikleri geri alın, kaydedin, ardından bunları yeniden yapın."
 
@@ -2323,7 +2323,7 @@ msgstr "Özellik oluşturulamadı"
 msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "Alıcı fiyatını tahmin etmek için bir satış kanalı ve miktar seçin."
 
@@ -2404,7 +2404,7 @@ msgstr "{count, plural, one {# fiyat değişikliğini kaydet} other {# fiyat de�
 msgid "Every 5 seconds"
 msgstr "Her 5 saniyede"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Store"
 msgstr ""
 
@@ -2439,11 +2439,11 @@ msgstr "Taslak sipariş"
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "E-posta adresinizi girin, şifrenizi sıfırlamanız için size bir bağlantı gönderelim"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Sales Channel"
 msgstr "Satış kanalı"
 
@@ -2455,7 +2455,7 @@ msgstr ""
 msgid "Add target"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -2503,11 +2503,11 @@ msgstr "Gruptan kaldırıldı"
 msgid "Not placed"
 msgstr ""
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
 
@@ -2531,7 +2531,7 @@ msgstr ""
 msgid "Select Variants"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr ""
 
@@ -2586,7 +2586,7 @@ msgstr "Görseller"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -2659,7 +2659,7 @@ msgstr "Fiyatlar yükleniyor…"
 msgid "Email address"
 msgstr "E-posta adresi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load Markets."
 msgstr "Pazarlar yüklenemedi."
 
@@ -2728,7 +2728,7 @@ msgstr "{unsaved, plural, one {{total} fiyattan {saved} tanesi kaydedildi. # tan
 msgid "Set a shipping address and select a shipping method"
 msgstr "Teslimat adresi belirleyin ve kargo yöntemi seçin"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax ({country})"
 msgstr "%{rate} vergi dahil ({country})"
 
@@ -2775,7 +2775,7 @@ msgstr "Yeni vergi oranı"
 msgid "Payment transitioned"
 msgstr "Ödeme geçiş yaptı"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Vergi hariç"
 
@@ -2810,7 +2810,7 @@ msgstr ""
 msgid "{hidden, plural, one {# more column} other {# more columns}}"
 msgstr "{hidden, plural, one {# sütun daha} other {# sütun daha}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Estimate for a guest"
 msgstr "Misafir için tahmin et"
 
@@ -2833,7 +2833,7 @@ msgstr ""
 msgid "Open the Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
 msgstr "Rolünüz satış kanallarını görüntüleyemiyor, bu nedenle alıcı fiyatları tahmin edilmiyor."
 
@@ -2851,7 +2851,7 @@ msgid "The variant is not in these Stores. <0>List it under Stores</0>."
 msgstr "Varyant bu mağazalarda yok. <0>Mağazalar altında listeleyin</0>."
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove the Market price of {0}?"
 msgstr "{0} pazar fiyatı kaldırılsın mı?"
 
@@ -2985,7 +2985,7 @@ msgstr "Adres silindi"
 #~ msgstr "Yalnızca hesabınıza atanmış roller kullanılabilir."
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0}"
 msgstr "Öncelik {0}"
 
@@ -3025,7 +3025,7 @@ msgstr "Odak noktasını düzenle"
 msgid "Asset"
 msgstr "Varlık"
 
-#: src/app/routes/_authenticated/_products/components/shared-option-group-warning.tsx
+#: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
 msgstr "{productCount, plural, one {Bu seçenek grubu başka bir ürün tarafından da kullanılmaktadır. Değişiklikler onu da etkileyecektir.} other {Bu seçenek grubu # ürün tarafından paylaşılmaktadır. Değişiklikler hepsini etkileyecektir.}}"
 
@@ -3098,7 +3098,7 @@ msgstr "{count, plural, one {# hata} other {# hata}}"
 msgid "Failed to create option group"
 msgstr "Seçenek grubu oluşturulamadı"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save Market price"
 msgstr "Pazar fiyatını kaydet"
 
@@ -3147,8 +3147,9 @@ msgstr "öncesinde"
 msgid "Whether a guest can buy this variant in each Market, and what to fix."
 msgstr "Bir misafirin bu varyantı her pazarda satın alıp alamayacağı ve neyin düzeltilmesi gerektiği."
 
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Tax country"
 msgstr ""
@@ -3239,9 +3240,9 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Mağaza kurulumu sorunu"
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Şimdi"
 
@@ -3258,7 +3259,7 @@ msgstr "Şimdi"
 #~ msgid "Channels"
 #~ msgstr "Kanallar"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Audience"
 msgstr "Hedef kitle"
 
@@ -3345,7 +3346,7 @@ msgstr "Gezinme kısayolları kullanılabilir. Vurgulanan bir tuşa basın."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
@@ -3401,7 +3402,7 @@ msgstr "Ülkeler"
 msgid "Customer account verified"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store…"
 msgstr ""
@@ -3410,7 +3411,7 @@ msgstr ""
 msgid "No shipping for a zone"
 msgstr "Bir bölge için kargo yok"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Read"
 msgstr ""
 
@@ -3520,7 +3521,7 @@ msgid "Share Project"
 msgstr "Projeyi paylaş"
 
 #. placeholder {0}: formatDate(list.validUntil)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ends {0}."
 msgstr "Bitiş: {0}."
 
@@ -3605,7 +3606,7 @@ msgstr "Yeni ürün seçeneği"
 msgid "Every Market"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {# ürün için özellik değerlerini ekleyin veya kaldırın} other {# ürün için özellik değerlerini ekleyin veya kaldırın}}"
 
@@ -3619,7 +3620,7 @@ msgstr ""
 #~ msgid "Go to last page"
 #~ msgstr "Son sayfaya git"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Only the listed items"
 msgstr ""
@@ -3638,8 +3639,10 @@ msgid "Search price lists..."
 msgstr "Fiyat listelerinde ara…"
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -3657,8 +3660,6 @@ msgstr "Fiyat listelerinde ara…"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -3682,12 +3683,12 @@ msgstr "Fiyat listelerinde ara…"
 msgid "Cancel"
 msgstr "İptal"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Resume variants in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove from all scopes"
 msgstr ""
 
@@ -3711,7 +3712,7 @@ msgstr "Önceki"
 msgid "Successfully created product variant"
 msgstr "Ürün varyantı başarıyla oluşturuldu"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
 msgstr "Fiyatlar kontrol ediliyor…"
 
@@ -3767,6 +3768,7 @@ msgstr ""
 msgid "Listings"
 msgstr ""
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Choose a Store"
 msgstr "Bir mağaza seçin"
@@ -3840,7 +3842,7 @@ msgstr ""
 msgid "Delete variant"
 msgstr "Varyantı sil"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load Sales Channels."
 msgstr "Satış kanalları yüklenemedi."
 
@@ -3937,7 +3939,7 @@ msgstr ""
 msgid "Create customer"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Could not estimate the buyer prices"
 msgstr "Alıcı fiyatları tahmin edilemedi"
 
@@ -3967,8 +3969,8 @@ msgstr "Müşteri grubu, bu mağazanın müşteri havuzuna eklenir."
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -3986,7 +3988,7 @@ msgstr "Devre dışı"
 msgid "New promotion"
 msgstr "Yeni promosyon"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
 msgstr "Vitrini alıcı olarak ziyaret edin ve teslimat yerini seçin. Satış kanalını, etkin pazarı ve gösterilen fiyatı kontrol edin. Pazar kodunu zorlamak bu testi atlar."
 
@@ -4019,7 +4021,7 @@ msgstr "İade gerekli"
 msgid "Select collections"
 msgstr "Koleksiyonları seçin"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
 msgstr "Bu mağazanın {total} satış kanalından yalnızca ilk {listed} tanesi listeleniyor."
 
@@ -4051,13 +4053,13 @@ msgctxt "date-range"
 msgid "Last 30 days"
 msgstr "Son 30 gün"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "Özellik değeri yok"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "None"
 msgstr ""
 
@@ -4069,7 +4071,7 @@ msgstr "Bir kontrol çalıştırılamadı"
 msgid "A reason for the refund is required"
 msgstr "İade için bir neden gereklidir"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
@@ -4091,7 +4093,7 @@ msgstr "Vergi kategorisi güncellenemedi"
 msgid "Refund settled successfully"
 msgstr "İade başarıyla tamamlandı"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "All except the listed items"
 msgstr ""
@@ -4101,8 +4103,9 @@ msgstr ""
 msgid "{0, plural, =1 {Select a target collection to move this collection to.} other {Select a target collection to move # collections to.}}"
 msgstr "{0, plural, =1 {Bu koleksiyonu taşımak için bir hedef koleksiyon seçin.} other {# koleksiyonu taşımak için bir hedef koleksiyon seçin.}}"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -4120,7 +4123,6 @@ msgstr "{0, plural, =1 {Bu koleksiyonu taşımak için bir hedef koleksiyon seç
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4188,16 +4190,16 @@ msgstr "Müşteriler, varsayılan havuzdaki mağazalarla hesapları paylaşır."
 msgid "Payment method"
 msgstr "Ödeme yöntemi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "You can still save the price without the estimate."
 msgstr "Fiyatı tahmin olmadan da kaydedebilirsiniz."
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Destination"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Filter role assignments"
 msgstr ""
 
@@ -4263,7 +4265,7 @@ msgstr "İzin verilen ilk pazar"
 msgid "Select customer group"
 msgstr "Müşteri grubu seçin"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -4437,7 +4439,7 @@ msgstr ""
 msgid "Refund shipping"
 msgstr "Kargo iadesi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Markets of this Store are listed."
 msgstr "Bu mağazanın {total} pazarından yalnızca ilk {listed} tanesi listeleniyor."
 
@@ -4459,7 +4461,7 @@ msgstr "Genel görünüm çoğaltılamadı"
 msgid "Showing {shown} of {total} • {selected} selected"
 msgstr "{total} öğeden {shown} gösteriliyor • {selected} seçili"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Open price list"
 msgstr "Fiyat listesini aç"
 
@@ -4473,7 +4475,7 @@ msgstr "Kargo Yöntemini Test Et"
 #~ msgstr "Özellik Değerleri"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Markets of {0}"
 msgstr "{0} pazarları"
 
@@ -4513,11 +4515,11 @@ msgstr "Bir dil seçin"
 msgid "Log out"
 msgstr "Çıkış yap"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "excl. tax, gross unknown"
 msgstr "vergi hariç, brüt tutar bilinmiyor"
 
@@ -5015,8 +5017,8 @@ msgstr "Hiçbir alıcı fiyatı kontrol edilmedi"
 
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Fiyat listesi {0}"
 
@@ -5112,7 +5114,7 @@ msgstr "Beklemede"
 msgid "fulfillmentState.Shipped"
 msgstr "Gönderildi"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Return to variant"
 msgstr "Varyanta dön"
 
@@ -5144,7 +5146,7 @@ msgstr "Seçenek gruplarını ara..."
 msgid "Modify order"
 msgstr "Siparişi değiştir"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
 msgstr ""
 
@@ -5160,7 +5162,7 @@ msgstr "Kargo bölgesini belirle"
 msgid "Values"
 msgstr "Değerler"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
 msgstr "Bu pazar için bir fiyat, bu ülkelerin tümünde geçerlidir. Bir ülkede farklı fiyat uygulamak için önce o ülkeye kendi pazarını verin."
 
@@ -5172,8 +5174,8 @@ msgstr "Sipariş için müşteri ayarlandı"
 msgid "Delete this item?"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Failed to delete the price"
 msgstr "Fiyat silinemedi"
 
@@ -5190,13 +5192,13 @@ msgstr "özellik"
 #~ msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 #~ msgstr "{count, plural, one {Bu gruptan {count} müşteriyi kaldırmak istediğinizden emin misiniz?} other {Bu gruptan {count} müşteriyi kaldırmak istediğinizden emin misiniz?}}"
 
-#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Search countries..."
 msgstr "Ülke ara..."
 
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr ""
 
@@ -5273,7 +5275,7 @@ msgstr "Varyantları oluştur"
 msgid "Previous asset"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Role"
 msgstr "Rol"
 
@@ -5473,7 +5475,7 @@ msgstr "Yeni Ürün"
 msgid "New asset"
 msgstr "Yeni varlık"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Pazarın vergi ayarını kullanır"
 
@@ -5492,10 +5494,10 @@ msgstr "Kargoyu yeniden hesapla"
 msgid "{totalItems, plural, one {# asset found} other {# assets found}}"
 msgstr "{totalItems, plural, one {# varlık bulundu} other {# varlık bulundu}}"
 
+#: src/app/common/main-form-assets.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr ""
 
@@ -5517,8 +5519,8 @@ msgstr "Bu, bu üründeki tüm seçenek gruplarını kaldıracak ve varyant kuru
 msgid "Billing address"
 msgstr "Fatura adresi"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "Özellik değeri ekle"
 
@@ -5625,7 +5627,7 @@ msgstr "{0} satır ayarlanıyor"
 msgid "Add facet values"
 msgstr "Özellik değerleri ekle"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "Yeni pazar fiyatı"
 
@@ -5722,7 +5724,7 @@ msgid "Refund only partially completed"
 msgstr ""
 
 #. placeholder {0}: formatCurrency(current, market.currencyCode)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price is {0} now."
 msgstr "Pazar fiyatı şu anda {0}."
 
@@ -5749,7 +5751,7 @@ msgstr "Bu genel görünümü silmek istediğinizden emin misiniz? Bu işlem ger
 msgid "Store price"
 msgstr "Mağaza fiyatı"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
 
@@ -5776,7 +5778,7 @@ msgstr "Eklendi"
 msgid "Customer history"
 msgstr "Müşteri geçmişi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The list for this Market price is not only this Market’s price"
 msgstr "Bu pazar fiyatının listesi yalnızca bu pazarın fiyatını içermiyor"
 
@@ -5792,7 +5794,7 @@ msgstr ""
 msgid "Failed to remove customer from group"
 msgstr "Müşteri gruptan kaldırılamadı"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "How to check"
 msgstr "Nasıl kontrol edilir"
 
@@ -5825,8 +5827,8 @@ msgstr ""
 msgid "Select product variants"
 msgstr "Ürün varyantlarını seçin"
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Failed to save the price"
 msgstr "Fiyat kaydedilemedi"
 
@@ -5909,8 +5911,8 @@ msgstr "Satış kanalı yok"
 msgid "Delete Global View"
 msgstr "Genel Görünümü Sil"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -6044,7 +6046,7 @@ msgstr "Dün"
 msgid "Product listed in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "No Sales Channel sells in this Market."
 msgstr "Bu pazarda satış yapan bir satış kanalı yok."
 
@@ -6061,7 +6063,7 @@ msgstr ""
 msgid "Adding {0} surcharge(s)"
 msgstr "{0} ek ücret ekleniyor"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Müşteri grubu"
@@ -6078,9 +6080,9 @@ msgstr "{columnName} sütunu için filtre ölçütlerini belirleyin"
 msgid "{0}% off"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Set Market price"
 msgstr "Pazar fiyatını belirle"
 
@@ -6117,12 +6119,12 @@ msgstr ""
 msgid "Select a state"
 msgstr "Bir durum seçin"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "every country"
 msgstr "tüm ülkeler"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} daha"
 
@@ -6135,7 +6137,7 @@ msgstr "+{hiddenCount} daha"
 msgid "This tier already exists. Choose another quantity."
 msgstr "Bu kademe zaten var. Başka bir miktar seçin."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Vergi dahil"
 
@@ -6150,7 +6152,7 @@ msgstr "regex ile eşleşir"
 #~ msgid "Pick a sales channel"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pause"
@@ -6203,7 +6205,7 @@ msgstr ""
 msgid "Added to group"
 msgstr "Gruba eklendi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 msgstr "Bir pazarın alıcıları için tek bir fiyat. Mağazanın o pazara ait herkese açık bir fiyat listesine kaydedilir; böylece ortak fiyat ve diğer pazarlar kendi fiyatlarını korur."
 
@@ -6226,7 +6228,7 @@ msgstr ""
 msgid "The Sales Channel offers everything the Store sells except these."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "After removal"
 msgstr "Kaldırıldıktan sonra"
 
@@ -6335,7 +6337,7 @@ msgstr "Paylaşılan veya ayrı stok konumları atamak için bir mağaza yöneti
 msgid "Remove asset"
 msgstr "Varlığı kaldır"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
 msgstr "Siz düzenlerken başka biri bu pazar fiyatını değiştirdi. Aşağıdaki fiyatlar yeniden güncel. Kontrol edip tekrar kaydedin."
 
@@ -6460,7 +6462,7 @@ msgid "More actions"
 msgstr "Diğer işlemler"
 
 #. placeholder {0}: countries[0].name
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only buyers in {0} pay this price. Other Markets keep their price."
 msgstr "Yalnızca {0} ülkesindeki alıcılar bu fiyatı öder. Diğer pazarlar kendi fiyatlarını korur."
 
@@ -6481,7 +6483,7 @@ msgid "Started"
 msgstr ""
 
 #. placeholder {0}: countries.length
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} countries"
 msgstr "{0} ülke"
 
@@ -6609,8 +6611,7 @@ msgstr "Vergi kategorisi oluşturulamadı"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Country"
 msgstr "Ülke"
@@ -6670,9 +6671,13 @@ msgstr "Vergi"
 msgid "Failed to modify order"
 msgstr "Sipariş değiştirilemedi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Updating…"
 msgstr "Güncelleniyor…"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
@@ -6721,7 +6726,7 @@ msgstr "Ödeme işleyici seçin"
 msgid "Approve pending"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Pause variants in Store"
 msgstr ""
 
@@ -6778,7 +6783,7 @@ msgstr "Ürün varyantları"
 msgid "Manage Global Views"
 msgstr "Genel Görünümleri Yönet"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
 msgstr ""
 
@@ -6802,11 +6807,11 @@ msgstr "Öne çıkan varlık olarak ayarla"
 msgid "Select date range"
 msgstr "Tarih aralığı seçin"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "Ürün"
 
@@ -6973,7 +6978,7 @@ msgstr "{saved, plural, one {{saved} fiyat kaydedildi} other {{saved} fiyat kayd
 msgid "Bold"
 msgstr "Kalın"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The SuperAdmin role can only be assigned for all Stores"
 msgstr ""
 
@@ -7000,7 +7005,7 @@ msgstr ""
 msgid "{saleable} in stock"
 msgstr "Stokta {saleable} adet"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr ""
 
@@ -7031,7 +7036,7 @@ msgid "Facet values"
 msgstr "Özellik değerleri"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
 msgstr "{0} mağazasının bazı fiyat listeleri kontrol edilemedi. Başka bir listenin bu fiyatın önüne geçip geçmediğini mağazanın fiyatlarını yöneten bir yöneticiye sorun."
 
@@ -7039,7 +7044,7 @@ msgstr "{0} mağazasının bazı fiyat listeleri kontrol edilemedi. Başka bir l
 msgid "The settings of the Market which is created with the Store."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyer"
 msgstr "Alıcı"
 
@@ -7064,7 +7069,7 @@ msgstr "Bu sipariş için uygun kargo yöntemi bulunamadı."
 msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
 msgstr "{tooLarge, plural, one {# fiyat çok büyük olur} other {# fiyat çok büyük olur}}"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Add product option"
 msgstr "Ürün seçeneği ekle"
 
@@ -7083,7 +7088,7 @@ msgstr "Kargo"
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
 msgstr "useWidgetDimensions bir DashboardBaseWidget içinde kullanılmalıdır"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
@@ -7126,15 +7131,14 @@ msgstr "Rol başarıyla güncellendi"
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
 msgstr ""
 
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select a country"
 msgstr "Bir ülke seçin"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7191,7 +7195,7 @@ msgstr "Evet"
 msgid "Saved addresses"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "No missing prices reported for this Store."
 msgstr "Bu mağaza için eksik fiyat bildirilmedi."
 
@@ -7240,7 +7244,7 @@ msgstr "Son müşteriler widget'ı"
 msgid "Latest Orders Widget"
 msgstr "Son Siparişler Widget'ı"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr ""
 
@@ -7301,7 +7305,7 @@ msgstr ""
 msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
 msgstr "{belowZero, plural, one {# fiyat sıfırın altına düşer} other {# fiyat sıfırın altına düşer}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
 msgstr "Diğer {hidden} teslimat yeri için tahmin yapılmadı."
 
@@ -7329,7 +7333,7 @@ msgstr "{0} miktarı"
 msgid "Settle payment"
 msgstr "Ödemeyi tamamla"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
 msgstr ""
 
@@ -7353,7 +7357,7 @@ msgstr "Yeni Stok Konumu"
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "Hatadan önce {successfulRefundCount} ödeme iade edildi. Ayrıntılar için sipariş geçmişini kontrol edin."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Enter a valid amount of zero or more."
 msgstr "Sıfır veya daha büyük geçerli bir tutar girin."
@@ -7394,7 +7398,7 @@ msgstr "Satıldığı mağaza"
 msgid "New product"
 msgstr "Yeni ürün"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr ""
 
@@ -7421,7 +7425,7 @@ msgstr "Eylem ekle"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "Mevcut varyanta seçenekler ata"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr ""
 
@@ -7463,7 +7467,7 @@ msgstr ""
 msgid "Pick a date and time"
 msgstr "Tarih ve saat seçin"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices and the variant changes are unsaved."
 msgstr "Bazı fiyatlar ve varyanttaki değişiklikler kaydedilmedi."
 
@@ -7497,13 +7501,13 @@ msgstr ""
 msgid "Default Store"
 msgstr "Varsayılan kanal"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Other prices in this Market"
 msgstr "Bu pazardaki diğer fiyatlar"
 
 #: src/app/common/owner/new-entity-owner-scope.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -7584,7 +7588,7 @@ msgstr "Başlık 1"
 msgid "Not visible to buyer"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Excludes tax, as the Market’s prices do."
 msgstr "Pazarın fiyatları gibi vergi hariçtir."
 
@@ -7592,8 +7596,8 @@ msgstr "Pazarın fiyatları gibi vergi hariçtir."
 msgid "Select Available Languages"
 msgstr "Mevcut Dilleri Seç"
 
+#: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
@@ -7630,8 +7634,8 @@ msgstr "Toplam vergi"
 msgid "Draft order status"
 msgstr "Taslak sipariş durumu"
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Süresi doldu"
 
@@ -7681,7 +7685,7 @@ msgstr "Pazarlama"
 msgid "Markets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
 msgstr ""
 
@@ -7721,7 +7725,7 @@ msgstr ""
 #~ msgid "Search currencies..."
 #~ msgstr "Para birimlerini ara..."
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "Bazı fiyatlar kaydedilmedi."
 
@@ -7729,7 +7733,7 @@ msgstr "Bazı fiyatlar kaydedilmedi."
 msgid "Invite"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Tax basis"
 msgstr "Vergi kuralı"
 
@@ -7784,7 +7788,7 @@ msgstr "Satıcı seç"
 msgid "Could not load the prices"
 msgstr "Fiyatlar yüklenemedi"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Bu kaydetmedeki başka bir fiyat kaydedilemedi."
 
@@ -7862,7 +7866,7 @@ msgstr ""
 msgid "Search Stores and Sellers..."
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
 
@@ -7952,12 +7956,12 @@ msgstr "{0, plural, one {# varlık seç} other {# varlık seç}}"
 msgid "AND"
 msgstr "VE"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Every country, Market tax setup"
 msgstr "Tüm ülkeler, pazarın vergi ayarı"
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
 msgstr "{MARKET_PRICE_PRIORITY} yerine {0} önceliği"
 
@@ -7975,6 +7979,7 @@ msgid "No results found."
 msgstr "Sonuç bulunamadı."
 
 #: src/app/common/page-store-label.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -7983,7 +7988,6 @@ msgstr "Sonuç bulunamadı."
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -8011,7 +8015,7 @@ msgstr "Ürün adı"
 msgid "Hidden — you do not have permission to view this value"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Scopes"
 msgstr ""
 
@@ -8050,7 +8054,7 @@ msgstr "Adres oluşturuldu"
 msgid "API key rotated successfully"
 msgstr "API anahtarı başarıyla döndürüldü"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8111,11 +8115,11 @@ msgstr "Ödeme iptal edilemedi"
 msgid "No setup gaps found."
 msgstr "Kurulumda eksik bulunamadı."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Includes tax, as the Market’s prices do."
 msgstr "Pazarın fiyatları gibi vergi dahildir."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
 msgstr "Alıcılar bu durumda “Kaldırıldıktan sonra” sütunundaki fiyatı öder. Boş liste, bir sonraki pazar fiyatı için “Fiyat listeleri” bölümünde kalır."
 
@@ -8145,7 +8149,7 @@ msgstr "Yönetici ara..."
 msgid "Created by"
 msgstr "Oluşturan"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {# ürün için özellik değerleri güncellenemedi} other {# ürün için özellik değerleri güncellenemedi}}"
 
@@ -8340,7 +8344,7 @@ msgid "Description"
 msgstr "Açıklama"
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Price in {0}"
 msgstr "{0} pazarındaki fiyat"
 
@@ -8393,7 +8397,7 @@ msgstr "Bir şeyler ters gitti"
 msgid "Failed to remove order line: {0}"
 msgstr "Sipariş kalemi kaldırılamadı: {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "List-wide adjustment"
 msgstr "Tüm listeye uygulanan ayarlama"
 
@@ -8448,7 +8452,7 @@ msgstr "Diğer mağazalar"
 msgid "Add a manual payment of {0}"
 msgstr "{0} tutarında manuel ödeme ekle"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Guest"
 msgstr "Misafir"
 
@@ -8461,7 +8465,7 @@ msgstr "içinde"
 msgid "Email"
 msgstr "E-posta"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Lütfen en az bir özellik değeri seçin veya mevcut değerlerde değişiklik yapın"
 
@@ -8581,7 +8585,7 @@ msgid "Edit the address details below."
 msgstr "Aşağıdaki adres bilgilerini düzenleyin."
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Starts {0}."
 msgstr "Başlangıç: {0}."
 
@@ -8646,7 +8650,7 @@ msgstr "Arama Kimliği"
 msgid "+ {0} more"
 msgstr "+ {0} daha"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyer, quantity and Sales Channel of the estimate"
 msgstr "Tahminin alıcısı, miktarı ve satış kanalı"
 
@@ -8664,8 +8668,8 @@ msgstr "Özel alanlar"
 msgid "Select or create {0}"
 msgstr ""
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store…"
 msgstr ""
@@ -8861,7 +8865,7 @@ msgstr ""
 #~ msgid "Some resources are down"
 #~ msgstr "Bazı kaynaklar çalışmıyor"
 
-#: src/app/common/relation-multi-selectors.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
 msgstr ""
 
@@ -8914,7 +8918,7 @@ msgstr "Etkinleştirilirse, filtreler üst koleksiyondan miras alınacak ve bu k
 msgid "Select a zone"
 msgstr "Bir bölge seçin"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr ""
@@ -9076,7 +9080,7 @@ msgstr "{submittedEmailAddress} için bir hesap varsa, şifrenizi sıfırlamanı
 msgid "Schedule Pattern"
 msgstr "Zamanlama Deseni"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
 
@@ -9221,7 +9225,7 @@ msgstr "Ürün seçeneği oluşturulamadı"
 msgid "Old email:"
 msgstr "Eski e-posta:"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
 msgstr ""
 
@@ -9319,7 +9323,7 @@ msgstr "örn. Kırmızı, Büyük, Pamuk"
 msgid "Failed to update profile"
 msgstr "Profil güncellenemedi"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show permissions"
 msgstr ""
 
@@ -9340,14 +9344,14 @@ msgstr ""
 msgid "Removed coupon codes"
 msgstr "Kupon kodları kaldırıldı"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
 msgstr "Diğer pazar, değişmedi"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -9446,7 +9450,7 @@ msgstr "{channelCode} satış kanalında bir misafir için kontrol edildi. Bir s
 msgid "Percentage adjustment"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else set it to {stored} while you were editing. Update saves your change."
 msgstr "Siz düzenlerken başka biri bu fiyatı {stored} olarak ayarladı. “Güncelle” değişikliğinizi kaydeder."
 
@@ -9466,7 +9470,7 @@ msgstr "Alıcı fiyatları kontrol edilemedi"
 msgid "Successfully updated payment method"
 msgstr "Ödeme yöntemi başarıyla güncellendi"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Changes save immediately."
 msgstr ""
 
@@ -9482,10 +9486,10 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Görünüm başarıyla silindi"
 
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "%{value} indirim"
@@ -9511,7 +9515,7 @@ msgstr ""
 msgid "Manage tags"
 msgstr "Etiketleri yönet"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "girildiği gibi vergi dahil, vergi oranı bilinmiyor"
 
@@ -9547,11 +9551,11 @@ msgstr ""
 msgid "Completed"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {# ürün için özellik değerleri güncellendi} other {# ürün için özellik değerleri güncellendi}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Choose customer"
 msgstr "Müşteri seç"
 
@@ -9667,7 +9671,7 @@ msgstr "Mevcut etiketleri düzenle veya sil"
 msgid "List collections in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select Stores"
 msgstr ""
@@ -9789,13 +9793,13 @@ msgstr "Yanlış ürün"
 msgid "Summary of modifications"
 msgstr "Değişiklik özeti"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax, rate not shown"
 msgstr "vergi dahil, oran gösterilmiyor"
 
 #. placeholder {0}: list.name
 #. placeholder {1}: list.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} ({1}) differs from a Market price list in:"
 msgstr "{0} ({1}) bir pazar fiyat listesinden şu yönlerden farklı:"
 
@@ -9893,7 +9897,7 @@ msgstr "Değişikliği iptal et"
 msgid "Actions for {0}"
 msgstr "{0} için işlemler"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot read the Markets of this Store."
 msgstr "Rolünüz bu mağazanın pazarlarını görüntüleyemiyor."
 
@@ -9926,7 +9930,7 @@ msgstr "Bağlantı URL'si"
 msgid "Roles"
 msgstr "Roller"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Keep price"
 msgstr "Fiyatı koru"
 
@@ -9979,7 +9983,7 @@ msgstr "küçük eşittir"
 msgid "Customer group members for {customerGroupName}"
 msgstr "{customerGroupName} için müşteri grubu üyeleri"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
 msgstr ""
 
@@ -10049,7 +10053,7 @@ msgstr ""
 msgid "State / Province"
 msgstr "İl / Bölge"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
 msgstr "Rolünüz alıcıların burada ne ödediğini kontrol edemiyor. Fiyatı gözden geçirmesi için bu mağazada fiyatları yöneten bir yöneticiye başvurun."
 
@@ -10074,7 +10078,7 @@ msgstr "Rolünüz alıcıların burada ne ödediğini kontrol edemiyor. Fiyatı 
 msgid "Enabled"
 msgstr "Etkin"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
 
@@ -10122,7 +10126,7 @@ msgstr "{minQuantity} miktarından itibaren kayıtlı. Bunun altında alıcılar
 msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Every Store and every Seller, including those created later."
 msgstr ""
 
@@ -10130,13 +10134,13 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "Erişim reddedildi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
 msgstr "Gösterge paneli bu listeye fiyat yazmaz ve aynı kodla ikinci bir liste oluşturamaz. Listeyi eski haline getirin veya değiştiren kişiye sorun."
 
@@ -10194,7 +10198,7 @@ msgstr ""
 msgid "Failed to update Market"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store"
 msgstr ""
@@ -10252,7 +10256,7 @@ msgstr ""
 msgid "Variants"
 msgstr "Varyantlar"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price saved"
 msgstr "Pazar fiyatı kaydedildi"
 
@@ -10378,7 +10382,7 @@ msgstr "Şifrenizi sıfırlayın"
 msgid "Password reset requested"
 msgstr "Şifre sıfırlama talebi alındı"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Show variants"
 msgstr "Varyantları göster"
 
@@ -10416,7 +10420,7 @@ msgstr ""
 #~ msgid "This Market excludes the variant or its product."
 #~ msgstr "Bu pazar, varyantı veya ürününü hariç tutuyor."
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {# varyant için özellik değerleri güncellenemedi} other {# varyant için özellik değerleri güncellenemedi}}"
 
@@ -10442,7 +10446,7 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Tüm widget'lar gizli. Geri eklemek için \"Widget ekle\" düğmesini kullanın."
 
 #. placeholder {0}: audiences.channels.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Sales Channel · {0}"
 msgstr "Satış kanalı · {0}"
 
@@ -10465,7 +10469,7 @@ msgstr ""
 msgid "Failed to update variant"
 msgstr "Varyant güncellenemedi"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {# varyant için özellik değerleri güncellendi} other {# varyant için özellik değerleri güncellendi}}"
 
@@ -10496,7 +10500,7 @@ msgstr "İçerik"
 msgid "New Sales Channel"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load the Market price of this variant"
 msgstr "Bu varyantın pazar fiyatı yüklenemedi"
 
@@ -10543,7 +10547,7 @@ msgid "Variant name"
 msgstr "Varyant adı"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
@@ -10552,7 +10556,7 @@ msgstr "Varyant adı"
 msgid "Remove"
 msgstr "Kaldır"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store"
 msgstr ""
@@ -10648,7 +10652,7 @@ msgstr "Stok Konumları"
 msgid "Select items to refund and optionally return to stock"
 msgstr "İade edilecek öğeleri seçin ve isteğe bağlı olarak stoka iade edin"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "1 veya daha büyük bir tam sayı girin."
 
@@ -10697,7 +10701,7 @@ msgstr "Bu örneklemde düşük stok yok"
 #~ msgid "No more facets"
 #~ msgstr "Başka faset yok"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
 msgstr "Ürün içeren bir sepeti ayrıca kontrol edin. Vitrin taşıyana kadar sepet ilk pazarını korur."
 
@@ -10711,7 +10715,7 @@ msgstr "Koleksiyon konumu güncellendi"
 
 #. placeholder {0}: buyer.name
 #. placeholder {1}: channel.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
 msgstr "{0} için tahmin: miktar {quantity}, satış kanalı {1}."
 
@@ -10735,7 +10739,7 @@ msgstr ""
 msgid "New product variant"
 msgstr "Yeni ürün varyantı"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Could not save the Market price."
 msgstr "Pazar fiyatı kaydedilemedi."
 
@@ -10768,7 +10772,7 @@ msgstr "Lütfen bekleyin"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} {entityType} kanala atanamadı"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
@@ -10851,7 +10855,7 @@ msgstr ""
 msgid "Add option group to product"
 msgstr "Ürüne seçenek grubu ekle"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr ""
 
@@ -10874,7 +10878,7 @@ msgstr "Satıcı başarıyla güncellendi"
 msgid "Collapse {0}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
@@ -10986,9 +10990,9 @@ msgstr "Değişikliklerin hiçbiri, incelemenin kontrol edebileceği bir pazarda
 #~ msgid "Gross price"
 #~ msgstr ""
 
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "None picked"
 msgstr ""
 
@@ -11064,7 +11068,7 @@ msgstr ""
 msgid "Failed to delete {selectionLength} assets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -11076,9 +11080,9 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "Kaydettikten sonra"
 
@@ -11122,7 +11126,7 @@ msgstr ""
 msgid "Seller listings"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Storefront unverified"
 msgstr "Vitrin doğrulanmadı"
 
@@ -11242,7 +11246,7 @@ msgstr "{formattedDiff} tutarında ek ödeme gerekli olacak."
 msgid "Track inventory by default"
 msgstr "Varsayılan olarak envanteri izle"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -11262,7 +11266,7 @@ msgstr "Varyant oluşturmak ve fiyatları görüntülemek için yöneticiden izi
 msgid "Verify"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "The server did not confirm every price."
 msgstr "Sunucu tüm fiyatları onaylamadı."
 
@@ -11337,7 +11341,7 @@ msgstr "Ortak fiyat"
 msgid "{start}–{end} of {total}"
 msgstr "{start}–{end} / {total}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Eklenecek yeni özellik değerleri:"
 
@@ -11372,7 +11376,7 @@ msgstr ""
 msgid "Select customer groups"
 msgstr "Müşteri gruplarını seçin"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Resume"
@@ -11428,10 +11432,10 @@ msgstr "Değer güncellendi"
 msgid "Unverified"
 msgstr "Doğrulanmamış"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Miktar"
@@ -11455,7 +11459,7 @@ msgstr "Vergi kategorisi"
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else removed it while you were editing. Update saves your change."
 msgstr "Siz düzenlerken başka biri bu fiyatı kaldırdı. “Güncelle” değişikliğinizi kaydeder."
 
@@ -11536,7 +11540,7 @@ msgstr "Müşteri grupları"
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "{entityType} kanaldan başarıyla kaldırıldı"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check for missing prices"
 msgstr "Eksik fiyatları kontrol et"
 
@@ -11555,7 +11559,7 @@ msgstr "seçenek grubu"
 msgid "Add surcharge"
 msgstr "Ek ücret ekle"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Current facet values"
 msgstr "Mevcut özellik değerleri"
 
@@ -11605,7 +11609,7 @@ msgstr ""
 msgid "As the Market sets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
 msgstr "{max, plural, one {En fazla # varyant seçin} other {En fazla # varyant seçin}}"
 
@@ -11704,7 +11708,7 @@ msgid "New Collection"
 msgstr "Yeni Koleksiyon"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
 msgstr "Rolünüz bu pazar için fiyat kaydedemiyor. {0} mağazasında fiyatları yöneten bir yöneticiye başvurun."
 
@@ -11750,7 +11754,7 @@ msgid "Select markets"
 msgstr ""
 
 #. placeholder {0}: roleLabel(group)
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
 msgstr ""
 
@@ -11847,7 +11851,7 @@ msgstr "Kullanılabilir işlem yok"
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "tax basis unknown"
 msgstr "vergi kuralı bilinmiyor"
 
@@ -11914,11 +11918,11 @@ msgstr "Bölge başarıyla oluşturuldu"
 msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
 msgstr "{otherListWins, plural, one {Başka bir liste kazandığı için # alıcı fiyatı aynı kalıyor.} other {Başka bir liste kazandığı için # alıcı fiyatı aynı kalıyor.}}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr ""
 
@@ -11970,11 +11974,11 @@ msgstr "Değişmedi: {name} kazanıyor"
 msgid "Description (alt)"
 msgstr "Açıklama (alt)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Add a Market"
 msgstr "Pazar ekle"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Vergi, her teslimat yerinin oranıyla hesaplanır. Bir vitrinin alıcıları hangi pazara yönlendirdiği, sepetler, promosyonlar ve teslimat kontrol edilmez."
 
@@ -12007,7 +12011,7 @@ msgstr ""
 msgid "All possible variant combinations already exist."
 msgstr "Tüm olası varyant kombinasyonları zaten mevcut."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enabled setting"
 msgstr "Etkinleştirme ayarı"
 
@@ -12133,12 +12137,12 @@ msgstr "küçüktür"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
 msgstr ""
@@ -12155,7 +12159,7 @@ msgstr "İade ID"
 msgid "Order custom fields updated"
 msgstr "Sipariş özel alanları güncellendi"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr ""
 
@@ -12308,7 +12312,7 @@ msgstr "Bu sayfa yüklenemedi"
 msgid "Failed to update facet"
 msgstr "Özellik güncellenemedi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ask an administrator to set up a separate Market."
 msgstr "Ayrı bir pazar oluşturması için bir yöneticiye başvurun."
 
@@ -12324,7 +12328,7 @@ msgstr ""
 msgid "Edit as form"
 msgstr "Form olarak düzenle"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show all permissions"
 msgstr ""
 
@@ -12398,7 +12402,7 @@ msgstr "0 / 0"
 msgid "Edit image"
 msgstr "Görseli düzenle"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save or cancel the price changes first."
 msgstr "Önce fiyat değişikliklerini kaydedin veya iptal edin."
 
@@ -12411,7 +12415,7 @@ msgid "There was a problem loading your latest orders."
 msgstr "Son siparişleriniz yüklenirken bir sorun oluştu."
 
 #. placeholder {0}: channel.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
 msgstr "Misafir alıcı için tahmin: miktar {quantity}, satış kanalı {0}."
 
@@ -12449,7 +12453,7 @@ msgstr "Satın alınabilirlik durumunu görmek için bir mağaza seçin"
 msgid "Keep original discounts"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Store prices"
 msgstr "Mağaza fiyatları"
 
@@ -12464,7 +12468,7 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Ask a Store administrator to check for missing prices."
 msgstr "Eksik fiyatları kontrol etmesi için bir mağaza yöneticisine başvurun."
 
@@ -12477,7 +12481,7 @@ msgstr "Eksik fiyatları kontrol etmesi için bir mağaza yöneticisine başvuru
 msgid "Saving..."
 msgstr "Kaydediliyor..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax"
 msgstr "%{rate} vergi dahil"
 
@@ -12581,7 +12585,7 @@ msgstr "Seçenek değeri eklenemedi"
 msgid "Add option value to {groupName}"
 msgstr "{groupName}'e seçenek değeri ekle"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Source unknown"
 msgstr "Kaynak bilinmiyor"
 
@@ -12605,11 +12609,11 @@ msgid "Listing paused"
 msgstr ""
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
@@ -12630,7 +12634,7 @@ msgstr "Daha fazla biçimlendirme seçeneği"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} ürün iade edildi"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price removed"
 msgstr "Pazar fiyatı kaldırıldı"
 
@@ -12646,13 +12650,13 @@ msgstr "Mağaza kurulumuna dön"
 msgid "Failed to update payment method"
 msgstr "Ödeme yöntemi güncellenemedi"
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr ""
 
@@ -12660,7 +12664,7 @@ msgstr ""
 msgid "<0>Open the Sales Channel</0> to offer it there."
 msgstr "Orada sunmak için <0>satış kanalını açın</0>."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Start or end dates"
 msgstr "Başlangıç veya bitiş tarihleri"
 
@@ -12709,7 +12713,7 @@ msgstr ""
 #~ msgid "Language: {0}"
 #~ msgstr "Dil: {0}"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Seller"
 msgstr ""
 
@@ -12774,11 +12778,11 @@ msgstr "Kupon kodları eklendi"
 msgid "Tax base"
 msgstr "Vergi matrahı"
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12796,7 +12800,7 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
 
@@ -12858,8 +12862,8 @@ msgstr ""
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12873,7 +12877,7 @@ msgid "Available Conditions"
 msgstr "Kullanılabilir koşullar"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "No other price list of {0} can beat this price in the Market."
 msgstr "{0} mağazasının başka hiçbir fiyat listesi bu pazarda bu fiyatın önüne geçemez."
 
@@ -12928,7 +12932,7 @@ msgstr "Alıcılar vergiler dahil {amount} öder"
 msgid "Add payment to order"
 msgstr "Siparişe ödeme ekle"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "Yükleniyor..."
@@ -12950,7 +12954,7 @@ msgstr "Rolünüz bu listeyi değiştiremez"
 msgid "Actions for {rowLabel}"
 msgstr "{rowLabel} için işlemler"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
 msgstr ""
@@ -13011,7 +13015,7 @@ msgstr "Sabit fiyat"
 msgid "Add location"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "What buyers pay per unit"
 msgstr "Alıcıların birim başına ödediği tutar"
 
@@ -13071,7 +13075,7 @@ msgstr "Müşteri gruba eklenemedi"
 msgid "Prices {from}–{to} of {of}"
 msgstr "Fiyatlar {from}–{to} / {of}"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
 msgstr ""
 
@@ -13145,7 +13149,7 @@ msgstr ""
 msgid "Order process"
 msgstr "Sipariş süreci"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr ""
 
@@ -13170,9 +13174,9 @@ msgstr ""
 msgid "Private"
 msgstr "Özel"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx

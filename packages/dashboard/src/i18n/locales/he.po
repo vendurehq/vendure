@@ -85,7 +85,7 @@ msgstr "אף מחיר לקונים לא משתנה"
 msgid "No products found."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer · {id}"
 msgstr "לקוח · {id}"
 
@@ -210,8 +210,8 @@ msgstr ""
 msgid "No price, so buyers in the Markets this list reaches can't buy it."
 msgstr "אין מחיר, ולכן קונים בשווקים שהמחירון הזה מגיע אליהם לא יכולים לקנות אותה."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr "חיפוש מוכרים..."
 
@@ -293,7 +293,7 @@ msgstr "פעולות שורה"
 msgid "Countries in one Market share its prices and settings."
 msgstr "מדינות באותו שוק חולקות את המחירים וההגדרות שלו."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "גובר על המחיר לשוק עבור קהל היעד הזה."
 
@@ -385,7 +385,7 @@ msgstr "בחר מבצע"
 msgid "Search (command palette)"
 msgstr "חיפוש (לוח פקודות)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Base list setting"
 msgstr "הגדרת מחירון בסיס"
 
@@ -416,7 +416,7 @@ msgstr ""
 #. placeholder {0}: row.list.name
 #. placeholder {1}: row.list.currencyCode
 #. placeholder {2}: row.minQuantity
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "{0} ({1}, minimum quantity {2})"
 msgstr "{0} ({1}, כמות מזערית {2})"
 
@@ -431,9 +431,9 @@ msgstr "אין משלוחים"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {מחיקת {1} מיקום מלאי נכשלה: {messages}} two {מחיקת {2} מיקומי מלאי נכשלה: {messages}} other {מחיקת {2} מיקומי מלאי נכשלה: {messages}}}"
 
+#: src/app/common/owner/role-owner-label.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
@@ -442,7 +442,7 @@ msgid "Select sales channels"
 msgstr ""
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
 msgstr "התפקיד שלך לא יכול ליצור מחירונים, ולשוק הזה עדיין אין מחירון משלו. פנו למנהל שמנהל את המחירים ב-{0}."
 
@@ -521,7 +521,7 @@ msgid "Order items"
 msgstr "פריטי הזמנה"
 
 #. placeholder {0}: audiences.groups.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer group · {0}"
 msgstr "קבוצת לקוחות · {0}"
 
@@ -529,7 +529,7 @@ msgstr "קבוצת לקוחות · {0}"
 msgid "File Size"
 msgstr "גודל קובץ"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -563,7 +563,7 @@ msgstr ""
 #~ msgid "Loading top products…"
 #~ msgstr "טוען מוצרים מובילים…"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Same priority: the lower price wins."
 msgstr "אותה עדיפות: המחיר הנמוך יותר גובר."
 
@@ -611,7 +611,7 @@ msgstr "בדוק שיטת משלוח זו על ידי סימולציה של הז
 msgid "Stock Locations"
 msgstr "מיקומי מלאי"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr "בחר מוכרים"
 
@@ -784,7 +784,7 @@ msgstr "אין ווידג'טים להוספה"
 msgid "{minQuantity} or more"
 msgstr "{minQuantity} ומעלה"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "הצעות מוכרים"
 
@@ -919,7 +919,7 @@ msgstr "אחוז הנחה"
 msgid "Failed to delete assets: {message}"
 msgstr "מחיקת הקבצים נכשלה: {message}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "List variants in Store"
 msgstr ""
 
@@ -931,9 +931,9 @@ msgstr "החזר למלאי"
 msgid "Visibility"
 msgstr "נראות"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Choose a Market"
-#~ msgstr "בחרו שוק"
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Choose a Market"
+msgstr "בחרו שוק"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "שיטת המשלוח אינה זכאית להזמנה זו"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Showing {shown} of {total}"
 msgstr "מוצגים {shown} מתוך {total}"
 
@@ -1033,7 +1033,7 @@ msgstr "שיעור מס"
 
 #. placeholder {0}: roleLabel(groupToRemove)
 #. placeholder {1}: groupToRemove.assignments.length
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} from {1} scopes?"
 msgstr ""
 
@@ -1050,7 +1050,7 @@ msgid "Select facet values"
 msgstr "בחר ערכי מאפיינים"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "מתוזמן ל־{0}"
 
@@ -1129,7 +1129,7 @@ msgstr "עיר"
 msgid "Default billing"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -1160,7 +1160,7 @@ msgstr ""
 msgid "Go to next page"
 msgstr "עבור לעמוד הבא"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Add role"
 msgstr "הוסף תפקיד"
 
@@ -1200,7 +1200,7 @@ msgstr "מדינה או מחוז (לא חובה)"
 msgid "Code block"
 msgstr "בלוק קוד"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Search options..."
 msgstr "חיפוש אפשרויות..."
 
@@ -1244,7 +1244,7 @@ msgstr "לחנות אין שוק למכור בו. <0>הוסיפו שוק</0>."
 msgid "Add stock location"
 msgstr "הוספת מיקום מלאי"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+#: src/app/common/role-assignment/effective-permissions-panel.tsx
 msgid "Effective permissions at"
 msgstr ""
 
@@ -1300,7 +1300,7 @@ msgstr "{count} נוספים"
 msgid "Edit option group {name}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
@@ -1345,7 +1345,7 @@ msgstr "תמונת פרופיל"
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "{selectionLength} {entityType} הוסרו מהערוץ בהצלחה"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Could not check price coverage"
 msgstr "לא ניתן לבדוק את כיסוי המחירים"
 
@@ -1394,8 +1394,8 @@ msgstr "הנחה שמורה ממחיר הבסיס, מכמות {minQuantity}"
 msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 msgstr "{dropped, plural, one {ערך אחד לא נכנס והושמט} two {שני ערכים לא נכנסו והושמטו} other {# ערכים לא נכנסו והושמטו}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit facet values"
 msgstr "ערוך ערכי מאפיינים"
@@ -1404,7 +1404,7 @@ msgstr "ערוך ערכי מאפיינים"
 msgid "Adding..."
 msgstr "מוסיף..."
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
@@ -1421,9 +1421,9 @@ msgstr "לאחר השמירה, הקצו מיקום משותף או צרו מיק
 msgid "Move Collections"
 msgstr "העבר אוספים"
 
+#: src/app/common/role-assignment/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1431,7 +1431,7 @@ msgid "Roles"
 msgstr ""
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} sells to {names}"
 msgstr "{0} מוכר ל-{names}"
 
@@ -1597,19 +1597,19 @@ msgstr "נקה עיצוב"
 msgid "Order draft is ready to be completed"
 msgstr "טיוטת ההזמנה מוכנה להשלמה"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
 msgstr "שווקים"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -1632,7 +1632,7 @@ msgstr "נסה שוב"
 msgid "Failed to set shipping method for order: {0}"
 msgstr "הגדרת שיטת משלוח להזמנה נכשלה: {0}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Filter..."
 msgstr "סנן..."
@@ -1669,12 +1669,12 @@ msgstr "הצג פחות"
 msgid "Short date"
 msgstr "תאריך קצר"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove Market price"
 msgstr "הסרת המחיר לשוק"
 
@@ -1689,7 +1689,7 @@ msgstr "הסרת המחיר לשוק"
 msgid "Search customers..."
 msgstr "חיפוש לקוחות..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{name}, list-wide adjustment"
 msgstr "{name}, התאמה לכל המחירון"
 
@@ -1838,8 +1838,8 @@ msgstr "הצג סיסמה"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
@@ -1858,7 +1858,7 @@ msgstr ""
 msgid "(max: {0})"
 msgstr "(מקס: {0})"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Unlist variants from Store"
 msgstr ""
 
@@ -1866,7 +1866,7 @@ msgstr ""
 msgid "Show dev mode details"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
 msgstr ""
 
@@ -1921,7 +1921,7 @@ msgstr ""
 msgid "Order line removed"
 msgstr "שורת ההזמנה הוסרה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
 msgstr "המחיר לשוק שומר על עדיפות {MARKET_PRICE_PRIORITY}. כדי לשנות איזה מחיר גובר, ערכו את המחירונים האלה."
 
@@ -1971,7 +1971,7 @@ msgstr "אשר"
 msgid "Failed to complete draft order: {0}"
 msgstr "השלמת הזמנת הטיוטה נכשלה: {0}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {הוספה או הסרה של ערכי מאפיינים לגרסה אחת} two {הוספה או הסרה של ערכי מאפיינים ל-# גרסאות} other {הוספה או הסרה של ערכי מאפיינים ל-# גרסאות}}"
 
@@ -2019,11 +2019,11 @@ msgstr "ניהול"
 #~ msgid "Successfully created market"
 #~ msgstr ""
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer"
 msgstr "לקוח"
@@ -2288,7 +2288,7 @@ msgstr "הוסף שורה לפני"
 msgid "Scroll tabs left"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
 msgstr "הלחצן עדכן יכול לשמור עד {max} מחירים בבת אחת, ושינית {count}. בטל חלק מהשינויים, שמור ואז בצע אותם שוב."
 
@@ -2323,7 +2323,7 @@ msgstr "יצירת המאפיין נכשלה"
 msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "בחרו ערוץ מכירה וכמות כדי להעריך את המחיר לקונה."
 
@@ -2404,7 +2404,7 @@ msgstr "{count, plural, one {שמירת שינוי מחיר אחד} two {שמי�
 msgid "Every 5 seconds"
 msgstr "כל 5 שניות"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Store"
 msgstr ""
 
@@ -2439,11 +2439,11 @@ msgstr "הזמנת טיוטה"
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "הזן את כתובת הדוא\"ל שלך ואנו נשלח לך קישור לאיפוס הסיסמה"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Sales Channel"
 msgstr "ערוץ מכירה"
 
@@ -2455,7 +2455,7 @@ msgstr ""
 msgid "Add target"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -2503,11 +2503,11 @@ msgstr "הוסר מהקבוצה"
 msgid "Not placed"
 msgstr ""
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
 
@@ -2531,7 +2531,7 @@ msgstr ""
 msgid "Select Variants"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr ""
 
@@ -2586,7 +2586,7 @@ msgstr "תמונות"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -2659,7 +2659,7 @@ msgstr "טוען מחירים…"
 msgid "Email address"
 msgstr "כתובת דוא\"ל"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load Markets."
 msgstr "לא ניתן לטעון את השווקים."
 
@@ -2728,7 +2728,7 @@ msgstr "{unsaved, plural, one {נשמרו {saved} מתוך {total} מחירים.
 msgid "Set a shipping address and select a shipping method"
 msgstr "הגדר כתובת משלוח ובחר שיטת משלוח"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax ({country})"
 msgstr "כולל מס בשיעור {rate}% ({country})"
 
@@ -2775,7 +2775,7 @@ msgstr "שיעור מס חדש"
 msgid "Payment transitioned"
 msgstr "התשלום הועבר"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "לא כולל מס"
 
@@ -2810,7 +2810,7 @@ msgstr ""
 msgid "{hidden, plural, one {# more column} other {# more columns}}"
 msgstr "{hidden, plural, one {עוד עמודה אחת} two {עוד שתי עמודות} other {עוד # עמודות}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Estimate for a guest"
 msgstr "הערכה עבור אורח"
 
@@ -2833,7 +2833,7 @@ msgstr ""
 msgid "Open the Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
 msgstr "התפקיד שלך לא יכול לקרוא את ערוצי המכירה, ולכן המחירים לקונים לא מוערכים."
 
@@ -2851,7 +2851,7 @@ msgid "The variant is not in these Stores. <0>List it under Stores</0>."
 msgstr "הגרסה לא נמצאת בחנויות האלה. <0>הוסיפו אותה תחת חנויות</0>."
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove the Market price of {0}?"
 msgstr "להסיר את המחיר לשוק {0}?"
 
@@ -2985,7 +2985,7 @@ msgstr "הכתובת נמחקה"
 #~ msgstr "רק תפקידים שהוקצו לחשבונך זמינים."
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0}"
 msgstr "עדיפות {0}"
 
@@ -3025,7 +3025,7 @@ msgstr "עריכת נקודת המיקוד"
 msgid "Asset"
 msgstr "קובץ"
 
-#: src/app/routes/_authenticated/_products/components/shared-option-group-warning.tsx
+#: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
 msgstr "{productCount, plural, one {קבוצת אפשרויות זו משמשת מוצר אחד נוסף. שינויים ישפיעו גם עליו.} other {קבוצת אפשרויות זו משותפת ל-# מוצרים. שינויים ישפיעו על כולם.}}"
 
@@ -3098,7 +3098,7 @@ msgstr "{count, plural, one {שגיאה אחת} two {שתי שגיאות} other 
 msgid "Failed to create option group"
 msgstr "יצירת קבוצת האפשרויות נכשלה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save Market price"
 msgstr "שמירת המחיר לשוק"
 
@@ -3147,8 +3147,9 @@ msgstr "לפני"
 msgid "Whether a guest can buy this variant in each Market, and what to fix."
 msgstr "האם אורח יכול לקנות את הגרסה הזו בכל שוק, ומה צריך לתקן."
 
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Tax country"
 msgstr ""
@@ -3239,9 +3240,9 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "בעיה בהגדרת החנות"
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "עכשיו"
 
@@ -3258,7 +3259,7 @@ msgstr "עכשיו"
 #~ msgid "Channels"
 #~ msgstr "ערוצים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Audience"
 msgstr "קהל יעד"
 
@@ -3345,7 +3346,7 @@ msgstr "קיצורי ניווט זמינים. לחץ על מקש מודגש."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
@@ -3401,7 +3402,7 @@ msgstr "מדינות"
 msgid "Customer account verified"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store…"
 msgstr ""
@@ -3410,7 +3411,7 @@ msgstr ""
 msgid "No shipping for a zone"
 msgstr "אין משלוח לאחד האזורים"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Read"
 msgstr ""
 
@@ -3520,7 +3521,7 @@ msgid "Share Project"
 msgstr "שתף פרויקט"
 
 #. placeholder {0}: formatDate(list.validUntil)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ends {0}."
 msgstr "מסתיים ב-{0}."
 
@@ -3605,7 +3606,7 @@ msgstr "אפשרות מוצר חדשה"
 msgid "Every Market"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {הוספה או הסרה של ערכי מאפיינים למוצר אחד} two {הוספה או הסרה של ערכי מאפיינים ל-# מוצרים} other {הוספה או הסרה של ערכי מאפיינים ל-# מוצרים}}"
 
@@ -3619,7 +3620,7 @@ msgstr ""
 #~ msgid "Go to last page"
 #~ msgstr "עבור לעמוד האחרון"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Only the listed items"
 msgstr ""
@@ -3638,8 +3639,10 @@ msgid "Search price lists..."
 msgstr "חיפוש מחירונים…"
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -3657,8 +3660,6 @@ msgstr "חיפוש מחירונים…"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -3682,12 +3683,12 @@ msgstr "חיפוש מחירונים…"
 msgid "Cancel"
 msgstr "ביטול"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Resume variants in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove from all scopes"
 msgstr ""
 
@@ -3711,7 +3712,7 @@ msgstr "הקודם"
 msgid "Successfully created product variant"
 msgstr "גרסת המוצר נוצרה בהצלחה"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
 msgstr "בודק מחירים…"
 
@@ -3767,6 +3768,7 @@ msgstr ""
 msgid "Listings"
 msgstr ""
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Choose a Store"
 msgstr "בחרו חנות"
@@ -3840,7 +3842,7 @@ msgstr ""
 msgid "Delete variant"
 msgstr "מחיקת גרסה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load Sales Channels."
 msgstr "לא ניתן לטעון את ערוצי המכירה."
 
@@ -3937,7 +3939,7 @@ msgstr ""
 msgid "Create customer"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Could not estimate the buyer prices"
 msgstr "לא ניתן היה להעריך את המחירים לקונים"
 
@@ -3967,8 +3969,8 @@ msgstr "קבוצת הלקוחות מצטרפת למאגר הלקוחות של ה
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -3986,7 +3988,7 @@ msgstr "מושבת"
 msgid "New promotion"
 msgstr "מבצע חדש"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
 msgstr "בקרו בחזית החנות כקונים ובחרו את היעד. בדקו את ערוץ המכירה, השוק הפעיל והמחיר המוצג. כפיית קוד שוק עוקפת את הבדיקה הזו."
 
@@ -4019,7 +4021,7 @@ msgstr "נדרש החזר"
 msgid "Select collections"
 msgstr "בחר אוספים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
 msgstr "מוצגים רק {listed} ערוצי המכירה הראשונים מתוך {total} בחנות הזו."
 
@@ -4051,13 +4053,13 @@ msgctxt "date-range"
 msgid "Last 30 days"
 msgstr "30 הימים האחרונים"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "אין ערכי מאפיינים"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "None"
 msgstr ""
 
@@ -4069,7 +4071,7 @@ msgstr "לא ניתן היה להריץ בדיקה"
 msgid "A reason for the refund is required"
 msgstr "נדרשת סיבה להחזר"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
@@ -4091,7 +4093,7 @@ msgstr "עדכון קטגוריית המס נכשל"
 msgid "Refund settled successfully"
 msgstr "ההחזר סולק בהצלחה"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "All except the listed items"
 msgstr ""
@@ -4101,8 +4103,9 @@ msgstr ""
 msgid "{0, plural, =1 {Select a target collection to move this collection to.} other {Select a target collection to move # collections to.}}"
 msgstr "{0, plural, =1 {בחר אוסף יעד להעברת אוסף זה אליו.} other {בחר אוסף יעד להעברת # אוספים אליו.}}"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -4120,7 +4123,6 @@ msgstr "{0, plural, =1 {בחר אוסף יעד להעברת אוסף זה אלי
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4188,16 +4190,16 @@ msgstr "הלקוחות חולקים חשבונות עם החנויות במאג�
 msgid "Payment method"
 msgstr "אמצעי תשלום"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "You can still save the price without the estimate."
 msgstr "עדיין אפשר לשמור את המחיר בלי ההערכה."
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Destination"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Filter role assignments"
 msgstr ""
 
@@ -4263,7 +4265,7 @@ msgstr "השוק המותר הראשון"
 msgid "Select customer group"
 msgstr "בחר קבוצת לקוחות"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -4437,7 +4439,7 @@ msgstr ""
 msgid "Refund shipping"
 msgstr "החזר משלוח"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Markets of this Store are listed."
 msgstr "מוצגים רק {listed} השווקים הראשונים מתוך {total} בחנות הזו."
 
@@ -4459,7 +4461,7 @@ msgstr "שכפול התצוגה הגלובלית נכשל"
 msgid "Showing {shown} of {total} • {selected} selected"
 msgstr "מציג {shown} מתוך {total} • {selected} נבחרו"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Open price list"
 msgstr "פתיחת המחירון"
 
@@ -4473,7 +4475,7 @@ msgstr "בדוק שיטת משלוח"
 #~ msgstr "ערכי מאפיינים"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Markets of {0}"
 msgstr "השווקים של {0}"
 
@@ -4513,11 +4515,11 @@ msgstr "בחר שפה"
 msgid "Log out"
 msgstr "התנתק"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "excl. tax, gross unknown"
 msgstr "לא כולל מס, הסכום ברוטו לא ידוע"
 
@@ -5015,8 +5017,8 @@ msgstr "לא נבדקו מחירים לקונים"
 
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "מחירון {0}"
 
@@ -5112,7 +5114,7 @@ msgstr "בהמתנה"
 msgid "fulfillmentState.Shipped"
 msgstr "נשלח"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Return to variant"
 msgstr "חזרה לגרסה"
 
@@ -5144,7 +5146,7 @@ msgstr "חיפוש קבוצות אפשרויות..."
 msgid "Modify order"
 msgstr "שנה הזמנה"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
 msgstr ""
 
@@ -5160,7 +5162,7 @@ msgstr "הגדרת אזור משלוח"
 msgid "Values"
 msgstr "ערכים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
 msgstr "מחיר לשוק הזה חל בכל המדינות האלה. כדי לגבות מחיר שונה במדינה אחת, קודם הגדירו לה שוק משלה."
 
@@ -5172,8 +5174,8 @@ msgstr "הלקוח הוגדר להזמנה"
 msgid "Delete this item?"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Failed to delete the price"
 msgstr "מחיקת המחיר נכשלה"
 
@@ -5190,13 +5192,13 @@ msgstr "מאפיינים"
 #~ msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 #~ msgstr "{count, plural, one {האם אתה בטוח שברצונך להסיר לקוח אחד מקבוצה זו?} two {האם אתה בטוח שברצונך להסיר {count} לקוחות מקבוצה זו?} other {האם אתה בטוח שברצונך להסיר {count} לקוחות מקבוצה זו?}}"
 
-#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Search countries..."
 msgstr "חיפוש מדינות..."
 
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr ""
 
@@ -5273,7 +5275,7 @@ msgstr "יצירת וריאנטים"
 msgid "Previous asset"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Role"
 msgstr "תפקיד"
 
@@ -5473,7 +5475,7 @@ msgstr "מוצר חדש"
 msgid "New asset"
 msgstr "קובץ חדש"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "משתמש בהגדרת המס של השוק"
 
@@ -5492,10 +5494,10 @@ msgstr "חישוב מחדש של המשלוח"
 msgid "{totalItems, plural, one {# asset found} other {# assets found}}"
 msgstr "{totalItems, plural, one {נמצא קובץ אחד} other {נמצאו # קבצים}}"
 
+#: src/app/common/main-form-assets.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr ""
 
@@ -5517,8 +5519,8 @@ msgstr "פעולה זו תסיר את כל קבוצות האפשרויות ממ�
 msgid "Billing address"
 msgstr "כתובת חיוב"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "הוסף ערך מאפיין"
 
@@ -5625,7 +5627,7 @@ msgstr "מתאים {0} שורות"
 msgid "Add facet values"
 msgstr "הוסף ערכי מאפיינים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "מחיר חדש לשוק"
 
@@ -5722,7 +5724,7 @@ msgid "Refund only partially completed"
 msgstr ""
 
 #. placeholder {0}: formatCurrency(current, market.currencyCode)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price is {0} now."
 msgstr "המחיר לשוק הוא כעת {0}."
 
@@ -5749,7 +5751,7 @@ msgstr "האם אתה בטוח שברצונך למחוק תצוגה גלובלי
 msgid "Store price"
 msgstr "מחיר לחנות"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
 
@@ -5776,7 +5778,7 @@ msgstr "נוסף"
 msgid "Customer history"
 msgstr "היסטוריית לקוח"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The list for this Market price is not only this Market’s price"
 msgstr "המחירון של המחיר לשוק הזה אינו רק המחיר של השוק הזה"
 
@@ -5792,7 +5794,7 @@ msgstr ""
 msgid "Failed to remove customer from group"
 msgstr "הסרת הלקוח מהקבוצה נכשלה"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "How to check"
 msgstr "איך לבדוק"
 
@@ -5825,8 +5827,8 @@ msgstr ""
 msgid "Select product variants"
 msgstr "בחר גרסאות מוצר"
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Failed to save the price"
 msgstr "שמירת המחיר נכשלה"
 
@@ -5909,8 +5911,8 @@ msgstr "אין ערוץ מכירה"
 msgid "Delete Global View"
 msgstr "מחק תצוגה גלובלית"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -6044,7 +6046,7 @@ msgstr "אתמול"
 msgid "Product listed in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "No Sales Channel sells in this Market."
 msgstr "אף ערוץ מכירה לא מוכר בשוק הזה."
 
@@ -6061,7 +6063,7 @@ msgstr ""
 msgid "Adding {0} surcharge(s)"
 msgstr "מוסיף {0} תוספת(ות)"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "קבוצת לקוחות"
@@ -6078,9 +6080,9 @@ msgstr "הגדר קריטריוני סינון לעמודה {columnName}"
 msgid "{0}% off"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Set Market price"
 msgstr "הגדרת מחיר לשוק"
 
@@ -6117,12 +6119,12 @@ msgstr ""
 msgid "Select a state"
 msgstr "בחר מצב"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "every country"
 msgstr "כל המדינות"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} נוספים"
 
@@ -6135,7 +6137,7 @@ msgstr "+{hiddenCount} נוספים"
 msgid "This tier already exists. Choose another quantity."
 msgstr "מדרגה זו כבר קיימת. יש לבחור כמות אחרת."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "כולל מס"
 
@@ -6150,7 +6152,7 @@ msgstr "תואם ביטוי רגולרי"
 #~ msgid "Pick a sales channel"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pause"
@@ -6203,7 +6205,7 @@ msgstr ""
 msgid "Added to group"
 msgstr "נוסף לקבוצה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 msgstr "מחיר אחד לקונים של שוק אחד. הוא נשמר במחירון ציבורי של החנות עבור אותו שוק, כך שהמחיר המשותף והשווקים האחרים שומרים על המחירים שלהם."
 
@@ -6226,7 +6228,7 @@ msgstr ""
 msgid "The Sales Channel offers everything the Store sells except these."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "After removal"
 msgstr "אחרי ההסרה"
 
@@ -6335,7 +6337,7 @@ msgstr "בקשו ממנהל החנות להקצות מיקומי מלאי משו
 msgid "Remove asset"
 msgstr "הסר קובץ"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
 msgstr "מישהו אחר שינה את המחיר לשוק הזה בזמן שערכתם אותו. המחירים למטה שוב עדכניים. בדקו אותם ושמרו שוב."
 
@@ -6460,7 +6462,7 @@ msgid "More actions"
 msgstr "פעולות נוספות"
 
 #. placeholder {0}: countries[0].name
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only buyers in {0} pay this price. Other Markets keep their price."
 msgstr "רק קונים ב-{0} משלמים את המחיר הזה. שווקים אחרים שומרים על המחיר שלהם."
 
@@ -6481,7 +6483,7 @@ msgid "Started"
 msgstr ""
 
 #. placeholder {0}: countries.length
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} countries"
 msgstr "{0} מדינות"
 
@@ -6609,8 +6611,7 @@ msgstr "יצירת קטגוריית המס נכשלה"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Country"
 msgstr "מדינה"
@@ -6670,9 +6671,13 @@ msgstr "מס"
 msgid "Failed to modify order"
 msgstr "שינוי ההזמנה נכשל"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Updating…"
 msgstr "מתעדכן…"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
@@ -6721,7 +6726,7 @@ msgstr "בחר מטפל תשלום"
 msgid "Approve pending"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Pause variants in Store"
 msgstr ""
 
@@ -6778,7 +6783,7 @@ msgstr "גרסאות מוצר"
 msgid "Manage Global Views"
 msgstr "נהל תצוגות גלובליות"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
 msgstr ""
 
@@ -6802,11 +6807,11 @@ msgstr "הגדר כקובץ מומלץ"
 msgid "Select date range"
 msgstr "בחר טווח תאריכים"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "מוצר"
 
@@ -6973,7 +6978,7 @@ msgstr "{saved, plural, one {נשמר מחיר אחד} two {נשמרו שני מ
 msgid "Bold"
 msgstr "מודגש"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The SuperAdmin role can only be assigned for all Stores"
 msgstr ""
 
@@ -7000,7 +7005,7 @@ msgstr ""
 msgid "{saleable} in stock"
 msgstr "{saleable} במלאי"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr ""
 
@@ -7031,7 +7036,7 @@ msgid "Facet values"
 msgstr "ערכי מאפיינים"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
 msgstr "לא ניתן היה לבדוק חלק מהמחירונים של {0}. שאלו מנהל שמנהל את המחירים שלה אם מחירון אחר גובר על המחיר הזה."
 
@@ -7039,7 +7044,7 @@ msgstr "לא ניתן היה לבדוק חלק מהמחירונים של {0}. ש
 msgid "The settings of the Market which is created with the Store."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyer"
 msgstr "קונה"
 
@@ -7064,7 +7069,7 @@ msgstr "לא נמצאו שיטות משלוח זכאיות להזמנה זו."
 msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
 msgstr "{tooLarge, plural, one {מחיר אחד היה גבוה מדי} two {שני מחירים היו גבוהים מדי} other {# מחירים היו גבוהים מדי}}"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Add product option"
 msgstr "הוסף אפשרות מוצר"
 
@@ -7083,7 +7088,7 @@ msgstr "משלוח"
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
 msgstr "יש להשתמש ב-useWidgetDimensions בתוך DashboardBaseWidget"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
@@ -7126,15 +7131,14 @@ msgstr "התפקיד עודכן בהצלחה"
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
 msgstr ""
 
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select a country"
 msgstr "בחר מדינה"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7191,7 +7195,7 @@ msgstr "כן"
 msgid "Saved addresses"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "No missing prices reported for this Store."
 msgstr "לא דווחו מחירים חסרים לחנות הזו."
 
@@ -7240,7 +7244,7 @@ msgstr "ווידג'ט לקוחות אחרונים"
 msgid "Latest Orders Widget"
 msgstr "ווידג'ט הזמנות אחרונות"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr ""
 
@@ -7301,7 +7305,7 @@ msgstr ""
 msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
 msgstr "{belowZero, plural, one {מחיר אחד היה יורד מתחת לאפס} two {שני מחירים היו יורדים מתחת לאפס} other {# מחירים היו יורדים מתחת לאפס}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
 msgstr "יעדים נוספים ללא הערכה: {hidden}."
 
@@ -7329,7 +7333,7 @@ msgstr "כמות ({0})"
 msgid "Settle payment"
 msgstr "סלק תשלום"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
 msgstr ""
 
@@ -7353,7 +7357,7 @@ msgstr "מיקום מלאי חדש"
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} תשלום(ים) הוחזרו לפני הכשל. בדוק את היסטוריית ההזמנה לפרטים."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Enter a valid amount of zero or more."
 msgstr "יש להזין סכום תקין שאינו שלילי."
@@ -7394,7 +7398,7 @@ msgstr "נמכר בחנות"
 msgid "New product"
 msgstr "מוצר חדש"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr ""
 
@@ -7421,7 +7425,7 @@ msgstr "הוספת פעולה"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "הקצה אפשרויות לגרסה קיימת"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr ""
 
@@ -7463,7 +7467,7 @@ msgstr ""
 msgid "Pick a date and time"
 msgstr "בחר תאריך ושעה"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices and the variant changes are unsaved."
 msgstr "חלק מהמחירים והשינויים בגרסה לא נשמרו."
 
@@ -7497,13 +7501,13 @@ msgstr ""
 msgid "Default Store"
 msgstr "ערוץ ברירת מחדל"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Other prices in this Market"
 msgstr "מחירים אחרים בשוק הזה"
 
 #: src/app/common/owner/new-entity-owner-scope.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -7584,7 +7588,7 @@ msgstr "כותרת 1"
 msgid "Not visible to buyer"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Excludes tax, as the Market’s prices do."
 msgstr "לא כולל מס, כמו המחירים של השוק."
 
@@ -7592,8 +7596,8 @@ msgstr "לא כולל מס, כמו המחירים של השוק."
 msgid "Select Available Languages"
 msgstr "בחר שפות זמינות"
 
+#: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
@@ -7630,8 +7634,8 @@ msgstr "סה\"כ מס"
 msgid "Draft order status"
 msgstr "סטטוס טיוטת הזמנה"
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "פג התוקף"
 
@@ -7681,7 +7685,7 @@ msgstr "שיווק"
 msgid "Markets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
 msgstr ""
 
@@ -7721,7 +7725,7 @@ msgstr ""
 #~ msgid "Search currencies..."
 #~ msgstr "חפש מטבעות..."
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "חלק מהמחירים לא נשמרו."
 
@@ -7729,7 +7733,7 @@ msgstr "חלק מהמחירים לא נשמרו."
 msgid "Invite"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Tax basis"
 msgstr "כללי המס"
 
@@ -7784,7 +7788,7 @@ msgstr "בחר מוכר"
 msgid "Could not load the prices"
 msgstr "לא ניתן היה לטעון את המחירים"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "שמירת מחיר אחר בשמירה זו נכשלה."
 
@@ -7862,7 +7866,7 @@ msgstr ""
 msgid "Search Stores and Sellers..."
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
 
@@ -7952,12 +7956,12 @@ msgstr "{0, plural, one {בחר קובץ אחד} other {בחר # קבצים}}"
 msgid "AND"
 msgstr "וגם"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Every country, Market tax setup"
 msgstr "כל המדינות, הגדרות המס של השוק"
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
 msgstr "עדיפות {0} במקום {MARKET_PRICE_PRIORITY}"
 
@@ -7975,6 +7979,7 @@ msgid "No results found."
 msgstr "לא נמצאו תוצאות."
 
 #: src/app/common/page-store-label.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -7983,7 +7988,6 @@ msgstr "לא נמצאו תוצאות."
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -8011,7 +8015,7 @@ msgstr "שם מוצר"
 msgid "Hidden — you do not have permission to view this value"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Scopes"
 msgstr ""
 
@@ -8050,7 +8054,7 @@ msgstr "הכתובת נוצרה"
 msgid "API key rotated successfully"
 msgstr "מפתח ה-API סובב בהצלחה"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8111,11 +8115,11 @@ msgstr "ביטול התשלום נכשל"
 msgid "No setup gaps found."
 msgstr "לא נמצאו פערים בהגדרה."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Includes tax, as the Market’s prices do."
 msgstr "כולל מס, כמו המחירים של השוק."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
 msgstr "הקונים ישלמו אז את המחיר שבעמודה “אחרי ההסרה”. המחירון הריק נשאר בדף “מחירונים” עבור המחיר הבא לשוק."
 
@@ -8145,7 +8149,7 @@ msgstr "חיפוש מנהלים..."
 msgid "Created by"
 msgstr "נוצר על ידי"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {עדכון ערכי המאפיינים נכשל עבור # מוצר} two {עדכון ערכי המאפיינים נכשל עבור # מוצרים} other {עדכון ערכי המאפיינים נכשל עבור # מוצרים}}"
 
@@ -8340,7 +8344,7 @@ msgid "Description"
 msgstr "תיאור"
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Price in {0}"
 msgstr "מחיר ב-{0}"
 
@@ -8393,7 +8397,7 @@ msgstr "משהו השתבש"
 msgid "Failed to remove order line: {0}"
 msgstr "הסרת שורת ההזמנה נכשלה: {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "List-wide adjustment"
 msgstr "התאמה לכל המחירון"
 
@@ -8448,7 +8452,7 @@ msgstr "חנויות אחרות"
 msgid "Add a manual payment of {0}"
 msgstr "הוסף תשלום ידני של {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Guest"
 msgstr "אורח"
 
@@ -8461,7 +8465,7 @@ msgstr "ב"
 msgid "Email"
 msgstr "דוא״ל"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "בחר לפחות ערך מאפיין אחד או בצע שינויים בערכים הקיימים"
 
@@ -8581,7 +8585,7 @@ msgid "Edit the address details below."
 msgstr "ערוך את פרטי הכתובת למטה."
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Starts {0}."
 msgstr "מתחיל ב-{0}."
 
@@ -8646,7 +8650,7 @@ msgstr "מזהה חיפוש"
 msgid "+ {0} more"
 msgstr "+ {0} נוספים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyer, quantity and Sales Channel of the estimate"
 msgstr "הקונה, הכמות וערוץ המכירה של ההערכה"
 
@@ -8664,8 +8668,8 @@ msgstr "שדות מותאמים אישית"
 msgid "Select or create {0}"
 msgstr ""
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store…"
 msgstr ""
@@ -8861,7 +8865,7 @@ msgstr ""
 #~ msgid "Some resources are down"
 #~ msgstr "חלק מהמשאבים לא פעילים"
 
-#: src/app/common/relation-multi-selectors.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
 msgstr ""
 
@@ -8914,7 +8918,7 @@ msgstr "אם מופעל, המסננים יורשו מהאוסף ההורה וי�
 msgid "Select a zone"
 msgstr "בחר אזור"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr ""
@@ -9076,7 +9080,7 @@ msgstr "אם קיים חשבון עבור {submittedEmailAddress}, תקבל דו
 msgid "Schedule Pattern"
 msgstr "תבנית לוח זמנים"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
 
@@ -9221,7 +9225,7 @@ msgstr "יצירת אפשרות מוצר נכשלה"
 msgid "Old email:"
 msgstr "דוא\"ל ישן:"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
 msgstr ""
 
@@ -9319,7 +9323,7 @@ msgstr "לדוגמה אדום, גדול, כותנה"
 msgid "Failed to update profile"
 msgstr "עדכון הפרופיל נכשל"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show permissions"
 msgstr ""
 
@@ -9340,14 +9344,14 @@ msgstr ""
 msgid "Removed coupon codes"
 msgstr "קודי קופון שהוסרו"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
 msgstr "שוק אחר, ללא שינוי"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -9446,7 +9450,7 @@ msgstr "נבדק עבור אורח בערוץ המכירה {channelCode}. שור
 msgid "Percentage adjustment"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else set it to {stored} while you were editing. Update saves your change."
 msgstr "מישהו אחר שינה את המחיר ל-{stored} בזמן שערכת. הלחצן עדכן ישמור את השינוי שלך."
 
@@ -9466,7 +9470,7 @@ msgstr "לא ניתן היה לבדוק את המחירים לקונים"
 msgid "Successfully updated payment method"
 msgstr "אמצעי התשלום עודכן בהצלחה"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Changes save immediately."
 msgstr ""
 
@@ -9482,10 +9486,10 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "התצוגה נמחקה בהצלחה"
 
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% הנחה"
@@ -9511,7 +9515,7 @@ msgstr ""
 msgid "Manage tags"
 msgstr "נהל תגיות"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "כולל מס כפי שהוזן, שיעור המס לא ידוע"
 
@@ -9547,11 +9551,11 @@ msgstr ""
 msgid "Completed"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {ערכי המאפיינים עודכנו בהצלחה עבור # מוצר} two {ערכי המאפיינים עודכנו בהצלחה עבור # מוצרים} other {ערכי המאפיינים עודכנו בהצלחה עבור # מוצרים}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Choose customer"
 msgstr "בחירת לקוח"
 
@@ -9667,7 +9671,7 @@ msgstr "ערוך או מחק תגיות קיימות"
 msgid "List collections in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select Stores"
 msgstr ""
@@ -9789,13 +9793,13 @@ msgstr "פריט שגוי"
 msgid "Summary of modifications"
 msgstr "סיכום שינויים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax, rate not shown"
 msgstr "כולל מס, השיעור לא מוצג"
 
 #. placeholder {0}: list.name
 #. placeholder {1}: list.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} ({1}) differs from a Market price list in:"
 msgstr "{0} ({1}) שונה ממחירון לשוק בפרטים הבאים:"
 
@@ -9893,7 +9897,7 @@ msgstr "בטל שינוי"
 msgid "Actions for {0}"
 msgstr "פעולות עבור {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot read the Markets of this Store."
 msgstr "התפקיד שלך לא יכול לקרוא את השווקים של החנות הזו."
 
@@ -9926,7 +9930,7 @@ msgstr "כתובת URL של הקישור"
 msgid "Roles"
 msgstr "תפקידים"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Keep price"
 msgstr "השארת המחיר"
 
@@ -9979,7 +9983,7 @@ msgstr "קטן או שווה ל"
 msgid "Customer group members for {customerGroupName}"
 msgstr "חברי קבוצת לקוחות {customerGroupName}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
 msgstr ""
 
@@ -10049,7 +10053,7 @@ msgstr ""
 msgid "State / Province"
 msgstr "מדינה / מחוז"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
 msgstr "התפקיד שלך לא יכול לבדוק כמה הקונים משלמים כאן. בקשו ממנהל שמנהל את המחירים בחנות הזו לבדוק את המחיר."
 
@@ -10074,7 +10078,7 @@ msgstr "התפקיד שלך לא יכול לבדוק כמה הקונים משל�
 msgid "Enabled"
 msgstr "מופעל"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
 
@@ -10122,7 +10126,7 @@ msgstr "שמור מכמות {minQuantity}. מתחת לכך, הקונים מקב�
 msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Every Store and every Seller, including those created later."
 msgstr ""
 
@@ -10130,13 +10134,13 @@ msgstr ""
 msgid "ID"
 msgstr "מזהה"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "הגישה נדחתה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
 msgstr "לוח הבקרה לא כותב מחירים למחירון הזה ולא יכול ליצור מחירון שני עם הקוד שלו. החזירו את השינוי, או פנו לאדם ששינה אותו."
 
@@ -10194,7 +10198,7 @@ msgstr ""
 msgid "Failed to update Market"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store"
 msgstr ""
@@ -10252,7 +10256,7 @@ msgstr ""
 msgid "Variants"
 msgstr "גרסאות"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price saved"
 msgstr "המחיר לשוק נשמר"
 
@@ -10378,7 +10382,7 @@ msgstr "אפס את הסיסמה שלך"
 msgid "Password reset requested"
 msgstr "התבקש איפוס סיסמה"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Show variants"
 msgstr "הצגת גרסאות"
 
@@ -10416,7 +10420,7 @@ msgstr ""
 #~ msgid "This Market excludes the variant or its product."
 #~ msgstr "השוק הזה מחריג את הגרסה או את המוצר שלה."
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {עדכון ערכי המאפיינים נכשל עבור # גרסה} two {עדכון ערכי המאפיינים נכשל עבור # גרסאות} other {עדכון ערכי המאפיינים נכשל עבור # גרסאות}}"
 
@@ -10442,7 +10446,7 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "כל הווידג'טים מוסתרים. השתמש בכפתור \"הוסף ווידג'ט\" כדי להחזיר אותם."
 
 #. placeholder {0}: audiences.channels.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Sales Channel · {0}"
 msgstr "ערוץ מכירה · {0}"
 
@@ -10465,7 +10469,7 @@ msgstr ""
 msgid "Failed to update variant"
 msgstr "עדכון הווריאנט נכשל"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {ערכי המאפיינים עודכנו בהצלחה עבור # גרסה} two {ערכי המאפיינים עודכנו בהצלחה עבור # גרסאות} other {ערכי המאפיינים עודכנו בהצלחה עבור # גרסאות}}"
 
@@ -10496,7 +10500,7 @@ msgstr "תוכן"
 msgid "New Sales Channel"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load the Market price of this variant"
 msgstr "לא ניתן לטעון את המחיר לשוק של הגרסה הזו"
 
@@ -10543,7 +10547,7 @@ msgid "Variant name"
 msgstr "שם הגרסה"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
@@ -10552,7 +10556,7 @@ msgstr "שם הגרסה"
 msgid "Remove"
 msgstr "הסר"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store"
 msgstr ""
@@ -10648,7 +10652,7 @@ msgstr "מיקומי מלאי"
 msgid "Select items to refund and optionally return to stock"
 msgstr "בחר פריטים להחזר ואופציונלית החזר למלאי"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "יש להזין מספר שלם, 1 ומעלה."
 
@@ -10697,7 +10701,7 @@ msgstr "אין מלאי נמוך במדגם זה"
 #~ msgid "No more facets"
 #~ msgstr "אין עוד פאספטים"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
 msgstr "בדקו בנפרד עגלה עם פריטים. היא שומרת על השוק המקורי שלה עד שחזית החנות מעבירה אותה."
 
@@ -10711,7 +10715,7 @@ msgstr "מיקום האוסף עודכן"
 
 #. placeholder {0}: buyer.name
 #. placeholder {1}: channel.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
 msgstr "הערכה עבור {0}, כמות {quantity}, דרך ערוץ המכירה {1}."
 
@@ -10735,7 +10739,7 @@ msgstr ""
 msgid "New product variant"
 msgstr "גרסת מוצר חדשה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Could not save the Market price."
 msgstr "לא ניתן היה לשמור את המחיר לשוק."
 
@@ -10768,7 +10772,7 @@ msgstr "אנא המתן"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "נכשל בהקצאת {entityIdsLength} {entityType} לערוץ"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
@@ -10851,7 +10855,7 @@ msgstr ""
 msgid "Add option group to product"
 msgstr "הוסף קבוצת אפשרויות למוצר"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr ""
 
@@ -10874,7 +10878,7 @@ msgstr "המוכר עודכן בהצלחה"
 msgid "Collapse {0}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
@@ -10986,9 +10990,9 @@ msgstr "אף אחד מהשינויים לא חל בשוק שהסקירה יכו�
 #~ msgid "Gross price"
 #~ msgstr ""
 
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "None picked"
 msgstr ""
 
@@ -11064,7 +11068,7 @@ msgstr ""
 msgid "Failed to delete {selectionLength} assets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -11076,9 +11080,9 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "אחרי השמירה"
 
@@ -11122,7 +11126,7 @@ msgstr ""
 msgid "Seller listings"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Storefront unverified"
 msgstr "חזית החנות לא אומתה"
 
@@ -11242,7 +11246,7 @@ msgstr "יידרש תשלום נוסף בסך {formattedDiff}."
 msgid "Track inventory by default"
 msgstr "עקוב אחר מלאי כברירת מחדל"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -11262,7 +11266,7 @@ msgstr "יש לבקש ממנהל המערכת הרשאה ליצור גרסאות
 msgid "Verify"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "The server did not confirm every price."
 msgstr "השרת לא אישר את כל המחירים."
 
@@ -11337,7 +11341,7 @@ msgstr "מחיר משותף"
 msgid "{start}–{end} of {total}"
 msgstr "⁦{start}–{end}⁩ מתוך {total}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "ערכי מאפיינים חדשים להוספה:"
 
@@ -11372,7 +11376,7 @@ msgstr ""
 msgid "Select customer groups"
 msgstr "בחר קבוצות לקוחות"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Resume"
@@ -11428,10 +11432,10 @@ msgstr "הערך עודכן"
 msgid "Unverified"
 msgstr "לא מאומת"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "כמות"
@@ -11455,7 +11459,7 @@ msgstr "קטגוריית מס"
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else removed it while you were editing. Update saves your change."
 msgstr "מישהו אחר הסיר את המחיר בזמן שערכת. הלחצן עדכן ישמור את השינוי שלך."
 
@@ -11536,7 +11540,7 @@ msgstr "קבוצות לקוחות"
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "{entityType} הוסר בהצלחה מהערוץ"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check for missing prices"
 msgstr "בדיקת מחירים חסרים"
 
@@ -11555,7 +11559,7 @@ msgstr "קבוצות אפשרויות"
 msgid "Add surcharge"
 msgstr "הוסף תוספת"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Current facet values"
 msgstr "ערכי מאפיינים נוכחיים"
 
@@ -11605,7 +11609,7 @@ msgstr ""
 msgid "As the Market sets"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
 msgstr "{max, plural, one {יש לבחור גרסה אחת לכל היותר} two {יש לבחור עד שתי גרסאות} other {יש לבחור עד # גרסאות}}"
 
@@ -11704,7 +11708,7 @@ msgid "New Collection"
 msgstr "אוסף חדש"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
 msgstr "התפקיד שלך לא יכול לשמור מחירים לשוק הזה. פנו למנהל שמנהל את המחירים ב-{0}."
 
@@ -11750,7 +11754,7 @@ msgid "Select markets"
 msgstr ""
 
 #. placeholder {0}: roleLabel(group)
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
 msgstr ""
 
@@ -11847,7 +11851,7 @@ msgstr "אין פעולות זמינות"
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "tax basis unknown"
 msgstr "כללי המס לא ידועים"
 
@@ -11914,11 +11918,11 @@ msgstr "האזור נוצר בהצלחה"
 msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
 msgstr "{otherListWins, plural, one {מחיר אחד לקונים נשאר זהה כי רשימה אחרת גוברת.} two {שני מחירים לקונים נשארים זהים כי רשימה אחרת גוברת.} other {# מחירים לקונים נשארים זהים כי רשימה אחרת גוברת.}}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr ""
 
@@ -11970,11 +11974,11 @@ msgstr "ללא שינוי: {name} גוברת"
 msgid "Description (alt)"
 msgstr "תיאור (טקסט חלופי)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Add a Market"
 msgstr "הוספת שוק"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "המס מחושב לפי השיעור של כל יעד. לא נבדק לאיזה שוק חזית החנות שולחת את הקונים, וגם לא עגלות, מבצעים ומשלוח."
 
@@ -12007,7 +12011,7 @@ msgstr ""
 msgid "All possible variant combinations already exist."
 msgstr "כל שילובי הווריאנטים האפשריים כבר קיימים."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enabled setting"
 msgstr "הגדרת ההפעלה"
 
@@ -12133,12 +12137,12 @@ msgstr "קטן מ"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
 msgstr ""
@@ -12155,7 +12159,7 @@ msgstr "מזהה החזר"
 msgid "Order custom fields updated"
 msgstr "שדות מותאמים אישית של הזמנה עודכנו"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr ""
 
@@ -12308,7 +12312,7 @@ msgstr "לא הצלחנו לטעון דף זה"
 msgid "Failed to update facet"
 msgstr "עדכון המאפיין נכשל"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ask an administrator to set up a separate Market."
 msgstr "בקשו ממנהל להגדיר שוק נפרד."
 
@@ -12324,7 +12328,7 @@ msgstr ""
 msgid "Edit as form"
 msgstr "ערוך כטופס"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show all permissions"
 msgstr ""
 
@@ -12398,7 +12402,7 @@ msgstr "0 מתוך 0"
 msgid "Edit image"
 msgstr "ערוך תמונה"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save or cancel the price changes first."
 msgstr "קודם שמרו או בטלו את שינויי המחיר."
 
@@ -12411,7 +12415,7 @@ msgid "There was a problem loading your latest orders."
 msgstr "אירעה בעיה בטעינת ההזמנות האחרונות שלך."
 
 #. placeholder {0}: channel.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
 msgstr "הערכה עבור קונה אורח, כמות {quantity}, דרך ערוץ המכירה {0}."
 
@@ -12449,7 +12453,7 @@ msgstr "בחרו חנות כדי לראות את מצב הזמינות לרכי�
 msgid "Keep original discounts"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Store prices"
 msgstr "מחירי החנות"
 
@@ -12464,7 +12468,7 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Ask a Store administrator to check for missing prices."
 msgstr "בקשו ממנהל החנות לבדוק מחירים חסרים."
 
@@ -12477,7 +12481,7 @@ msgstr "בקשו ממנהל החנות לבדוק מחירים חסרים."
 msgid "Saving..."
 msgstr "שומר..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax"
 msgstr "כולל מס בשיעור {rate}%"
 
@@ -12581,7 +12585,7 @@ msgstr "הוספת ערך האפשרות נכשלה"
 msgid "Add option value to {groupName}"
 msgstr "הוסף ערך אפשרות ל-{groupName}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Source unknown"
 msgstr "מקור לא ידוע"
 
@@ -12605,11 +12609,11 @@ msgid "Listing paused"
 msgstr ""
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
@@ -12630,7 +12634,7 @@ msgstr "אפשרויות עיצוב נוספות"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} פריט(ים) הוחזרו"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price removed"
 msgstr "המחיר לשוק הוסר"
 
@@ -12646,13 +12650,13 @@ msgstr "חזרה להגדרת החנות"
 msgid "Failed to update payment method"
 msgstr "עדכון אמצעי התשלום נכשל"
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr ""
 
@@ -12660,7 +12664,7 @@ msgstr ""
 msgid "<0>Open the Sales Channel</0> to offer it there."
 msgstr "<0>פתחו את ערוץ המכירה</0> כדי להציע אותה שם."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Start or end dates"
 msgstr "תאריכי התחלה או סיום"
 
@@ -12709,7 +12713,7 @@ msgstr ""
 #~ msgid "Language: {0}"
 #~ msgstr "שפה: {0}"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Seller"
 msgstr ""
 
@@ -12774,11 +12778,11 @@ msgstr "קודי קופון שנוספו"
 msgid "Tax base"
 msgstr "בסיס מס"
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12796,7 +12800,7 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
 
@@ -12858,8 +12862,8 @@ msgstr ""
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12873,7 +12877,7 @@ msgid "Available Conditions"
 msgstr "תנאים זמינים"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "No other price list of {0} can beat this price in the Market."
 msgstr "אף מחירון אחר של {0} לא יכול לגבור על המחיר הזה בשוק."
 
@@ -12928,7 +12932,7 @@ msgstr "הקונים משלמים {amount} כולל מס"
 msgid "Add payment to order"
 msgstr "הוסף תשלום להזמנה"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "טוען..."
@@ -12950,7 +12954,7 @@ msgstr "התפקיד שלכם לא יכול לשנות את המחירון הז�
 msgid "Actions for {rowLabel}"
 msgstr "פעולות עבור {rowLabel}"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
 msgstr ""
@@ -13011,7 +13015,7 @@ msgstr "מחיר קבוע"
 msgid "Add location"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "What buyers pay per unit"
 msgstr "כמה הקונים משלמים ליחידה"
 
@@ -13071,7 +13075,7 @@ msgstr "הוספת הלקוח לקבוצה נכשלה"
 msgid "Prices {from}–{to} of {of}"
 msgstr "מחירים {from}–{to} מתוך {of}"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
 msgstr ""
 
@@ -13145,7 +13149,7 @@ msgstr ""
 msgid "Order process"
 msgstr "תהליך הזמנה"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr ""
 
@@ -13170,9 +13174,9 @@ msgstr ""
 msgid "Private"
 msgstr "פרטי"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx

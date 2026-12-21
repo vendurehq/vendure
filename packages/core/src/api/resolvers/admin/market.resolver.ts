@@ -14,7 +14,6 @@ import {
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { ForbiddenError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { MarketService } from '../../../service/services/market.service';
 import { RequestContext } from '../../common/request-context';
@@ -36,23 +35,7 @@ export class MarketResolver {
         @Args() args: QueryMarketsArgs,
         @Relations(Market) relations: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        if (ctx.isSellerContext) {
-            if (args.sellerId == null || !idsAreEqual(args.sellerId, ctx.sellerId)) {
-                throw new ForbiddenError();
-            }
-        } else if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadMarket])) {
-            throw new ForbiddenError();
-        }
-        if (args.sellerId != null) {
-            return this.marketService.findBySeller(
-                ctx,
-                args.sellerId,
-                args.storeId,
-                args.options || undefined,
-                relations,
-            );
-        }
-        return this.marketService.findAll(ctx, args.storeId, args.options || undefined, relations);
+        return this.marketService.findReadable(ctx, args, args.options || undefined, relations);
     }
 
     @Query()

@@ -354,7 +354,8 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                         </FieldLabel>
                         <EnumSelect
                             id="market-price-store"
-                            value={store?.id ?? ''}
+                            value={store?.id}
+                            placeholder={t`Choose a Store`}
                             onChange={price.setStore}
                             options={Object.fromEntries(stores.map(item => [item.id, item.code]))}
                         />
@@ -373,7 +374,8 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                     ) : (
                         <EnumSelect
                             id="market-price-market"
-                            value={market?.id ?? ''}
+                            value={market?.id}
+                            placeholder={t`Choose a Market`}
                             disabled={!store || price.markets.isLoading}
                             onChange={price.setMarket}
                             options={Object.fromEntries(

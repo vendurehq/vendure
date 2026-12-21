@@ -49,6 +49,21 @@ describe('parsePriceText', () => {
     });
 });
 
+describe('parsePriceText without decimals', () => {
+    it('reads one separator and three digits as grouped thousands', () => {
+        expect(price('1,234', 0)).toEqual({ ok: true, amount: 1234 });
+        expect(price('1.234', 0)).toEqual({ ok: true, amount: 1234 });
+        expect(price('12,345,678', 0)).toEqual({ ok: true, amount: 12345678 });
+    });
+
+    it('keeps refusing the same text at one and two decimals', () => {
+        expect(price('1,234', 1).ok).toBe(false);
+        expect(price('1.234', 1).ok).toBe(false);
+        expect(price('1,234', 2).ok).toBe(false);
+        expect(price('1.234', 2).ok).toBe(false);
+    });
+});
+
 describe('decimalText', () => {
     it('leaves a text with a dot as it is', () => {
         expect(decimalText('1.5', 2)).toBe('1.5');
