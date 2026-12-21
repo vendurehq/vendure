@@ -27,7 +27,8 @@ import { StoreAssignmentService } from './store-assignment.service';
  */
 describe('storeCatalogCondition() with a known globalCatalog', () => {
     let dataSource: DataSource;
-    const conditions: StoreCatalogCondition[] = ['member', 'listed', 'offered', 'implicit'];
+    // `implicit` is not a public condition, but the conditions which are public are built from it
+    const conditions = ['member', 'listed', 'offered', 'implicit'] as StoreCatalogCondition[];
     // Store 1 sells the whole global catalog, Store 2 only what it selects
     const stores = [
         { id: 1, globalCatalog: AssortmentMode.ALL_EXCEPT },
@@ -120,8 +121,10 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
     // storeCacheTtl old. A job's context does not give it, so its condition reads the row.
     it('uses the globalCatalog given, even when the Store row has changed since', async () => {
         expect((await idsOf(Product, 2, 'member', AssortmentMode.ALL_EXCEPT)).ids).toEqual([1, 3, 4]);
-        expect((await idsOf(Product, 1, 'implicit', AssortmentMode.ONLY)).ids).toEqual([2]);
-        expect((await idsOf(Product, 1, 'implicit')).ids).toEqual([1, 2, 4]);
+        expect(
+            (await idsOf(Product, 1, 'implicit' as StoreCatalogCondition, AssortmentMode.ONLY)).ids,
+        ).toEqual([2]);
+        expect((await idsOf(Product, 1, 'implicit' as StoreCatalogCondition)).ids).toEqual([1, 2, 4]);
     });
 
     it('prunes for an API request in the Store only, never for a job or another Store', () => {

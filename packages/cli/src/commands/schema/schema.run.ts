@@ -41,14 +41,12 @@ export async function run(input: SchemaInput, ctx: CommandContext) {
     }
     ctx.notice('info', `Using the VendureConfig from ${describeConfigSource(loaded)}`);
     try {
-        const file = await withCoreRunningInCli(() =>
-            writeSchema(loaded.config, {
-                api: input.api,
-                format: input.schemaFormat,
-                fileName: input.fileName,
-                outputDir: path.resolve(ctx.cwd, input.out ?? '.'),
-            }),
-        );
+        const file = await writeSchema(loaded.config, {
+            api: input.api,
+            format: input.schemaFormat,
+            fileName: input.fileName,
+            outputDir: path.resolve(ctx.cwd, input.out ?? '.'),
+        });
         return { api: input.api, schemaFormat: input.schemaFormat, file };
     } catch (e) {
         return fail(schemaErrors.generateFailed, { message: e instanceof Error ? e.message : String(e) });

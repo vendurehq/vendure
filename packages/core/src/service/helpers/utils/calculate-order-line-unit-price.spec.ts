@@ -13,7 +13,8 @@ describe('calculateOrderLineUnitPrice()', () => {
     // A strategy that passes on the variant's price, as many custom strategies do
     const passOnListPrice: OrderItemPriceCalculationStrategy = {
         calculateUnitPrice: (ctx, variant) => ({
-            price: variant.listPrice,
+            // A strategy written in JavaScript can return no price
+            price: variant.listPrice as number,
             priceIncludesTax: variant.listPriceIncludesTax,
         }),
     };
