@@ -1,6 +1,8 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import type { EntityManager } from 'typeorm';
 
+import { escTable, qualifiedTableName } from './migration-sql';
+
 /**
  * The table in which the v3 data migration records the Channels it migrated to Sellers.
  * `dropLegacyChannelTables()` drops it with the v3 Channel tables.
@@ -47,20 +49,15 @@ export function isPureSellerChannelSql(
  */
 export async function findPureSellerChannelIds(manager: EntityManager): Promise<Set<string>> {
     const { connection } = manager;
-    const table = connection.driver.buildTableName(
-        SELLER_CHANNEL_TABLE,
-        (connection.driver.options as { schema?: string }).schema,
-        connection.driver.database,
-    );
+    // With the entityPrefix, and the Postgres schema, as the data migration wrote it
+    const table = qualifiedTableName({ connection }, SELLER_CHANNEL_TABLE);
     if (!(await hasSellerChannelTable(manager, table))) {
         return new Set();
     }
     const esc = (name: string) => connection.driver.escape(name);
     const rows: Array<{ channelId: ID }> = await manager.query(
-        `SELECT ${esc('channelId')} AS ${esc('channelId')} FROM ${table
-            .split('.')
-            .map(esc)
-            .join('.')} WHERE ${esc('kind')} = '${PURE_SELLER_KIND}'`,
+        `SELECT ${esc('channelId')} AS ${esc('channelId')} FROM ${escTable({ connection }, table)}
+         WHERE ${esc('kind')} = '${PURE_SELLER_KIND}'`,
     );
     return new Set(rows.map(row => String(row.channelId)));
 }
