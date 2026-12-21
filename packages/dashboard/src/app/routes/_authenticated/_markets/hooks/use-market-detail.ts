@@ -100,7 +100,7 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
                 await navigate({
                     to: '/markets/$id',
                     params: { id: data.id },
-                    search: { variantId, storeId },
+                    search: { variantId, store: storeId },
                 });
             }
         },

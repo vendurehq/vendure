@@ -348,7 +348,7 @@ test.describe('Market price of a variant', () => {
         await expect(shared).toContainText('A price for this Market applies in all of them');
         await expect(shared.getByRole('link', { name: 'Add a Market' })).toHaveAttribute(
             'href',
-            new RegExp(`/markets/new\\?storeId=${sharedStoreId}&variantId=${variantId}`),
+            new RegExp(`/markets/new\\?store=${sharedStoreId}&variantId=${variantId}`),
         );
         await expect(shared.getByRole('link', { name: `Markets of ${sharedStoreCode}` })).toHaveAttribute(
             'href',

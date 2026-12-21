@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SettingsStore } from './settings-store.js';
+import type { SettingsPageStore } from './settings-page-store.js';
 
 const mocks = vi.hoisted(() => ({
     canUseGlobal: true,
@@ -40,29 +40,29 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     },
 }));
 
-import { SettingsStoreScope } from './settings-store-scope.js';
+import { SettingsPageStoreScope } from './settings-page-store-scope.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function render(pickedStoreId?: string) {
-    let settingsStore: SettingsStore | undefined;
+    let settingsPageStore: SettingsPageStore | undefined;
     const root = createRoot(document.createElement('div'));
     act(() =>
         root.render(
-            <SettingsStoreScope record="Market" pickedStoreId={pickedStoreId}>
+            <SettingsPageStoreScope record="Market" pickedStoreId={pickedStoreId}>
                 {store => {
-                    settingsStore = store;
+                    settingsPageStore = store;
                     return null;
                 }}
-            </SettingsStoreScope>,
+            </SettingsPageStoreScope>,
         ),
     );
     act(() => root.unmount());
-    return settingsStore;
+    return settingsPageStore;
 }
 
 // OSS-2005 — Markets and Sales Channels pick their Store on the page, whatever the Dashboard's scope
-describe('SettingsStoreScope', () => {
+describe('SettingsPageStoreScope', () => {
     beforeEach(() => {
         mocks.canUseGlobal = true;
         mocks.global = ['ReadSettings', 'CreateSettings', 'UpdateSettings', 'DeleteSettings'];

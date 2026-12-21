@@ -83,7 +83,7 @@ describe('getFindingLink', () => {
                 homeStoreId: '2',
                 dashboardScope: { kind: 'STORE', storeId: '1' },
             }),
-        ).toEqual({ to: '/markets', search: { storeId: '2' } });
+        ).toEqual({ to: '/markets', search: { store: '2' } });
     });
 
     it("opens another page when the Dashboard's scope covers the Store Home shows", () => {

@@ -72,7 +72,7 @@ function MarketReach({ price, variantId }: Readonly<{ price: MarketPrice; varian
                             <Link
                                 to="/markets/$id"
                                 params={{ id: 'new' }}
-                                search={{ storeId: store.id, variantId }}
+                                search={{ store: store.id, variantId }}
                             />
                         }
                     >

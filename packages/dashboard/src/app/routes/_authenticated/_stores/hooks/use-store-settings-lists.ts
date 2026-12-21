@@ -4,7 +4,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
-import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
+import { isStoreInScope } from '../../../../common/store-settings-page/settings-page-store.js';
 import {
     salesChannelMarketOptionsQuery,
     storeMarketsQuery,

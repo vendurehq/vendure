@@ -76,7 +76,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
                 await navigate({
                     to: '/sales-channels/$id',
                     params: { id: data.id },
-                    search: { variantId, storeId: storeIdOfNew },
+                    search: { variantId, store: storeIdOfNew },
                 });
             }
         },

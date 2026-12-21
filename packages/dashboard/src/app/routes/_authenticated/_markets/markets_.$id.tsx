@@ -2,7 +2,6 @@ import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
-import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -29,13 +28,14 @@ import {
     CountryMultiSelector,
     StockLocationMultiSelector,
 } from '../../../common/relation-multi-selectors.js';
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
-import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
+import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
-    SettingsStore,
-    validateStoreIdSearch,
-} from '../../../common/settings-store/settings-store.js';
+    SettingsPageStore,
+} from '../../../common/store-settings-page/settings-page-store.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
 import { validateSetupSearch } from '../_stores/utils/market-setup.js';
@@ -65,12 +65,12 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
     },
     loader: detailPageRouteLoader({
         pageId,
-        // The scope of the page's SettingsStoreScope
+        // The scope of the page's SettingsPageStoreScope
         localScope: (location, scopes) =>
             getSettingsPageScope({
                 scopes,
                 record: 'Market',
-                storeId: validateStoreIdSearch(location.search).storeId,
+                storeId: validateSettingsPageSearch(location.search).store,
             }),
         queryDocument: marketDetailDocument,
         breadcrumb(isNew, entity) {
@@ -86,20 +86,19 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
 function MarketDetailPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
-            {settingsStore => <MarketDetail settingsStore={settingsStore} />}
-        </SettingsStoreScope>
+        <SettingsPageStoreScope record="Market" pickedStoreId={search.store}>
+            {settingsPageStore => <MarketDetail settingsPageStore={settingsPageStore} />}
+        </SettingsPageStoreScope>
     );
 }
 
-function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
-    const navigate = Route.useNavigate();
     const { variantId } = search;
     const { hasPermissions } = usePermissions();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, assortment } =
-        useMarketDetail(params.id, settingsStore.storeId, variantId);
+        useMarketDetail(params.id, settingsPageStore.storeId, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
     return (
@@ -247,7 +246,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                             description={<Trans>None means all of the Store's stock locations.</Trans>}
                             render={({ field }) => (
                                 <StockLocationMultiSelector
-                                    storeId={entity?.storeId ?? settingsStore.storeId}
+                                    storeId={entity?.storeId ?? settingsPageStore.storeId}
                                     value={field.value}
                                     onChange={field.onChange}
                                 />
@@ -270,15 +269,12 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && (settingsStore.needsStore || settingsStore.storeId || variantId) ? (
+                {creatingNewEntity && (settingsPageStore.needsStore || settingsPageStore.storeId || variantId) ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
-                        {settingsStore.needsStore ? (
-                            <StoreSelector
-                                value={settingsStore.storeId}
-                                onChange={storeId => navigate({ to: '.', search: { storeId, variantId } })}
-                            />
-                        ) : settingsStore.storeId ? (
-                            <SettingsStoreLabel storeId={settingsStore.storeId} />
+                        {settingsPageStore.needsStore ? (
+                            <SettingsPageStorePicker value={settingsPageStore.storeId} />
+                        ) : settingsPageStore.storeId ? (
+                            <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
                         ) : null}
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
