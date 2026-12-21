@@ -1,30 +1,30 @@
-import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { ID } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
+import { RequestContext } from '../../../api/common/request-context';
+import { Injector } from '../../../common/injector';
 import { idsAreEqual } from '../../../common/utils';
+import { ConfigService } from '../../../config/config.service';
+import {
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
+    StoreReadinessFinding,
+    StoreReadinessSeverity,
+    StoreReadinessStoreInput,
+} from '../../../config/store-readiness/store-readiness-check';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
-import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
-import {
-    adminToolPath,
-    countryMembers,
-    StoreReadinessFinding,
-    StoreReadinessInput,
-    StoreReadinessSeverity,
-    toFinding,
-} from './store-readiness-types';
+import { countryMembers, finding, fix } from './store-readiness-types';
 import { findStoreTaxCategoryIds } from './variant-queries';
 
 interface NoRateDetails {
-    store: Store;
     zone: Zone;
     taxCategory: TaxCategory;
     /** The countries whose orders get this tax zone and no rate. */
@@ -32,34 +32,6 @@ interface NoRateDetails {
     /** Whether an order with no address yet gets no rate either. */
     withoutAddress: boolean;
 }
-
-export const noApplicableTaxRate = defineError<NoRateDetails>({
-    code: 'store.tax.no-rate',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, zone, taxCategory, countryCodes, withoutAddress }) => {
-        const orders = [
-            ...(countryCodes.length ? [`orders to ${countryCodes.join(', ')}`] : []),
-            ...(withoutAddress ? ['orders with no address yet'] : []),
-        ].join(' and ');
-        return (
-            `No tax rate for tax category "${taxCategory.name}" applies to ${orders} in store ` +
-            `"${store.code}", whose tax zone is "${zone.name}", so they are taxed at 0%.`
-        );
-    },
-    fix: ({ zone, taxCategory }) => [
-        {
-            path: adminToolPath('create_tax_rate'),
-            input: {
-                input: {
-                    name: `${taxCategory.name} ${zone.name}`,
-                    taxCategoryId: taxCategory.id,
-                    target: { zoneId: zone.id },
-                },
-            },
-            description: `Add a rate for the zone, with its percentage as "value". A rate per country works too.`,
-        },
-    ],
-});
 
 /**
  * An order to one country, or with no address, with the tax zone and tax country that the
@@ -79,52 +51,121 @@ export interface TaxTarget {
  * each order come from the configured {@link TaxZoneStrategy}, and the rate from
  * {@link TaxRateService}, as at checkout.
  */
-export async function checkTaxRates(
-    input: StoreReadinessInput,
-    services: {
-        connection: TransactionalConnection;
-        taxRateService: TaxRateService;
-        taxZoneStrategy: TaxZoneStrategy;
-    },
-): Promise<StoreReadinessFinding[]> {
-    const { ctx, store, defaultMarket } = input;
-    if (!defaultMarket) {
-        return [];
+export class TaxRatesCheck implements StoreReadinessCheck {
+    readonly name = 'tax-rates';
+    private connection: TransactionalConnection;
+    private taxRateService: TaxRateService;
+    private configService: ConfigService;
+
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+        this.taxRateService = injector.get(TaxRateService);
+        this.configService = injector.get(ConfigService);
     }
-    const categoryIds = await findStoreTaxCategoryIds(ctx, services.connection, input.storeId);
-    if (categoryIds.length === 0) {
-        return [];
-    }
-    const taxTargets = await resolveTaxTargets(input, services.taxZoneStrategy);
-    const categories = await services.connection
-        .getRepository(ctx, TaxCategory)
-        .find({ where: { id: In(categoryIds) } });
-    const findings: StoreReadinessFinding[] = [];
-    for (const taxCategory of categories) {
-        const missing = await findMissingRates(input, services.taxRateService, taxTargets, taxCategory);
-        // When core cannot tell which rate the entered prices include, checkTaxInclusiveRates reports
-        // the default tax zone, with the orders it leaves untaxed, so it is not reported twice.
-        const includedRateUnknown =
-            defaultMarket.pricesIncludeTax &&
-            !(await services.taxRateService.findIncludedTaxRate(
-                input.ctx,
-                input.ctx.requireMarket(),
-                taxCategory.id,
-            ));
-        for (const details of missing.filter(
-            d => !(includedRateUnknown && isDefaultTaxZone(defaultMarket, d.zone)),
-        )) {
-            findings.push(
-                toFinding(noApplicableTaxRate, StoreReadinessSeverity.ERROR, details, {
-                    storeId: store.id,
-                    zoneId: details.zone.id,
-                    taxCategoryId: taxCategory.id,
-                    dashboardUrl: '/tax-rates',
-                }),
-            );
+
+    async check(ctx: RequestContext, input: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        if (!input.store) {
+            return [];
         }
+        const { store, defaultMarket } = input;
+        const categoryIds = await findStoreTaxCategoryIds(ctx, this.connection, store.id);
+        if (categoryIds.length === 0) {
+            return [];
+        }
+        const taxTargets = await resolveTaxTargets(ctx, input, this.configService.taxOptions.taxZoneStrategy);
+        const categories = await this.connection
+            .getRepository(ctx, TaxCategory)
+            .find({ where: { id: In(categoryIds) } });
+        const findings: StoreReadinessFinding[] = [];
+        for (const taxCategory of categories) {
+            const missing = await this.findMissingRates(ctx, taxTargets, taxCategory);
+            // When core cannot tell which rate the entered prices include, the tax-inclusive-rates
+            // check reports the default tax zone, with the orders it leaves untaxed, so it is not
+            // reported twice.
+            const includedRateUnknown =
+                defaultMarket.pricesIncludeTax &&
+                !(await this.taxRateService.findIncludedTaxRate(ctx, ctx.requireMarket(), taxCategory.id));
+            for (const details of missing.filter(
+                d => !(includedRateUnknown && isDefaultTaxZone(defaultMarket, d.zone)),
+            )) {
+                const { zone, countryCodes, withoutAddress } = details;
+                findings.push(
+                    finding(ctx, {
+                        code: 'store.tax.no-rate',
+                        severity: StoreReadinessSeverity.ERROR,
+                        message: 'tax-no-rate',
+                        variables: {
+                            store: store.code,
+                            zone: zone.name,
+                            taxCategory: taxCategory.name,
+                            orders: untaxedOrders(countryCodes, withoutAddress),
+                            countryCodes: countryCodes.join(', '),
+                        },
+                        storeId: store.id,
+                        entityType: 'Zone',
+                        entityId: zone.id,
+                        taxCategoryId: taxCategory.id,
+                        fixes: [
+                            fix(
+                                ctx,
+                                'tax-rate.create',
+                                {
+                                    name: `${taxCategory.name} ${zone.name}`,
+                                    taxCategoryId: taxCategory.id,
+                                    target: { zoneId: zone.id },
+                                },
+                                'fix-create-zone-rate',
+                            ),
+                        ],
+                    }),
+                );
+            }
+        }
+        return findings;
     }
-    return findings;
+
+    /** The orders of one tax category that get no rate, grouped by their tax zone. */
+    private async findMissingRates(
+        ctx: RequestContext,
+        taxTargets: TaxTarget[],
+        taxCategory: TaxCategory,
+    ): Promise<NoRateDetails[]> {
+        const missing = new Map<ID, NoRateDetails>();
+        for (const { countryCode, zone, taxCountryCode } of taxTargets) {
+            const rate = await this.taxRateService.findApplicableTaxRate(
+                ctx,
+                { countryCode: taxCountryCode, zone },
+                taxCategory.id,
+            );
+            if (rate) {
+                continue;
+            }
+            const details = missing.get(zone.id) ?? {
+                zone,
+                taxCategory,
+                countryCodes: [],
+                withoutAddress: false,
+            };
+            if (countryCode) {
+                details.countryCodes.push(countryCode);
+            } else {
+                details.withoutAddress = true;
+            }
+            missing.set(zone.id, details);
+        }
+        return [...missing.values()];
+    }
+}
+
+/**
+ * Which orders get no rate, as the `orders` select of the messages names them: orders to some
+ * countries, orders with no address yet, or both.
+ */
+export function untaxedOrders(countryCodes: string[], withoutAddress: boolean): string {
+    if (countryCodes.length && withoutAddress) {
+        return 'both';
+    }
+    return countryCodes.length ? 'countries' : withoutAddress ? 'address' : 'none';
 }
 
 function isDefaultTaxZone(market: Market, zone: Zone): boolean {
@@ -147,7 +188,8 @@ function shippingCountryCodes(shippingZones: Zone[]): string[] {
  * address, so that a strategy which reads it works as on a real order.
  */
 export async function resolveTaxTargets(
-    { ctx, allZones, shippingZones }: StoreReadinessInput,
+    ctx: RequestContext,
+    { zones, shippingZones }: StoreReadinessStoreInput,
     taxZoneStrategy: TaxZoneStrategy,
 ): Promise<TaxTarget[]> {
     const countryCodes: Array<string | undefined> = [undefined, ...shippingCountryCodes(shippingZones)];
@@ -158,7 +200,7 @@ export async function resolveTaxTargets(
             : undefined;
         // The default Market of the Store, which the context of the check is in
         const market = ctx.requireMarket();
-        const zone = await taxZoneStrategy.determineTaxZone(ctx, allZones, market, order);
+        const zone = await taxZoneStrategy.determineTaxZone(ctx, zones, market, order);
         // With no tax zone, no rate applies to anything. The default-zones check reports that.
         if (zone) {
             const taxCountryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, zone, order);
@@ -166,38 +208,4 @@ export async function resolveTaxTargets(
         }
     }
     return targets;
-}
-
-/** The orders of one tax category that get no rate, grouped by their tax zone. */
-async function findMissingRates(
-    { ctx, store }: StoreReadinessInput,
-    taxRateService: TaxRateService,
-    taxTargets: TaxTarget[],
-    taxCategory: TaxCategory,
-): Promise<NoRateDetails[]> {
-    const missing = new Map<ID, NoRateDetails>();
-    for (const { countryCode, zone, taxCountryCode } of taxTargets) {
-        const rate = await taxRateService.findApplicableTaxRate(
-            ctx,
-            { countryCode: taxCountryCode, zone },
-            taxCategory.id,
-        );
-        if (rate) {
-            continue;
-        }
-        const details = missing.get(zone.id) ?? {
-            store,
-            zone,
-            taxCategory,
-            countryCodes: [],
-            withoutAddress: false,
-        };
-        if (countryCode) {
-            details.countryCodes.push(countryCode);
-        } else {
-            details.withoutAddress = true;
-        }
-        missing.set(zone.id, details);
-    }
-    return [...missing.values()];
 }

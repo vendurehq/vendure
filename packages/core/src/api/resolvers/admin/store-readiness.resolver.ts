@@ -5,8 +5,8 @@ import {
     QueryStoreReadinessMissingPricesArgs,
 } from '@vendure/common/lib/generated-types';
 
+import { StoreReadinessReport } from '../../../config/store-readiness/store-readiness-check';
 import { MissingPricesPage } from '../../../service/helpers/store-readiness/missing-prices';
-import { StoreReadinessReport } from '../../../service/helpers/store-readiness/store-readiness-types';
 import { StoreReadinessService } from '../../../service/services/store-readiness.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';

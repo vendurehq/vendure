@@ -1,9 +1,16 @@
-import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { ID } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { Injector } from '../../../common/injector';
+import { ConfigService } from '../../../config/config.service';
+import {
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
+    StoreReadinessFinding,
+    StoreReadinessSeverity,
+} from '../../../config/store-readiness/store-readiness-check';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing } from '../../../entity/listing/listing.entity';
@@ -11,56 +18,11 @@ import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { Store } from '../../../entity/store/store.entity';
 import { SearchPrice } from '../../../plugin/default-search-plugin/entities/search-price.entity';
 import { SYNTHETIC_VARIANT_ID } from '../../../plugin/default-search-plugin/indexer/index-item-utils';
 
-import {
-    StoreReadinessFinding,
-    StoreReadinessInput,
-    StoreReadinessSeverity,
-    toFinding,
-} from './store-readiness-types';
+import { finding } from './store-readiness-types';
 import { countIndexedVariants } from './variant-queries';
-
-const REBUILD = 'rebuild the search index with the reindex mutation';
-
-export const searchIndexMissing = defineError<{ store: Store; market: Market; variants: number }>({
-    code: 'store.search.index-missing',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, market, variants }) =>
-        `The search index has no entries for Market "${market.code}" of store "${store.code}", which ` +
-        `sells ${variants} product variant(s), so customers in that Market cannot find any of them. ` +
-        `To fix it, ${REBUILD}.`,
-});
-
-export const searchIndexIncomplete = defineError<{
-    store: Store;
-    market: Market;
-    indexed: number;
-    variants: number;
-}>({
-    code: 'store.search.index-incomplete',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, market, indexed, variants }) =>
-        `The search index of Market "${market.code}" of store "${store.code}" holds ${indexed} of ` +
-        `its ${variants} product variant(s), so customers in that Market cannot find the rest. To fix it, ${REBUILD}.`,
-});
-
-export const searchIndexStale = defineError<{
-    store: Store;
-    market: Market;
-    changedAt: Date;
-    indexedAt: Date;
-}>({
-    code: 'store.search.index-stale',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, market, changedAt, indexedAt }) =>
-        `The search index of Market "${market.code}" of store "${store.code}" may be out of date: ` +
-        `the Market or a price list which prices it changed at ${changedAt.toISOString()}, since the ` +
-        `last index write in the Market at ${indexedAt.toISOString()}. The search index jobs which ` +
-        `are queued bring it up to date.`,
-});
 
 /**
  * Clock skew between the server and the database. The index stamps its rows with the server's
@@ -92,61 +54,79 @@ const CLOCK_TOLERANCE_MS = 2000;
  *   the Market. A deleted entry leaves no trace, and neither does a list moved out of the Market or
  *   to another currency, as the list is no longer in the Market's reach, so neither is reported.
  */
-export async function checkSearchIndex(
-    { ctx, store, storeId, markets, allZones }: StoreReadinessInput,
-    connection: TransactionalConnection,
-    taxZoneStrategy: TaxZoneStrategy,
-): Promise<StoreReadinessFinding[]> {
-    if (!connection.rawConnection.hasMetadata(SearchPrice)) {
-        return [];
+export class SearchIndexCheck implements StoreReadinessCheck {
+    readonly name = 'search-index';
+    private connection: TransactionalConnection;
+    private configService: ConfigService;
+
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+        this.configService = injector.get(ConfigService);
     }
-    const variants = await countIndexedVariants(ctx, connection, storeId);
-    if (variants === 0) {
-        return [];
+
+    async check(ctx: RequestContext, input: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        const { connection } = this;
+        if (!input.store || !connection.rawConnection.hasMetadata(SearchPrice)) {
+            return [];
+        }
+        const { store, markets, zones } = input;
+        const { taxZoneStrategy } = this.configService.taxOptions;
+        const variants = await countIndexedVariants(ctx, connection, store.id);
+        if (variants === 0) {
+            return [];
+        }
+        const findings: StoreReadinessFinding[] = [];
+        for (const market of markets) {
+            // The indexer prices each Market in the Zone which the strategy picks without an Order,
+            // and skips a Market for which it picks none
+            if (!(await taxZoneStrategy.determineTaxZone(ctx, zones, market))) {
+                continue;
+            }
+            const target = { storeId: store.id, entityType: 'Market', entityId: market.id };
+            const names = { store: store.code, market: market.code };
+            const { indexed, indexedAt } = await readMarketIndex(ctx, connection, market.id);
+            if (indexed === 0 || !indexedAt) {
+                findings.push(
+                    finding(ctx, {
+                        ...target,
+                        code: 'store.search.index-missing',
+                        severity: StoreReadinessSeverity.ERROR,
+                        message: 'search-index-missing',
+                        variables: { ...names, variants: String(variants) },
+                    }),
+                );
+                continue;
+            }
+            if (indexed < variants) {
+                findings.push(
+                    finding(ctx, {
+                        ...target,
+                        code: 'store.search.index-incomplete',
+                        severity: StoreReadinessSeverity.WARNING,
+                        message: 'search-index-incomplete',
+                        variables: { ...names, indexed: String(indexed), variants: String(variants) },
+                    }),
+                );
+            }
+            const changedAt = await findNewestChange(ctx, connection, store.id, market);
+            if (changedAt.getTime() > indexedAt.getTime() + CLOCK_TOLERANCE_MS) {
+                findings.push(
+                    finding(ctx, {
+                        ...target,
+                        code: 'store.search.index-stale',
+                        severity: StoreReadinessSeverity.WARNING,
+                        message: 'search-index-stale',
+                        variables: {
+                            ...names,
+                            changedAt: changedAt.toISOString(),
+                            indexedAt: indexedAt.toISOString(),
+                        },
+                    }),
+                );
+            }
+        }
+        return findings;
     }
-    const target = { storeId: store.id, dashboardUrl: '/products' };
-    const findings: StoreReadinessFinding[] = [];
-    for (const market of markets) {
-        // The indexer prices each Market in the Zone which the strategy picks without an Order, and
-        // skips a Market for which it picks none
-        if (!(await taxZoneStrategy.determineTaxZone(ctx, allZones, market))) {
-            continue;
-        }
-        const { indexed, indexedAt } = await readMarketIndex(ctx, connection, market.id);
-        if (indexed === 0 || !indexedAt) {
-            findings.push(
-                toFinding(
-                    searchIndexMissing,
-                    StoreReadinessSeverity.ERROR,
-                    { store, market, variants },
-                    target,
-                ),
-            );
-            continue;
-        }
-        if (indexed < variants) {
-            findings.push(
-                toFinding(
-                    searchIndexIncomplete,
-                    StoreReadinessSeverity.WARNING,
-                    { store, market, indexed, variants },
-                    target,
-                ),
-            );
-        }
-        const changedAt = await findNewestChange(ctx, connection, storeId, market);
-        if (changedAt.getTime() > indexedAt.getTime() + CLOCK_TOLERANCE_MS) {
-            findings.push(
-                toFinding(
-                    searchIndexStale,
-                    StoreReadinessSeverity.WARNING,
-                    { store, market, changedAt, indexedAt },
-                    target,
-                ),
-            );
-        }
-    }
-    return findings;
 }
 
 /**

@@ -39,14 +39,17 @@ type StoreReadinessFinding {
     "A namespaced code, such as store.market.no-default-tax-zone."
     code: String!
     severity: StoreReadinessSeverity!
+    "The finding, in the language of the request."
     message: String!
+    "The Store the finding is about. Null for the setup that no Store owns, such as a global Zone."
     storeId: ID
-    zoneId: ID
+    "The type of the entity the finding is about, such as Market or Zone."
+    entityType: String
+    "The ID of the entity the finding is about."
+    entityId: ID
     countryCode: String
     taxCategoryId: ID
     fixes: [StoreReadinessFix!]!
-    "A Dashboard path where a person can fix the finding, such as /shipping-methods."
-    dashboardUrl: String
     "The Market and the count of a store.market.missing-prices finding."
     missingPrices: StoreReadinessMissingPrices
 }
@@ -64,14 +67,16 @@ type StoreReadinessMissingPrices {
 }
 
 """
-A way to fix a finding: an MCP admin tool, as the vendure mcp server names it, and the input to call
-it with. Some inputs are templates, and the description says which values to fill in. IDs in the
-input are the database IDs the MCP tools take, which differ from the Admin API's IDs only when an
-EntityIdStrategy encodes them.
+A change that fixes a finding. The id names the change, such as tax-rate.create, and the input holds
+the values it needs. Some inputs are templates, and the description says which values to fill in. IDs
+in the input are database IDs, which differ from the Admin API's IDs only when an EntityIdStrategy
+encodes them.
 """
 type StoreReadinessFix {
-    path: [String!]!
+    "A namespaced id of the change, such as tax-rate.create or zone.update-members."
+    id: String!
     input: JSON!
+    "What the change does, in the language of the request."
     description: String!
 }
 
