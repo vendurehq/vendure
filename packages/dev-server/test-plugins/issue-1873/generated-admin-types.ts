@@ -804,7 +804,7 @@ export type CreateProductVariantInput = {
     taxCategoryId?: InputMaybe<Scalars['ID']>;
     trackInventory?: InputMaybe<GlobalFlag>;
     translations: Array<ProductVariantTranslationInput>;
-    useStoreOutOfStockThreshold?: InputMaybe<Scalars['Boolean']>;
+    useGlobalOutOfStockThreshold?: InputMaybe<Scalars['Boolean']>;
 };
 
 export type CreateProductVariantOptionInput = {
@@ -4074,7 +4074,7 @@ export type ProductVariant = Node & {
     trackInventory: GlobalFlag;
     translations: Array<ProductVariantTranslation>;
     updatedAt: Scalars['DateTime'];
-    useStoreOutOfStockThreshold: Scalars['Boolean'];
+    useGlobalOutOfStockThreshold: Scalars['Boolean'];
 };
 
 export type ProductVariantStockMovementsArgs = {
@@ -4098,7 +4098,7 @@ export type ProductVariantFilterParameter = {
     stockOnHand?: InputMaybe<NumberOperators>;
     trackInventory?: InputMaybe<StringOperators>;
     updatedAt?: InputMaybe<DateOperators>;
-    useStoreOutOfStockThreshold?: InputMaybe<BooleanOperators>;
+    useGlobalOutOfStockThreshold?: InputMaybe<BooleanOperators>;
 };
 
 export type ProductVariantList = PaginatedList & {
@@ -5513,7 +5513,7 @@ export type UpdateProductVariantInput = {
     taxCategoryId?: InputMaybe<Scalars['ID']>;
     trackInventory?: InputMaybe<GlobalFlag>;
     translations?: InputMaybe<Array<ProductVariantTranslationInput>>;
-    useStoreOutOfStockThreshold?: InputMaybe<Scalars['Boolean']>;
+    useGlobalOutOfStockThreshold?: InputMaybe<Scalars['Boolean']>;
 };
 
 export type UpdatePromotionInput = {
