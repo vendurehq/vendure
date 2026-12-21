@@ -136,24 +136,28 @@ option:
   is the purpose of the plugin.
 
 ```ts title="src/plugins/token-cart/token-cart.plugin.ts"
-import { VendurePlugin } from '@vendure/core';
+import { getBaseStrategy, VendurePlugin } from '@vendure/core';
 import { TokenActiveOrderStrategy } from './token-active-order-strategy';
 
 @VendurePlugin({
     configuration: config => {
-        config.orderOptions.activeOrderStrategy = [
-            ...(config.orderOptions.activeOrderStrategy ?? []),
-            new TokenActiveOrderStrategy(),
-        ];
+        const { activeOrderStrategy } = config.orderOptions;
+        if (!activeOrderStrategy.some(s => getBaseStrategy(s) instanceof TokenActiveOrderStrategy)) {
+            // First, because the default strategy returns or creates the Order of the session,
+            // and the entries after it would not be called.
+            config.orderOptions.activeOrderStrategy = [new TokenActiveOrderStrategy(), ...activeOrderStrategy];
+        }
         return config;
     },
 })
 export class TokenCartPlugin {}
 ```
 
-A plugin that must be called before the existing entries puts its entry first in the new array. The project has the
-last word on the order and the content of a list: it can put a plugin of its own at the end of the `plugins` array
-and set the list there.
+The `configuration` functions can run more than once in a process, for example when the server and the worker are
+bootstrapped in one process, so add an entry only if the list does not have one of its class yet. Put the entry first
+in the new array if it must be called before the existing entries, and last otherwise. The project has the last word
+on the order and the content of a list: it can put a plugin of its own at the end of the `plugins` array and set the
+list there.
 
 ```ts title="src/vendure-config.ts"
 @VendurePlugin({
