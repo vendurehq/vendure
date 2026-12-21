@@ -2031,16 +2031,32 @@ export function readChannelsEntityMapping(
         };
     }
     const merged = mergeUpgradeEntityMapping(project?.mapping, packageEntities);
-    if (merged.conflicts.length) {
+    const differently = merged.conflicts.filter(c => !c.skipped);
+    if (differently.length) {
         throw new Error(
             'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
-                merged.conflicts
+                differently
                     .map(
                         c =>
                             `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
                     )
                     .join('; ') +
                 `. Give each of these entities its v4 shape in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
+        );
+    }
+    const skippedUnnamed = merged.conflicts.filter(c => c.skipped);
+    if (skippedUnnamed.length) {
+        throw new Error(
+            'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
+                'and does not name each of these join tables: ' +
+                skippedUnnamed
+                    .map(
+                        c =>
+                            `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
+                    )
+                    .join('; ') +
+                `. In the "entities" of ${UPGRADE_DECISIONS_FILE}, give each join table an entry with its name, ` +
+                'for example { "shape": "Skip", "channelJoinTable": "<table>" }.',
         );
     }
     const packages: Record<string, string> = {};

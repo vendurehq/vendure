@@ -344,6 +344,53 @@ describe('runPreflight()', () => {
         );
     });
 
+    it('blocks a short Skip of an entity that packages declare with different join tables', async () => {
+        const db = fakeSchema({ ...v3Tables(), a_quote: {}, b_quote: {} });
+        const packageEntities = [
+            {
+                package: 'a-plugin',
+                entity: 'Quote',
+                shape: 'StoreRecord' as const,
+                channelJoinTable: 'a_quote',
+            },
+            { package: 'b-plugin', entity: 'Quote', shape: 'Owned' as const, channelJoinTable: 'b_quote' },
+        ];
+        const ambiguous = await runPreflight(
+            input({
+                db,
+                decisions: { ...decisions, decisions: { entities: { Quote: 'Skip' } }, packageEntities },
+            }),
+        );
+        expect(ambiguous.findings[0]).toMatchObject({
+            code: PREFLIGHT_CODES.entitiesPackageConflict,
+            severity: 'blocker',
+        });
+        expect(ambiguous.findings[0].message).toContain(
+            'skips Quote, which the packages a-plugin, b-plugin declare with different v3 join tables, ' +
+                'and does not name the join tables a_quote, b_quote',
+        );
+
+        const named = await runPreflight(
+            input({
+                db,
+                decisions: {
+                    ...decisions,
+                    decisions: {
+                        entities: {
+                            Quote: { shape: 'Skip', channelJoinTable: 'a_quote' },
+                            OtherQuote: { shape: 'Skip', channelJoinTable: 'b_quote' },
+                        },
+                    },
+                    packageEntities,
+                },
+            }),
+        );
+        expect(named.findings.map(f => `${f.severity} ${f.code}`)).toEqual([
+            'info entities-skipped',
+            'info backup-consent',
+        ]);
+    });
+
     it('names the default join table of an entity as the naming strategy of TypeORM does', () => {
         const naming = new typeorm.DefaultNamingStrategy();
         for (const entity of ['Quote', 'QuoteTemplate', 'B2BAccount', 'HTMLPage', 'Item2Go', 'ABTest']) {
