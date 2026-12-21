@@ -143,15 +143,17 @@ export class PaymentMethodService {
     /**
      * @description
      * Whether the PaymentMethod's Market and SalesChannel restrictions allow the Market and the
-     * SalesChannel of the Order, or of the context when no Order is given. A seller Order has the
-     * Market and SalesChannel of its aggregate Order. The method must have its `markets` and
-     * `salesChannels` relations loaded.
+     * SalesChannel of the Order, or of the context when no Order is given. With an Order, only the
+     * Order's own Market and SalesChannel count, as for the `market` and `sales_channel` promotion
+     * conditions: an Order without one is not offered a method restricted to some. A seller Order
+     * has the Market and SalesChannel of its aggregate Order. The method must have its `markets`
+     * and `salesChannels` relations loaded.
      *
      * @since 4.0.0
      */
-    isOffered(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
-        const marketId = order?.marketId ?? ctx.market?.id;
-        const salesChannelId = order?.salesChannelId ?? ctx.salesChannel?.id;
+    isAvailableFor(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
+        const marketId = order ? order.marketId : ctx.market?.id;
+        const salesChannelId = order ? order.salesChannelId : ctx.salesChannel?.id;
         return (
             restrictionAllows(paymentMethod.markets, marketId) &&
             restrictionAllows(paymentMethod.salesChannels, salesChannelId)
@@ -408,7 +410,7 @@ export class PaymentMethodService {
 
     async getActivePaymentMethods(ctx: RequestContext): Promise<PaymentMethod[]> {
         const paymentMethods = await this.getEnabledStorePaymentMethods(ctx);
-        return paymentMethods.filter(method => this.isOffered(ctx, method));
+        return paymentMethods.filter(method => this.isAvailableFor(ctx, method));
     }
 
     /**
@@ -435,7 +437,7 @@ export class PaymentMethodService {
         order: Order,
     ): PaymentMethod[] {
         return paymentMethods.filter(
-            method => isVisibleInStore(method, ctx.store?.id) && this.isOffered(ctx, method, order),
+            method => isVisibleInStore(method, ctx.store?.id) && this.isAvailableFor(ctx, method, order),
         );
     }
 

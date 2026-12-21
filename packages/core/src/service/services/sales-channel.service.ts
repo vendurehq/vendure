@@ -19,15 +19,15 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
-import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
-import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { findPaymentMethodsRestrictedTo } from '../helpers/payment-method-restrictions/find-payment-methods-restricted-to';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import {
     addCatalogLinks,
     clearCatalogLinks,
@@ -258,8 +258,9 @@ export class SalesChannelService {
     async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
         await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LINKS, input);
-        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
-        return salesChannel;
+        const updated = await assertFound(this.findOne(ctx, salesChannel.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -282,8 +283,9 @@ export class SalesChannelService {
             ASSORTMENT_LINKS,
             input,
         );
-        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
-        return salesChannel;
+        const updated = await assertFound(this.findOne(ctx, salesChannel.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -313,13 +315,10 @@ export class SalesChannelService {
             };
         }
         // Deleting it would drop the join rows and widen each such method to every SalesChannel
-        const paymentMethods = await this.connection
-            .getRepository(ctx, PaymentMethod)
-            .createQueryBuilder('paymentMethod')
-            .innerJoin('paymentMethod.salesChannels', 'salesChannel', 'salesChannel.id = :id', { id })
-            .select(['paymentMethod.id', 'paymentMethod.code'])
-            .orderBy('paymentMethod.code', 'ASC')
-            .getMany();
+        const paymentMethods =
+            (await findPaymentMethodsRestrictedTo(this.connection, ctx, 'salesChannels', [id])).get(
+                String(id),
+            ) ?? [];
         if (paymentMethods.length) {
             return {
                 result: DeletionResult.NOT_DELETED,

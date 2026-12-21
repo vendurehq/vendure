@@ -7,6 +7,7 @@ import {
     DefaultOrderPlacedStrategy,
     mergeConfig,
     migratePaymentMethodOwners,
+    Order,
     Payment,
     PaymentMethod,
     PaymentMethodHandler,
@@ -131,6 +132,13 @@ const SET_PRODUCTS_LISTING = gql`
 const ACTIVE_METHODS = gql`
     query ActiveMethods {
         activePaymentMethods {
+            code
+        }
+    }
+`;
+const ELIGIBLE_METHODS = gql`
+    query EligibleMethods {
+        eligiblePaymentMethods {
             code
         }
     }
@@ -339,6 +347,42 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
         await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [] } });
         await adminClient.query(DELETE_MARKET, { id: at.id });
+    });
+
+    it("judges an Order by the Order's own Market, not by the request's", async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const nl = await createMarket(adminClient, {
+            storeId: defaultStoreId,
+            code: 'nl',
+            currencyCode: CurrencyCode.USD,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+        await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [nl.id] } });
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setMarketCode('nl');
+        try {
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            const eligibleCodes = async () =>
+                (await shopClient.query(ELIGIBLE_METHODS)).eligiblePaymentMethods.map((m: any) => m.code);
+            expect(await eligibleCodes()).toEqual(['shared']);
+
+            // An Order without a Market is not offered a method restricted to some, even when
+            // the request is in one of them
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .update((addItemToOrder as { id: string }).id.replace(/^T_/, ''), { marketId: null });
+            expect(await eligibleCodes()).toEqual([]);
+        } finally {
+            shopClient.setMarketCode(null);
+            await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [] } });
+            await adminClient.query(DELETE_MARKET, { id: nl.id });
+        }
     });
 
     it('offers a restricted method through its SalesChannels only, and through all with an empty list', async () => {

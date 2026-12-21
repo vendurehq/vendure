@@ -32,7 +32,6 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
-import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -40,6 +39,7 @@ import {
     relabelBasePriceLists,
     removeMarketsFromPriceLists,
 } from '../helpers/price-list/base-price-lists';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/utils/catalog-links';
 import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
@@ -286,8 +286,9 @@ export class MarketService {
     async addToAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
         await addCatalogLinks(this.connection, ctx, Market, market, ASSORTMENT_LINKS, input);
-        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
-        return market;
+        const updated = await assertFound(this.findOne(ctx, market.id));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -300,8 +301,9 @@ export class MarketService {
     async removeFromAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
         await removeCatalogLinks(this.connection, ctx, Market, market.id, ASSORTMENT_LINKS, input);
-        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
-        return market;
+        const updated = await assertFound(this.findOne(ctx, market.id));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
