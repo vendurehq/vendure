@@ -1843,8 +1843,24 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
 
                     capShippingDiscounts(order);
 
-                    // 300 and 400 scaled by 500/700; the last takes the rounding remainder
+                    // 300 and 400 scaled by 500/700, rounded so that they add up to 500
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-214, -10, -286]);
+                });
+
+                // Rounding each discount to the nearest unit can overshoot the price; a discount
+                // that took the rest would then be positive
+                it('scales no discount below 0 when rounding the others would overshoot the price', () => {
+                    const shippingLine = new ShippingLine({
+                        listPrice: 2,
+                        listPriceIncludesTax: false,
+                        taxLines: [],
+                        adjustments: [1, 2, 3, 4].map(n => promotionAdjustment(`PROMOTION:${n}`, -1)),
+                    });
+                    const order = new Order({ shippingLines: [shippingLine] });
+
+                    capShippingDiscounts(order);
+
+                    expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-1, -1, 0, 0]);
                 });
 
                 it('leaves a discount within the shipping price untouched', () => {

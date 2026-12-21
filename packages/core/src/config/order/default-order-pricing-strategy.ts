@@ -9,11 +9,11 @@ import { Injector } from '../../common/injector';
 import { linePriceMap } from '../../common/order-pricing/external-line-prices';
 import {
     groupRoundedTax,
-    largestRemainder,
     priceChargesFromRates,
     PricedPart,
     splitTax,
 } from '../../common/order-pricing/group-rounded-tax';
+import { largestRemainder, prorate } from '../../common/order-pricing/largest-remainder';
 import {
     ChargeTaxLines,
     isTaxedLikeLine,
@@ -74,7 +74,7 @@ import {
     SurchargePriceResult,
 } from './order-pricing-strategy';
 
-export { largestRemainder, splitTax };
+export { largestRemainder, prorate, splitTax };
 
 type StepsModule = typeof import('../../service/helpers/order-pricing/order-pricing-steps');
 
