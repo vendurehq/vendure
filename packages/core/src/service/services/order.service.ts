@@ -4547,7 +4547,7 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * @since 3.8.0
      */
-    async applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> {
+    async repriceOrderIfStale(ctx: RequestContext, order: Order): Promise<Order> {
         if (!order.active || order.state !== 'AddingItems') {
             return order;
         }

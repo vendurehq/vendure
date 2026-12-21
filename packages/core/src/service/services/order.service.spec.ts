@@ -102,9 +102,9 @@ describe('OrderService pricing reasons', () => {
         expect(runs.map(r => r.reason)).toEqual(['cart']);
     });
 
-    it('applyPriceAdjustmentsIfStale prices a stale cart as a recalculation, keeping its shipping', async () => {
+    it('repriceOrderIfStale prices a stale cart as a recalculation, keeping its shipping', async () => {
         const { service, runs } = createService();
-        await service.applyPriceAdjustmentsIfStale(createContext(), createOrder());
+        await service.repriceOrderIfStale(createContext(), createOrder());
         expect(runs).toHaveLength(1);
         expect(runs[0].reason).toBe('recalculation');
         expect(runs[0].options).toEqual({ recalculateShipping: false, recalculateShippingPromotions: true });
