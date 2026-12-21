@@ -10,6 +10,8 @@ import {
     PluginCommonModule,
     RequestContext,
     RequestContextService,
+    SalesChannel,
+    SalesChannelService,
     Store,
     StoreService,
     TransactionalConnection,
@@ -24,6 +26,7 @@ import {
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { In } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
@@ -294,6 +297,29 @@ describe('SalesChannels', () => {
         });
 
         it('loads the default Markets of a list of SalesChannels with one query', async () => {
+            // Distinct Markets, so that a loader which dedupes equal ids cannot hide a query per SalesChannel
+            const marketIds: string[] = [];
+            for (const code of ['batch-a', 'batch-b', 'batch-c']) {
+                const { id } = await createMarket(adminClient, {
+                    code,
+                    currencyCode: CurrencyCode.USD,
+                    defaultTaxZoneId: 'T_1',
+                    defaultShippingZoneId: 'T_1',
+                });
+                marketIds.push(id);
+                await adminClient.query(createSalesChannelDocument, {
+                    input: { code: `batch-${code}`, defaultMarketId: id },
+                });
+            }
+            // The entities come without their Market loaded, as a plugin reads them
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const channels = await server.app
+                .get(TransactionalConnection)
+                .getRepository(ctx, SalesChannel)
+                .find({
+                    where: { code: In(['batch-batch-a', 'batch-batch-b', 'batch-batch-c']) },
+                });
+            expect(channels).toHaveLength(3);
             const dataSource = server.app.get(TransactionalConnection).rawConnection as any;
             const originalLogger = dataSource.logger;
             const marketQueries: string[] = [];
@@ -309,17 +335,19 @@ describe('SalesChannels', () => {
                 logMigration: () => undefined,
                 log: () => undefined,
             };
-            let salesChannels: Awaited<ReturnType<typeof adminClient.query>>['salesChannels'];
+            let markets;
             try {
-                ({ salesChannels } = await adminClient.query(salesChannelsDocument, {}));
+                markets = await Promise.all(
+                    channels.map(c => server.app.get(SalesChannelService).getDefaultMarket(ctx, c)),
+                );
             } finally {
                 dataSource.logger = originalLogger;
             }
-            expect(salesChannels.items.find((s: any) => s.id === app.id)?.defaultMarket?.code).toBe(
-                DEFAULT_STORE_CODE,
+            expect(markets.map(m => String(m?.id)).sort()).toEqual(
+                marketIds.map(id => id.replace('T_', '')).sort(),
             );
-            // Listing the default Markets takes at most one query, whatever the number of SalesChannels
-            expect(marketQueries.length).toBeLessThanOrEqual(2);
+            // One query for the three Markets, not one per SalesChannel
+            expect(marketQueries).toHaveLength(1);
         });
 
         it('gets a generated token when none is given', async () => {

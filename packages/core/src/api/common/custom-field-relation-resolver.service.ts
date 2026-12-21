@@ -354,9 +354,10 @@ export class CustomFieldRelationResolverService {
         // batchLoad() selects the whole variant, so taxCategoryId is always present. A variant with
         // no TaxCategory is left without one, as before.
         if (!variant.taxCategory && variant.taxCategoryId != null) {
-            variant.taxCategory = (await this.entityLoader
-                .byId(ctx, TaxCategory)
-                .load(variant.taxCategoryId)) as TaxCategory;
+            const taxCategory = await this.entityLoader.byId(ctx, TaxCategory).load(variant.taxCategoryId);
+            if (taxCategory) {
+                variant.taxCategory = taxCategory;
+            }
         }
         return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
     }

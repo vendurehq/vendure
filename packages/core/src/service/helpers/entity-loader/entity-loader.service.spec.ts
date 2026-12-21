@@ -56,4 +56,25 @@ describe('EntityLoaderService', () => {
         expect(find.mock.calls[1][0]).toMatchObject({ withDeleted: true });
         expect(find.mock.calls[0][0].withDeleted).toBeUndefined();
     });
+
+    it('shares a loader between relation trees that differ only in key order', async () => {
+        const { find, service } = setup([new Seller({ id: 1 })]);
+        const ctx = {} as RequestContext;
+
+        await service.byId(ctx, Seller, { relations: { a: true, b: { c: true, d: true } } as any }).load(1);
+        await service.byId(ctx, Seller, { relations: { b: { d: true, c: true }, a: true } as any }).load(1);
+
+        expect(find).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps apart two entity classes with the same name', async () => {
+        const { find, service } = setup([new Seller({ id: 1 })]);
+        const ctx = {} as RequestContext;
+        const Other = { [Seller.name]: class extends Seller {} }[Seller.name];
+
+        await service.byId(ctx, Seller).load(1);
+        await service.byId(ctx, Other).load(1);
+
+        expect(find).toHaveBeenCalledTimes(2);
+    });
 });

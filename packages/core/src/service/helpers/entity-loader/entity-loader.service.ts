@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { FindOptionsRelations, In } from 'typeorm';
+import { FindOptionsRelations, FindOptionsWhere, In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -67,23 +67,56 @@ export class EntityLoaderService {
         entity: Type<T>,
         options: EntityLoaderOptions<T> = {},
     ): DataLoader<ID, T | undefined, string> {
-        const cacheKey = `EntityLoaderService.byId:${entity.name}:${options.withDeleted ? 'withDeleted' : ''}:${JSON.stringify(options.relations ?? {})}`;
-        return this.requestContextCache.get(
+        // Keyed by the class, not its name, so that two entities with the same class name stay apart
+        const loadersByEntity = this.requestContextCache.get(
             ctx,
-            cacheKey,
+            EntityLoaderService,
             () =>
-                new DataLoader<ID, T | undefined, string>(
-                    async ids => {
-                        const found = await this.connection.getRepository(ctx, entity).find({
-                            where: { id: In([...ids]) } as any,
-                            relations: options.relations,
-                            withDeleted: options.withDeleted,
-                        });
-                        const byId = new Map<string, T>(found.map(e => [String(e.id), e]));
-                        return ids.map(id => byId.get(String(id)));
-                    },
-                    { maxBatchSize: MAX_BATCH_SIZE, cacheKeyFn: String },
-                ),
+                new Map<
+                    Type<VendureEntity>,
+                    Map<string, DataLoader<ID, VendureEntity | undefined, string>>
+                >(),
         );
+        let loaders = loadersByEntity.get(entity);
+        if (!loaders) {
+            loaders = new Map();
+            loadersByEntity.set(entity, loaders);
+        }
+        const optionsKey = `${options.withDeleted ? 'withDeleted' : ''}:${stableStringify(options.relations ?? {})}`;
+        let loader = loaders.get(optionsKey);
+        if (!loader) {
+            loader = new DataLoader<ID, VendureEntity | undefined, string>(
+                async ids => {
+                    const where: FindOptionsWhere<VendureEntity> = { id: In([...ids]) };
+                    const found = await this.connection.getRepository(ctx, entity).find({
+                        where: where as FindOptionsWhere<T>,
+                        relations: options.relations,
+                        withDeleted: options.withDeleted,
+                    });
+                    const byId = new Map<string, T>(found.map(e => [String(e.id), e]));
+                    return ids.map(id => byId.get(String(id)));
+                },
+                { maxBatchSize: MAX_BATCH_SIZE, cacheKeyFn: String },
+            );
+            loaders.set(optionsKey, loader);
+        }
+        return loader as DataLoader<ID, T | undefined, string>;
     }
+}
+
+/**
+ * Serialises a value with its object keys sorted, so that two relation trees which differ only in
+ * key order give the same string.
+ */
+function stableStringify(value: unknown): string {
+    if (value == null || typeof value !== 'object') {
+        return JSON.stringify(value);
+    }
+    if (Array.isArray(value)) {
+        return `[${value.map(stableStringify).join(',')}]`;
+    }
+    const entries = Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, val]) => `${JSON.stringify(key)}:${stableStringify(val)}`);
+    return `{${entries.join(',')}}`;
 }
