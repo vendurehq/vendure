@@ -1,6 +1,7 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { InternalServerError } from '../../common/error/errors';
 import { dummyPaymentHandler } from '../../config/payment/dummy-payment-method-handler';
 import { ISO_COUNTRIES } from '../base-data/iso-countries';
 import {
@@ -76,10 +77,12 @@ export async function seedPreset(
 ): Promise<PresetResult> {
     const store = ctx.store;
     if (!store) {
-        throw new Error('A preset is applied to the only Store, but there is none, or there are several');
+        throw new InternalServerError(
+            'A preset is applied to the only Store, but there is none, or there are several',
+        );
     }
     if (!(await services.storeService.getStoreMarkets(ctx, store.id)).length) {
-        throw new Error(`The Store "${store.code}" has no Market`);
+        throw new InternalServerError(`The Store "${store.code}" has no Market`);
     }
     const { paymentMethods, notices } = testPaymentMethod(services);
     const created = await seedBaseData(ctx, services, toBaseDataPlan(preset, paymentMethods));
