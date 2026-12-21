@@ -2,7 +2,7 @@ import { Type } from '@vendure/common/lib/shared-types';
 
 /**
  * The registries of the owner decorators, with no entity imports, so that the DataSource setup
- * can read them without loading the entity graph (as `channel-assignment-registry.ts` does).
+ * can read them without loading the entity graph (as `store-assignment-registry.ts` does).
  */
 
 /**

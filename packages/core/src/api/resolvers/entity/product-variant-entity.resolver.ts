@@ -16,9 +16,9 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import {
     ApiPurchasableStatus,
     toApiPurchasableStatus,
@@ -217,7 +217,7 @@ export class ProductVariantAdminEntityResolver {
         private productVariantService: ProductVariantService,
         private stockMovementService: StockMovementService,
         private stockLevelService: StockLevelService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
         private priceListService: PriceListService,
@@ -240,7 +240,7 @@ export class ProductVariantAdminEntityResolver {
         return resolveEnabledInStore(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             ProductVariant,
             CacheKey.ProductVariantEnabledInChannelLoader,
             productVariant,
@@ -306,7 +306,7 @@ export class ProductVariantAdminEntityResolver {
         return resolveStoreIdsOfMember(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             ProductVariant,
             CacheKey.ProductVariantStoreIdsLoader,
             productVariant.id,

@@ -8,7 +8,7 @@ import {
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
-    ChannelAssignmentService,
+    StoreAssignmentService,
     Collection,
     CollectionModificationEvent,
     CollectionService,
@@ -824,7 +824,7 @@ describe('Store globalCatalog', () => {
             id: number,
             storeId: number,
         ) {
-            const service = server.app.get(ChannelAssignmentService);
+            const service = server.app.get(StoreAssignmentService);
             const qb = repository<any>(entityType)
                 .createQueryBuilder('entity')
                 .where('entity.id = :id', { id });

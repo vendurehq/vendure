@@ -2,13 +2,13 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { VendureEntity } from '../base/base.entity';
-import { StoreAssignmentEntity } from '../channel-assignment/channel-assignment';
 import { CustomListingFields, CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
+import { StoreAssignmentEntity } from '../store-assignment/store-assignment';
 import { Store } from '../store/store.entity';
 
 /**

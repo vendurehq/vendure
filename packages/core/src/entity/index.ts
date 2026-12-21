@@ -9,12 +9,12 @@ export * from './authentication-method/authentication-method.entity';
 export * from './authentication-method/external-authentication-method.entity';
 export * from './authentication-method/native-authentication-method.entity';
 export * from './base/base.entity';
-export * from './channel-assignment/channel-assignment';
-export * from './channel-assignment/channel-assignment.entities';
+export * from './store-assignment/store-assignment';
+export * from './store-assignment/store-assignment.entities';
 export type {
-    ChannelCustomFieldRelations,
-    ChannelCustomFieldsOptions,
-} from './channel-assignment/channel-custom-fields';
+    StoreCustomFieldRelations,
+    StoreCustomFieldsOptions,
+} from './store-assignment/store-custom-fields';
 export * from './collection/collection-asset.entity';
 export * from './collection/collection-translation.entity';
 export * from './collection/collection.entity';

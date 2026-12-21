@@ -15,8 +15,8 @@ import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/s
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { storeCatalogMemberCondition } from '../channel-assignment/store-catalog-membership';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
+import { storeCatalogMemberCondition } from '../store-assignment/store-catalog-membership';
 import { getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
@@ -95,7 +95,7 @@ export class SlugValidator {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     /**
@@ -184,7 +184,7 @@ export class SlugValidator {
             .select('base.id', 'id')
             .distinct(true);
         assignedQb.andWhere(
-            this.channelAssignmentService.storeCatalogConditionOrThrow(
+            this.storeAssignmentService.storeCatalogConditionOrThrow(
                 assignedQb,
                 baseType,
                 'base',
@@ -227,7 +227,7 @@ export class SlugValidator {
             .andWhere('base.id NOT IN (:...baseIds)', { baseIds })
             .andWhere('translation.slug IN (:...slugs)', { slugs: unique(incoming.map(t => t.slug)) });
         existingQb.andWhere(
-            this.channelAssignmentService.storeCatalogConditionOrThrow(
+            this.storeAssignmentService.storeCatalogConditionOrThrow(
                 existingQb,
                 baseType,
                 'base',
@@ -274,7 +274,7 @@ export class SlugValidator {
             // one on sale with the same slug. A Product which only a Seller sells is on sale.
             const listed =
                 ctx.apiType === 'shop'
-                    ? this.channelAssignmentService.storeCatalogCondition(
+                    ? this.storeAssignmentService.storeCatalogCondition(
                           qb,
                           baseType,
                           'base',
@@ -286,7 +286,7 @@ export class SlugValidator {
             if (listed) {
                 qb.andWhere(listed);
             } else {
-                this.channelAssignmentService.restrictToStoreMembers(qb, baseType, 'base', storeId);
+                this.storeAssignmentService.restrictToStoreMembers(qb, baseType, 'base', storeId);
             }
         }
         qb.select('base.id', 'id');
@@ -441,7 +441,7 @@ export class SlugValidator {
         if (member) {
             return member;
         }
-        const meta = this.channelAssignmentService.getMetadata(baseType);
+        const meta = this.storeAssignmentService.getMetadata(baseType);
         if (!meta) {
             return '1 = 0';
         }
@@ -462,7 +462,7 @@ export class SlugValidator {
         translationEntity: Type<any>,
         baseIds: ID[],
     ): Promise<Array<{ id: ID; storeId: ID }>> {
-        const meta = this.channelAssignmentService.getMetadata(this.getBaseType(translationEntity));
+        const meta = this.storeAssignmentService.getMetadata(this.getBaseType(translationEntity));
         if (!meta) {
             return [];
         }

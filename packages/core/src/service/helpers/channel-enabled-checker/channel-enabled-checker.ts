@@ -8,13 +8,13 @@ import { RequestContextCacheService } from '../../../cache/request-context-cache
 import { CacheKey } from '../../../common/constants';
 import { UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ProductStore } from '../../../entity/store-assignment/store-assignment.entities';
 import { StoreService } from '../../services/store.service';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 
 import {
     CatalogGateReason,
@@ -130,7 +130,7 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
 @Injectable()
 export class ChannelEnabledChecker {
     constructor(
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private connection: TransactionalConnection,
         private requestContextCache: RequestContextCacheService,
         private storeService: StoreService,
@@ -140,7 +140,7 @@ export class ChannelEnabledChecker {
      * @description
      * Returns whether the entity is available in the active Store: enabled globally, and listed
      * in the Store, with or without a row there (see
-     * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
+     * `StoreAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
      * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
      * global list. So an `ALL` Store sells a global variant without a Listing, at its global price
@@ -160,14 +160,14 @@ export class ChannelEnabledChecker {
         if (entityType === ProductVariant && !(await this.hasPriceInStore(ctx, entity))) {
             return false;
         }
-        const assignment = await this.channelAssignmentService.getAssignment<ProductStore | Listing>(
+        const assignment = await this.storeAssignmentService.getAssignment<ProductStore | Listing>(
             ctx,
             entityType,
             entity,
             ctx.storeId,
         );
         if (assignment) {
-            const { listedWhen } = this.channelAssignmentService.getMetadataOrThrow(entityType);
+            const { listedWhen } = this.storeAssignmentService.getMetadataOrThrow(entityType);
             return isEnabledInChannel(
                 entity.enabled,
                 (assignment as any)[listedWhen.property] === listedWhen.listed,
@@ -198,7 +198,7 @@ export class ChannelEnabledChecker {
         if (!entity.enabled) {
             return false;
         }
-        const sellerOffered = await this.channelAssignmentService.getIdsListedInStore(
+        const sellerOffered = await this.storeAssignmentService.getIdsListedInStore(
             ctx,
             entityType,
             [entity.id],
@@ -223,7 +223,7 @@ export class ChannelEnabledChecker {
                 () =>
                     new DataLoader<ID, boolean, string>(
                         async ids => {
-                            const listed = await this.channelAssignmentService.getIdsListedInStore(
+                            const listed = await this.storeAssignmentService.getIdsListedInStore(
                                 ctx,
                                 entityType,
                                 [...ids],
@@ -241,7 +241,7 @@ export class ChannelEnabledChecker {
      * @description
      * Restricts the query to entities which are available in the active Store: enabled globally,
      * and listed in the Store, with or without a row there (see
-     * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
+     * `StoreAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
      * in the Store. No separate join on `channels` is needed. `alias` is the alias of the Product
      * or ProductVariant in the query, and defaults to the query's main alias.
      *
@@ -268,7 +268,7 @@ export class ChannelEnabledChecker {
         alias: string,
     ): void {
         const condition = (kind: 'listed' | 'offered') =>
-            this.channelAssignmentService.storeCatalogConditionOrThrow(
+            this.storeAssignmentService.storeCatalogConditionOrThrow(
                 qb,
                 entityType,
                 alias,
@@ -466,8 +466,8 @@ export class ChannelEnabledChecker {
             throw new UserInputError('error.seller-product-not-sold-by-shop');
         }
         const { property, listed, offSale } =
-            this.channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
-        await this.channelAssignmentService.update<ProductStore | Listing>(ctx, entityType, ids, [targetId], {
+            this.storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
+        await this.storeAssignmentService.update<ProductStore | Listing>(ctx, entityType, ids, [targetId], {
             [property]: input.enabledInChannel ? listed : offSale,
         });
     }

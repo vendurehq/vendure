@@ -18,8 +18,9 @@ import {
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
-import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { requireAssignmentScopeId } from '../../../entity/store-assignment/assignment-scope-id';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
+import { StoreCustomFieldService } from '../store-custom-field/store-custom-field.service';
 import { restrictOrdersToReadStore } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
@@ -37,7 +38,8 @@ export class CustomFieldRelationService {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
+        private storeCustomFieldService: StoreCustomFieldService,
     ) {}
 
     /**
@@ -148,14 +150,14 @@ export class CustomFieldRelationService {
             return;
         }
         // The values which a save() through the TransactionalConnection already wrote are left out
-        const toWrite = this.channelAssignmentService.withoutPersistedValues(
+        const toWrite = this.storeCustomFieldService.withoutPersistedValues(
             ctx,
             entityType,
             entity,
             rowScopeId(),
             values,
         );
-        await this.channelAssignmentService.updateCustomFields(
+        await this.storeCustomFieldService.updateCustomFields(
             ctx,
             entityType,
             entity.id,
@@ -254,7 +256,7 @@ export class CustomFieldRelationService {
             // A global context without a Store links to the entities of every Store
             const storeId = channelId ?? getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(qb, field.entity, 'target', storeId);
+                this.storeAssignmentService.restrictToStoreMembers(qb, field.entity, 'target', storeId);
             }
         } else if (scope.order) {
             if (channelId != null) {
@@ -295,7 +297,7 @@ export class CustomFieldRelationService {
      * Returns the relation paths, such as `customFields.featuredAsset`, of the relation custom
      * fields which the input sets. Pass them when reloading the entity after an update, so that the
      * reloaded entity holds the relations the input set. Store-scoped fields are left out: they
-     * are stored on the channel assignment entity, so they are not relations of the entity.
+     * are stored on the Store assignment entity, so they are not relations of the entity.
      */
     getRelationPathsInInput<T extends HasCustomFields & VendureEntity>(
         entityType: Type<T>,

@@ -14,8 +14,8 @@ import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
-import { getStoreIdsOf } from '../helpers/channel-assignment/store-catalog-membership';
 import { BasePriceService } from '../helpers/price-list/base-price.service';
+import { getStoreIdsOf } from '../helpers/store-assignment/store-catalog-membership';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { SellerService } from './seller.service';

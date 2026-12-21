@@ -10,7 +10,7 @@ import {
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../entity/store-assignment/store-assignment-registry';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
@@ -927,7 +927,7 @@ async function migratePluginEntities(
 
 /** The StoreLink subclass declared for a pool root, if any. */
 function findStoreLinkEntity(root: Type<any>): Type<any> | undefined {
-    for (const [linkEntity, options] of getChannelAssignmentEntities()) {
+    for (const [linkEntity, options] of getStoreAssignmentEntities()) {
         if (options.storage === 'entity' && options.entity() === root) {
             return linkEntity;
         }

@@ -14,9 +14,9 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { assertOrderIsVisible } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
@@ -37,7 +37,7 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     /**
@@ -137,7 +137,7 @@ export class EntityDuplicatorService {
             await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
             return;
         }
-        if (!scope.owned && !scope.stockLocation && !this.channelAssignmentService.getMetadata(entityType)) {
+        if (!scope.owned && !scope.stockLocation && !this.storeAssignmentService.getMetadata(entityType)) {
             return;
         }
         const qb = this.connection
@@ -170,7 +170,7 @@ export class EntityDuplicatorService {
             if (storeId == null) {
                 return;
             }
-            this.channelAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
+            this.storeAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
         }
         if (!(await qb.getExists())) {
             throw new EntityNotFoundError(entityName, id);

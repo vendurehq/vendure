@@ -1,5 +1,4 @@
 export * from './helpers/active-order/active-order.service';
-export * from './helpers/channel-assignment/channel-assignment.service';
 export * from './helpers/channel-enabled-checker/channel-enabled-checker';
 export * from './helpers/config-arg/config-arg.service';
 export * from './helpers/custom-field-relation/custom-field-relation.service';
@@ -40,6 +39,7 @@ export * from './helpers/settings-store/settings-store.service';
 export type { ValidateSlugsOptions } from './helpers/slug-validator/slug-validator';
 export * from './helpers/slug.service';
 export * from './helpers/store-assignment/store-assignment.service';
+export * from './helpers/store-custom-field/store-custom-field.service';
 export { VisibleInStoreOptions, restrictToVisibleInStore } from './helpers/store-link/store-link-visibility';
 export * from './helpers/store-link/store-link.service';
 export * from './helpers/store-readiness/store-readiness-types';

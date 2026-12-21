@@ -6,23 +6,23 @@ import { applyOwnerFilter, buildOwnerCondition } from '../../../connection/owner
 import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
-import {
-    getChannelAssignmentEntities,
-    getListedWhen,
-    getStoreAssignmentOf,
-    RegisteredAssignmentEntityOptions,
-    rowFilterSql,
-} from '../../../entity/channel-assignment/channel-assignment-registry';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { getOwnedEntities } from '../../../entity/owner/owner-registry';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import {
+    getStoreAssignmentEntities,
+    getListedWhen,
+    getStoreAssignmentOf,
+    RegisteredAssignmentEntityOptions,
+    rowFilterSql,
+} from '../../../entity/store-assignment/store-assignment-registry';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 /**
  * @description
- * Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product,
+ * Which condition `StoreAssignmentService.storeCatalogCondition()` builds for a Product,
  * Collection or ProductVariant in a {@link Store}:
  *
  * - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
@@ -49,7 +49,7 @@ export type StoreCatalogCondition = 'member' | 'listed' | 'offered' | 'sellerOff
 
 /**
  * Options of the Store membership lookups, such as
- * {@link ChannelAssignmentService.getStoreIdsOfMembers}.
+ * {@link StoreAssignmentService.getStoreIdsOfMembers}.
  *
  * @docsCategory service-helpers
  * @since 4.0.0
@@ -109,7 +109,7 @@ export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAs
 }
 
 function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
-    for (const [target, options] of getChannelAssignmentEntities()) {
+    for (const [target, options] of getStoreAssignmentEntities()) {
         // Rows which only hold custom field values do not say which Stores list the entity
         if (options.valuesOnly || options.entity() !== entityType) {
             continue;
@@ -140,7 +140,7 @@ function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignme
  * The parameters are set on the query. The condition uses subqueries rather than joins, so it can
  * be added to any query on the entity, also a subquery.
  *
- * @internal Injectables use `ChannelAssignmentService.storeCatalogCondition()`.
+ * @internal Injectables use `StoreAssignmentService.storeCatalogCondition()`.
  */
 export function storeCatalogCondition(
     qb: SelectQueryBuilder<any>,
@@ -253,7 +253,7 @@ let valuesAssignmentCacheRegistrySize = -1;
 export function getStoreValuesAssignment(
     entityType: Type<any>,
 ): RegisteredAssignmentEntityOptions | undefined {
-    const registry = getChannelAssignmentEntities();
+    const registry = getStoreAssignmentEntities();
     if (registry.size !== valuesAssignmentCacheRegistrySize) {
         valuesAssignmentCache.clear();
         valuesAssignmentCacheRegistrySize = registry.size;
@@ -383,7 +383,7 @@ export function variantOfferedInStoreCondition(
  * two agree for a row, the owner Store without a row, and a global entity without a row in an
  * `ALL` and in a `SELECTED` Store. The `marketplace` suite checks a Seller's `APPROVED` Listing.
  *
- * @internal Injectables use `ChannelAssignmentService.getStoreIdsOfMembers()`.
+ * @internal Injectables use `StoreAssignmentService.getStoreIdsOfMembers()`.
  */
 export async function getStoreIdsOf(
     manager: EntityManager,

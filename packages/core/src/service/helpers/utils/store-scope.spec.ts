@@ -7,7 +7,7 @@ import { registerStoreRecordEntity } from '../../../entity/store-record/store-re
 import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 // Registers the assignment entities of Product and Collection
-import '../../../entity/channel-assignment/channel-assignment.entities';
+import '../../../entity/store-assignment/store-assignment.entities';
 import { getReadStoreId, getStoreScope } from './store-scope';
 
 class TestStoreRecord {}

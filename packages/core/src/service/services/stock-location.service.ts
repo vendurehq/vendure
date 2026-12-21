@@ -23,16 +23,15 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { StockLocationStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { StockLocationStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus, StockLocationEvent } from '../../event-bus/index';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -40,6 +39,7 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 import { getReadStoreId } from '../helpers/utils/store-scope';
@@ -66,7 +66,7 @@ export class StockLocationService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     async initStockLocations() {
@@ -457,9 +457,7 @@ export class StockLocationService {
         const stockLocations = await this.findReadable(ctx, stockLocationIds);
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.UpdateStockLocation);
-            await this.channelAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [
-                storeId,
-            ]);
+            await this.storeAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [storeId]);
         }
         return this.findReadable(
             ctx,
@@ -507,7 +505,7 @@ export class StockLocationService {
         }
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.DeleteStockLocation);
-            await this.channelAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
+            await this.storeAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
                 storeId,
             ]);
         }

@@ -9,8 +9,8 @@ import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { storeCatalogConditionOrThrow } from '../channel-assignment/store-catalog-membership';
 import { CatalogLinkProperty, getJunction } from '../channel-enabled-checker/catalog-gates';
+import { storeCatalogConditionOrThrow } from '../store-assignment/store-catalog-membership';
 
 // The Product and ProductVariant lists of a Market (its exclusions) and of a SalesChannel (its
 // assortment list). Each is a pair of many-to-many links: one to Products, one to variants.

@@ -8,7 +8,7 @@ import { ProductVariant } from '../entity/product-variant/product-variant.entity
 import { Product } from '../entity/product/product.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { StoreGlobalCatalog } from '../entity/store/store.entity';
-import { storeCatalogCondition } from '../service/helpers/channel-assignment/store-catalog-membership';
+import { storeCatalogCondition } from '../service/helpers/store-assignment/store-catalog-membership';
 
 import { escTable, getExplicitIdClauses } from './migration-sql';
 import { StoreMergeRun } from './store-merge-run';

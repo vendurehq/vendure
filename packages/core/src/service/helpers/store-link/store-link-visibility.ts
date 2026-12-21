@@ -4,7 +4,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { restrictToReadPool } from '../utils/pool-scope';
 
@@ -68,7 +68,7 @@ export function getStoreLinkVisibility(
  * @internal
  */
 export function getStoreLinkOptions(linkEntity: Type<StoreLink>) {
-    const options = getChannelAssignmentEntities().get(linkEntity);
+    const options = getStoreAssignmentEntities().get(linkEntity);
     if (!options || options.storage !== 'entity') {
         throw new InternalServerError(
             `${linkEntity.name} is not declared with @StoreAssignmentEntity() and storage: 'entity'`,

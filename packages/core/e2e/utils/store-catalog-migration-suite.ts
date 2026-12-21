@@ -16,7 +16,7 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
-import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/channel-assignment/store-catalog-membership';
+import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/store-assignment/store-catalog-membership';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

@@ -12,7 +12,6 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { EventBus } from '../../../event-bus/event-bus';
-import { CustomerStoreEvent } from '../../../event-bus/events/customer-store-event';
 import { OrderPlacedEvent } from '../../../event-bus/events/order-placed-event';
 import { StoreLinkService } from '../store-link/store-link.service';
 import { getActivePoolId } from '../utils/pool-scope';
@@ -61,34 +60,24 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Links the Customer to the Store, by default the Store of the context. It does nothing when the
+     * Links the Customer to the Store, by default the Store of the context, and publishes a
+     * {@link StoreLinkEvent} whose `linkEntity` is {@link CustomerStore}. It does nothing when the
      * Customer is linked already, or when the context has no Store, as a global context in an
      * installation with several Stores. Throws a `UserInputError` when the Store is in another
      * pool than the Customer.
      */
     async linkToStore(ctx: RequestContext, customerId: ID, storeId: ID | undefined = ctx.store?.id) {
-        if (storeId == null || (await this.isLinked(ctx, customerId, storeId))) {
-            return;
-        }
-        await this.storeLinkService.assertSamePool(ctx, Customer, customerId, storeId);
-        // A link inserted by a concurrent request since the check above is kept. Both requests then
-        // publish the event, which subscribers must tolerate.
-        await this.storeLinkService.insertLink(ctx, CustomerStore, customerId, storeId);
-        await this.eventBus.publish(new CustomerStoreEvent(ctx, customerId, storeId, 'linked'));
+        await this.storeLinkService.linkToStore(ctx, CustomerStore, customerId, storeId);
     }
 
     /**
      * @description
      * Removes the link of the Customer to the Store. The Customer loses the `Authenticated`
      * permission there, and the Store's administrators no longer see it unless they may read the
-     * whole pool.
+     * whole pool. Publishes a {@link StoreLinkEvent} as `linkToStore()` does.
      */
     async unlinkFromStore(ctx: RequestContext, customerId: ID, storeId: ID) {
-        if (!(await this.isLinked(ctx, customerId, storeId))) {
-            return;
-        }
-        await this.storeLinkService.deleteLink(ctx, CustomerStore, customerId, storeId);
-        await this.eventBus.publish(new CustomerStoreEvent(ctx, customerId, storeId, 'unlinked'));
+        await this.storeLinkService.unlinkFromStore(ctx, CustomerStore, customerId, storeId);
     }
 
     /**

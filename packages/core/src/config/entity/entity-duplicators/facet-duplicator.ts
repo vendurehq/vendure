@@ -10,14 +10,14 @@ import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
 import { findOneReadableOwned } from '../../../service/helpers/utils/owner-assignment';
 import { isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
-let channelAssignmentService: ChannelAssignmentService;
+let storeCustomFieldService: StoreCustomFieldService;
 let connection: TransactionalConnection;
 let facetService: FacetService;
 let facetValueService: FacetValueService;
@@ -45,7 +45,7 @@ export const facetDuplicator = new EntityDuplicator({
     },
     init(injector: Injector) {
         connection = injector.get(TransactionalConnection);
-        channelAssignmentService = injector.get(ChannelAssignmentService);
+        storeCustomFieldService = injector.get(StoreCustomFieldService);
         facetService = injector.get(FacetService);
         facetValueService = injector.get(FacetValueService);
     },
@@ -65,7 +65,7 @@ export const facetDuplicator = new EntityDuplicator({
         const facetInput: CreateFacetInput = {
             isPrivate: true,
             translations,
-            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Facet, facet),
+            customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, Facet, facet),
             code: facet.code + '-copy',
         };
 
@@ -85,11 +85,7 @@ export const facetDuplicator = new EntityDuplicator({
                         customFields: translation.customFields,
                     })),
                     facetId: duplicatedFacet.id,
-                    customFields: await channelAssignmentService.getCustomFieldsToCopy(
-                        ctx,
-                        FacetValue,
-                        value,
-                    ),
+                    customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, FacetValue, value),
                 });
                 duplicatedFacet.values.push(newValue);
             }

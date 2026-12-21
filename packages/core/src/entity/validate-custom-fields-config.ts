@@ -11,7 +11,7 @@ import {
 } from '../config/custom-field/custom-field-types';
 
 import { VendureEntity } from './base/base.entity';
-import { getChannelAssignmentEntities } from './channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from './store-assignment/store-assignment-registry';
 
 function validateCustomFieldsForEntity(
     entity: Type<VendureEntity>,
@@ -54,7 +54,7 @@ function assertValidScopes(entityName: string, customFields: CustomFieldConfig[]
 }
 
 /**
- * Assert that Store-scoped custom fields are only declared on entities with a channel assignment
+ * Assert that Store-scoped custom fields are only declared on entities with a Store assignment
  * entity, and only with the field types and options which are supported there.
  */
 function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
@@ -62,7 +62,7 @@ function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFie
     if (!storeScoped.length) {
         return [];
     }
-    const hasAssignmentEntity = Array.from(getChannelAssignmentEntities().values()).some(
+    const hasAssignmentEntity = Array.from(getStoreAssignmentEntities().values()).some(
         options => options.entity() === entity,
     );
     if (!hasAssignmentEntity) {
@@ -78,16 +78,16 @@ function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFie
         if (isLocalizedCustomFieldType(field.type)) {
             errors.push(`${prefix}, which does not support type "${field.type}"`);
         }
-        // A channel assignment row is created with only its key columns, and the values are written
+        // A Store assignment row is created with only its key columns, and the values are written
         // later, so a NOT NULL column needs a database default. Lists (on MySQL) and relations have
         // none.
         if (field.nullable === false && (field.list || field.type === 'relation')) {
             errors.push(
                 `${prefix}, which does not support "nullable: false" on a list or relation field, because ` +
-                    'its value is set after the entity is assigned to a Channel',
+                    'its value is set after the entity is assigned to a Store',
             );
         }
-        // The foreign key actions of a Store-scoped relation apply to the channel assignment row,
+        // The foreign key actions of a Store-scoped relation apply to the Store assignment row,
         // not to the entity.
         if (field.type === 'relation') {
             if (field.list && field.onDelete && field.onDelete !== 'CASCADE') {

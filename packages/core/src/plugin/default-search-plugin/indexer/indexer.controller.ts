@@ -33,8 +33,6 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { variantOfferedInStoreCondition } from '../../../service/helpers/channel-assignment/store-catalog-membership';
 import {
     catalogGateFailsCondition,
     findCatalogGates,
@@ -42,8 +40,10 @@ import {
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { StoreService } from '../../../service/services/store.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
+import { variantOfferedInStoreCondition } from '../../../service/helpers/store-assignment/store-catalog-membership';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
+import { StoreService } from '../../../service/services/store.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
 import { SearchItemFacet } from '../entities/search-item-facet.entity';
@@ -111,7 +111,7 @@ export class IndexerController {
         private productPriceApplicator: ProductPriceApplicator,
         private configService: ConfigService,
         private productVariantService: ProductVariantService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private requestContextService: RequestContextService,
         private storeService: StoreService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
@@ -461,7 +461,7 @@ export class IndexerController {
         }
         if (storeId != null) {
             qb.andWhere(
-                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                this.storeAssignmentService.storeCatalogConditionOrThrow(
                     qb,
                     Product,
                     'product',
@@ -495,7 +495,7 @@ export class IndexerController {
      * Seller sells in a Store through its Listing alone, also a variant the shop does not list.
      */
     private async getIndexedStoreIds(ctx: MutableRequestContext, variantIds: ID[]) {
-        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+        const storeIdsOf = await this.storeAssignmentService.getStoreIdsOfMembers(
             ctx,
             ProductVariant,
             variantIds,
@@ -532,19 +532,14 @@ export class IndexerController {
         const listed = await Promise.all(
             storeIds.map(storeId =>
                 Promise.all([
-                    this.channelAssignmentService.getIdsListedInStore(
+                    this.storeAssignmentService.getIdsListedInStore(
                         ctx,
                         Product,
                         productIds,
                         storeId,
                         'offered',
                     ),
-                    this.channelAssignmentService.getIdsListedInStore(
-                        ctx,
-                        ProductVariant,
-                        variantIds,
-                        storeId,
-                    ),
+                    this.storeAssignmentService.getIdsListedInStore(ctx, ProductVariant, variantIds, storeId),
                 ]),
             ),
         );
@@ -619,7 +614,7 @@ export class IndexerController {
         const rows: IndexRows = { items: [], facets: [], collections: [], prices: [] };
         this.addTextRows(rows, product, undefined);
         const storeIds = (
-            await this.channelAssignmentService.getStoreIdsOfMembers(ctx, Product, [product.id])
+            await this.storeAssignmentService.getStoreIdsOfMembers(ctx, Product, [product.id])
         ).get(String(product.id));
         await this.forEachMarket(ctx, storeIds ?? [], async (storeId, market) => {
             rows.prices.push(
