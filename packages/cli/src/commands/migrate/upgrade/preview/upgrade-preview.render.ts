@@ -258,6 +258,9 @@ function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] 
     }
     return [
         `Order pricing: ${plural(p.orders, 'Order')} to convert`,
+        ...(p.detachedShippingLines
+            ? [`  shipping lines of no Order, also converted: ${p.detachedShippingLines}`]
+            : []),
         `  3.8 migration: ${p.v38.ran ? 'ran' : 'not run'}, order lines rescaled before 3.8: ${p.v38.rescaledLines}`,
         `  3.9 quote columns: ${p.v39QuoteColumns ? 'yes' : 'no'}`,
         `  v4 upgrade plugin: ${plugin}`,

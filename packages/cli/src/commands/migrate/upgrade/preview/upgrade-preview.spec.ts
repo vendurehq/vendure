@@ -128,6 +128,7 @@ describe('vendure migrate upgrade preview', () => {
         expect(result.previews.channels?.after.stores).toBe(2);
         expect(result.previews.roleAssignments?.defaultChannelGrants.assignmentCount).toBe(1);
         expect(result.previews.orderPricing?.orders).toBe(0);
+        expect(result.previews.orderPricing?.detachedShippingLines).toBe(0);
         expect(result.previews.stockSettings?.trackInventory.globalValue).toBe(true);
         expect(result.counts).toMatchObject({
             'channels.before.channels': 2,
@@ -571,6 +572,7 @@ describe('the counts of a preview', () => {
         const counts = previewCounts({
             orderPricing: {
                 orders: 3,
+                detachedShippingLines: 2,
                 v38: { ran: true, rescaledLines: 1 },
                 v39QuoteColumns: false,
                 upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -579,6 +581,7 @@ describe('the counts of a preview', () => {
         });
         expect(counts).toEqual({
             'orderPricing.orders': 3,
+            'orderPricing.detachedShippingLines': 2,
             'orderPricing.v38RescaledLines': 1,
             slugConflicts: 0,
         });

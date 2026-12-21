@@ -12,6 +12,7 @@ import {
     detectSellerChannels,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
+    previewOrderPricingBackfill,
     previewOrderPricingUpgrade,
     revertOrderPricingSnapshotColumns,
 } from '@vendure/core/upgrade';
@@ -145,9 +146,36 @@ describe('Order pricing upgrade from v3', () => {
             `INSERT INTO ${table} (${copied.join(', ')}, ${orderColumn})
              SELECT ${copied.join(', ')}, NULL FROM ${table} WHERE ${orderColumn} = ${orderId}`,
         );
+        const [{ n }] = await ds().query(
+            `SELECT COUNT(*) AS ${esc('n')} FROM ${table} WHERE ${orderColumn} IS NULL`,
+        );
+        const inserted = Number(n);
+        expect(inserted).toBeGreaterThan(0);
+        // The v3 preview counts them
+        await withQueryRunner(async qr => {
+            expect((await previewOrderPricingUpgrade(qr)).detachedShippingLines).toBe(inserted);
+        });
 
         const files = await generate('v4-upgrade-detached-shipping');
-        expect((await runMigrations(files)).length).toBe(3);
+        const [schemaFile, , constraintsFile] = files;
+        // The preview of the backfill and the backfill count them too
+        await withQueryRunner(async qr => {
+            const SchemaMigration = Object.values(
+                await import(schemaFile),
+            )[0] as new () => MigrationInterface;
+            await new SchemaMigration().up(qr);
+            const preview = await previewOrderPricingBackfill(qr, { sampleOrders: 0 });
+            expect(preview.result.detachedShippingLines).toBe(inserted);
+            expect((await backfillOrderPricingSnapshot(qr, {})).detachedShippingLines).toBe(inserted);
+            expect((await backfillOrderPricingSnapshot(qr, {})).detachedShippingLines).toBe(0);
+            expect(
+                (await previewOrderPricingBackfill(qr, { sampleOrders: 0 })).result.detachedShippingLines,
+            ).toBe(0);
+            const Constraints = Object.values(
+                await import(constraintsFile),
+            )[0] as new () => MigrationInterface;
+            await new Constraints().up(qr);
+        });
 
         const prices = ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax'];
         const rows: Array<Record<string, unknown>> = await ds().query(

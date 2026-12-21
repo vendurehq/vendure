@@ -226,6 +226,7 @@ The v4 migration adds the new price columns and fills them for every existing Or
 - **The Orders are marked.** Their `pricingStatus` is `final`, and their `pricingMeta` is `{ source: 'v3-backfill' }`, or `{ source: 'v3-import' }` for an imported Order.
 - **Cancellations get a value.** 3.9's `CancellationLine` rows get their v4 values, and rows are created for units cancelled before 3.9.
 - **Broken data is written as it is, and counted.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result.
+- **Shipping lines of no Order get their values too.** v3 can leave a shipping line behind whose `orderId` is NULL. The backfill computes its price columns from the line's own list price, adjustments and tax lines, so that the constraints migration can make the columns NOT NULL. The result counts them in `detachedShippingLines`.
 
 ### Imported orders
 
@@ -240,11 +241,12 @@ Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the it
 
 ### Previewing the backfill
 
-`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
+`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
 
 To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
 
 - the number of Orders to backfill, and of imported Orders;
+- the number of shipping lines that belong to no Order, which the backfill also fills (`result.detachedShippingLines`);
 - each Order that would get a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge, with counts by size;
 - each Order whose stored values break a rule of the snapshot;
 - the estimated time of the backfill, measured on a sample of 20,000 Orders that it writes and rolls back.

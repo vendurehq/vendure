@@ -70,6 +70,12 @@ export const output = z.object({
                 .describe(
                     'The orders the backfill converts, as the estimate counted them before the backfill',
                 ),
+            detachedShippingLines: z
+                .number()
+                .describe(
+                    'The shipping lines that belong to no order, which the backfill also fills, as the ' +
+                        'estimate counted them before the backfill',
+                ),
             estimate: duration
                 .extend({
                     sampleOrders: z.number().describe('The orders of the sample the estimate is measured on'),

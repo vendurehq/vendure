@@ -245,6 +245,7 @@ beforeEach(() => {
     project.previews.previews = {
         orderPricing: {
             orders: 2,
+            detachedShippingLines: 1,
             v38: { ran: true, rescaledLines: 0 },
             v39QuoteColumns: false,
             upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -272,7 +273,7 @@ beforeEach(() => {
         events.push('estimate');
         return Promise.resolve({
             ordersToBackfill: 500,
-            result: {},
+            result: { detachedShippingLines: 3 },
             sample: { orders: 500, seconds: 1, workers: 4 },
             estimatedSeconds: 2,
         });
@@ -353,6 +354,7 @@ describe('vendure migrate upgrade rehearse', () => {
         ]);
         expect(output.orderPricing).toMatchObject({
             orders: 500,
+            detachedShippingLines: 3,
             estimate: { seconds: 2, secondsPer1000Orders: 4, sampleOrders: 500, workers: 4 },
             measured: { seconds: expect.any(Number), secondsPer1000Orders: expect.any(Number) },
         });
@@ -503,6 +505,8 @@ describe('vendure migrate upgrade rehearse', () => {
         const output = envelope.output as UpgradeRehearseOutput;
         expect(output.orderPricing).toMatchObject({
             orders: 2,
+            // Without the estimate, the count of the preview before the upgrade
+            detachedShippingLines: 1,
             estimate: null,
             measured: { seconds: expect.any(Number) },
         });

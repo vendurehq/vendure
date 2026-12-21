@@ -185,7 +185,7 @@ npx vendure migrate upgrade finish
 | `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
 | `slug-conflicts` | The Products and Collections of one Store that share a slug. |
 | `timestamptz` | On PostgreSQL, the date columns to convert, and the offset between the process timezone and the database timezone for each month. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
-| `order-pricing` | The number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
+| `order-pricing` | The number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
 | `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
 
@@ -225,7 +225,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `migrations-unmatched` | blocker | The `migrations` patterns match no file, but the database has applied migrations. If the patterns point at compiled output, build the project. |
 | `migrations-unreadable` | warning | The migration files could not be loaded. |
 | `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping, and no plugin package declares one. Run `npx vendure codemod channels`, or give the shape under `entities` in the decisions file. |
-| `entities-package-conflict` | blocker | Two plugin packages declare the same entity, or the same join table, differently in `vendure.upgrade.entities`. Give the entity its shape under `entities` in the decisions file. |
+| `entities-package-conflict` | blocker | Two plugin packages declare the same entity, or the same join table, differently in `vendure.upgrade.entities`. Give the entity its shape under `entities` in the decisions file. It also reports a skipped entity that packages declare with different join tables, when the entity mapping does not name each of them: see [skipping an entity](#upgrade-steps-of-plugins). |
 | `entities-package-overridden` | info | Your entity mapping overrides the shape that a plugin package declares for an entity. |
 | `entities-skipped` | info | Your entity mapping skips plugin entities (`"Skip"`). The upgrade keeps their join tables and rows, and drops only each join table's foreign key to `channel`. |
 | `backup-consent` | info | Back up the database before you run the upgrade migrations. |
@@ -472,7 +472,7 @@ Within a phase, the steps run by the name of the package, then in the order the 
 
 A plugin package can also declare the v4 shape of each of its entities that was `ChannelAware` in v3, in `vendure.upgrade.entities`. The upgrade then migrates the `*_channels_channel` table of each such entity as if your entity mapping named it, so you do not repeat the plugin's entities in `vendure-v4-entities.json` or the decisions file. Your entity mapping wins: an entry with a shape for the same entity, or for the same join table, overrides the package, and the preflight reports it as `entities-package-overridden`. An entry that is `null`, which the codemod writes for an entity whose shape is not decided yet, takes the shape of the package. `status` and `preview` list every entity in `pluginEntities`, and the generated migrations name the package of each entity that a package declared.
 
-`generate` fails with `migrate.upgrade-generate-failed` when a package declares an entity that is not in your config, such as one of a plugin that you have in `dependencies` but do not use. To go on without the plugin, skip the entity: set it to `"Skip"` under `entities` in the decisions file. You can also skip the join table of an entity that is not in your config and that no package declares, so that the preflight stops reporting `entities-mapping-missing` for it. Give its table with `{ "shape": "Skip", "channelJoinTable": "<table>" }` when it has another name than the default one. You can't skip an entity that is in your config and that no package declares: give it its shape.
+`generate` fails with `migrate.upgrade-generate-failed` when a package declares an entity that is not in your config, such as one of a plugin that you have in `dependencies` but do not use. To go on without the plugin, skip the entity: set it to `"Skip"` under `entities` in the decisions file. You can also skip the join table of an entity that is not in your config and that no package declares, so that the preflight stops reporting `entities-mapping-missing` for it. Give its table with `{ "shape": "Skip", "channelJoinTable": "<table>" }` when it has another name than the default one. When two packages declare the skipped entity with different join tables, the upgrade does not choose one: name the table in the `Skip` of the entity with `{ "shape": "Skip", "channelJoinTable": "<table>" }`, and give each other table an entry of its own under another name, for example `"OldQuote": { "shape": "Skip", "channelJoinTable": "<other table>" }`. Until each table is named, the preflight stops with `entities-package-conflict` and `generate` fails. You can't skip an entity that is in your config and that no package declares: give it its shape.
 
 ```json
 {
@@ -507,7 +507,7 @@ It does these in order:
 
 The migrations stay in the folder, so the upgrade of the real database runs the same files.
 
-The output gives the time of each migration, and, for the order pricing backfill, the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
+The output gives the time of each migration, and, for the order pricing backfill, the number of Orders and of shipping lines of no Order that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
 
 **Done when:** `rehearse` exits with 0, you have read each warning, and you know how long the backfill takes.
 

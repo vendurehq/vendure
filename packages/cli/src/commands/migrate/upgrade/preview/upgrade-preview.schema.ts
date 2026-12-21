@@ -304,6 +304,9 @@ export const timestamptzSection = z.object({
 
 export const orderPricingSection = z.object({
     orders: z.number().describe('The Orders, which the order pricing backfill converts'),
+    detachedShippingLines: z
+        .number()
+        .describe('The shipping lines that belong to no Order, which the backfill also fills'),
     v38: z.object({ ran: z.boolean(), rescaledLines: z.number() }),
     v39QuoteColumns: z.boolean(),
     upgradePlugin: z.object({
