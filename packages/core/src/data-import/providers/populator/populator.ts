@@ -97,9 +97,12 @@ export class Populator {
                     data,
                     existingZones.map(zone => zone.name),
                 ),
-                (step, e: any) => {
-                    Logger.error(`Could not populate the ${step}`);
-                    Logger.error(e, 'populator', e?.stack);
+                {
+                    existingZones,
+                    onStepError: (step, e: any) => {
+                        Logger.error(`Could not populate the ${step}`);
+                        Logger.error(e, 'populator', e?.stack);
+                    },
                 },
             );
         } catch (e: any) {

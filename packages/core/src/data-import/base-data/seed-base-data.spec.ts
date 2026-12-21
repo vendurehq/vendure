@@ -10,7 +10,13 @@ function fakeServices() {
     const created = () => Promise.resolve({ id: ++id });
     return {
         zoneService: {
-            findAll: vi.fn(() => Promise.resolve({ items: [], totalItems: 0 })),
+            findAll: vi.fn(
+                (
+                    _ctx?: unknown,
+                    _options?: { skip?: number },
+                ): Promise<{ items: unknown[]; totalItems: number }> =>
+                    Promise.resolve({ items: [], totalItems: 0 }),
+            ),
             create: vi.fn(created),
         },
         countryService: { create: vi.fn(created) },
@@ -94,8 +100,35 @@ describe('seedBaseData()', () => {
 
         const services = fakeServices();
         const onStepError = vi.fn();
-        const result = await seedBaseData(ctx, services as unknown as BaseDataServices, badPlan, onStepError);
+        const result = await seedBaseData(ctx, services as unknown as BaseDataServices, badPlan, {
+            onStepError,
+        });
         expect(onStepError).toHaveBeenCalledWith('market', expect.any(Error));
         expect(result.taxRates).toBe(1);
+    });
+
+    // The list query limit caps one page of ZoneService.findAll()
+    it('reads every page of the existing zones', async () => {
+        const services = fakeServices();
+        const zone = (id: number, name: string) => ({ id, name, members: [], ownerStoreId: null });
+        const pages = [
+            { items: [zone(101, 'A'), zone(102, 'B')], totalItems: 3 },
+            { items: [zone(103, 'C')], totalItems: 3 },
+        ];
+        services.zoneService.findAll.mockImplementation((_ctx: unknown, options?: { skip?: number }) =>
+            Promise.resolve(options?.skip ? pages[1] : pages[0]),
+        );
+        await seedBaseData(
+            ctx,
+            services as unknown as BaseDataServices,
+            plan({
+                taxCategories: [{ name: 'Standard', rates: [{ name: 'Standard C', value: 20, zone: 'C' }] }],
+            }),
+        );
+        expect(services.zoneService.findAll).toHaveBeenCalledTimes(2);
+        expect(services.taxRateService.create).toHaveBeenCalledWith(
+            ctx,
+            expect.objectContaining({ zoneId: 103 }),
+        );
     });
 });

@@ -7,6 +7,7 @@ import {
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { InternalServerError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { manualFulfillmentHandler } from '../../config/fulfillment/manual-fulfillment-handler';
@@ -155,12 +156,25 @@ export interface BaseDataResult {
 export type BaseDataStep = 'tax rates' | 'shipping methods' | 'payment methods' | 'market';
 
 /**
+ * Options of {@link seedBaseData}.
+ */
+export interface SeedBaseDataOptions {
+    /**
+     * Reports a failed step after the countries and zones, and lets the following steps run.
+     * Without it, the first failure is thrown.
+     */
+    onStepError?: (step: BaseDataStep, error: unknown) => void;
+    /** The result of {@link findExistingZones}, when the caller has already read it. */
+    existingZones?: Zone[];
+}
+
+/**
  * @description
  * Creates the data of a {@link BaseDataPlan} through the services, in the transaction of `ctx` if it
  * has one. The countries, zones and tax-rate references of the plan are checked before anything is
  * written, and the Market settings before the Markets are changed.
  *
- * Without `onStepError` it never catches an error, so in a transaction any failure rolls the whole
+ * Without `options.onStepError` it never catches an error, so in a transaction any failure rolls the whole
  * plan back. With it, a failed step after the countries and zones is reported to it and the
  * following steps still run. The {@link Populator} populates {@link InitialData} that way.
  */
@@ -168,8 +182,9 @@ export async function seedBaseData(
     ctx: RequestContext,
     services: BaseDataServices,
     plan: BaseDataPlan,
-    onStepError?: (step: BaseDataStep, error: unknown) => void,
+    options: SeedBaseDataOptions = {},
 ): Promise<BaseDataResult> {
+    const { onStepError } = options;
     const runStep = async (step: BaseDataStep, run: () => Promise<void>) => {
         if (!onStepError) {
             return run();
@@ -181,7 +196,7 @@ export async function seedBaseData(
         }
     };
     const existingZones = new Map<string, Zone>();
-    for (const zone of await findExistingZones(ctx, services)) {
+    for (const zone of options.existingZones ?? (await findExistingZones(ctx, services))) {
         existingZones.set(zone.name, zone);
     }
     const zoneMembers = checkPlan(plan, existingZones);
@@ -317,8 +332,16 @@ export async function seedBaseData(
  * method's cache, which keeps the zones of a rolled-back seed.
  */
 export async function findExistingZones(ctx: RequestContext, services: BaseDataServices): Promise<Zone[]> {
-    const { items } = await services.zoneService.findAll(ctx);
-    return items.filter(zone => isVisibleInStore(zone, ctx.store?.id ?? null));
+    // findAll() returns at most one page of the list query limit, so every page is read
+    const zones: Zone[] = [];
+    for (;;) {
+        const { items, totalItems } = await services.zoneService.findAll(ctx, { skip: zones.length });
+        zones.push(...items);
+        if (!items.length || zones.length >= totalItems) {
+            break;
+        }
+    }
+    return zones.filter(zone => isVisibleInStore(zone, ctx.store?.id ?? null));
 }
 
 /**
@@ -369,7 +392,7 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
     const countryCodes = new Set(plan.countries.map(c => c.code));
     const checkCountry = (code: string) => {
         if (!countryCodes.has(code)) {
-            throw new Error(
+            throw new InternalServerError(
                 `The base data of ${plan.source} names a country that it does not create: ${code}`,
             );
         }
@@ -381,7 +404,7 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
     const planZoneNames = new Set<string>();
     for (const zone of plan.zones) {
         if (planZoneNames.has(zone.name)) {
-            throw new Error(`The base data of ${plan.source} has two zones named ${zone.name}`);
+            throw new InternalServerError(`The base data of ${plan.source} has two zones named ${zone.name}`);
         }
         planZoneNames.add(zone.name);
         zone.countryCodes.forEach(checkCountry);
@@ -403,7 +426,7 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
 
 function checkZone(plan: BaseDataPlan, zoneMembers: Map<string, Set<string>>, name: string, use: string) {
     if (!zoneMembers.has(name)) {
-        throw new Error(
+        throw new InternalServerError(
             `The ${use} of ${plan.source} is ${name}, which is neither one of its zones nor an existing Zone`,
         );
     }
@@ -422,7 +445,7 @@ function checkMarketSettings(
         return;
     }
     if (!zoneMembers.get(defaultZone)?.has(taxCountryCode)) {
-        throw new Error(
+        throw new InternalServerError(
             `The tax country ${taxCountryCode} of ${plan.source} is not in its default zone ${defaultZone}`,
         );
     }
@@ -430,7 +453,7 @@ function checkMarketSettings(
         c => !c.rates.some(rate => rate.countryCode === taxCountryCode),
     );
     if (withoutRate) {
-        throw new Error(
+        throw new InternalServerError(
             `The tax country ${taxCountryCode} of ${plan.source} has no rate in ${withoutRate.name}`,
         );
     }
