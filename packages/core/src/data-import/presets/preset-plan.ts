@@ -84,7 +84,7 @@ export async function seedPreset(
     if (!(await services.storeService.getStoreMarkets(ctx, store.id)).length) {
         throw new InternalServerError(`The Store "${store.code}" has no Market`);
     }
-    const { paymentMethods, notices } = testPaymentMethod(services);
+    const { paymentMethods, notices } = await testPaymentMethod(ctx, services);
     const created = await seedBaseData(ctx, services, toBaseDataPlan(preset, paymentMethods));
     return {
         preset: preset.preset,
@@ -156,14 +156,19 @@ function toBaseDataPlan(preset: PresetPlan, paymentMethods: BaseDataPaymentMetho
     };
 }
 
+const TEST_PAYMENT_CODE = 'test-payment';
+
 /**
- * The test payment method, outside production and when `dummyPaymentHandler` is configured, or a
- * notice that says why there is none.
+ * The test payment method, outside production and when `dummyPaymentHandler` is configured and no
+ * method has its code, or a notice that says why there is none.
  */
-function testPaymentMethod(services: BaseDataServices): {
+async function testPaymentMethod(
+    ctx: RequestContext,
+    services: BaseDataServices,
+): Promise<{
     paymentMethods: BaseDataPaymentMethod[];
     notices: string[];
-} {
+}> {
     if (process.env.NODE_ENV === 'production') {
         return {
             paymentMethods: [],
@@ -181,10 +186,23 @@ function testPaymentMethod(services: BaseDataServices): {
             ],
         };
     }
+    // A payment plugin can create a method with this code when it starts.
+    const { totalItems } = await services.paymentMethodService.findAll(ctx, {
+        filter: { code: { eq: TEST_PAYMENT_CODE } },
+        take: 1,
+    });
+    if (totalItems > 0) {
+        return {
+            paymentMethods: [],
+            notices: [
+                `No test payment method was created, because a payment method with the code "${TEST_PAYMENT_CODE}" exists.`,
+            ],
+        };
+    }
     return {
         paymentMethods: [
             {
-                code: 'test-payment',
+                code: TEST_PAYMENT_CODE,
                 name: 'Test payment',
                 description: 'Takes no real payment. Created only outside production.',
                 handler: {
