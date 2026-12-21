@@ -387,6 +387,18 @@ describe('RequestContextService', () => {
             ).rejects.toThrow('error.sales-channel-token-required');
         });
 
+        it('warns once per process of a request which sends the vendure-token header only', async () => {
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const { service } = createService(fullMirror());
+            const v3Request = () => ({ query: {}, headers: { 'vendure-token': 'app-token' } }) as any;
+            await service.fromRequest(v3Request(), shopInfo);
+            await service.fromRequest(v3Request(), shopInfo);
+            const hints = warn.mock.calls.filter(([message]) => String(message).includes('"vendure-token"'));
+            expect(hints).toHaveLength(1);
+            expect(String(hints[0][0])).toContain('"vsc"');
+            warn.mockRestore();
+        });
+
         it("is the Store's only SalesChannel when a Shop API request sends no token", async () => {
             const { service } = createService(fullMirror());
             expect((await service.fromRequest(request(), shopInfo)).salesChannelId).toBe('1');
@@ -408,6 +420,9 @@ describe('RequestContextService', () => {
             await expect(service.fromRequest(request({ vsc: 'nope' }), shopInfo)).rejects.toThrow(
                 'error.sales-channel-not-found',
             );
+            await expect(service.fromRequest(request({ vsc: 'nope' }), shopInfo)).rejects.toMatchObject({
+                variables: { token: 'nope', header: 'vsc' },
+            });
             await expect(service.create({ apiType: 'admin', salesChannelToken: 'nope' })).rejects.toThrow(
                 'error.sales-channel-not-found',
             );

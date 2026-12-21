@@ -382,8 +382,18 @@ export function transformSourceFile(
 
     edits.push(
         ...planRestrictToChannelRenames(sourceFile),
-        ...planPriceApiRenames(sourceFile),
-        ...planApiOptionsRenames(sourceFile),
+        ...planPriceApiRenames(sourceFile, () =>
+            log.info(
+                `${sourceFile.getFilePath()}: renamed useGlobalOutOfStockThreshold by its name only, ` +
+                    'since the type of the object is not known. Check that it is a ProductVariant field.',
+            ),
+        ),
+        ...planApiOptionsRenames(sourceFile, line =>
+            log.warn(
+                `${sourceFile.getFilePath()}:${line}: apiOptions.channelTokenKey is left, since salesChannelTokenKey ` +
+                    'is set too. Remove channelTokenKey: v4 does not read it.',
+            ),
+        ),
     );
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));

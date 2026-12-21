@@ -69,9 +69,13 @@ interface ResolvedScope {
  *
  * @docsCategory request
  */
+/** The header which named the SalesChannel token in v3. */
+const V3_TOKEN_KEY = 'vendure-token';
+
 @Injectable()
 export class RequestContextService {
     private loggedWithoutStore = false;
+    private warnedOfV3TokenHeader = false;
 
     /** @internal */
     constructor(
@@ -643,7 +647,10 @@ export class RequestContextService {
         if (salesChannel) {
             return salesChannel;
         }
-        throw new SalesChannelNotFoundError(token);
+        throw new SalesChannelNotFoundError(
+            token,
+            String(this.configService.apiOptions.salesChannelTokenKey),
+        );
     }
 
     /**
@@ -951,6 +958,7 @@ export class RequestContextService {
             RequestContext.canBeGlobal(apiType, seller) &&
             (!sessionUser || this.userHasGlobalPermissionForRequest(sessionUser, requiredPermissions));
         const token = this.getQueryOrHeader(req, salesChannelTokenKey) ?? '';
+        this.warnOfV3TokenHeader(req, token, salesChannelTokenKey);
         const salesChannel = await this.findToken(undefined, token);
         if (salesChannel?.storeId != null) {
             const storeScope = await this.requireStoreScope(undefined, salesChannel.storeId);
@@ -1108,6 +1116,32 @@ export class RequestContextService {
         // An array (a repeated query parameter) or an empty value does not hide the header
         return [req?.query?.[key], req?.headers?.[key]].find(
             (candidate): candidate is string => typeof candidate === 'string' && !!candidate,
+        );
+    }
+
+    /**
+     * Warns once per process when a request sends the `vendure-token` header of v3 and no
+     * SalesChannel token: the header is no longer read, so the request gets the wrong SalesChannel
+     * or fails, and the cause is not obvious from the error.
+     */
+    private warnOfV3TokenHeader(
+        req: Request<any, any, any, { [key: string]: any }>,
+        token: string,
+        salesChannelTokenKey: string | undefined,
+    ): void {
+        if (
+            token ||
+            this.warnedOfV3TokenHeader ||
+            salesChannelTokenKey === V3_TOKEN_KEY ||
+            !this.getQueryOrHeader(req, V3_TOKEN_KEY)
+        ) {
+            return;
+        }
+        this.warnedOfV3TokenHeader = true;
+        Logger.warn(
+            `A request sent the "${V3_TOKEN_KEY}" header, which is no longer read. Send the SalesChannel ` +
+                `token in the "${String(salesChannelTokenKey)}" header, or set apiOptions.salesChannelTokenKey ` +
+                `to '${V3_TOKEN_KEY}' for clients which cannot change yet.`,
         );
     }
 
