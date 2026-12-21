@@ -266,6 +266,8 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
                 }
                 return qb;
             }),
+            expressionMap: { parameters: {} },
+            setParameter: vi.fn().mockReturnThis(),
             getRawMany: vi.fn().mockResolvedValue([]),
             subQuery: vi.fn(() => {
                 const sub: Record<string, unknown> = { getQuery: () => '(SELECT 1)' };

@@ -23,7 +23,10 @@ export function whereSellerSells<T extends ObjectLiteral>(
     alias: string,
     sellerId?: ID,
 ): SelectQueryBuilder<T> {
-    const variantAlias = `${alias}__sellsvariant`;
+    // Short names of their own, not built from `alias`: Postgres cuts identifiers at 63 characters,
+    // so a long caller alias could make two of them one
+    const n = nextSellerSellsSuffix(qb);
+    const variantAlias = `ss${n}_variant`;
     const live = qb
         .subQuery()
         .select('1')
@@ -31,17 +34,33 @@ export function whereSellerSells<T extends ObjectLiteral>(
         .where(`${variantAlias}.id = ${alias}.productVariantId`)
         .andWhere(`${variantAlias}.deletedAt IS NULL`);
     if (sellerId != null) {
-        qb.andWhere(`${alias}.sellerId = :${alias}__sellsSellerId`, {
-            [`${alias}__sellsSellerId`]: sellerId,
-        });
+        qb.andWhere(`${alias}.sellerId = :sellerSells${n}Seller`, { [`sellerSells${n}Seller`]: sellerId });
     } else {
         qb.andWhere(`${alias}.sellerId IS NOT NULL`);
     }
     return qb
-        .andWhere(`${alias}.status = :${alias}__sellsListed`, {
-            [`${alias}__sellsListed`]: ListingStatus.LISTED,
+        .andWhere(`${alias}.status = :sellerSells${n}Listed`, {
+            [`sellerSells${n}Listed`]: ListingStatus.LISTED,
         })
         .andWhere(`EXISTS ${live.getQuery()}`);
+}
+
+/**
+ * The lowest number not yet used by a `whereSellerSells()` condition of the query, or of the
+ * queries it is a subquery of, whose parameters TypeORM shares. It is reserved at once.
+ */
+function nextSellerSellsSuffix(qb: SelectQueryBuilder<any>): number {
+    let root: any = qb;
+    while (root.parentQueryBuilder) {
+        root = root.parentQueryBuilder;
+    }
+    const parameters = root.expressionMap.parameters as Record<string, unknown>;
+    let n = 0;
+    while (`sellerSells${n}Listed` in parameters) {
+        n++;
+    }
+    root.setParameter(`sellerSells${n}Listed`, ListingStatus.LISTED);
+    return n;
 }
 
 /**
