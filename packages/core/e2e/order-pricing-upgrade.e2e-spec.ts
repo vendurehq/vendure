@@ -117,6 +117,55 @@ describe('Order pricing upgrade from v3', () => {
         expect(await pricesOf(orderIds)).toEqual(direct);
     });
 
+    // v3 can leave a shipping line with no order behind when it replaces the shipping lines of an
+    // order with several. No order's backfill reads it, but the constraints migration makes its
+    // price columns NOT NULL, so the backfill prices it as v3 did.
+    it('prices a shipping line that belongs to no order', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape();
+        const shipping = metadataOf('ShippingLine');
+        const esc = (name: string) => ds().driver.escape(name);
+        const col = (name: string) => esc(ds().namingStrategy.columnName(name, undefined, []));
+        const table = shipping.tablePath
+            .split('.')
+            .map(part => esc(part))
+            .join('.');
+        const orderColumn = esc(shipping.findRelationWithPropertyPath('order')!.joinColumns[0].databaseName);
+        const copied = [
+            'createdAt',
+            'updatedAt',
+            'listPrice',
+            'listPriceIncludesTax',
+            'adjustments',
+            'taxLines',
+        ]
+            .map(col)
+            .concat(
+                esc(shipping.findRelationWithPropertyPath('shippingMethod')!.joinColumns[0].databaseName),
+            );
+        await ds().query(
+            `INSERT INTO ${table} (${copied.join(', ')}, ${orderColumn})
+             SELECT ${copied.join(', ')}, NULL FROM ${table} WHERE ${orderColumn} = ${orderId}`,
+        );
+
+        const files = await generate('v4-upgrade-detached-shipping');
+        expect((await runMigrations(files)).length).toBe(3);
+
+        const prices = ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax'];
+        const rows: Array<Record<string, unknown>> = await ds().query(
+            `SELECT ${prices.map(p => `${col(p)} AS ${esc(p)}`).join(', ')}, ${orderColumn} AS ${esc('orderId')}
+             FROM ${table} WHERE ${orderColumn} = ${orderId} OR ${orderColumn} IS NULL`,
+        );
+        const [detached, ofOrder] = [
+            rows.filter(r => r.orderId == null),
+            rows.filter(r => r.orderId != null),
+        ];
+        expect(detached.length).toBe(ofOrder.length);
+        const pricesOfRow = (row: Record<string, unknown>) => prices.map(p => Number(row[p]));
+        expect(detached.map(pricesOfRow)).toEqual(ofOrder.map(pricesOfRow));
+        expect(pricesOfRow(detached[0]).every(price => price > 0)).toBe(true);
+    });
+
     // OSS-1839: v4 stores no quote. The backfill reads the quotes of 3.9, the constraints migration
     // drops their columns, and a quoted line is then priced from its stored line price, for the
     // quantity it was stored at only.
