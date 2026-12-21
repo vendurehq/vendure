@@ -35,8 +35,9 @@ import { Store } from '../../entity/store/store.entity';
  *   ShippingMethod that is no longer eligible, or a chosen option that is no longer offered, as a
  *   problem with the `shippingLineId` of its ShippingLine, such as `SHIPPING_METHOD_INELIGIBLE` or
  *   `SHIPPING_OPTION_UNAVAILABLE`. The default {@link OrderProcess} refuses the move on such a
- *   problem. {@link DefaultOrderPricingStrategy} reports both; for any other strategy the default
- *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
+ *   problem. A strategy that reports both sets `reportsShippingProblems`, as
+ *   {@link DefaultOrderPricingStrategy} does; for any other strategy the default OrderProcess also
+ *   checks the eligibility of the chosen methods itself. A refused move keeps
  *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
  * - `modification`: a change to a placed Order by `OrderModifier`.
  * - `split`: a seller Order in a multi-vendor split, priced in the Store and Market of the
@@ -503,6 +504,21 @@ export interface OrderPricingAfterPricingInput {
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
     priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Whether the `checkout` run reports a chosen ShippingMethod that is no longer eligible, and a
+     * chosen option that is no longer offered, as problems of their ShippingLines
+     * (`SHIPPING_METHOD_INELIGIBLE` and `SHIPPING_OPTION_UNAVAILABLE`). When it isn't `true`, the
+     * default {@link OrderProcess} checks the eligibility of the chosen methods itself before the
+     * move to `ArrangingPayment`.
+     *
+     * A layer over a strategy that reports them reports them too, unless the layer sets its own
+     * value.
+     *
+     * @since 4.0.0
+     */
+    readonly reportsShippingProblems?: boolean;
 
     /**
      * @description

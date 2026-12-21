@@ -128,6 +128,8 @@ export interface DefaultOrderPricingStrategyOptions {
  * @since 4.0.0
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    /** The `checkout` run reports an ineligible method and a withdrawn option, see step 4. */
+    readonly reportsShippingProblems = true;
     private configService: ConfigService;
     private connection: TransactionalConnection;
     private orderTaxTargetResolver: OrderTaxTargetResolver;
