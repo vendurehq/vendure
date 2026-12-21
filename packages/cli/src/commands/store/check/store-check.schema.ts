@@ -10,7 +10,7 @@ const finding = z.object({
     code: z.string().describe('A namespaced code, such as store.tax.no-rate'),
     severity: z.enum(['ERROR', 'WARNING']),
     message: z.string(),
-    channelId: z.string().nullable().optional(),
+    storeId: z.string().nullable().optional(),
     zoneId: z.string().nullable().optional(),
     countryCode: z.string().nullable().optional(),
     taxCategoryId: z.string().nullable().optional(),
