@@ -235,7 +235,7 @@ query GetEligibleShippingMethods {
 }
 ```
 
-To choose an option, pass `shippingMethods` instead of `shippingMethodId` to `setOrderShippingMethod`:
+To choose an option, give its code as the `shippingOptionCode` of the selection you pass to `setOrderShippingMethod`:
 
 ```graphql title="Shop API"
 mutation {
@@ -257,7 +257,7 @@ The chosen option is stored on the ShippingLine as `shippingOptionCode` and `shi
 
 Each time the Order changes, the calculator runs again and the result with the stored code sets the price. If the calculator no longer returns that code, or returns nothing, the ShippingLine falls back to the cheapest option of any eligible ShippingMethod, as it does when a ShippingMethod becomes ineligible. Show the Order's `shippingLines` at checkout so the customer sees such a change. If the option is withdrawn after the Order last changed, the transition to `ArrangingPayment` is refused.
 
-In the Admin API, `setDraftOrderShippingMethod` takes a `shippingOptionCode`, and `ModifyOrderInput` takes `shippingMethods`. The Dashboard lists the options on draft orders and when modifying an order.
+In the Admin API, `setDraftOrderShippingMethod` and `ModifyOrderInput` take the same `shippingMethods` selections. The Dashboard lists the options on draft orders and when modifying an order.
 
 :::note
 Calculators which call a carrier API run on every change to the Order, and each time `eligibleShippingMethods` is queried. Cache the carrier's response for the Order's contents and address to avoid calling the API more often than needed.

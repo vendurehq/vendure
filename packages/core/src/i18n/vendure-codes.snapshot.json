@@ -153,7 +153,6 @@
         "core.missing-conditions-error",
         "core.missing-password-error",
         "core.modify-order-freeze-promotions-coupon-codes-conflict",
-        "core.modify-order-shipping-method-arguments-conflict",
         "core.multiple-order-error",
         "core.native-auth-strategy-error",
         "core.native-authentication-methods-not-found",

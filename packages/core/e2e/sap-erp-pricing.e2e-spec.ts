@@ -137,8 +137,8 @@ const SHIPPING_METHODS = gql`
     }
 `;
 const SET_SHIPPING = gql`
-    mutation SapSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
+    mutation SapSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -611,7 +611,9 @@ describe('SAP-style ERP pricing', () => {
         });
         await setAddress();
         const { eligibleShippingMethods } = await shopClient.query(SHIPPING_METHODS);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(SET_SHIPPING, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         return transitionOrderToState;
     }
@@ -1110,7 +1112,7 @@ describe('SAP-style ERP pricing', () => {
         it('takes the new answer for a shipping line whose method changed', async () => {
             const { shippingMethods } = await adminClient.query(ADMIN_SHIPPING_METHODS);
             const express = shippingMethods.items.find((m: any) => m.name === 'Express Shipping');
-            const modified = await modify({ shippingMethodIds: [express.id] });
+            const modified = await modify({ shippingMethods: [{ shippingMethodId: express.id }] });
             expect(modified.shippingLines[0].shippingMethod.id).toBe(express.id);
             expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
             expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
@@ -1153,7 +1155,7 @@ describe('SAP-style ERP pricing', () => {
                 ],
             };
             await withShippingMethod(calculator, async id => {
-                const modified = await modify({ shippingMethodIds: [id] });
+                const modified = await modify({ shippingMethods: [{ shippingMethodId: id }] });
                 expect(modified.shippingLines[0].shippingMethod.id).toBe(id);
                 expect(modified.shippingLines[0].discountedPriceWithTax).toBe(600);
                 expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
@@ -1174,7 +1176,7 @@ describe('SAP-style ERP pricing', () => {
                     },
                 });
                 await setAddress();
-                await shopClient.query(SET_SHIPPING, { id: [id] });
+                await shopClient.query(SET_SHIPPING, { shippingMethods: [{ shippingMethodId: id }] });
                 await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
                 const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
                     input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },

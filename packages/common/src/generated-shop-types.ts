@@ -2006,13 +2006,11 @@ export type Mutation = {
     /** Sets the shipping address for the active Order */
     setOrderShippingAddress: ActiveOrderResult;
     /**
-     * Sets the shipping method by id, which can be obtained with the `eligibleShippingMethods` query.
-     * An Order can have multiple shipping methods, in which case you can pass an array of ids. In this case,
-     * you should configure a custom ShippingLineAssignmentStrategy in order to know which OrderLines each
-     * shipping method will apply to.
-     *
-     * To choose one of the options of a ShippingMethod which offers several (see `ShippingMethodQuote.options`),
-     * pass `shippingMethods` instead of `shippingMethodId`. Exactly one of the two must be given.
+     * Sets the shipping methods of the Order, from those the `eligibleShippingMethods` query returns.
+     * Each selection can name one of the options of its ShippingMethod (see
+     * `ShippingMethodQuote.options`). An Order can have several shipping methods: configure a
+     * ShippingLineAssignmentStrategy to decide which OrderLines each one applies to. At least one
+     * selection must be given.
      */
     setOrderShippingMethod: SetOrderShippingMethodResult;
     /**
@@ -2148,8 +2146,7 @@ export type MutationSetOrderShippingAddressArgs = {
 };
 
 export type MutationSetOrderShippingMethodArgs = {
-    shippingMethodId?: InputMaybe<Array<Scalars['ID']['input']>>;
-    shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
+    shippingMethods: Array<ShippingMethodSelectionInput>;
 };
 
 export type MutationStartImpersonationSessionArgs = {
@@ -4045,7 +4042,7 @@ export type ShippingMethodTranslation = {
  */
 export type ShippingOptionQuote = {
     __typename?: 'ShippingOptionQuote';
-    /** Identifies the option within its ShippingMethod. Pass it as `shippingOptionCode` to select this option. */
+    /** Identifies the option within its ShippingMethod. Pass it as the `shippingOptionCode` of a ShippingMethodSelectionInput to select this option. */
     code?: Maybe<Scalars['String']['output']>;
     metadata?: Maybe<Scalars['JSON']['output']>;
     name?: Maybe<Scalars['String']['output']>;

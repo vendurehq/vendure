@@ -622,8 +622,8 @@ const shopEligibleShippingMethodsDocument = shopGraphql(`
 `);
 
 const shopSetShippingMethodDocument = shopGraphql(`
-    mutation MarketplaceSetShippingMethod($ids: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $ids) {
+    mutation MarketplaceSetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             __typename
             ... on Order {
                 id
@@ -2333,7 +2333,10 @@ describe('Marketplace', () => {
                 expect(priceOf('megamart-origin-rate')).toBe(1200);
 
                 const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                    ids: [storeMethod.id, acmeMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: storeMethod.id },
+                        { shippingMethodId: acmeMethod.id },
+                    ],
                 });
                 if (setOrderShippingMethod.__typename !== 'Order') {
                     throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2415,7 +2418,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-shipping'].map(
                 code => requireItem(methods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2462,7 +2467,7 @@ describe('Marketplace', () => {
                     const methods = await newCart([m.acme.id]);
                     const ids = order.map(code => requireItem(methods.find(sm => sm.code === code)).id);
                     const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                        ids,
+                        shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
                     });
                     if (setOrderShippingMethod.__typename !== 'Order') {
                         throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2790,7 +2795,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-mv-shipping', 'bolt-mv-shipping'].map(
                 code => requireItem(eligibleShippingMethods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2830,7 +2837,13 @@ describe('Marketplace', () => {
             expect(codes).not.toContain('acme-mv-shipping');
 
             const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                ids: [requireItem(eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping')).id],
+                shippingMethods: [
+                    {
+                        shippingMethodId: requireItem(
+                            eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping'),
+                        ).id,
+                    },
+                ],
             });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));

@@ -117,7 +117,7 @@ You should now select the IDs of all the Seller-specific ShippingMethods:
 
 ```graphql
 mutation {
-    setOrderShippingMethod(shippingMethodId: ["3", "4"]) {
+    setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "3" }, { shippingMethodId: "4" }]) {
         ... on Order {
             id
         }

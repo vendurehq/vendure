@@ -2310,7 +2310,7 @@ describe('Orders resolver', () => {
                 },
             });
             const { setOrderShippingMethod: order } = await shopClient.query(setShippingMethodDocument, {
-                id: [shippingMethod.id],
+                shippingMethods: [{ shippingMethodId: shippingMethod.id }],
             });
             shopOrderGuard.assertSuccess(order);
 
@@ -2825,7 +2825,7 @@ describe('Orders resolver', () => {
                 },
             });
             await shopClient.query(setShippingMethodDocument, {
-                id: ['T_1'],
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
             });
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
                 state: 'ArrangingPayment',

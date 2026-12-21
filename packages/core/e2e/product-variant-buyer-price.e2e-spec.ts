@@ -297,12 +297,12 @@ const setDraftOrderShippingDocument = adminGraphql(`
     mutation SetDraftOrderShippingForBuyerPrice(
         $orderId: ID!
         $input: CreateAddressInput!
-        $shippingMethodId: ID!
+        $shippingMethods: [ShippingMethodSelectionInput!]!
     ) {
         setDraftOrderShippingAddress(orderId: $orderId, input: $input) {
             id
         }
-        setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $shippingMethodId) {
+        setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -945,7 +945,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             await adminClient.query(setDraftOrderShippingDocument, {
                 orderId,
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
-                shippingMethodId: 'T_1',
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
             });
             await adminClient.query(adminTransitionToStateDocument, {
                 id: orderId,

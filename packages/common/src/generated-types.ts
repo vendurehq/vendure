@@ -3473,9 +3473,7 @@ export type ModifyOrderInput = {
    */
   refund?: InputMaybe<AdministratorRefundInput>;
   refunds?: InputMaybe<Array<AdministratorRefundInput>>;
-  /** Added in v2.2 */
-  shippingMethodIds?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Like `shippingMethodIds`, but can also choose one of each ShippingMethod's options. Cannot be combined with `shippingMethodIds`. */
+  /** Sets the shipping methods of the Order. Each selection can name one of the options of its ShippingMethod. */
   shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
   surcharges?: InputMaybe<Array<SurchargeInput>>;
   updateBillingAddress?: InputMaybe<UpdateOrderAddressInput>;
@@ -3925,7 +3923,11 @@ export type Mutation = {
   setDraftOrderMarket: SetOrderMarketResult;
   /** Sets the shipping address for a draft Order */
   setDraftOrderShippingAddress: Order;
-  /** Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query */
+  /**
+   * Sets the shipping methods of the draft Order, from those the
+   * `eligibleShippingMethodsForDraftOrder` query returns. Each selection can name one of the
+   * options of its ShippingMethod. At least one selection must be given.
+   */
   setDraftOrderShippingMethod: SetOrderShippingMethodResult;
   /**
    * Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
@@ -4792,8 +4794,7 @@ export type MutationSetDraftOrderShippingAddressArgs = {
 
 export type MutationSetDraftOrderShippingMethodArgs = {
   orderId: Scalars['ID']['input'];
-  shippingMethodId: Scalars['ID']['input'];
-  shippingOptionCode?: InputMaybe<Scalars['String']['input']>;
+  shippingMethods: Array<ShippingMethodSelectionInput>;
 };
 
 
@@ -9019,7 +9020,7 @@ export type ShippingMethodTranslationInput = {
  */
 export type ShippingOptionQuote = {
   __typename?: 'ShippingOptionQuote';
-  /** Identifies the option within its ShippingMethod. Pass it as `shippingOptionCode` to select this option. */
+  /** Identifies the option within its ShippingMethod. Pass it as the `shippingOptionCode` of a ShippingMethodSelectionInput to select this option. */
   code?: Maybe<Scalars['String']['output']>;
   metadata?: Maybe<Scalars['JSON']['output']>;
   name?: Maybe<Scalars['String']['output']>;

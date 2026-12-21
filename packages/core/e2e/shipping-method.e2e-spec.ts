@@ -665,7 +665,9 @@ describe('ShippingMethod resolver', () => {
                     productVariantId: 'T_1',
                     quantity: 1,
                 });
-                await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                await shopClient.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId }],
+                });
 
                 const { activeOrder: orderBefore } = await shopClient.query(getActiveOrderDocument);
                 expect(orderBefore!.shippingLines).toHaveLength(1);
@@ -693,7 +695,9 @@ describe('ShippingMethod resolver', () => {
             try {
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-                await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                await shopClient.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId }],
+                });
                 await shopClient.query(setShippingAddressDocument, {
                     input: { streetLine1: '1 Test Street', countryCode: 'GB' },
                 });
@@ -744,7 +748,9 @@ describe('ShippingMethod resolver', () => {
                     productVariantId: 'T_1',
                     quantity: 1,
                 });
-                await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                await shopClient.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId }],
+                });
                 await shopClient.query(setCustomerDocument, {
                     input: {
                         firstName: 'Test',
@@ -804,7 +810,9 @@ describe('ShippingMethod resolver', () => {
                     shopClient.setSalesChannelToken(STORE_TOKEN);
                     await shopClient.asAnonymousUser();
                     await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-                    await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                    await shopClient.query(setShippingMethodDocument, {
+                        shippingMethods: [{ shippingMethodId }],
+                    });
                     await shopClient.query(setCustomerDocument, {
                         input: {
                             firstName: 'Paid',
@@ -928,7 +936,9 @@ describe('ShippingMethod resolver', () => {
             shopClient.setSalesChannelToken(channelToken);
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-            await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId }],
+            });
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             return activeOrder!;
         }
@@ -1015,7 +1025,9 @@ describe('ShippingMethod resolver', () => {
                 shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-                await shopClient.query(setShippingMethodDocument, { id: [methodId] });
+                await shopClient.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId: methodId }],
+                });
                 await shopClient.query(applyCouponCodeDocument, { couponCode });
 
                 const { activeOrder: before } = await shopClient.query(getActiveOrderDocument);

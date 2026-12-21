@@ -60,7 +60,7 @@ describe('Order pricing working copy', () => {
             quantity: 2,
         });
         expect((added.addItemToOrder as any).id).toBeDefined();
-        await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+        await shopClient.query(setShippingMethodDocument, { shippingMethods: [{ shippingMethodId: 'T_1' }] });
         connection = server.app.get(TransactionalConnection);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const orderService = server.app.get(OrderService);

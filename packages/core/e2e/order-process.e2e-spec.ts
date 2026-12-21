@@ -294,7 +294,9 @@ describe('Order process', () => {
 
         // https://github.com/vendurehq/vendure/issues/963
         it('allows addPaymentToOrder from a custom state', async () => {
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             const result0 = await shopClient.query(transitionToStateDocument, {
                 state: 'ValidatingCustomer',
             });
@@ -345,7 +347,9 @@ describe('Order process', () => {
                     phoneNumber: '4444444',
                 },
             });
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             await shopClient.query(transitionToStateDocument, {
                 state: 'ValidatingCustomer',
             });
@@ -553,7 +557,7 @@ describe('Order process', () => {
             const failedTransitionEntry = history.items.find(
                 entry =>
                     entry.type === HistoryEntryType.ORDER_STATE_TRANSITION &&
-                    (entry.data)?.to === 'ValidatingCustomer',
+                    entry.data?.to === 'ValidatingCustomer',
             );
             expect(failedTransitionEntry).toBeUndefined();
         });

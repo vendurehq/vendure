@@ -190,7 +190,7 @@ describe('Stock control', () => {
     async function setFirstEligibleShippingMethod() {
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
     }
 
@@ -1470,7 +1470,7 @@ describe('Stock control', () => {
 
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[1].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
             });
             orderGuard.assertSuccess(setOrderShippingMethod as any);
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {

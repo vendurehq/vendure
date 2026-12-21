@@ -207,8 +207,8 @@ const ELIGIBLE_SHIPPING = graphqlShop(`
 `);
 
 const SET_SHIPPING = graphqlShop(`
-    mutation GranularSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
+    mutation GranularSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -437,7 +437,9 @@ describe('Stock control: granular trackInventory', () => {
         });
         await shopClient.query(SET_ADDRESS, { input: { streetLine1: '1 Test St', countryCode: 'GB' } });
         const { eligibleShippingMethods } = await shopClient.query(ELIGIBLE_SHIPPING);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(SET_SHIPPING, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         if (!('state' in transitionOrderToState!) || transitionOrderToState.state !== 'ArrangingPayment') {
             throw new Error(`transition failed: ${JSON.stringify(transitionOrderToState)}`);

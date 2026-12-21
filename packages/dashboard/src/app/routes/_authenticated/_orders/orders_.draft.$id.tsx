@@ -514,8 +514,12 @@ function DraftOrder() {
                         onSetShippingMethod={e =>
                             setShippingMethodForDraftOrder({
                                 orderId: entity.id,
-                                shippingMethodId: e.shippingMethodId,
-                                shippingOptionCode: e.shippingOptionCode,
+                                shippingMethods: [
+                                    {
+                                        shippingMethodId: e.shippingMethodId,
+                                        shippingOptionCode: e.shippingOptionCode,
+                                    },
+                                ],
                             })
                         }
                         onAddItem={e =>

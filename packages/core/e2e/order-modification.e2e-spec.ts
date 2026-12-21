@@ -954,7 +954,7 @@ describe('Order modification', () => {
                 input: {
                     dryRun: true,
                     orderId,
-                    shippingMethodIds: [testExpressShippingMethodId],
+                    shippingMethods: [{ shippingMethodId: testExpressShippingMethodId }],
                 },
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
@@ -3623,7 +3623,7 @@ describe('Order modification', () => {
         });
 
         await shopClient.query(setShippingMethodDocument, {
-            id: [testShippingMethodId],
+            shippingMethods: [{ shippingMethodId: testShippingMethodId }],
         });
 
         await shopClient.query(transitionToStateDocument, {
