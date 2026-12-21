@@ -1,3 +1,4 @@
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -18,16 +19,15 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
-import {
-    CountryMultiSelector,
-    StockLocationMultiSelector,
-} from '../../../common/relation-multi-selectors.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
+import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
+import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
 import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
@@ -36,9 +36,6 @@ import {
     getSettingsPageScope,
     SettingsPageStore,
 } from '../../../common/store-settings-page/settings-page-store.js';
-import { TaxCountrySelect } from '../../../common/tax-country-select.js';
-import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
-import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
 import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
 import { marketDetailDocument } from './markets.graphql.js';
@@ -97,6 +94,7 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
     const search = Route.useSearch();
     const { variantId } = search;
     const { hasPermissions } = usePermissions();
+    const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, assortment } =
         useMarketDetail(params.id, settingsPageStore.storeId, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
@@ -202,7 +200,12 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                                <CountrySelect
+                                    clearable
+                                    aria-label={t`Tax country`}
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                />
                             )}
                         />
                         <FormFieldWrapper
@@ -236,7 +239,7 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <CountryMultiSelector value={field.value} onChange={field.onChange} />
+                                <CountrySelect multiple value={field.value} onChange={field.onChange} />
                             )}
                         />
                         <FormFieldWrapper

@@ -10,7 +10,7 @@ import {
     stripOwnerFilter,
     transformOwnerFilter,
 } from '@/vdb/utils/owner-filter.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 

@@ -4,9 +4,8 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
+import { ReturnToVariant } from '../../../../common/market-setup/store-market-setup.js';
 import { isStoreInScope } from '../../../../common/store-settings-page/settings-page-store.js';
-
-import { ReturnToVariant } from './store-market-setup.js';
 
 export interface StoreDefaultMarketProps {
     market: { id: string; code: string; currencyCode: string };

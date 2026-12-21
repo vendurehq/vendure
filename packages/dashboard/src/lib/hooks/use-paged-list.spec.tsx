@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,5 +76,48 @@ describe('usePagedList()', () => {
 
         expect(fetchPage).toHaveBeenLastCalledWith(0, '2');
         expect(result?.hasNextPage).toBe(false);
+    });
+
+    it('reports a failed fetch and fetches again on retry', async () => {
+        fetchPage.mockRejectedValueOnce(new Error('offline'));
+        await render('9');
+        await settle(() => result?.error?.message === 'offline');
+        expect(result?.isSettled).toBe(false);
+
+        act(() => result?.retry());
+        await settle(() => result?.isSettled === true);
+        expect(result?.error).toBeNull();
+        expect(result?.items.map(item => item.id)).toEqual(['9', '19', '29']);
+    });
+
+    it('keeps the items of the previous search while the next loads, unless told not to', async () => {
+        // The Dashboard's query client keeps the previous data of a query on screen by default
+        client = new QueryClient({
+            defaultOptions: { queries: { retry: false, gcTime: 0, placeholderData: keepPreviousData } },
+        });
+        let keepPreviousItems = true;
+        function Probe({ term }: Readonly<{ term: string }>) {
+            result = usePagedList(['paged-list-keep', term], fetchPage, true, '', { keepPreviousItems });
+            return null;
+        }
+        const renderProbe = (term: string) =>
+            act(async () => {
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <Probe term={term} />
+                    </QueryClientProvider>,
+                );
+            });
+        await renderProbe('a');
+        await settle(() => result?.items.length === 25);
+
+        fetchPage.mockImplementationOnce(() => new Promise(() => {}));
+        await renderProbe('b');
+        expect(result?.items).toHaveLength(25);
+
+        keepPreviousItems = false;
+        fetchPage.mockImplementationOnce(() => new Promise(() => {}));
+        await renderProbe('c');
+        expect(result?.items).toEqual([]);
     });
 });

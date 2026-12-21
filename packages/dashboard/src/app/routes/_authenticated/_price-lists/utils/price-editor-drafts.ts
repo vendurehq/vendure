@@ -1,8 +1,8 @@
 import { formatOptionalMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
 import { parsePriceText, type PriceTextError } from '@/vdb/utils/parse-price-text.js';
 
-import { allowsPercentage, type EntryRead } from '../../_product-variants/utils/variant-prices.js';
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+import { allowsPercentage, type EntryRead } from '../../../../common/prices/variant-prices.js';
 
 export type EntryType = EntryRead['type'];
 

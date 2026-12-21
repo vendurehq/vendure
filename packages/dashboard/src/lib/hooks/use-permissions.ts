@@ -1,4 +1,4 @@
-import { hasAllowedPermissionInScope } from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope } from '@/vdb/utils/scope-permissions.js';
 import { useCallback } from 'react';
 
 import { useAuth } from './use-auth.js';

@@ -8,15 +8,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    useVariantPriceEditor,
+    type VariantPriceEditor,
+} from '../../../../common/prices/use-variant-price-editor.js';
+import {
     loadVariantPrices,
     useVariantPricesSettled,
     type VariantPriceList,
-} from '../../_price-lists/hooks/use-variant-price-lists.js';
+} from '../../../../common/prices/use-variant-price-lists.js';
+import { MAX_QUANTITY } from '../../../../common/prices/variant-prices.js';
 import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
-import { MAX_QUANTITY } from '../utils/variant-prices.js';
 
-import { useVariantPriceEditor, type VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceLists } from './variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

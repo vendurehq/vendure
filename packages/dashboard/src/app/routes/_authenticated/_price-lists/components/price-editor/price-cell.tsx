@@ -13,7 +13,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 
-import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../../common/prices/use-variant-price-lists.js';
 import type { PriceCell } from '../../utils/price-editor-cells.js';
 import type { Draft, EntryType, ValueError } from '../../utils/price-editor-drafts.js';
 

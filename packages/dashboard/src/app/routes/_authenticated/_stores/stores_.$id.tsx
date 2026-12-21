@@ -1,4 +1,5 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -31,7 +32,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
-import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
 
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
@@ -40,7 +41,6 @@ import { StoreSalesChannelsTable } from './components/store-sales-channels-table
 import { StoreScope } from './components/store-scope.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
-import { validateSetupSearch } from './utils/market-setup.js';
 
 // A literal, so the skeleton check can read it; the type keeps it equal to the hook's
 const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
@@ -286,7 +286,12 @@ function StoreDetailPage() {
                                 name="taxCountryCode"
                                 label={<Trans>Tax country</Trans>}
                                 render={({ field }) => (
-                                    <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                                    <CountrySelect
+                                        clearable
+                                        aria-label={t`Tax country`}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                    />
                                 )}
                             />
                         </DetailFormGrid>

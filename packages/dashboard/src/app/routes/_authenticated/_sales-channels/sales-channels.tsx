@@ -6,13 +6,13 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { AssortmentLabel } from '../../../common/market-setup/assortment-label.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
 import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import { SettingsPageStore } from '../../../common/store-settings-page/settings-page-store.js';
 
-import { AssortmentLabel } from './components/assortment-label.js';
 import { DeleteSalesChannelsBulkAction } from './components/sales-channel-bulk-actions.js';
 import { salesChannelListQuery } from './sales-channels.graphql.js';
 

@@ -18,14 +18,6 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FileX2, LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
-import { PRICE_LIST_PERMISSIONS } from '../_product-variants/utils/variant-prices.js';
-
-import { PriceEditor, type PriceEditorViewChange } from './components/price-editor/price-editor.js';
-import { PriceReview } from './components/price-editor/price-review.js';
-import { usePriceEditorAccess, usePriceEditorData } from './hooks/use-price-editor-data.js';
-import { usePriceEditorSave, type PriceEditorSave } from './hooks/use-price-editor-save.js';
-import { draftedVariantIds, draftHasError } from './utils/price-editor-filters.js';
 import {
     canEditPrices,
     MAX_PRICE_COLUMNS,
@@ -33,7 +25,15 @@ import {
     parseSource,
     validatePriceEditorSearch,
     type PriceEditorSearch,
-} from './utils/price-editor-search.js';
+} from '../../../common/prices/price-editor-search.js';
+import { PRICE_LIST_PERMISSIONS } from '../../../common/prices/variant-prices.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+
+import { PriceEditor, type PriceEditorViewChange } from './components/price-editor/price-editor.js';
+import { PriceReview } from './components/price-editor/price-review.js';
+import { usePriceEditorAccess, usePriceEditorData } from './hooks/use-price-editor-data.js';
+import { usePriceEditorSave, type PriceEditorSave } from './hooks/use-price-editor-save.js';
+import { draftedVariantIds, draftHasError } from './utils/price-editor-filters.js';
 
 const pageId = 'price-editor';
 

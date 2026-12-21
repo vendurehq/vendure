@@ -2,7 +2,7 @@ import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { readPageStore } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';

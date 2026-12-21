@@ -8,7 +8,7 @@ import { FieldDescription, FieldLabel } from '../ui/field.js';
 import { Form } from '../ui/form.js';
 import { Input } from '../ui/input.js';
 
-import { AddressCountrySelect } from './address-country-select.js';
+import { CountrySelect } from './country-select.js';
 import { CustomFieldsForm } from './custom-fields-form.js';
 import { FormFieldWrapper } from './form-field-wrapper.js';
 
@@ -186,7 +186,7 @@ export function CustomerAddressForm<T>({
                         label={<Trans>Country</Trans>}
                         renderFormControl={false}
                         render={({ field }) => (
-                            <AddressCountrySelect value={field.value} onChange={field.onChange} />
+                            <CountrySelect value={field.value} onChange={field.onChange} />
                         )}
                     />
 

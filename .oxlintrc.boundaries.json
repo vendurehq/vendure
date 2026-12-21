@@ -251,6 +251,8 @@
         // folder or from `src/app/common`. The names are the route folders of `routes/_authenticated`:
         // add a name here when a route folder is added. `routes/_authenticated/components` is not
         // checked: keeping shared code out of it is a manual rule.
+        // An import of a GraphQL document (`*.graphql.ts`) is exempt: documents are the one thing route
+        // folders share, and the pages read each other's data through them.
         {
             "files": [
                 "packages/dashboard/src/app/routes/_authenticated/_*/**/*.ts",
@@ -264,7 +266,7 @@
             ],
             "rules": {
                 "no-restricted-imports": [
-                    "warn",
+                    "error",
                     {
                         "paths": [
                             {
@@ -284,12 +286,40 @@
                                 "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
                             },
                             {
-                                "regex": "^(\\.\\./)+_(administrators|api-keys|assets|collections|countries|customer-groups|customer-pools|customers|facets|global-settings|listings|markets|option-groups|orders|payment-methods|price-lists|product-variants|products|profile|promotions|roles|sales-channels|sellers|shipping-methods|stock-locations|stores|system|tax-categories|tax-rates|zones)/",
-                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one. Move the shared code to `src/app/common/<topic>/`."
-                            },
-                            {
-                                "regex": "(^|/)routes/_authenticated/_(administrators|api-keys|assets|collections|countries|customer-groups|customer-pools|customers|facets|global-settings|listings|markets|option-groups|orders|payment-methods|price-lists|product-variants|products|profile|promotions|roles|sales-channels|sellers|shipping-methods|stock-locations|stores|system|tax-categories|tax-rates|zones)/",
-                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one. Move the shared code to `src/app/common/<topic>/`."
+                                "group": [
+                                    "**/_administrators/**",
+                                    "**/_api-keys/**",
+                                    "**/_assets/**",
+                                    "**/_collections/**",
+                                    "**/_countries/**",
+                                    "**/_customer-groups/**",
+                                    "**/_customer-pools/**",
+                                    "**/_customers/**",
+                                    "**/_facets/**",
+                                    "**/_global-settings/**",
+                                    "**/_listings/**",
+                                    "**/_markets/**",
+                                    "**/_option-groups/**",
+                                    "**/_orders/**",
+                                    "**/_payment-methods/**",
+                                    "**/_price-lists/**",
+                                    "**/_product-variants/**",
+                                    "**/_products/**",
+                                    "**/_profile/**",
+                                    "**/_promotions/**",
+                                    "**/_roles/**",
+                                    "**/_sales-channels/**",
+                                    "**/_sellers/**",
+                                    "**/_shipping-methods/**",
+                                    "**/_stock-locations/**",
+                                    "**/_stores/**",
+                                    "**/_system/**",
+                                    "**/_tax-categories/**",
+                                    "**/_tax-rates/**",
+                                    "**/_zones/**",
+                                    "!**/*.graphql.js"
+                                ],
+                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one, except for a GraphQL document. Move the shared code to `src/app/common/<topic>/`."
                             }
                         ]
                     }

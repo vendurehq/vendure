@@ -15,6 +15,8 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ hasPermissions, hasGlobalPermissions: () => true, permissionsLoaded: true }),
 }));
 
+import type { PriceEditorSource } from '../../../../common/prices/price-editor-search.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import { missingPricesDocument } from '../../_markets/markets.graphql.js';
 import {
     priceEditorListVariantsDocument,
@@ -29,11 +31,9 @@ import {
     MAX_FILTERED_ENTRIES,
     MAX_FILTERED_VARIANTS,
 } from '../utils/price-editor-filters.js';
-import type { PriceEditorSource } from '../utils/price-editor-search.js';
 import { rowKey } from '../utils/price-editor-tiers.js';
 
 import { usePriceEditorData, type PriceEditorView } from './use-price-editor-data.js';
-import type { VariantPriceList } from './use-variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -23,6 +23,8 @@ import { TriangleAlert } from 'lucide-react';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
+import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
@@ -32,8 +34,6 @@ import {
     getSettingsPageScope,
     SettingsPageStore,
 } from '../../../common/store-settings-page/settings-page-store.js';
-import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
-import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
 import { SALES_CHANNEL_DETAIL_PAGE_ID, useSalesChannelDetail } from './hooks/use-sales-channel-detail.js';
 import { salesChannelDetailDocument } from './sales-channels.graphql.js';

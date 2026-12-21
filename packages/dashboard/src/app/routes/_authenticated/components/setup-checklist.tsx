@@ -17,7 +17,7 @@ import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/m
 import { CircleCheck } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 
-import { missingPricesLink } from '../_markets/utils/missing-prices.js';
+import { missingPricesLink } from '../../../common/prices/missing-prices.js';
 
 import { getFindingLink } from './home-store.js';
 

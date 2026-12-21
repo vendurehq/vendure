@@ -8,7 +8,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { OptionGroup } from '../utils/variant-combinations.js';
+import type { OptionGroup } from '../../../../common/variants/variant-combinations.js';
 
 import { GenerateVariantsPanel } from './generate-variants-panel.js';
 

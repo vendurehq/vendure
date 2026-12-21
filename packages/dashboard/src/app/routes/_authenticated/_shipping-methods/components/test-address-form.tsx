@@ -1,4 +1,4 @@
-import { AddressCountrySelect } from '@/vdb/components/shared/address-country-select.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/vdb/components/ui/accordion.js';
 import { Form } from '@/vdb/components/ui/form.js';
@@ -201,7 +201,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                                 label={<Trans>Country</Trans>}
                                 renderFormControl={false}
                                 render={({ field }) => (
-                                    <AddressCountrySelect value={field.value} onChange={field.onChange} />
+                                    <CountrySelect value={field.value} onChange={field.onChange} />
                                 )}
                             />
                             <FormFieldWrapper

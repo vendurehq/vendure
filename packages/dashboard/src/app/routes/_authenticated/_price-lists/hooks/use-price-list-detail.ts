@@ -7,19 +7,19 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 
+import { ownerFromActiveScope } from '../../../../common/owner/role-owner.js';
 import { NewEntityOwner } from '../../../../common/owner/use-new-entity-owner.js';
-import { ownerFromActiveScope } from '../../_roles/utils/role-owner.js';
-import {
-    createPriceListDocument,
-    priceListDetailDocument,
-    updatePriceListDocument,
-} from '../price-lists.graphql.js';
 import {
     canEditPriceList,
     newListFormPatch,
     priceListFieldRules,
     toTargetInputs,
-} from '../utils/price-list-input.js';
+} from '../../../../common/prices/price-list-input.js';
+import {
+    createPriceListDocument,
+    priceListDetailDocument,
+    updatePriceListDocument,
+} from '../price-lists.graphql.js';
 
 import { usePriceListMarkets } from './use-price-list-markets.js';
 

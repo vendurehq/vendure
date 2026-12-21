@@ -51,6 +51,7 @@ import {
     getLocationStoreSearch,
     storeSearchRouteOptions,
 } from '../../../common/store-search.js';
+import { optionIdSetKey } from '../../../common/variants/variant-combinations.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { AddProductVariantDialog } from './components/add-product-variant-dialog.js';
@@ -63,7 +64,6 @@ import {
     productDetailWithVariantsDocument,
     updateProductVariantDocument,
 } from './products.graphql.js';
-import { optionIdSetKey } from './utils/variant-combinations.js';
 
 const pageId = 'manage-product-variants';
 /** `scopeKey` is the query key of the page's scope: each Store has its own entry. */

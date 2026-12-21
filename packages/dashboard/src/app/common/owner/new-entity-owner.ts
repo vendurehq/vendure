@@ -1,12 +1,9 @@
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 
-import {
-    isCompleteOwner,
-    ownerFromActiveScope,
-    RoleOwnerKind,
-} from '../../routes/_authenticated/_roles/utils/role-owner.js';
 import { getStoreSearchScope } from '../store-search.js';
+
+import { isCompleteOwner, ownerFromActiveScope, RoleOwnerKind } from './role-owner.js';
 
 /**
  * The owner a new record gets before the administrator picks one. It is the owner of the

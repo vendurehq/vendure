@@ -1,14 +1,14 @@
 import type { ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 
-import { previewSalesChannel } from '../../_markets/utils/missing-prices.js';
-import { MAX_PREVIEW_CONTEXTS } from '../../_product-variants/components/market-price/market-price.js';
+import { MAX_PREVIEW_CONTEXTS } from '../../../../common/prices/market-price/market-price.js';
+import { previewSalesChannel } from '../../../../common/prices/missing-prices.js';
+import { MAX_ENTRY_CHANGES } from '../../../../common/prices/price-list-input.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import type { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
 
 import { columnReach, type EditorStores } from './price-editor-cells.js';
 import type { Draft } from './price-editor-drafts.js';
 import { entryChanges } from './price-editor-save.js';
-import { MAX_ENTRY_CHANGES } from './price-list-input.js';
 
 /** The selections one buyer price preview takes. */
 export const MAX_PREVIEW_SELECTIONS = 100;

@@ -8,10 +8,12 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
-import { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
-import { allowsMarket } from '../utils/market-setup.js';
-
-import { StorePriceCoverage, StoreSettingsList } from './store-market-setup.js';
+import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
+import { StorePriceCoverage, StoreSettingsList } from '../../../../common/market-setup/store-market-setup.js';
+import {
+    useStoreMarkets,
+    useStoreSalesChannels,
+} from '../../../../common/market-setup/use-store-settings-lists.js';
 
 export function StoreMarketsTable({
     storeId,
