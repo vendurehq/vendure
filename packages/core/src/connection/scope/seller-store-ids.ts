@@ -2,12 +2,12 @@ import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
-import type { RequestContext } from '../../../api/common/request-context';
-import type { RequestContextCacheService } from '../../../cache/request-context-cache.service';
-import type { BuyerTargetScope } from '../../../config/catalog/buyer-target-strategy';
-import type { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing } from '../../../entity/listing/listing.entity';
-import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import type { RequestContext } from '../../api/common/request-context';
+import type { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import type { BuyerTargetScope } from '../../config/catalog/buyer-target-strategy';
+import { Listing } from '../../entity/listing/listing.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import type { TransactionalConnection } from '../transactional-connection';
 
 /**
  * @description

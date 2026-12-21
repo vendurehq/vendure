@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../api/common/request-context';
 import { OfferEntityResolver } from '../../api/resolvers/entity/offer-entity.resolver';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { getStoreIdsOf } from '../../connection/scope/store-catalog-membership';
 import { Market } from '../../entity/market/market.entity';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
@@ -15,7 +16,6 @@ import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { BasePriceService } from '../helpers/price-list/base-price.service';
-import { getStoreIdsOf } from '../helpers/store-assignment/store-catalog-membership';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { SellerService } from './seller.service';

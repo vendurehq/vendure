@@ -27,7 +27,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { applyOwnerFilter } from '../../connection/owner-filter';
+import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -46,8 +46,8 @@ import {
     isGlobalDefaultPriceList,
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
@@ -914,11 +914,10 @@ export class PriceListService {
 
     private async getEditableOrThrow(ctx: RequestContext, id: ID): Promise<PriceList> {
         const list = await this.getReadableOrThrow(ctx, id);
-        await this.ownerAccessChecker.assertCanEdit(ctx, list, [
+        return this.ownerAccessChecker.getEditableOrThrow(ctx, list, [
             Permission.UpdateCatalog,
             Permission.UpdatePriceList,
         ]);
-        return list;
     }
 
     private assertRules(list: PriceList) {

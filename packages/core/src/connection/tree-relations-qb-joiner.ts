@@ -2,9 +2,10 @@ import { EntityMetadata, FindOptionsRelations, SelectQueryBuilder } from 'typeor
 import { EntityTarget } from 'typeorm/common/EntityTarget';
 import { DriverUtils } from 'typeorm/driver/DriverUtils';
 
-import { findOptionsObjectToArray } from '../../../connection/find-options-object-to-array';
-import { getDataSource } from '../../../connection/get-data-source';
-import { VendureEntity } from '../../../entity';
+import { VendureEntity } from '../entity';
+
+import { findOptionsObjectToArray } from './find-options-object-to-array';
+import { getDataSource } from './get-data-source';
 
 /**
  * @description

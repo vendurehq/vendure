@@ -38,7 +38,7 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
@@ -64,15 +64,15 @@ import {
     OwnerAccessChecker,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { findInCatalogOfRead } from '../helpers/scope/owner-assignment';
+import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/scope/owner-scope';
+import { getReadScope } from '../helpers/scope/owner-scope';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
-import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
-import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';

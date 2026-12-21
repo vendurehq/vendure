@@ -2,7 +2,10 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { applyOwnerFilter } from '../../../connection/scope/owner-filter';
+import { isPoolScoped } from '../../../connection/scope/pool-scope';
+import { getStoreCatalogAssignment } from '../../../connection/scope/store-catalog-membership';
+import { getStoreScope, StoreScope } from '../../../connection/scope/store-scope';
 import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
@@ -18,12 +21,9 @@ import { ShippingMethod } from '../../../entity/shipping-method/shipping-method.
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
 import { getStoreAssignmentOf } from '../../../entity/store-assignment/store-assignment-registry';
 import { restrictToVisibleCustomers } from '../customer-store-link/customer-visibility';
-import { getStoreCatalogAssignment } from '../store-assignment/store-catalog-membership';
-import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
-import { applyReadableOptionGroupFilter } from '../utils/option-group-readability';
-import { getReadScope } from '../utils/owner-scope';
-import { isPoolScoped } from '../utils/pool-scope';
-import { getStoreScope, StoreScope } from '../utils/store-scope';
+import { isCatalogEntityReadByOwner } from '../scope/catalog-read-by-owner';
+import { applyReadableOptionGroupFilter } from '../scope/option-group-readability';
+import { getReadScope } from '../scope/owner-scope';
 
 /**
  * How the target entity of a relation custom field is scoped. Decides which related entities a

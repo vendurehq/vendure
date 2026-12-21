@@ -36,9 +36,9 @@ import { ProductVariantService } from '../../services/product-variant.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { assertPriceListEntryRules } from '../price-list/price-list-rules';
 import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-resolver/price-resolver';
-import { findInCatalogOfRead } from '../utils/owner-assignment';
-import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';
-import { canAccessStore } from '../utils/store-of-input';
+import { findInCatalogOfRead } from '../scope/owner-assignment';
+import { isReadableOwned, isVisibleInStore } from '../scope/owner-scope';
+import { canAccessStore } from '../scope/store-of-input';
 
 import { EntryChange, PreviewChange, PricePreviewContext } from './preview-context';
 

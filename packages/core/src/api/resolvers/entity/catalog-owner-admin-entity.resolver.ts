@@ -6,8 +6,8 @@ import { CacheKey } from '../../../common/constants';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 

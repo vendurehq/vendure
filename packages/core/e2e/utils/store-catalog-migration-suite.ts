@@ -11,7 +11,7 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
-import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/store-assignment/store-catalog-membership';
+import { storeCatalogCondition } from '@vendure/core/dist/connection/scope/store-catalog-membership';
 import {
     findSkuConflicts,
     migrateCatalogAssignmentsToStores,

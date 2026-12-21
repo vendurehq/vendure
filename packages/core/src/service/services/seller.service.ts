@@ -31,9 +31,9 @@ import { Seller } from '../../entity/seller/seller.entity';
 import { EventBus, SellerEvent } from '../../event-bus/index';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { canAccessStore } from '../helpers/scope/store-of-input';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { canAccessStore } from '../helpers/utils/store-of-input';
 
 import { MarketService } from './market.service';
 import { RoleAssignmentService } from './role-assignment.service';

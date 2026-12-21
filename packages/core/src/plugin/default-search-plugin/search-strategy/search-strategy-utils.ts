@@ -13,8 +13,8 @@ import { unique } from '@vendure/common/lib/unique';
 import { RequestContext } from '../../../api/common/request-context';
 import { NotPurchasableCause } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { getReadScope } from '../../../service/helpers/scope/owner-scope';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
-import { getReadScope } from '../../../service/helpers/utils/owner-scope';
 
 /**
  * The reasons which the index records, from the closest to being purchasable. A grouped result

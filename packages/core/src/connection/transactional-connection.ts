@@ -42,24 +42,21 @@ import {
     assertStoreCustomFieldsWritable,
     persistStoreCustomFields,
 } from '../entity/store-assignment/store-custom-fields';
-import {
-    getStoreCatalogAssignment,
-    restrictToStoreMembers,
-} from '../service/helpers/store-assignment/store-catalog-membership';
-import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
-import { getStoreScope, restrictToStore, StoreScope } from '../service/helpers/utils/store-scope';
-import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
 import { getDatabaseType } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
-import { applyOwnerFilter } from './owner-filter';
 import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
-import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
+import { applyOwnerFilter } from './scope/owner-filter';
+import { getReadPoolId, isPoolScoped, restrictToPool } from './scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from './scope/seller-read-scope';
+import { getStoreCatalogAssignment, restrictToStoreMembers } from './scope/store-catalog-membership';
+import { getStoreScope, restrictToStore, StoreScope } from './scope/store-scope';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
 import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
+import { joinTreeRelationsDynamically } from './tree-relations-qb-joiner';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
 /**

@@ -1,7 +1,7 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
 import { Role } from '../../../entity/role/role.entity';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 
 @Resolver('Role')
 export class RoleEntityResolver {
