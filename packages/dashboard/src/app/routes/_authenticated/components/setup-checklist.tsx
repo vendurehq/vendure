@@ -29,7 +29,6 @@ export const storeReadinessDocument = graphql(`
                 code
                 severity
                 message
-                dashboardUrl
                 missingPrices {
                     marketId
                 }
@@ -184,6 +183,35 @@ const FALLBACK_COPY: FindingCopy = { title: msg`Store setup issue`, action: msg`
 
 /**
  * @description
+ * The page where a person fixes a finding, by its code. The server names no pages, so a finding
+ * without an entry, such as one a plugin adds, has no button.
+ */
+export const FINDING_ROUTES: Readonly<Record<string, string>> = {
+    'store.auth.default-superadmin-password': '/administrators',
+    'store.market.missing-prices': '/products',
+    'store.market.no-default-shipping-zone': '/markets',
+    'store.market.no-default-tax-zone': '/markets',
+    'store.market.tax-country-outside-default-zone': '/markets',
+    'store.market.tax-country-unknown': '/markets',
+    'store.no-market': '/markets',
+    'store.no-payment-method': '/payment-methods',
+    'store.no-sellable-variant': '/products',
+    'store.no-shipping-method': '/shipping-methods',
+    'store.no-stock-location': '/stock-locations',
+    'store.price-rises-with-quantity': '/products',
+    'store.search.index-incomplete': '/products',
+    'store.search.index-missing': '/products',
+    'store.search.index-stale': '/products',
+    'store.seller-coupon-code-clash': '/promotions',
+    'store.shipping.no-eligible-method': '/shipping-methods',
+    'store.tax.ambiguous-zone-rates': '/tax-rates',
+    'store.tax.inclusive-rate-unknown': '/tax-rates',
+    'store.tax.no-rate': '/tax-rates',
+    'store.zone.no-enabled-country': '/zones',
+};
+
+/**
+ * @description
  * The server names a Store by its code. The code of the Store which a v3 database's default Channel
  * became is an internal name, so the card calls that Store "the default store".
  */
@@ -228,8 +256,8 @@ function FindingButton({
 /**
  * @description
  * Lists what needs the administrator on the active Store, with a button to the page that fixes
- * each finding. The fixes of a finding are MCP admin tool calls, written for an agent, so the card
- * leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
+ * each finding, from {@link FINDING_ROUTES}. The fixes of a finding are written for an agent, so
+ * the card leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
  */
 export function SetupChecklist({
     state,
@@ -253,6 +281,7 @@ export function SetupChecklist({
     const items = findings
         .map((finding, index): ActionNeededItem => {
             const copy = FINDING_COPY[finding.code] ?? FALLBACK_COPY;
+            const route = FINDING_ROUTES[finding.code];
             return {
                 key: keys[index],
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',
@@ -269,10 +298,10 @@ export function SetupChecklist({
                             {i18n._(copy.action)}
                         </Button>
                     ) : undefined
-                ) : finding.dashboardUrl ? (
+                ) : route ? (
                     <FindingButton
                         link={getFindingLink({
-                            dashboardUrl: finding.dashboardUrl,
+                            route,
                             homeStoreId: storeId,
                             dashboardScope,
                         })}

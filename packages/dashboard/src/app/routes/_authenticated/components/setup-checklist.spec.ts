@@ -65,7 +65,7 @@ describe('readableFindingMessage', () => {
 // OSS-1947: the checklist must not push down widgets that are on screen, and must not hold them back
 // for longer than it takes to know where they go
 describe('useSetupChecklist', () => {
-    const finding = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
+    const finding = { code: 'a', severity: 'WARNING', message: 'A' };
     const clean = { storeReadiness: { ready: true, findings: [] } };
     const withFindings = { storeReadiness: { ready: true, findings: [finding] } };
 
@@ -272,21 +272,18 @@ describe('SetupChecklist', () => {
         code: 'store.market.missing-prices',
         severity: 'WARNING',
         message: '2 variants in the CH Market have no CHF price.',
-        dashboardUrl: '/products',
         missingPrices: { marketId: '5' },
     };
     const noMarket = {
         code: 'store.no-market',
         severity: 'ERROR',
         message: 'Store one has no Market.',
-        dashboardUrl: '/markets',
         missingPrices: null,
     };
     const noPaymentMethod = {
         code: 'store.no-payment-method',
         severity: 'ERROR',
         message: 'Store one has no payment method.',
-        dashboardUrl: '/payment-methods',
         missingPrices: null,
     };
 
@@ -366,8 +363,8 @@ describe('SetupChecklist', () => {
 
 // OSS-1947: the card of late findings can be out of view, so a message points to it
 describe('useLateFindingsToast', () => {
-    const warning = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
-    const error = { code: 'b', severity: 'ERROR', message: 'B', dashboardUrl: null };
+    const warning = { code: 'a', severity: 'WARNING', message: 'A' };
+    const error = { code: 'b', severity: 'ERROR', message: 'B' };
     const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
     const late = (finding: typeof warning, storeId = '1') => ({
