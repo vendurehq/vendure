@@ -4,12 +4,12 @@ import { unique } from '@vendure/common/lib/unique';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { storeCatalogConditionOrThrow } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { storeCatalogConditionOrThrow } from '../store-assignment/store-catalog-membership';
 import { CatalogLinkProperty, getJunction } from '../store-enabled-checker/catalog-gates';
 
 // The assortment lists of a Market (what it does not sell) and of a SalesChannel. Each is a pair of
@@ -38,8 +38,8 @@ export interface CatalogLinksInput {
  * @internal
  */
 export async function getCatalogLinkIds(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     owner: CatalogLinkOwner,
     ownerId: ID,
     [productProperty, variantProperty]: CatalogLinkPair,
@@ -59,8 +59,8 @@ export async function getCatalogLinkIds(
  * @internal
  */
 export async function addCatalogLinks(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     owner: CatalogLinkOwner,
     { id: ownerId, storeId }: { id: ID; storeId: ID },
     [productProperty, variantProperty]: CatalogLinkPair,
@@ -88,8 +88,8 @@ export async function addCatalogLinks(
  * @internal
  */
 export async function removeCatalogLinks(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     owner: CatalogLinkOwner,
     ownerId: ID,
     [productProperty, variantProperty]: CatalogLinkPair,
@@ -111,8 +111,8 @@ export async function removeCatalogLinks(
  * @internal
  */
 export async function clearCatalogLinks(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     owner: CatalogLinkOwner,
     ownerId: ID,
     properties: CatalogLinkPair,

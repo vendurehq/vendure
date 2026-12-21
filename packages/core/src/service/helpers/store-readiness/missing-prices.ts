@@ -14,7 +14,7 @@ import type { ProductVariantService } from '../../services/product-variant.servi
 import type { RoleService } from '../../services/role.service';
 import type { ListQueryBuilder } from '../list-query-builder/list-query-builder';
 import { orderByWithIdLast } from '../list-query-builder/parse-sort-params';
-import { canAccessStore } from '../utils/store-of-input';
+import { canAccessStore } from '../scope/store-of-input';
 
 import { unpricedVariants } from './variant-queries';
 

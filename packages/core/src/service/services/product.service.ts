@@ -25,7 +25,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
@@ -41,18 +41,18 @@ import { StoreListingChange } from '../../event-bus/events/store-listing-change'
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
+import { isOptionGroupReadable } from '../helpers/scope/option-group-readability';
+import { findInCatalogOfRead } from '../helpers/scope/owner-assignment';
+import {
+    getReadScope,
+    getFacetValuesHiddenFromContext,
+    isOwnedBySameOwnerOrGlobal,
+} from '../helpers/scope/owner-scope';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
-import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import {
-    getReadScope,
-    getFacetValuesHiddenFromContext,
-    isOwnedBySameOwnerOrGlobal,
-} from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';

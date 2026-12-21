@@ -37,9 +37,9 @@ import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 

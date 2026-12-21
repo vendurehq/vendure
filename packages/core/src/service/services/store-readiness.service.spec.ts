@@ -35,8 +35,8 @@ import { TaxRateService } from './tax-rate.service';
 
 // The variant queries limit the variants to the Store and leave out those a Market excludes with SQL
 // subqueries, which the query builder stand-in below does not build. The e2e tests cover them.
-vi.mock('../helpers/store-assignment/store-catalog-membership', async importOriginal => ({
-    ...(await importOriginal<typeof import('../helpers/store-assignment/store-catalog-membership')>()),
+vi.mock('../../connection/scope/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../connection/scope/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 vi.mock('../helpers/store-enabled-checker/catalog-gates', async importOriginal => ({

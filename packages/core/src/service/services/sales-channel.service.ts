@@ -27,20 +27,17 @@ import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { findPaymentMethodsRestrictedTo } from '../helpers/payment-method-restrictions/find-payment-methods-restricted-to';
-import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import {
     addCatalogLinks,
     clearCatalogLinks,
     getCatalogLinkIds,
     removeCatalogLinks,
-} from '../helpers/utils/catalog-links';
+} from '../helpers/scope/catalog-links';
+import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import {
-    assertSalesChannelValuesFree,
-    saveWithSalesChannelValueErrors,
-} from '../helpers/utils/sales-channel-values';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
+import { assertSalesChannelValuesFree, saveWithSalesChannelValueErrors } from './sales-channel-values';
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
 
@@ -81,8 +78,8 @@ export class SalesChannelService {
         relations?: RelationPaths<SalesChannel>,
     ): Promise<PaginatedList<SalesChannel>> {
         const id = await resolveStoreOfInput(
-            this.connection,
             ctx,
+            this.connection,
             storeId,
             'error.sales-channel-store-required',
         );
@@ -167,14 +164,14 @@ export class SalesChannelService {
      */
     async create(ctx: RequestContext, input: CreateSalesChannelInput): Promise<SalesChannel> {
         const storeId = await resolveStoreOfInput(
-            this.connection,
             ctx,
+            this.connection,
             input.storeId,
             'error.sales-channel-store-required',
         );
         const token = input.token || generatePublicId();
         const values = { storeId, code: input.code, token };
-        await assertSalesChannelValuesFree(this.connection, ctx, values);
+        await assertSalesChannelValuesFree(ctx, this.connection, values);
         const salesChannel = new SalesChannel({
             storeId,
             code: input.code,
@@ -200,7 +197,7 @@ export class SalesChannelService {
      * empties the assortment list, whose meaning it reverses.
      */
     async update(ctx: RequestContext, input: UpdateSalesChannelInput): Promise<SalesChannel> {
-        const salesChannel = await this.getAccessibleOrThrow(ctx, input.id);
+        const salesChannel = await this.getReadableOrThrow(ctx, input.id);
         const code = input.code || salesChannel.code;
         const token = input.token || salesChannel.token;
         const changed = {
@@ -209,7 +206,7 @@ export class SalesChannelService {
             token: token !== salesChannel.token ? token : undefined,
         };
         if (changed.code || changed.token) {
-            await assertSalesChannelValuesFree(this.connection, ctx, changed);
+            await assertSalesChannelValuesFree(ctx, this.connection, changed);
         }
         const assortmentChanged = input.assortment != null && input.assortment !== salesChannel.assortment;
         patchEntity(salesChannel, {
@@ -225,7 +222,7 @@ export class SalesChannelService {
         );
         if (assortmentChanged) {
             // The list's meaning is reversed: what was excluded would become the only products
-            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
+            await clearCatalogLinks(ctx, this.connection, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
         this.storeService.clearStoreCaches(ctx);
@@ -244,7 +241,7 @@ export class SalesChannelService {
         ctx: RequestContext,
         salesChannel: SalesChannel,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
+        return getCatalogLinkIds(ctx, this.connection, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
     }
 
     /**
@@ -256,8 +253,8 @@ export class SalesChannelService {
      * @since 4.0.0
      */
     async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
-        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
-        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LINKS, input);
+        const salesChannel = await this.getReadableOrThrow(ctx, input.salesChannelId);
+        await addCatalogLinks(ctx, this.connection, SalesChannel, salesChannel, ASSORTMENT_LINKS, input);
         const updated = await assertFound(this.findOne(ctx, salesChannel.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, updated, 'updated', input));
         return updated;
@@ -274,10 +271,10 @@ export class SalesChannelService {
         ctx: RequestContext,
         input: SalesChannelAssortmentInput,
     ): Promise<SalesChannel> {
-        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
+        const salesChannel = await this.getReadableOrThrow(ctx, input.salesChannelId);
         await removeCatalogLinks(
-            this.connection,
             ctx,
+            this.connection,
             SalesChannel,
             salesChannel.id,
             ASSORTMENT_LINKS,
@@ -305,7 +302,7 @@ export class SalesChannelService {
      * its Store. A SalesChannel which payment methods are restricted to can't be deleted either.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const salesChannel = await this.getAccessibleOrThrow(ctx, id);
+        const salesChannel = await this.getReadableOrThrow(ctx, id);
         if (await this.isDefault(ctx, salesChannel)) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -316,7 +313,7 @@ export class SalesChannelService {
         }
         // Deleting it would drop the join rows and widen each such method to every SalesChannel
         const paymentMethods =
-            (await findPaymentMethodsRestrictedTo(this.connection, ctx, 'salesChannels', [id])).get(
+            (await findPaymentMethodsRestrictedTo(ctx, this.connection, 'salesChannels', [id])).get(
                 String(id),
             ) ?? [];
         if (paymentMethods.length) {
@@ -410,7 +407,7 @@ export class SalesChannelService {
         return markets;
     }
 
-    private async getAccessibleOrThrow(ctx: RequestContext, id: ID): Promise<SalesChannel> {
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<SalesChannel> {
         const salesChannel = await this.findOne(ctx, id);
         if (!salesChannel) {
             throw new EntityNotFoundError('SalesChannel', id);

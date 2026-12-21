@@ -22,7 +22,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -40,14 +40,14 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { getReadScope } from '../helpers/scope/owner-scope';
+import { getStoresOrThrow } from '../helpers/scope/store-of-input';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
-import { getReadScope } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
-import { getStoresOrThrow } from '../helpers/utils/store-of-input';
-import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { RoleService } from './role.service';
+import { restrictToStoreStockLocations } from './store-stock-locations';
 
 /**
  * @description
@@ -450,7 +450,7 @@ export class StockLocationService {
         input: StockLocationsToStoresInput,
     ): Promise<StockLocation[]> {
         let result: StockLocation[] = [];
-        for (const store of await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
+        for (const store of await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
             Permission.UpdateStockLocation,
         ])) {
             result = await this.assignStockLocationsToStore(ctx, input.stockLocationIds, store.id);
@@ -471,7 +471,7 @@ export class StockLocationService {
         input: StockLocationsToStoresInput,
     ): Promise<StockLocation[]> {
         let result: StockLocation[] = [];
-        for (const store of await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
+        for (const store of await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
             Permission.DeleteStockLocation,
         ])) {
             result = await this.removeStockLocationsFromStore(ctx, input.stockLocationIds, store.id);

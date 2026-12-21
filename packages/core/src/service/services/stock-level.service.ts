@@ -20,11 +20,11 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 import { getStockSettings } from '../helpers/utils/stock-settings';
-import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 import { resolveTrackInventory } from '../helpers/utils/track-inventory';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
+import { restrictToStoreStockLocations } from './store-stock-locations';
 
 const loggerCtx = 'StockLevelService';
 

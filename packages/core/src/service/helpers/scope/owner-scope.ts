@@ -5,7 +5,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
-import { EntityClass, sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
+import { EntityClass, sellerReadsGlobalRows } from '../../../connection/scope/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 
 /**

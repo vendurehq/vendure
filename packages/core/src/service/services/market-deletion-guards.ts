@@ -1,11 +1,11 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { RequestContext } from '../../../api/common/request-context';
-import { idsAreEqual } from '../../../common/utils';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Order } from '../../../entity/order/order.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { findPaymentMethodsRestrictedTo } from '../payment-method-restrictions/find-payment-methods-restricted-to';
+import { RequestContext } from '../../api/common/request-context';
+import { idsAreEqual } from '../../common/utils';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Order } from '../../entity/order/order.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { findPaymentMethodsRestrictedTo } from '../helpers/payment-method-restrictions/find-payment-methods-restricted-to';
 
 /**
  * Entities which prevent a Market from being deleted: SalesChannels whose default or allowed
@@ -26,8 +26,8 @@ export interface MarketDeletionBlockers {
  * @internal
  */
 export async function findMarketIdsWithOrders(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     marketIds: ID[],
 ): Promise<ID[]> {
     if (!marketIds.length) {
@@ -51,8 +51,8 @@ export async function findMarketIdsWithOrders(
  * @internal
  */
 export async function findMarketsDeletionBlockers(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     marketIds: ID[],
 ): Promise<Map<string, MarketDeletionBlockers>> {
     const result = new Map<string, MarketDeletionBlockers>();
@@ -90,8 +90,8 @@ export async function findMarketsDeletionBlockers(
     }
 
     for (const [marketId, paymentMethods] of await findPaymentMethodsRestrictedTo(
-        connection,
         ctx,
+        connection,
         'markets',
         marketIds,
     )) {
@@ -101,7 +101,7 @@ export async function findMarketsDeletionBlockers(
         }
     }
 
-    for (const marketId of await findMarketIdsWithOrders(connection, ctx, marketIds)) {
+    for (const marketId of await findMarketIdsWithOrders(ctx, connection, marketIds)) {
         const entry = result.get(String(marketId));
         if (entry) {
             entry.hasOrders = true;

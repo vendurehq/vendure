@@ -84,8 +84,8 @@ export function sellerPricedInStoreCondition(
  * @internal
  */
 export async function getIdsPricedInStore(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     variantIds: readonly ID[],
     storeId: ID,
 ): Promise<Set<string>> {

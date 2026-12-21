@@ -1,13 +1,13 @@
 import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 
+import { storeCatalogCondition } from '../connection/scope/store-catalog-membership';
 import { CollectionTranslation } from '../entity/collection/collection-translation.entity';
 import { Collection } from '../entity/collection/collection.entity';
 import { Market } from '../entity/market/market.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Product } from '../entity/product/product.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
-import { storeCatalogCondition } from '../service/helpers/store-assignment/store-catalog-membership';
 
 import { escTable, getExplicitIdClauses } from './migration-sql';
 import { StoreMergeRun } from './store-merge-run';

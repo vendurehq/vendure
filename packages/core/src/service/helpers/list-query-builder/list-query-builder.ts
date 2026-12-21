@@ -29,26 +29,26 @@ import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
-import { applyOwnerFilter, isOwnedEntity } from '../../../connection/owner-filter';
+import { applyOwnerFilter, isOwnedEntity } from '../../../connection/scope/owner-filter';
+import { isPoolScoped, restrictToPool, restrictToReadPool } from '../../../connection/scope/pool-scope';
 import {
     getSellerReadShape,
     readsSellerRowsOnly,
     restrictToSellerRows,
-} from '../../../connection/seller-read-scope';
+} from '../../../connection/scope/seller-read-scope';
+import { getStoreCatalogAssignment } from '../../../connection/scope/store-catalog-membership';
+import { getStoreScope, restrictToStore } from '../../../connection/scope/store-scope';
+import { joinTreeRelationsDynamically } from '../../../connection/tree-relations-qb-joiner';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
 import { getAssignmentScopeId } from '../../../entity/store-assignment/assignment-scope-id';
 import { rowFilterSql } from '../../../entity/store-assignment/store-assignment-registry';
+import { getReadScope } from '../scope/owner-scope';
 import {
     StoreAssignmentService,
     LOADED_STORE_ASSIGNMENT_PROPERTY,
     StoreCatalogCondition,
 } from '../store-assignment/store-assignment.service';
-import { getStoreCatalogAssignment } from '../store-assignment/store-catalog-membership';
-import { getReadScope } from '../utils/owner-scope';
-import { isPoolScoped, restrictToPool, restrictToReadPool } from '../utils/pool-scope';
-import { getStoreScope, restrictToStore } from '../utils/store-scope';
-import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
 import { resolveCalculatedColumnJoin } from './calculated-column-join';
 import { getColumnMetadata } from './connection-utils';

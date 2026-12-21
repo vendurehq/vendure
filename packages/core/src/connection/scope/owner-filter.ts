@@ -1,9 +1,8 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { Brackets, EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
-import { getScopedEntities } from '../entity/scoped-entity-registry';
-
-import { EntityOwner } from './types';
+import { getScopedEntities } from '../../entity/scoped-entity-registry';
+import { EntityOwner } from '../types';
 
 /**
  * @description

@@ -209,11 +209,7 @@ export class ApiKeyService {
      *
      * @throws {EntityNotFoundError} If the API-Key does not exist or the active user may not manage it
      */
-    private async getManageableApiKeyOrThrow(
-        ctx: RequestContext,
-        id: ID,
-        permission: Permission,
-    ): Promise<ApiKey> {
+    private async getEditableOrThrow(ctx: RequestContext, id: ID, permission: Permission): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
             includeSoftDeleted: false,
             relations: { user: true },
@@ -237,7 +233,7 @@ export class ApiKeyService {
     ): Promise<Translated<ApiKey>> {
         // Without this an Administrator holding only UpdateApiKey could rename a higher-privileged
         // key.
-        await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
+        await this.getEditableOrThrow(ctx, input.id, Permission.UpdateApiKey);
 
         const apiKey = await this.translatableSaver.update({
             ctx,
@@ -276,7 +272,7 @@ export class ApiKeyService {
      */
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         // Without this an Administrator holding only DeleteApiKey could delete a higher-privileged key.
-        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id, Permission.DeleteApiKey);
+        const apiKey = await this.getEditableOrThrow(ctx, id, Permission.DeleteApiKey);
 
         const hasAuthMethod = await this.connection.getRepository(ctx, AuthenticationMethod).existsBy({
             user: { id: apiKey.userId },
@@ -319,7 +315,7 @@ export class ApiKeyService {
         // caller's. Without this check an Administrator holding only UpdateApiKey could rotate a
         // higher-privileged key and receive a working credential for it. Runs before any write, so
         // a refused rotation leaves the existing secret intact.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, id, Permission.UpdateApiKey);
+        const entity = await this.getEditableOrThrow(ctx, id, Permission.UpdateApiKey);
 
         // The API comes from the key, not from the caller who rotates it. Core exposes rotateApiKey on
         // the Admin API only, so taking it from the context would turn every rotated Shop API key into
