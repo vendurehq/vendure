@@ -10,7 +10,7 @@ external [AuthenticationStrategy](/reference/typescript-api/auth/authentication-
 ```ts title="Signature"
 class ExternalAuthenticationService {
     constructor(connection: TransactionalConnection, roleAssignmentService: RoleAssignmentService, historyService: HistoryService, customerService: CustomerService, administratorService: AdministratorService, customerStoreLinkService: CustomerStoreLinkService, roleService: RoleService)
-    findCustomerUser(ctx: RequestContext, strategy: string, externalIdentifier: string, checkCurrentStoreOnly:  = true) => Promise<User | undefined>;
+    findCustomerUser(ctx: RequestContext, strategy: string, externalIdentifier: string, checkCurrentChannelOnly:  = true) => Promise<User | undefined>;
     findAdministratorUser(ctx: RequestContext, strategy: string, externalIdentifier: string) => Promise<User | undefined>;
     createCustomerAndUser(ctx: RequestContext, config: {
             strategy: string;
@@ -57,7 +57,7 @@ class ExternalAuthenticationService {
 
 ### findCustomerUser
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, strategy: string, externalIdentifier: string, checkCurrentStoreOnly:  = true) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, strategy: string, externalIdentifier: string, checkCurrentChannelOnly:  = true) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />
 
 Looks up a User based on their identifier from an external authentication
 provider, ensuring this User is associated with a Customer account.
@@ -65,7 +65,7 @@ provider, ensuring this User is associated with a Customer account.
 The lookup is always limited to Customers in the [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) of the active Store,
 because the same external identity can belong to a different Customer in each pool. By
 default the Customer must also be a member of the active Store. Pass `false` as the
-`checkCurrentStoreOnly` argument to accept any Store in the pool.
+`checkCurrentChannelOnly` argument to accept any Store in the pool.
 ### findAdministratorUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, strategy: string, externalIdentifier: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />

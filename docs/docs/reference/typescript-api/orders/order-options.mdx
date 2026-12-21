@@ -2,7 +2,7 @@
 title: "OrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="770" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="803" packageName="@vendure/core" />
 
 
 
@@ -25,7 +25,7 @@ interface OrderOptions {
     changedPriceHandlingStrategy?: ChangedPriceHandlingStrategy;
     orderLineDiscountDistributionStrategy?: OrderLineDiscountDistributionStrategy;
     orderPlacedStrategy?: OrderPlacedStrategy;
-    activeOrderStrategy?: Array<ActiveOrderStrategy<any>>;
+    activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
     orderSellerStrategy?: OrderSellerStrategy;
     guestCheckoutStrategy?: GuestCheckoutStrategy;
     orderInterceptors?: OrderInterceptor[];
@@ -158,13 +158,16 @@ custom strategy can keep each line's share stable across refunds.
 Defines the point of the order process at which the Order is set as "placed".
 ### activeOrderStrategy
 
-<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any>>`} default={`[<a href='/reference/typescript-api/orders/default-active-order-strategy#defaultactiveorderstrategy'>DefaultActiveOrderStrategy</a>]`}  since="1.9.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any> | Array<<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any>>`} default={`<a href='/reference/typescript-api/orders/default-active-order-strategy#defaultactiveorderstrategy'>DefaultActiveOrderStrategy</a>`}  since="1.9.0"  />
 
-Defines the strategies used to determine the active Order when interacting with Shop API operations
+Defines the strategy used to determine the active Order when interacting with Shop API operations
 such as `activeOrder` and `addItemToOrder`. By default, the strategy uses the active Session.
 
-The strategies are checked in array order, and the first one that returns an Order is used.
-A plugin adds a strategy by assigning a new array that contains the existing entries.
+Note that if multiple strategies are defined, they will be checked in order and the first one that
+returns an Order will be used.
+
+A plugin adds an entry with [addStrategyToList](/reference/typescript-api/configuration/add-strategy-to-list#addstrategytolist), and a project removes an entry with
+[removeStrategyFromList](/reference/typescript-api/configuration/add-strategy-to-list#removestrategyfromlist). Core then sorts the list by priority.
 ### orderSellerStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy'>OrderSellerStrategy</a>`} default={`<a href='/reference/typescript-api/orders/order-seller-strategy#defaultordersellerstrategy'>DefaultOrderSellerStrategy</a>`}  since="2.0.0"  />

@@ -10,7 +10,7 @@ Contains methods relating to [Order](/reference/typescript-api/entities/order#or
 
 ```ts title="Signature"
 class OrderService implements OnApplicationBootstrap {
-    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, storeEnabledChecker: StoreEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, listingService: ListingService, stockReservationService: StockReservationService, salesChannelService: SalesChannelService, storeService: StoreService)
+    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, listingService: ListingService, stockReservationService: StockReservationService, salesChannelService: SalesChannelService, storeService: StoreService)
     getOrderProcessStates() => OrderProcessState[];
     findAll(ctx: RequestContext, options?: OrderListOptions, relations?: RelationPaths<Order>) => Promise<PaginatedList<Order>>;
     findOne(ctx: RequestContext, orderId: ID, relations?: RelationPaths<Order>) => Promise<Order | undefined>;
@@ -79,7 +79,7 @@ class OrderService implements OnApplicationBootstrap {
     mergeOrders(ctx: RequestContext, user: User, guestOrder?: Order, existingOrder?: Order) => Promise<Order | undefined>;
     repriceOrder(ctx: RequestContext, order: Order, input: RepriceOrderInput) => Promise<Order>;
     applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: OrderPricingOptions) => Promise<Order>;
-    repriceOrderIfStale(ctx: RequestContext, order: Order) => Promise<Order>;
+    applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order) => Promise<Order>;
 }
 ```
 * Implements: OnApplicationBootstrap
@@ -613,9 +613,9 @@ custom ShippingCalculators which derive their tax rate from the RequestContext.
 
 Prices the Order as a change to the cart, and saves it: the same as calling
 `OrderService.repriceOrder` with the reason `cart`.
-### repriceOrderIfStale
+### applyPriceAdjustmentsIfStale
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0 - Named `applyPriceAdjustmentsIfStale()` in 3.8.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="3.8.0"  />
 
 Recalculates the given active Order's prices, promotions, taxes and shipping promotions if the
 configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy) reports it as stale. The shipping *method* and

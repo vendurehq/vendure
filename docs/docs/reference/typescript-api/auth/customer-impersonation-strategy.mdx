@@ -4,17 +4,16 @@ generated: true
 ---
 ## CustomerImpersonationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/auth/customer-impersonation-strategy.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/customer-impersonation-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
 
 Determines whether the administrator of the RequestContext may log in to the storefront as
-the given Customer, and which storefront page exchanges the code. It is consulted by the
-`createCustomerImpersonationCode` mutation of the Admin API, after the check of the
-`ImpersonateCustomer` permission and after the Customer was found in the scope of the context.
+the given Customer. It is consulted by the `createCustomerImpersonationCode` mutation of the
+Admin API, after the check of the `ImpersonateCustomer` permission and after the Customer
+was found in the scope of the context.
 
 Use it to add rules, for example to limit an administrator to the Customers of the companies
 assigned to them. The [DefaultCustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#defaultcustomerimpersonationstrategy) allows every administrator
-with the `ImpersonateCustomer` permission in the Store of the context. It returns a storefront
-URL only when it is given the `getStorefrontUrl` option.
+with the `ImpersonateCustomer` permission in the Store of the context.
 
 *Example*
 
@@ -47,10 +46,6 @@ of your VendureConfig.
 ```ts title="Signature"
 interface CustomerImpersonationStrategy extends InjectableStrategy {
     canImpersonate(ctx: RequestContext, customer: Customer): boolean | Promise<boolean>;
-    getStorefrontUrl?(
-        ctx: RequestContext,
-        input: CustomerImpersonationStorefrontUrlInput,
-    ): string | undefined | Promise<string | undefined>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -64,109 +59,20 @@ interface CustomerImpersonationStrategy extends InjectableStrategy {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => boolean | Promise<boolean>`}   />
 
 Returns `true` if the active administrator of the context may log in as the Customer.
-### getStorefrontUrl
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstorefronturlinput'>CustomerImpersonationStorefrontUrlInput</a>) => string | undefined | Promise<string | undefined>`}   />
-
-Returns the URL of the storefront page which exchanges the code for a session. The
-Dashboard opens this URL in a new tab. If the strategy does not implement this method, or
-it returns `undefined`, the `createCustomerImpersonationCode` mutation returns no URL and
-the Dashboard tells the administrator that logging in as a Customer is not configured.
-
-The code is a credential until it is used or expires. Put it in the URL fragment, or let
-the storefront page redirect to a URL without the code at once, so that it does not stay
-in browser history, server logs or `Referer` headers. With several storefronts, use
-`ctx.store` to choose the storefront host.
-
-For a URL that needs no services, pass the `getStorefrontUrl` option to the
-[DefaultCustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#defaultcustomerimpersonationstrategy). Implement this method in a subclass when the
-URL needs services from the `Injector`.
-
-
-</div>
-## CustomerImpersonationStorefrontUrlInput
-
-<GenerationInfo sourceFile="packages/core/src/config/auth/customer-impersonation-strategy.ts" sourceLine="86" packageName="@vendure/core" since="4.0.0" />
-
-The input of [CustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy)`.getStorefrontUrl()`.
-
-```ts title="Signature"
-interface CustomerImpersonationStorefrontUrlInput {
-    code: string;
-    customer: Customer;
-    expiresAt: Date;
-}
-```
-
-<div className="members-wrapper">
-
-### code
-
-<MemberInfo kind="property" type={`string`}   />
-
-The one-time code which the storefront exchanges for a session.
-### customer
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>`}   />
-
-The Customer who is impersonated.
-### expiresAt
-
-<MemberInfo kind="property" type={`Date`}   />
-
-The time at which the code expires.
-
-
-</div>
-## DefaultCustomerImpersonationStrategyOptions
-
-<GenerationInfo sourceFile="packages/core/src/config/auth/default-customer-impersonation-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
-
-The options of the [DefaultCustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#defaultcustomerimpersonationstrategy).
-
-```ts title="Signature"
-interface DefaultCustomerImpersonationStrategyOptions {
-    getStorefrontUrl?: (
-        ctx: RequestContext,
-        input: CustomerImpersonationStorefrontUrlInput,
-    ) => string | undefined | Promise<string | undefined>;
-}
-```
-
-<div className="members-wrapper">
-
-### getStorefrontUrl
-
-<MemberInfo kind="property" type={`(         ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>,         input: <a href='/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstorefronturlinput'>CustomerImpersonationStorefrontUrlInput</a>,     ) => string | undefined | Promise<string | undefined>`}   />
-
-Returns the URL of the storefront page which exchanges the code for a session. Without it,
-the strategy returns no URL, and logging in as a Customer is not configured. See
-[CustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy)`.getStorefrontUrl()`.
-
-*Example*
-
-```ts
-new DefaultCustomerImpersonationStrategy({
-    getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
-});
-```
 
 
 </div>
 ## DefaultCustomerImpersonationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/auth/default-customer-impersonation-strategy.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/default-customer-impersonation-strategy.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
 
 The default [CustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy). It allows an administrator who has the
 `ImpersonateCustomer` permission in the Store of the context to log in as any Customer which the
-administrator can see. It returns the storefront URL from the `getStorefrontUrl` option, and no
-URL without it.
+administrator can see.
 
 ```ts title="Signature"
 class DefaultCustomerImpersonationStrategy implements CustomerImpersonationStrategy {
-    constructor(options: DefaultCustomerImpersonationStrategyOptions = {})
     canImpersonate(ctx: RequestContext, customer: Customer) => boolean | Promise<boolean>;
-    getStorefrontUrl(ctx: RequestContext, input: CustomerImpersonationStorefrontUrlInput) => string | undefined | Promise<string | undefined>;
 }
 ```
 * Implements: [`CustomerImpersonationStrategy`](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy)
@@ -178,11 +84,6 @@ class DefaultCustomerImpersonationStrategy implements CustomerImpersonationStrat
 ### canImpersonate
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => boolean | Promise<boolean>`}   />
-
-
-### getStorefrontUrl
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstorefronturlinput'>CustomerImpersonationStorefrontUrlInput</a>) => string | undefined | Promise<string | undefined>`}   />
 
 
 

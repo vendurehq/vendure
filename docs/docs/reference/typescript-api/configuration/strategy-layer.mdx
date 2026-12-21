@@ -4,14 +4,12 @@ generated: true
 ---
 ## StrategyLayer
 
-<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-layer.ts" sourceLine="106" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-layer.ts" sourceLine="104" packageName="@vendure/core" since="4.0.0" />
 
 The base class of a strategy layer. A layer holds the next strategy in the chain (`inner`) and has
 the same interface as that strategy. A layer changes the result of a configured strategy, and the
 plugin that supplies the layer does not replace the strategy. Use [composeStrategy](/reference/typescript-api/configuration/compose-strategy#composestrategy) to add a
-layer to a strategy option. A layer is how a plugin changes a configured strategy; a plugin adds
-an entry to a list option with a new array. See
-[Adding to a configured option from a plugin](/developer-guide/strategies-configurable-operations/#adding-to-a-configured-option-from-a-plugin).
+layer to a strategy option.
 
 Rules:
 
