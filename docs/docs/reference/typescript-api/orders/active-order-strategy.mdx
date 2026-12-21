@@ -114,7 +114,7 @@ class TokenActiveOrderStrategy implements ActiveOrderStrategy<{ token: string }>
 export const config = {
   // ...
   orderOptions: {
-    activeOrderStrategy: new TokenActiveOrderStrategy(),
+    activeOrderStrategy: [new TokenActiveOrderStrategy()],
   },
 }
 ```
