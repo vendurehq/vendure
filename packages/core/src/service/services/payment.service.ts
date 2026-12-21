@@ -171,7 +171,7 @@ export class PaymentService {
             const payment = await this.connection
                 .getRepository(txCtx, Payment)
                 .save(new Payment({ ...result, method, state: initialState }));
-            const { finalize } = await this.paymentStateMachine.transition(
+            const { finalize, cancelled } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
                 payment,
@@ -184,10 +184,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
-            );
-            await finalize();
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
+                );
+                await finalize();
+            }
             return payment;
         });
     }
@@ -280,6 +283,7 @@ export class PaymentService {
         // #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.paymentStateMachine.transition(
                     txCtx,
@@ -288,11 +292,16 @@ export class PaymentService {
                     toState,
                 );
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 const transitionError = txCtx.translate(e.message, { fromState, toState });
                 return new PaymentStateTransitionError({ transitionError, fromState, toState });
             }
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
+            if (cancelled) {
+                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
+                return payment;
+            }
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(fromState, toState, txCtx, payment, payment.order),
             );
@@ -326,7 +335,7 @@ export class PaymentService {
                     state: initialState,
                 }),
             );
-            const { finalize } = await this.paymentStateMachine.transition(
+            const { finalize, cancelled } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
                 payment,
@@ -339,10 +348,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
-            );
-            await finalize();
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
+                );
+                await finalize();
+            }
             return payment;
         });
     }
@@ -708,9 +720,11 @@ export class PaymentService {
         // dedicated transition methods. #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.refundStateMachine.transition(txCtx, order, refund, toState);
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 return new RefundStateTransitionError({
                     transitionError: e.message,
@@ -719,6 +733,10 @@ export class PaymentService {
                 });
             }
             await this.connection.getRepository(txCtx, Refund).save(refund, { reload: false });
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return undefined;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, order),

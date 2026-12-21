@@ -452,6 +452,85 @@ describe('parseFilterParams()', () => {
                 },
             ]);
         });
+
+        it('ignores null top-level _and and _or and keeps sibling conditions', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [
+                { propertyName: 'id', type: String },
+                { propertyName: 'name', type: String },
+            ]);
+            const result = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: { _and: null, _or: null, id: { eq: '1' } },
+            });
+            expect(result).toEqual([{ clause: 'product.id = :arg1', parameters: { arg1: '1' } }]);
+        });
+
+        it('gives the same result for null and omitted top-level groups', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [
+                { propertyName: 'id', type: String },
+                { propertyName: 'name', type: String },
+            ]);
+            const withNull = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: { _and: null, name: { eq: 'foo' }, _or: null },
+            });
+            const omitted = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: { name: { eq: 'foo' } },
+            });
+            expect(withNull).toEqual(omitted);
+        });
+
+        it('ignores null nested _and and _or and keeps the enclosing group', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [
+                { propertyName: 'name', type: String },
+                { propertyName: 'slug', type: String },
+            ]);
+            const result = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: {
+                    _or: [
+                        { name: { eq: 'foo' }, _and: null },
+                        { _or: null, slug: { eq: 'bar' } },
+                    ],
+                },
+            });
+            expect(result).toEqual([
+                {
+                    operator: LogicalOperator.OR,
+                    conditions: [
+                        { clause: 'product.name = :arg1', parameters: { arg1: 'foo' } },
+                        { clause: 'product.slug = :arg2', parameters: { arg2: 'bar' } },
+                    ],
+                },
+            ]);
+        });
+
+        it('returns no conditions when the only group is null', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [{ propertyName: 'id', type: String }]);
+            expect(
+                parseFilterParams({
+                    connection: connection as any,
+                    entity: Product,
+                    filterParams: { _and: null },
+                }),
+            ).toEqual([]);
+            expect(
+                parseFilterParams({
+                    connection: connection as any,
+                    entity: Product,
+                    filterParams: { _or: null },
+                }),
+            ).toEqual([]);
+        });
     });
 
     describe('regex filter ReDoS protection', () => {

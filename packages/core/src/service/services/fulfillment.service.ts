@@ -211,6 +211,7 @@ export class FulfillmentService {
             }
             const fromState = fulfillment.state;
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.fulfillmentStateMachine.transition(
                     txCtx,
@@ -219,9 +220,14 @@ export class FulfillmentService {
                     state,
                 );
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new FulfillmentStateTransitionError({ transitionError, fromState, toState: state });
+            }
+            if (cancelled) {
+                // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
+                return { fulfillment, orders, fromState, toState: fulfillment.state };
             }
             await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
             await this.eventBus.publish(
