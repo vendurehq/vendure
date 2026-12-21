@@ -302,6 +302,18 @@ test.describe('Market price of a variant', () => {
         await expect(dialog.getByTestId('market-price-assumptions')).toContainText(
             'It does not check which Market a storefront sends buyers to',
         );
+        // The amount is read as the other price inputs read it: a decimal comma, and thousands
+        // separators in either style
+        for (const [typed, estimate] of [
+            ['12,50', '€12.50'],
+            ['1,234.50', '€1,234.50'],
+            ['1.234,50', '€1,234.50'],
+        ]) {
+            await dialog.getByLabel(/^Price in /).fill(typed);
+            await expect(austria.getByTestId('buyer-price').nth(1)).toContainText(estimate);
+        }
+        await dialog.getByLabel(/^Price in /).fill('109');
+        await expect(austria.getByTestId('buyer-price').nth(1)).toContainText('€109.00');
         await saveScreenshot(page, 'oss-2001-market-price-before-save', { fullPage: false });
 
         await dialog.getByRole('button', { name: 'Save Market price' }).click();

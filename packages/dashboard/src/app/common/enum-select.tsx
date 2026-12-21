@@ -9,6 +9,8 @@ export interface EnumSelectProps<T extends string> {
     /** The id of the trigger, so that a `FieldLabel` can name it with `htmlFor`. */
     id?: string;
     disabled?: boolean;
+    /** Shown while no value is picked. */
+    placeholder?: string;
     /** Values that are shown but cannot be picked. */
     disabledOptions?: readonly T[];
 }
@@ -24,6 +26,7 @@ export function EnumSelect<T extends string>({
     ariaLabel,
     id,
     disabled,
+    placeholder,
     disabledOptions,
 }: Readonly<EnumSelectProps<T>>) {
     return (
@@ -38,7 +41,7 @@ export function EnumSelect<T extends string>({
             }}
         >
             <SelectTrigger id={id} aria-label={ariaLabel}>
-                <SelectValue />
+                <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
                 {(Object.keys(options) as T[]).map(key => (

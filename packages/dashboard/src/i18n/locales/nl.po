@@ -932,8 +932,8 @@ msgid "Visibility"
 msgstr "Zichtbaarheid"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#~ msgid "Choose a Market"
-#~ msgstr "Kies een markt"
+msgid "Choose a Market"
+msgstr "Kies een markt"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -3771,6 +3771,7 @@ msgid "Listings"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Kies een winkel"
 
@@ -6666,6 +6667,10 @@ msgstr "Bestelling wijzigen mislukt"
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Updating…"
 msgstr "Bijwerken…"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"

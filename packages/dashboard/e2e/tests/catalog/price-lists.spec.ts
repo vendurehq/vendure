@@ -206,6 +206,22 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toContainText('20% off');
         await saveScreenshot(page, 'c2-price-list-detail');
 
+        // The price is read as the other price inputs read it: a decimal comma, and thousands
+        // separators in either style
+        for (const [typed, saved] of [
+            ['12,50', '$12.50'],
+            ['1,234.50', '$1,234.50'],
+            ['1.234,50', '$1,234.50'],
+        ]) {
+            const fixedRow = table.getByRole('row').filter({ hasText: 'Fixed price' });
+            await fixedRow.getByTestId('dt-row-actions-trigger').click();
+            await page.getByRole('menuitem', { name: 'Edit' }).click();
+            await dialog.locator('input[name="price"]').fill(typed);
+            await dialog.getByRole('button', { name: 'Save price' }).click();
+            await expect(dialog).toBeHidden();
+            await expect(fixedRow).toContainText(saved);
+        }
+
         // Delete the fixed entry
         await table
             .getByRole('row')
@@ -365,6 +381,22 @@ test.describe('price lists', () => {
         await page.reload();
         await expect(price).toHaveValue('1300.00');
         await expect(discount).toHaveValue('30');
+
+        // The price is read as the other price inputs read it
+        for (const [typed, saved] of [
+            ['12,50', '12.50'],
+            ['1,234.50', '1234.50'],
+            ['1.234,50', '1234.50'],
+        ]) {
+            await price.fill(typed);
+            await page.getByRole('button', { name: 'Update' }).click();
+            await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+            await page.reload();
+            await expect(price).toHaveValue(saved);
+        }
+        await price.fill('1300');
+        await page.getByRole('button', { name: 'Update' }).click();
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
     });
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
