@@ -14,6 +14,7 @@ import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 import { StoreAssignmentService } from './store-assignment.service';
 import {
+    getStoreCatalogAssignment,
     getStoreValuesAssignment,
     StoreCatalogCondition,
     storeCatalogCondition,
@@ -161,5 +162,15 @@ describe('getStoreValuesAssignment()', () => {
 
         expect(getStoreValuesAssignment(LateEntity)).toBe(options);
         expect(getStoreValuesAssignment(LateEntitySubclass)).toBe(options);
+    });
+});
+
+describe('getStoreCatalogAssignment()', () => {
+    it('follows the owner of the parent which OwnedVia declares', () => {
+        expect(getStoreCatalogAssignment(ProductVariant)?.ownerVia).toEqual({
+            entity: Product,
+            idProperty: 'productId',
+        });
+        expect(getStoreCatalogAssignment(Product)?.ownerVia).toBeUndefined();
     });
 });

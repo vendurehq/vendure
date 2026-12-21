@@ -1,8 +1,9 @@
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 
 import type { RequestContext } from '../api/common/request-context';
+import { getOwnedVia } from '../entity/scoped-entity-registry';
 import { Seller } from '../entity/seller/seller.entity';
 
 /**
@@ -47,17 +48,8 @@ export function getSellerReadShape(metadata: EntityMetadata): SellerReadShape {
 }
 
 /**
- * The children of an Owned entity which are the rows of their parent's Seller, by entity name, with
- * the relation to the parent. Names, so that this module imports no entity besides the Seller.
- */
-const SELLER_ROW_PARENTS: Readonly<Record<string, string>> = {
-    ProductVariant: 'product',
-    ProductOption: 'group',
-};
-
-/**
- * The Owned entity types whose global rows a Seller reads, by entity name, as `SELLER_ROW_PARENTS`
- * lists its types. They are the platform's taxonomy, which a Seller uses on its own Products. A
+ * The Owned entity types whose global rows a Seller reads, by entity name, so that this module
+ * imports no entity besides the Seller. They are the platform's taxonomy, which a Seller uses on its own Products. A
  * Seller owns no Facets.
  */
 const SELLER_READS_GLOBAL_ROWS: ReadonlySet<string> = new Set(['Facet', 'FacetValue']);
@@ -82,16 +74,6 @@ export function sellerReadsGlobalRows(entity: object): boolean {
     return false;
 }
 
-function getSellerRowParentProperty(metadata: EntityMetadata): string | undefined {
-    for (const target of metadata.inheritanceTree) {
-        const property = SELLER_ROW_PARENTS[target.name];
-        if (property) {
-            return property;
-        }
-    }
-    return undefined;
-}
-
 function computeSellerReadShape(metadata: EntityMetadata): SellerReadShape {
     if (metadata.inheritanceTree.includes(Seller)) {
         return { kind: 'seller' };
@@ -110,10 +92,14 @@ function computeSellerReadShape(metadata: EntityMetadata): SellerReadShape {
             hasStoreId: metadata.findColumnsWithPropertyPath('storeId').length > 0,
         };
     }
-    // A child which belongs to its Owned parent, such as a ProductVariant. Listed by name rather than
-    // read from the schema: such a relation is nullable, as a ProductVariant's product is, and a
-    // nullable relation to an Owned entity does not make a row the owner's, as a featured Asset does not.
-    const parentProperty = getSellerRowParentProperty(metadata);
+    // A child which belongs to its Owned parent, such as a ProductVariant, as `OwnedVia` declares.
+    // Declared rather than read from the schema: such a relation is nullable, as a ProductVariant's
+    // product is, and a nullable relation to an Owned entity does not make a row the owner's, as a
+    // featured Asset does not.
+    const parentProperty =
+        typeof metadata.target === 'function'
+            ? getOwnedVia(metadata.target as Type<any>)?.relation
+            : undefined;
     if (parentProperty) {
         const relation = metadata.manyToOneRelations.find(r => r.propertyName === parentProperty);
         const foreignKey = `${parentProperty}Id`;

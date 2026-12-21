@@ -60,7 +60,6 @@ export enum ListingStatus {
         listed: ListingStatus.APPROVED,
         offSale: ListingStatus.PAUSED,
     },
-    ownerVia: { entity: () => Product, idProperty: 'productId' },
 })
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])

@@ -47,6 +47,7 @@ export * from './order-modification/order-modification.entity';
 export * from './order/order.entity';
 export { AtMostOneOf } from './owner/at-most-one-of.decorator';
 export { OwnedColumns } from './owner/owned-columns.decorator';
+export { OwnedVia } from './owner/owned-via.decorator';
 export { ScopeKeyColumn } from './owner/scope-key-column.decorator';
 export * from './payment-method/payment-method.entity';
 export * from './payment/payment.entity';

@@ -51,11 +51,6 @@ export interface RegisteredAssignmentEntityOptions {
      * @internal
      */
     valuesOnly?: boolean;
-    /**
-     * For an entity which has no owner columns of its own, such as ProductVariant: the owned entity
-     * whose owner it follows, and the property holding that entity's id, e.g. `productId`.
-     */
-    ownerVia?: { entity: () => Type<any>; idProperty: string };
 }
 
 const DEFAULT_LISTED_WHEN = { property: 'enabled', listed: true, offSale: false };

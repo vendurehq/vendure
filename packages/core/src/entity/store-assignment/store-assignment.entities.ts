@@ -196,8 +196,6 @@ export class ProductStore extends StoreAssignment {
     entity: () => ProductOption,
     entityProperty: 'productOption',
     tableName: 'product_option_store',
-    // An option is read where its group is
-    ownerVia: { entity: () => ProductOptionGroup, idProperty: 'groupId' },
 })
 export class ProductOptionStore extends StoreAssignment {
     productOptionId: ID;

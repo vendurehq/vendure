@@ -2,7 +2,7 @@ import { Type } from '@vendure/common/lib/shared-types';
 
 /**
  * The registry of the decorators which declare how an entity is scoped: `OwnedColumns`,
- * `StoreRecordColumns`, `PoolScopedColumns`, and the checks and key columns they and
+ * `OwnedVia`, `StoreRecordColumns`, `PoolScopedColumns`, and the checks and key columns they and
  * `AtMostOneOf` and `ScopeKeyColumn` declare. It has no entity imports, so that the DataSource
  * setup can read it without loading the entity graph (as `store-assignment-registry.ts` does).
  */
@@ -87,6 +87,47 @@ export function registerScopedEntity(kind: ScopedEntityKind, target: Type<any>) 
             placeholder: OWNER_CHECK_PLACEHOLDER,
         });
     }
+}
+
+/**
+ * The parent which an entity declared with `OwnedVia` follows: the Owned entity, and the
+ * many-to-one relation to it.
+ *
+ * @internal
+ */
+export interface OwnedViaConfig {
+    entity: () => Type<any>;
+    relation: string;
+}
+
+const ownedViaEntities = new Map<Type<any>, OwnedViaConfig>();
+
+/**
+ * @internal
+ */
+export function registerOwnedVia(target: Type<any>, config: OwnedViaConfig) {
+    ownedViaEntities.set(target, config);
+}
+
+/**
+ * @description
+ * The parent whose owner the entity type follows, as `OwnedVia` declares it on the type or a type
+ * it extends, or `undefined` if it declares none.
+ *
+ * @internal
+ */
+export function getOwnedVia(entityType: Type<any>): OwnedViaConfig | undefined {
+    for (
+        let type: unknown = entityType;
+        typeof type === 'function' && type !== Function.prototype;
+        type = Object.getPrototypeOf(type)
+    ) {
+        const config = ownedViaEntities.get(type as Type<any>);
+        if (config) {
+            return config;
+        }
+    }
+    return undefined;
 }
 
 /**
