@@ -159,31 +159,19 @@ export interface ApiOptions {
      * The request header or query parameter name that carries the token of the request's
      * {@link SalesChannel} (and therefore identifies its Store).
      *
-     * If the request omits `salesChannelTokenKey`, Vendure reads the deprecated `channelTokenKey`
-     * instead.
-     *
      * A Shop API request without a token resolves to the Store's single SalesChannel, or fails if
      * the Store has multiple SalesChannels. Admin API requests and custom routes without a token
      * use the Store's default SalesChannel.
      *
-     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one
-     * SalesChannel exists. By contrast, an unrecognized token in the deprecated `channelTokenKey`
-     * falls back to that single SalesChannel, matching pre-v4.0 behaviour.
+     * An unrecognized token always fails, even when only one SalesChannel exists.
+     *
+     * A storefront which still sends the `vendure-token` header of v3 can keep it, by setting this
+     * option to `'vendure-token'`.
      *
      * @default 'vendure-sales-channel-token'
      * @since 4.0.0
      */
     salesChannelTokenKey?: string;
-    /**
-     * @description
-     * The request header or query parameter name which Vendure reads the {@link SalesChannel}
-     * token from when the request omits `salesChannelTokenKey`. Tokens should be sent in
-     * `salesChannelTokenKey`.
-     *
-     * @default 'vendure-token'
-     * @deprecated Send the token in `salesChannelTokenKey`.
-     */
-    channelTokenKey?: string;
     /**
      * @description
      * The request header or query parameter name that specifies the request's {@link Market} code.
@@ -200,8 +188,8 @@ export interface ApiOptions {
      * for that Store; otherwise the request fails with a `ForbiddenError`.
      *
      * For a global administrator, omitting `storeHeaderKey` creates a global context. When
-     * `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
-     * resolves the Store of that SalesChannel.
+     * `storeHeaderKey` is omitted, Vendure resolves the Store of the SalesChannel which the
+     * request names with `salesChannelTokenKey`, if it names one.
      *
      * @default 'vendure-store'
      * @since 4.0.0

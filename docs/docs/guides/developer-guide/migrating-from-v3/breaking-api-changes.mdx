@@ -154,7 +154,7 @@ These config options are renamed:
 | --- | --- |
 | `defaultChannelToken` | `defaultSalesChannelToken`. It sets the token of the SalesChannel created with the first Store of a new installation, and no longer changes an existing token at startup. |
 | `entityOptions.channelCacheTtl` | `entityOptions.storeCacheTtl` |
-| `apiOptions.channelTokenKey` | `apiOptions.salesChannelTokenKey`. `channelTokenKey` (`vendure-token`) is still read, and is deprecated. |
+| `apiOptions.channelTokenKey` (`vendure-token`) | `apiOptions.salesChannelTokenKey`, which defaults to `vendure-sales-channel-token`. The `vendure-token` header is no longer read. A storefront that cannot change its header yet sets `salesChannelTokenKey: 'vendure-token'`. The channels codemod renames the option. |
 
 In `@vendure/testing`, `setChannelToken()` is deprecated in favour of `setSalesChannelToken()`, and `createStore()` creates a Store with its Market and SalesChannel.
 
@@ -416,7 +416,7 @@ v4 adds `ctx.isGlobal`. A global context works on global data rather than on one
 - **With a single Store, a context which names no Store has that Store** (the single-Store rule), so `ctx.storeId`, `ctx.marketId` and `ctx.salesChannelId` work as before. The Store count is cached per process, for `entityOptions.storeCacheTtl`.
 - **With several Stores, a context which names no Store has none.** Pass a `store` to `create()` for work in one Store, or send the Store header or a SalesChannel token with the request. An administrator with only Store permissions who names no Store has none of its permissions.
 - **`create({ isGlobal: true })` and `RequestContext.empty()` have no Store when there are several Stores**, so their `storeId`, `marketId` and `salesChannelId` throw `error.request-context-global-without-store`. Use them only for work on global data. `RequestContext.empty()` has no Store even with a single Store.
-- **A Shop API request names its SalesChannel** with its token, in the `vendure-sales-channel-token` header. Without a token it gets the only SalesChannel of the installation, and with several it fails with `error.sales-channel-token-required`. The `vendure-token` header still works, and is deprecated.
+- **A Shop API request names its SalesChannel** with its token, in the `vendure-sales-channel-token` header. Without a token it gets the only SalesChannel of the installation, and with several it fails with `error.sales-channel-token-required`. The `vendure-token` header is not read. A storefront that cannot change its header yet sets `apiOptions.salesChannelTokenKey` to `'vendure-token'`. A token that names no SalesChannel always fails.
 
 ## Customers are linked to Stores
 
@@ -754,7 +754,7 @@ orderOptions: {
 
 ## The Dashboard works in a Store or Seller scope
 
-The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It no longer sends the `vendure-token` Channel token.
+The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It does not send a Channel token.
 
 - Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
 - `useChannel()` and `ChannelProvider` are removed. Use `useScope()`.

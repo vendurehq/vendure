@@ -1,7 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { EventBus, mergeConfig, StoreEvent } from '@vendure/core';
 import {
     createMarket,
@@ -353,7 +353,7 @@ describe('Store Admin API', () => {
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
         adminClient.setMarketCode(null);
-        adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+        adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(null);
     });
@@ -1216,7 +1216,7 @@ describe('Store Admin API', () => {
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
             adminClient.setChannelToken(null);
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
             expect(stores.items.map(s => s.id).sort()).toEqual([storeA.storeId, storeB.storeId].sort());
@@ -1296,7 +1296,7 @@ describe('Store Admin API', () => {
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
             adminClient.setChannelToken(null);
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
             expect(stores.totalItems).toBe(0);
@@ -1316,7 +1316,7 @@ describe('Store Admin API', () => {
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
             adminClient.setChannelToken(null);
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             await expect(adminClient.query(storesDocument)).rejects.toThrow(NOT_AUTHORIZED);
             await expect(adminClient.query(ACTIVE_SCOPE_QUERY)).rejects.toThrow(NOT_AUTHORIZED);

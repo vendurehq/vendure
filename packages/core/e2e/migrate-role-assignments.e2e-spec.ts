@@ -4,7 +4,7 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import {
     CUSTOMER_ROLE_CODE,
     DEFAULT_APIKEY_HEADER_KEY,
-    DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     ROLE_EDITOR_ROLE_CODE,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
@@ -272,7 +272,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
                     headers: {
                         'Content-Type': 'application/json',
                         [DEFAULT_APIKEY_HEADER_KEY]: apiKey,
-                        [DEFAULT_CHANNEL_TOKEN_KEY]: channel.token,
+                        [DEFAULT_SALES_CHANNEL_TOKEN_KEY]: channel.token,
                     },
                     body: JSON.stringify({ query: probe.query }),
                 });

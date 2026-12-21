@@ -154,9 +154,7 @@ in the API layer by the AuthGuard, and creates the RequestContext which is then 
 to all resolvers & controllers.
 
 A request names its SalesChannel, and so its Store, by the token in the SalesChannel token
-header (`apiOptions.salesChannelTokenKey`), or in the deprecated `vendure-token` header
-(`apiOptions.channelTokenKey`). A token which names no SalesChannel fails, except in the
-deprecated header of an installation with a single Store, where it is ignored as before v4.0.
+header (`apiOptions.salesChannelTokenKey`). A token which names no SalesChannel fails.
 A Shop API request without a token has the only SalesChannel of the installation, and fails
 when there are several. A custom route (a REST controller) needs no token: it serves the
 webhooks of payment and other providers, which cannot send one.

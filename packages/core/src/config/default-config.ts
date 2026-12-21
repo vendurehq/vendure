@@ -2,7 +2,6 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
-    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -102,7 +101,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         shopListQueryLimit: 100,
         shopApiValidationRules: [],
         salesChannelTokenKey: DEFAULT_SALES_CHANNEL_TOKEN_KEY,
-        channelTokenKey: DEFAULT_CHANNEL_TOKEN_KEY,
         marketCodeKey: DEFAULT_MARKET_CODE_KEY,
         storeHeaderKey: DEFAULT_STORE_HEADER_KEY,
         sellerHeaderKey: DEFAULT_SELLER_HEADER_KEY,
