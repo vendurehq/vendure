@@ -1437,12 +1437,12 @@ export class OrderModifier {
                 );
                 correctedQuantity = initialLineQuantity + additionalQuantity;
             }
-            const resultingOrderTotalQuantity = run.itemsCount + correctedQuantity - orderLine.quantity;
+            // The count already holds the line's stored quantity, so only the difference is added
+            const resultingOrderTotalQuantity = run.itemsCount + correctedQuantity - initialLineQuantity;
             if (orderItemsLimit < resultingOrderTotalQuantity) {
                 return new OrderLimitError({ maxItems: orderItemsLimit });
-            } else {
-                run.itemsCount += correctedQuantity;
             }
+            run.itemsCount = resultingOrderTotalQuantity;
             if (correctedQuantity < quantity) {
                 return new InsufficientStockError({ quantityAvailable: correctedQuantity, order });
             } else {
