@@ -3,11 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ConfigOptionMessages, FLAG_PREFIX, transformSourceFile } from './config-options-migration.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), success: vi.fn(), step: vi.fn(), message: vi.fn() },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` the transform looks at, in the v3 shape that projects upgrade from. */

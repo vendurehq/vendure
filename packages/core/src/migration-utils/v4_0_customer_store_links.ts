@@ -69,7 +69,7 @@ export interface CustomerStoreLinksMigrationResult {
  *
  * @example
  * ```ts
- * import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '\@vendure/core';
+ * import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -206,7 +206,7 @@ export interface LegacyCustomerChannelTableRemovalResult {
  *
  * @example
  * ```ts
- * import { removeLegacyCustomerChannelTable } from '\@vendure/core';
+ * import { removeLegacyCustomerChannelTable } from '\@vendure/core/upgrade';
  *
  * export class RemoveV3Tables implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

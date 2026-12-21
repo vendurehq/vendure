@@ -19,7 +19,7 @@ import {
     requireProjectModule,
 } from './load-vendure-config-file.js';
 import { openProject } from './open-project.js';
-import { findVendureProjectRoot } from './project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
 import {
     CliPluginLoadFailure,
     failureAffectsCommandManifest,
@@ -154,7 +154,10 @@ export function describeConfigError(e: unknown): string {
 /** The project's root directory for {@link LoadProjectConfigOptions}. */
 function projectDirOf(options: Pick<LoadProjectConfigOptions, 'cwd' | 'projectDir'>): string {
     const cwd = options.cwd ?? process.cwd();
-    return path.resolve(cwd, options.projectDir ?? findVendureProjectRoot(cwd) ?? cwd);
+    return path.resolve(
+        cwd,
+        options.projectDir ?? projectRootDir(resolveProjectRoot(cwd, INSIDE_VENDURE_PROJECT)) ?? cwd,
+    );
 }
 
 /**
@@ -314,9 +317,9 @@ export async function resolveProjectConfig(
  * the config resolvers. See {@link loadProjectConfig}.
  */
 export async function loadSourceConfig(
-    options: Pick<LoadProjectConfigOptions, 'configFile' | 'openProject'> = {},
+    options: Pick<LoadProjectConfigOptions, 'configFile' | 'openProject' | 'cwd'> = {},
 ): Promise<SourceProjectConfig> {
-    const { project, tsConfigPath } = await (options.openProject ?? openProject)();
+    const { project, tsConfigPath } = await (options.openProject ?? (() => openProject(options.cwd)))();
     const ref = new VendureConfigRef(project, options.configFile);
     const config = await loadVendureConfigFile(ref, tsConfigPath);
     return { config, configPath: ref.sourceFile.getFilePath(), ref };

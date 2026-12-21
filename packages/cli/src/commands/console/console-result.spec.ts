@@ -64,7 +64,7 @@ describe('structured Console linking', () => {
         const prompt = vi.fn();
         const select = vi.fn();
         const { exitCode, result } = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             { fetch, openUrl, prompt, select },
         );
         expect(exitCode).toBe(1);
@@ -89,7 +89,7 @@ describe('structured Console linking', () => {
         vi.stubEnv('VENDURE_CONSOLE_APP_URL', '');
         vi.stubEnv('VENDURE_CONSOLE_API_URL', '');
         const { exitCode, result } = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             {
                 hooks: [
                     {
@@ -98,7 +98,7 @@ describe('structured Console linking', () => {
                         hook: async context => {
                             received = context;
                             expect(Object.isFrozen(context.options)).toBe(true);
-                            expect(context.options.dir).toBe(root);
+                            expect(context.options.project).toBe(root);
                             expect(context.session).toBeUndefined();
                             expect(context.force).toBe(false);
                             expect(context.outputMode).toBe('json');
@@ -142,7 +142,7 @@ describe('structured Console linking', () => {
     it('reports reused links, and keeps what a failed hook threw out of output no person reads', async () => {
         const root = linkedProject();
         const run = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             {
                 hooks: [
                     {
@@ -169,7 +169,7 @@ describe('structured Console linking', () => {
 
     it('reuses an approved link without requiring an unused session', async () => {
         const root = linkedProject();
-        const { exitCode, result } = await linkWithoutPerson({ dir: root }, { env: {} });
+        const { exitCode, result } = await linkWithoutPerson({ project: root }, { env: {} });
         expect(exitCode).toBe(0);
         expect(result).toMatchObject({ outcome: 'repaired', needs: [], nextSteps: [] });
     });
@@ -179,7 +179,7 @@ describe('structured Console linking', () => {
         const fetch = vi.fn();
         const hook = vi.fn();
         const { exitCode, result } = await linkWithoutPerson(
-            { dir: root, force: true },
+            { project: root, force: true },
             { fetch, hooks: [{ pluginId: '@example/setup', hook }] },
         );
         expect(exitCode).toBe(1);
@@ -192,7 +192,7 @@ describe('structured Console linking', () => {
     it('combines two configured hooks in one result', async () => {
         const root = linkedProject();
         const { exitCode, result } = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             {
                 hooks: ['@example/credential', '@example/registry'].map(pluginId => ({
                     pluginId,
@@ -221,7 +221,7 @@ describe('structured Console linking', () => {
         const env = { VENDURE_CLI_CONFIG_DIR: createCliConfigDir(directories) };
         storeLogin(env, 'https://api.vendure.io');
         const { exitCode, result, messages } = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             { env, fetch: fakeConsole().fetch },
         );
         expect(exitCode).toBe(0);
@@ -243,7 +243,7 @@ describe('structured Console linking', () => {
     it('does not report success when a hook stops setup with exit code zero', async () => {
         const root = linkedProject();
         const { exitCode, result } = await linkWithoutPerson(
-            { dir: root },
+            { project: root },
             {
                 hooks: [
                     {

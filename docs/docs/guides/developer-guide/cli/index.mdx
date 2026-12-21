@@ -97,17 +97,17 @@ The `dev` command runs the server, worker and Dashboard in development mode. Use
 ```bash
 npx vendure dev
 npx vendure dev server
-npx vendure dev --dir server
-npx vendure dev server --dir ./apps/backend
+npx vendure dev --project server
+npx vendure dev server --project ./apps/backend
 ```
 
-`server` in `vendure dev server` selects the server process. `--dir <dir>` selects the project directory.
+`server` in `vendure dev server` selects the server process. `--project <dir>` selects the project directory.
 Relative project paths are resolved against the working directory. Entry files and the Vite config are resolved
 from the selected project.
 
 The command resolves the project in this order:
 
-1. Use `--dir <dir>` if supplied. The directory must have a `package.json` with `@vendure/core` in
+1. Use `--project <dir>` if supplied. The directory must have a `package.json` with `@vendure/core` in
    `dependencies` or `devDependencies`. An invalid path stops the command.
 2. Use the working directory if its `package.json` depends on `@vendure/core`.
 3. Search members declared in the working directory's `package.json` `workspaces` field. Both
@@ -115,13 +115,13 @@ The command resolves the project in this order:
 4. Search immediate members of `packages`, `apps`, `libs`, `services` and `modules` in that order.
 
 If more than one declared workspace member depends on `@vendure/core`, the command lists the candidates and
-asks you to select one with `--dir`. If no project is found, the error names the searched directory and
-`--dir`.
+asks you to select one with `--project`. If no project is found, the error names the searched directory and
+`--project`.
 
 For a workspace with `"workspaces": ["server"]`, run `vendure dev` or `vendure dev server` from the root.
 Running from inside `server/` also works.
 
-The CLI reads `--dir` before it loads plugins and parses the full `dev` command. It reads the plugin
+The CLI reads `--project` before it loads plugins and parses the full `dev` command. It reads the plugin
 allowlist from the selected project's `package.json` and resolves plugin packages from that project.
 A plugin must still be a direct project dependency and declare `vendure.cliPlugin` or
 `vendure.commandManifest`.
@@ -132,7 +132,7 @@ to the project directory.
 
 | Option | Description |
 | --- | --- |
-| `--dir <dir>` | Select the Vendure project directory before discovery. |
+| `--project <dir>` | Select the Vendure project directory before discovery. |
 | `--server-entry <path>` | Server entry file. Default: `./src/index.ts`. |
 | `--worker-entry <path>` | Worker entry file. Default: `./src/index-worker.ts`. |
 | `--vite-config <path>` | Dashboard Vite config file. Default: Vite config discovery. |
@@ -273,47 +273,12 @@ Every subcommand supports `--json`. Without a required input, it returns `incomp
 missing fields, with the valid values, such as the plugins of your project, as `choices`. On a
 terminal, it asks for them instead.
 
-The flags in the table below are the older form of the same commands. They still work, and run the
-subcommands above.
-
-#### Older Add Command Flags
-
-| Flag | Long Form                  | Description                        | Example                                                                  |
-| ---- | -------------------------- | ---------------------------------- | ------------------------------------------------------------------------ |
-| `-p` | `--plugin <n>`             | Create a new plugin                | `vendure add -p MyPlugin`                                                |
-| `-e` | `--entity <n>`             | Add a new entity to a plugin       | `vendure add -e MyEntity --selected-plugin MyPlugin`                     |
-| `-s` | `--service <n>`            | Add a new service to a plugin      | `vendure add -s MyService --selected-plugin MyPlugin`                    |
-| `-j` | `--job-queue [plugin]`     | Add job queue support              | `vendure add -j MyPlugin --name job-name --selected-service ServiceName` |
-| `-a` | `--api-extension [plugin]` | Add API extension scaffold         | `vendure add -a MyPlugin --selected-service MyService --query-name getName` |
-| `-d` | `--dashboard [plugin]`     | Add Dashboard extensions setup     | `vendure add -d MyPlugin`                                                |
-|      | `--config <path>`          | Custom Vendure config file, used with `-p` | `vendure add -p my-plugin --config ./custom-config.ts`          |
-
-#### Sub-options for specific commands
-
-**Entity (`-e`) additional options:**
-
-- `--selected-plugin <n>`: Name of the plugin to add the entity to (required)
-- `--custom-fields`: Add custom fields support to the entity
-- `--translatable`: Make the entity translatable
-
-**Service (`-s`) additional options:**
-
-- `--selected-plugin <n>`: Name of the plugin to add the service to (required)
-- `--selected-entity <n>`: An entity of the plugin. The service then has CRUD methods for it
-
-**Job Queue (`-j`) additional options:**
-
-- `--name <name>`: Name for the job queue (required)
-- `--selected-service <name>`: Service to add the job queue to (required)
-
-**API Extension (`-a`) additional options: (requires either)**
-
-- `--selected-service <n>`: The service the resolver calls (required)
-- `--query-name <n>`: Name for the GraphQL query
-- `--mutation-name <n>`: Name for the GraphQL mutation
+`vendure add` without a subcommand shows its menu only on a terminal. Anywhere else, such as with
+`--json` or in CI, it fails with the error code `add.no-command` and lists the subcommands.
 
 :::info
-**Validation**: Entity and service commands validate that the specified plugin exists in your project. If the plugin is not found, the command will list all available plugins in the error message. Both commands require the `--selected-plugin` parameter when running in non-interactive mode.
+**Validation**: The subcommands check that the plugin you name exists in your project. If it does not, the error lists
+the plugins of your project.
 :::
 
 ## The Migrate Command
@@ -345,14 +310,15 @@ npx vendure migrate run
 npx vendure migrate revert
 
 # Generate migration with custom output directory
-npx vendure migrate generate my-migration --output-dir ./custom/migrations
+npx vendure migrate generate my-migration --out ./custom/migrations
 
 # Generate a complete baseline migration against an empty shadow database
 npx vendure migrate generate initial --from-empty
 ```
 
-`generate`, `run` and `revert` support `--json`, which writes one JSON document to stdout. The older
-flags `-g <name>` and `-r` run the same commands as `generate` and `run`.
+`generate`, `run` and `revert` support `--json`, which writes one JSON document to stdout.
+`vendure migrate` without a subcommand shows its menu only on a terminal. Anywhere else it fails
+with the error code `migrate.no-command` and lists the subcommands.
 
 Each of them exits with a non-zero code and an error code when it cannot do its work:
 
@@ -373,7 +339,7 @@ These are the options of `migrate generate`:
 
 | Option                | Description                            | Example                                                           |
 | --------------------- | -------------------------------------- | ----------------------------------------------------------------- |
-| `--output-dir <path>` | Custom output directory for migrations | `vendure migrate generate my-migration --output-dir ./migrations` |
+| `--out <path>` | Custom output directory for migrations | `vendure migrate generate my-migration --out ./migrations` |
 | `--from-empty`        | Generate a complete baseline migration by diffing against an empty [shadow database](/developer-guide/migrations/#generating-a-baseline-migration-for-an-existing-project) | `vendure migrate generate initial --from-empty` |
 
 ### Reverting a Migration
@@ -399,7 +365,7 @@ needed.
 
 ```bash
 npx vendure migrate upgrade status
-npx vendure migrate upgrade preview --output preview.json
+npx vendure migrate upgrade preview --out preview.json
 npx vendure migrate upgrade run
 npx vendure migrate upgrade verify --compare preview.json
 
@@ -443,7 +409,7 @@ To automate or quickly generate a schema in one command
 npx vendure schema --api admin
 
 # Create a JSON format schema of the Shop API
-npx vendure schema --api shop --format json
+npx vendure schema --api shop --schema-format json
 ```
 
 #### Schema Command Options
@@ -451,11 +417,19 @@ npx vendure schema --api shop --format json
 | Flag | Long Form             | Description                                     | Example                                                        |
 | ---- | --------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
 | `-a` | `--api <admin,shop>`  | Select the API (required)                       | `vendure schema --api admin`                                   |
-| `-d` | `--dir <dir>`         | Select the output dir (defaults to current dir) | `vendure schema --api admin --dir ../..`                       |
+| `-o` | `--out <dir>`         | Select the output dir (defaults to current dir) | `vendure schema --api admin --out ../..`                       |
 | `-n` | `--file-name <name>`  | The name of the generated file                  | `vendure schema --api admin --file-name introspection.graphql` |
-| `-f` | `--format <sdl,json>` | The output format (defaults to SDL)             | `vendure schema --api admin --format json`                     |
+|      | `--schema-format <sdl,json>` | The format of the schema file (defaults to SDL) | `vendure schema --api admin --schema-format json`   |
 |      | `--config <path>`     | The path to a custom Vendure config file        | `vendure schema --api admin --config src/vendure-config.ts`    |
 |      | `--project <dir>`     | The directory of the Vendure project (monorepo) | `vendure schema --api admin --project apps/server`             |
+
+`--format json` is the same as `--json` on every command, so it prints the result as JSON rather than
+choosing the format of the schema file. `--json` prints the path of the file it wrote:
+
+```bash
+npx vendure schema --api admin --json
+# → "status": "ok", "output": { "api": "admin", "schemaFormat": "sdl", "file": "/path/to/schema.graphql" }
+```
 
 #### Schema Command in a Monorepo
 
@@ -463,10 +437,12 @@ In a monorepo with several Vendure projects, you can run `vendure schema` from t
 project with `--project`, or point `--config` at its config file. The command then uses the project that the config
 file belongs to. Without either option, the command reports the projects it found and asks you to select one.
 
-`--project` is a directory here. In `vendure console`, `--project` names a Console Project, and `--dir` is the directory of
-the Vendure project. `vendure schema` already uses `--dir` for the output directory.
+Every command that works on the project of the working directory (`build`, `start`, `seed`, `migrate`, `schema`, `dev`, `devserver` and their subcommands) takes `--project <dir>` too. The command host runs the command in that project, or else in the project that its `--config` file belongs to, or else in the project it finds from the working directory. The process working directory is that project's directory while the command runs. Paths you give, such as `--out`, `--config` and `--compare`, are relative to the directory you started the CLI in. Only `vendure console`, which also checks the Project Link Manifests above the project and offers a fix for each project found nearby, and `vendure mcp`, which serves the exact directory it is given, select the project themselves.
 
-The schema is written to the directory that you run the command from, unless you set `--dir`.
+`--project` is the directory of the Vendure project in every command that takes one, and `--out` is the directory that a
+command writes to.
+
+The schema is written to the directory of the project, unless you set `--out`.
 
 ```bash
 # Select the project by its directory
@@ -734,7 +710,7 @@ develop the Project.
 To link a Project without choosing it in the terminal, pass its id or its slug, the name in its Console URL:
 
 ```bash
-npx vendure console link --project parts-counter
+npx vendure console link --console-project parts-counter
 ```
 
 If the Customer Account has no active Project with that id or slug, the command stops, lists the Projects it has,
@@ -816,7 +792,7 @@ The CLI prints these steps only in human output. Without a person at a terminal,
 For automation, run:
 
 ```bash
-npx vendure console link --json --project parts-counter --dir ./apps/server
+npx vendure console link --json --console-project parts-counter --project ./apps/server
 ```
 
 A run never prompts, signs in or opens a browser without a person at a terminal: under `--json`, through the Developer
@@ -830,10 +806,10 @@ request to Console. Sign in a person with [`vendure auth login --json` and `vend
 or set `VENDURE_CLOUD_TOKEN`, then run the command again. `VENDURE_CLOUD_TOKEN` is never renewed and never given to
 plugin hooks that request a session.
 
-The command links the Project that `--project` names, or the organization's single Project. When there are more and
-no `--project`, or when `--project` names none of them, the result is `incomplete`: an `input` need for `project`
+The command links the Project that `--console-project` names, or the organization's single Project. When there are more and
+no `--console-project`, or when `--console-project` names none of them, the result is `incomplete`: an `input` need for `consoleProject`
 lists the Projects' slugs as its `choices`, and the notices list the Projects with their names. For a value that names
-none of them, the notices also point to `--organization`. When `--project` names another Project than the linked one,
+none of them, the notices also point to `--organization`. When `--console-project` names another Project than the linked one,
 the result is `incomplete` with a `consent` need for `replaceLink`. See
 [Replacing or removing a link](#replacing-or-removing-a-link). The consent does not authorize a plugin to replace
 credentials or registry tokens.
@@ -854,7 +830,7 @@ credentials or registry tokens.
 `outcome` is `linked` when the run wrote the link and `repaired` when it kept the one on disk. Plugin setup data is
 stored under the plugin ID in `plugins`. When a plugin's setup still needs something the caller can answer, the result
 is `incomplete` with the need and the output of the link so far: a need with a `fix`, which names the command that
-answers it, or an `input` need for `dir`, `project` or `organization`, the link's own fields. Any other need is
+answers it, or an `input` need for `project`, `consoleProject` or `organization`, the link's own fields. Any other need is
 reported as a next step in `nextSteps`, and the result is `failed` with that output. With a person at a terminal, the
 CLI shows every need, and the result is `failed` with the output. Setup that fails after the link is a `failed` result
 with the output, and the reason as a notice. A link that fails is the coded error `console.link-failed`, with the
@@ -905,11 +881,11 @@ The CLI uses the nearest project that has a direct `@vendure/core` dependency. F
 Vendure project under `packages`, `apps`, `libs`, `services`, or `modules`. If more than one project exists, select one:
 
 ```bash
-npx vendure console status --dir ./apps/server
+npx vendure console status --project ./apps/server
 ```
 
-`--project` names the Console Project, never a directory. A `--project` value that is a Vendure project directory is
-refused with the coded error `console.project-is-directory`: pass the directory with `--dir`.
+`--project` names the Vendure project directory, as in every other command. `--console-project` names the Console
+Project to link, by its id or slug.
 
 ### Replacing or removing a link
 
@@ -921,14 +897,14 @@ the change and a digest. Run the same command again with the digest:
 ```bash
 npx vendure console unlink --json
 npx vendure console unlink --remove-link <digest> --json
-npx vendure console link --project wholesale --replace-link <digest> --json
+npx vendure console link --console-project wholesale --replace-link <digest> --json
 ```
 
 The digest covers the current link and the requested Project, so it consents to that change only. `--yes` never gives
 a consent.
 
-`vendure console link` needs `replaceLink` when `--project` names another Project than the linked one, when the CLI
-cannot check whether `--project` names the linked one, and when the manifest cannot be read. To choose a different
+`vendure console link` needs `replaceLink` when `--console-project` names another Project than the linked one, when the CLI
+cannot check whether `--console-project` names the linked one, and when the manifest cannot be read. To choose a different
 Project in the terminal instead, run `vendure console unlink`, then `vendure console link`.
 
 Before it replaces a link, `vendure console link` tells Console to stop the telemetry attribution of the link it
@@ -942,7 +918,7 @@ is reused and any plugin setup runs again. Where a plugin is registered and a pe
 confirmed first, because the manifest may have arrived with a clone. Without a person, plugin setup runs.
 
 A cloned manifest can link a Project of a Customer Account that you are not a member of. The repair then names that
-account, and plugin setup runs without a Console session. Run `vendure console link --project <id|slug>` to link the
+account, and plugin setup runs without a Console session. Run `vendure console link --console-project <id|slug>` to link the
 project to one of your own Projects, or ask an administrator of that account to add you. If you use another Vendure
 Console login for that account, run `vendure auth login` with it.
 
@@ -1118,7 +1094,7 @@ when it stops, and the server tells your client that its tool list changed.
 
 | Long Form       | Description                                                                  | Example                          |
 | --------------- | ---------------------------------------------------------------------------- | -------------------------------- |
-| `--dir <path>`  | The project directory. Found by walking up from the current directory by default | `vendure mcp --dir ./my-shop` |
+| `--project <dir>` | The project directory. Found by walking up from the current directory by default | `vendure mcp --project ./my-shop` |
 | `--mode <mode>` | `discovery` (default) offers the four tools above, `direct` lists each command | `vendure mcp --mode direct`    |
 
 ## Working in Monorepos
@@ -1190,11 +1166,10 @@ The CLI automatically detects your monorepo structure. No additional configurati
 
 A package extends the CLI in two ways:
 
-- It adds commands by declaring them with `defineCommand` and shipping the command manifest built
-  from them. The next section describes this.
-- It exports a CLI plugin, which extends the built-in commands that are not declared with
-  `defineCommand`, adds root options that those extensions can read, and runs setup after
-  `vendure console link`.
+- It adds commands with `defineCommand`, and extends the CLI's commands with
+  `defineCommandExtension`, and ships the command manifest built from them. The next sections
+  describe this.
+- It exports a CLI plugin, which runs setup after `vendure console link`.
 
 In the plugin package:
 
@@ -1203,20 +1178,10 @@ import { defineCliPlugin } from '@vendure/cli';
 
 export default defineCliPlugin({
     id: '@example/vendure-cli-plugin',
-    rootOptions: [{ long: '--token <token>', description: 'API token' }],
-    extendCommands: [
-        {
-            // Add to the built-in `start` command
-            command: 'start',
-            options: [{ long: '--rotate-credential', description: 'Replace the stored credential' }],
-            decorate:
-                ({ next }) =>
-                async (...args) => {
-                    // setup before the command runs...
-                    return next(...args);
-                },
-        },
-    ],
+    // Runs once `vendure console link` has written the Project Link Manifest.
+    afterConsoleLink: async ({ projectRoot, manifest, reporter }) => {
+        reporter.info(`Set up ${manifest.project.name} in ${projectRoot}`);
+    },
 });
 ```
 
@@ -1230,11 +1195,12 @@ Declare the entry point in that package's `package.json`:
 }
 ```
 
-A CLI plugin has no commands of its own. The `commands` key of 3.x CLI plugins is no longer read,
-and a plugin that still declares commands there fails to load with the error
-`plugin.commands-removed`. A plugin that was built with `commands: []` keeps loading. `CliPlugin` no
-longer declares `commands`, so the source of a TypeScript plugin drops `commands: []` when it is
-rebuilt against v4. The [migration guide](/guides/developer-guide/migrating-from-v3/breaking-api-changes)
+A CLI plugin has no commands of its own. The `commands`, `extendCommands` and `rootOptions` keys of
+3.x CLI plugins are no longer read, and a plugin that still declares one of them fails to load with
+the error `plugin.commands-removed`, `plugin.extend-commands-removed` or
+`plugin.root-options-removed`. A plugin that was built with `commands: []` keeps loading. `CliPlugin`
+no longer declares these keys, so the source of a TypeScript plugin drops them when it is rebuilt
+against v4. The [migration guide](/guides/developer-guide/migrating-from-v3/breaking-api-changes)
 lists what changed.
 
 ### Commands declared with `defineCommand`
@@ -1517,8 +1483,8 @@ export async function run(input, ctx, next) {
 - **Consents** an extension declares are asked for with `ctx.consent`, as the command's own are. `plan()` stays the
   command's own.
 - **Order:** when two packages extend one command, each extension wraps the ones whose packages were enabled
-  before it, so the last enabled is outermost and its `run` starts first, as with
-  [`extendCommands`](#composition-order).
+  before it, so the last enabled is outermost and its `run` starts first. The order packages are enabled in is
+  the order of [`vendure.cli.plugins`](#explicit-activation).
 
 An extension may start a long-lived process of its own, outside `ctx.spawn`, as an extension of `vendure dev` does.
 It stops the process in a `finally` once `next()` resolves, and reports it through `ctx.output` or events. The CLI
@@ -1539,10 +1505,9 @@ project doesn't have, with `plugin.extension-target-missing`. It refuses them th
   included;
 - adds a field named like one of their consents, or a consent named like one of their fields;
 - breaks a rule of a command with commands under it: a flag that takes an optional value or a list on such a
-  command, or a flag declared differently on a command and a command under it.
-
-An older `extendCommands` of a `CliPlugin` does not apply to a `defineCommand` command: the CLI skips it with a
-warning.
+  command, or a flag declared differently on a command and a command under it;
+- extends `plugins` or `help`, which the CLI reserves: `plugins` is how a plugin is disabled, and `help` is how a
+  user finds their way out of a broken plugin.
 
 A refusal of a package's extensions is reported as "Refused the command extensions of CLI plugin", and is listed
 in `vendure commands --json` under `refused` with `kind: 'extensions'`. The package's own commands still load.
@@ -1713,17 +1678,13 @@ export async function resolve(ctx: ConfigResolverContext): Promise<VendureConfig
 
 ### How plugin commands appear in the help
 
-`vendure --help` lists the commands a package declares with `defineCommand`, and the shared
-options its CLI plugin registers, under a heading naming the package, so it is clear where each one
-came from:
+`vendure --help` lists the commands a package declares with `defineCommand` under a heading naming
+the package, so it is clear where each one came from:
 
 ```
 Options:
   -V, --version             output the version number
   -h, --help                display help for command
-
-Options from @example/vendure-cli-plugin:
-  --token <token>           API token
 
 Commands:
   add [options]             Add a feature to your Vendure project
@@ -1738,110 +1699,6 @@ thing to enable or remove. Nothing changes about how a command is run.
 
 A command that a plugin extends stays under the heading it already had, because
 the command is still the one that declared it.
-
-### Extending an existing command
-
-`extendCommands` reaches the built-in commands that are not declared with `defineCommand`, such as
-`start`, `build` and `add`. A command declared with `defineCommand`, such as `vendure dev`, is
-extended with `defineCommandExtension` instead (see [Extending a command](#extending-a-command)).
-The CLI skips an `extendCommands` entry for such a command with a warning, and loads the rest of
-the plugin.
-
-More than one plugin may need the same command. One plugin might add a
-credential to `vendure start`, and another might need to add to it as well.
-`extendCommands` lets each of them contribute without discarding the others:
-their options are merged onto one command and their decorators are composed.
-
-```ts
-import { defineCliPlugin, readCommandContext, readCommandOptions } from '@vendure/cli';
-
-export default defineCliPlugin({
-    id: '@example/credentials-cli-plugin',
-    extendCommands: [
-        {
-            command: 'start',
-            description: 'Start a built Vendure project with linked credentials',
-            options: [{ long: '--rotate-credential', description: 'Replace the stored credential' }],
-            decorate:
-                ({ command, next }) =>
-                async (...args) => {
-                    // `command` is the command as composed so far, so you can
-                    // see what the built-in and any earlier plugin added.
-                    console.log(command.options?.map(option => option.long));
-
-                    const options = readCommandOptions(args);
-                    const context = readCommandContext(args);
-                    console.log(options.rotateCredential, context.commandPath);
-
-                    // Forward every argument, so anything you wrap still gets
-                    // the options, Command and context the host parsed.
-                    return next(...args);
-                },
-        },
-    ],
-});
-```
-
-A decorator that takes `...args` in order to forward them should read the tail
-with `readCommandContext()` and `readCommandOptions()` rather than indexing into
-the array. Both throw a named error if handed anything else.
-
-`decorate` is called once, when the plugin is registered, and is given:
-
-- `next`, the action of the command as composed so far. Call it to run
-  everything beneath your wrapper, ending in the original implementation.
-- `command`, that same command's definition, so you can read the options,
-  arguments and description already contributed.
-
-Never import the original action to call it, for example
-`builtinCommands.start.action`. That binds to the built-in and skips whatever
-other plugins have added, so only one of the wrappers would survive. `next` is
-what makes several plugins able to wrap the same command.
-
-An extension may target a nested command with a path, either
-`['config', 'server', 'set']` or `'config server set'`. Extending a command
-group is allowed for options and the description, but a group has no action to
-decorate.
-
-#### Composition order
-
-Extensions are applied in `vendure.cli.plugins` order, so the **last listed
-plugin is the outermost wrapper and its decorator runs first**. With:
-
-```json
-{
-    "vendure": {
-        "cli": {
-            "plugins": ["@example/credentials-cli-plugin", "@example/telemetry-cli-plugin"]
-        }
-    }
-}
-```
-
-running `vendure start` calls the telemetry wrapper, which calls the credentials
-wrapper, which calls the built-in. Each wrapper runs once per invocation. The
-telemetry plugin, being applied last, also sees the option the credentials
-plugin added in its `command` argument; reverse the list and the roles swap.
-
-#### Adding to a command
-
-An extension may also add to what the command declares:
-
-- `options` are appended, keeping every option already on the command.
-- `description` replaces the one shown in help. If two plugins set it, the last
-  listed wins and the CLI writes a notice naming both.
-
-An extension cannot add positional arguments. Commander passes one argument slot
-per declared positional, so an appended argument would shift the options, the
-`Command` and the context that an action written before the extension expects.
-
-#### What an extension cannot do
-
-A plugin cannot replace a built-in command. It adds to one with `extendCommands`, and several
-plugins can extend the same command.
-
-An extension cannot add subcommands to a command. A package adds commands under a group, such as
-`cloud`, by declaring them with `defineCommand`.
 
 ### Running after a project link
 
@@ -1928,7 +1785,7 @@ Core combines contributions into one result. Do not print a second JSON object o
 raw errors, or parsed option values in a contribution. Use `context.reporter` for progress.
 
 `context.outputMode` is `'human'` when a person is at a terminal, and `'json'` otherwise. `context.options` is a
-frozen copy of the command's input: `dir`, `consoleProject` (the Console Project that `--project` names) and
+frozen copy of the command's input: `project` (the Vendure project directory), `consoleProject` (the Console Project that `--console-project` names) and
 `organization`. `context.force` is `true` when the `replaceLink` consent was given. The consent
 applies only to Core's decision to replace the link. On a repair, a session-requesting hook gets the CLI login
 for the manifest's account, or for the organization that `--organization` names. An interactive repair signs in
@@ -1939,7 +1796,7 @@ When a session-requesting hook gets no session, `context.sessionUnavailable` say
 
 - `'not-signed-in'`: no CLI login for the account is stored, and the run does not sign in. Ask the user to sign in.
 - `'account-inaccessible'`: the signed-in user is not a member of the manifest's Customer Account, and Core has
-  said so. Signing in again as the same user does not help. Point to `vendure console link --project <id|slug>`, and do not
+  said so. Signing in again as the same user does not help. Point to `vendure console link --console-project <id|slug>`, and do not
   fall back to `getAccessToken()`, whose login belongs to another account.
 - `'sign-in-failed'`: the sign-in failed, and Core has reported why.
 
@@ -1958,7 +1815,7 @@ An interactive repair names the project and account before it runs hooks. The
 CLI asks nothing when no hooks are registered or when no person is at a
 terminal.
 
-`--project` with another Project, and the `replaceLink` consent, links a
+`--console-project` with another Project, and the `replaceLink` consent, links a
 checkout to a **different** Console Project. It skips the reuse, links that
 Project, and the hooks run with an `outcome` of `'linked'`.
 
@@ -2010,8 +1867,8 @@ organization, ask the user to run `vendure auth login --organization`.
 ### Checking what the installed CLI supports
 
 `defineCliPlugin` ignores keys it does not know. A plugin written against a newer
-CLI than the one it resolves therefore loads cleanly and then quietly decorates
-nothing and runs no hook, which is harder to spot than a refusal. Read
+CLI than the one it resolves therefore loads cleanly and then quietly runs no
+hook, which is harder to spot than a refusal. Read
 `CLI_PLUGIN_EXTENSION_POINTS` to fail loudly instead:
 
 ```ts
@@ -2024,93 +1881,29 @@ if (!supported.includes('afterConsoleLink')) {
 }
 ```
 
-`commandManifest` is in the list when the CLI loads the `defineCommand` commands that a package
-declares through `vendure.commandManifest`.
+`commandManifest` is in the list when the CLI loads the `defineCommand` commands and
+`defineCommandExtension` extensions that a package declares through `vendure.commandManifest`.
 
-Version 4.0.0 removed `commands`, `subcommands` and `requiresProject` from the list, together with
-the `commands` key of a CLI plugin. Every other entry has only ever been added to.
+Version 4.0.0 removed `commands`, `subcommands`, `requiresProject`, `rootOptions` and
+`extendCommands` from the list, together with the `commands`, `rootOptions` and `extendCommands`
+keys of a CLI plugin.
 
 ### Shared options
 
-`rootOptions` on the plugin are added to `vendure` itself, so every command line accepts them.
-Only a decorator reads the value. A shared option can be given anywhere on the command line. These
-two are equivalent, with the same flag and value in a different position:
-
-```bash
-npx vendure --token abc start
-npx vendure start --token abc
-```
-
-The `extendCommands` decorators of the built-in commands (`add`, `build`, `start`, `migrate`,
-`codemod`, `schema` and `mcp`) receive the values through the `CliCommandContext` that the CLI
-appends after Commander's own arguments. A decorator never has to read or reparse `process.argv`.
-Commands declared with `defineCommand` do not receive them.
-
-```ts
-decorate: ({ next }) => async (...args) => {
-    const context = readCommandContext<{ token?: string }>(args);
-    context.inheritedOptions.token; // value of the shared --token
-    context.commandPath; // e.g. ['start']
-    return next(...args);
-};
-```
-
 A package's own commands share options through `defineCommandGroup`. The options of a group are
-declared on the group and reach every command in it.
-
-`inheritedOptions` is keyed by the long flag without `--`, camel-cased, so
-`--api-token` is read as `apiToken`. An option that was neither supplied nor
-given a `defaultValue` is left out.
-
-:::note
-`required: true` on an **option** means a value must follow the flag, not that
-the flag has to be given. `--token <token>` with `required: true` may still be
-omitted entirely, and its value will be absent from `inheritedOptions`. Check
-for it in your action. On an **argument**, `required: true` does mean the
-argument is mandatory.
-:::
-
-#### Shared-option precedence
-
-- A shared option is owned by the command that declares it. When it is repeated
-  on one command line, the last value given wins.
-- A shared option is declared once. A plugin cannot declare one another plugin
-  already declares. That is an error rather than one quietly overriding the
-  other, so two plugins cannot disagree about a value.
-- A value supplied on the command line always beats a `defaultValue`, whichever
-  level declared it.
-- Two flags that read back under the same name count as the same option, so
-  `--api-token` and `--apiToken` collide: both are stored as `apiToken`.
-- No option may use `-h`, `--help`, `-V` or `--version`, which the CLI owns.
-- `subOptions` are registered on the same command as their parent, so every rule
-  above applies to them too. They nest one level only; anything deeper is
-  rejected, because the CLI would validate a flag it never registers.
-- A *command* may declare an option with the same flag as a shared option — the
-  built-in `vendure plugins --json` and a shared `--json` for example. The two
-  then refer to the same value: whatever is supplied on the command line is
-  visible both in the command's own options and in `inheritedOptions`. They must
-  agree on whether a value follows the flag, otherwise the plugin is rejected.
+declared on the group and reach every command in it. An option added to one of the CLI's commands
+is a field of a `defineCommandExtension`. Options on `vendure` itself, which the `rootOptions` of a
+3.x CLI plugin declared, no longer exist.
 
 ### Collisions
 
-A plugin that would take over or discard something it does not own is not
-registered at all, and the reason is written to stderr. This applies to:
+A CLI plugin whose `id` another loaded plugin already uses is not registered,
+and the reason is written to stderr, because the id is what a hook is recorded
+against.
 
-- a plugin `id` that a plugin already applied uses, whatever either of them
-  registers, because the id is what a conflict names and what a hook is
-  recorded against;
-- an extension of a command that is not registered, or a `decorate` on a command
-  group;
-- an option added by an extension that the command already declares, whoever
-  contributed it, or that uses a flag the CLI owns;
-- a shared option that another plugin already registered, reads back under the
-  same name as one, or is a flag the CLI owns;
-- an extension of the `plugins` command, which the CLI reserves because it is how a
-  plugin is disabled, or the `help` command, which is how a user finds their way
-  out of a broken one.
-
-The commands a package declares with `defineCommand` follow their own rules,
-described in [Commands declared with `defineCommand`](#commands-declared-with-definecommand).
+The commands and extensions a package declares follow their own rules,
+described in [Commands declared with `defineCommand`](#commands-declared-with-definecommand)
+and [Extending a command](#extending-a-command).
 
 Conflicts are collected and reported together where the CLI can carry on
 checking. The rest of the CLI keeps working either way, so
@@ -2140,15 +1933,18 @@ npx vendure plugins add @example/vendure-cli-plugin
 npx vendure plugins remove @example/vendure-cli-plugin
 ```
 
+`vendure plugins --json` prints the envelope that every command prints, with the list under
+`output.plugins`.
+
 The CLI uses the discovered Core project for the plugin allowlist and package resolution. For `dev`,
-`--dir <dir>` selects that project before plugins are loaded. Workspace discovery applies to plugin
+`--project <dir>` selects that project before plugins are loaded. Workspace discovery applies to plugin
 loading for every command, and `vendure plugins add` and `remove` use the discovered member's allowlist.
 From a project subdirectory, lookup walks up to the project. If no Core project is found, lookup keeps
 its existing preference for a parent `package.json` that configures `vendure.cli` or depends on
 `@vendure/cli`. Dependencies between the working directory and that parent remain eligible.
 
 An ambiguous workspace produces a plugin scope error and loads no member's plugins. Help and diagnostic
-commands remain available. Run `dev --dir <dir>` to select a member. For project plugin changes,
+commands remain available. Run `dev --project <dir>` to select a member. For project plugin changes,
 run `vendure plugins add` or `remove` from inside the member directory. Explicit `--global` changes
 still use the global allowlist.
 
@@ -2168,12 +1964,11 @@ missing because a workspace package has not been built. The reason is shown alon
 
 A package named in `plugins` must also be a direct project dependency.
 Disabling a plugin is simply removing it from the list (`vendure plugins remove`).
-Extensions are applied in allowlist order, and all of them are kept.
+Extensions and `afterConsoleLink` hooks run in allowlist order, and all of them are kept.
 
 A listed plugin that cannot be resolved, loaded or registered is skipped with an
 error on stderr — the rest of the CLI (including `vendure plugins remove`) stays
-usable. That covers a decorator which throws while it is being applied: the
-plugin contributes nothing and every other plugin is unaffected.
+usable.
 
 ### Globally installed plugins
 
@@ -2229,9 +2024,14 @@ Unknown command "cloud".
 ```bash
 $ vendure plugins --json
 {
-    "plugins": [
-        { "packageName": "@vendure/cloud", "scope": "global", "status": "enabled" }
-    ]
+    "schemaVersion": 1,
+    "status": "ok",
+    "output": {
+        "plugins": [
+            { "packageName": "@vendure/cloud", "scope": "global", "status": "enabled" }
+        ]
+    },
+    "notices": []
 }
 ```
 

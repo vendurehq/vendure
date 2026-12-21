@@ -72,8 +72,8 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
     if (hasBlocker(before)) {
         return failed(finishOutput(before, { migrationFile: null, migrationsRan: [], notApplied: [] }));
     }
-    const outputDir = input.outputDir
-        ? path.resolve(ctx.cwd, input.outputDir)
+    const outputDir = input.out
+        ? path.resolve(ctx.cwd, input.out)
         : path.resolve(ctx.cwd, defaultMigrationDir(target.project.config));
     const config = configOfTarget(target.project);
     let migrationFile = findFinishFile(outputDir, executed) ?? null;

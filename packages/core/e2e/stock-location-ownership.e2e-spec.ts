@@ -6,7 +6,6 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     ConfigService,
     mergeConfig,
-    migrateStockLocationOwners,
     Order,
     OrderService,
     RequestContextService,
@@ -15,6 +14,7 @@ import {
     StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
+import { migrateStockLocationOwners } from '@vendure/core/upgrade';
 import {
     createMarket,
     createSalesChannel,

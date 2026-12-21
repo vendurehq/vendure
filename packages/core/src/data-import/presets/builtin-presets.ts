@@ -1,9 +1,10 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
+import { isIsoCountryCode } from '../base-data/iso-countries';
+
 import { EU_VAT_RATES } from './eu-vat-rates';
-import { isIsoCountryCode } from './iso-countries';
+import { seedPreset } from './preset-plan';
 import { Preset } from './preset-types';
-import { seedBaseData } from './seed-base-data';
 
 const EU_COUNTRY_CODES = EU_VAT_RATES.map(r => r.countryCode);
 
@@ -35,7 +36,7 @@ export const euPreset: Preset = {
     },
     apply(ctx, services, options) {
         // validate() has checked that the country is a member state.
-        return seedBaseData(ctx, services, {
+        return seedPreset(ctx, services, {
             preset: 'eu',
             options,
             currencyCode: CurrencyCode.EUR,
@@ -62,7 +63,7 @@ export const ukPreset: Preset = {
     name: 'uk',
     description: 'GBP, prices include VAT. VAT at 20, 5 and 0, and a UK shipping zone.',
     apply(ctx, services, options) {
-        return seedBaseData(ctx, services, {
+        return seedPreset(ctx, services, {
             preset: 'uk',
             options,
             currencyCode: CurrencyCode.GBP,
@@ -87,7 +88,7 @@ export const usPreset: Preset = {
     description:
         'USD, prices exclude tax. No static sales-tax rates: use a tax provider integration. A US shipping zone.',
     apply(ctx, services, options) {
-        return seedBaseData(ctx, services, {
+        return seedPreset(ctx, services, {
             preset: 'us',
             options,
             currencyCode: CurrencyCode.USD,
@@ -103,7 +104,7 @@ export const auPreset: Preset = {
     name: 'au',
     description: 'AUD, prices include GST. GST at 10 and a GST-free category, and an AU shipping zone.',
     apply(ctx, services, options) {
-        return seedBaseData(ctx, services, {
+        return seedPreset(ctx, services, {
             preset: 'au',
             options,
             currencyCode: CurrencyCode.AUD,
@@ -142,7 +143,7 @@ export const singleCountryPreset: Preset = {
         return undefined;
     },
     apply(ctx, services, options) {
-        return seedBaseData(ctx, services, {
+        return seedPreset(ctx, services, {
             preset: 'single-country',
             options,
             currencyCode: options.currency as CurrencyCode,

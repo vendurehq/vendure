@@ -27,7 +27,7 @@ export const upgradeGenerateDefinition = defineCommand({
         'and none when the folder has upgrade migrations that have not run. It needs the v4 packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-generate.schema.js'),
     errors: [
         configUnreadable,
@@ -47,7 +47,7 @@ export const upgradeGenerateDefinition = defineCommand({
     examples: [
         'vendure migrate upgrade generate',
         'vendure migrate upgrade generate --rolling',
-        'vendure migrate upgrade generate --output-dir src/migrations',
+        'vendure migrate upgrade generate --out src/migrations',
     ],
     run: () => import('./upgrade-generate.run.js'),
     render: () => import('./upgrade-generate.render.js'),

@@ -5,18 +5,20 @@ import {
     Collection,
     Facet,
     FacetValue,
-    findSkuConflicts,
-    migrateCatalogAssignmentsToStores,
-    migrateStoreCatalog,
     Product,
     ProductOptionGroup,
     ProductVariant,
-    removeLegacyCatalogAssignmentTables,
-    StoreCatalogMigrationResult,
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
 import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/channel-assignment/store-catalog-membership';
+import {
+    findSkuConflicts,
+    migrateCatalogAssignmentsToStores,
+    migrateStoreCatalog,
+    removeLegacyCatalogAssignmentTables,
+    StoreCatalogMigrationResult,
+} from '@vendure/core/upgrade';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

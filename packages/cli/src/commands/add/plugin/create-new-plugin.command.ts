@@ -16,7 +16,7 @@ export const addPluginDefinition = defineCommand({
     behavior: 'mutating',
     requires: { project: true },
     schemas: () => import('./create-new-plugin.schema.js'),
-    cli: { positional: ['name'], fields: { dir: { prompt: true } } },
+    cli: { positional: ['name'], fields: { out: { prompt: true } } },
     errors: [
         fileExists,
         vendureConfigNotFound,
@@ -26,7 +26,7 @@ export const addPluginDefinition = defineCommand({
     ],
     examples: [
         'vendure add plugin reviews',
-        'vendure add plugin reviews --dir ./src/plugins/reviews',
+        'vendure add plugin reviews --out ./src/plugins/reviews',
         'vendure add plugin reviews --extension erp',
     ],
     run: () => import('./create-new-plugin.run.js'),

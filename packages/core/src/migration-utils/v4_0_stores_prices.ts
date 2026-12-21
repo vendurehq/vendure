@@ -128,7 +128,7 @@ interface PriceGroup {
  *
  * @example
  * ```ts
- * import { migrateChannelsToStores, migrateProductVariantPricesToPriceLists } from '\@vendure/core';
+ * import { migrateChannelsToStores, migrateProductVariantPricesToPriceLists } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -222,7 +222,7 @@ export interface LegacyProductVariantPriceRemovalResult {
  *
  * @example
  * ```ts
- * import { removeLegacyProductVariantPriceTable } from '\@vendure/core';
+ * import { removeLegacyProductVariantPriceTable } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyPrices implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

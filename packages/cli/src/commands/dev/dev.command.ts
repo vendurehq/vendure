@@ -1,11 +1,6 @@
 import { defineCommand } from '@vendure/common/lib/command';
 
-import { PROJECT_DIR_FLAG } from '../../shared/project-dir-flag.js';
-
 import { devErrors } from './dev.errors.js';
-
-/** The option that selects the project directory of `vendure dev`. The CLI reads it before plugins load. */
-export const DEV_DIR_FLAG = PROJECT_DIR_FLAG;
 
 /**
  * `vendure dev`, the foreground run of the server, the worker and the Dashboard. It runs until it
@@ -16,6 +11,7 @@ export const devDefinition = defineCommand({
     description: 'Run Vendure in development mode',
     keywords: ['server', 'worker', 'dashboard', 'watch', 'reload'],
     behavior: 'service',
+    requires: { projectInput: true },
     schemas: () => import('./dev.schema.js'),
     errors: [devErrors.startFailed],
     cli: {
@@ -25,7 +21,7 @@ export const devDefinition = defineCommand({
             inspectBrk: { placeholder: 'host:port' },
         },
     },
-    examples: ['vendure dev', 'vendure dev server --dir apps/server', 'vendure dev --inspect'],
+    examples: ['vendure dev', 'vendure dev server --project apps/server', 'vendure dev --inspect'],
     run: () => import('./dev.run.js'),
     render: () => import('./dev.render.js'),
 });

@@ -9,9 +9,6 @@ import {
     Ctx,
     EntityIdStrategy,
     mergeConfig,
-    migrateChannelsFromV3,
-    prepareChannelsMigration,
-    removeLegacyChannelTables,
     RequestContext,
     RoleAssignment,
     TransactionalConnection,
@@ -20,6 +17,11 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+import {
+    migrateChannelsFromV3,
+    prepareChannelsMigration,
+    removeLegacyChannelTables,
+} from '@vendure/core/upgrade';
 import {
     AcceptedDifference,
     acceptGlobalWidening,

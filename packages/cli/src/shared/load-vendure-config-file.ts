@@ -100,9 +100,9 @@ async function prepareToRequireConfig(configFilePath: string, providedTsConfigPa
         // Fall back to provided path
         tsConfigPath = path.resolve(providedTsConfigPath);
     } else {
-        // Last resort: select from cwd
-        const tsConfigFile = selectTsConfigFile();
-        tsConfigPath = path.join(process.cwd(), tsConfigFile);
+        // Last resort: select from the config file's directory
+        const configDir = path.dirname(configFilePath);
+        tsConfigPath = path.join(configDir, selectTsConfigFile(configDir));
     }
 
     // Each registration of tsconfig-paths wraps the module resolver once more, so a tsconfig is

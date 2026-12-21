@@ -1,4 +1,5 @@
 import type { ID } from '@vendure/common/lib/shared-types';
+import type { SellerChannelKind } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
 
 import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
@@ -8,22 +9,6 @@ import { countOrdersByChannel, type OrderCountsByChannel } from './v4_0_order_co
 
 // Which v3 Channels are Sellers of a marketplace. It only reads, so the upgrade previews of the CLI
 // use it too. The conversion of the Sellers is in v4_0_seller_channels.ts.
-
-/**
- * @description
- * What a v3 Channel becomes in v4:
- *
- * - `store`: a Store, like every Channel which is not a Seller.
- * - `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
- *   becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
- * - `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
- *   keeps its Store, with its token, its customers and its own Orders.
- *
- * @docsCategory migration
- * @docsPage detectSellerChannels
- * @since 4.0.0
- */
-export type SellerChannelKind = 'store' | 'seller' | 'seller-and-store';
 
 /**
  * @description

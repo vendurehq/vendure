@@ -97,7 +97,7 @@ export async function prepareOrderLineSellers(queryRunner: QueryRunner): Promise
  *
  * @example
  * ```ts
- * import { migrateOrderLineSellers, migrateOrdersToStores, prepareOrderLineSellers } from '\@vendure/core';
+ * import { migrateOrderLineSellers, migrateOrdersToStores, prepareOrderLineSellers } from '\@vendure/core/upgrade';
  *
  * // In the v4 migration
  * await prepareOrderLineSellers(queryRunner);

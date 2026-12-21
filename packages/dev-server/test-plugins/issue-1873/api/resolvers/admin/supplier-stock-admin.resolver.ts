@@ -14,11 +14,11 @@ import {
 import fs from 'fs';
 import path from 'path';
 
+import { initialData } from '../../../../../../core/mock-data/data-sources/initial-data';
 import { LOGGER_CTX } from '../../../constants';
 import { SupplierStockInTransit } from '../../../entities/supplier-stock-in-transit.entity';
 import { SupplierStock } from '../../../entities/supplier-stock.entity';
 import { QuerySupplierStocksArgs } from '../../../generated-admin-types';
-import { initialData } from '../../schema/admin-api/initial-data';
 import { SupplierStockService } from '../../services/supplier-stock.service';
 
 @Resolver()

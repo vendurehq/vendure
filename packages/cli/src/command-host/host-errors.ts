@@ -9,6 +9,11 @@ export const hostErrors = {
         exit: 1,
         message: ({ command }) => `"${command}" needs a Vendure project. Run it from a project directory.`,
     }),
+    projectInvalid: defineError<{ message: string }>({
+        code: 'project.invalid',
+        exit: 1,
+        message: ({ message }) => message,
+    }),
     inputInvalid: defineError<{ messages: string[] }>({
         code: 'input.invalid',
         exit: 1,

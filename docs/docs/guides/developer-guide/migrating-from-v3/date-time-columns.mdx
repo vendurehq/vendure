@@ -41,7 +41,7 @@ npx vendure migrate upgrade preview --only timestamptz
 It prints the number of date columns to convert, the session timezone of the database, and for each month the offset between the process timezone and the database timezone. A month with a non-zero offset is reported as the finding `timestamptz-offset`. `--json` returns the same in `previews.timestamptz`. In code, call [`previewTimestamptzMigration`](/reference/typescript-api/migration/preview-timestamptz-migration):
 
 ```ts
-import { previewTimestamptzMigration } from '@vendure/core';
+import { previewTimestamptzMigration } from '@vendure/core/upgrade';
 
 const queryRunner = dataSource.createQueryRunner();
 const preview = await previewTimestamptzMigration(queryRunner);
@@ -63,7 +63,7 @@ await queryRunner.release();
 
 1. Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration). On PostgreSQL, when date columns are still `timestamp`, `npx vendure migrate upgrade generate` and `run` write a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`. It calls [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
    ```ts
-   import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core';
+   import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core/upgrade';
    import { MigrationInterface, QueryRunner } from 'typeorm';
 
    export class V4UpgradeTimestamptz1234567890 implements MigrationInterface {

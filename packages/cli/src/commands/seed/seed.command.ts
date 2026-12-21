@@ -7,7 +7,7 @@ export const seedDefinition = defineCommand({
     description: 'Seed an empty database with a base-data preset, or list the presets',
     keywords: ['preset', 'base data', 'initial data', 'tax', 'zones', 'first run', 'scenario'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./seed.schema.js'),
     errors: allSeedErrors,
     examples: [

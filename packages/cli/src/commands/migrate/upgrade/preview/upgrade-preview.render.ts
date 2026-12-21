@@ -1,5 +1,5 @@
 import { log } from '@clack/prompts';
-import type { ChannelsMigrationPreview, ChannelsMigrationReport } from '@vendure/core';
+import type { ChannelsMigrationPreview, ChannelsMigrationReport } from '@vendure/core/upgrade';
 
 import { formatPluginEntities } from '../plugin-entities.js';
 import type { Finding } from '../preflight.js';

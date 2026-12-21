@@ -17,13 +17,13 @@ plugin that allows us to create and manage content articles.
 Let's create the plugin:
 
 ```bash
-npx vendure add --plugin cms
+npx vendure add plugin cms
 ```
 
 Now let's add an entity to the plugin:
 
 ```bash
-npx vendure add --entity Article --selected-plugin CmsPlugin --custom-fields
+npx vendure add entity Article --plugin CmsPlugin --custom-fields
 ```
 
 You now have your `CmsPlugin` created with a new `Article` entity. You can find the plugin in the `./src/plugins/cms` directory.
@@ -62,7 +62,7 @@ export class Article extends VendureEntity implements HasCustomFields {
 Now let's create a new `ArticleService` to handle the business logic of our new entity:
 
 ```bash
-npx vendure add --service ArticleService --selected-plugin CmsPlugin --selected-entity Article
+npx vendure add service ArticleService --plugin CmsPlugin --entity Article
 ```
 
 The service will be created in the `./src/plugins/cms/services` directory.
@@ -70,7 +70,7 @@ The service will be created in the `./src/plugins/cms/services` directory.
 Finally, we'll extend the GraphQL API to expose those CRUD operations:
 
 ```bash
-npx vendure add --api-extension CmsPlugin --selected-service ArticleService --query-name ArticleQuery
+npx vendure add api-extension --plugin CmsPlugin --service ArticleService
 ```
 
 Now the api extensions and resolver has been created in the `./src/plugins/cms/api-extensions` directory.
@@ -122,7 +122,7 @@ export class CmsPlugin {
 You can do this automatically with the CLI command:
 
 ```bash
-npx vendure add --dashboard CmsPlugin
+npx vendure add dashboard --plugin CmsPlugin
 ```
 
 This will add the `dashboard` property to your plugin as above, and will also create the `/dashboard/index.tsx` file

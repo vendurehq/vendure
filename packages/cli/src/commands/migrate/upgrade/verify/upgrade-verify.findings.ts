@@ -1,4 +1,4 @@
-import type { V4UpgradeVerification } from '@vendure/core';
+import type { V4UpgradeVerification } from '@vendure/core/upgrade';
 
 import { SELLER_CHANNEL_TABLE, UpgradeState } from '../phase.js';
 import { Finding, isChannelsJoinTable } from '../preflight.js';
@@ -268,7 +268,7 @@ const AFTER = 'channels.after.';
 
 /**
  * The counts of the migrated database, named as the preview names its prediction of them
- * (`previewCounts()`), so that they compare with a preview saved with `--output`.
+ * (`previewCounts()`), so that they compare with a preview saved with `--out`.
  */
 export function verifyCounts(counts: NonNullable<V4UpgradeVerification['counts']>): Record<string, number> {
     const named: Record<string, number> = {

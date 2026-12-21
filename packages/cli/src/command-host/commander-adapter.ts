@@ -10,10 +10,10 @@ import { Command, Option } from 'commander';
 import fs from 'node:fs';
 
 import { describeAccount, renewCredential, requireCredential } from '../auth/credential.js';
-import { pluginCommandsHeading } from '../shared/command-registry.js';
-import { findVendureProjectRoot } from '../shared/project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
+import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
 import { CORE_SOURCE, LoadedCommand } from './manifest.js';
@@ -281,7 +281,14 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
     }
     command.addOption(new Option('--json', 'Write one JSON document to stdout, and events to stderr'));
     command.addOption(new Option('--input <json|->', 'Pass the whole input as a JSON document'));
-    command.addOption(new Option('--format <type>', 'Alias for --json when set to "json"').hideHelp());
+    // Only `json`, and `text` for the output a person reads, mean something. Any other value is
+    // refused rather than ignored, so `vendure schema --format sdl` does not quietly write the
+    // default format.
+    command.addOption(
+        new Option('--format <type>', 'Alias for --json when set to "json"')
+            .choices(['json', 'text'])
+            .hideHelp(),
+    );
 
     command.configureOutput({
         writeErr: text => {
@@ -529,7 +536,7 @@ export function createHostEnvironment(controller: AbortController, out?: JsonOut
         spawn: createSpawn(process.cwd(), controller.signal, text => process.stdout.write(text), {
             wholeLines: !!out,
         }),
-        findProjectRoot: () => findVendureProjectRoot(),
+        findProjectRoot: () => projectRootDir(resolveProjectRoot(process.cwd(), INSIDE_VENDURE_PROJECT)),
         writeSecret: (command, field, value) => writeSecretFile(command, field, value),
         requireCredential: async (_kind, ctx) => {
             const result = await requireCredential({

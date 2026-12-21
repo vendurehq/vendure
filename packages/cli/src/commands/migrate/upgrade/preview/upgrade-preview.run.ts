@@ -6,8 +6,12 @@ import {
     incomplete,
     isErrorResult,
 } from '@vendure/common/lib/command';
-import { MergedUpgradeEntity, UPGRADE_ENTITY_SKIP } from '@vendure/common/lib/upgrade-steps';
-import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
+import {
+    MergedUpgradeEntity,
+    UPGRADE_ENTITY_SKIP,
+    type SellerChannelKind,
+} from '@vendure/common/lib/upgrade-steps';
+import type { UpgradePreviewOptions } from '@vendure/core/upgrade';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -81,8 +85,8 @@ export async function run(input: UpgradePreviewInput, ctx: CommandContext) {
     if (compareFile && saved) {
         output.comparison = { file: compareFile, ...compareCounts(saved, output.counts) };
     }
-    if (input.output) {
-        const file = path.resolve(ctx.cwd, input.output);
+    if (input.out) {
+        const file = path.resolve(ctx.cwd, input.out);
         try {
             fs.mkdirSync(path.dirname(file), { recursive: true });
             fs.writeFileSync(file, `${JSON.stringify(output, null, 2)}\n`);
@@ -202,7 +206,7 @@ function previewResult(output: UpgradePreviewOutput) {
 }
 
 /**
- * The counts of a preview saved with `--output`, or of the `--json` envelope of the command.
+ * The counts of a preview saved with `--out`, or of the `--json` envelope of the command.
  */
 export function readSavedCounts(file: string) {
     let parsed: unknown;
@@ -221,7 +225,7 @@ export function readSavedCounts(file: string) {
     ) {
         return fail(compareInvalid, {
             file,
-            message: 'it has no "counts". Save a preview with --output, then compare with it',
+            message: 'it has no "counts". Save a preview with --out, then compare with it',
         });
     }
     return counts as Record<string, number>;

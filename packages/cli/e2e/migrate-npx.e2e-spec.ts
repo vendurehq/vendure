@@ -114,7 +114,15 @@ describe('vendure migrate from a CLI installed outside the project', { timeout: 
     });
 
     it('generates the GraphQL schema', async () => {
-        const result = await vendure(['schema', '--api', 'admin', '--dir', projectDir, '--format', 'sdl']);
+        const result = await vendure([
+            'schema',
+            '--api',
+            'admin',
+            '--out',
+            projectDir,
+            '--schema-format',
+            'sdl',
+        ]);
 
         expect(result.exitCode).toBe(0);
         expect(readFileSync(join(projectDir, 'schema.graphql'), 'utf-8')).toContain('type Query');
@@ -143,14 +151,5 @@ describe('vendure migrate from a CLI installed outside the project', { timeout: 
 
         expect(result.exitCode).toBe(1);
         expect(envelope(result).error.code).toBe('cli.unfinished');
-    });
-
-    it('fails when the config never finishes loading, with the older --run flag', async () => {
-        useConfigThatNeverSettles();
-
-        const result = await vendure(['migrate', '--run']);
-
-        expect(result.exitCode).toBe(1);
-        expect(result.stderr + result.stdout).toContain('"migrate run" stopped before it finished');
     });
 });
