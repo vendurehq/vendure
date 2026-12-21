@@ -1,13 +1,9 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { ID } from '@vendure/common/lib/shared-types';
-import DataLoader from 'dataloader';
 import { GraphQLResolveInfo } from 'graphql';
-import { In } from 'typeorm';
 
-import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { ConfigService } from '../../../config/config.service';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { EntityLoaderService } from '../../../service/helpers/entity-loader/entity-loader.service';
 import {
     ApiPurchasableStatus,
     toApiPurchasableStatus,
@@ -22,11 +18,10 @@ import type { OfferResult } from './product-variant-entity.resolver';
 @Resolver('Offer')
 export class OfferEntityResolver {
     constructor(
-        private connection: TransactionalConnection,
         private configService: ConfigService,
         private productVariantService: ProductVariantService,
         private purchasableBuyer: PurchasableBuyerArg,
-        private requestContextCache: RequestContextCacheService,
+        private entityLoader: EntityLoaderService,
     ) {}
 
     @ResolveField()
@@ -34,25 +29,7 @@ export class OfferEntityResolver {
         if (offer.sellerId == null) {
             return undefined;
         }
-        return this.getSellerLoader(ctx).load(offer.sellerId);
-    }
-
-    private getSellerLoader(ctx: RequestContext): DataLoader<ID, Seller | undefined, string> {
-        return this.requestContextCache.get(
-            ctx,
-            'OfferEntityResolver.sellerLoader',
-            () =>
-                new DataLoader<ID, Seller | undefined, string>(
-                    async sellerIds => {
-                        const sellers = await this.connection.getRepository(ctx, Seller).find({
-                            where: { id: In([...sellerIds]) },
-                        });
-                        const byId = new Map(sellers.map(s => [String(s.id), s]));
-                        return sellerIds.map(id => byId.get(String(id)));
-                    },
-                    { maxBatchSize: 500, cacheKeyFn: String },
-                ),
-        );
+        return this.entityLoader.byId(ctx, Seller).load(offer.sellerId);
     }
 
     @ResolveField()

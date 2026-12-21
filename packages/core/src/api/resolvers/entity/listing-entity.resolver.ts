@@ -1,17 +1,14 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ID } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { In, IsNull } from 'typeorm';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { TranslatorService } from '../../../service/helpers/translator/translator.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { SellerService } from '../../../service/services/seller.service';
 import { StoreService } from '../../../service/services/store.service';
@@ -24,8 +21,6 @@ export class ListingEntityResolver {
         private productVariantService: ProductVariantService,
         private sellerService: SellerService,
         private storeService: StoreService,
-        private connection: TransactionalConnection,
-        private translator: TranslatorService,
         private requestContextCache: RequestContextCacheService,
     ) {}
 
@@ -97,23 +92,7 @@ export class ListingEntityResolver {
             () =>
                 new DataLoader<ID, Translated<ProductVariant> | undefined>(
                     async ids => {
-                        const raws = await this.connection.getRepository(ctx, ProductVariant).find({
-                            where: { id: In([...ids]), deletedAt: IsNull() },
-                            relations: {
-                                product: { featuredAsset: true },
-                                featuredAsset: true,
-                                taxCategory: true,
-                            },
-                        });
-                        const translated = await Promise.all(
-                            raws.map(async raw =>
-                                this.translator.translate(
-                                    await this.productVariantService.applyStorePriceAndTax(raw, ctx),
-                                    ctx,
-                                    ['product'],
-                                ),
-                            ),
-                        );
+                        const translated = await this.productVariantService.findUnlistedByIds(ctx, [...ids]);
                         const byId = new Map<string, Translated<ProductVariant>>();
                         for (const variant of translated) {
                             byId.set(String(variant.id), variant);

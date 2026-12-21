@@ -15,6 +15,7 @@ import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { BasePriceService } from '../helpers/price-list/base-price.service';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -31,11 +32,10 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
             },
         };
         const resolver = new OfferEntityResolver(
-            connection as any,
             {} as any,
             {} as any,
             {} as any,
-            new RequestContextCacheService(),
+            new EntityLoaderService(connection as any, new RequestContextCacheService()),
         );
         const ctx = {} as RequestContext;
 
