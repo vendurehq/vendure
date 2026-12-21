@@ -9,7 +9,6 @@ import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
-import type { Customer } from '../entity/customer/customer.entity';
 import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
 import { ScheduledTask } from '../scheduler/scheduled-task';
@@ -747,8 +746,9 @@ export interface AuthOptions {
  *
  * An administrator with the `ImpersonateCustomer` permission calls the
  * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
- * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
- * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ * for 60 seconds, and the storefront URL from `getStorefrontUrl()` of the `impersonationStrategy`.
+ * The storefront exchanges the code for a session with the `startImpersonationSession` mutation
+ * of the Shop API.
  *
  * @docsCategory auth
  * @since 4.0.0
@@ -767,29 +767,8 @@ export interface CustomerImpersonationOptions {
     sessionDuration?: string | number;
     /**
      * @description
-     * Returns the URL of the storefront page which exchanges the code for a session. The
-     * Dashboard opens this URL in a new tab. Without this function, the
-     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
-     * administrator that logging in as a Customer is not configured.
-     *
-     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
-     * the storefront page redirect to a URL without the code at once, so that it does not stay
-     * in browser history, server logs or `Referer` headers.
-     *
-     * @example
-     * ```ts
-     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
-     * ```
-     *
-     * @default undefined
-     */
-    getStorefrontUrl?: (
-        ctx: RequestContext,
-        input: { code: string; customer: Customer; expiresAt: Date },
-    ) => string | undefined | Promise<string | undefined>;
-    /**
-     * @description
-     * Decides whether an administrator may log in as a given Customer.
+     * Decides whether an administrator may log in as a given Customer, and returns the URL of the
+     * storefront page which exchanges the code.
      *
      * @default DefaultCustomerImpersonationStrategy
      */

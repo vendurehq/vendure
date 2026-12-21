@@ -29,17 +29,25 @@ The administrator can hold the permission globally or in a Store. The code, and 
 
 ## Configuration
 
-Set `authOptions.customerImpersonation` in your Vendure config:
+Set `authOptions.customerImpersonation` in your Vendure config. The feature is on when the
+`impersonationStrategy` returns the URL of the storefront page which exchanges the code. Extend the default strategy
+and implement `getStorefrontUrl()`:
 
 ```ts title="src/vendure-config.ts"
-import { VendureConfig } from '@vendure/core';
+import { DefaultCustomerImpersonationStrategy, RequestContext, VendureConfig } from '@vendure/core';
+
+class StorefrontImpersonationStrategy extends DefaultCustomerImpersonationStrategy {
+    getStorefrontUrl(ctx: RequestContext, { code }: { code: string }) {
+        return `https://shop.example.com/impersonate#code=${code}`;
+    }
+}
 
 export const config: VendureConfig = {
     authOptions: {
         customerImpersonation: {
             // The session ends 30 minutes after it starts. Activity does not extend it.
             sessionDuration: '30m',
-            getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+            impersonationStrategy: new StorefrontImpersonationStrategy(),
         },
     },
 };
@@ -48,10 +56,9 @@ export const config: VendureConfig = {
 | Option | Default | Description |
 | --- | --- | --- |
 | `sessionDuration` | `'30m'` | The time after which the session ends. It counts from the start of the session and is not extended by activity. |
-| `getStorefrontUrl` | none | Returns the URL of the storefront page which exchanges the code. Without it, the Dashboard shows that the feature is not configured. |
-| `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` | Decides whether an administrator may log in as a given Customer. See [Restricting impersonation](#restricting-impersonation). |
+| `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` | Decides whether an administrator may log in as a given Customer, and returns the storefront URL. The default strategy returns no URL, and the Dashboard shows that the feature is not configured. See [Restricting impersonation](#restricting-impersonation). |
 
-`getStorefrontUrl` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.store` to choose the storefront host.
+`getStorefrontUrl()` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.store` to choose the storefront host.
 
 ## The storefront page
 
@@ -179,6 +186,10 @@ export class VipImpersonationStrategy implements CustomerImpersonationStrategy {
         }
         const groups = await this.customerService.getCustomerGroups(ctx, customer.id);
         return !groups.some(group => group.name === 'VIP');
+    }
+
+    getStorefrontUrl(ctx: RequestContext, { code }: { code: string }) {
+        return `https://shop.example.com/impersonate#code=${code}`;
     }
 }
 ```
