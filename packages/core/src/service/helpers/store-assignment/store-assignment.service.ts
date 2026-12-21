@@ -22,7 +22,7 @@ import { getStoreScope } from '../utils/store-scope';
  * A {@link StoreRecord} belongs to one Store and is not assigned, so these methods throw for one.
  * They also throw for Product and Collection: assigning one to a Store also checks permissions and
  * slugs and updates its variants, prices, assets, filters and listing. Use
- * `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`.
+ * `ProductService.addProductsToStore()` and `CollectionService.addCollectionsToStore()`.
  *
  * These methods do not check permissions: the API's permission guards check the users.
  *

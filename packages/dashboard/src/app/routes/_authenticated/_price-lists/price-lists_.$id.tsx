@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-sel
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
+    CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
@@ -299,6 +300,12 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                         }
                     />
                 </PageBlock>
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="PriceList"
+                    control={form.control}
+                    disabled={!canEdit}
+                />
                 {entity && (
                     <PageBlock column="main" blockId="entries" layout="bare">
                         <PriceListEntriesTable
