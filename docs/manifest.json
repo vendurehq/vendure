@@ -189,7 +189,7 @@
           "title": "Stores, Markets and Sales Channels",
           "slug": "channels",
           "file": "docs/guides/core-concepts/channels/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T14:05:03+01:00"
         },
         {
           "title": "Email",
@@ -298,13 +298,13 @@
           "title": "Customer Impersonation",
           "slug": "customer-impersonation",
           "file": "docs/guides/developer-guide/customer-impersonation/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T14:05:03+01:00"
         },
         {
           "title": "Strategies & Configurable Operations",
           "slug": "strategies-configurable-operations",
           "file": "docs/guides/developer-guide/strategies-configurable-operations/index.mdx",
-          "lastModified": "2026-11-11T11:15:22+01:00"
+          "lastModified": "2026-12-21T14:05:03+01:00"
         },
         {
           "title": "Testing",
@@ -333,31 +333,31 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T12:57:25+01:00"
+              "lastModified": "2026-12-21T14:05:03+01:00"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-12T23:46:50+01:00"
+              "lastModified": "2026-12-21T14:05:03+01:00"
             },
             {
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx",
-              "lastModified": "2026-12-19T22:30:42+01:00"
+              "lastModified": "2026-12-21T14:05:03+01:00"
             },
             {
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-12-20T18:58:27+01:00"
+              "lastModified": "2026-12-21T14:05:03+01:00"
             },
             {
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-20T18:58:27+01:00"
+              "lastModified": "2026-12-21T14:05:03+01:00"
             },
             {
               "title": "Upgrade Steps for Plugin Authors",
@@ -4153,6 +4153,12 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
+                  "title": "MultiStoreStockLocationStrategy",
+                  "slug": "multi-store-stock-location-strategy",
+                  "file": "docs/reference/typescript-api/products-stock/multi-store-stock-location-strategy.mdx",
+                  "lastModified": "2026-12-21T14:05:03+01:00"
+                },
+                {
                   "title": "OfferSelectionStrategy",
                   "slug": "offer-selection-strategy",
                   "file": "docs/reference/typescript-api/products-stock/offer-selection-strategy.mdx",
@@ -4483,6 +4489,12 @@
                   "slug": "store-catalog-condition",
                   "file": "docs/reference/typescript-api/service-helpers/store-catalog-condition.mdx",
                   "lastModified": "2026-12-12T23:46:50+01:00"
+                },
+                {
+                  "title": "StoreEnabledChecker",
+                  "slug": "store-enabled-checker",
+                  "file": "docs/reference/typescript-api/service-helpers/store-enabled-checker.mdx",
+                  "lastModified": "2026-12-21T14:05:03+01:00"
                 },
                 {
                   "title": "StoreLinkService",
