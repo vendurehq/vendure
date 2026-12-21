@@ -292,17 +292,17 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 -     const roleIds = event.roleIds;
 -     const administrator = event.admin;
 + this.eventBus.ofType(RoleAssignmentEvent).subscribe(event => {
-+     const roleIds = event.assignments.map(a => a.roleId);
++     const roleIds = event.entity.map(assignment => assignment.roleId);
 +     const userId = event.user.id;
       // ...
   });
 ```
 
-`RoleAssignmentEvent` has `user`, `assignments` (the `{ roleId, scope }` pairs the write changed) and `type` (`'assigned'` or `'removed'`). It fires in more cases than `RoleChangeEvent` did:
+`RoleAssignmentEvent` is an entity event. Its `entity` is the list of `RoleAssignment` rows the write created or deleted, each with its `roleId`, `storeId` and `sellerId`, and its `type` is `'created'` or `'deleted'`. It also has the `user` whose rows changed, and in `input` the `{ roleId, scope }` pairs the write asked for. It fires in more cases than `RoleChangeEvent` did:
 
 - It is keyed on the User, so it also covers API key Users. To get the Administrator, look it up by `event.user.id`.
 - It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation and updates, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
-- Deleting an Administrator, an API key or a Store fires `removed` for the rows it removes.
+- Deleting an Administrator, an API key, a Store, a Seller or a Role fires `deleted` for the rows it removes.
 - A write that changes nothing fires no event.
 
 `AdministratorEvent` still fires as before, but `event.entity.user.roles` is gone with the relation.
@@ -441,7 +441,7 @@ Code written against a v4 pre-release, where Roles and assignments belonged to C
 - GraphQL: `Role.channel` is replaced by `Role.owner`, `RoleAssignment.channel` and `RoleAssignment.channelId` by `RoleAssignment.scope`, and `RoleAssignmentInput.channelId` by `scope`.
 - Entities: `Role.channel` and `Role.channelId` are replaced by `ownerStoreId` and `ownerSellerId`, and `RoleAssignment.channel` and `channelId` by `storeId` and `sellerId`.
 - `RoleService`: `isSharedRole()` becomes `isGlobalRole()`, `getGrantableChannelIdsByRole()` becomes `getGrantableScopesByRole()`, `roleIsAssignableOnChannel()` becomes `roleIsAssignableAt()`, `deleteRolesOwnedByChannel()` becomes `deleteRolesOwnedByStore()`, and `canGrant()` takes a scope instead of a Channel id.
-- `RoleAssignmentService`: `replaceRolesOnChannel()` becomes `replaceRolesFromRoleIds()`, `removeAllAssignmentsOnChannel()` becomes `removeAllAssignmentsOnScope()`, and `assertActiveUserHasPermissionOnChannels()` becomes `assertActiveUserHasPermissionAtScopes()`. Every method takes `{ roleId, scope }` pairs, as `RoleAssignmentEvent.assignments` reports them.
+- `RoleAssignmentService`: `replaceRolesOnChannel()` becomes `replaceRolesFromRoleIds()`, `removeAllAssignmentsOnChannel()` becomes `removeAllAssignmentsOnScope()`, and `assertActiveUserHasPermissionOnChannels()` becomes `assertActiveUserHasPermissionAtScopes()`. Every method takes `{ roleId, scope }` pairs, as `RoleAssignmentEvent.input` reports them.
 - The error code `core.role-not-assignable-on-channel` is now `core.role-not-assignable-at-scope`.
 
 ## Storefront changes

@@ -312,7 +312,7 @@ describe('Entity event updated state', () => {
 
             const eventPromise = firstValueFrom(eventBus.ofType(AdministratorEvent));
             const assignedPromise = firstValueFrom(
-                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'assigned')),
+                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'created')),
             );
 
             await adminClient.query(updateAdministratorDocument, {
@@ -330,10 +330,10 @@ describe('Entity event updated state', () => {
             const assigned = await assignedPromise;
             expect(assigned.user.id).toEqual(event.entity.user.id);
             expect(
-                assigned.assignments.map(a => ({
+                assigned.entity.map(a => ({
                     roleId: `T_${a.roleId}`,
-                    storeId: a.scope.kind === 'store' ? `T_${a.scope.storeId}` : null,
-                    sellerId: a.scope.kind === 'seller' ? a.scope.sellerId : null,
+                    storeId: a.storeId != null ? `T_${a.storeId}` : null,
+                    sellerId: a.sellerId ?? null,
                 })),
                 // roleIds assign globally in the default Channel
             ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);

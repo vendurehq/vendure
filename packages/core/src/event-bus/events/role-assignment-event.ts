@@ -1,22 +1,24 @@
 import { RequestContext } from '../../api/common/request-context';
+import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { User } from '../../entity/user/user.entity';
 import type { RoleAssignmentPair } from '../../service/helpers/utils/role-assignment-scope';
-import { VendureEvent } from '../vendure-event';
+import { VendureEntityEvent } from '../vendure-entity-event';
 
 /**
  * @description
- * This event is fired whenever {@link RoleAssignment} rows of a {@link User} change, i.e. when
- * a Role is granted to or revoked from the User at a scope: globally, in a Store or for a Seller.
- * The `assignments` property contains only the `(roleId, scope)` pairs which were added (`'assigned'`) or removed
- * (`'removed'`) by the write; unchanged pairs are not included. A write which changes nothing
- * emits no event.
+ * This event is fired whenever {@link RoleAssignment} rows of a {@link User} are created or
+ * deleted, i.e. when a Role is granted to or revoked from the User at a scope: globally, in a
+ * Store or for a Seller. One event covers one write for one User: the `entity` contains only
+ * the rows which were added (`'created'`) or removed (`'deleted'`) by the write, and unchanged
+ * assignments are not included. A write which changes nothing emits no event. The `input`
+ * contains the `(roleId, scope)` pairs which were asked for, when the write named them.
  *
  * The event is keyed on the User rather than the Administrator, so it also covers API-key Users
  * and Administrators created via external authentication. It is emitted for grants made by an
  * actor or an authentication strategy (`assignRolesToUser` / `removeRolesFromUser`, the
  * `roleAssignments` and deprecated `roleIds` inputs of the administrator and API-key mutations,
- * SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
- * key, a Store or a Seller emits `'removed'` for the rows it removes. Rows written by
+ * SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API key, a Store, a
+ * Seller or a Role emits `'deleted'` for the rows it removes. Rows written by
  * {@link migrateRoleAssignmentData} are not reported.
  *
  * This event replaces the `RoleChangeEvent` removed in v4.0.0, which was keyed on the
@@ -26,13 +28,14 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  * @since 4.0.0
  */
-export class RoleAssignmentEvent extends VendureEvent {
+export class RoleAssignmentEvent extends VendureEntityEvent<RoleAssignment[], RoleAssignmentPair[]> {
     constructor(
-        public ctx: RequestContext,
-        public user: User,
-        public assignments: RoleAssignmentPair[],
-        public type: 'assigned' | 'removed',
+        ctx: RequestContext,
+        entity: RoleAssignment[],
+        type: 'created' | 'deleted',
+        public readonly user: User,
+        input?: RoleAssignmentPair[],
     ) {
-        super();
+        super(entity, type, ctx, input);
     }
 }

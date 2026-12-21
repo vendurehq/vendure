@@ -418,7 +418,7 @@ export class RoleAssignmentService {
      * holds included; those are then left as-is and not reported, so a write which changes
      * nothing publishes nothing.
      *
-     * Publishes an `assigned` {@link RoleAssignmentEvent} for the pairs actually added, and
+     * Publishes a `created` {@link RoleAssignmentEvent} for the rows actually added, and
      * returns the User's assignments after the write.
      *
      * @throws {EntityNotFoundError} if the User, a Role, a Store or a Seller does not exist
@@ -447,7 +447,7 @@ export class RoleAssignmentService {
      * hand out. Pairs the User does not hold pass the same check and are then left as-is and not
      * reported. The sole SuperAdmin cannot have the SuperAdmin Role taken away.
      *
-     * Publishes a `removed` {@link RoleAssignmentEvent} for the pairs actually removed, and
+     * Publishes a `deleted` {@link RoleAssignmentEvent} for the rows actually removed, and
      * returns the User's assignments after the write.
      *
      * @throws {EntityNotFoundError} if the User or a Role does not exist
@@ -725,7 +725,7 @@ export class RoleAssignmentService {
     /**
      * @description
      * Creates a RoleAssignment for each of the given `(roleId, scope)` pairs the User does not
-     * already hold, and publishes one `assigned` {@link RoleAssignmentEvent} for the pairs
+     * already hold, and publishes one `created` {@link RoleAssignmentEvent} for the rows
      * added. Nothing is published when nothing changes.
      *
      * Performs no authorization: this is the row primitive beneath {@link assign}, for writes
@@ -756,7 +756,7 @@ export class RoleAssignmentService {
                 throw new UserInputError('error.role-not-assignable-at-scope', { roleCode: role.code });
             }
         }
-        await repository.save(
+        const created = await repository.save(
             toAdd.map(({ roleId, scope }) => {
                 // An assignment scope has the columns of an owner, named storeId and sellerId
                 const { ownerStoreId, ownerSellerId } = toOwnerColumns(scope);
@@ -769,13 +769,13 @@ export class RoleAssignmentService {
             }),
         );
         this.roleService.invalidateRequestCachedPermissions(ctx, userId);
-        await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));
+        await this.eventBus.publish(new RoleAssignmentEvent(ctx, created, 'created', user, pairs));
     }
 
     /**
      * @description
      * Deletes the User's RoleAssignments matching the given `(roleId, scope)` pairs, and
-     * publishes one `removed` {@link RoleAssignmentEvent} for the pairs removed. Pairs the User
+     * publishes one `deleted` {@link RoleAssignmentEvent} for the rows removed. Pairs the User
      * does not hold are ignored, and nothing is published when nothing changes.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the row primitive beneath
@@ -790,12 +790,13 @@ export class RoleAssignmentService {
             ctx,
             user,
             existing.filter(assignment => pairs.some(pair => this.matches(assignment, pair))),
+            pairs,
         );
     }
 
     /**
      * @description
-     * Deletes every RoleAssignment of the User at every scope, and publishes one `removed`
+     * Deletes every RoleAssignment of the User at every scope, and publishes one `deleted`
      * {@link RoleAssignmentEvent} for them. Nothing is published for a User holding no
      * assignments.
      *
@@ -815,7 +816,7 @@ export class RoleAssignmentService {
     /**
      * @description
      * Deletes every RoleAssignment in the given Store, or for the given Seller, and publishes
-     * one `removed` {@link RoleAssignmentEvent} per affected User. Call it before the Store or
+     * one `deleted` {@link RoleAssignmentEvent} per affected User. Call it before the Store or
      * Seller row is deleted, which the foreign key would otherwise refuse.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind the
@@ -837,7 +838,7 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Deletes every RoleAssignment of the given Role, and publishes one `removed`
+     * Deletes every RoleAssignment of the given Role, and publishes one `deleted`
      * {@link RoleAssignmentEvent} per affected User. Call it before the Role row is deleted:
      * the foreign key would otherwise cascade the rows away with no event.
      *
@@ -858,14 +859,20 @@ export class RoleAssignmentService {
         }
     }
 
-    private async removeRows(ctx: RequestContext, user: User, rows: RoleAssignment[]): Promise<void> {
+    private async removeRows(
+        ctx: RequestContext,
+        user: User,
+        rows: RoleAssignment[],
+        input?: RoleAssignmentPair[],
+    ): Promise<void> {
         if (!rows.length) {
             return;
         }
-        const pairs = rows.map(row => ({ roleId: row.roleId, scope: getAssignmentScope(row) }));
+        // remove() clears the ids of the removed rows, and the event reports them with their ids
+        const deleted = rows.map(row => new RoleAssignment(row));
         await this.connection.getRepository(ctx, RoleAssignment).remove(rows);
         this.roleService.invalidateRequestCachedPermissions(ctx, user.id);
-        await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, pairs, 'removed'));
+        await this.eventBus.publish(new RoleAssignmentEvent(ctx, deleted, 'deleted', user, input));
     }
 
     /**
