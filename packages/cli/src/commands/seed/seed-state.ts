@@ -13,7 +13,6 @@ export interface SeedState {
     empty: boolean;
 }
 
-/** The tables a preset refuses to seed when they hold rows, as `applyPreset()` checks them. */
 /**
  * The tables whose rows show that a database was set up. Payment methods are not among them: a
  * payment plugin can create its method when it starts.

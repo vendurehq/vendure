@@ -723,6 +723,31 @@ describe('Base-data presets', () => {
             TEST_SETUP_TIMEOUT_MS,
         );
 
+        it(
+            'creates no test payment method when one has its code',
+            async () => {
+                await resetToEmptyDatabase();
+                await server.app.get(PaymentMethodService).create(await superAdminContext(), {
+                    code: 'test-payment',
+                    enabled: true,
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                    translations: [{ languageCode: LanguageCode.en, name: 'Plugin', description: '' }],
+                });
+
+                const result = await applyPreset(server.app, 'uk');
+
+                expect(result.created.paymentMethods).toBe(0);
+                expect(result.notices).toEqual([
+                    'No test payment method was created, because a payment method with the code "test-payment" exists.',
+                ]);
+                expect(await repo(PaymentMethod).count()).toBe(1);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
         // A payment plugin can create its method when it starts, before any preset runs.
         it(
             'applies on a database that has a payment method',
