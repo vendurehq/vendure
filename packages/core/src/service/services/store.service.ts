@@ -5,6 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
+    ListingStatus,
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
@@ -35,7 +36,7 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
@@ -717,7 +718,7 @@ export class StoreService {
 
     /**
      * @description
-     * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
+     * Returns whether the Seller sells in the Store: whether it has a `LISTED` Listing there.
      * A Seller's Admin API request is checked against it. It is not cached across requests, so
      * that a Listing paused or approved on one instance changes the Seller's access on the next
      * request on every instance, and it reads from the same database as
@@ -728,7 +729,7 @@ export class StoreService {
      */
     sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
         return this.connection.getRepository(ctx, Listing).exists({
-            where: { sellerId, storeId, status: ListingStatus.APPROVED },
+            where: { sellerId, storeId, status: ListingStatus.LISTED },
         });
     }
 

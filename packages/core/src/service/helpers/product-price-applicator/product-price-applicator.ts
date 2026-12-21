@@ -101,7 +101,7 @@ export class ProductPriceApplicator {
      * Returns a copy of the variant with the price and tax of an offer in the Store of the context
      * applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
      * comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
-     * is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
+     * is the shop's own offer. A Seller without a `LISTED` Listing of the variant in the Store has
      * no price. The offers are read from those which the given variant carries, so the variants of a
      * page need no other query. The variant must have its `taxCategory` joined.
      *
@@ -211,7 +211,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * The catalog prices of the offers of the variant in the scope of `ctx`: the shop's, and those of
-     * the Sellers with an `APPROVED` Listing of it in the Store. `undefined` when `ctx` has no Store
+     * the Sellers with a `LISTED` Listing of it in the Store. `undefined` when `ctx` has no Store
      * or no Market. They are loaded with the shop's prices, in the same query when no Seller has a
      * Listing of the variants priced in the same tick.
      *

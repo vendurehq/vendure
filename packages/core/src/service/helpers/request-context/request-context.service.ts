@@ -996,7 +996,7 @@ export class RequestContextService {
 
     /**
      * The Store which the request names in the Store header, once checked: a Store the user
-     * covers, or in a Seller context a Store in which the Seller has an `APPROVED` Listing. A
+     * covers, or in a Seller context a Store in which the Seller has a `LISTED` Listing. A
      * Store which fails the check fails with a `ForbiddenError`.
      */
     private async getStoreIdOfHeader(

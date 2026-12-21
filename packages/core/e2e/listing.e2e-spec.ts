@@ -95,7 +95,7 @@ const shopProductDocument = shopGraphql(`
 `);
 
 // A Listing is the shop's offer of a variant in a Store. Its status says whether the variant is
-// on sale there. An ALL Store lists a global variant without a Listing, as if it were APPROVED.
+// on sale there. An ALL Store lists a global variant without a Listing, as if it were LISTED.
 describe('Listing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -201,17 +201,17 @@ describe('Listing', () => {
     });
 
     describe('in an ONLY Store', () => {
-        it('assigning a variant writes an APPROVED shop Listing', async () => {
+        it('assigning a variant writes a LISTED shop Listing', async () => {
             asStore(E2E_DEFAULT_CHANNEL_TOKEN);
             await setVariantsListing(selectedStoreId, ['T_5'], StoreListingStatus.LISTED);
 
             const row = await listing('T_5', selectedStoreId);
-            expect(row).toMatchObject({ status: ListingStatus.APPROVED, sellerId: null });
+            expect(row).toMatchObject({ status: ListingStatus.LISTED, sellerId: null });
             expect(await eventsFor('T_5', 1)).toEqual([
                 {
                     store: String(numericId(selectedStoreId)),
                     seller: null,
-                    status: { before: null, after: ListingStatus.APPROVED },
+                    status: { before: null, after: ListingStatus.LISTED },
                 },
             ]);
             asStore('listing-selected');
@@ -230,7 +230,7 @@ describe('Listing', () => {
 
             expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.PAUSED);
             expect((await eventsFor('T_5', 2))[1].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: ListingStatus.PAUSED,
             });
             expect((await adminVariant('T_5'))?.enabledInChannel).toBe(false);
@@ -265,10 +265,10 @@ describe('Listing', () => {
             asStore('listing-selected');
             await setEnabledInChannel('T_5', true);
 
-            expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.LISTED);
             expect((await eventsFor('T_5', 3))[2].status).toEqual({
                 before: ListingStatus.PAUSED,
-                after: ListingStatus.APPROVED,
+                after: ListingStatus.LISTED,
             });
             expect((await adminVariant('T_5'))?.enabledInChannel).toBe(true);
             expect(await shopVariantIds('T_2')).toEqual(['T_5']);
@@ -285,7 +285,7 @@ describe('Listing', () => {
 
             expect(await listing('T_5', selectedStoreId)).toBeNull();
             expect((await eventsFor('T_5', 4))[3].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: null,
             });
         });
@@ -366,23 +366,23 @@ describe('Listing', () => {
             }
         });
 
-        it('pausing writes a PAUSED Listing, and unpausing sets it APPROVED', async () => {
+        it('pausing writes a PAUSED Listing, and unpausing sets it LISTED', async () => {
             asStore('listing-all');
             await setEnabledInChannel('T_1', false);
             expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.PAUSED);
-            // Listed without a row before, so as if APPROVED
+            // Listed without a row before, so as if LISTED
             expect((await eventsFor('T_1', 1))[0].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: ListingStatus.PAUSED,
             });
             expect((await adminVariant('T_1'))?.enabledInChannel).toBe(false);
             expect(await shopVariantIds('T_1')).not.toContain('T_1');
 
             await setEnabledInChannel('T_1', true);
-            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.LISTED);
             expect((await eventsFor('T_1', 2))[1].status).toEqual({
                 before: ListingStatus.PAUSED,
-                after: ListingStatus.APPROVED,
+                after: ListingStatus.LISTED,
             });
             expect(await shopVariantIds('T_1')).toContain('T_1');
         });
@@ -403,12 +403,12 @@ describe('Listing', () => {
                 });
             expect(prices.map(p => p.price)).toEqual([1000]);
             const [, , removed] = await eventsFor('T_1', 3);
-            expect(removed.status).toEqual({ before: ListingStatus.APPROVED, after: ListingStatus.PAUSED });
+            expect(removed.status).toEqual({ before: ListingStatus.LISTED, after: ListingStatus.PAUSED });
 
             await setVariantsListing(allStoreId, ['T_1'], StoreListingStatus.LISTED);
-            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.LISTED);
             const [, , , assigned] = await eventsFor('T_1', 4);
-            expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.APPROVED });
+            expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.LISTED });
             asStore('listing-all');
             expect(await shopVariantIds('T_1')).toContain('T_1');
         });
@@ -449,8 +449,8 @@ describe('Listing', () => {
         const created = await eventsFor(variantId, 2);
         expect(created.map(e => e.store).sort()).toEqual(['1', String(numericId(selectedStoreId))].sort());
         expect(created.map(e => e.status)).toEqual([
-            { before: null, after: ListingStatus.APPROVED },
-            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.LISTED },
+            { before: null, after: ListingStatus.LISTED },
         ]);
         expect(
             events
@@ -500,7 +500,7 @@ describe('Listing', () => {
                 .map(e => e.variantCreated),
         ).toEqual([true]);
         expect((await eventsFor(variantId, 1)).map(e => e.status)).toEqual([
-            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.LISTED },
         ]);
         await listings().delete({
             productVariantId: numericId(variantId),

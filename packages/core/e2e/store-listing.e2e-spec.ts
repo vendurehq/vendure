@@ -338,8 +338,8 @@ describe('Store listing API', () => {
                 options: { storeCode: 'megamart' },
             });
             expect(productVariantStoreListings.items[0].sellerListings).toEqual([
-                { sellerId: acme.id, status: ListingStatus.APPROVED },
-                { sellerId: marketplace.bolt.id, status: ListingStatus.APPROVED },
+                { sellerId: acme.id, status: ListingStatus.LISTED },
+                { sellerId: marketplace.bolt.id, status: ListingStatus.LISTED },
             ]);
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                 productId: kettle.productId,
@@ -394,7 +394,7 @@ describe('Store listing API', () => {
                 if (store === megaMart) {
                     await adminClient.query(setListingStatusDocument, {
                         id: createListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     });
                 }
             }
@@ -592,7 +592,7 @@ describe('Store listing API', () => {
             }
         });
 
-        it('forbids a Seller-only admin with an APPROVED Listing in selectedStore from listing its private Store-owned variant with the Store header', async () => {
+        it('forbids a Seller-only admin with a LISTED Listing in selectedStore from listing its private Store-owned variant with the Store header', async () => {
             const { acme } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
@@ -606,7 +606,7 @@ describe('Store listing API', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: `T_${ownListingRow.id}`,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
 
             const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
@@ -687,14 +687,14 @@ describe('Store listing API', () => {
                 adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(acme.id);
 
-                // Store without an APPROVED Listing rejects the Store header with ForbiddenError
+                // Store without a LISTED Listing rejects the Store header with ForbiddenError
                 adminClient.setStoreHeader(allStoreId);
                 await assertThrowsWithMessage(
                     () => adminClient.query(listingsWithVariantDocument, { options: { take: 10 } }),
                     FORBIDDEN,
                 )();
 
-                // Store with an APPROVED Listing accepts the Store header (ctx.store is populated)
+                // Store with a LISTED Listing accepts the Store header (ctx.store is populated)
                 adminClient.setStoreHeader(selectedStoreId);
                 const { listings } = await adminClient.query(listingsWithVariantDocument, {
                     options: { take: 50 },

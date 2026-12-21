@@ -302,7 +302,7 @@ describe('SearchIndexScopeMapper', () => {
                 productVariant: { id: 1001 },
                 store: { id: 2 },
                 seller: { id: 7 },
-                status: { before: 'PENDING', after: 'APPROVED' },
+                status: { before: 'PENDING', after: 'LISTED' },
                 variantCreated: false,
             } as any);
             expect(priceRows(scope)).toEqual([[21, [1001]]]);
@@ -314,7 +314,7 @@ describe('SearchIndexScopeMapper', () => {
                 productVariant: { id: 1001 },
                 store: { id: 2 },
                 seller: null,
-                status: { before: null, after: 'APPROVED' },
+                status: { before: null, after: 'LISTED' },
                 variantCreated: true,
             } as any);
             expect(isEmptySearchIndexScope(scope)).toBe(true);

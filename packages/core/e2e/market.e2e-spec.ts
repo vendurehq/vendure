@@ -868,7 +868,7 @@ describe('Markets', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: approved.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             const { createListing: pending } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: 'T_1', storeId: sellerStore.storeId, sellerId },
@@ -924,7 +924,7 @@ describe('Markets', () => {
             await adminClient.asSuperAdmin();
         });
 
-        it('lists the Markets of the Stores where the Seller has an approved Listing', async () => {
+        it('lists the Markets of the Stores where the Seller has a LISTED Listing', async () => {
             const { markets } = await adminClient.query(marketsDocument, {
                 sellerId,
                 options: { sort: { code: 'ASC' } },
@@ -964,7 +964,7 @@ describe('Markets', () => {
         it('adds the Markets of a Store once its Listing is approved', async () => {
             await adminClient.query(setListingStatusDocument, {
                 id: pendingListingId,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             const { markets } = await adminClient.query(marketsDocument, { sellerId });
             expect(markets.items.map(m => m.id).sort()).toEqual(

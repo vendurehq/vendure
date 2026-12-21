@@ -1,10 +1,9 @@
-import { Permission } from '@vendure/common/lib/generated-types';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import type { EntityOwner } from '../../../connection/types';
-import { ListingStatus } from '../../../entity/listing/listing.entity';
 
 /**
  * Who a context acts as, for the rules about Sellers: a global context acts for every Store and
@@ -59,7 +58,7 @@ export function canCreateSellerListing(
 /**
  * The permission which a change of a seller Listing's status needs. A change to or from `PENDING`
  * approves the Listing or withdraws its approval, which is the Store's decision: `ApproveListing`.
- * Pausing an approved Listing and putting it back on sale needs `UpdateListing`. So a paused
+ * Pausing a LISTED Listing and putting it back on sale needs `UpdateListing`. So a paused
  * Listing has always been approved. No change needs no permission.
  *
  * @internal

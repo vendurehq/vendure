@@ -190,12 +190,12 @@ describe('migrateStoreCatalog()', () => {
                 facetValues: 3,
             });
             // The default Channel's lamp was a copy of the lamp of "ch", which owns it
-            expect(result.listings).toEqual({ approved: 2, paused: 2 });
+            expect(result.listings).toEqual({ listed: 2, paused: 2 });
             const rows = await readRows(queryRunner);
             expect(rows.listings).toEqual([
                 'ch MUG global PAUSED',
-                'ch TSHIRT global APPROVED',
-                'ch TSHIRT-L global APPROVED',
+                'ch TSHIRT global LISTED',
+                'ch TSHIRT-L global LISTED',
                 'de TSHIRT-L global PAUSED',
             ]);
             expect(rows.owners.collections.featured).toBe('global');
@@ -301,8 +301,8 @@ describe('migrateStoreCatalog()', () => {
                     '__default_channel__ globex-picks globex enabled',
                 ]);
                 expect(ofDefault(rows.listings)).toEqual([
-                    '__default_channel__ LAMP globex APPROVED',
-                    '__default_channel__ POSTER globex APPROVED',
+                    '__default_channel__ LAMP globex LISTED',
+                    '__default_channel__ POSTER globex LISTED',
                 ]);
                 expect(rows.owners.products).toMatchObject({ mug: 'acme', tshirt: 'acme', lamp: 'globex' });
             } finally {
@@ -338,7 +338,7 @@ describe('migrateStoreCatalog()', () => {
                 }
             };
             const expected = await migrate('regions_clean');
-            expect(expected.result.listings.approved).toBeGreaterThan(1);
+            expect(expected.result.listings.listed).toBeGreaterThan(1);
 
             const rerun = await migrate('regions_failed', async queryRunner => {
                 // A Store can have one shop Listing only, so writing the Listings fails

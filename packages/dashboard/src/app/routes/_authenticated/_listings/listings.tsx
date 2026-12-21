@@ -194,7 +194,7 @@ function ListingList() {
                     title: t`Status`,
                     options: [
                         { label: t`Pending`, value: 'PENDING' },
-                        { label: t`Approved`, value: 'APPROVED' },
+                        { label: t`Approved`, value: 'LISTED' },
                         { label: t`Paused`, value: 'PAUSED' },
                     ],
                 },

@@ -149,7 +149,7 @@ export class MarketService {
 
     /**
      * @description
-     * Returns the Markets of the Stores the Seller sells in: those where it has an `APPROVED`
+     * Returns the Markets of the Stores the Seller sells in: those where it has a `LISTED`
      * Listing (see {@link ListingService}.getStoreIdsOfSeller()). These are the Markets a price
      * list of the Seller can name.
      *

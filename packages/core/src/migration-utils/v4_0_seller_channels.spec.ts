@@ -291,8 +291,8 @@ describe('convertSellerChannels() edge cases', () => {
                 `SELECT "storeId", "sellerId", "status" FROM "listing" ORDER BY "storeId"`,
             );
         expect(listings).toEqual([
-            { storeId: 'ch-1', sellerId: 'sel-2', status: 'APPROVED' },
-            { storeId: 'ch-2', sellerId: 'sel-2', status: 'APPROVED' },
+            { storeId: 'ch-1', sellerId: 'sel-2', status: 'LISTED' },
+            { storeId: 'ch-2', sellerId: 'sel-2', status: 'LISTED' },
         ]);
         expect(result.sellerListings).toBe(2);
     });
@@ -487,8 +487,8 @@ describe('convertSellerChannels() edge cases', () => {
                 `SELECT "storeId", "sellerId", "status" FROM "listing" ORDER BY "sellerId", "storeId"`,
             );
             expect(listings).toEqual([
-                { storeId: 1, sellerId: 2, status: 'APPROVED' },
-                { storeId: 1, sellerId: 3, status: 'APPROVED' },
+                { storeId: 1, sellerId: 2, status: 'LISTED' },
+                { storeId: 1, sellerId: 3, status: 'LISTED' },
             ]);
             expect(result.sellerListings).toBe(2);
         } finally {

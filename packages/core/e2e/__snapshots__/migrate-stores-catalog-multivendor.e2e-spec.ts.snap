@@ -11,7 +11,7 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "removed": 3,
     },
     "listings": {
-      "approved": 4,
+      "listed": 4,
       "paused": 0,
     },
     "madeGlobal": {
@@ -45,10 +45,10 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "bobs-parts (root) global enabled",
     ],
     "listings": [
-      "__default_channel__ MUG bobs-parts APPROVED",
-      "__default_channel__ POSTER alices-wares APPROVED",
-      "__default_channel__ TSHIRT bobs-parts APPROVED",
-      "__default_channel__ TSHIRT-L bobs-parts APPROVED",
+      "__default_channel__ MUG bobs-parts LISTED",
+      "__default_channel__ POSTER alices-wares LISTED",
+      "__default_channel__ TSHIRT bobs-parts LISTED",
+      "__default_channel__ TSHIRT-L bobs-parts LISTED",
     ],
     "owners": {
       "assets": {

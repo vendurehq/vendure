@@ -25,8 +25,8 @@ describe('ChannelEnabledChecker', () => {
     beforeEach(() => {
         vi.mocked(getIdsPricedInStore).mockClear();
         const storeAssignmentService = {
-            getAssignment: () => Promise.resolve({ status: 'APPROVED' }),
-            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'APPROVED' } }),
+            getAssignment: () => Promise.resolve({ status: 'LISTED' }),
+            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'LISTED' } }),
         };
         checker = new ChannelEnabledChecker(
             storeAssignmentService as any,

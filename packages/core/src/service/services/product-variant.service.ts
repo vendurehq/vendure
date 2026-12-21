@@ -4,6 +4,7 @@ import {
     CreateProductVariantInput,
     DeletionResponse,
     DeletionResult,
+    ListingStatus,
     Permission,
     ProductVariantFilterParameter,
     UpdateProductVariantInput,
@@ -38,7 +39,7 @@ import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/sell
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Order, OrderLine, ProductOptionGroup, StockLevel, StockLocation, TaxCategory } from '../../entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { ProductOption } from '../../entity/product-option/product-option.entity';
 import { ProductVariantTranslation } from '../../entity/product-variant/product-variant-translation.entity';
@@ -113,7 +114,7 @@ export interface BuyerPriceOptions {
     /**
      * @description
      * The Seller whose offer the price is for, or `null`/omitted for the shop's own offer. The Seller
-     * needs an `APPROVED` Listing of the variant in the Store of the context.
+     * needs a `LISTED` Listing of the variant in the Store of the context.
      *
      * @since 4.0.0
      */
@@ -1155,7 +1156,7 @@ export class ProductVariantService {
 
     /**
      * True if the variant has the offer in the Store of the context: the shop's, if the Store sells
-     * it, or the Seller's, if the Seller has an `APPROVED` Listing of it there.
+     * it, or the Seller's, if the Seller has a `LISTED` Listing of it there.
      */
     private async hasOffer(
         ctx: RequestContext,
@@ -1306,7 +1307,7 @@ export class ProductVariantService {
     /**
      * @description
      * The offers of the ProductVariant in the Store and Market of the context: the shop's own, if the
-     * Store sells it, and one for each Seller with an `APPROVED` Listing of it in the Store. Each has
+     * Store sells it, and one for each Seller with a `LISTED` Listing of it in the Store. Each has
      * its catalog price, the saleable stock of its stock locations, whether it can be bought, and,
      * when the request has a buyer, its buyer price at a quantity of 1. A variant which the request's
      * Market or SalesChannel hides has no offers.
@@ -2080,7 +2081,7 @@ export class ProductVariantService {
     /**
      * @description
      * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
-     * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
+     * off sale (`LISTED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
      * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store. The variants must be visible in the context; those
      * which are not are ignored. Use `assignProductVariantsToChannel()` for variants not yet in the

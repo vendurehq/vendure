@@ -75,7 +75,7 @@ export const marketplaceScenario: DevScenario = {
     id: 'marketplace',
     title: 'Multi-Vendor Marketplace: Sellers, Listings & Split Orders',
     description:
-        'Exercises 2 Stores (megamart + outlet), Shop own stock vs. 2 Sellers (Acme Goods & Bolt Hardware) with competing APPROVED/PENDING/PAUSED Listings, Seller base/promo PriceLists, SellerTaxOrigin overrides, and split aggregate/seller Orders.',
+        'Exercises 2 Stores (megamart + outlet), Shop own stock vs. 2 Sellers (Acme Goods & Bolt Hardware) with competing LISTED/PENDING/PAUSED Listings, Seller base/promo PriceLists, SellerTaxOrigin overrides, and split aggregate/seller Orders.',
     configNote:
         'Requires VENDURE_SCENARIO=marketplace (activates MultivendorPlugin & MarketplaceOriginTaxZoneStrategy).',
     customizeConfig: config => ({
@@ -317,7 +317,7 @@ export const marketplaceScenario: DevScenario = {
         const acmePriceEntries: Array<{ productVariantId: string; price: number }> = [];
         const boltPriceEntries: Array<{ productVariantId: string; price: number }> = [];
 
-        // Acme: APPROVED listings in megamart (10% below shop; variant[2] cheapest at €10 but out of stock for fallback UX)
+        // Acme: LISTED listings in megamart (10% below shop; variant[2] cheapest at €10 but out of stock for fallback UX)
         for (let idx = 0; idx < Math.min(4, featuredVariants.length); idx++) {
             const v = featuredVariants[idx];
             const l = await listingService.create(megamartCtx, {
@@ -325,7 +325,7 @@ export const marketplaceScenario: DevScenario = {
                 storeId: megamart.id,
                 sellerId: acme.id,
             });
-            await listingService.setStatus(megamartCtx, l.id, ListingStatus.APPROVED);
+            await listingService.setStatus(megamartCtx, l.id, ListingStatus.LISTED);
             // Variant[2] deliberately has 0 stock at Acme while Shop has fallback stock
             await setVariantStock(scenario, v.id, acmeLocation.id, idx === 2 ? 0 : 40);
             acmePriceEntries.push({
@@ -343,14 +343,14 @@ export const marketplaceScenario: DevScenario = {
             storeId: outlet.id,
             sellerId: acme.id,
         });
-        await listingService.setStatus(outletCtx, outletListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(outletCtx, outletListing.id, ListingStatus.LISTED);
         // Acme exclusive product listing in megamart
         const acmeOwnedListing = await listingService.create(megamartCtx, {
             productVariantId: acmeOwnedVariants[0].id,
             storeId: megamart.id,
             sellerId: acme.id,
         });
-        await listingService.setStatus(megamartCtx, acmeOwnedListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(megamartCtx, acmeOwnedListing.id, ListingStatus.LISTED);
         await setVariantStock(scenario, acmeOwnedVariants[0].id, acmeLocation.id, 25);
         acmePriceEntries.push({ productVariantId: String(acmeOwnedVariants[0].id), price: 4200 });
 
@@ -392,7 +392,7 @@ export const marketplaceScenario: DevScenario = {
             translations: [{ languageCode: LanguageCode.en, name: 'Acme Goods 15% Seller Discount' }],
         });
 
-        // Bolt: 2 APPROVED competing listings, 2 PENDING awaiting approval, 1 PAUSED
+        // Bolt: 2 LISTED competing listings, 2 PENDING awaiting approval, 1 PAUSED
         for (let i = 0; i < Math.min(5, featuredVariants.length); i++) {
             const v = featuredVariants[i];
             const listing = await listingService.create(megamartCtx, {
@@ -401,9 +401,9 @@ export const marketplaceScenario: DevScenario = {
                 sellerId: bolt.id,
             });
             if (i < 2) {
-                await listingService.setStatus(megamartCtx, listing.id, ListingStatus.APPROVED);
+                await listingService.setStatus(megamartCtx, listing.id, ListingStatus.LISTED);
             } else if (i === 2) {
-                await listingService.setStatus(megamartCtx, listing.id, ListingStatus.APPROVED);
+                await listingService.setStatus(megamartCtx, listing.id, ListingStatus.LISTED);
                 await listingService.setStatus(megamartCtx, listing.id, ListingStatus.PAUSED);
             }
             await setVariantStock(scenario, v.id, boltLocation.id, 30);

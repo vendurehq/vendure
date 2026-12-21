@@ -1,13 +1,14 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import type { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import type { BuyerTargetScope } from '../../../config/catalog/buyer-target-strategy';
 import type { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 
 /**
- * Returns the ids of the Stores in which the Seller has at least one `APPROVED` Listing: the
+ * Returns the ids of the Stores in which the Seller has at least one `LISTED` Listing: the
  * Stores the Seller sells in. Cached for the request.
  *
  * @internal Injectables use `ListingService.getStoreIdsOfSeller()`.
@@ -24,7 +25,7 @@ export function getStoreIdsOfSeller(
             .createQueryBuilder('listing')
             .select('DISTINCT listing.storeId', 'storeId')
             .where('listing.sellerId = :sellerId', { sellerId })
-            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
+            .andWhere('listing.status = :listed', { listed: ListingStatus.LISTED })
             .getRawMany<{ storeId: ID }>()
             .then(rows => rows.map(row => row.storeId)),
     );

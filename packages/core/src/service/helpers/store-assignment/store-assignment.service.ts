@@ -280,7 +280,7 @@ export class StoreAssignmentService {
      *   owner decides, and its row is the shop's {@link Listing}. The Admin API lists and finds the
      *   members of a Store.
      * - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
-     *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
+     *   Product or Collection, a Listing that is not `LISTED` for a ProductVariant. The Shop API
      *   also requires the entity's own `enabled` flag, where it has one.
      *
      * When `ctx` is an API request's context in the Store, the condition takes the Store's
@@ -344,7 +344,7 @@ export class StoreAssignmentService {
      * Returns the value of the column which says whether each of the given entities is listed in
      * the Store (see {@link StoreAssignmentService.getMetadata}), keyed by entity id: a
      * ProductVariant's {@link Listing} status, or a Product's `enabled`. An entity which the Store
-     * lists without a row has the listed value, such as `APPROVED`. An entity which is not a member
+     * lists without a row has the listed value, such as `LISTED`. An entity which is not a member
      * of the Store is left out.
      *
      * @internal
@@ -441,7 +441,7 @@ export class StoreAssignmentService {
      * @description
      * Returns the ids of the Stores of which each of the given Products or Collections is a member
      * (see {@link StoreAssignmentService.storeCatalogCondition}), keyed by entity id, in one query.
-     * Limited to the given Stores, if any. A Seller's `APPROVED` Listing makes a ProductVariant and
+     * Limited to the given Stores, if any. A Seller's `LISTED` Listing makes a ProductVariant and
      * its Product members, unless `options.sellerOffers` is `false`.
      *
      * @since 4.0.0

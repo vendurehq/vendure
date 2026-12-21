@@ -47,14 +47,14 @@ export type AddFulfillmentToOrderResult = CreateFulfillmentError | EmptyOrderLin
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
-  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  /** The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type AddItemToDraftOrderInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
-  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  /** The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
@@ -2237,7 +2237,7 @@ export type Discount = PriceAdjustment & {
 
 /**
  * Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
- * Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+ * Store are those of its own Promotions and of the Promotions of the Sellers with a LISTED Listing
  * in it. Codes which differ only in case are the same. Since 4.0.0
  */
 export type DuplicateCouponCodeError = ErrorResult & {
@@ -3316,7 +3316,7 @@ export type ListingSortParameter = {
  */
 export enum ListingStatus {
   /** On sale in the Store, if the variant is enabled too */
-  APPROVED = 'APPROVED',
+  LISTED = 'LISTED',
   /** Taken off sale in the Store */
   PAUSED = 'PAUSED',
   /** Waiting for the Store's approval. Not on sale */
@@ -3978,8 +3978,8 @@ export type Mutation = {
   setDraftOrderShippingMethod: SetOrderShippingMethodResult;
   /**
    * Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
-   * the ApproveListing permission in its Store. Pausing an approved Listing and putting it back on
-   * sale needs UpdateListing. The shop's own Listing is set with the variant's enabledInChannel.
+   * the ApproveListing permission in its Store. Pausing a LISTED Listing and putting it back on
+   * sale needs UpdateListing. The shop's own Listing is set with setProductVariantsStoreListing.
    * Since 4.0.0
    */
   setListingStatus: Listing;
@@ -5229,7 +5229,7 @@ export type NumberRange = {
 
 /**
  * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
- * an approved Listing. Since 4.0.0
+ * a LISTED Listing. Since 4.0.0
  */
 export type Offer = {
   __typename?: 'Offer';
@@ -5253,7 +5253,7 @@ export type Offer = {
 
 /**
  * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
- * an approved Listing. Since 4.0.0
+ * a LISTED Listing. Since 4.0.0
  */
 export type OfferPurchasableArgs = {
   buyer?: InputMaybe<PurchasableBuyerInput>;
@@ -6997,7 +6997,7 @@ export type ProductVariant = Node & {
   name: Scalars['String']['output'];
   /**
    * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
-   * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+   * sells it, and one for each Seller with a LISTED Listing of it there. Since 4.0.0
    */
   offers: Array<Offer>;
   options: Array<ProductOption>;
@@ -7540,7 +7540,7 @@ export type Query = {
    * Store.
    *
    * With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
-   * has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+   * has a LISTED Listing), which a price list of the Seller can name. A storeId then narrows
    * them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
    * only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
    * pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
@@ -8663,7 +8663,7 @@ export type SearchResult = {
   facetValueIds: Array<Scalars['ID']['output']>;
   /**
    * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
-   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   * those of the Sellers with a LISTED Listing. Null when no offer has a price. Since 4.0.0
    */
   offerPriceRange?: Maybe<PriceRange>;
   /** As offerPriceRange, with tax. Since 4.0.0 */

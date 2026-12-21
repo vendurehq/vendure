@@ -824,7 +824,7 @@ describe('checkPrices', () => {
         ]);
     });
 
-    it("warns of each Seller's approved Listings without a price in a currency of the Store's Markets", async () => {
+    it("warns of each Seller's LISTED Listings without a price in a currency of the Store's Markets", async () => {
         const findings = await checkPrices(
             input({
                 defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),

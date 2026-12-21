@@ -821,7 +821,7 @@ describe('Marketplace', () => {
                 expect.objectContaining({
                     id: m.acme.kettleListingId,
                     storeId: m.megaMart.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                     productVariant: { id: m.kettle.variantId, sku: 'KETTLE' },
                     seller: { id: m.acme.id, name: 'Acme' },
                 }),
@@ -835,7 +835,7 @@ describe('Marketplace', () => {
                 {
                     store: String(numericId(m.megaMart.id)),
                     seller: 'Acme',
-                    status: { before: ListingStatus.PENDING, after: ListingStatus.APPROVED },
+                    status: { before: ListingStatus.PENDING, after: ListingStatus.LISTED },
                 },
             ]);
         });
@@ -862,7 +862,7 @@ describe('Marketplace', () => {
             expect(createListing.status).toBe(ListingStatus.PENDING);
             const statuses = (await listingsOf(m.acme.id)).map(l => [l.storeId, l.status]);
             expect(statuses).toEqual([
-                [m.megaMart.id, ListingStatus.APPROVED],
+                [m.megaMart.id, ListingStatus.LISTED],
                 [m.outlet.id, ListingStatus.PENDING],
             ]);
         });
@@ -898,7 +898,7 @@ describe('Marketplace', () => {
                 () =>
                     adminClient.query(setListingStatusDocument, {
                         id: outletListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     }),
                 'No Listing with the id',
             );
@@ -906,12 +906,12 @@ describe('Marketplace', () => {
             asStore(m.outlet.token);
             const { setListingStatus } = await adminClient.query(setListingStatusDocument, {
                 id: outletListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
-            expect(setListingStatus.status).toBe(ListingStatus.APPROVED);
+            expect(setListingStatus.status).toBe(ListingStatus.LISTED);
         });
 
-        it('UpdateListing pauses and resumes an approved Listing, but does not approve', async () => {
+        it('UpdateListing pauses and resumes a LISTED Listing, but does not approve', async () => {
             await asStoreAdmin('updater@megamart.test', [Permission.UpdateListing], m.megaMart.id);
             asStore(m.megaMart.token);
             const { setListingStatus: paused } = await adminClient.query(setListingStatusDocument, {
@@ -921,9 +921,9 @@ describe('Marketplace', () => {
             expect(paused.status).toBe(ListingStatus.PAUSED);
             const { setListingStatus: resumed } = await adminClient.query(setListingStatusDocument, {
                 id: m.bolt.kettleListingId,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
-            expect(resumed.status).toBe(ListingStatus.APPROVED);
+            expect(resumed.status).toBe(ListingStatus.LISTED);
             await expectThrows(
                 () =>
                     adminClient.query(setListingStatusDocument, {
@@ -974,7 +974,7 @@ describe('Marketplace', () => {
                     productVariantId: numericId(m.kettle.variantId),
                     storeId: numericId(m.megaMart.id),
                     sellerId,
-                    status: ListingEntityStatus.APPROVED,
+                    status: ListingEntityStatus.LISTED,
                 });
             await expect(insert(numericId(m.acme.id))).rejects.toThrow();
             await expect(insert(null)).rejects.toThrow();
@@ -1091,7 +1091,7 @@ describe('Marketplace', () => {
                 storeId: null,
                 sellerId: m.acme.id,
             });
-            // Until it has an approved Listing, the default Store cannot even see the Product, so it cannot enable it
+            // Until it has a LISTED Listing, the default Store cannot even see the Product, so it cannot enable it
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             try {
                 await expectThrows(
@@ -1186,7 +1186,7 @@ describe('Marketplace', () => {
             });
         });
 
-        it('a Seller sells its own Product in a Store through its approved Listing alone', async () => {
+        it('a Seller sells its own Product in a Store through its LISTED Listing alone', async () => {
             asGlobal();
             await adminClient.asSuperAdmin();
             const { createListing } = await adminClient.query(createListingDocument, {
@@ -1217,7 +1217,7 @@ describe('Marketplace', () => {
             asGlobal();
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             asStore(m.megaMart.token);
             expect(await shopCatalog()).toEqual({
@@ -1284,7 +1284,7 @@ describe('Marketplace', () => {
                 () =>
                     adminClient.query(setListingStatusDocument, {
                         id: createListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     }),
                 'The target Store already uses these slugs: acme-lamp',
             );
@@ -1297,7 +1297,7 @@ describe('Marketplace', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             // Without a price of the Seller, the offer cannot be bought, so the Shop API leaves it out
             asStore(m.megaMart.token);
@@ -1706,7 +1706,7 @@ describe('Marketplace', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             // The contract: a list of Acme which targets the buyer
             asStore(m.megaMart.token);
@@ -1784,7 +1784,7 @@ describe('Marketplace', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
 
             asStore(m.megaMart.token);
@@ -1981,7 +1981,7 @@ describe('Marketplace', () => {
             );
             await adminClient.query(setListingStatusDocument, {
                 id: outletListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             asStore(m.outlet.token);
             await shopClient.asAnonymousUser();

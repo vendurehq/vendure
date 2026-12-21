@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CreateListingInput } from '@vendure/common/lib/generated-types';
+import { CreateListingInput, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -10,7 +10,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -147,7 +147,7 @@ export class ListingService {
             storeId,
             seller,
         });
-        if (status === ListingStatus.APPROVED) {
+        if (status === ListingStatus.LISTED) {
             await this.assertCanBeApproved(ctx, variant, storeId);
         }
         const saved = await repository.save(
@@ -167,7 +167,7 @@ export class ListingService {
     /**
      * @description
      * Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any other change to
-     * or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
+     * or from `PENDING`, needs `ApproveListing` in its Store. Pausing a LISTED Listing and putting
      * it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
      * `enabledInChannel` instead.
      *
@@ -197,7 +197,7 @@ export class ListingService {
             this.connection.getEntityOrThrow(ctx, Seller, listing.sellerId),
         ]);
         if (before !== status) {
-            if (status === ListingStatus.APPROVED) {
+            if (status === ListingStatus.LISTED) {
                 await this.assertCanBeApproved(ctx, variant, listing.storeId);
             }
             listing.status = status;
@@ -209,7 +209,7 @@ export class ListingService {
 
     /**
      * @description
-     * Returns the ids of the Stores in which the Seller has at least one `APPROVED` Listing: the
+     * Returns the ids of the Stores in which the Seller has at least one `LISTED` Listing: the
      * Stores the Seller sells in. Cached for the request.
      */
     getStoreIdsOfSeller(ctx: RequestContext, sellerId: ID): Promise<ID[]> {
@@ -219,7 +219,7 @@ export class ListingService {
     /**
      * @description
      * Whether the Seller's offer of the ProductVariant is on sale in the Store: the Seller's Listing
-     * of the variant there is `APPROVED`. A customer buys that offer by passing the Seller's id when
+     * of the variant there is `LISTED`. A customer buys that offer by passing the Seller's id when
      * adding the variant to an Order. Cached for the request.
      */
     isSellerOfferListed(
@@ -232,13 +232,13 @@ export class ListingService {
             `ListingService.sellerOffer:${String(productVariantId)}:${String(storeId)}:${String(sellerId)}`,
             () =>
                 this.connection.getRepository(ctx, Listing).exists({
-                    where: { productVariantId, storeId, sellerId, status: ListingStatus.APPROVED },
+                    where: { productVariantId, storeId, sellerId, status: ListingStatus.LISTED },
                 }),
         );
     }
 
     /**
-     * An approved Listing puts the variant's Product in the Store, so its slug must not clash with
+     * A LISTED Listing puts the variant's Product in the Store, so its slug must not clash with
      * one there.
      */
     private assertCanBeApproved(ctx: RequestContext, variant: ProductVariant, storeId: ID): Promise<void> {

@@ -749,7 +749,7 @@ export async function redundantRow(
 }
 
 /**
- * Writes the shop Listings of the v3 ProductVariant assignments: an `APPROVED` Listing for each
+ * Writes the shop Listings of the v3 ProductVariant assignments: a `LISTED` Listing for each
  * variant which is not in its Store without a row, and a `PAUSED` one for each variant which is
  * in its Store without a row but was not in the Channel, unless its Product is hidden in the
  * Store. Values of a later v4 table, an `enabled`
@@ -772,15 +772,15 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
         ', ',
     );
     const redundant = await redundantRow(sql.queryRunner, 'listing', LEGACY_VARIANT_TABLE, 'l', 'channelId');
-    // An APPROVED Listing per v3 row, or PAUSED for a later v4 enabled: false
-    const written = { approved: 0, paused: 0 };
+    // A LISTED Listing per v3 row, or PAUSED for a later v4 enabled: false
+    const written = { listed: 0, paused: 0 };
     for (const [status, condition] of hasEnabled
         ? ([
-              ['APPROVED', `l.${e('enabled')} = TRUE`],
+              ['LISTED', `l.${e('enabled')} = TRUE`],
               ['PAUSED', `l.${e('enabled')} = FALSE`],
           ] as const)
-        : ([['APPROVED', '1 = 1']] as const)) {
-        written[status === 'APPROVED' ? 'approved' : 'paused'] += await sql.run(
+        : ([['LISTED', '1 = 1']] as const)) {
+        written[status === 'LISTED' ? 'listed' : 'paused'] += await sql.run(
             `INSERT INTO ${listing} (${idInsert.columns}${insertColumns})
              SELECT ${idInsert.select}l.${e('productVariantId')}, l.${e('channelId')}, '${status}'
                  ${customFields.map(name => `, l.${e(name)}`).join('')}

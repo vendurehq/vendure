@@ -178,7 +178,7 @@ export const readinessAndScaleScenario: DevScenario = {
             storeId: brokenStore.id,
             sellerId: clashSeller.id,
         });
-        await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.LISTED);
 
         // 2b. Create warning-only-store (ready: true, WARNINGs only, zero ERRORs)
         const warningStore = await storeService.create(scenario.globalCtx, {
@@ -275,7 +275,7 @@ export const readinessAndScaleScenario: DevScenario = {
             storeId: warningStore.id,
             sellerId: clashSeller.id,
         });
-        await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.LISTED);
 
         // 3. Scale: 2 extra CustomerPools, 18 additional healthy Stores (21 total) with 2 Markets + 2 SalesChannels each
         const emeaPool = await customerPoolService.create(scenario.globalCtx, { code: 'emea-pool' });

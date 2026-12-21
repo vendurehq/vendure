@@ -686,7 +686,7 @@ describe('Store Admin API', () => {
         });
 
         it('has the Seller and the Store of a Seller and a Store header', async () => {
-            // acme has an approved Listing in MegaMart
+            // acme has a LISTED Listing in MegaMart
             adminClient.setSellerHeader(marketplace.acme.id);
             adminClient.setStoreHeader(marketplace.megaMart.id);
             const { activeScope } = await adminClient.query(activeScopeDocument);

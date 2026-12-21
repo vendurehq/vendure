@@ -324,7 +324,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.bolt.id));
         await adminClient.query(setListingStatusDocument, {
             id: m.acme.kettleListingId,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.acme.id));
@@ -340,7 +340,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         });
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         const row = (await kettlePrices()).get(outletId);

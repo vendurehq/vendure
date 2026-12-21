@@ -74,7 +74,7 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
             await q(`INSERT INTO "product_variant" ("id", "productId", "enabled") VALUES (${id}, ${id}, 1)`);
         }
         // Store 2 selects the variant of Product 4 too, and a Seller sells the global variant 1 there
-        await q(`INSERT INTO "listing" VALUES (1, 4, 2, NULL, 'APPROVED'), (2, 1, 2, 7, 'APPROVED')`);
+        await q(`INSERT INTO "listing" VALUES (1, 4, 2, NULL, 'LISTED'), (2, 1, 2, 7, 'LISTED')`);
         await q(`INSERT INTO "product_store" ("productId", "storeId", "enabled") VALUES (4, 2, 1)`);
     });
 

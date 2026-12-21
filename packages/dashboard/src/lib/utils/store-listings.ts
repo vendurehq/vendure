@@ -18,7 +18,7 @@ export type StoreListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type SellerListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED';
+export type SellerListingStatus = 'PENDING' | 'LISTED' | 'PAUSED';
 
 /**
  * @description

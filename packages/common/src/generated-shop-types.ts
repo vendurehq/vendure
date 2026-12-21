@@ -34,7 +34,7 @@ export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationEr
 export type AddItemInput = {
     productVariantId: Scalars['ID']['input'];
     quantity: Scalars['Int']['input'];
-    /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+    /** The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
     sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
@@ -1895,7 +1895,7 @@ export type Mutation = {
     __typename?: 'Mutation';
     /**
      * Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
-     * `sellerId` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+     * `sellerId` buys the offer of that Seller, which needs its LISTED Listing of the variant in the Store; leave it out for the shop's own offer.
      */
     addItemToOrder: UpdateOrderItemsResult;
     /** Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items. */
@@ -2250,7 +2250,7 @@ export type NumberRange = {
 
 /**
  * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
- * an approved Listing. Since 4.0.0
+ * a LISTED Listing. Since 4.0.0
  */
 export type Offer = {
     __typename?: 'Offer';
@@ -3280,7 +3280,7 @@ export type ProductVariant = Node & {
     name: Scalars['String']['output'];
     /**
      * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
-     * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+     * sells it, and one for each Seller with a LISTED Listing of it there. Since 4.0.0
      */
     offers: Array<Offer>;
     options: Array<ProductOption>;
@@ -3843,7 +3843,7 @@ export type SearchResult = {
     facetValueIds: Array<Scalars['ID']['output']>;
     /**
      * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
-     * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+     * those of the Sellers with a LISTED Listing. Null when no offer has a price. Since 4.0.0
      */
     offerPriceRange?: Maybe<PriceRange>;
     /** As offerPriceRange, with tax. Since 4.0.0 */

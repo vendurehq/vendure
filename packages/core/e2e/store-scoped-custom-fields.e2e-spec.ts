@@ -1734,7 +1734,7 @@ describe('Store-scoped custom fields (#490)', () => {
             );
             expect(updateProductVariants[0].customFields.channelBarcode).toBe('barcode in C');
             expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([
-                expect.objectContaining({ sellerId: null, status: 'APPROVED' }),
+                expect.objectContaining({ sellerId: null, status: 'LISTED' }),
             ]);
         });
         // A member without a row reads the defaultValue on every read path

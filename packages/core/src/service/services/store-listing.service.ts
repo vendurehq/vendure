@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+    ListingStatus,
     Permission,
     SetCollectionsStoreListingInput,
     SetProductsStoreListingInput,
@@ -19,7 +20,7 @@ import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Collection } from '../../entity/collection/collection.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
@@ -379,7 +380,7 @@ export class StoreListingService {
                 const row = rowOf.get(key(productId, store.id));
                 const countOf = (status: ListingStatus) =>
                     shopCountOf.get(key(productId, store.id, status)) ?? 0;
-                const approved = countOf(ListingStatus.APPROVED);
+                const approved = countOf(ListingStatus.LISTED);
                 // The shop's own Listing is not normally PENDING; one which is, is off sale
                 const paused = countOf(ListingStatus.PAUSED) + countOf(ListingStatus.PENDING);
                 const withoutRow = variantCount - approved - paused;
@@ -438,10 +439,7 @@ export class StoreListingService {
                     store,
                     storeId: store.id,
                     storeCode: store.code,
-                    status: listingStatus(
-                        shop ? shop.status === ListingStatus.APPROVED : undefined,
-                        implicit,
-                    ),
+                    status: listingStatus(shop ? shop.status === ListingStatus.LISTED : undefined, implicit),
                     implicit,
                     sellerListings: here.filter(l => l.sellerId != null),
                 });

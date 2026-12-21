@@ -445,7 +445,7 @@ describe('Seller with localized custom fields', () => {
                 productVariantId: variant.id,
                 storeId: store.id,
                 sellerId: rawSellerId,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             }),
         );
 

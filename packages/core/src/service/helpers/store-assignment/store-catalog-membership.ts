@@ -1,4 +1,4 @@
-import { AssortmentMode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
@@ -7,7 +7,7 @@ import { applyOwnerFilter, buildOwnerCondition } from '../../../connection/owner
 import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
@@ -28,15 +28,15 @@ import { Store } from '../../../entity/store/store.entity';
  *
  * - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
  *   global and the Store's `globalCatalog` is `ALL_EXCEPT`. A ProductVariant follows the owner of its
- *   Product. A ProductVariant with a Seller's `APPROVED` {@link Listing} in the Store is a member
+ *   Product. A ProductVariant with a Seller's `LISTED` {@link Listing} in the Store is a member
  *   too, and so is its Product, because a Seller sells in a Store through its Listings alone. The
  *   Admin API lists and finds members.
  * - `listed`: the shop's own offer is in the Store: a row in the Store that lists it, or an
  *   implicit member without a row. A Seller's Listing does not make an entity listed. A row with
- *   `enabled: false`, or a ProductVariant whose own {@link Listing} is not `APPROVED`, takes it off
+ *   `enabled: false`, or a ProductVariant whose own {@link Listing} is not `LISTED`, takes it off
  *   sale in the Store.
  * - `offered`: the entity is `listed`, or a Seller sells it in the Store: a ProductVariant with a
- *   Seller's `APPROVED` Listing there, or a Product with such a variant. The Shop API catalog
+ *   Seller's `LISTED` Listing there, or a Product with such a variant. The Shop API catalog
  *   shows what is offered. Whether the shop's own offer is on sale is the `listed` condition. A
  *   Product is not checked for a price, for shop and Seller offers alike: a Product whose only
  *   offer has no price is offered, with no variants in the Shop API.
@@ -57,7 +57,7 @@ export type StoreCatalogCondition = 'member' | 'listed' | 'offered' | 'sellerOff
  */
 export interface StoreMembershipOptions {
     /**
-     * Whether a Seller's `APPROVED` Listing of a ProductVariant puts the variant and its Product in
+     * Whether a Seller's `LISTED` Listing of a ProductVariant puts the variant and its Product in
      * the Store. Pass `false` for the Stores in which the shop itself has the entity, such as to
      * copy the variants which the shop sells there.
      *
@@ -90,7 +90,7 @@ interface StoreCatalogAssignment {
      */
     ownerVia?: { entity: Type<any>; idProperty: string };
     /**
-     * How a Seller's `APPROVED` Listing in the Store puts the entity in the Store's catalog: a
+     * How a Seller's `LISTED` Listing in the Store puts the entity in the Store's catalog: a
      * ProductVariant through its own Listings, a Product through those of its variants.
      */
     sellerOffers?: 'variant' | 'product';
@@ -357,7 +357,7 @@ export function readableOptionGroupCondition(
  * Adds the parameters of an SQL condition to the query, and returns the condition: that the
  * {@link ProductVariant} at `alias` is offered in the Store, so the search index has a row for it
  * in each of the Store's Markets. That is a member of the Store's catalog, with or without a
- * Listing, or a variant with an `APPROVED` Seller Listing in the Store. Deletion is not checked.
+ * Listing, or a variant with a `LISTED` Seller Listing in the Store. Deletion is not checked.
  *
  * @internal
  */
@@ -366,7 +366,7 @@ export function variantOfferedInStoreCondition(
     alias: string,
     storeId: ID,
 ): string {
-    // A Seller's APPROVED Listing makes the variant a member
+    // A Seller's LISTED Listing makes the variant a member
     return storeCatalogConditionOrThrow(qb, ProductVariant, alias, storeId, 'member');
 }
 
@@ -375,12 +375,12 @@ export function variantOfferedInStoreCondition(
  * without needing a row (`implicit`), keyed by entity id. Limited to the given Stores, if any.
  *
  * The Stores come from simple queries, rather than from testing every Store against
- * {@link storeCatalogCondition}: the Stores of the entities' rows and of the Sellers' `APPROVED`
+ * {@link storeCatalogCondition}: the Stores of the entities' rows and of the Sellers' `LISTED`
  * Listings (for `member`), their owner Stores, and, for global entities, the Stores whose
  * `globalCatalog` is `ALL_EXCEPT`. Together they are the
  * members that `buildCondition()` describes. The e2e suite `store-global-catalog` checks that the
  * two agree for a row, the owner Store without a row, and a global entity without a row in an
- * `ALL_EXCEPT` and in an `ONLY` Store. The `marketplace` suite checks a Seller's `APPROVED` Listing.
+ * `ALL_EXCEPT` and in an `ONLY` Store. The `marketplace` suite checks a Seller's `LISTED` Listing.
  *
  * @internal Injectables use `StoreAssignmentService.getStoreIdsOfMembers()`.
  */
@@ -466,7 +466,7 @@ function chunkIds(ids: ID[], size: number): ID[][] {
 }
 
 /**
- * The Stores in which a Seller has an `APPROVED` Listing of each entity: of the ProductVariant, or
+ * The Stores in which a Seller has a `LISTED` Listing of each entity: of the ProductVariant, or
  * of a variant of the Product. Empty for other entities.
  */
 async function getSellerOfferStores(
@@ -485,7 +485,7 @@ async function getSellerOfferStores(
             .createQueryBuilder('listing')
             .select('listing.storeId', 'storeId')
             .where('listing.sellerId IS NOT NULL')
-            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED });
+            .andWhere('listing.status = :listed', { listed: ListingStatus.LISTED });
         if (assignment.sellerOffers === 'variant') {
             qb.addSelect('listing.productVariantId', 'entityId').andWhere(
                 'listing.productVariantId IN (:...entityIds)',
@@ -629,7 +629,7 @@ function buildCondition(
 }
 
 /**
- * A condition that a Seller sells the entity at `alias` in the Store: a Seller's `APPROVED`
+ * A condition that a Seller sells the entity at `alias` in the Store: a Seller's `LISTED`
  * Listing of the ProductVariant, or of a variant of the Product. Undefined for other entities.
  */
 function sellerOfferCondition(
@@ -644,7 +644,7 @@ function sellerOfferCondition(
     }
     const listingAlias = `${alias}__sellerListing${n}`;
     const approvedParam = `storeCatalog${n}Approved`;
-    qb.setParameter(approvedParam, ListingStatus.APPROVED);
+    qb.setParameter(approvedParam, ListingStatus.LISTED);
     const sub = qb.subQuery().select('1').from(Listing, listingAlias);
     if (assignment.sellerOffers === 'variant') {
         sub.where(`${listingAlias}.productVariantId = ${alias}.id`);

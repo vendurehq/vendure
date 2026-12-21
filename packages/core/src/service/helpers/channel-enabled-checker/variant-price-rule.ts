@@ -1,9 +1,10 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { sellerPriceListCondition, storePriceListCondition } from '../price-list/store-price-lists';
@@ -38,7 +39,7 @@ export function pricedInStoreCondition(qb: SelectQueryBuilder<any>, alias: strin
 
 /**
  * Adds the parameters of an SQL condition to the query, and returns the condition: that a Seller
- * sells the variant at `alias` in the Store. The Seller has an `APPROVED` {@link Listing} of it
+ * sells the variant at `alias` in the Store. The Seller has a `LISTED` {@link Listing} of it
  * there and a price for it in one of its enabled PriceLists. A Seller's offer without a price
  * cannot be bought, so the Shop API leaves it out, as it does a shop offer without a price.
  *
@@ -53,9 +54,9 @@ export function sellerPricedInStoreCondition(
     const entryAlias = `${alias}__sellerPrice`;
     const listAlias = `${alias}__sellerPriceList`;
     const storeParam = `${listingAlias}StoreId`;
-    const approvedParam = `${listingAlias}Approved`;
+    const listedParam = `${listingAlias}Listed`;
     qb.setParameter(storeParam, storeId);
-    qb.setParameter(approvedParam, ListingStatus.APPROVED);
+    qb.setParameter(listedParam, ListingStatus.LISTED);
     const priced = qb
         .subQuery()
         .select('1')
@@ -71,7 +72,7 @@ export function sellerPricedInStoreCondition(
         .where(`${listingAlias}.productVariantId = ${alias}.id`)
         .andWhere(`${listingAlias}.storeId = :${storeParam}`)
         .andWhere(`${listingAlias}.sellerId IS NOT NULL`)
-        .andWhere(`${listingAlias}.status = :${approvedParam}`)
+        .andWhere(`${listingAlias}.status = :${listedParam}`)
         .andWhere(`EXISTS ${priced}`)
         .getQuery();
     return `EXISTS ${offered}`;

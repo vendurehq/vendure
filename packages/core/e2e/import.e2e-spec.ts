@@ -849,7 +849,7 @@ describe('Import resolver', () => {
             expect(storeOwned.length).toBe(1);
             const [mug] = storeOwned;
             expect(String(mug.product.ownerStoreId)).toBe(String(numericId(storeAId)));
-            expect((await listing(mug.id, storeAId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing(mug.id, storeAId))?.status).toBe(ListingStatus.LISTED);
             expect((await adminVariant(mug.id, STORE_A_TOKEN))?.customFields.storeNote).toBe('partner value');
 
             // A Store import upserts among the Store's own variants

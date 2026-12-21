@@ -29,7 +29,7 @@ In v4 a storefront token names a SalesChannel, and through it a Store. The migra
 
 ## Variants that only a Seller sells
 
-In a v3 marketplace, each Seller had a Channel. After the migration, each of a Seller's ProductVariants has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell such a variant, so in the Shop API:
+In a v3 marketplace, each Seller had a Channel. After the migration, each of a Seller's ProductVariants has a `LISTED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell such a variant, so in the Shop API:
 
 - `ProductVariant.price` and `priceWithTax` are `null`, and `purchasable.isPurchasable` is `false`, with the reason `UNAVAILABLE`, because the shop has no offer of its own for it.
 - The Seller's price is in `ProductVariant.offers`, one offer for each Seller which sells the variant in the Store, and in `defaultOffer`, the offer that the `OfferSelectionStrategy` selects. Each offer has its `sellerId`, `seller`, `price`, `priceWithTax`, `stockLevel` and `purchasable`.

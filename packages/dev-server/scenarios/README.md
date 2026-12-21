@@ -54,7 +54,7 @@ Requires `VENDURE_SCENARIO=multi-brand-pools` (enables Store-scoped `Product.sto
 Requires `VENDURE_SCENARIO=marketplace` (`MultivendorPlugin` + `MarketplaceOriginTaxZoneStrategy`). Exercises Shop own offers vs. 2 Sellers, `DE`/`FR`/`NL` origin tax rates, competing `Listing` states, Seller promo PriceLists & Promotions, `availableToSellers` Store shipping, and split Aggregate/Seller orders.
 
 - **Stores**: `megamart` (`ALL_EXCEPT`, `EUR`, Markets `megamart-de` & `megamart-fr`, `MEGA10` Store promo, `megamart-platform-fulfill` `availableToSellers: true`), `outlet` (`ONLY`, `EUR`, token `outlet-token`, `outlet-pickup`)
-- **Sellers**: `Acme Goods` (`DE` default, `FR` override in `megamart-fr`, `acme-fr-promo` PriceList, `ACME15` Seller promo, exclusive `ACME-KETTLE-01`, sells in `megamart` + `outlet`, 0-stock €10 cheapest fallback on variant[2]), `Bolt Hardware` (`NL`, `APPROVED`/`PENDING`/`PAUSED` listings)
+- **Sellers**: `Acme Goods` (`DE` default, `FR` override in `megamart-fr`, `acme-fr-promo` PriceList, `ACME15` Seller promo, exclusive `ACME-KETTLE-01`, sells in `megamart` + `outlet`, 0-stock €10 cheapest fallback on variant[2]), `Bolt Hardware` (`NL`, `LISTED`/`PENDING`/`PAUSED` listings)
 - **Admins & Customers**: `megamart-mod@vendure.local` (`ApproveListing`), `acme@vendure.local`, `bolt@vendure.local`; `mia.buyer@example.com` (`PartiallyShipped` split `megamart-de` order w/ `MEGA10` + `outlet` order), `claire.fr@example.com` (`megamart-fr` split order w/ Bolt partial cancellation + Pending refund, plus open `ACME-KETTLE-01` cart)
 
 ### `b2b-pricing-visibility`
@@ -68,7 +68,7 @@ Requires `VENDURE_SCENARIO=b2b-pricing-visibility` (`B2bScenarioPlugin`). Exerci
 ### `readiness-and-scale`
 Combines misconfigured Stores (`broken-store` with ERRORs + WARNINGs; `warning-only-store` with `ready: true` and WARNINGs only) with 18 healthy regional Stores (`21` Stores total across 3 CustomerPools, 12 Sellers) and multi-store ScopeSwitcher RBAC.
 
-- **`broken-store`** (tokens `broken-store-token`, `broken-kiosk-token`): Store-owned unrated `Switzerland (Unrated)` CH Zone (`store.tax.no-rate`, `store.tax.inclusive-rate-unknown`), `Empty Shipping Zone` (`store.zone.no-enabled-country`), `Clashing Seller Ltd` APPROVED unpriced listing + `SUMMER20` clash, disjoint stock locations, missing payment/shipping/CHF prices
+- **`broken-store`** (tokens `broken-store-token`, `broken-kiosk-token`): Store-owned unrated `Switzerland (Unrated)` CH Zone (`store.tax.no-rate`, `store.tax.inclusive-rate-unknown`), `Empty Shipping Zone` (`store.zone.no-enabled-country`), `Clashing Seller Ltd` LISTED unpriced listing + `SUMMER20` clash, disjoint stock locations, missing payment/shipping/CHF prices
 - **`warning-only-store`** (`ready: true`): `taxCountryCode: 'US'` outside EU default zone, inverted `warning-rising-qty` tier (`store.price-rises-with-quantity`), `SUMMER20` clash with priced Seller listing
 - **Scale & RBAC**: `healthy-flagship`, `region-store-01`..`18` (`default`, `emea-pool`, `apac-pool`, healthy payment/shipping/stock/prices + sample orders), `emea-ops@vendure.local` (assigned to 12 regional Stores)
 

@@ -13,7 +13,7 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "removed": 7,
     },
     "listings": {
-      "approved": 2,
+      "listed": 2,
       "paused": 0,
     },
     "madeGlobal": {
@@ -47,8 +47,8 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "wholesale plants global disabled",
     ],
     "listings": [
-      "trade LAMP global APPROVED",
-      "trade POSTER global APPROVED",
+      "trade LAMP global LISTED",
+      "trade POSTER global LISTED",
     ],
     "owners": {
       "assets": {
@@ -98,7 +98,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "removed": 7,
     },
     "listings": {
-      "approved": 3,
+      "listed": 3,
       "paused": 0,
     },
     "madeGlobal": {
@@ -133,9 +133,9 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "de plants global disabled",
     ],
     "listings": [
-      "ch MUG global APPROVED",
-      "ch TSHIRT global APPROVED",
-      "ch TSHIRT-L global APPROVED",
+      "ch MUG global LISTED",
+      "ch TSHIRT global LISTED",
+      "ch TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -183,7 +183,7 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "removed": 3,
     },
     "listings": {
-      "approved": 0,
+      "listed": 0,
       "paused": 0,
     },
     "madeGlobal": {
@@ -254,7 +254,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "removed": 6,
     },
     "listings": {
-      "approved": 0,
+      "listed": 0,
       "paused": 0,
     },
     "madeGlobal": {
@@ -332,7 +332,7 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "removed": 3,
     },
     "listings": {
-      "approved": 8,
+      "listed": 8,
       "paused": 0,
     },
     "madeGlobal": {
@@ -368,14 +368,14 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "web featured global enabled",
     ],
     "listings": [
-      "app MUG global APPROVED",
-      "app POSTER global APPROVED",
-      "app TSHIRT global APPROVED",
-      "app TSHIRT-L global APPROVED",
-      "web MUG global APPROVED",
-      "web POSTER global APPROVED",
-      "web TSHIRT global APPROVED",
-      "web TSHIRT-L global APPROVED",
+      "app MUG global LISTED",
+      "app POSTER global LISTED",
+      "app TSHIRT global LISTED",
+      "app TSHIRT-L global LISTED",
+      "web MUG global LISTED",
+      "web POSTER global LISTED",
+      "web TSHIRT global LISTED",
+      "web TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -427,7 +427,7 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "removed": 3,
     },
     "listings": {
-      "approved": 12,
+      "listed": 12,
       "paused": 0,
     },
     "madeGlobal": {
@@ -465,18 +465,18 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "wholesale featured global enabled",
     ],
     "listings": [
-      "education LAMP global APPROVED",
-      "education MUG global APPROVED",
-      "education POSTER global APPROVED",
-      "education TSHIRT global APPROVED",
-      "education TSHIRT-L global APPROVED",
-      "trade LAMP global APPROVED",
-      "trade POSTER global APPROVED",
-      "wholesale LAMP global APPROVED",
-      "wholesale MUG global APPROVED",
-      "wholesale POSTER global APPROVED",
-      "wholesale TSHIRT global APPROVED",
-      "wholesale TSHIRT-L global APPROVED",
+      "education LAMP global LISTED",
+      "education MUG global LISTED",
+      "education POSTER global LISTED",
+      "education TSHIRT global LISTED",
+      "education TSHIRT-L global LISTED",
+      "trade LAMP global LISTED",
+      "trade POSTER global LISTED",
+      "wholesale LAMP global LISTED",
+      "wholesale MUG global LISTED",
+      "wholesale POSTER global LISTED",
+      "wholesale TSHIRT global LISTED",
+      "wholesale TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -532,7 +532,7 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "removed": 3,
     },
     "listings": {
-      "approved": 11,
+      "listed": 11,
       "paused": 0,
     },
     "madeGlobal": {
@@ -571,17 +571,17 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "de featured global enabled",
     ],
     "listings": [
-      "at MUG global APPROVED",
-      "at POSTER global APPROVED",
-      "at TSHIRT global APPROVED",
-      "at TSHIRT-L global APPROVED",
-      "ch MUG global APPROVED",
-      "ch TSHIRT global APPROVED",
-      "ch TSHIRT-L global APPROVED",
-      "de MUG global APPROVED",
-      "de POSTER global APPROVED",
-      "de TSHIRT global APPROVED",
-      "de TSHIRT-L global APPROVED",
+      "at MUG global LISTED",
+      "at POSTER global LISTED",
+      "at TSHIRT global LISTED",
+      "at TSHIRT-L global LISTED",
+      "ch MUG global LISTED",
+      "ch TSHIRT global LISTED",
+      "ch TSHIRT-L global LISTED",
+      "de MUG global LISTED",
+      "de POSTER global LISTED",
+      "de TSHIRT global LISTED",
+      "de TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {

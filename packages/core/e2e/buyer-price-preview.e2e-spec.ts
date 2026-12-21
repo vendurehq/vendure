@@ -683,7 +683,7 @@ describe('Admin buyer price preview', () => {
         const [shop, denied] = await preview(selectors);
         expect(shop.current.amount).toBe(9999);
         expect(denied.current).toMatchObject({ reason: 'NOT_LISTED', priceListId: null, amount: null });
-        await adminClient.query(setListingStatusDocument, { id: listing.id, status: ListingStatus.APPROVED });
+        await adminClient.query(setListingStatusDocument, { id: listing.id, status: ListingStatus.LISTED });
         const [unchanged, approved] = await preview(selectors, {
             upserts: [{ priceListId: list.id, entry: amount('T_2', 6500) }],
         });

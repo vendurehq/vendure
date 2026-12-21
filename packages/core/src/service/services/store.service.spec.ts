@@ -1,7 +1,7 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { ListingStatus } from '../../entity/listing/listing.entity';
 import { Store } from '../../entity/store/store.entity';
 import { StoreEvent } from '../../event-bus/events/store-event';
 
@@ -77,7 +77,7 @@ describe('StoreService', () => {
         expect(await service.sellerSellsInStore(undefined, 7, 2)).toBe(false);
         expect(exists).toHaveBeenCalledTimes(2);
         expect(exists).toHaveBeenCalledWith({
-            where: { sellerId: 7, storeId: 2, status: ListingStatus.APPROVED },
+            where: { sellerId: 7, storeId: 2, status: ListingStatus.LISTED },
         });
     });
 });

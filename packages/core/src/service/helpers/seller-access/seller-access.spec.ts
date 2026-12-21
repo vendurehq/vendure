@@ -1,10 +1,9 @@
-import { Permission } from '@vendure/common/lib/generated-types';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import '../../../entity/index';
 import { RequestContext } from '../../../api/common/request-context';
 import type { EntityOwner } from '../../../connection/types';
-import { ListingStatus } from '../../../entity/listing/listing.entity';
 
 import {
     canActForSeller,
@@ -60,22 +59,22 @@ describe('canCreateSellerListing()', () => {
 
 describe('getListingStatusPermission()', () => {
     it('needs ApproveListing to approve or withdraw approval', () => {
-        expect(getListingStatusPermission(ListingStatus.PENDING, ListingStatus.APPROVED)).toBe(
+        expect(getListingStatusPermission(ListingStatus.PENDING, ListingStatus.LISTED)).toBe(
             Permission.ApproveListing,
         );
         expect(getListingStatusPermission(ListingStatus.PENDING, ListingStatus.PAUSED)).toBe(
             Permission.ApproveListing,
         );
-        expect(getListingStatusPermission(ListingStatus.APPROVED, ListingStatus.PENDING)).toBe(
+        expect(getListingStatusPermission(ListingStatus.LISTED, ListingStatus.PENDING)).toBe(
             Permission.ApproveListing,
         );
     });
 
     it('needs UpdateListing to pause and resume', () => {
-        expect(getListingStatusPermission(ListingStatus.APPROVED, ListingStatus.PAUSED)).toBe(
+        expect(getListingStatusPermission(ListingStatus.LISTED, ListingStatus.PAUSED)).toBe(
             Permission.UpdateListing,
         );
-        expect(getListingStatusPermission(ListingStatus.PAUSED, ListingStatus.APPROVED)).toBe(
+        expect(getListingStatusPermission(ListingStatus.PAUSED, ListingStatus.LISTED)).toBe(
             Permission.UpdateListing,
         );
     });
@@ -87,33 +86,33 @@ describe('getListingStatusPermission()', () => {
 
 describe('canSetListingStatus()', () => {
     const pending = { storeId: 1, sellerId: 7, status: ListingStatus.PENDING };
-    const approved = { storeId: 1, sellerId: 7, status: ListingStatus.APPROVED };
+    const approved = { storeId: 1, sellerId: 7, status: ListingStatus.LISTED };
 
     it('lets a Store approve with ApproveListing in its own Store', () => {
         const approver = ctx({ permissions: [Permission.ApproveListing] });
-        expect(canSetListingStatus(approver, pending, ListingStatus.APPROVED, store1)).toBe(true);
-        expect(
-            canSetListingStatus(approver, { ...pending, storeId: 2 }, ListingStatus.APPROVED, store1),
-        ).toBe(false);
+        expect(canSetListingStatus(approver, pending, ListingStatus.LISTED, store1)).toBe(true);
+        expect(canSetListingStatus(approver, { ...pending, storeId: 2 }, ListingStatus.LISTED, store1)).toBe(
+            false,
+        );
     });
 
     it('does not let UpdateListing approve', () => {
         const updater = ctx({ permissions: [Permission.UpdateListing] });
-        expect(canSetListingStatus(updater, pending, ListingStatus.APPROVED, store1)).toBe(false);
+        expect(canSetListingStatus(updater, pending, ListingStatus.LISTED, store1)).toBe(false);
         expect(canSetListingStatus(updater, approved, ListingStatus.PAUSED, store1)).toBe(true);
     });
 
     it('lets a Seller pause its own Listing, but not approve it', () => {
         const sellerAdmin = ctx({ permissions: [Permission.UpdateListing, Permission.ApproveListing] });
         expect(canSetListingStatus(sellerAdmin, approved, ListingStatus.PAUSED, seller7)).toBe(true);
-        expect(canSetListingStatus(sellerAdmin, pending, ListingStatus.APPROVED, seller7)).toBe(false);
+        expect(canSetListingStatus(sellerAdmin, pending, ListingStatus.LISTED, seller7)).toBe(false);
         expect(
             canSetListingStatus(sellerAdmin, { ...approved, sellerId: 8 }, ListingStatus.PAUSED, seller7),
         ).toBe(false);
     });
 
     it('checks the permission globally in a global context', () => {
-        expect(canSetListingStatus(ctx(), pending, ListingStatus.APPROVED, global)).toBe(false);
+        expect(canSetListingStatus(ctx(), pending, ListingStatus.LISTED, global)).toBe(false);
         const targets: unknown[] = [];
         const globalChecker = {
             activeUserId: 'user',
@@ -122,14 +121,14 @@ describe('canSetListingStatus()', () => {
                 return (target as any)?.kind === 'global' && wanted.includes(Permission.ApproveListing);
             },
         } as any;
-        expect(canSetListingStatus(globalChecker, pending, ListingStatus.APPROVED, global)).toBe(true);
+        expect(canSetListingStatus(globalChecker, pending, ListingStatus.LISTED, global)).toBe(true);
         expect(targets).toEqual([{ kind: 'global' }]);
     });
 
     it('lets trusted code without an active user make any change', () => {
-        expect(
-            canSetListingStatus(ctx({ activeUserId: null }), pending, ListingStatus.APPROVED, store1),
-        ).toBe(true);
+        expect(canSetListingStatus(ctx({ activeUserId: null }), pending, ListingStatus.LISTED, store1)).toBe(
+            true,
+        );
     });
 });
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityMetadata } from 'typeorm';
 
@@ -8,7 +8,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
@@ -104,7 +104,7 @@ export const PRICE_LIST_RESOLUTION_QUANTITIES = 20;
 /**
  * @description
  * The catalog prices of the offers of a variant in a Store: the shop's, if it has one, and those of
- * the Sellers with an `APPROVED` Listing of it there. A Seller's offer with no price in the
+ * the Sellers with a `LISTED` Listing of it there. A Seller's offer with no price in the
  * Seller's lists is `undefined`.
  *
  * @internal
@@ -127,7 +127,7 @@ interface ResolutionRow {
 
 interface ChunkResult {
     prices: Map<string, PriceListResolvedPrice>;
-    /** The APPROVED Listings of Sellers, per variant id */
+    /** The LISTED Listings of Sellers, per variant id */
     sellerListings: Map<string, Array<{ sellerId: ID; listingId: ID }>>;
 }
 
@@ -202,7 +202,7 @@ export class PriceListResolver {
     /**
      * @description
      * The catalog prices of all offers of the variants in the Store: the shop's, as
-     * `resolveCatalogPrices()` gives them, and those of the Sellers with an `APPROVED` Listing.
+     * `resolveCatalogPrices()` gives them, and those of the Sellers with a `LISTED` Listing.
      * The shop's query also finds the Sellers' Listings, so a Store without Seller Listings for the
      * variants needs no other query. Otherwise all Sellers' offers are resolved in one batched
      * query per variant chunk, partitioned by `seller_id`.
@@ -302,7 +302,7 @@ export class PriceListResolver {
             const chunkIds = variantIds.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
             const parameters: Record<string, unknown> = {
                 storeId: scope.storeId,
-                approved: ListingStatus.APPROVED,
+                listed: ListingStatus.LISTED,
                 marketId: scope.marketId,
                 currencyCode: scope.currencyCode,
                 now: scope.now ?? new Date(),
@@ -367,7 +367,7 @@ export class PriceListResolver {
         const parameters: Record<string, unknown> = {
             storeId: scope.storeId,
             sellerId: scope.sellerId ?? null,
-            approved: ListingStatus.APPROVED,
+            listed: ListingStatus.LISTED,
             marketId: scope.marketId,
             currencyCode: scope.currencyCode,
             now: scope.now ?? preview?.now ?? new Date(),

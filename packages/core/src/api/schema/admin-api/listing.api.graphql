@@ -18,8 +18,8 @@ type Mutation {
     createListing(input: CreateListingInput!): Listing!
     """
     Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
-    the ApproveListing permission in its Store. Pausing an approved Listing and putting it back on
-    sale needs UpdateListing. The shop's own Listing is set with the variant's enabledInChannel.
+    the ApproveListing permission in its Store. Pausing a LISTED Listing and putting it back on
+    sale needs UpdateListing. The shop's own Listing is set with setProductVariantsStoreListing.
     Since 4.0.0
     """
     setListingStatus(id: ID!, status: ListingStatus!): Listing!
@@ -34,7 +34,7 @@ enum ListingStatus {
     "Waiting for the Store's approval. Not on sale"
     PENDING
     "On sale in the Store, if the variant is enabled too"
-    APPROVED
+    LISTED
     "Taken off sale in the Store"
     PAUSED
 }

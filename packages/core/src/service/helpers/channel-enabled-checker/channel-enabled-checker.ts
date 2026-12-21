@@ -141,7 +141,7 @@ export class ChannelEnabledChecker {
      * Returns whether the entity is available in the active Store: enabled globally, and listed
      * in the Store, with or without a row there (see
      * `StoreAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
-     * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
+     * {@link Listing}, which lists it when it is `LISTED`. A ProductVariant must also have a price
      * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
      * global list. So an `ALL_EXCEPT` Store sells a global variant without a Listing, at its global price
      * until the Store sets its own. A ProductVariant object which the {@link ProductPriceApplicator}
@@ -180,7 +180,7 @@ export class ChannelEnabledChecker {
     /**
      * @description
      * Returns whether the Shop API catalog shows the entity in the active Store: the shop sells
-     * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
+     * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has a `LISTED`
      * {@link Listing} of it in the Store (of the ProductVariant, or of a variant of the Product).
      * The entity must be enabled globally. Whether the shop's own offer is on sale is
      * `isEnabled()`.
@@ -259,7 +259,7 @@ export class ChannelEnabledChecker {
     }
 
     // Enabled, and offered in the Store: by the shop, which must also have a price for a
-    // ProductVariant there, or by a Seller's APPROVED Listing, with the Seller's price for a
+    // ProductVariant there, or by a Seller's LISTED Listing, with the Seller's price for a
     // ProductVariant
     private applyListedInStore(
         ctx: RequestContext,
@@ -441,7 +441,7 @@ export class ChannelEnabledChecker {
      * @description
      * Sets whether the entities are enabled in the given Store (defaults to the active
      * Store) from the `enabledInChannel` field of a create, update or assign-to-store input: a
-     * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
+     * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`LISTED` or
      * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
      * member without a row gets one.
      *

@@ -101,7 +101,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                     expect(row.endsWith(' enabled') && row.includes('global')).toBe(false);
                 }
                 for (const row of ofStore(rows.listings)) {
-                    expect(row.endsWith(' APPROVED') && row.includes('global')).toBe(false);
+                    expect(row.endsWith(' LISTED') && row.includes('global')).toBe(false);
                 }
             }
             expect(result.allStores).toEqual(expectedStores[fixture.name].all);

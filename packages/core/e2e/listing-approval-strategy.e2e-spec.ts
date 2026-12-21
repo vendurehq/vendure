@@ -59,7 +59,7 @@ class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
 
     getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
         return input.seller.name.startsWith('Trusted')
-            ? ListingStatus.APPROVED
+            ? ListingStatus.LISTED
             : this.defaultStrategy.getInitialStatus();
     }
 }
@@ -144,12 +144,12 @@ describe('ListingApprovalStrategy', () => {
         expect(createListing.status).toBe(ListingStatus.PENDING);
     });
 
-    it('creates the Listing of a trusted Seller APPROVED', async () => {
+    it('creates the Listing of a trusted Seller LISTED', async () => {
         const { createListing } = await adminClient.query(createListingDocument, {
             input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: trustedSellerId },
         });
-        expect(createListing.status).toBe(ListingStatus.APPROVED);
-        expect(await eventsOf(trustedSellerId, 1)).toEqual([{ before: null, after: ListingStatus.APPROVED }]);
+        expect(createListing.status).toBe(ListingStatus.LISTED);
+        expect(await eventsOf(trustedSellerId, 1)).toEqual([{ before: null, after: ListingStatus.LISTED }]);
     });
 
     it("approves a trusted Seller's own Listing, which its admin could not approve by hand", async () => {
@@ -162,10 +162,10 @@ describe('ListingApprovalStrategy', () => {
                 sellerId: trustedSellerId,
             },
         });
-        expect(createListing.status).toBe(ListingStatus.APPROVED);
+        expect(createListing.status).toBe(ListingStatus.LISTED);
     });
 
-    // A Listing which the strategy creates APPROVED still fails the slug check of an approval by hand
+    // A Listing which the strategy creates LISTED still fails the slug check of an approval by hand
     it("refuses a trusted Seller's Listing whose Product slug is taken in the Store", async () => {
         adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(trustedSellerId);
@@ -218,7 +218,7 @@ describe('ListingApprovalStrategy', () => {
         await expect(
             adminClient.query(setListingStatusDocument, {
                 id: pending[0].id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             }),
         ).rejects.toThrow(NOT_AUTHORIZED);
     });

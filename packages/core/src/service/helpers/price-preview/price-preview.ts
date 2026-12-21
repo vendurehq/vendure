@@ -7,6 +7,7 @@ import {
     BuyerPricePreviewSource,
     BuyerPricePreviewStatus,
     BuyerPricePreviewTaxStatus,
+    ListingStatus,
     NotPurchasableReason,
     Permission,
     PriceListEntryType,
@@ -22,7 +23,7 @@ import { DefaultProductVariantBuyerPriceStrategy } from '../../../config/catalog
 import { DefaultProductVariantPriceCalculationStrategy } from '../../../config/catalog/default-product-variant-price-calculation-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
@@ -262,7 +263,7 @@ export class PricePreview {
             });
             requireAccess(rows.length === ids.length);
             for (const row of rows) {
-                if (row.status === ListingStatus.APPROVED) {
+                if (row.status === ListingStatus.LISTED) {
                     listings.set(String(row.productVariantId), row.id);
                 }
             }

@@ -8,7 +8,7 @@ import { RequestContext } from '../../common/request-context';
 
 /**
  * Resolves the Admin API `enabledInChannel` field of a Product or ProductVariant: whether the
- * active Store lists it, from its row there (`ProductStore.enabled`, or an `APPROVED`
+ * active Store lists it, from its row there (`ProductStore.enabled`, or a `LISTED`
  * Listing), or, for an entity listed without a row, `true`. `false` if it is not listed. The
  * entities of one request are read together.
  */

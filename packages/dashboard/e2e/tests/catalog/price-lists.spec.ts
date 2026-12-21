@@ -374,7 +374,7 @@ test.describe('price lists', () => {
 
 /**
  * A Seller's administrator names the Markets of a price list of its Seller: those of the Stores in
- * which the Seller has an approved Listing.
+ * which the Seller has a LISTED Listing.
  */
 test.describe('price lists of a Seller', () => {
     const suffix = Date.now();
@@ -407,7 +407,7 @@ test.describe('price lists of a Seller', () => {
         await fixtures.gql(createListing, {
             input: { productVariantId: variantId, storeId: otherStoreId, sellerId },
         });
-        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: APPROVED) { id } }`, {
+        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: LISTED) { id } }`, {
             id: approved.id,
         });
         adminEmail = await fixtures.createAdministratorWithRole(
@@ -421,7 +421,7 @@ test.describe('price lists of a Seller', () => {
         await fixtures.cleanUp();
     });
 
-    test('offers the Markets of the Stores where the Seller has an approved Listing', async ({ browser }) => {
+    test('offers the Markets of the Stores where the Seller has a LISTED Listing', async ({ browser }) => {
         const { page, close } = await fixtures.signIn(browser, adminEmail);
         try {
             await setDashboardScope(page, { kind: 'SELLER', sellerId });

@@ -1,5 +1,6 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
+
 import { RequestContext } from '../../api/common/request-context';
-import { ListingStatus } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -9,8 +10,8 @@ import { VendureEvent } from '../vendure-event';
  * @description
  * The status of a {@link Listing} before and after a change, as reported by {@link ListingEvent}.
  * `null` means that the Store does not list the variant. A variant which the Store lists without a
- * row (see {@link Listing}) has the status `APPROVED`. The two values can be equal: assigning a
- * variant which the Store already lists gives `APPROVED` for both.
+ * row (see {@link Listing}) has the status `LISTED`. The two values can be equal: assigning a
+ * variant which the Store already lists gives `LISTED` for both.
  *
  * @docsCategory events
  * @docsPage Event Types

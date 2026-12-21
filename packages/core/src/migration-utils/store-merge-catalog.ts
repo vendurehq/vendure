@@ -1,9 +1,8 @@
-import { AssortmentMode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { CollectionTranslation } from '../entity/collection/collection-translation.entity';
 import { Collection } from '../entity/collection/collection.entity';
-import { ListingStatus } from '../entity/listing/listing.entity';
 import { Market } from '../entity/market/market.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Product } from '../entity/product/product.entity';
@@ -36,7 +35,7 @@ const ROWS: Record<
         entity: ProductVariant,
         table: 'listing',
         key: 'productVariantId',
-        listed: `'${ListingStatus.APPROVED}'`,
+        listed: `'${ListingStatus.LISTED}'`,
         offSale: `'${ListingStatus.PAUSED}'`,
         shopOnly: true,
     },

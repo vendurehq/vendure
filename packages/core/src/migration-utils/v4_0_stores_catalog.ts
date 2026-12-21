@@ -200,7 +200,7 @@ export interface StoreCatalogMigrationResult {
      */
     collectionStoreRows: { hidden: number; removed: number };
     /** The shop Listings written, by status. */
-    listings: { approved: number; paused: number };
+    listings: { listed: number; paused: number };
 }
 
 const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
@@ -211,7 +211,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
     madeGlobal: { collections: 0, facets: 0, productOptionGroups: 0, assets: 0, facetValues: 0 },
     productStoreRows: { hidden: 0, removed: 0 },
     collectionStoreRows: { hidden: 0, removed: 0 },
-    listings: { approved: 0, paused: 0 },
+    listings: { listed: 0, paused: 0 },
 };
 
 /**
@@ -245,7 +245,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *   them, so the default Channel's Store no longer lists them. The rows of a Store whose Channel
  *   has its own Seller are kept, since in a marketplace the default Channel offers every Seller's
  *   products.
- * - **Listings.** Each v3 row of `product_variant_channels_channel` becomes an `APPROVED` shop
+ * - **Listings.** Each v3 row of `product_variant_channels_channel` becomes a `LISTED` shop
  *   Listing, unless the Store lists the variant without one. A variant which the Store lists
  *   without a row, but which was not in the Channel, gets a `PAUSED` Listing. So a single-channel
  *   install writes no Listings.
@@ -327,7 +327,7 @@ function formatStoreCatalogMigration(result: StoreCatalogMigrationResult): strin
             `hidden rows written: ${result.productStoreRows.hidden}`,
         `  collection_store rows removed: ${result.collectionStoreRows.removed}, ` +
             `hidden rows written: ${result.collectionStoreRows.hidden}`,
-        `  Listings written: ${result.listings.approved} APPROVED, ${result.listings.paused} PAUSED`,
+        `  Listings written: ${result.listings.listed} LISTED, ${result.listings.paused} PAUSED`,
     ].join('\n');
 }
 

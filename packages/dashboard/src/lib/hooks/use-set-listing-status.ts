@@ -16,7 +16,7 @@ import { toast } from 'sonner';
  * @docsPage useSetListingStatus
  * @since 4.0.0
  */
-export type ListingStatusValue = 'PENDING' | 'APPROVED' | 'PAUSED';
+export type ListingStatusValue = 'PENDING' | 'LISTED' | 'PAUSED';
 
 /**
  * @description
@@ -100,7 +100,7 @@ export function getAllowedListingActions(
         return actions;
     }
 
-    if (listing.status === 'APPROVED') {
+    if (listing.status === 'LISTED') {
         actions.push('pause');
     } else if (listing.status === 'PAUSED') {
         actions.push('resume');
@@ -185,14 +185,11 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     });
 
     const approve = useCallback(
-        (id: string) => mutate({ id, status: 'APPROVED', action: 'approve' }),
+        (id: string) => mutate({ id, status: 'LISTED', action: 'approve' }),
         [mutate],
     );
     const pause = useCallback((id: string) => mutate({ id, status: 'PAUSED', action: 'pause' }), [mutate]);
-    const resume = useCallback(
-        (id: string) => mutate({ id, status: 'APPROVED', action: 'resume' }),
-        [mutate],
-    );
+    const resume = useCallback((id: string) => mutate({ id, status: 'LISTED', action: 'resume' }), [mutate]);
     const setStatus = useCallback(
         (id: string, status: ListingStatusValue, action: ListingStatusAction) =>
             mutate({ id, status, action }),
@@ -200,7 +197,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     );
 
     const approveAsync = useCallback(
-        (id: string) => mutateAsync({ id, status: 'APPROVED', action: 'approve' }),
+        (id: string) => mutateAsync({ id, status: 'LISTED', action: 'approve' }),
         [mutateAsync],
     );
     const pauseAsync = useCallback(
@@ -208,7 +205,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
         [mutateAsync],
     );
     const resumeAsync = useCallback(
-        (id: string) => mutateAsync({ id, status: 'APPROVED', action: 'resume' }),
+        (id: string) => mutateAsync({ id, status: 'LISTED', action: 'resume' }),
         [mutateAsync],
     );
 

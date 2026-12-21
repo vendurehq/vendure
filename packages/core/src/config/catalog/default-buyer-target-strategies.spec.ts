@@ -138,7 +138,7 @@ describe('CustomerGroupBuyerTargetStrategy.hasTarget()', () => {
         // Seller 50 sells in Store 1 (pool 10)
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 50 })).toBe(true);
         expect(await strategy.hasTarget(ctx, 200, { storeId: null, sellerId: 50 })).toBe(false);
-        // Seller 51 has no approved Listings in any Store
+        // Seller 51 has no LISTED Listings in any Store
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 51 })).toBe(false);
     });
 });
@@ -189,7 +189,7 @@ describe('CustomerBuyerTargetStrategy.hasTarget()', () => {
         // Seller 50 sells in Store 1 (pool 10)
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 50 })).toBe(true);
         expect(await strategy.hasTarget(ctx, 200, { storeId: null, sellerId: 50 })).toBe(false);
-        // Seller 51 has no approved Listings in any Store
+        // Seller 51 has no LISTED Listings in any Store
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 51 })).toBe(false);
     });
 });

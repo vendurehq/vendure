@@ -298,7 +298,7 @@ input ModifyOrderInput {
 input AddItemInput {
     productVariantId: ID!
     quantity: Int!
-    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    "The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
     sellerId: ID
 }
 
@@ -326,7 +326,7 @@ input ManualPaymentInput {
 input AddItemToDraftOrderInput {
     productVariantId: ID!
     quantity: Int!
-    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    "The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
     sellerId: ID
 }
 

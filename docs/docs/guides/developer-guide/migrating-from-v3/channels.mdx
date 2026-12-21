@@ -166,7 +166,7 @@ Detection still runs, and an override replaces its result only for the Channel i
 
 ### Variants that only a Seller sells
 
-After the migration, a Seller's variant has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell it, so in the Shop API:
+After the migration, a Seller's variant has a `LISTED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell it, so in the Shop API:
 
 - its `price` and `priceWithTax` are `null`, and its `purchasable.isPurchasable` is `false`, with the reason `UNAVAILABLE`, because the shop has no offer of its own for it;
 - its price is in `offers`, one for each Seller which sells it, and in `defaultOffer`, the offer which the `OfferSelectionStrategy` selects;
@@ -299,7 +299,7 @@ const offer = offers.find(o => idsAreEqual(o.sellerId, orderLine.sellerId));
 const price = offer?.price ?? null;
 ```
 
-`getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with an approved Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
+`getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with a LISTED Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
 
 ### Replacing `__default_channel__` as head office
 

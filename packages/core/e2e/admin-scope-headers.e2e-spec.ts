@@ -781,7 +781,7 @@ describe('Admin API Store and Seller headers', () => {
     });
 
     // A Seller context reads only the rows of its Seller, also for a global admin. A Store header
-    // names a Store in which the Seller has an APPROVED Listing, and only narrows the reads.
+    // names a Store in which the Seller has a LISTED Listing, and only narrows the reads.
     describe('Seller-context reads', () => {
         let m: MarketplaceFixture;
         const rows = {
@@ -946,7 +946,7 @@ describe('Admin API Store and Seller headers', () => {
                     });
                 });
 
-                it('narrows the Seller rows to a Store with an approved Listing', async () => {
+                it('narrows the Seller rows to a Store with a LISTED Listing', async () => {
                     await actAs(actor, m.megaMart.id);
                     expect(await probe()).toMatchObject({ storeId: m.megaMart.id, sellerId: m.acme.id });
                     expect(await readIds()).toEqual({
