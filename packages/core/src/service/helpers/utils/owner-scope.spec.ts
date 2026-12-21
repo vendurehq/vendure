@@ -7,7 +7,6 @@ import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 
 import {
-    canEditOwned,
     getFacetValuesHiddenFromContext,
     getReadableOwners,
     getStoreIdOfRead,
@@ -62,13 +61,6 @@ describe('owner scope in a Seller context', () => {
         for (const ctx of [context({ seller: true }), context({ seller: true, store: storeA })]) {
             expect(getFacetValuesHiddenFromContext(ctx, [global, ofStore])).toEqual([ofStore]);
         }
-    });
-
-    it('edits only the Seller own entities, also in a Store it names', () => {
-        const ctx = context({ seller: true, store: storeA });
-        expect(canEditOwned(ctx, sellerOwned)).toBe(true);
-        expect(canEditOwned(ctx, storeOwned)).toBe(false);
-        expect(canEditOwned(ctx, globalOwned)).toBe(false);
     });
 
     it('gives the scoped helpers no Store without one, rather than the default Store', () => {

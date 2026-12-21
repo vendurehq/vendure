@@ -58,6 +58,7 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: true,
             percentageAdjustment: null,
             targets: [{ type: 'public', targetId: null }],
+            customFields: {},
         }),
         setValuesForUpdate: entity => ({
             id: entity.id,
@@ -71,6 +72,8 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: entity.enabled,
             percentageAdjustment: entity.percentageAdjustment,
             targets: entity.targets,
+            // useDetailPage adds customFields to the document, which the generated types do not know
+            customFields: (entity as { customFields?: unknown }).customFields,
         }),
         transformCreateInput: input => ({
             ...input,
