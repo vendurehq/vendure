@@ -19,7 +19,7 @@ import {
 import fs from 'fs-extra';
 import path from 'path';
 import { MigrationInterface } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
@@ -157,8 +157,8 @@ describe('Order pricing upgrade from v3', () => {
         });
 
         const files = await generate('v4-upgrade-detached-shipping');
-        const [schemaFile, , constraintsFile] = files;
-        // The preview of the backfill and the backfill count them too
+        const [schemaFile, ...pricingFiles] = files;
+        // The preview of the backfill counts them, after the schema migration
         await withQueryRunner(async qr => {
             const SchemaMigration = Object.values(
                 await import(schemaFile),
@@ -166,16 +166,15 @@ describe('Order pricing upgrade from v3', () => {
             await new SchemaMigration().up(qr);
             const preview = await previewOrderPricingBackfill(qr, { sampleOrders: 0 });
             expect(preview.result.detachedShippingLines).toBe(inserted);
-            expect((await backfillOrderPricingSnapshot(qr, {})).detachedShippingLines).toBe(inserted);
-            expect((await backfillOrderPricingSnapshot(qr, {})).detachedShippingLines).toBe(0);
-            expect(
-                (await previewOrderPricingBackfill(qr, { sampleOrders: 0 })).result.detachedShippingLines,
-            ).toBe(0);
-            const Constraints = Object.values(
-                await import(constraintsFile),
-            )[0] as new () => MigrationInterface;
-            await new Constraints().up(qr);
         });
+        // The generated backfill migration prices them, and says how many
+        const log = vi.spyOn(console, 'log');
+        try {
+            expect((await runMigrations(pricingFiles)).length).toBe(2);
+            expect(log.mock.calls.flat().join('\n')).toContain(`and ${inserted} shipping lines of no order`);
+        } finally {
+            log.mockRestore();
+        }
 
         const prices = ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax'];
         const rows: Array<Record<string, unknown>> = await ds().query(

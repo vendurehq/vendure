@@ -346,7 +346,7 @@ function skippedTablesFinding(conflict: UpgradeEntityConflict): Finding {
         message:
             `The entity mapping skips ${conflict.entities.join(', ')}, which the packages ` +
             `${conflict.packages.join(', ')} declare with different v3 join tables, and does not name ` +
-            `the join tables ${tables}.`,
+            `the join tables ${tables} with a "channelJoinTable". A short "Skip" names none of them.`,
         fix: {
             description:
                 `Give each of ${tables} an entry under "entities" in ${UPGRADE_DECISIONS_FILE}, ` +

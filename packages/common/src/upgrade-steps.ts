@@ -571,7 +571,10 @@ function unnamedSkippedJoinTables(
     const conflicts: UpgradeEntityConflict[] = [];
     for (const [entity, value] of decided) {
         const declared = declaredJoinTables(entity, packages);
-        const unnamed = declared.filter(table => !projectTables.has(table));
+        // A short `Skip` names none of the tables, even when other entries name each of them
+        const unnamed = explicitJoinTable(value)
+            ? declared.filter(table => !projectTables.has(table))
+            : declared;
         if (!isSkippedUpgradeEntity(value) || declared.length < 2 || !unnamed.length) {
             continue;
         }
@@ -605,7 +608,7 @@ function unnamedSkippedJoinTables(
  * `{ "shape": "Skip", "channelJoinTable": "<table>" }` names one, and an entry of another name with
  * a `channelJoinTable` (skipped or with a shape) names each other one. Until it does, the
  * entity is listed in `conflicts` with `skipped`, and the join tables it does not name. A short
- * `Skip` names none of them.
+ * `Skip` names none of them, so it is always listed, with every declared join table.
  */
 export function mergeUpgradeEntityMapping(
     mapping: Record<string, unknown> | undefined,
@@ -684,7 +687,10 @@ export function mergeUpgradeEntityMapping(
         const shape = entityShapeOf(value);
         if (shape === UPGRADE_ENTITY_SKIP) {
             const channelJoinTable = projectTableOf(entity, value);
-            const declared = overridden.find(p => p.entity === entity);
+            // The package whose join table is skipped, or else the first that declares the entity
+            const declared =
+                overridden.find(p => joinTableOf(p.entity, p) === channelJoinTable) ??
+                overridden.find(p => p.entity === entity);
             merged[entity] =
                 channelJoinTable === joinTableOf(entity, value)
                     ? (value as UpgradeEntityMappingValue)

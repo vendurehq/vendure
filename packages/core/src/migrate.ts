@@ -2020,7 +2020,7 @@ function assertNoEntityConflicts(conflicts: UpgradeEntityConflict[]): void {
     if (skippedUnnamed.length) {
         throw new Error(
             'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
-                'and does not name each of these join tables: ' +
+                'and does not name each of these join tables with a "channelJoinTable" (a short "Skip" names none): ' +
                 describe(skippedUnnamed) +
                 `. In the "entities" of ${UPGRADE_DECISIONS_FILE}, give each join table an entry with its name, ` +
                 'for example { "shape": "Skip", "channelJoinTable": "<table>" }.',
@@ -2587,7 +2587,7 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
         const result = await backfillOrderPricingSnapshot(queryRunner, {
 ${options.join('\n')}
         });
-        console.log(\`The order pricing backfill converted \${result.orders} orders in \${result.seconds} s.\`);
+        console.log(\`The order pricing backfill converted \${result.orders} orders and \${result.detachedShippingLines} shipping lines of no order in \${result.seconds} s.\`);
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {

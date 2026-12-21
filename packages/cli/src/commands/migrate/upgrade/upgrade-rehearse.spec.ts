@@ -13,6 +13,7 @@ import { runCommandInHarness } from '../../../command-host/__tests__/command-har
 import type { Finding } from './preflight.js';
 import { upgradeRehearseDefinition } from './rehearse/upgrade-rehearse.command.js';
 import { REHEARSE_CODES } from './rehearse/upgrade-rehearse.findings.js';
+import { formatUpgradeRehearse } from './rehearse/upgrade-rehearse.render.js';
 import type { UpgradeRehearseOutput } from './rehearse/upgrade-rehearse.schema.js';
 import { upgradeRunDefinition } from './run/upgrade-run.command.js';
 import { findUpgradeFiles } from './upgrade-files.js';
@@ -724,5 +725,28 @@ describe('vendure migrate upgrade rehearse', () => {
         expect(exitCode).toBe(1);
         expect(envelope.error?.code).toBe('migrate.upgrade-run-failed');
         expect(project.core.previewOrderPricingBackfillOfDatabase).not.toHaveBeenCalled();
+    });
+});
+
+describe('the rehearsal output', () => {
+    const output = (detachedShippingLines: number): UpgradeRehearseOutput => ({
+        database: { type: 'sqlite', database: 'copy.sqlite' },
+        nothingToDo: false,
+        rolling: false,
+        generated: [],
+        migrationsRan: [],
+        migrationSeconds: [],
+        finish: null,
+        orderPricing: { orders: 5, detachedShippingLines, estimate: null, measured: null },
+        log: [],
+        verify: null,
+        findings: [],
+    });
+
+    it('names the shipping lines of no order that the backfill converts, when there are any', () => {
+        expect(formatUpgradeRehearse(output(2))).toContain(
+            'Order pricing backfill, 5 orders and 2 shipping lines of no order:',
+        );
+        expect(formatUpgradeRehearse(output(0))).toContain('Order pricing backfill, 5 orders:');
     });
 });

@@ -1616,7 +1616,8 @@ describe('readChannelsEntityMapping()', () => {
         ];
         expect(() => readChannelsEntityMapping({ entities: { Quote: 'Skip' } }, declared)).toThrow(
             'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
-                'and does not name each of these join tables: Quote (a_quote, b_quote) by a-plugin, b-plugin',
+                'and does not name each of these join tables with a "channelJoinTable" (a short "Skip" names none): ' +
+                'Quote (a_quote, b_quote) by a-plugin, b-plugin',
         );
         expect(
             readChannelsEntityMapping(
@@ -1628,7 +1629,7 @@ describe('readChannelsEntityMapping()', () => {
                 },
                 declared,
             )?.skipped,
-        ).toEqual({ OldQuote: null, Quote: 'a-plugin' });
+        ).toEqual({ OldQuote: 'a-plugin', Quote: 'b-plugin' });
     });
 
     it('checks vendure-v4-entities.json before any file is written', () => {
