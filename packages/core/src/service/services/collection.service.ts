@@ -1583,7 +1583,7 @@ export class CollectionService implements OnModuleInit {
         );
         await Promise.all(
             collectionsToAssign.map(collection =>
-                this.storeAssignmentService.assignToStores(ctx, Collection, collection.id, [store.id]),
+                this.storeAssignmentService.assignRowsToStores(ctx, Collection, collection.id, [store.id]),
             ),
         );
         // Assigning a Collection which was removed from a Store that lists it without a row lists it
@@ -1646,7 +1646,7 @@ export class CollectionService implements OnModuleInit {
         await Promise.all(
             collectionsToRemove.map(async collection => {
                 const affectedVariantIds = await this.getCollectionProductVariantIds(collection);
-                await this.storeAssignmentService.removeFromStores(ctx, Collection, collection.id, [
+                await this.storeAssignmentService.removeRowsFromStores(ctx, Collection, collection.id, [
                     store.id,
                 ]);
                 await this.eventBus.publish(

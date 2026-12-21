@@ -385,6 +385,49 @@ describe('StoreAware and StoreRecord entities', () => {
             ]);
         });
 
+        // The rows path checks the Store ids as the StoreAware path does
+        it('assigns rows once for a repeated Store id, and writes nothing for an unknown Store', async () => {
+            const location = await connection.rawConnection
+                .getRepository(StockLocation)
+                .save(new StockLocation({ name: 'checked location', description: '' }));
+            await expect(
+                storeAssignmentService.assignToStores(defaultCtx, StockLocation, location.id, [
+                    secondStoreId,
+                    9999,
+                ]),
+            ).rejects.toThrow(EntityNotFoundError);
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([]);
+            await storeAssignmentService.assignToStores(defaultCtx, StockLocation, location.id, [
+                secondStoreId,
+                secondStoreId,
+            ]);
+            await flushEvents();
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([secondStoreId]);
+            expect(events.map(e => [e.type, e.storeIds])).toEqual([['assigned', [secondStoreId]]]);
+        });
+
+        it('removeFromStores() throws an EntityNotFoundError for an unknown entity with rows', async () => {
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, StockLocation, 9999, [secondStoreId]),
+            ).rejects.toThrow(EntityNotFoundError);
+        });
+
+        // Listing a Product also assigns its variants and checks its slug, which a row alone does not
+        it('throws for a Product, which is listed in a Store rather than assigned', async () => {
+            await expect(
+                storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]),
+            ).rejects.toThrow(
+                "Product is listed in a Store's catalog, not assigned to it: use the StoreListingService",
+            );
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, Product, 1, [defaultStoreId]),
+            ).rejects.toThrow("Product is listed in a Store's catalog, not assigned to it");
+        });
+
         it('throws for a Customer, which is linked to Stores rather than assigned', async () => {
             await expect(
                 storeAssignmentService.assignToStores(defaultCtx, Customer, 1, [secondStoreId]),

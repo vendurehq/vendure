@@ -14,6 +14,9 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { Collection } from '../../../entity/collection/collection.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Product } from '../../../entity/product/product.entity';
 import { getAssignmentScopeId } from '../../../entity/store-assignment/assignment-scope-id';
 import type { StoreAssignment } from '../../../entity/store-assignment/store-assignment';
 import {
@@ -638,21 +641,21 @@ export class StoreAssignmentService {
      * @description
      * Assigns the entity to the given Stores and saves the assignment. Stores the entity is already
      * assigned to are left as they are. It publishes a {@link StoreAssignmentEvent} with the Stores
-     * whose assignment changed, except for a ProductVariant, whose {@link Listing} reports it.
+     * whose assignment changed. Throws an {@link EntityNotFoundError} if the entity or one of the
+     * Stores does not exist.
      *
-     * - A {@link StoreAware} entity is added to the `stores` of each Store. Throws an
-     *   {@link EntityNotFoundError} if the entity or one of the Stores does not exist.
-     *   `assignmentData` is not accepted.
-     * - An entity with a Store assignment entity gets a row in each Store. A new row starts with a
-     *   copy of the data of an existing one: the active Store's if the entity has a row there,
-     *   otherwise any. If `assignmentData` is given, it is then applied to the entity's rows in all
-     *   the given Stores, new or existing. `assignmentData` may only contain per-Store data
-     *   properties, and is validated before anything is written. Throws an
-     *   {@link EntityNotFoundError} if the entity does not exist.
+     * - A {@link StoreAware} entity is added to the `stores` of each Store. `assignmentData` is not
+     *   accepted.
+     * - An entity with a Store assignment entity, such as a StockLocation, gets a row in each Store.
+     *   A new row starts with a copy of the data of an existing one: the active Store's if the entity
+     *   has a row there, otherwise any. If `assignmentData` is given, it is then applied to the
+     *   entity's rows in all the given Stores, new or existing. `assignmentData` may only contain
+     *   per-Store data properties, and is validated before anything is written.
      *
-     * Throws for a {@link StoreRecord}, which belongs to one Store, for a root which is linked to
-     * Stores with a {@link StoreLink}, such as a Customer, and for an entity which is not assigned to
-     * Stores.
+     * Throws for a Product, ProductVariant or Collection, whose listing in a Store also takes its
+     * variants, prices and slug with it: use the {@link StoreListingService}. Also throws for a
+     * {@link StoreRecord}, which belongs to one Store, for a root which is linked to Stores with a
+     * {@link StoreLink}, such as a Customer, and for an entity which is not assigned to Stores.
      *
      * @since 4.0.0
      */
@@ -663,29 +666,31 @@ export class StoreAssignmentService {
         storeIds: ID[],
         assignmentData?: Record<string, unknown>,
     ): Promise<T> {
-        if (this.getAssignmentKind(entityType) === 'relation') {
-            if (assignmentData && Object.keys(assignmentData).length) {
-                throw new InternalServerError(
-                    `${entityType.name} is StoreAware, so it has no per-Store data to assign`,
-                );
-            }
-            return this.addToStoresRelation(ctx, entityType, entityId, storeIds);
+        assertNotListedInCatalog(entityType);
+        const kind = this.getAssignmentKind(entityType);
+        if (kind === 'relation' && assignmentData && Object.keys(assignmentData).length) {
+            throw new InternalServerError(
+                `${entityType.name} is StoreAware, so it has no per-Store data to assign`,
+            );
         }
-        return this.insertAssignmentRows(ctx, entityType, entityId, storeIds, assignmentData);
+        const ids = unique(storeIds);
+        await this.assertStoresExist(ctx, ids);
+        return kind === 'relation'
+            ? this.addToStoresRelation(ctx, entityType, entityId, ids)
+            : this.assignRowsToStores(ctx, entityType, entityId, ids, assignmentData);
     }
 
     /**
      * @description
      * Removes the entity from the given Stores and saves the change. Stores the entity is not
      * assigned to are ignored. It publishes a {@link StoreAssignmentEvent} as `assignToStores()`
-     * does, and returns `undefined` if nothing was removed.
+     * does, and returns `undefined` if nothing was removed. Throws an {@link EntityNotFoundError} if
+     * the entity does not exist.
      *
-     * - A {@link StoreAware} entity is removed from the `stores` of each Store. Throws an
-     *   {@link EntityNotFoundError} if the entity does not exist.
-     * - An entity with a Store assignment entity loses its row in each Store. A Product, Collection
-     *   or ProductVariant stays in a Store which lists it without a row, such as a Store with
-     *   `globalCatalog: ALL`, so removing it there writes a row which takes it off sale (`enabled:
-     *   false`, or a `PAUSED` Listing) instead. Returns `undefined` if the entity does not exist.
+     * - A {@link StoreAware} entity is removed from the `stores` of each Store.
+     * - An entity with a Store assignment entity loses its row in each Store.
+     *
+     * Throws for the same entities as `assignToStores()`.
      *
      * @since 4.0.0
      */
@@ -695,10 +700,90 @@ export class StoreAssignmentService {
         entityId: ID,
         storeIds: ID[],
     ): Promise<T | undefined> {
-        if (this.getAssignmentKind(entityType) === 'relation') {
-            return this.removeFromStoresRelation(ctx, entityType, entityId, storeIds);
+        assertNotListedInCatalog(entityType);
+        const kind = this.getAssignmentKind(entityType);
+        const ids = unique(storeIds);
+        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
+            loadEagerRelations: false,
+            relationLoadStrategy: 'query',
+        });
+        return kind === 'relation'
+            ? this.removeFromStoresRelation(ctx, entity, entityType, ids)
+            : this.deleteAssignmentRows(ctx, entity, entityType, ids);
+    }
+
+    /**
+     * @description
+     * Writes the entity's Store assignment rows in the Stores where it has none, copying the data of
+     * an existing row, then applies `assignmentData`, as `assignToStores()` does. It does not check
+     * that the Stores exist, and accepts a Product, ProductVariant or Collection: the
+     * {@link StoreListingService} and the catalog services call it for the row, and write the rest
+     * of the listing themselves.
+     *
+     * @internal
+     */
+    async assignRowsToStores<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        entityId: ID,
+        storeIds: ID[],
+        assignmentData?: Record<string, unknown>,
+    ): Promise<T> {
+        const hasAssignmentData = !!assignmentData && Object.keys(assignmentData).length > 0;
+        if (hasAssignmentData) {
+            // Validated before any write, so invalid data never leaves a partial assignment
+            this.assertWritable(entityType, assignmentData);
         }
-        return this.deleteAssignmentRows(ctx, entityType, entityId, storeIds);
+        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
+            loadEagerRelations: false,
+            relationLoadStrategy: 'query',
+        });
+        const ids = unique(storeIds);
+        const assignedStoreIds = await this.getScopeIdsOfRows(ctx, entityType, entityId);
+        const newStoreIds = ids.filter(id => !assignedStoreIds.some(assigned => idsAreEqual(assigned, id)));
+        if (newStoreIds.length) {
+            await this.insertRows(ctx, entityType, entityId, newStoreIds);
+            const sourceStoreId = assignedStoreIds.some(id => idsAreEqual(id, ctx.store?.id))
+                ? ctx.store?.id
+                : assignedStoreIds[0];
+            if (sourceStoreId != null) {
+                await this.copyAssignment(ctx, entityType, entityId, sourceStoreId, newStoreIds);
+            }
+        }
+        if (hasAssignmentData) {
+            await this.update(ctx, entityType, [entityId], ids, assignmentData);
+        }
+        if (newStoreIds.length) {
+            await this.publishAssignmentEvent(ctx, entity, entityType, newStoreIds, 'assigned');
+        }
+        return entity;
+    }
+
+    /**
+     * @description
+     * Deletes the entity's Store assignment rows in the given Stores, as `removeFromStores()` does. A
+     * Product, Collection or ProductVariant stays in a Store which lists it without a row, such as a
+     * Store with `globalCatalog: ALL`, so removing it there writes a row which takes it off sale
+     * (`enabled: false`, or a `PAUSED` Listing) instead. Returns `undefined` if the entity does not
+     * exist or nothing was removed.
+     *
+     * @internal
+     */
+    async removeRowsFromStores<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        entityId: ID,
+        storeIds: ID[],
+    ): Promise<T | undefined> {
+        const entity = await this.connection.getRepository(ctx, entityType).findOne({
+            loadEagerRelations: false,
+            relationLoadStrategy: 'query',
+            where: { id: entityId } as FindOptionsWhere<T>,
+        });
+        if (!entity) {
+            return;
+        }
+        return this.deleteAssignmentRows(ctx, entity, entityType, unique(storeIds));
     }
 
     /**
@@ -742,13 +827,10 @@ export class StoreAssignmentService {
             loadEagerRelations: false,
         });
         const assignedIds = await this.getStoreIdsOfRelation(ctx, entityType, entityId);
-        const newIds = unique(storeIds).filter(
-            id => !assignedIds.some(assigned => idsAreEqual(assigned, id)),
-        );
+        const newIds = storeIds.filter(id => !assignedIds.some(assigned => idsAreEqual(assigned, id)));
         if (!newIds.length) {
             return entity;
         }
-        await this.assertStoresExist(ctx, newIds);
         await this.connection
             .getRepository(ctx, entityType)
             .createQueryBuilder()
@@ -761,14 +843,11 @@ export class StoreAssignmentService {
 
     private async removeFromStoresRelation<T extends VendureEntity>(
         ctx: RequestContext,
+        entity: T,
         entityType: Type<T>,
-        entityId: ID,
         storeIds: ID[],
     ): Promise<T | undefined> {
-        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
-            loadEagerRelations: false,
-        });
-        const assignedIds = await this.getStoreIdsOfRelation(ctx, entityType, entityId);
+        const assignedIds = await this.getStoreIdsOfRelation(ctx, entityType, entity.id);
         const removedIds = assignedIds.filter(assigned => storeIds.some(id => idsAreEqual(assigned, id)));
         if (!removedIds.length) {
             return;
@@ -777,7 +856,7 @@ export class StoreAssignmentService {
             .getRepository(ctx, entityType)
             .createQueryBuilder()
             .relation('stores')
-            .of(entityId)
+            .of(entity.id)
             .remove(removedIds);
         await this.eventBus.publish(new StoreAssignmentEvent(ctx, entity, entityType, removedIds, 'removed'));
         return entity;
@@ -809,65 +888,16 @@ export class StoreAssignmentService {
     }
 
     /**
-     * The rows path of `assignToStores()`: writes the entity's rows in the Stores where it has none,
-     * copying the data of an existing row, then applies `assignmentData`.
-     */
-    private async insertAssignmentRows<T extends VendureEntity>(
-        ctx: RequestContext,
-        entityType: Type<T>,
-        entityId: ID,
-        storeIds: ID[],
-        assignmentData?: Record<string, unknown>,
-    ): Promise<T> {
-        const hasAssignmentData = !!assignmentData && Object.keys(assignmentData).length > 0;
-        if (hasAssignmentData) {
-            // Validated before any write, so invalid data never leaves a partial assignment
-            this.assertWritable(entityType, assignmentData);
-        }
-        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
-            loadEagerRelations: false,
-            relationLoadStrategy: 'query',
-        });
-        const assignedStoreIds = await this.getScopeIdsOfRows(ctx, entityType, entityId);
-        const newStoreIds = storeIds.filter(
-            id => !assignedStoreIds.some(assigned => idsAreEqual(assigned, id)),
-        );
-        if (newStoreIds.length) {
-            await this.insertRows(ctx, entityType, entityId, newStoreIds);
-            const sourceStoreId = assignedStoreIds.some(id => idsAreEqual(id, ctx.store?.id))
-                ? ctx.store?.id
-                : assignedStoreIds[0];
-            if (sourceStoreId != null) {
-                await this.copyAssignment(ctx, entityType, entityId, sourceStoreId, newStoreIds);
-            }
-        }
-        if (hasAssignmentData) {
-            await this.update(ctx, entityType, [entityId], storeIds, assignmentData);
-        }
-        if (newStoreIds.length) {
-            await this.publishAssignmentEvent(ctx, entity, entityType, newStoreIds, 'assigned');
-        }
-        return entity;
-    }
-
-    /**
-     * The rows path of `removeFromStores()`: deletes the entity's rows in the Stores, or takes it off
-     * sale with its row in a Store which lists it without one.
+     * Deletes the entity's rows in the Stores, or takes it off sale with its row in a Store which
+     * lists it without one.
      */
     private async deleteAssignmentRows<T extends VendureEntity>(
         ctx: RequestContext,
+        entity: T,
         entityType: Type<T>,
-        entityId: ID,
         storeIds: ID[],
     ): Promise<T | undefined> {
-        const entity = await this.connection.getRepository(ctx, entityType).findOne({
-            loadEagerRelations: false,
-            relationLoadStrategy: 'query',
-            where: { id: entityId } as FindOptionsWhere<T>,
-        });
-        if (!entity) {
-            return;
-        }
+        const entityId = entity.id;
         const meta = this.getMetadataOrThrow(entityType);
         const assignedStoreIds = await this.getScopeIdsOfRows(ctx, entityType, entityId);
         const implicitStoreIds =
@@ -1282,4 +1312,22 @@ export function findStoreAssignmentEntity(
 function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
     const store = ctx?.req ? ctx.store : undefined;
     return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
+}
+
+/**
+ * A Product, ProductVariant or Collection is listed in a Store's catalog, and its listing also
+ * assigns its variants, sets its prices and checks its slug. Only the {@link StoreListingService}
+ * and the catalog services write it, with `assignRowsToStores()` and `removeRowsFromStores()` for
+ * the row.
+ */
+function assertNotListedInCatalog(entityType: Type<any>) {
+    if (
+        [Product, ProductVariant, Collection].some(
+            type => entityType === type || entityType.prototype instanceof type,
+        )
+    ) {
+        throw new InternalServerError(
+            `${entityType.name} is listed in a Store's catalog, not assigned to it: use the StoreListingService`,
+        );
+    }
 }

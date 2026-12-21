@@ -84,7 +84,7 @@ function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFie
         if (field.nullable === false && (field.list || field.type === 'relation')) {
             errors.push(
                 `${prefix}, which does not support "nullable: false" on a list or relation field, because ` +
-                    'its value is set after the entity is assigned to a Channel',
+                    'its value is set after the entity is assigned to a Store',
             );
         }
         // The foreign key actions of a Store-scoped relation apply to the Store assignment row,

@@ -144,7 +144,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *   creates an override row. Until then, the field reads as `defaultValue`. That override row
      *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
      *   listed in that Store.
-     * - When the entity is assigned to another Store with `StoreAssignmentService.assignToStores()`,
+     * - When the entity is assigned to another Store (listed in it, or assigned with `StoreAssignmentService`),
      *   the new Store starts with a copy of an existing assignment's values: from the active Store
      *   if assigned there, otherwise from any existing Store assignment. Later changes in one Store
      *   are not copied to other Stores.

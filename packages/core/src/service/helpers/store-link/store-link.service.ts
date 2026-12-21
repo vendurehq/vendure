@@ -100,19 +100,15 @@ export class StoreLinkService {
     /**
      * Writes the link row, keeping one which exists. It checks no pool and publishes no event:
      * the caller does.
-     *
-     * @internal
      */
-    async insertLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
+    private async insertLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
         await this.storeAssignmentService.insertRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
     /**
      * Deletes the link row. It publishes no event: the caller does.
-     *
-     * @internal
      */
-    async deleteLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
+    private async deleteLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
         await this.storeAssignmentService.deleteRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
@@ -122,10 +118,8 @@ export class StoreLinkService {
 
     /**
      * Throws a `UserInputError` when the Store is in another pool than the root.
-     *
-     * @internal
      */
-    async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
+    private async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
         if (!isPoolScoped(this.connection.rawConnection.getMetadata(root))) {
             throw new InternalServerError(`${root.name} is not PoolScoped`);
         }

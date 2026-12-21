@@ -429,7 +429,7 @@ export class ProductService {
             store.id,
         );
         await Promise.all(
-            ids.map(id => this.storeAssignmentService.assignToStores(ctx, Product, id, [store.id])),
+            ids.map(id => this.storeAssignmentService.assignRowsToStores(ctx, Product, id, [store.id])),
         );
         // Assigning a Product which was removed from a Store that lists it without a row puts it back
         // on sale there (see StoreAssignmentService.relistInStore). An explicit `enabledInChannel`
@@ -491,7 +491,7 @@ export class ProductService {
             store,
         );
         await Promise.all(
-            ids.map(id => this.storeAssignmentService.removeFromStores(ctx, Product, id, [store.id])),
+            ids.map(id => this.storeAssignmentService.removeRowsFromStores(ctx, Product, id, [store.id])),
         );
         await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
         return this.findByIds(

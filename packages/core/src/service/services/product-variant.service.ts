@@ -799,7 +799,7 @@ export class ProductVariantService {
             contextStoreIds,
             async () => {
                 if (contextStoreIds.length) {
-                    await this.storeAssignmentService.assignToStores(
+                    await this.storeAssignmentService.assignRowsToStores(
                         ctx,
                         ProductVariant,
                         createdVariant.id,
@@ -1860,10 +1860,10 @@ export class ProductVariantService {
             if (pricing) {
                 await this.applyChannelPriceAndTax(variant, pricing.priceCtx);
             }
-            await this.storeAssignmentService.assignToStores(ctx, Product, variant.productId, [
+            await this.storeAssignmentService.assignRowsToStores(ctx, Product, variant.productId, [
                 targetStoreId,
             ]);
-            await this.storeAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
+            await this.storeAssignmentService.assignRowsToStores(ctx, ProductVariant, variant.id, [
                 targetStoreId,
             ]);
             assignedVariantIds.push(variant.id);
@@ -2136,8 +2136,8 @@ export class ProductVariantService {
         const storeId = store.id;
         const statusChanges = await this.trackListingStatus(ctx, variants, store);
         // A Store which lists a variant without a row keeps it as a paused member: see
-        // StoreAssignmentService.removeFromStores(). It keeps its base price there, so that assigning it again
-        // puts it back on sale at that price.
+        // StoreAssignmentService.removeRowsFromStores(). It keeps its base price there, so that
+        // assigning it again puts it back on sale at that price.
         const implicitMembers = await this.storeAssignmentService.getStoreIdsWithImplicitMembership(
             ctx,
             ProductVariant,
@@ -2145,7 +2145,9 @@ export class ProductVariantService {
             [storeId],
         );
         for (const variant of variants) {
-            await this.storeAssignmentService.removeFromStores(ctx, ProductVariant, variant.id, [storeId]);
+            await this.storeAssignmentService.removeRowsFromStores(ctx, ProductVariant, variant.id, [
+                storeId,
+            ]);
             if (!implicitMembers.get(String(variant.id))?.length) {
                 await this.basePriceService.deleteStorePrices(ctx, [variant.id], storeId);
             }
@@ -2168,7 +2170,7 @@ export class ProductVariantService {
                     [storeId],
                 );
                 if (!implicit.get(String(variant.productId))?.length) {
-                    await this.storeAssignmentService.removeFromStores(ctx, Product, variant.productId, [
+                    await this.storeAssignmentService.removeRowsFromStores(ctx, Product, variant.productId, [
                         storeId,
                     ]);
                 }
