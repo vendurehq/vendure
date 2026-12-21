@@ -1,11 +1,10 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { RequestContext } from '../../../api/common/request-context';
-import { UserInputError } from '../../../common/error/errors';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-
-import { isUniqueConstraintViolationError } from './db-errors';
+import { RequestContext } from '../../api/common/request-context';
+import { UserInputError } from '../../common/error/errors';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 
 /**
  * A SalesChannel's code is unique in its Store, and its token in the installation.
@@ -23,8 +22,8 @@ export interface SalesChannelValues {
  * it. `exceptId` is the SalesChannel being updated, whose own values don't count.
  */
 export async function assertSalesChannelValuesFree(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     values: SalesChannelValues,
     exceptId?: ID,
 ): Promise<void> {

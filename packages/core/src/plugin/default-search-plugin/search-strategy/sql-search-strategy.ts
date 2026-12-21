@@ -13,7 +13,7 @@ import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { getReadScope, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned } from '../../../service/helpers/scope/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';

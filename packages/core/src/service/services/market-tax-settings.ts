@@ -1,6 +1,6 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { MarketTaxSetting, MarketTaxSettings } from '../../../event-bus/events/market-tax-settings-event';
+import { MarketTaxSetting, MarketTaxSettings } from '../../event-bus/events/market-tax-settings-event';
 
 /**
  * The tax settings of the Market, to compare before and after a change.

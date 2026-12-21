@@ -35,7 +35,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { toOwnerKind } from '../../../service/helpers/utils/owner-scope';
+import { toOwnerKind } from '../../../service/helpers/scope/owner-scope';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';

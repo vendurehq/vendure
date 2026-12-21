@@ -1,10 +1,10 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
-import { RequestContext } from '../../../api/common/request-context';
-import { getScopedEntities } from '../../../entity/scoped-entity-registry';
-import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
-import { Store } from '../../../entity/store/store.entity';
+import { RequestContext } from '../../api/common/request-context';
+import { getScopedEntities } from '../../entity/scoped-entity-registry';
+import { getStoreAssignmentEntities } from '../../entity/store-assignment/store-assignment-registry';
+import { Store } from '../../entity/store/store.entity';
 
 /**
  * How an entity is scoped to Stores:

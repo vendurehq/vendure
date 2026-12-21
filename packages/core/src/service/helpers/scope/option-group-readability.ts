@@ -1,9 +1,9 @@
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { readableOptionGroupCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
-import { readableOptionGroupCondition } from '../store-assignment/store-catalog-membership';
 
 import { getReadScope } from './owner-scope';
 

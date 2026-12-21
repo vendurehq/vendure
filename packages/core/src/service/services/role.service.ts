@@ -49,13 +49,13 @@ import {
     isReadableOwned,
     isSameOwner,
     toOwnerColumns,
-} from '../helpers/utils/owner-scope';
-import { patchEntity } from '../helpers/utils/patch-entity';
+} from '../helpers/scope/owner-scope';
 import {
     ownerAllowsScope,
     RoleAssignmentPair,
     getAssignmentScope,
-} from '../helpers/utils/role-assignment-scope';
+} from '../helpers/scope/role-assignment-scope';
+import { patchEntity } from '../helpers/utils/patch-entity';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
 /** Where the active user holds permissions: in every Store or Seller, or in the listed ones. */

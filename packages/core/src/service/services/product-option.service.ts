@@ -28,12 +28,12 @@ import { ProductOptionEvent } from '../../event-bus/events/product-option-event'
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
-import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
-import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
-} from '../helpers/utils/option-group-readability';
+} from '../helpers/scope/option-group-readability';
+import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
+import { TranslatorService } from '../helpers/translator/translator.service';
 
 /**
  * @description
@@ -145,7 +145,7 @@ export class ProductOptionService {
     async update(ctx: RequestContext, input: UpdateProductOptionInput): Promise<Translated<ProductOption>> {
         // Only the group's owner, or a global admin, may edit the option's base data. Any Store
         // which reads the option may set its Store-scoped custom fields.
-        const existing = await this.getReadableOptionOrThrow(ctx, input.id);
+        const existing = await this.getReadableOrThrow(ctx, input.id);
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: existing.group,
             entityType: ProductOption,
@@ -175,7 +175,7 @@ export class ProductOptionService {
      * - If the ProductOption is not used by any ProductVariant at all, it will be hard-deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const productOption = await this.getEditableOptionOrThrow(ctx, id, [
+        const productOption = await this.getEditableOrThrow(ctx, id, [
             Permission.DeleteCatalog,
             Permission.DeleteProduct,
         ]);
@@ -243,12 +243,12 @@ export class ProductOptionService {
      * Loads an option which can be read in the context, and checks that its group's owner, or a
      * global admin, is editing it.
      */
-    private async getEditableOptionOrThrow(
+    private async getEditableOrThrow(
         ctx: RequestContext,
         id: ID,
         permissions: Permission[],
     ): Promise<ProductOption> {
-        const option = await this.getReadableOptionOrThrow(ctx, id);
+        const option = await this.getReadableOrThrow(ctx, id);
         await this.ownerAccessChecker.assertCanEdit(ctx, option.group, permissions);
         return option;
     }
@@ -256,7 +256,7 @@ export class ProductOptionService {
     /**
      * Loads an option, with its group and translations, which can be read in the context.
      */
-    private async getReadableOptionOrThrow(ctx: RequestContext, id: ID): Promise<ProductOption> {
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<ProductOption> {
         const option = await this.findOneById(ctx, id, ['group', 'translations']);
         if (!option || !option.group || !(await isOptionGroupReadable(ctx, this.connection, option.group))) {
             throw new EntityNotFoundError('ProductOption', id);

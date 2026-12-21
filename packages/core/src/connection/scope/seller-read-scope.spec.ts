@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { OwnedVia } from '../entity/owner/owned-via.decorator';
-import { ProductOption } from '../entity/product-option/product-option.entity';
-import { ProductVariant } from '../entity/product-variant/product-variant.entity';
-import { Seller } from '../entity/seller/seller.entity';
+import { OwnedVia } from '../../entity/owner/owned-via.decorator';
+import { ProductOption } from '../../entity/product-option/product-option.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Seller } from '../../entity/seller/seller.entity';
 
 import { getSellerReadShape, sellerReadsGlobalRows } from './seller-read-scope';
 

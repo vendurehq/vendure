@@ -10,7 +10,9 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { getReadPoolId, restrictToPool } from '../../connection/scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -24,15 +26,13 @@ import {
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
+import { getReadScope } from '../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
-import { getReadScope } from '../../service/helpers/utils/owner-scope';
-import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
-import { restrictToStore } from '../../service/helpers/utils/store-scope';
-import { restrictToStoreStockLocations } from '../../service/helpers/utils/store-stock-locations';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
+import { restrictToStoreStockLocations } from '../../service/services/store-stock-locations';
 
 import { RequestContext } from './request-context';
 

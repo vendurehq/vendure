@@ -4,8 +4,8 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../../entity/role/role.entity';
 import { User } from '../../../entity/user/user.entity';
-import { toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
-import { getAssignmentScope } from '../../../service/helpers/utils/role-assignment-scope';
+import { toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
+import { getAssignmentScope } from '../../../service/helpers/scope/role-assignment-scope';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 

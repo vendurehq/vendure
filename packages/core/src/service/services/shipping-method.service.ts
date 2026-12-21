@@ -33,10 +33,10 @@ import {
     OwnerAccessChecker,
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
+import { changeOwner } from '../helpers/scope/owner-assignment';
+import { getReadScope, isReadableOwned } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { changeOwner } from '../helpers/utils/owner-assignment';
-import { getReadScope, isReadableOwned } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 

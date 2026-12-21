@@ -8,13 +8,13 @@ import { ForbiddenError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { getActivePoolId } from '../../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { OrderPlacedEvent } from '../../../event-bus/events/order-placed-event';
 import { StoreLinkService } from '../store-link/store-link.service';
-import { getActivePoolId } from '../utils/pool-scope';
 
 /**
  * @description

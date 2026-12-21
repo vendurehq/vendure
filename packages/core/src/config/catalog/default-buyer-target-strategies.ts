@@ -5,12 +5,12 @@ import { In, IsNull } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
+import { getStoreIdsInReach } from '../../connection/scope/seller-store-ids';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../entity/store/store.entity';
-import { getStoreIdsInReach } from '../../service/helpers/seller-access/seller-store-ids';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
 import { Buyer } from './product-variant-buyer-price-strategy';

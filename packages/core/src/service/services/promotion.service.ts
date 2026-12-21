@@ -39,6 +39,7 @@ import { ConfigService } from '../../config/config.service';
 import { PromotionAction } from '../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../config/promotion/promotion-condition';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
+import { getStoreIdsOfSeller } from '../../connection/scope/seller-store-ids';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -54,11 +55,10 @@ import {
     OwnerAccessChecker,
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
-import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
+import { changeOwner } from '../helpers/scope/owner-assignment';
+import { getReadScope, isReadableOwned, OwnerColumnValues } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { changeOwner } from '../helpers/utils/owner-assignment';
-import { getReadScope, isReadableOwned, OwnerColumnValues } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 

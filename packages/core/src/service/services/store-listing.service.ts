@@ -25,12 +25,12 @@ import { ProductStore } from '../../entity/store-assignment/store-assignment.ent
 import { Store } from '../../entity/store/store.entity';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { orderByWithIdLast } from '../helpers/list-query-builder/parse-sort-params';
+import { findInCatalogOfRead } from '../helpers/scope/owner-assignment';
+import { getStoresOrThrow } from '../helpers/scope/store-of-input';
 import {
     StoreAssignmentService,
     storeListingStatusOf,
 } from '../helpers/store-assignment/store-assignment.service';
-import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import { getStoresOrThrow } from '../helpers/utils/store-of-input';
 
 import { CollectionService } from './collection.service';
 import { ProductVariantService } from './product-variant.service';
@@ -192,7 +192,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductsStoreListingInput,
     ): Promise<ProductStoreListing[]> {
-        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -226,7 +226,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductVariantsStoreListingInput,
     ): Promise<ProductVariantStoreListing[]> {
-        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -270,9 +270,9 @@ export class StoreListingService {
     ): Promise<Array<Translated<Collection>>> {
         const { status } = input;
         const stores = await getStoresOrThrow(
+            ctx,
             this.connection,
             this.roleService,
-            ctx,
             input.storeIds,
             status === StoreListingStatus.NOT_LISTED
                 ? [Permission.DeleteCatalog, Permission.DeleteCollection]

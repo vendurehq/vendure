@@ -429,7 +429,7 @@ export class StoreEnabledChecker {
                 () =>
                     new DataLoader<ID, boolean, string>(
                         async ids => {
-                            const priced = await getIdsPricedInStore(this.connection, ctx, ids, ctx.storeId);
+                            const priced = await getIdsPricedInStore(ctx, this.connection, ids, ctx.storeId);
                             return ids.map(id => priced.has(String(id)));
                         },
                         { cache: false },

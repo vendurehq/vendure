@@ -4,13 +4,13 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { isPoolScoped } from '../../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreLinkEvent } from '../../../event-bus/events/store-link-event';
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
-import { isPoolScoped } from '../utils/pool-scope';
 
 import { getStoreLinkOptions } from './store-link-visibility';
 
