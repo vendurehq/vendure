@@ -11,8 +11,9 @@ describe('StoreService', () => {
         const store = options.store ?? new Store({ id: 2, code: 'store-b', customFields: {} });
         const save = vi.fn(async () => store);
         const findOne = vi.fn(async () => store);
+        const exists = vi.fn(async () => true);
         const connection = {
-            getRepository: vi.fn(() => ({ save, findOne })),
+            getRepository: vi.fn(() => ({ save, findOne, exists })),
         };
         const roleService = {
             getActiveUserVisibleScopes: vi.fn(async () => undefined),
@@ -34,7 +35,7 @@ describe('StoreService', () => {
             {} as any,
             roleService as any,
         );
-        return { service, customFieldRelationService, eventBus, save, store };
+        return { service, customFieldRelationService, eventBus, save, exists, store };
     }
 
     it('saves the Store, writes its custom field relations and publishes a StoreEvent on update', async () => {
@@ -62,5 +63,17 @@ describe('StoreService', () => {
         await service.update(ctx, { id: 2, outOfStockThreshold: 5 });
 
         expect(clearCache).toHaveBeenCalledWith(ctx);
+    });
+
+    // The access check of a Seller's request and the reads of the request (ListingService
+    // getStoreIdsOfSeller(), cached per request) must give one answer, so the check is not cached
+    // across requests: a Listing paused on another instance takes effect on the next request.
+    it('reads whether a Seller sells in a Store on every call', async () => {
+        const { service, exists } = createStoreService();
+        exists.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+        expect(await service.sellerSellsInStore(undefined, 7, 2)).toBe(true);
+        expect(await service.sellerSellsInStore(undefined, 7, 2)).toBe(false);
+        expect(exists).toHaveBeenCalledTimes(2);
     });
 });

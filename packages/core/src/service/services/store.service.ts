@@ -53,7 +53,6 @@ import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
-import { ListingEvent } from '../../event-bus/events/listing-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
@@ -165,8 +164,6 @@ export class StoreService {
     private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
     private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
     private catalogLinksCache = new Map<string, CacheEntry<boolean>>();
-    private sellerStoreCache = new Map<string, CacheEntry<true | undefined>>();
-    private sellerStoreMissCache = new Map<string, CacheEntry<true | undefined>>();
     /**
      * Transactions which have written a Store, Market or SalesChannel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -197,10 +194,7 @@ export class StoreService {
         this.eventBus.ofType(SellerEvent).subscribe(() => {
             this.sellerCache.clear();
             this.sellerMissCache.clear();
-            this.clearSellerStoreCache();
         });
-        // A Listing's status decides in which Stores its Seller sells
-        this.eventBus.ofType(ListingEvent).subscribe(() => this.clearSellerStoreCache());
     }
 
     /**
@@ -725,26 +719,17 @@ export class StoreService {
     /**
      * @description
      * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
-     * A Seller's Admin API request is checked against it, so it is cached per process. The cache is
-     * cleared when a Listing's status changes through the `ListingService`, and when a Seller or
-     * Store is written. Another instance clears it only after `storeCacheTtl`, so a Listing paused
-     * there keeps the Seller's access to the Store for up to that long.
+     * A Seller's Admin API request is checked against it. It is not cached across requests, so
+     * that a Listing paused or approved on one instance changes the Seller's access on every
+     * instance at once, and agrees with {@link ListingService}`.getStoreIdsOfSeller()`, which the
+     * reads of the request use. An index of the Listing table covers the query.
      *
      * @internal
      */
-    async sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
-        const sells = await this.cached(
-            ctx,
-            this.sellerStoreCache,
-            `${String(sellerId)}:${String(storeId)}`,
-            // A miss is undefined rather than false, so that it goes to the bounded miss cache
-            async manager =>
-                (await manager.getRepository(Listing).exists({
-                    where: { sellerId, storeId, status: ListingStatus.APPROVED },
-                })) || undefined,
-            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerStoreMissCache },
-        );
-        return sells === true;
+    sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
+        return this.connection.getRepository(ctx, Listing).exists({
+            where: { sellerId, storeId, status: ListingStatus.APPROVED },
+        });
     }
 
     /**
@@ -1219,11 +1204,5 @@ export class StoreService {
         this.sellerCache.clear();
         this.sellerMissCache.clear();
         this.catalogLinksCache.clear();
-        this.clearSellerStoreCache();
-    }
-
-    private clearSellerStoreCache() {
-        this.sellerStoreCache.clear();
-        this.sellerStoreMissCache.clear();
     }
 }
