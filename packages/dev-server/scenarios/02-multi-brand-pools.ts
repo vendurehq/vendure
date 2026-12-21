@@ -51,7 +51,7 @@ export const multiBrandPoolsScenario: DevScenario = {
     id: 'multi-brand-pools',
     title: 'Multi-Brand Stores, CustomerPools & Scoped RBAC',
     description:
-        'Exercises 3 Stores across 2 CustomerPools (shared retail pool vs. isolated B2B pool), ALL vs. SELECTED catalogs & Collections, partial variant pausing, shared StockLocations, Store-owned Zones/TaxRates/Roles/Facets, Store-scoped custom fields, same-email across pools, guest Customers, and scoped ApiKeys.',
+        'Exercises 3 Stores across 2 CustomerPools (shared retail pool vs. isolated B2B pool), ALL_EXCEPT vs. ONLY catalogs & Collections, partial variant pausing, shared StockLocations, Store-owned Zones/TaxRates/Roles/Facets, Store-scoped custom fields, same-email across pools, guest Customers, and scoped ApiKeys.',
     configNote: 'Requires VENDURE_SCENARIO=multi-brand-pools (enables Store-scoped custom fields).',
     customizeConfig: config =>
         mergeConfig(config, {

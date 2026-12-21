@@ -166,7 +166,7 @@ export const marketplaceScenario: DevScenario = {
             countryIds: frCountry ? [frCountry.id] : [],
         });
 
-        // Store 2: outlet (SELECTED catalog, shows a Seller operating across 2 Stores)
+        // Store 2: outlet (ONLY catalog, shows a Seller operating across 2 Stores)
         const outlet = await storeService.create(scenario.globalCtx, {
             code: 'outlet',
             token: 'outlet-token',
