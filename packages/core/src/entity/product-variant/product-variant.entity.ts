@@ -46,9 +46,8 @@ const PRICES_LIST_QUERY_ALIAS = 'productvariant__baseprice';
 
 /**
  * Joins the base price so that a list of variants can be sorted or filtered by price: the entry at
- * quantity 1 in a base list in the currency of the list's RequestContext, by the owner rule of
- * {@link BasePriceService}. In a Store that is the Store's base list, or else, for a global Product,
- * the global default list. In a global context it is the global default list for a global Product,
+ * quantity 1 in a base list in the currency of the list's RequestContext. The owner of the variant decides the list. In a Store that is the Store's base
+ * list, or else, for a global Product, the global default list. In a global context it is the global default list for a global Product,
  * and the owner Store's base list for a Store's Product, in the currency of the context or, without
  * one, of the owner Store's default Market. It is the base price, not the
  * price that the {@link PriceList}s resolve to in a Market: resolving every variant of a list to sort
