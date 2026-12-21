@@ -29,6 +29,8 @@ export type {
     ManifestCommand,
     MergedManifestCommand,
 } from '@vendure/common/lib/command/manifest';
+export { generateSchema } from './commands/schema/generate-schema/generate-schema-api.js';
+export type { GenerateSchemaOptions } from './commands/schema/generate-schema/generate-schema-api.js';
 export {
     CLOUD_TOKEN_ENV,
     DeviceLoginDeniedError,

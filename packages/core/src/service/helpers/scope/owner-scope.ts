@@ -23,7 +23,13 @@ export type OwnerColumnValues = Pick<Owned, 'ownerStoreId' | 'ownerSellerId'>;
  * The owner of an entity, from its owner columns. The check constraint of the owner columns allows
  * at most one of them to be set; both null is the global owner.
  *
- * @internal
+ * @example
+ * ```ts
+ * const owner = getOwnerOf(product); // { kind: 'store', storeId: 1 }
+ * ```
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
  */
 export function getOwnerOf(columns: OwnerColumnValues): EntityOwner {
     if (columns.ownerSellerId != null) {
@@ -60,7 +66,8 @@ export function toOwnerColumns(owner: EntityOwner): OwnerColumnValues {
  * @description
  * True if both are the same owner: both global, the same Store, or the same Seller.
  *
- * @internal
+ * @docsCategory data-access
+ * @since 4.0.0
  */
 export function isSameOwner(a: EntityOwner, b: EntityOwner): boolean {
     if (a.kind === 'store' && b.kind === 'store') {

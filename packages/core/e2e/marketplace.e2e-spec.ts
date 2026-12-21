@@ -83,7 +83,7 @@ import { storeScope } from './utils/role-scope';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is
 // the same class which the server registered.
-const requireCore = createRequire(import.meta.url);
+const requireCore = createRequire(__filename);
 const { BasePriceService } = requireCore('@vendure/core/dist/service/helpers/price-list/base-price.service');
 
 /** Runs the operation, and fails unless it throws an error containing the message */
@@ -2378,7 +2378,7 @@ describe('Marketplace', () => {
                 }
                 expect(
                     setOrderShippingMethod.shippingLines
-                        .map(sl => ({ code: sl.shippingMethod.code, priceWithTax: sl.priceWithTax }))
+                        .map(sl => ({ code: sl.shippingMethod?.code ?? '', priceWithTax: sl.priceWithTax }))
                         .sort((a, b) => a.code.localeCompare(b.code)),
                 ).toEqual([
                     { code: 'acme-origin-rate', priceWithTax: 1130 },
@@ -2660,7 +2660,7 @@ describe('Marketplace', () => {
                 sellerOrders.find(o => String(o.sellerId) === String(numericId(m.acme.id))),
             );
             const funders = acmeOrder.lines.flatMap(l => l.adjustments.map(a => a.funder?.kind));
-            expect(funders.sort((a, b) => a.localeCompare(b))).toEqual(['SELLER', 'STORE']);
+            expect(funders.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['SELLER', 'STORE']);
             const boltOrder = requireItem(
                 sellerOrders.find(o => String(o.sellerId) === String(numericId(m.bolt.id))),
             );

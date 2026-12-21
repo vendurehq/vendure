@@ -48,6 +48,8 @@ export * from './helpers/utils/order-utils';
 export * from './helpers/utils/patch-entity';
 export * from './helpers/utils/out-of-stock-threshold';
 export * from './helpers/utils/track-inventory';
+export * from './helpers/utils/stock-settings';
+export { getOwnerOf, isSameOwner } from './helpers/scope/owner-scope';
 export { getActivePoolId, getReadPoolId, isInReadPool } from '../connection/scope/pool-scope';
 export type { RoleAssignmentPair } from './helpers/scope/role-assignment-scope';
 export * from './helpers/utils/save-surcharge-prices';
