@@ -1,9 +1,10 @@
-import { log } from '@clack/prompts';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { report } from '../shared/report.js';
 
 import { ApiMessages } from './api-breaks.js';
 import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
@@ -12,9 +13,8 @@ import { EntityMessages, updateCoreImports } from './entity-shapes.js';
 import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
 import { UNINFERRED_SCOPE } from './rules.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), success: vi.fn(), step: vi.fn(), message: vi.fn() },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` the entity and API rules look at. */
@@ -110,7 +110,7 @@ export class Brand extends VendureEntity implements ChannelAware${extra} {
 `;
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 describe('ChannelAware entities', () => {

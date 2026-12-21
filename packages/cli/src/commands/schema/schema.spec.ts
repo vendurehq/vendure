@@ -1,107 +1,54 @@
-import { log, select, text } from '@clack/prompts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JSON_SCHEMA_TARGET } from '@vendure/common/lib/command';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 
-import { schemaCommandDef } from './command.js';
-import { generateSchema } from './generate-schema/generate-schema.js';
-import { schemaCommand } from './schema.js';
+import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
 
-vi.mock('@clack/prompts', () => ({
-    cancel: vi.fn(),
-    intro: vi.fn(),
-    isCancel: vi.fn(() => false),
-    log: {
-        error: vi.fn(),
-    },
-    outro: vi.fn(),
-    select: vi.fn(),
-    text: vi.fn(),
-}));
+import { schemaDefinition } from './schema.command.js';
 
-vi.mock('../../utilities/utils.js', () => ({
-    abortIfNonInteractive: vi.fn(() => false),
-    withInteractiveTimeout: vi.fn((fn: () => Promise<any>) => fn()),
-}));
+async function inputFields(): Promise<Record<string, any>> {
+    const { input } = await schemaDefinition.schemas();
+    return input['~standard'].jsonSchema.input({ target: JSON_SCHEMA_TARGET }).properties as Record<
+        string,
+        any
+    >;
+}
 
-vi.mock('./generate-schema/generate-schema.js', () => ({
-    generateSchema: vi.fn(),
-}));
+describe('vendure schema', () => {
+    it('declares --project, which --dir cannot be because it names the output directory', async () => {
+        const fields = await inputFields();
 
-describe('schemaCommand()', () => {
-    let consoleLogSpy: ReturnType<typeof vi.spyOn>;
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        delete process.env.VENDURE_RUNNING_IN_CLI;
-        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-        vi.mocked(generateSchema).mockResolvedValue(undefined);
+        expect(fields.project.description).toContain('directory of the Vendure project');
+        expect(fields.dir.description).toContain('Output directory');
     });
 
-    afterEach(() => {
-        delete process.env.VENDURE_RUNNING_IN_CLI;
-        consoleLogSpy.mockRestore();
+    // `--format json` is the host's alias of `--json`, so the schema's own format has another name.
+    it('names the schema format --schema-format, so that --format json means --json', async () => {
+        const fields = await inputFields();
+
+        expect(fields.format).toBeUndefined();
+        expect(fields.schemaFormat.enum).toEqual(['sdl', 'json']);
     });
 
-    it('cleans up the CLI env var after a non-interactive schema generation', async () => {
-        await schemaCommand({ api: 'admin' });
+    it('needs the API, and names its choices', async () => {
+        const result = await runCommandInHarness(schemaDefinition, {});
 
-        expect(generateSchema).toHaveBeenCalledWith({ api: 'admin' });
-        expect(process.env.VENDURE_RUNNING_IN_CLI).toBeUndefined();
+        expect(result.envelope.status).toBe('incomplete');
+        expect(result.envelope.needs).toEqual([expect.objectContaining({ kind: 'input', field: 'api' })]);
     });
 
-    it('declares --project, which --dir cannot be because it names the output directory', () => {
-        const longs = schemaCommandDef.options?.map(option => option.long);
+    it('says that it needs a project when none is found', async () => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'vendure-schema-no-project-'));
+        vi.spyOn(process, 'cwd').mockReturnValue(dir);
+        try {
+            const result = await runCommandInHarness(schemaDefinition, { api: 'admin' });
 
-        expect(longs).toContain('--project <dir>');
-        expect(longs).toContain('--dir <dir>');
-    });
-
-    it('passes the project and the config to the generator', async () => {
-        await expect(
-            schemaCommandDef.action({
-                api: 'shop',
-                dir: 'out',
-                project: 'apps/server',
-                config: 'apps/server/src/vendure-config.ts',
-            }),
-        ).resolves.toBe(0);
-
-        expect(generateSchema).toHaveBeenCalledWith({
-            api: 'shop',
-            dir: 'out',
-            outputDir: 'out',
-            project: 'apps/server',
-            config: 'apps/server/src/vendure-config.ts',
-        });
-    });
-
-    it('passes the project to the generator in interactive mode', async () => {
-        vi.mocked(select).mockResolvedValueOnce('admin').mockResolvedValueOnce('sdl');
-        vi.mocked(text).mockResolvedValueOnce('/tmp').mockResolvedValueOnce('schema.graphql');
-
-        await schemaCommand({ project: 'apps/server' } as any);
-
-        expect(generateSchema).toHaveBeenCalledWith(
-            expect.objectContaining({ api: 'admin', project: 'apps/server' }),
-        );
-    });
-
-    it('cleans up the CLI env var when schema generation throws', async () => {
-        vi.mocked(generateSchema).mockRejectedValueOnce(new Error('schema failed'));
-
-        await expect(schemaCommandDef.action({ api: 'admin' })).resolves.toBe(1);
-
-        expect(log.error).toHaveBeenCalledWith('schema failed');
-        expect(process.env.VENDURE_RUNNING_IN_CLI).toBeUndefined();
-    });
-
-    it('sets a non-zero exit code when interactive schema generation throws', async () => {
-        vi.mocked(select).mockResolvedValueOnce('admin').mockResolvedValueOnce('sdl');
-        vi.mocked(text).mockResolvedValueOnce('/tmp').mockResolvedValueOnce('schema.graphql');
-        vi.mocked(generateSchema).mockRejectedValueOnce(new Error('interactive schema failed'));
-
-        await expect(schemaCommandDef.action(undefined)).resolves.toBe(1);
-
-        expect(log.error).toHaveBeenCalledWith('interactive schema failed');
-        expect(process.env.VENDURE_RUNNING_IN_CLI).toBeUndefined();
+            expect(result.envelope.error).toMatchObject({ code: 'schema.no-project' });
+        } finally {
+            vi.restoreAllMocks();
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

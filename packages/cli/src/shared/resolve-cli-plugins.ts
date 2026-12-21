@@ -9,11 +9,27 @@ import {
     resolveCoreProjectDirectory,
 } from '../utilities/monorepo-utils.js';
 
-import { ProjectCliPluginConfig } from './cli-command-definition.js';
 import { mergeEnvPluginNames, readGlobalCliConfig } from './cli-global-plugin-config.js';
 import { assertCliPlugin, CliPlugin } from './cli-plugin.js';
 import { addDevDependencyCommand, detectProjectPackageManager } from './package-manager.js';
 import { walkUp } from './project-validation.js';
+
+/**
+ * The `vendure.cli` key of a project's `package.json`.
+ *
+ * @since 3.8.0
+ */
+export interface ProjectCliPluginConfig {
+    /**
+     * Allowlist of packages to load as CLI plugins, in registration order.
+     * Extensions of one command, and `afterConsoleLink` hooks, run in this order.
+     * Each must be a direct dependency and declare `vendure.cliPlugin` or
+     * `vendure.commandManifest`.
+     * When missing or empty, no plugins are loaded — disabling a plugin is
+     * simply not listing it.
+     */
+    plugins?: string[];
+}
 
 export interface PackageJsonLike {
     name?: string;
@@ -197,15 +213,6 @@ export interface DiscoveredCliPlugin {
      * Known only for an enabled package that was validated.
      */
     manifestReason?: string;
-}
-
-/**
- * The top-level commands a package contributes, read from its command manifest, so known without
- * loading the package's code. Empty for a package that declares no manifest, or one that cannot be
- * read.
- */
-export function cliPluginCommandNames(plugin: DiscoveredCliPlugin): string[] {
-    return plugin.manifestCommands ?? [];
 }
 
 /** Whether a package's manifest provides the top-level command `commandName`. */

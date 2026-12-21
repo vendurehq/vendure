@@ -4,6 +4,42 @@ generated: true
 ---
 
 
+<a name="add"></a>
+
+## vendure add
+
+Add a feature to your Vendure project.
+
+```bash
+vendure add [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** none. This command runs only on the command line.
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--config <path>` | string | The path to a custom Vendure config file, for a new plugin to be added to. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `command` | array of string or null | The path of the command the person chose, or null when they chose none. |
+
+### Errors
+
+- `add.no-command` (exit code 1)
+
+### Examples
+
+```bash
+vendure add
+vendure add --config ./src/vendure-config.ts
+```
+
 <a name="add-api-extension"></a>
 
 ## vendure add api-extension

@@ -3,11 +3,11 @@
 import type { CommandManifest, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
 import { createRequire } from 'node:module';
-import { resolve as resolvePath } from 'node:path';
 import pc from 'picocolors';
 
 import { recordStartupEnvironment } from './auth/startup-environment.js';
 import { registerManifestCommands } from './command-host/commander-adapter.js';
+import { styleHelpTitle } from './command-host/help-headings.js';
 import {
     CORE_SOURCE,
     describeRefusal,
@@ -16,10 +16,12 @@ import {
     setCommanderPaths,
     TakenCommandPath,
 } from './command-host/manifest.js';
-import { builtinCommandDefs } from './commands/builtins.js';
-import { CommandRegistry } from './shared/command-registry-store.js';
-import { registerCommands, styleHelpTitle } from './shared/command-registry.js';
-import { setPluginExtensionAccessor, setPluginProjectRoot } from './shared/plugin-extensions.js';
+import { registerMcpCommand } from './commands/mcp/register-mcp-command.js';
+import {
+    CliPluginExtensions,
+    setPluginExtensionAccessor,
+    setPluginProjectRoot,
+} from './shared/plugin-extensions.js';
 import { readProjectSelection } from './shared/project-dir-flag.js';
 import {
     CliPluginScopeError,
@@ -68,22 +70,16 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
         '\nAgents: run "vendure guide" for how to use this CLI, --json and the Developer MCP.',
     );
 
-    const registry = new CommandRegistry();
-    registry.registerAll(builtinCommandDefs);
-    // Loaded once: the registry needs its paths, and so does the merge below.
+    // The one command not declared with `defineCommand`, because it speaks MCP over stdio.
+    registerMcpCommand(program);
     let coreManifest: CommandManifest | undefined;
     try {
         coreManifest = await loadCoreManifest();
-        registry.setHostDeclaredCommands(
-            coreManifest.commands.map(command => command.path),
-            process.argv.slice(2),
-        );
     } catch {
-        // Without the manifest, an extension of a host command is a registration conflict, which
-        // refuses the whole plugin.
+        // Reported below, where loading the commands from it fails too.
     }
 
-    // A broken plugin must not take down the CLI: built-ins (including the
+    // A broken plugin must not take down the CLI: the CLI's own commands (including the
     // `plugins` command needed to disable it) stay available.
     // `vendure dev`, `vendure console` and `vendure schema` select a project directory, whose
     // plugins are the ones loaded, such as a plugin that extends `dev`. Read it before loading
@@ -121,32 +117,18 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
                 : 'Failed to load CLI plugin';
         writePluginSkipped(failure.packageName, headline, failure.reason, failure.scope);
     }
+    const extensions = new CliPluginExtensions();
     for (const { packageName, plugin, scope } of loaded) {
         try {
-            registry.applyPlugin(plugin);
+            extensions.add(plugin);
         } catch (e) {
             const reason = e instanceof Error ? e.message : String(e);
             unavailablePackages.set(packageName, 'register');
             writePluginSkipped(packageName, 'Failed to register CLI plugin', reason, scope);
         }
     }
-
-    registerCommands(program, registry.getCommandTree(), {
-        // A command that names its project can run from a directory that is not inside one, such
-        // as the root of a monorepo. The command reports a selection that is not a project, and
-        // several projects with none selected, which the gate would hide with a message that
-        // suggests there is no project.
-        findProjectRoot: projectSelection?.project
-            ? () => resolvePath(projectSelection.project as string)
-            : projectSelection?.ambiguous
-              ? () => process.cwd()
-              : undefined,
-        rootOptions: registry.getRootOptions(),
-        getPluginExtensions: extensionPoint => registry.getPluginExtensions(extensionPoint),
-    });
-    // For the commands declared with `defineCommand`, such as `vendure console link`, which runs
-    // the plugins' `afterConsoleLink` hooks.
-    setPluginExtensionAccessor(extensionPoint => registry.getPluginExtensions(extensionPoint));
+    // For `vendure console link`, which runs the plugins' `afterConsoleLink` hooks.
+    setPluginExtensionAccessor(extensionPoint => extensions.get(extensionPoint));
 
     // Commands declared with `defineCommand` are built from the manifests alone: the CLI's own and
     // those of the enabled plugins. Their declarations load only when one of them runs.
@@ -218,9 +200,8 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
 }
 
 /**
- * The paths of the commands registered with Commander so far, which are the built-in commands. A
- * command with subcommands is a group, which a plugin's manifest may add to. So is a command that
- * the CLI's own manifest adds to, such as `add`, which the merge decides.
+ * The paths of the commands registered with Commander so far, which is `vendure mcp`, so that no
+ * manifest declares a command at one of them.
  */
 function commanderPaths(program: Command): TakenCommandPath[] {
     const paths: TakenCommandPath[] = [];
@@ -258,8 +239,8 @@ function writeScopeError({ scope, origin, reason }: CliPluginScopeError, project
 }
 
 /**
- * Reports a plugin the CLI could not use, and how to disable it. Built-ins stay
- * registered either way, so `vendure plugins remove` remains reachable.
+ * Reports a plugin the CLI could not use, and how to disable it. The CLI's own
+ * commands stay registered either way, so `vendure plugins remove` remains reachable.
  *
  * The suggested command names the scope the plugin was enabled in, because
  * removing it from the other one would report that it was never enabled there
@@ -280,8 +261,8 @@ function writePluginSkipped(
 /**
  * Arguments and command names that mean the user is orienting themselves
  * rather than running a command, so the inactive-plugins hint would be noise.
- * Local to this file: they overlap the registry's reserved lists today, but
- * answer a different question and should not move when those change.
+ * Local to this file: they overlap the reserved commands today, but answer a
+ * different question and should not move when those change.
  */
 const HINT_SUPPRESSING_ARGS = new Set(['--help', '-h', '--version', '-V']);
 const HINT_SUPPRESSING_COMMANDS = new Set(['plugins', 'help']);

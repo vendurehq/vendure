@@ -75,7 +75,7 @@ describe('Globally installed CLI plugins E2E', () => {
 
         const result = await globalInstall.runCliCommand(['plugins', '--json']);
 
-        const { plugins } = JSON.parse(result.stdout);
+        const { plugins } = JSON.parse(result.stdout).output;
         expect(plugins).toEqual([
             expect.objectContaining({
                 packageName: '@vendure-e2e/cloud-cli-plugin',
@@ -160,7 +160,7 @@ describe('Globally installed CLI plugins E2E', () => {
 
         // Removing it from the file would change nothing, so reporting success
         // would be a lie the next invocation contradicts.
-        expect(result.stdout).toContain('enabled by the VENDURE_CLI_PLUGINS environment variable');
+        expect(result.stderr).toContain('enabled by the VENDURE_CLI_PLUGINS environment variable');
         expect(result.stdout).not.toContain('Disabled CLI plugin');
         expect(result.exitCode).toBe(1);
     });
@@ -190,7 +190,7 @@ describe('Globally installed CLI plugins E2E', () => {
 
         const result = await project.runCliCommand(['plugins', '--json']);
 
-        const { plugins } = JSON.parse(result.stdout);
+        const { plugins } = JSON.parse(result.stdout).output;
         expect(plugins).toEqual([
             expect.objectContaining({ packageName, scope: 'project', status: 'enabled' }),
         ]);

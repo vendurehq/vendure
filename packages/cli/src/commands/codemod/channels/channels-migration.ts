@@ -1,4 +1,3 @@
-import { log, spinner } from '@clack/prompts';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
@@ -6,6 +5,7 @@ import { coreSymbolName } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
 import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
@@ -113,25 +113,24 @@ export interface ChannelsTransformOptions {
  *                     If omitted, uses the current working directory.
  */
 export async function channelsMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
 
     let loaded: LoadedProject;
     try {
         loaded = loadProject(targetPath);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         throw e;
     }
     const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
     const mapping = readMappingFile(projectDir);
     const graphqlFiles = await findGraphqlFiles(projectDir);
-    s.stop(
+    report.info(
         `Found ${sourceFiles.length} TypeScript and ${graphqlFiles.length} GraphQL files (using ${tsConfigPath})`,
     );
     warnIfRequestContextLacksScopes(project, projectDir);
     for (const name of mapping.invalid) {
-        log.warn(
+        report.warn(
             `${MAPPING_FILE_NAME}: "${name}" has no valid shape, so it is treated as unmapped. ` +
                 'Use StoreAware, StoreRecord, Owned, PoolScoped or Child.',
         );
@@ -149,7 +148,7 @@ export async function channelsMigration(targetPath?: string) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
             const message = error instanceof Error ? error.message : String(error);
-            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            report.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
             continue;
         }
         rewritten += result.rewritten;
@@ -163,7 +162,7 @@ export async function channelsMigration(targetPath?: string) {
             filesFlagged++;
         }
         if (result.rewritten + result.comments > 0) {
-            log.info(
+            report.info(
                 `Updated: ${filePath} (${result.rewritten} places rewritten, ${result.flagged} flagged)`,
             );
         }
@@ -171,19 +170,19 @@ export async function channelsMigration(targetPath?: string) {
 
     for (const filePath of graphqlFiles) {
         const added = await flagCurrentUserChannelsInFile(filePath).catch((e: unknown) => {
-            log.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
+            report.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
             return 0;
         });
         if (added) {
             comments += added;
             flagged += added;
             filesFlagged++;
-            log.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
+            report.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
         }
     }
     const addedToMapping = writeStarterMapping(projectDir, mapping, unmapped);
     if (addedToMapping.length) {
-        log.warn(
+        report.warn(
             `${mapping.exists ? 'Added' : `Wrote ${MAPPING_FILE_NAME} with`} ${addedToMapping.length} unmapped ` +
                 `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${MAPPING_FILE_NAME}, ` +
                 'then run the codemod again.',
@@ -191,7 +190,7 @@ export async function channelsMigration(targetPath?: string) {
     }
 
     if (rewritten + comments === 0) {
-        log.info(
+        report.info(
             flagged > 0
                 ? `Nothing to change. ${flagged} places flagged on an earlier run are marked "TODO(vendure-v4)", ` +
                       'or "TODO(v4-channels)" by an earlier version, until updated by hand.'
@@ -199,12 +198,11 @@ export async function channelsMigration(targetPath?: string) {
         );
         return;
     }
-    const saveSpinner = spinner();
-    saveSpinner.start('Saving changes...');
+    report.progress('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
+    report.info(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
     if (flagged > 0) {
-        log.warn(
+        report.warn(
             `${flagged} places in ${filesFlagged} files need a manual update. ` +
                 'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.',
         );
@@ -238,13 +236,13 @@ const REWRITE_ACCESSORS = ['store', 'market', 'storeId', 'marketId'];
 function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
     const check = checkRequestContextScopes(project, projectDir);
     if (check === 'missing') {
-        log.warn(
+        report.warn(
             'The RequestContext of the installed @vendure/core lacks `store`, ' +
                 '`market`, `storeId` or `marketId`, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
                 'will not compile until you upgrade to a version that has them.',
         );
     } else if (check === 'unresolved') {
-        log.warn(
+        report.warn(
             'Could not resolve RequestContext from @vendure/core, so it cannot ' +
                 'check that ctx.store, ctx.market, ctx.storeId and ctx.marketId exist. Only reads on a resolved RequestContext are changed.',
         );
