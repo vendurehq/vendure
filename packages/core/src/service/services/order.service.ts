@@ -1224,6 +1224,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
             const variant = await this.orderPurchasabilityChecker.findVariantToAdd(
                 ctx,
+                order,
                 productVariantId,
                 sellerId,
             );

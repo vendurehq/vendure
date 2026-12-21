@@ -4,7 +4,7 @@ import DataLoader from 'dataloader';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { UnpurchasableVariantError } from '../../../common/error/errors';
+import { EntityNotFoundError, UnpurchasableVariantError } from '../../../common/error/errors';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -157,5 +157,45 @@ describe('OrderPurchasabilityChecker DataLoader batching', () => {
         expect(error).toBeInstanceOf(UnpurchasableVariantError);
         expect(error?.productVariantId).toBe(1);
         expect(error?.reason).toBe('NO_BUYER_PRICE');
+    });
+});
+
+describe('OrderPurchasabilityChecker.findVariantToAdd()', () => {
+    // Variant 5 is in Store 2 only. The fake reads the Store as getEntityOrThrow() does.
+    function createChecker() {
+        const getEntityOrThrow = vi.fn(async (_ctx: RequestContext, _type: unknown, id: ID, options: any) => {
+            if (options.storeId != null && options.storeId !== 2) {
+                throw new EntityNotFoundError('ProductVariant', id);
+            }
+            return new ProductVariant({ id });
+        });
+        const checker = Object.create(OrderPurchasabilityChecker.prototype) as OrderPurchasabilityChecker;
+        Object.assign(checker, { connection: { getEntityOrThrow } });
+        return { checker, getEntityOrThrow };
+    }
+
+    // A request in Store 1, which would find the variant in its own Store or in none
+    const ctx = new RequestContext({
+        apiType: 'admin',
+        store: new Store({ id: 1 }),
+        authorizedAsOwnerOnly: false,
+        languageCode: LanguageCode.en,
+        isAuthorized: true,
+    });
+
+    it("finds the shop's own offer in the Store of the Order, whatever the Store of the request", async () => {
+        const { checker } = createChecker();
+
+        await expect(checker.findVariantToAdd(ctx, { storeId: 2 }, 5)).resolves.toEqual(
+            new ProductVariant({ id: 5 }),
+        );
+        await expect(checker.findVariantToAdd(ctx, { storeId: 3 }, 5)).resolves.toBeUndefined();
+    });
+
+    it("does not limit a Seller's offer to the Store, as its Listing does", async () => {
+        const { checker, getEntityOrThrow } = createChecker();
+
+        await expect(checker.findVariantToAdd(ctx, { storeId: 3 }, 5, 7)).resolves.toBeDefined();
+        expect(getEntityOrThrow.mock.calls[0][3]).not.toHaveProperty('storeId');
     });
 });
