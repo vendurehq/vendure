@@ -30,6 +30,10 @@ msgstr "वस्तुहरू चयन गर्नुहोस्"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -131,6 +135,10 @@ msgstr "शीर्षक ५"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "भुक्तानी थप्न असफल"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -257,6 +265,12 @@ msgstr "स्वत: रिफ्रेस: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "शीर्षक"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "स्वास्थ्य जाँचहरू"
@@ -301,8 +315,8 @@ msgid "Go to dashboard"
 msgstr "ड्यासबोर्डमा जानुहोस्"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
-msgstr "{fulfilled, plural, one {{fulfilled} कार्य सफलतापूर्वक रद्द गरियो} other {{fulfilled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
+#~ msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
+#~ msgstr "{fulfilled, plural, one {{fulfilled} कार्य सफलतापूर्वक रद्द गरियो} other {{fulfilled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Seller"
@@ -334,6 +348,10 @@ msgstr "यो ढुवानी विधि योग्य छ कि छै
 msgid "Stock Locations"
 msgstr "स्टक स्थानहरू"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Fulfillment handler"
@@ -356,6 +374,10 @@ msgstr "भूमिकाहरू चयन गर्नुहोस्"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Successfully created role"
 msgstr "भूमिका सफलतापूर्वक सिर्जना गरियो"
+
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
+msgstr "अझै कुनै विकल्प समूहहरू परिभाषित गरिएको छैन। भेरियन्टहरू साझा गुणद्वारा फरक हुँदा विकल्प समूहहरू थप्नुहोस् (जस्तै साइज, रङ, सामग्री)। तिनीहरू बिना, तल भेरियन्टहरू एक-एक गरी थप्नुहोस्।"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
@@ -441,6 +463,7 @@ msgstr "स्टक स्थान सफलतापूर्वक सिर
 msgid "No widgets to add"
 msgstr "थप्नका लागि कुनै विजेटहरू छैनन्"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -538,6 +561,10 @@ msgstr "नयाँ ग्राहक समूह"
 msgid "Create \"{0}\""
 msgstr "\"{0}\" सिर्जना गर्नुहोस्"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "अर्डरहरू लोड गर्न सकिएन"
@@ -577,6 +604,10 @@ msgstr "कर दर"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -629,6 +660,7 @@ msgstr "हामीले स्टक स्तरहरू लोड गर�
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "शहर"
 
@@ -654,6 +686,10 @@ msgstr "लिङ्क हटाउनुहोस्"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "यो फिल्ड पढ्न मात्र हो"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -706,6 +742,10 @@ msgstr "सबै प्रयोगकर्ताहरूलाई देख�
 msgid "Search payment methods..."
 msgstr "भुक्तानी विधिहरू खोज्नुहोस्..."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "अर्डरको लागि ढुवानी ठेगाना हटाइयो"
@@ -750,6 +790,10 @@ msgstr "पछि छ"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "उत्पादन विकल्प सफलतापूर्वक अद्यावधिक गरियो"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -806,6 +850,10 @@ msgstr "के तपाईं निश्चित हुनुहुन्छ
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "साइन इन गर्नुहोस्"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -960,6 +1008,10 @@ msgstr "नेभिगेसन पुष्टि गर्नुहोस्"
 msgid "Complete draft"
 msgstr "मस्यौदा पूरा गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
 msgstr ""
@@ -1050,6 +1102,7 @@ msgstr "पछि स्तम्भ थप्नुहोस्"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "कार्यहरू"
 
@@ -1060,6 +1113,10 @@ msgstr "छुटहरू"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
 msgstr "रिफन्ड टिप्पणी प्रविष्ट गर्नुहोस्"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1095,9 +1152,17 @@ msgstr "संग्रह सिर्जना गर्न असफल"
 msgid "Go to first page"
 msgstr "पहिलो पृष्ठमा जानुहोस्"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "उत्पादन सिर्जना गर्न असफल"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1192,10 +1257,13 @@ msgid "Failed to update zone"
 msgstr "क्षेत्र अपडेट गर्न असफल"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "पासवर्ड"
@@ -1284,6 +1352,10 @@ msgstr "आवंटित"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "अर्डरका लागि कुपन कोड सेट गर्न असफल भयो: {0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1422,6 +1494,7 @@ msgid "Assets"
 msgstr "सम्पत्तिहरू"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "इमेल ठेगाना"
@@ -1526,6 +1599,10 @@ msgstr "नयाँ अर्डर सिमुलेट गरेर तप�
 msgid "No items selected"
 msgstr "कुनै वस्तुहरू चयन गरिएको छैन"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1534,6 +1611,13 @@ msgstr ", {0} चयन गरिएको"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "कुनै देशहरू फेला परेन"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1651,6 +1735,10 @@ msgstr "{0} को नक्कल सेटिङहरू कन्फिग�
 msgid "No variants match the current filter."
 msgstr "हालको फिल्टरसँग मिल्ने कुनै भेरियन्ट छैन।"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Addresses"
@@ -1722,8 +1810,8 @@ msgid "Successfully updated promotion"
 msgstr "प्रमोशन सफलतापूर्वक अपडेट गरियो"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
-msgstr "{rejected, plural, one {{rejected} कार्य रद्द गर्न असफल भयो} other {{rejected} कार्यहरू रद्द गर्न असफल भयो}}"
+#~ msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
+#~ msgstr "{rejected, plural, one {{rejected} कार्य रद्द गर्न असफल भयो} other {{rejected} कार्यहरू रद्द गर्न असफल भयो}}"
 
 #. placeholder {0}: failedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
@@ -1986,6 +2074,7 @@ msgstr "{row} x {col} तालिका सम्मिलित गर्न�
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2050,6 +2139,14 @@ msgstr "नयाँ कर वर्ग"
 #~ msgid "Partial refund completed"
 #~ msgstr "आंशिक फिर्ता सम्पन्न"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
+msgstr "{settled, plural, one {{settled} कार्य पहिले नै समाप्त भइसकेको थियो, त्यसैले रद्द गरिएन} other {{settled} कार्यहरू पहिले नै समाप्त भइसकेका थिए, त्यसैले रद्द गरिएनन्}}"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
 msgstr "कस्टम फिल्डहरू सेट गर्नुहोस्"
@@ -2079,6 +2176,14 @@ msgstr "पूर्वनिर्धारित ढुवानी क्ष�
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "कारण:"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2160,6 +2265,7 @@ msgstr "रिफन्ड आवश्यक"
 msgid "Fulfill order"
 msgstr "अर्डर पूरा गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr "रिसेट लिङ्क पठाउनुहोस्"
@@ -2360,6 +2466,10 @@ msgstr "विकल्प समूह तोक्न असफल भयो"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
 msgstr "सम्पत्ति अपडेट गर्न असफल"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -3225,6 +3335,10 @@ msgstr "सम्पत्तिहरू"
 msgid "Uploading..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "यसले यो उत्पादनबाट सबै विकल्प समूहहरू हटाउनेछ र भेरियन्ट सेटअप छनोटमा फर्काउनेछ।"
@@ -3239,6 +3353,10 @@ msgstr "बिलिङ ठेगाना"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "विशेषता मान थप्नुहोस्"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr ""
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3266,6 +3384,10 @@ msgstr "भूमिका चयन गर्नुहोस्"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "अर्डर रद्द गरियो"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3296,6 +3418,10 @@ msgstr "ड्राफ्ट अर्डरहरू मात्र पूर
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to update product"
 msgstr "उत्पादन अपडेट गर्न असफल"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3370,6 +3496,10 @@ msgstr "{0, plural, one {# संग्रह शीर्ष स्तरमा
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Creating..."
@@ -3428,6 +3558,10 @@ msgstr "बिलिङ ठेगाना परिवर्तन भयो"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -3651,6 +3785,10 @@ msgstr "परिवर्तनहरू सुरक्षित गर्न�
 msgid "Search products..."
 msgstr "उत्पादनहरू खोज्नुहोस्..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "अज्ञात उत्पादन"
@@ -3797,6 +3935,11 @@ msgstr "फोकल पोइन्ट अद्यावधिक गर्न
 msgid "Successfully updated zone"
 msgstr "क्षेत्र सफलतापूर्वक अपडेट गरियो"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "राज्य/प्रान्त"
@@ -3833,6 +3976,10 @@ msgstr "साधारण उत्पादन"
 msgid "Job Queue"
 msgstr "कार्य पंक्ति"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
 msgstr "कृपया बन्द गर्नुअघि API Key सुरक्षित गरिसकेको पुष्टि गर्नुहोस्।"
@@ -3860,6 +4007,10 @@ msgstr "नयाँ पासवर्ड पुष्टि गर्नुह
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
 msgstr "प्रदर्शन भाषा चयन गर्नुहोस्"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
+msgstr ""
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -3911,6 +4062,10 @@ msgstr "ग्लोबल दृश्यहरू व्यवस्थाप�
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "प्रशोधन गर्दै..."
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4017,6 +4172,10 @@ msgstr "बोल्ड"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "उपलब्ध भाषाहरू"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -4282,6 +4441,8 @@ msgstr "न्यून स्टक विजेट"
 msgid "Search API keys..."
 msgstr "API कुञ्जीहरू खोज्नुहोस्..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "पासवर्डहरू मेल खाँदैनन्"
@@ -4298,6 +4459,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Failed to update fulfillment state"
 msgstr "पूर्ति स्थिति अपडेट गर्न असफल"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{cancelled, plural, one {Successfully cancelled {cancelled} job} other {Successfully cancelled {cancelled} jobs}}"
+msgstr "{cancelled, plural, one {{cancelled} कार्य सफलतापूर्वक रद्द गरियो} other {{cancelled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
@@ -4359,6 +4524,10 @@ msgstr "कर कुल"
 msgid "Draft order status"
 msgstr "ड्राफ्ट अर्डर स्थिति"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 msgid "Search variants..."
@@ -4406,6 +4575,10 @@ msgstr "मेट्रिक्स विजेट"
 msgid "Search currencies..."
 msgstr "मुद्राहरू खोज्नुहोस्..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
 msgstr ""
@@ -4414,8 +4587,6 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "च्यानलबाट हटाउनुहोस्"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "शीर्षक"
@@ -4462,6 +4633,10 @@ msgstr "{0} प्रकारहरू"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
 msgstr "भुक्तानी सम्पन्न गर्न असफल"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
@@ -4526,6 +4701,10 @@ msgstr "र"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "ग्राहक समूह सिर्जना गर्न असफल"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -4631,6 +4810,10 @@ msgstr "तपाईंका हालका फिल्टरहरूसँ�
 msgid "Filter variants..."
 msgstr "भेरियन्टहरू फिल्टर गर्नुहोस्..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "अर्को मुद्रामा मूल्य थप्नुहोस्"
@@ -4660,6 +4843,10 @@ msgstr "शीर्षक ४"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "स्टक स्थान अपडेट गर्न असफल"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -4769,6 +4956,10 @@ msgstr "विवरण"
 msgid "Every refund destination must draw from a payment"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Your password is set. Signing you in…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -4776,6 +4967,7 @@ msgstr ""
 msgid "Countries"
 msgstr "देशहरू"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Something went wrong"
@@ -5382,6 +5574,11 @@ msgstr "सबै प्रयोगकर्ताहरूलाई उपल�
 msgid "Search tags..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Failed to create variants"
@@ -5480,6 +5677,7 @@ msgstr "नयाँ विकल्प समूह"
 #~ msgid "Last updated {0}"
 #~ msgstr "अन्तिम अपडेट {0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -5612,6 +5810,10 @@ msgstr "अवस्थित ट्यागहरू सम्पादन व
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "यो ढुवानी विधिको योग्यता जाँचकर्ता शर्तहरू हालको अर्डर र ढुवानी ठेगानाको लागि पूरा भएका छैनन्।"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "कुपन कोड थप्नुहोस्"
@@ -5682,6 +5884,8 @@ msgstr "गलत सामान"
 msgid "Summary of modifications"
 msgstr "परिमार्जनहरूको सारांश"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Reset password"
 msgstr "पासवर्ड रिसेट गर्नुहोस्"
@@ -5916,6 +6120,10 @@ msgstr "अनुसूचित कार्यहरू"
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
 msgstr ""
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
 msgstr "के तपाईं निश्चित हुनुहुन्छ कि तपाईं यो वस्तु मेट्न चाहनुहुन्छ? यो कार्य पूर्ववत गर्न सकिँदैन।"
@@ -6002,6 +6210,7 @@ msgstr "आफ्नो पासवर्ड रिसेट गर्नुह
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "पासवर्ड रिसेट अनुरोध गरियो"
 
@@ -6147,6 +6356,10 @@ msgstr "समूहबाट ग्राहकहरू हटाउन अस
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr "हामीले पछिल्ला ग्राहकहरू लोड गर्न सकेनौं"
@@ -6231,6 +6444,7 @@ msgstr "मूल प्रमाणीकरण रणनीति प्रय
 msgid "Exists"
 msgstr "अवस्थित छ"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6257,9 +6471,17 @@ msgstr "टोकन"
 msgid "Fulfilling..."
 msgstr "पूरा गर्दै..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "संग्रहहरू खोज्नुहोस्..."
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6318,6 +6540,10 @@ msgstr "टाइप गर्नुहोस् र थप्न Enter वा �
 msgid "Edit Note"
 msgstr "टिप्पणी सम्पादन गर्नुहोस्"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
+
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "कुनै एसेट भेटिएन। कृपया फिल्टरहरू समायोजन गर्नुहोस्।"
 
@@ -6369,6 +6595,11 @@ msgstr "ग्लोबल दृश्य मेट्न असफल"
 msgid "Default language"
 msgstr "पूर्वनिर्धारित भाषा"
 
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{unconfirmed, plural, one {Could not confirm whether {unconfirmed} job was cancelled} other {Could not confirm whether {unconfirmed} jobs were cancelled}}"
+msgstr "{unconfirmed, plural, one {{unconfirmed} कार्य रद्द भयो कि भएन पुष्टि गर्न सकिएन} other {{unconfirmed} कार्यहरू रद्द भए कि भएनन् पुष्टि गर्न सकिएन}}"
+
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Status"
@@ -6615,6 +6846,10 @@ msgstr "नयाँ भुक्तानी विधि"
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "नक्कल मान \"{trimmed}\" पहिले नै अवस्थित छ"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
 msgstr "आफ्नो पहिलो ग्राहक सिर्जना गर्नुहोस्"
@@ -6693,6 +6928,10 @@ msgstr "भिडियो"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "भन्दा सानो"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
@@ -6955,9 +7194,17 @@ msgstr "सङ्ग्रह सामग्रीहरूको पूर्�
 msgid "Subtotal"
 msgstr "उप योग"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "भन्दा सानो छ"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Recalculate tax, replacing the tax that was paid"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
@@ -7060,6 +7307,11 @@ msgstr "ठेगाना सम्पादन गर्नुहोस्"
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 msgid "Failed to remove facet from channel: {message}"
 msgstr "च्यानलबाट विशेषता हटाउन असफल: {message}"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7207,10 +7459,6 @@ msgstr "थप ढाँचा विकल्पहरू"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} वस्तु(हरू) फिर्ता गरियो"
 
-#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "No option groups defined yet. Add option groups to create different variants of your product (e.g., Size, Color, Material)"
-msgstr "अझै कुनै विकल्प समूहहरू परिभाषित गरिएको छैन। तपाईंको उत्पादनका विभिन्न भेरियन्टहरू सिर्जना गर्न विकल्प समूहहरू थप्नुहोस् (जस्तै साइज, रङ, सामग्री)"
-
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "नयाँ इमेल:"
@@ -7237,6 +7485,11 @@ msgstr "उत्पादन भेरियन्ट सिर्जना ग
 #: src/lib/components/data-table/data-table.tsx
 msgid "Search..."
 msgstr "खोज्नुहोस्..."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr ""
 
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
@@ -7286,6 +7539,11 @@ msgstr "थप लोड गर्नुहोस्"
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 msgstr ""
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "रिफन्ड सम्पन्न भयो"
@@ -7301,6 +7559,10 @@ msgstr "{count} {entityName} सफलतापूर्वक नक्कल �
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "नयाँ विकल्प समूह"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7335,6 +7597,7 @@ msgstr "अन्डरलाइन"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "बन्द गर्नुहोस्"
 
@@ -7470,6 +7733,10 @@ msgstr "प्रमोशन सफलतापूर्वक सिर्ज�
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "विकल्प"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ManualPaymentInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
+import { ManualPaymentInput, OrderLineInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { DeepPartial, ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError, UserInputError } from '../../common/error/errors';
@@ -171,7 +171,7 @@ export class PaymentService {
             const payment = await this.connection
                 .getRepository(txCtx, Payment)
                 .save(new Payment({ ...result, method, state: initialState }));
-            const { finalize } = await this.paymentStateMachine.transition(
+            const { finalize, cancelled } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
                 payment,
@@ -184,10 +184,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
-            );
-            await finalize();
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
+                );
+                await finalize();
+            }
             return payment;
         });
     }
@@ -280,6 +283,7 @@ export class PaymentService {
         // #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.paymentStateMachine.transition(
                     txCtx,
@@ -288,11 +292,16 @@ export class PaymentService {
                     toState,
                 );
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 const transitionError = txCtx.translate(e.message, { fromState, toState });
                 return new PaymentStateTransitionError({ transitionError, fromState, toState });
             }
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
+            if (cancelled) {
+                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
+                return payment;
+            }
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(fromState, toState, txCtx, payment, payment.order),
             );
@@ -326,7 +335,7 @@ export class PaymentService {
                     state: initialState,
                 }),
             );
-            const { finalize } = await this.paymentStateMachine.transition(
+            const { finalize, cancelled } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
                 payment,
@@ -339,10 +348,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
-            );
-            await finalize();
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
+                );
+                await finalize();
+            }
             return payment;
         });
     }
@@ -708,9 +720,11 @@ export class PaymentService {
         // dedicated transition methods. #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.refundStateMachine.transition(txCtx, order, refund, toState);
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 return new RefundStateTransitionError({
                     transitionError: e.message,
@@ -719,6 +733,10 @@ export class PaymentService {
                 });
             }
             await this.connection.getRepository(txCtx, Refund).save(refund, { reload: false });
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return undefined;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, order),
@@ -734,6 +752,45 @@ export class PaymentService {
     private getPaymentRefundTotal(payment: Payment): number {
         const nonFailedRefunds = payment.refunds?.filter(refund => refund.state !== 'Failed') ?? [];
         return summate(nonFailedRefunds, 'total');
+    }
+
+    /** @internal */
+    async getRefundLineTotal(
+        ctx: RequestContext,
+        inputs: OrderLineInput[],
+        includeUnplacedLines = false,
+    ): Promise<number> {
+        const quantities = new Map<string, number>();
+        for (const input of inputs) {
+            const id = String(input.orderLineId);
+            quantities.set(id, (quantities.get(id) ?? 0) + input.quantity);
+        }
+        const lines = await this.connection.getRepository(ctx, OrderLine).find({
+            where: { id: In(inputs.map(input => input.orderLineId)) },
+            relations: { cancellationLines: true },
+        });
+        const lineIdsDependingOnEarlierRefunds = lines
+            .filter(line => line.refundDependsOnEarlierRefunds())
+            .map(line => line.id);
+        const previousRefunds = lineIdsDependingOnEarlierRefunds.length
+            ? await this.connection.getRepository(ctx, RefundLine).find({
+                  where: {
+                      orderLineId: In(lineIdsDependingOnEarlierRefunds),
+                      refund: { state: Not('Failed') },
+                  },
+              })
+            : [];
+        let total = 0;
+        for (const line of lines) {
+            if (includeUnplacedLines || line.orderPlacedQuantity > 0) {
+                const refunded = previousRefunds.filter(refund => idsAreEqual(refund.orderLineId, line.id));
+                total += line.getRefundAmountForUnits(
+                    quantities.get(String(line.id)) ?? 0,
+                    summate(refunded, 'quantity'),
+                );
+            }
+        }
+        return total;
     }
 
     private async getRefundAmount(
@@ -752,17 +809,7 @@ export class PaymentService {
         // control over refund amounts, especially when multiple payment methods
         // are involved.
         // It is deprecated and will be removed in a future version.
-        let refundOrderLinesTotal = 0;
-        const inputLines = input.lines || [];
-        const orderLines = await this.connection
-            .getRepository(ctx, OrderLine)
-            .find({ where: { id: In(inputLines.map(l => l.orderLineId)) } });
-        for (const line of inputLines) {
-            const orderLine = orderLines.find(l => idsAreEqual(l.id, line.orderLineId));
-            if (orderLine && 0 < orderLine.orderPlacedQuantity) {
-                refundOrderLinesTotal += line.quantity * orderLine.proratedUnitPriceWithTax;
-            }
-        }
+        const refundOrderLinesTotal = await this.getRefundLineTotal(ctx, input.lines ?? []);
         const total = refundOrderLinesTotal + (input.shipping ?? 0) + (input.adjustment ?? 0);
         return { orderLinesTotal: refundOrderLinesTotal, total };
     }

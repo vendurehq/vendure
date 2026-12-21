@@ -24,6 +24,7 @@ import { ResultOf, VariablesOf } from 'gql.tada';
 import { CheckIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { modifyOrderDocument, orderDetailDocument } from '../orders.graphql.js';
 import { toModifyOrderInput } from '../utils/order-utils.js';
@@ -155,7 +156,20 @@ export function OrderModificationPreviewDialog({
 
             input.refunds = refunds;
         }
-        await confirmMutation.mutateAsync(input);
+        try {
+            const result = await confirmMutation.mutateAsync(input);
+            if (result.modifyOrder?.__typename !== 'Order') {
+                toast.error(t`Failed to modify order`, {
+                    description: result.modifyOrder?.message || t`Unknown error`,
+                });
+                return;
+            }
+        } catch (err) {
+            toast.error(t`Failed to modify order`, {
+                description: err instanceof Error ? err.message : t`Unknown error`,
+            });
+            return;
+        }
         onResolve(priceDifference);
     };
 

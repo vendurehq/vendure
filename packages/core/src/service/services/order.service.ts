@@ -42,7 +42,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
-import { EntityManager, In, IsNull, LockNotSupportedOnGivenDriverError } from 'typeorm';
+import { EntityManager, In, IsNull, LockNotSupportedOnGivenDriverError, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -87,14 +87,16 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
-import { Order } from '../../entity/order/order.entity';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
+import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
+import { Order } from '../../entity/order/order.entity';
 import { Payment } from '../../entity/payment/payment.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
@@ -135,6 +137,8 @@ import {
 } from '../helpers/utils/order-utils';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
+import { trackSurchargeTaxLines } from '../helpers/utils/save-surcharge-tax-lines';
+import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
@@ -288,32 +292,17 @@ export class OrderService implements OnApplicationBootstrap {
             'shippingLines',
             'surcharges',
         ];
-        // Any caller requesting `lines.productVariant` (directly or via a sub-relation
-        // path) implies the variant will be loaded into the split lines query and
-        // translated below. TypeORM doesn't honour transitive `eager: true` relations
-        // (like `ProductVariant.translations`) when an explicit `relations` array is
-        // passed to `setFindOptions`, so we inject `taxCategory` and `translations`
-        // ourselves to keep `applyChannelPriceAndTax` + `translator.translate` correct.
-        const wantsLineVariant = effectiveRelations.some(
-            r => r === 'lines.productVariant' || r.startsWith('lines.productVariant.'),
-        );
-        if (relations && wantsLineVariant) {
-            if (!effectiveRelations.includes('lines.productVariant.taxCategory')) {
-                effectiveRelations.push('lines.productVariant.taxCategory');
-            }
-            if (!effectiveRelations.includes('lines.productVariant.translations')) {
-                effectiveRelations.push('lines.productVariant.translations');
-            }
-        }
+        const isLineVariantRelation = (r: string) =>
+            r === 'lines.productVariant' || r.startsWith('lines.productVariant.');
+        const wantsLineVariant = effectiveRelations.some(isLineVariantRelation);
 
-        // Split relations into two groups for different loading strategies:
-        // Main order relations - loaded with 'query' strategy for performance
         const orderRelations = effectiveRelations.filter(r => !r.startsWith('lines'));
-
-        // Lines relations - loaded with 'join' strategy to enable multi-column sorting
         const lineRelations = effectiveRelations
-            .filter(r => r.startsWith('lines.'))
+            .filter(r => r.startsWith('lines.') && !isLineVariantRelation(r))
             .map(r => r.replace('lines.', ''));
+        const variantRelations = effectiveRelations
+            .filter(r => r.startsWith('lines.productVariant.'))
+            .map(r => r.replace('lines.productVariant.', ''));
 
         qb.setFindOptions({
             relations: findOptionsArrayToObject<Order>(orderRelations),
@@ -341,6 +330,9 @@ export class OrderService implements OnApplicationBootstrap {
                     .addOrderBy('line.productVariantId', 'ASC');
 
                 const lines = await linesQb.getMany();
+                if (wantsLineVariant && lines.length) {
+                    await this.loadLineVariants(ctx, lines, variantRelations);
+                }
                 order.lines = lines;
             }
 
@@ -1360,12 +1352,18 @@ export class OrderService implements OnApplicationBootstrap {
             order.payments = await this.getOrderPayments(txCtx, orderId);
             const fromState = order.state;
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.orderStateMachine.transition(txCtx, order, state);
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
+            }
+            if (cancelled) {
+                // An OrderProcess returned `false` from onTransitionStart.
+                return order;
             }
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
             await this.eventBus.publish(new OrderStateTransitionEvent(fromState, state, txCtx, order));
@@ -1414,13 +1412,17 @@ export class OrderService implements OnApplicationBootstrap {
             }
             const fromState = refund.state;
             const toState = state;
-            const { finalize } = await this.refundStateMachine.transition(
+            const { finalize, cancelled } = await this.refundStateMachine.transition(
                 txCtx,
                 refund.payment.order,
                 refund,
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
@@ -2162,6 +2164,30 @@ export class OrderService implements OnApplicationBootstrap {
         ) {
             return new RefundOrderStateError({ orderState: order.state });
         }
+        // The deprecated line-based amount excludes lines that were not part of the placed order,
+        // such as lines that an order modification added. Recording RefundLines for them would mark
+        // unpaid units as refunded, so they are left out of the refund.
+        const legacyLineIds =
+            input.amount || input.targets?.length
+                ? []
+                : (input.lines ?? []).filter(line => 0 < line.quantity).map(line => line.orderLineId);
+        if (legacyLineIds.length) {
+            const unplacedLines = await this.connection.getRepository(ctx, OrderLine).find({
+                where: { id: In(legacyLineIds), orderPlacedQuantity: 0 },
+                select: { id: true },
+            });
+            if (unplacedLines.length) {
+                input = {
+                    ...input,
+                    lines: (input.lines ?? []).filter(
+                        line => !unplacedLines.some(unplaced => idsAreEqual(unplaced.id, line.orderLineId)),
+                    ),
+                };
+                if (!input.lines?.length && !input.shipping && !input.adjustment) {
+                    return new NothingToRefundError();
+                }
+            }
+        }
 
         const createdRefund = await this.paymentService.createRefund(ctx, input, order, payment);
 
@@ -2169,6 +2195,40 @@ export class OrderService implements OnApplicationBootstrap {
             await this.eventBus.publish(new RefundEvent(ctx, order, createdRefund, 'created'));
         }
         return createdRefund;
+    }
+
+    /** @internal */
+    async previewRefundLineTotal(ctx: RequestContext, orderId: ID, lines: OrderLineInput[]): Promise<number> {
+        const order = await this.getOrderOrThrow(ctx, orderId, ['lines', 'lines.cancellationLines']);
+        const refundLines = await this.connection.getRepository(ctx, RefundLine).find({
+            where: { orderLineId: In(lines.map(line => line.orderLineId)), refund: { state: Not('Failed') } },
+        });
+        for (const input of lines) {
+            const line = this.getOrderLineOrThrow(order, input.orderLineId);
+            if (input.quantity < 0) {
+                throw new UserInputError('errorResult.NEGATIVE_QUANTITY_ERROR');
+            }
+            // Cancelled units stay refundable, including units that an order modification added to
+            // a placed line. They do not count on a line that a modification added, which may not
+            // have been paid for.
+            const cancelled =
+                line.orderPlacedQuantity > 0 ? summate(line.cancellationLines ?? [], 'quantity') : 0;
+            const refundable =
+                Math.max(line.orderPlacedQuantity, line.quantity, cancelled + line.quantity) -
+                summate(
+                    refundLines.filter(refundLine => idsAreEqual(refundLine.orderLineId, line.id)),
+                    'quantity',
+                );
+            const requested = summate(
+                lines.filter(other => idsAreEqual(other.orderLineId, line.id)),
+                'quantity',
+            );
+            if (refundable < requested) {
+                throw new UserInputError('errorResult.QUANTITY_TOO_GREAT_ERROR');
+            }
+        }
+        // The Dashboard refunds by amount, so lines that an order modification added are included.
+        return this.paymentService.getRefundLineTotal(ctx, lines, true);
     }
 
     /**
@@ -2257,13 +2317,17 @@ export class OrderService implements OnApplicationBootstrap {
             refund.transactionId = input.transactionId;
             const fromState = refund.state;
             const toState = 'Settled';
-            const { finalize } = await this.refundStateMachine.transition(
+            const { finalize, cancelled } = await this.refundStateMachine.transition(
                 txCtx,
                 refund.payment.order,
                 refund,
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
@@ -2527,6 +2591,35 @@ export class OrderService implements OnApplicationBootstrap {
         }
     }
 
+    private async loadLineVariants(
+        ctx: RequestContext,
+        lines: OrderLine[],
+        relations: string[],
+    ): Promise<void> {
+        const managerWithoutAccessControl = this.connection.getRepository(ctx, ProductVariant).manager;
+        // With eager loading on, TypeORM 0.3 and patchTypeOrmEagerRelationJoins on 1.x join a variant's
+        // prices and translations into one query, which returns one row per price and translation pair.
+        const variants = await managerWithoutAccessControl.find(ProductVariant, {
+            where: { id: In([...new Set(lines.map(line => line.productVariantId))]) },
+            relations: findOptionsArrayToObject<ProductVariant>(
+                withEagerRelationPaths(this.connection.rawConnection.getMetadata(ProductVariant), [
+                    'taxCategory',
+                    ...relations,
+                ]),
+            ),
+            relationLoadStrategy: 'query',
+            loadEagerRelations: false,
+        });
+        const variantsById = new Map(variants.map(variant => [variant.id, variant]));
+        for (const line of lines) {
+            const variant = variantsById.get(line.productVariantId);
+            if (!variant) {
+                throw new EntityNotFoundError('ProductVariant', line.productVariantId);
+            }
+            line.productVariant = variant;
+        }
+    }
+
     private async getOrderOrThrow(
         ctx: RequestContext,
         orderId: ID,
@@ -2659,35 +2752,22 @@ export class OrderService implements OnApplicationBootstrap {
         if (updatedOrderLines?.length) {
             const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
                 this.configService.orderOptions;
+            const entries: Array<{ line: OrderLine; variant: ProductVariant }> = [];
             for (const updatedOrderLine of updatedOrderLines) {
                 const variant = await this.productVariantService.applyChannelPriceAndTax(
                     updatedOrderLine.productVariant,
                     ctx,
                     order,
                 );
-                let priceResult = await orderItemPriceCalculationStrategy.calculateUnitPrice(
-                    ctx,
-                    variant,
-                    updatedOrderLine.customFields || {},
-                    order,
-                    updatedOrderLine.quantity,
-                );
-                const initialListPrice = updatedOrderLine.initialListPrice ?? priceResult.price;
-                if (initialListPrice !== priceResult.price) {
-                    priceResult = await changedPriceHandlingStrategy.handlePriceChange(
-                        ctx,
-                        priceResult,
-                        updatedOrderLine,
-                        order,
-                    );
-                }
-
-                if (updatedOrderLine.initialListPrice == null) {
-                    updatedOrderLine.initialListPrice = initialListPrice;
-                }
-                updatedOrderLine.listPrice = priceResult.price;
-                updatedOrderLine.listPriceIncludesTax = priceResult.priceIncludesTax;
+                entries.push({ line: updatedOrderLine, variant });
             }
+            await setOrderLinePrices(
+                ctx,
+                orderItemPriceCalculationStrategy,
+                order,
+                entries,
+                changedPriceHandlingStrategy,
+            );
         }
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
@@ -2699,6 +2779,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Get the shipping line IDs before doing the order calculation
         // step, which can in some cases change the applied shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
+        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
 
         const updatedOrder = await this.orderCalculator.applyPriceAdjustments(
             ctx,
@@ -2738,6 +2819,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
+        await saveSurchargeTaxLines(ctx, this.connection);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }

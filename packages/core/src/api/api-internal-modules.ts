@@ -44,7 +44,10 @@ import { TagResolver } from './resolvers/admin/tag.resolver';
 import { TaxCategoryResolver } from './resolvers/admin/tax-category.resolver';
 import { TaxRateResolver } from './resolvers/admin/tax-rate.resolver';
 import { ZoneResolver } from './resolvers/admin/zone.resolver';
-import { AdministratorEntityResolver } from './resolvers/entity/administrator-entity.resolver';
+import {
+    AdministratorEntityResolver,
+    AdministratorInviteEntityResolver,
+} from './resolvers/entity/administrator-entity.resolver';
 import { AssetEntityResolver } from './resolvers/entity/asset-entity.resolver';
 import { ChannelEntityResolver } from './resolvers/entity/channel-entity.resolver';
 import { CollectionEntityResolver } from './resolvers/entity/collection-entity.resolver';
@@ -87,6 +90,7 @@ import { RefundLineEntityResolver } from './resolvers/entity/refund-line-entity.
 import { RoleEntityResolver } from './resolvers/entity/role-entity.resolver';
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
+import { TaxLineEntityResolver } from './resolvers/entity/tax-line-entity.resolver';
 import { TaxRateEntityResolver } from './resolvers/entity/tax-rate-entity.resolver';
 import { UserEntityResolver } from './resolvers/entity/user-entity.resolver';
 import { ZoneEntityResolver } from './resolvers/entity/zone-entity.resolver';
@@ -166,6 +170,7 @@ export const entityResolvers = [
     RefundLineEntityResolver,
     RoleEntityResolver,
     ShippingLineEntityResolver,
+    TaxLineEntityResolver,
     UserEntityResolver,
     TaxRateEntityResolver,
     ShippingMethodEntityResolver,
@@ -174,6 +179,7 @@ export const entityResolvers = [
 
 export const adminEntityResolvers = [
     AdministratorEntityResolver,
+    AdministratorInviteEntityResolver,
     CustomerAdminEntityResolver,
     OrderAdminEntityResolver,
     FulfillmentAdminEntityResolver,

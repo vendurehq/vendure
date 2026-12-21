@@ -196,7 +196,9 @@ function JobQueuePage() {
                     cell: ({ row, table }) => {
                         const cancelJobMutation = useMutation({
                             mutationFn: (jobId: string) => api.mutate(cancelJobDocument, { jobId }),
-                            onSuccess: () => {
+                            // A failed request may still have stored the cancellation, so the list
+                            // is refreshed either way.
+                            onSettled: () => {
                                 refreshRef.current();
                             },
                         });

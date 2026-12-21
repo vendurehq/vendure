@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    AdministratorInvitedEvent,
     DefaultMoneyStrategy,
     EntityHydrator,
     EventBus,
@@ -31,8 +32,9 @@ import { afterEach, beforeEach, describe, expect, it, Mock, onTestFinished, vi }
 import { EmailProcessor } from './email-processor';
 import { EmailEventListener } from './event-listener';
 import { NoopEmailGenerator } from './generator/noop-email-generator';
-import { orderConfirmationHandler } from './handler/default-email-handlers';
+import { adminInviteHandler, orderConfirmationHandler } from './handler/default-email-handlers';
 import { EmailEventHandler } from './handler/event-handler';
+import { mockAdminInviteEvent } from './handler/mock-events';
 import { EmailPlugin } from './plugin';
 import { EmailSender } from './sender/email-sender';
 import { FileBasedTemplateLoader } from './template-loader/file-based-template-loader';
@@ -903,6 +905,38 @@ describe('EmailPlugin', () => {
             await pause();
 
             expect(onSend.mock.calls[0][0].bcc).toBe('bcc@example.com');
+        });
+    });
+
+    describe('adminInviteHandler', () => {
+        const ctx = RequestContext.deserialize({
+            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _languageCode: LanguageCode.en,
+        } as any);
+
+        beforeEach(async () => {
+            await initPluginWithHandlers([adminInviteHandler], {
+                templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../templates')),
+                globalTemplateVars: { adminInviteUrl: 'https://my-server.com/dashboard/accept-invite' },
+            });
+        });
+
+        it('sends the invite link, the inviter and the link lifetime to the invited Administrator', async () => {
+            const { administrator, user, invitedBy, expiresAt } = mockAdminInviteEvent;
+            await eventBus.publish(
+                new AdministratorInvitedEvent(ctx, administrator, user, invitedBy, expiresAt),
+            );
+            await pause();
+
+            expect(onSend).toHaveBeenCalledTimes(1);
+            const email = onSend.mock.calls[0][0];
+            expect(email.recipient).toBe('admin@test.com');
+            expect(email.subject).toBe("You've been invited as an administrator");
+            expect(email.body).toContain(
+                'https://my-server.com/dashboard/accept-invite?token=MjAxOS0wNC0xNVQxMzozMDozOC43MjFa_MA2FR6HRZBW7JWD6',
+            );
+            expect(email.body).toContain('Super Admin added you');
+            expect(email.body).toContain('expires in 7 days');
         });
     });
 

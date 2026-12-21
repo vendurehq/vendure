@@ -31,7 +31,7 @@ export function AssetProperties({ asset }: Readonly<AssetPropertiesProps>) {
                 <Label>
                     <Trans>File Size</Trans>
                 </Label>
-                <p className="text-sm text-muted-foreground">{formatFileSize(asset.fileSize)}</p>
+                <p className="text-sm text-muted-foreground"><bdi dir="ltr">{formatFileSize(asset.fileSize)}</bdi></p>
             </div>
 
             <div>
@@ -39,7 +39,7 @@ export function AssetProperties({ asset }: Readonly<AssetPropertiesProps>) {
                     <Trans>Dimensions</Trans>
                 </Label>
                 <p className="text-sm text-muted-foreground">
-                    {asset.width} x {asset.height}
+                    <bdi dir="ltr">{asset.width} × {asset.height}</bdi>
                 </p>
             </div>
         </div>

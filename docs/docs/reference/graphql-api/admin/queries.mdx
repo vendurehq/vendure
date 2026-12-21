@@ -54,6 +54,27 @@ generated: true
 }`}
 </GraphQLDoc>
 
+<a name="administratorinvite"></a>
+
+## administratorInvite
+
+<GraphQLDoc
+  type="query"
+  typeName="administratorInvite"
+  typeLinks={{
+    AdministratorInviteResult: '/reference/graphql-api/admin/object-types#administratorinviteresult',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Looks up the invite with the given token, so that the page which accepts it can show who it is
+for. Looking it up does not use the token up: only \`acceptAdministratorInvite\` does.
+"""
+type Query {
+  administratorInvite(token: String!): AdministratorInviteResult!
+}`}
+</GraphQLDoc>
+
 <a name="administrators"></a>
 
 ## administrators
@@ -750,6 +771,30 @@ type Query {
 {`"""Used for real-time previews of the contents of a Collection"""
 type Query {
   previewCollectionVariants(input: PreviewCollectionVariantsInput!, options: ProductVariantListOptions): ProductVariantList!
+}`}
+</GraphQLDoc>
+
+<a name="previewrefundlinetotal"></a>
+
+## previewRefundLineTotal
+
+<GraphQLDoc
+  type="query"
+  typeName="previewRefundLineTotal"
+  typeLinks={{
+    Money: '/reference/graphql-api/admin/object-types#money',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    OrderLineInput: '/reference/graphql-api/admin/input-types#orderlineinput',
+  }}
+>
+{`"""
+Returns the tax-inclusive refund amount for the given units, excluding shipping. Units that were
+cancelled are valued at the price recorded when they were cancelled, for lines priced by
+\`OrderItemPriceCalculationStrategy.calculateLinePrices\`. Returns an error if more units are
+requested than the line can still refund.
+"""
+type Query {
+  previewRefundLineTotal(orderId: ID!, lines: [OrderLineInput!]!): Money!
 }`}
 </GraphQLDoc>
 
