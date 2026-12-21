@@ -292,12 +292,12 @@ describe('storeOrderPriceSnapshot()', () => {
 
     it('stores the parts by ID when the result lists them in another order than the Order', () => {
         const twoOfEach = () => {
-            const o = order();
-            o.lines.push(new OrderLine({ ...o.lines[0], id: 2, adjustments: [], taxLines: [] }));
-            o.shippingLines.push(
-                new ShippingLine({ ...o.shippingLines[0], id: 2, adjustments: [], taxLines: [] }),
+            const withTwo = order();
+            withTwo.lines.push(new OrderLine({ ...withTwo.lines[0], id: 2, adjustments: [], taxLines: [] }));
+            withTwo.shippingLines.push(
+                new ShippingLine({ ...withTwo.shippingLines[0], id: 2, adjustments: [], taxLines: [] }),
             );
-            return o;
+            return withTwo;
         };
         const o = twoOfEach();
         const priced = result({
