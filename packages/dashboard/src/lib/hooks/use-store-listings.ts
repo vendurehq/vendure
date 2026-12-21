@@ -131,6 +131,34 @@ const PRODUCT_UPDATE_PERMISSIONS = ['UpdateCatalog', 'UpdateProduct'] as const;
 const VARIANT_UPDATE_PERMISSIONS = ['UpdateCatalog'] as const;
 
 /**
+ * The search term and the page of a listings table. A new owner or scope starts again with no
+ * search on the first page.
+ */
+function useListingSearchPaging(ownerId: string, scopeKey: string) {
+    const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
+    const [pageState, setPageState] = useState({ page: 0, search: '' });
+
+    // Derive the effective page synchronously with debouncedSearch to avoid an intermediate fetch
+    // for page 0 with the old search term while typing from page > 0.
+    const page = pageState.search === debouncedSearch ? pageState.page : 0;
+
+    const setPage = useCallback(
+        (nextPage: number) => {
+            setPageState({ page: nextPage, search: debouncedSearch });
+        },
+        [debouncedSearch],
+    );
+
+    useEffect(() => {
+        setSearchTerm('');
+        setPageState({ page: 0, search: '' });
+    }, [ownerId, scopeKey]);
+
+    return { searchTerm, setSearchTerm, debouncedSearch, page, setPage };
+}
+
+/**
  * @description
  * Loads paged per-Store listing status for a Product via `productStoreListings`, and provides
  * mutations to list, pause, resume, unlist, and approve pending Seller Listings in each Store.
@@ -153,29 +181,10 @@ export function useProductStoreListings(
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
 
-    const [searchTerm, setSearchTermState] = useState('');
-    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
-    const [pageState, setPageState] = useState({ page: 0, search: '' });
-
-    // Derive effective page synchronously with debouncedSearch to avoid an intermediate fetch
-    // for page 0 with the old search term while typing from page > 0.
-    const page = pageState.search === debouncedSearch ? pageState.page : 0;
-
-    const setPage = useCallback(
-        (nextPage: number) => {
-            setPageState({ page: nextPage, search: debouncedSearch });
-        },
-        [debouncedSearch],
+    const { searchTerm, setSearchTerm, debouncedSearch, page, setPage } = useListingSearchPaging(
+        productId,
+        scopeKey,
     );
-
-    const setSearchTerm = useCallback((term: string) => {
-        setSearchTermState(term);
-    }, []);
-
-    useEffect(() => {
-        setSearchTermState('');
-        setPageState({ page: 0, search: '' });
-    }, [productId, scopeKey]);
 
     const storeCodeFilter = isStoreScoped ? store?.code : debouncedSearch || undefined;
     const queryKey = useMemo(
@@ -397,27 +406,10 @@ export function useProductVariantStoreListings(
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
 
-    const [searchTerm, setSearchTermState] = useState('');
-    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
-    const [pageState, setPageState] = useState({ page: 0, search: '' });
-
-    const page = pageState.search === debouncedSearch ? pageState.page : 0;
-
-    const setPage = useCallback(
-        (nextPage: number) => {
-            setPageState({ page: nextPage, search: debouncedSearch });
-        },
-        [debouncedSearch],
+    const { searchTerm, setSearchTerm, debouncedSearch, page, setPage } = useListingSearchPaging(
+        productVariantId,
+        scopeKey,
     );
-
-    const setSearchTerm = useCallback((term: string) => {
-        setSearchTermState(term);
-    }, []);
-
-    useEffect(() => {
-        setSearchTermState('');
-        setPageState({ page: 0, search: '' });
-    }, [productVariantId, scopeKey]);
 
     const storeCodeFilter = isStoreScoped ? store?.code : debouncedSearch || undefined;
     const queryKey = useMemo(
