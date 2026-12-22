@@ -14,8 +14,7 @@ import {
     NumberOperators,
     StringOperators,
 } from '../../../common/types/common-types';
-import { getDatabaseType, VendureDatabaseType } from '../../../connection/database-type';
-import { isPostgresDatabase } from '../../../connection/timezone-utils';
+import { VendureDatabaseType, getDatabaseType, isPostgresDatabase } from '../../../connection/database-type';
 import { VendureEntity } from '../../../entity/base/base.entity';
 
 import { escapeCalculatedColumnExpression, getColumnMetadata } from './connection-utils';
@@ -257,6 +256,37 @@ function isPropertyUsedInFilter(
     return false;
 }
 
+/**
+ * The escape character of the LIKE patterns which the `contains`, `notContains` and `inList`
+ * operators build. A backslash would need escaping in the SQL string literal on MySQL and MariaDB
+ * but not on Postgres, so a character which needs it on no driver is used instead.
+ */
+const LIKE_ESCAPE_CHAR = '!';
+
+/**
+ * The `ESCAPE` clause which follows each LIKE pattern built here. SQLite has no default escape
+ * character, so every driver gets the same explicit one.
+ *
+ * @internal
+ */
+export const LIKE_ESCAPE_CLAUSE = `ESCAPE '${LIKE_ESCAPE_CHAR}'`;
+
+/**
+ * @description
+ * Escapes the LIKE wildcards `%` and `_`, and the escape character itself, so that the value
+ * matches literally in a pattern followed by {@link LIKE_ESCAPE_CLAUSE}.
+ *
+ * @internal
+ */
+export function escapeLikeWildcards(value: string): string {
+    return value.replace(/[!%_]/g, char => `${LIKE_ESCAPE_CHAR}${char}`);
+}
+
+function containsPattern(operand: unknown): string {
+    const value = typeof operand === 'string' ? operand.trim() : String(operand);
+    return `%${escapeLikeWildcards(value)}%`;
+}
+
 function buildWhereCondition(
     fieldName: string,
     operator: Operator,
@@ -279,19 +309,15 @@ function buildWhereCondition(
         case 'contains': {
             const LIKE = dbType === 'postgres' ? 'ILIKE' : 'LIKE';
             return {
-                clause: `${fieldName} ${LIKE} :arg${argIndex}`,
-                parameters: {
-                    // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-                    [`arg${argIndex}`]: `%${typeof operand === 'string' ? operand.trim() : operand}%`,
-                },
+                clause: `${fieldName} ${LIKE} :arg${argIndex} ${LIKE_ESCAPE_CLAUSE}`,
+                parameters: { [`arg${argIndex}`]: containsPattern(operand) },
             };
         }
         case 'notContains': {
             const LIKE = dbType === 'postgres' ? 'ILIKE' : 'LIKE';
             return {
-                clause: `${fieldName} NOT ${LIKE} :arg${argIndex}`,
-                // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-                parameters: { [`arg${argIndex}`]: `%${operand.trim()}%` },
+                clause: `${fieldName} NOT ${LIKE} :arg${argIndex} ${LIKE_ESCAPE_CLAUSE}`,
+                parameters: { [`arg${argIndex}`]: containsPattern(operand) },
             };
         }
         case 'in': {

@@ -49,19 +49,19 @@ const SHAPE_DECLARATIONS: Record<
         imports: ['StoreRecord', 'StoreRecordColumns', 'ID', 'Store'],
     },
     Owned: {
-        decorator: 'OwnerColumns',
+        decorator: 'OwnedColumns',
         members: [
             'ownerStoreId: ID | null;',
             'ownerStore?: Store | null;',
             'ownerSellerId: ID | null;',
             'ownerSeller?: Seller | null;',
         ],
-        imports: ['Owned', 'OwnerColumns', 'ID', 'Store', 'Seller'],
+        imports: ['Owned', 'OwnedColumns', 'ID', 'Store', 'Seller'],
     },
     PoolScoped: {
-        decorator: 'PoolScopedColumn',
+        decorator: 'PoolScopedColumns',
         members: ['poolId: ID;', 'pool?: CustomerPool;'],
-        imports: ['PoolScoped', 'PoolScopedColumn', 'ID', 'CustomerPool'],
+        imports: ['PoolScoped', 'PoolScopedColumns', 'ID', 'CustomerPool'],
     },
 };
 

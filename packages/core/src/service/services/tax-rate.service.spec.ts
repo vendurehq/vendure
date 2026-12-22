@@ -231,7 +231,14 @@ function createService() {
     // Use the real implementation so that falsy values and nested `_and` / `_or` are handled as in production
     listQueryBuilder.filterObjectHasProperty =
         ListQueryBuilder.prototype.filterObjectHasProperty.bind(listQueryBuilder);
-    const service = new TaxRateService({} as any, {} as any, listQueryBuilder, {} as any, {} as any);
+    const service = new TaxRateService(
+        {} as any,
+        {} as any,
+        listQueryBuilder,
+        {} as any,
+        {} as any,
+        {} as any,
+    );
     return { service, build };
 }
 

@@ -2,7 +2,6 @@ import { Adjustment } from '@vendure/common/lib/generated-types';
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
-import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
 import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { cachedPriceValues } from '../../../common/order-pricing/part-price-cache';
 import {
@@ -258,18 +257,16 @@ export function toListPriceBasis(
  * The values of a part are computed once per state of its inputs, by `cachedPriceValues()`, which
  * the order totals and the tax from the rates read as well. A changed price, quantity, adjustment
  * amount or tax rate (also one changed in place) computes them again. Without the cache every read
- * of one field would compute all of them, and the steps read every line after each change. While
- * `readWithFrozenPriceInputs()` runs, each part checks its inputs once. `discounts` copies whole
- * adjustments, so it is computed on each read.
+ * of one field would compute all of them, and the steps read every line after each change.
+ * `discounts` copies whole adjustments, so it is computed on each read.
  */
 export function defineLivePrices(copy: Order) {
-    const readState = priceReadState(copy);
     const live = <T extends object>(
         part: T,
         compute: (part: T) => object,
         discounts?: (part: T) => unknown,
     ) => {
-        const prices = () => cachedPriceValues(part, compute, readState.epoch) as any;
+        const prices = () => cachedPriceValues(part, compute) as any;
         for (const key of Object.keys(prices())) {
             Object.defineProperty(part, key, {
                 get: () => prices()[key],

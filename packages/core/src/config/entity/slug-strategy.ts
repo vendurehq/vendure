@@ -27,7 +27,7 @@ export interface SlugGenerateParams {
  * The scope within which a slug must be unique (per language).
  *
  * - `'store'`: unique in each Store the entity is in. That includes the global entities which a
- *   Store with `globalCatalog: ALL` lists without a row. Global entities are also unique among
+ *   Store with `globalCatalog: ALL_EXCEPT` lists without a row. Global entities are also unique among
  *   themselves. An entity which is in no Store is unique among all entities.
  * - `'global'`: unique across all Stores.
  *
@@ -67,7 +67,7 @@ export interface SlugUniquenessScopeParams {
     /**
      * The Stores the entity is in, or will be in: for a new entity, the active Store; for an
      * assignment, the target Store. The Stores which list a global entity only because their
-     * `globalCatalog` is `ALL` are not included.
+     * `globalCatalog` is `ALL_EXCEPT` are not included.
      */
     storeIds: ID[];
 }

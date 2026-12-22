@@ -20,46 +20,39 @@ import {
 
 import { RequestContext } from '../api/common/request-context';
 import { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
-import {
-    TRANSACTION_ISOLATION_LEVEL_KEY,
-    TRANSACTION_MANAGER_KEY,
-    TRANSACTION_NO_RETRY_KEY,
-} from '../common/constants';
+import { TRANSACTION_ISOLATION_LEVEL_KEY, TRANSACTION_NO_RETRY_KEY } from '../common/constants';
 import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
 import { Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
 import { isStoreScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
-import { getAssignmentScopeId } from '../entity/channel-assignment/assignment-scope-id';
+import { getAssignmentScopeId } from '../entity/store-assignment/assignment-scope-id';
 import {
-    getChannelAssignmentEntities,
-    LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    getStoreAssignmentEntities,
+    LOADED_STORE_ASSIGNMENT_PROPERTY,
     rowFilterSql,
-} from '../entity/channel-assignment/channel-assignment-registry';
+} from '../entity/store-assignment/store-assignment-registry';
 import {
-    applyChannelCustomFields,
-    assertChannelCustomFieldsWritable,
-    persistChannelCustomFields,
-} from '../entity/channel-assignment/channel-custom-fields';
-import {
-    getStoreCatalogAssignment,
-    restrictToStoreMembers,
-} from '../service/helpers/channel-assignment/store-catalog-membership';
-import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
-import { getStoreScope, restrictToStore, StoreScope } from '../service/helpers/utils/store-scope';
-import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
+    applyStoreCustomFields,
+    assertStoreCustomFieldsWritable,
+    persistStoreCustomFields,
+} from '../entity/store-assignment/store-custom-fields';
 
-import { getDatabaseType } from './database-type';
+import { getDatabaseType, isPostgresDatabase } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
-import { applyOwnerFilter } from './owner-filter';
 import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
-import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
-import { isPostgresDatabase } from './timezone-utils';
+import { applyOwnerFilter } from './scope/owner-filter';
+import { getReadPoolId, isPoolScoped, restrictToPool } from './scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from './scope/seller-read-scope';
+import { getStoreCatalogAssignment, restrictToStoreMembers } from './scope/store-catalog-membership';
+import { getStoreScope, restrictToStore, StoreScope } from './scope/store-scope';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
+import { getTransactionManager } from './transaction-context';
 import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
+import { joinTreeRelationsDynamically } from './tree-relations-qb-joiner';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
 /**
@@ -120,9 +113,9 @@ const QB_TERMINAL_METHODS = new Set([
 
 /**
  * Repository read methods after which the Store-scoped custom fields of the loaded entities are
- * set on their `customFields` (see {@link applyChannelCustomFields}).
+ * set on their `customFields` (see {@link applyStoreCustomFields}).
  */
-const CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
+const STORE_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
     'find',
     'findBy',
     'findOne',
@@ -137,7 +130,7 @@ const CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
  * SelectQueryBuilder methods which return entities, after which their Store-scoped custom fields
  * are set.
  */
-const CHANNEL_CUSTOM_FIELDS_QB_METHODS = new Set([
+const STORE_CUSTOM_FIELDS_QB_METHODS = new Set([
     'getMany',
     'getOne',
     'getOneOrFail',
@@ -206,7 +199,7 @@ export class TransactionalConnection {
         },
     ): Repository<Entity> {
         if (ctx) {
-            const transactionManager = this.getTransactionManager(ctx);
+            const transactionManager = getTransactionManager(ctx);
             let repo: Repository<Entity>;
             if (transactionManager) {
                 repo = transactionManager.getRepository(target);
@@ -219,8 +212,8 @@ export class TransactionalConnection {
             if (strategy?.applyAccessControl && typeof target === 'function') {
                 repo = this.wrapWithAccessControl(repo, target, ctx, strategy);
             }
-            if (this.readsChannelCustomFields(target)) {
-                repo = wrapWithChannelCustomFields(repo, ctx, this.getStoreScopedEntities());
+            if (this.readsStoreCustomFields(target)) {
+                repo = wrapWithStoreCustomFields(repo, ctx, this.getStoreScopedEntities());
             }
             return repo;
         }
@@ -335,7 +328,7 @@ export class TransactionalConnection {
      * `isolationLevel`, it starts at {@link TransactionalConnection}`.getDefaultIsolationLevel()`.
      */
     async startTransaction(ctx: RequestContext, isolationLevel?: TransactionIsolationLevel) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         const queryRunner = transactionManager?.queryRunner;
         if (queryRunner?.isTransactionActive === false) {
             const level = this.transactionWrapper.resolveIsolationLevel(isolationLevel, this.rawConnection);
@@ -355,7 +348,7 @@ export class TransactionalConnection {
      * {@link EntityInterceptor} rejected a write of the transaction.
      */
     async commitOpenTransaction(ctx: RequestContext) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
             const rejection = this.transactionStorage.getRunningTransaction(
                 transactionManager.queryRunner,
@@ -374,7 +367,7 @@ export class TransactionalConnection {
      * Transaction decorator in manual mode.
      */
     async rollBackTransaction(ctx: RequestContext) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
             await transactionManager.queryRunner.rollbackTransaction();
         }
@@ -466,7 +459,7 @@ export class TransactionalConnection {
             return [];
         }
         const lockManager = this.getRowLockManager(ctx, options);
-        const qb = (lockManager ?? this.getTransactionManager(ctx) ?? this.rawConnection.manager)
+        const qb = (lockManager ?? getTransactionManager(ctx) ?? this.rawConnection.manager)
             .getRepository(entityType)
             .createQueryBuilder('entity')
             .where(where)
@@ -484,7 +477,7 @@ export class TransactionalConnection {
      * rejected by Postgres), or filters, which could leave rows unlocked.
      */
     private getRowLockManager(ctx: RequestContext, options?: LockRowOptions): EntityManager | undefined {
-        return this.getRowLockSkipReason(ctx, options) ? undefined : this.getTransactionManager(ctx);
+        return this.getRowLockSkipReason(ctx, options) ? undefined : getTransactionManager(ctx);
     }
 
     /**
@@ -495,7 +488,7 @@ export class TransactionalConnection {
      * @internal
      */
     getRowLockSkipReason(ctx: RequestContext, options?: LockRowOptions): RowLockSkipReason | undefined {
-        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        const queryRunner = getTransactionManager(ctx)?.queryRunner;
         const reason = getRowLockSkipReason(this.rawConnection, queryRunner);
         if (reason) {
             return reason;
@@ -557,7 +550,7 @@ export class TransactionalConnection {
      * @since 4.0.0
      */
     preventTransactionRetry(ctx: RequestContext): void {
-        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        const queryRunner = getTransactionManager(ctx)?.queryRunner;
         if (queryRunner) {
             queryRunner.data[TRANSACTION_NO_RETRY_KEY] = true;
         }
@@ -603,7 +596,7 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
-        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        // A Seller context may pass no Store (see `ReadScope.storeId`): the key alone scopes its read
         const sellerScoped = readsSellerRowsOnly(ctx) && 'storeId' in options;
         const scoped = sellerScoped || [options.owners, options.storeId].some(o => o != null);
         if ([options.owners, options.storeId].filter(o => o != null).length > 1) {
@@ -976,9 +969,9 @@ export class TransactionalConnection {
     /**
      * Whether reads of the given entity type should set the Store-scoped custom fields of the
      * loaded entities: only when some entity has Store-scoped custom fields, and not for the
-     * channel assignment entities themselves, which hold those values.
+     * Store assignment entities themselves, which hold those values.
      */
-    private readsChannelCustomFields(target: unknown): boolean {
+    private readsStoreCustomFields(target: unknown): boolean {
         if (this.hasStoreScopedCustomFields === undefined) {
             this.hasStoreScopedCustomFields = Object.values(this.configService.customFields ?? {}).some(
                 fields => fields?.some(isStoreScopedCustomField),
@@ -986,7 +979,7 @@ export class TransactionalConnection {
         }
         return (
             this.hasStoreScopedCustomFields &&
-            !(typeof target === 'function' && getChannelAssignmentEntities().has(target as Type<any>))
+            !(typeof target === 'function' && getStoreAssignmentEntities().has(target as Type<any>))
         );
     }
 
@@ -1005,10 +998,6 @@ export class TransactionalConnection {
             );
         }
         return this.storeScopedEntities;
-    }
-
-    private getTransactionManager(ctx: RequestContext): EntityManager | undefined {
-        return (ctx as any)[TRANSACTION_MANAGER_KEY];
     }
 }
 
@@ -1046,16 +1035,16 @@ function wrapQueryBuilder<Entity extends ObjectLiteral>(
 /**
  * Wraps a repository so that the entities loaded by its reads, and by the reads of its
  * QueryBuilders, get the values of their Store-scoped custom fields in the Store of `ctx` on
- * their `customFields` object. See `ChannelAssignmentService.applyChannelCustomFields()`.
+ * their `customFields` object. See `StoreCustomFieldService.applyStoreCustomFields()`.
  *
  * If the repository's entity has Store-scoped custom fields, its reads join the entity's
  * assignment row in that Store, so that
  * only entities loaded as relations take a query, and `save()` writes the Store-scoped values
  * changed on the saved entities to that Store (see
- * `ChannelAssignmentService.persistChannelCustomFields()`). A context without a Store reads `null`,
+ * `StoreCustomFieldService.persistStoreCustomFields()`). A context without a Store reads `null`,
  * and `save()` throws if a Store-scoped value changed.
  */
-function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
+function wrapWithStoreCustomFields<Entity extends ObjectLiteral>(
     repo: Repository<Entity>,
     ctx: RequestContext,
     storeScopedEntities: Set<unknown>,
@@ -1068,7 +1057,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
         get(obj, prop, receiver) {
             if (prop === 'createQueryBuilder') {
                 return (...args: any[]) =>
-                    wrapQueryBuilderWithChannelCustomFields(
+                    wrapQueryBuilderWithStoreCustomFields(
                         (obj as any).createQueryBuilder(...args),
                         ctx,
                         storeScopedEntities,
@@ -1078,13 +1067,13 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                 // Writes the Store-scoped values changed on the saved entities to the ctx Store
                 return async (...args: any[]) => {
                     // Before the save, so that a save without a Store writes nothing
-                    assertChannelCustomFieldsWritable(ctx, args[0], obj.metadata.target);
+                    assertStoreCustomFieldsWritable(ctx, args[0], obj.metadata.target);
                     const result = await (obj as any).save(...args);
-                    await persistChannelCustomFields(ctx, result, obj.metadata.target);
+                    await persistStoreCustomFields(ctx, result, obj.metadata.target);
                     return result;
                 };
             }
-            if (typeof prop === 'string' && CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS.has(prop)) {
+            if (typeof prop === 'string' && STORE_CUSTOM_FIELDS_REPOSITORY_METHODS.has(prop)) {
                 if (joinsAssignment) {
                     // Run the read as a QueryBuilder query, which joins the assignment row
                     return (options: any = {}) => {
@@ -1101,7 +1090,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                             }
                             findOptions = { ...findOptions, take: 1 };
                         }
-                        const qb = wrapQueryBuilderWithChannelCustomFields(
+                        const qb = wrapQueryBuilderWithStoreCustomFields(
                             (obj as any).createQueryBuilder(obj.metadata.name),
                             ctx,
                             storeScopedEntities,
@@ -1121,7 +1110,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                 }
                 return async (...args: any[]) => {
                     const result = await (obj as any)[prop](...args);
-                    await applyChannelCustomFields(ctx, result);
+                    await applyStoreCustomFields(ctx, result);
                     return result;
                 };
             }
@@ -1130,18 +1119,18 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     });
 }
 
-function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
+function wrapQueryBuilderWithStoreCustomFields<Entity extends ObjectLiteral>(
     qb: SelectQueryBuilder<Entity>,
     ctx: RequestContext,
     storeScopedEntities: Set<unknown>,
 ): SelectQueryBuilder<Entity> {
     return new Proxy(qb, {
         get(obj, prop, receiver) {
-            if (typeof prop === 'string' && CHANNEL_CUSTOM_FIELDS_QB_METHODS.has(prop)) {
+            if (typeof prop === 'string' && STORE_CUSTOM_FIELDS_QB_METHODS.has(prop)) {
                 return async (...args: any[]) => {
-                    joinChannelAssignment(obj, ctx, storeScopedEntities);
+                    joinStoreAssignment(obj, ctx, storeScopedEntities);
                     const result = await (obj as any)[prop](...args);
-                    await applyChannelCustomFields(ctx, result);
+                    await applyStoreCustomFields(ctx, result);
                     return result;
                 };
             }
@@ -1153,13 +1142,13 @@ function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
 /**
  * If the main entity of the query has Store-scoped custom fields, joins its assignment row in the
  * Store of `ctx`, unless the query already loads it (the ListQueryBuilder's
- * `loadChannelAssignment` option).
+ * `loadStoreAssignment` option).
  *
  * Queries with a lock or a GROUP BY are left as they are: Postgres rejects `FOR UPDATE` on the
  * nullable side of an outer join, and the joined columns are not in the GROUP BY. The rows of their
- * entities are loaded by a separate query instead (see `applyChannelCustomFields()`).
+ * entities are loaded by a separate query instead (see `applyStoreCustomFields()`).
  */
-function joinChannelAssignment(
+function joinStoreAssignment(
     qb: SelectQueryBuilder<any>,
     ctx: RequestContext,
     storeScopedEntities: Set<unknown>,
@@ -1175,7 +1164,7 @@ function joinChannelAssignment(
         return;
     }
     const target = mainAlias.metadata.target;
-    const property = `${mainAlias.name}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`;
+    const property = `${mainAlias.name}.${LOADED_STORE_ASSIGNMENT_PROPERTY}`;
     if (
         !storeScopedEntities.has(target) ||
         qb.expressionMap.joinAttributes.some(join => join.mapToProperty === property)
@@ -1187,7 +1176,7 @@ function joinChannelAssignment(
         return;
     }
     const { assignmentTarget, options, scopeColumn, scopeId } = assignment;
-    const alias = `${mainAlias.name}__channelAssignment`;
+    const alias = `${mainAlias.name}__storeAssignment`;
     qb.leftJoinAndMapOne(
         property,
         assignmentTarget,
@@ -1204,7 +1193,7 @@ function joinChannelAssignment(
  * the context has no Store to read the values of.
  */
 function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
-    const assignment = Array.from(getChannelAssignmentEntities()).find(
+    const assignment = Array.from(getStoreAssignmentEntities()).find(
         ([, entityOptions]) => entityOptions.entity() === target,
     );
     if (!assignment) {
@@ -1235,7 +1224,7 @@ function restrictToScope(
 }
 
 /**
- * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * A Store id, which a Seller context may leave out (see `ReadScope.storeId`): its reads
  * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
  * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
  */

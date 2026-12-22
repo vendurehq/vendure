@@ -69,11 +69,21 @@ function setUp(
             let sellerId: ID | undefined;
             const qb = {
                 select: vi.fn().mockReturnThis(),
-                where: vi.fn((_sql: string, params: { sellerId: ID }) => {
-                    sellerId = params.sellerId;
+                expressionMap: { parameters: {} },
+                setParameter: vi.fn().mockReturnThis(),
+                andWhere: vi.fn((_sql: string, params?: { sellerSells0Seller?: ID }) => {
+                    if (params?.sellerSells0Seller != null) {
+                        sellerId = params.sellerSells0Seller;
+                    }
                     return qb;
                 }),
-                andWhere: vi.fn().mockReturnThis(),
+                subQuery: vi.fn(() => {
+                    const sub: Record<string, unknown> = { getQuery: () => '(SELECT 1)' };
+                    for (const method of ['select', 'from', 'where', 'andWhere']) {
+                        sub[method] = () => sub;
+                    }
+                    return sub;
+                }),
                 getRawMany: vi.fn(() => {
                     const storeIds = sellerId != null ? (data.sellerStores?.[String(sellerId)] ?? []) : [];
                     return Promise.resolve(storeIds.map(storeId => ({ storeId })));
@@ -138,7 +148,7 @@ describe('CustomerGroupBuyerTargetStrategy.hasTarget()', () => {
         // Seller 50 sells in Store 1 (pool 10)
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 50 })).toBe(true);
         expect(await strategy.hasTarget(ctx, 200, { storeId: null, sellerId: 50 })).toBe(false);
-        // Seller 51 has no approved Listings in any Store
+        // Seller 51 has no LISTED Listings in any Store
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 51 })).toBe(false);
     });
 });
@@ -189,7 +199,7 @@ describe('CustomerBuyerTargetStrategy.hasTarget()', () => {
         // Seller 50 sells in Store 1 (pool 10)
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 50 })).toBe(true);
         expect(await strategy.hasTarget(ctx, 200, { storeId: null, sellerId: 50 })).toBe(false);
-        // Seller 51 has no approved Listings in any Store
+        // Seller 51 has no LISTED Listings in any Store
         expect(await strategy.hasTarget(ctx, 100, { storeId: null, sellerId: 51 })).toBe(false);
     });
 });

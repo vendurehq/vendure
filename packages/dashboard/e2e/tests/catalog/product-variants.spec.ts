@@ -19,9 +19,9 @@ const productDetailConfig = {
 
 async function pickStore(page: Page, picker: Locator, storeCode: string) {
     await picker.click();
-    await page.getByPlaceholder('Search stores...').fill(storeCode);
+    await page.getByPlaceholder('Search Stores...').fill(storeCode);
     await page.getByRole('option', { name: storeCode, exact: true }).click();
-    await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+    await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 }
 
 async function pickAllStores(page: Page, picker: Locator) {
@@ -1971,7 +1971,7 @@ test.describe('purchasable status of variants', () => {
                 trackInventory: true,
             });
             await fixtures.gql(
-                `mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }`,
+                `mutation ($input: MarketAssortmentInput!) { addToMarketAssortment(input: $input) { id } }`,
                 { input: { marketId: chfId, productVariantIds: [variantId] } },
                 storeCode,
             );
@@ -2023,13 +2023,13 @@ test.describe('purchasable status of variants', () => {
                     row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
                 ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
 
-                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'NOT_IN_MARKET');
                 await saveScreenshot(page, 'oss-2004-variant-availability');
                 await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
                 await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));
                 await page.getByRole('link', { name: 'Return to variant' }).first().click();
                 await expect(page).toHaveURL(new RegExp(`/product-variants/${variantId}$`));
-                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'NOT_IN_MARKET');
             } finally {
                 await close();
             }
@@ -2234,7 +2234,7 @@ test.describe('purchasable status of variants', () => {
 
                 const secondStoreCode = `e2e-purch-store-b-${stamp}`;
                 const secondStoreId = await fixtures.createStore(secondStoreCode, {
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                 });
                 await fixtures.gql(
                     `mutation ($input: SetProductVariantsStoreListingInput!) {

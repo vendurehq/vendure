@@ -1,18 +1,24 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import {
     DefaultListingApprovalStrategy,
     EventBus,
+    Listing,
     ListingApprovalInput,
     ListingApprovalStrategy,
     ListingEvent,
     ListingStatus,
     mergeConfig,
     RequestContext,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
+import { IsNull } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
@@ -20,6 +26,7 @@ import {
     createAdministratorDocument,
     createProductDocument,
     createRoleDocument,
+    createVariantDocument,
 } from './graphql/shared-definitions';
 import {
     createListingDocument,
@@ -33,14 +40,6 @@ import { sellerScope } from './utils/role-scope';
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
 
 // A Seller's variant has no catalog price outside a Store, so only its id is read
-const createVariantDocument = graphql(`
-    mutation ListingApprovalCreateVariant($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
 const sellerListingsDocument = graphql(`
     query ListingApprovalSellerListings {
         listings {
@@ -53,13 +52,22 @@ const sellerListingsDocument = graphql(`
     }
 `);
 
+const deleteListingDocument = graphql(`
+    mutation ListingApprovalDeleteListing($id: ID!) {
+        deleteListing(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
 /** Approves the Listings of the Sellers whose name starts with "Trusted", as the default otherwise. */
 class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
     private readonly defaultStrategy = new DefaultListingApprovalStrategy();
 
     getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
         return input.seller.name.startsWith('Trusted')
-            ? ListingStatus.APPROVED
+            ? ListingStatus.LISTED
             : this.defaultStrategy.getInitialStatus();
     }
 }
@@ -98,7 +106,7 @@ describe('ListingApprovalStrategy', () => {
             input: {
                 code: 'seller-listings',
                 description: 'Creates Listings',
-                permissions: [Permission.UpdateListing, Permission.ReadCatalog],
+                permissions: [Permission.CreateListing, Permission.UpdateListing, Permission.ReadCatalog],
             },
         });
         for (const [email, sellerId] of [
@@ -144,12 +152,15 @@ describe('ListingApprovalStrategy', () => {
         expect(createListing.status).toBe(ListingStatus.PENDING);
     });
 
-    it('creates the Listing of a trusted Seller APPROVED', async () => {
+    it('creates the Listing of a trusted Seller LISTED', async () => {
         const { createListing } = await adminClient.query(createListingDocument, {
             input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: trustedSellerId },
         });
-        expect(createListing.status).toBe(ListingStatus.APPROVED);
-        expect(await eventsOf(trustedSellerId, 1)).toEqual([{ before: null, after: ListingStatus.APPROVED }]);
+        expect(createListing.status).toBe(ListingStatus.LISTED);
+        expect(await eventsOf(trustedSellerId, 1)).toEqual([{ before: null, after: ListingStatus.LISTED }]);
+        const [event] = events.filter(e => String(e.seller?.id) === trustedSellerId.replace('T_', ''));
+        expect(event.type).toBe('created');
+        expect(String(event.entity.id)).toBe(createListing.id.replace('T_', ''));
     });
 
     it("approves a trusted Seller's own Listing, which its admin could not approve by hand", async () => {
@@ -162,10 +173,10 @@ describe('ListingApprovalStrategy', () => {
                 sellerId: trustedSellerId,
             },
         });
-        expect(createListing.status).toBe(ListingStatus.APPROVED);
+        expect(createListing.status).toBe(ListingStatus.LISTED);
     });
 
-    // A Listing which the strategy creates APPROVED still fails the slug check of an approval by hand
+    // A Listing which the strategy creates LISTED still fails the slug check of an approval by hand
     it("refuses a trusted Seller's Listing whose Product slug is taken in the Store", async () => {
         adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(trustedSellerId);
@@ -186,7 +197,7 @@ describe('ListingApprovalStrategy', () => {
             ],
         });
         expect(createProductVariants).toHaveLength(1);
-        const variantId = createProductVariants[0]?.id;
+        const variantId = createProductVariants[0]!.id;
         // MegaMart then takes the slug for a Product of its own
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(m.megaMart.token);
@@ -218,8 +229,61 @@ describe('ListingApprovalStrategy', () => {
         await expect(
             adminClient.query(setListingStatusDocument, {
                 id: pending[0].id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             }),
         ).rejects.toThrow(NOT_AUTHORIZED);
+    });
+
+    it("needs DeleteListing to delete a Seller's own Listing", async () => {
+        await adminClient.asUserWithCredentials('acme-admin@test.com', 'test');
+        adminClient.setSalesChannelToken(null);
+        const { listings } = await adminClient.query(sellerListingsDocument, {});
+        await expect(adminClient.query(deleteListingDocument, { id: listings.items[0].id })).rejects.toThrow(
+            NOT_AUTHORIZED,
+        );
+    });
+
+    it("deletes a Seller's Listing, and fires a deleted ListingEvent", async () => {
+        const { listings } = await adminClient.query(sellerListingsDocument, {});
+        const outletListing = listings.items.find(
+            l => l.storeId === m.outlet.id && l.status === ListingStatus.LISTED,
+        );
+        if (!outletListing) {
+            throw new Error('The trusted Seller has no Listing in the Outlet');
+        }
+        const before = events.length;
+        const { deleteListing } = await adminClient.query(deleteListingDocument, { id: outletListing.id });
+        expect(deleteListing.result).toBe(DeletionResult.DELETED);
+        const { listings: after } = await adminClient.query(sellerListingsDocument, {});
+        expect(after.items.map(l => l.id)).not.toContain(outletListing.id);
+        const deadline = Date.now() + 5000;
+        while (events.length === before && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        const event = events[events.length - 1];
+        expect(event.type).toBe('deleted');
+        expect(event.status).toEqual({ before: ListingStatus.LISTED, after: null });
+        expect(String(event.entity.id)).toBe(outletListing.id.replace('T_', ''));
+        expect(String(event.input as ID)).toBe(outletListing.id.replace('T_', ''));
+    });
+
+    it("refuses the shop's own Listing", async () => {
+        const shopListing = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Listing)
+            .findOneByOrFail({ sellerId: IsNull() });
+        const { deleteListing } = await adminClient.query(deleteListingDocument, {
+            id: `T_${shopListing.id}`,
+        });
+        expect(deleteListing).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message: "The shop's own Listing cannot be deleted. Set it with setProductVariantsStoreListing",
+        });
+        expect(
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Listing)
+                .existsBy({ id: shopListing.id }),
+        ).toBe(true);
     });
 });

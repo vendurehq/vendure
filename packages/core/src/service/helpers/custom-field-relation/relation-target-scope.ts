@@ -2,11 +2,13 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { applyOwnerFilter } from '../../../connection/scope/owner-filter';
+import { isPoolScoped } from '../../../connection/scope/pool-scope';
+import { getStoreCatalogAssignment } from '../../../connection/scope/store-catalog-membership';
+import { getStoreScope, StoreScope } from '../../../connection/scope/store-scope';
 import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { getStoreAssignmentOf } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { PaymentMethod } from '../../../entity/payment-method/payment-method.entity';
@@ -17,13 +19,11 @@ import { Product } from '../../../entity/product/product.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingMethod } from '../../../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
-import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { getStoreAssignmentOf } from '../../../entity/store-assignment/store-assignment-registry';
 import { restrictToVisibleCustomers } from '../customer-store-link/customer-visibility';
-import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
-import { applyReadableOptionGroupFilter } from '../utils/option-group-readability';
-import { getReadableOwners } from '../utils/owner-scope';
-import { isPoolScoped } from '../utils/pool-scope';
-import { getStoreScope, StoreScope } from '../utils/store-scope';
+import { isCatalogEntityReadByOwner } from '../scope/catalog-read-by-owner';
+import { applyReadableOptionGroupFilter } from '../scope/option-group-readability';
+import { getReadScope } from '../scope/owner-scope';
 
 /**
  * How the target entity of a relation custom field is scoped. Decides which related entities a
@@ -61,7 +61,7 @@ export interface RelationTargetScope {
     /**
      * The target is a StoreAware entity or a Store record. Only entities in the Store of the
      * context can be linked, and only those are returned, except in a global admin context (see
-     * `getReadStoreId()`). Product and Collection are `channelAware` instead.
+     * `ReadScope.filterStoreId`). Product and Collection are `channelAware` instead.
      */
     storeScope?: Exclude<StoreScope, 'storeAssignment'>;
     /**
@@ -72,7 +72,7 @@ export interface RelationTargetScope {
     /**
      * The target is {@link Owned} and neither `channelAware` nor `storeScope`d, such as a PriceList.
      * Only the global entities and those of the Store of the context can be linked, and only those
-     * are returned, except in a global admin context (see `getReadableOwners()`).
+     * are returned, except in a global admin context (see `ReadScope.owners`).
      */
     owned: boolean;
     /**
@@ -188,8 +188,8 @@ export function restrictToReadableOwnersAndCustomers(
     storeId?: ID,
 ): void {
     if (scope.owned) {
-        const owners: EntityOwner[] | undefined =
-            storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadableOwners(ctx);
+        const owners: readonly EntityOwner[] | undefined =
+            storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadScope(ctx).owners;
         if (owners) {
             applyOwnerFilter(qb, owners, alias);
         }

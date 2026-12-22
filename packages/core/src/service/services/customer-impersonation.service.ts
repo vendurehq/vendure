@@ -16,6 +16,7 @@ import { InvalidImpersonationCodeError } from '../../common/error/generated-grap
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { getActivePoolId } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Administrator } from '../../entity/administrator/administrator.entity';
 import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
@@ -25,7 +26,6 @@ import { EventBus } from '../../event-bus/event-bus';
 import { CustomerImpersonationEvent } from '../../event-bus/events/customer-impersonation-event';
 import { restrictToVisibleCustomers } from '../helpers/customer-store-link/customer-visibility';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { getActivePoolId } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
 import { CustomerService } from './customer.service';
@@ -307,7 +307,7 @@ export class CustomerImpersonationService {
      * holds the permission through a global role assignment.
      */
     private isGlobalImpersonator(ctx: RequestContext): boolean {
-        return ctx.isGlobal && ctx.userHasPermissions([Permission.ImpersonateCustomer], 'global');
+        return ctx.isGlobal && ctx.userHasPermissions([Permission.ImpersonateCustomer], { kind: 'global' });
     }
 
     private hashCode(code: string): string {

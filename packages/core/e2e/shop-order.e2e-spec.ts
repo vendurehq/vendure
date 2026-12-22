@@ -86,12 +86,9 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
-
+import { customFieldsInput } from './utils/untyped-input';
 type CreateAddressInput = VariablesOf<typeof setShippingAddressDocument>['input'];
 type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument>['input'];
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
 
 const getVariantPurchasableDocument = shopGraphql(`
     query GetVariantPurchasable($id: ID!) {
@@ -181,6 +178,10 @@ describe('Shop orders', () => {
     const testOrderGuard: ErrorResultGuard<TestOrderFragmentType> = createErrorResultGuard(
         input => !!input.lines,
     );
+    type TransitionError = Extract<
+        NonNullable<ResultOf<typeof transitionToStateDocument>['transitionOrderToState']>,
+        { transitionError: string }
+    >;
 
     const addPaymentGuard: ErrorResultGuard<
         Exclude<ResultOf<typeof addPaymentDocument>['addPaymentToOrder'], { errorCode: string }>
@@ -993,7 +994,7 @@ describe('Shop orders', () => {
                 fail('Expected transitionOrderToState to exist');
             }
 
-            expect(transitionOrderToState.transitionError).toBe(
+            expect((transitionOrderToState as TransitionError).transitionError).toBe(
                 'Cannot transition Order to the "ArrangingPayment" state without Customer details',
             );
             expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
@@ -1186,7 +1187,7 @@ describe('Shop orders', () => {
                 fail('Expected transitionOrderToState to exist');
             }
 
-            expect(transitionOrderToState.transitionError).toBe(
+            expect((transitionOrderToState as TransitionError).transitionError).toBe(
                 'Cannot transition Order to the "ArrangingPayment" state without a ShippingMethod',
             );
             expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
@@ -1196,7 +1197,7 @@ describe('Shop orders', () => {
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[0].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
             });
             testOrderGuard.assertSuccess(setOrderShippingMethod);
 
@@ -1542,7 +1543,7 @@ describe('Shop orders', () => {
 
             it('setOrderShippingMethod sets the shipping method', async () => {
                 await shopClient.query(setShippingMethodDocument, {
-                    id: [shippingMethods[1].id],
+                    shippingMethods: [{ shippingMethodId: shippingMethods[1].id }],
                 });
 
                 const activeOrderResult = await shopClient.query(getActiveOrderDocument);
@@ -1653,7 +1654,7 @@ describe('Shop orders', () => {
                 const shippingMethodsResult = await shopClient.query(getEligibleShippingMethodsDocument);
                 const shippingMethods = shippingMethodsResult.eligibleShippingMethods;
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [shippingMethods[0].id],
+                    shippingMethods: [{ shippingMethodId: shippingMethods[0].id }],
                 });
                 testOrderGuard.assertErrorResult(setOrderShippingMethod);
                 expect(setOrderShippingMethod.message).toBe(
@@ -1900,7 +1901,7 @@ describe('Shop orders', () => {
                     getEligibleShippingMethodsDocument,
                 );
                 await shopClient.query(setShippingMethodDocument, {
-                    id: [eligibleShippingMethods[1].id],
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
                 });
             }
 
@@ -2226,7 +2227,7 @@ describe('Shop orders', () => {
             });
             if (transitionOrderToState) {
                 testOrderGuard.assertErrorResult(transitionOrderToState);
-                expect(transitionOrderToState.transitionError).toBe(
+                expect((transitionOrderToState as TransitionError).transitionError).toBe(
                     'Cannot transition to "ArrangingPayment" because the Order contains ProductVariants which are no longer available',
                 );
             } else {
@@ -2314,7 +2315,7 @@ describe('Shop orders', () => {
                 },
             });
             await shopClient.query(setShippingMethodDocument, {
-                id: [GBShippingMethodId],
+                shippingMethods: [{ shippingMethodId: GBShippingMethodId }],
             });
         });
 
@@ -2371,7 +2372,7 @@ describe('Shop orders', () => {
             const minPriceShippingMethodId = createShippingMethod.id;
 
             await shopClient.query(setShippingMethodDocument, {
-                id: [minPriceShippingMethodId],
+                shippingMethods: [{ shippingMethodId: minPriceShippingMethodId }],
             });
             const result1 = await shopClient.query(getActiveOrderDocument);
             expect(result1.activeOrder?.shippingLines[0].shippingMethod?.id).toBe(minPriceShippingMethodId);
@@ -2467,7 +2468,12 @@ describe('Shop orders', () => {
             // set the shipping method that uses the hydrating checker
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods.find(m => m.code === 'hydrating-checker')!.id],
+                shippingMethods: [
+                    {
+                        shippingMethodId: eligibleShippingMethods.find(m => m.code === 'hydrating-checker')!
+                            .id,
+                    },
+                ],
             });
             orderResultGuard.assertSuccess(setOrderShippingMethod);
 
@@ -2593,7 +2599,9 @@ describe('Shop orders', () => {
                 input: { streetLine1: '1 Kiosk Street', countryCode: 'US' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
         });
 
         afterAll(() => {

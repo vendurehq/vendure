@@ -4,7 +4,7 @@ import {
     CurrencyCode,
     GlobalFlag,
     LanguageCode,
-    StoreGlobalCatalog as StoreGlobalCatalogInput,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -16,7 +16,9 @@ import {
     ListingStatus,
     mergeConfig,
     PriceListEntry,
+    Product,
     ProductStore,
+    ProductVariant,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
@@ -32,51 +34,28 @@ import {
     getProductListDocument,
     getProductWithVariantListDocument,
     updateProductVariantsDocument,
+    setProductsStoreListingProductIdDocument,
+    updateStoreIdDocument,
+    setProductVariantsStoreListingIdDocument,
+    deleteStoreDocument,
+    storeListingsDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument, searchProductsShopDocument } from './graphql/shop-definitions';
+import {
+    addItemToOrderDocument,
+    searchProductsShopDocument,
+    shopProductsDocument,
+} from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-
+import { createSellerDocument } from './utils/marketplace-fixture';
 const adminVariantsDocument = graphql(`
     query ListingAdminVariants($options: ProductVariantListOptions) {
         productVariants(options: $options) {
             items {
                 id
-                enabledInChannel
+                storeListingStatus
                 price
                 storeIds
             }
-        }
-    }
-`);
-
-const updateStoreDocument = graphql(`
-    mutation ListingUpdateStore($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation ListingSetProducts($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setVariantsStoreListingDocument = graphql(`
-    mutation ListingSetVariants($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-        }
-    }
-`);
-
-const deleteStoreDocument = graphql(`
-    mutation ListingDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
         }
     }
 `);
@@ -95,7 +74,29 @@ const shopProductDocument = shopGraphql(`
 `);
 
 // A Listing is the shop's offer of a variant in a Store. Its status says whether the variant is
-// on sale there. An ALL Store lists a global variant without a Listing, as if it were APPROVED.
+// on sale there. An ALL_EXCEPT Store lists a global variant without a Listing, as if it were LISTED.
+const storeListingStatusesDocument = graphql(`
+    query ListingStoreListingStatuses($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+                storeListingStatus
+            }
+        }
+    }
+`);
+
+const collectionStoreListingStatusesDocument = graphql(`
+    query ListingCollectionStoreListingStatuses($options: CollectionListOptions) {
+        collections(options: $options) {
+            items {
+                id
+                storeListingStatus
+            }
+        }
+    }
+`);
+
 describe('Listing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -114,7 +115,7 @@ describe('Listing', () => {
     }
 
     function setVariantsListing(storeId: string, productVariantIds: string[], status: StoreListingStatus) {
-        return adminClient.query(setVariantsStoreListingDocument, {
+        return adminClient.query(setProductVariantsStoreListingIdDocument, {
             input: { productVariantIds, storeIds: [storeId], status },
         });
     }
@@ -161,12 +162,6 @@ describe('Listing', () => {
         return product?.variants.find(v => v.id === variantId);
     }
 
-    async function setEnabledInChannel(variantId: string, enabledInChannel: boolean) {
-        await adminClient.query(updateProductVariantsDocument, {
-            input: [{ id: variantId, enabledInChannel }],
-        });
-    }
-
     // The events are published after the mutation's transaction commits.
     async function eventsFor(variantId: string, count: number) {
         const matching = () =>
@@ -191,8 +186,8 @@ describe('Listing', () => {
             .subscribe(event => events.push(event));
         selectedStoreId = await createListingStore('listing-selected');
         allStoreId = await createListingStore('listing-all');
-        await adminClient.query(updateStoreDocument, {
-            input: { id: allStoreId, globalCatalog: StoreGlobalCatalogInput.ALL },
+        await adminClient.query(updateStoreIdDocument, {
+            input: { id: allStoreId, globalCatalog: AssortmentMode.ALL_EXCEPT },
         });
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -200,18 +195,18 @@ describe('Listing', () => {
         await server.destroy();
     });
 
-    describe('in a SELECTED Store', () => {
-        it('assigning a variant writes an APPROVED shop Listing', async () => {
+    describe('in an ONLY Store', () => {
+        it('assigning a variant writes a LISTED shop Listing', async () => {
             asStore(E2E_DEFAULT_CHANNEL_TOKEN);
             await setVariantsListing(selectedStoreId, ['T_5'], StoreListingStatus.LISTED);
 
             const row = await listing('T_5', selectedStoreId);
-            expect(row).toMatchObject({ status: ListingStatus.APPROVED, sellerId: null });
+            expect(row).toMatchObject({ status: ListingStatus.LISTED, sellerId: null });
             expect(await eventsFor('T_5', 1)).toEqual([
                 {
                     store: String(numericId(selectedStoreId)),
                     seller: null,
-                    status: { before: null, after: ListingStatus.APPROVED },
+                    status: { before: null, after: ListingStatus.LISTED },
                 },
             ]);
             asStore('listing-selected');
@@ -226,28 +221,28 @@ describe('Listing', () => {
 
         it('pausing takes it off sale, in the shop, the Admin API and search', async () => {
             asStore('listing-selected');
-            await setEnabledInChannel('T_5', false);
+            await setVariantsListing(selectedStoreId, ['T_5'], StoreListingStatus.PAUSED);
 
             expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.PAUSED);
             expect((await eventsFor('T_5', 2))[1].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: ListingStatus.PAUSED,
             });
-            expect((await adminVariant('T_5'))?.enabledInChannel).toBe(false);
+            expect((await adminVariant('T_5'))?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
             const { productVariants } = await adminClient.query(adminVariantsDocument, {
-                options: { filter: { enabledInChannel: { eq: false } } },
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.PAUSED } } },
             });
             expect(productVariants.items.map(v => v.id)).toEqual(['T_5']);
             // The variantList of a Product is not scoped by the Store, and joins the Listing for the filter
-            const variantListIds = async (enabledInChannel: boolean) => {
+            const variantListIds = async (status: StoreListingStatus) => {
                 const { product } = await adminClient.query(getProductWithVariantListDocument, {
                     id: 'T_2',
-                    variantListOptions: { filter: { enabledInChannel: { eq: enabledInChannel } } },
+                    variantListOptions: { filter: { storeListingStatus: { eq: status } } },
                 });
                 return product?.variantList.items.map(v => v.id);
             };
-            expect(await variantListIds(false)).toEqual(['T_5']);
-            expect(await variantListIds(true)).toEqual([]);
+            expect(await variantListIds(StoreListingStatus.PAUSED)).toEqual(['T_5']);
+            expect(await variantListIds(StoreListingStatus.LISTED)).toEqual([]);
             expect(await shopVariantIds('T_2')).toEqual([]);
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_5',
@@ -263,14 +258,14 @@ describe('Listing', () => {
 
         it('unpausing puts it back on sale', async () => {
             asStore('listing-selected');
-            await setEnabledInChannel('T_5', true);
+            await setVariantsListing(selectedStoreId, ['T_5'], StoreListingStatus.LISTED);
 
-            expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing('T_5', selectedStoreId))?.status).toBe(ListingStatus.LISTED);
             expect((await eventsFor('T_5', 3))[2].status).toEqual({
                 before: ListingStatus.PAUSED,
-                after: ListingStatus.APPROVED,
+                after: ListingStatus.LISTED,
             });
-            expect((await adminVariant('T_5'))?.enabledInChannel).toBe(true);
+            expect((await adminVariant('T_5'))?.storeListingStatus).toBe(StoreListingStatus.LISTED);
             expect(await shopVariantIds('T_2')).toEqual(['T_5']);
             await awaitRunningJobs(adminClient, 30_000);
             const { search } = await shopClient.query(searchProductsShopDocument, {
@@ -285,15 +280,15 @@ describe('Listing', () => {
 
             expect(await listing('T_5', selectedStoreId)).toBeNull();
             expect((await eventsFor('T_5', 4))[3].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: null,
             });
         });
     });
 
-    describe('in an ALL Store', () => {
-        // The enabledInChannel filter also lists a Product which the Store lists without a row
-        it('filters a Product listed without a row as enabledInChannel', async () => {
+    describe('in an ALL_EXCEPT Store', () => {
+        // The storeListingStatus filter reads a Product which the Store lists without a row as LISTED
+        it('filters a Product listed without a row as LISTED', async () => {
             asStore('listing-all');
             const productStores = server.app
                 .get(TransactionalConnection)
@@ -301,21 +296,21 @@ describe('Listing', () => {
             expect(
                 await productStores.findOneBy({ productId: 1, storeId: numericId(allStoreId) }),
             ).toBeNull();
-            const productIds = async (enabledInChannel: boolean) => {
+            const productIds = async (status: StoreListingStatus) => {
                 const { products } = await adminClient.query(getProductListDocument, {
-                    options: { filter: { enabledInChannel: { eq: enabledInChannel } }, take: 100 },
+                    options: { filter: { storeListingStatus: { eq: status } }, take: 100 },
                 });
                 return products.items.map(p => p.id);
             };
-            expect(await productIds(true)).toContain('T_1');
-            expect(await productIds(false)).not.toContain('T_1');
+            expect(await productIds(StoreListingStatus.LISTED)).toContain('T_1');
+            expect(await productIds(StoreListingStatus.PAUSED)).not.toContain('T_1');
         });
 
         it('lists a global variant without a Listing', async () => {
             asStore('listing-all');
             expect(await listing('T_1', allStoreId)).toBeNull();
             const variant = await adminVariant('T_1');
-            expect(variant?.enabledInChannel).toBe(true);
+            expect(variant?.storeListingStatus).toBe(StoreListingStatus.LISTED);
             expect(variant?.storeIds).toEqual([allStoreId]);
         });
 
@@ -345,12 +340,12 @@ describe('Listing', () => {
             const stores = server.app.get(TransactionalConnection).rawConnection.getRepository(Store);
             const defaultStore = await stores.findOneByOrFail({ id: 1 });
             const updateStore = (id: string, trackInventory: boolean, outOfStockThreshold: number) =>
-                adminClient.query(updateStoreDocument, {
+                adminClient.query(updateStoreIdDocument, {
                     input: { id, trackInventory, outOfStockThreshold },
                 });
             const updateVariant = (input: Record<string, unknown>) =>
                 adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_1', ...input }] });
-            // Tracked only in the ALL Store, whose threshold applies
+            // Tracked only in the ALL_EXCEPT Store, whose threshold applies
             await updateVariant({ useStoreOutOfStockThreshold: true, trackInventory: GlobalFlag.INHERIT });
             await updateStore('T_1', false, 0);
             await updateStore(allStoreId, true, -3);
@@ -366,23 +361,23 @@ describe('Listing', () => {
             }
         });
 
-        it('pausing writes a PAUSED Listing, and unpausing sets it APPROVED', async () => {
+        it('pausing writes a PAUSED Listing, and unpausing sets it LISTED', async () => {
             asStore('listing-all');
-            await setEnabledInChannel('T_1', false);
+            await setVariantsListing(allStoreId, ['T_1'], StoreListingStatus.PAUSED);
             expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.PAUSED);
-            // Listed without a row before, so as if APPROVED
+            // Listed without a row before, so as if LISTED
             expect((await eventsFor('T_1', 1))[0].status).toEqual({
-                before: ListingStatus.APPROVED,
+                before: ListingStatus.LISTED,
                 after: ListingStatus.PAUSED,
             });
-            expect((await adminVariant('T_1'))?.enabledInChannel).toBe(false);
+            expect((await adminVariant('T_1'))?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
             expect(await shopVariantIds('T_1')).not.toContain('T_1');
 
-            await setEnabledInChannel('T_1', true);
-            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.APPROVED);
+            await setVariantsListing(allStoreId, ['T_1'], StoreListingStatus.LISTED);
+            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.LISTED);
             expect((await eventsFor('T_1', 2))[1].status).toEqual({
                 before: ListingStatus.PAUSED,
-                after: ListingStatus.APPROVED,
+                after: ListingStatus.LISTED,
             });
             expect(await shopVariantIds('T_1')).toContain('T_1');
         });
@@ -403,12 +398,12 @@ describe('Listing', () => {
                 });
             expect(prices.map(p => p.price)).toEqual([1000]);
             const [, , removed] = await eventsFor('T_1', 3);
-            expect(removed.status).toEqual({ before: ListingStatus.APPROVED, after: ListingStatus.PAUSED });
+            expect(removed.status).toEqual({ before: ListingStatus.LISTED, after: ListingStatus.PAUSED });
 
             await setVariantsListing(allStoreId, ['T_1'], StoreListingStatus.LISTED);
-            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing('T_1', allStoreId))?.status).toBe(ListingStatus.LISTED);
             const [, , , assigned] = await eventsFor('T_1', 4);
-            expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.APPROVED });
+            expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.LISTED });
             asStore('listing-all');
             expect(await shopVariantIds('T_1')).toContain('T_1');
         });
@@ -425,7 +420,7 @@ describe('Listing', () => {
                 ],
             },
         });
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: {
                 productIds: [createProduct.id],
                 storeIds: [selectedStoreId],
@@ -449,15 +444,15 @@ describe('Listing', () => {
         const created = await eventsFor(variantId, 2);
         expect(created.map(e => e.store).sort()).toEqual(['1', String(numericId(selectedStoreId))].sort());
         expect(created.map(e => e.status)).toEqual([
-            { before: null, after: ListingStatus.APPROVED },
-            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.LISTED },
+            { before: null, after: ListingStatus.LISTED },
         ]);
         expect(
             events
                 .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
                 .map(e => e.variantCreated),
         ).toEqual([true, true]);
-        // The ALL Store lists the new global variant without a row, and gets no ListingEvent
+        // The ALL_EXCEPT Store lists the new global variant without a row, and gets no ListingEvent
         asStore('listing-all');
         expect((await adminVariant(variantId))?.storeIds).toEqual([allStoreId]);
         expect(
@@ -500,14 +495,14 @@ describe('Listing', () => {
                 .map(e => e.variantCreated),
         ).toEqual([true]);
         expect((await eventsFor(variantId, 1)).map(e => e.status)).toEqual([
-            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.LISTED },
         ]);
         await listings().delete({
             productVariantId: numericId(variantId),
             storeId: numericId(selectedStoreId),
         });
 
-        expect((await adminVariant(variantId))?.enabledInChannel).toBe(true);
+        expect((await adminVariant(variantId))?.storeListingStatus).toBe(StoreListingStatus.LISTED);
         expect(await shopVariantIds(createProduct.id)).toEqual([variantId]);
     });
 
@@ -539,5 +534,121 @@ describe('Listing', () => {
         const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: storeId });
         expect(deleteStore.result).toBe('DELETED');
         expect(await listings().countBy({ storeId: numericId(storeId) })).toBe(0);
+    });
+
+    // The storeListingStatus field, the storeListingStatus filter of a list of the Store's members
+    // and productStoreListings give each Product the same status. A Product without a row is
+    // LISTED only if the Store has it implicitly, also when a Seller's Listing makes it a member.
+    it('gives the same storeListingStatus in the field, the list filter and productStoreListings', async () => {
+        const storeId = await createListingStore('listing-agree');
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const expected: Record<string, StoreListingStatus> = {
+            // A row which lists it
+            T_10: StoreListingStatus.LISTED,
+            // A row which pauses it
+            T_11: StoreListingStatus.PAUSED,
+            // No row, owned by the Store
+            T_12: StoreListingStatus.LISTED,
+            // No row, not a member
+            T_13: StoreListingStatus.NOT_LISTED,
+            // No row, a member through a Seller's Listing
+            T_14: StoreListingStatus.NOT_LISTED,
+        };
+        const ids = Object.keys(expected);
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
+            input: { productIds: ['T_10'], storeIds: [storeId], status: StoreListingStatus.LISTED },
+        });
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
+            input: { productIds: ['T_11'], storeIds: [storeId], status: StoreListingStatus.PAUSED },
+        });
+        await connection.getRepository(Product).update(12, { ownerStoreId: numericId(storeId) });
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Listing agreement Seller' },
+        });
+        const sellerVariant = await connection
+            .getRepository(ProductVariant)
+            .findOneByOrFail({ productId: 14 });
+        await listings().insert({
+            productVariantId: sellerVariant.id,
+            storeId: numericId(storeId),
+            sellerId: numericId(createSeller.id),
+            status: ListingStatus.LISTED,
+        });
+        try {
+            // A global context reads the listings in every Store
+            adminClient.setSalesChannelToken(null);
+            for (const id of ids) {
+                const { productStoreListings } = await adminClient.query(storeListingsDocument, {
+                    productId: id,
+                });
+                const status = productStoreListings.items.find(item => item.storeId === storeId)?.status;
+                expect({ id, status }).toEqual({ id, status: expected[id] });
+            }
+
+            asStore('listing-agree');
+            const { products } = await adminClient.query(storeListingStatusesDocument, {
+                options: { filter: { id: { in: ids } } },
+            });
+            const members = ids.filter(id => id !== 'T_13');
+            expect(Object.fromEntries(products.items.map(p => [p.id, p.storeListingStatus]))).toEqual(
+                Object.fromEntries(members.map(id => [id, expected[id]])),
+            );
+            for (const status of Object.values(StoreListingStatus)) {
+                const { products: filtered } = await adminClient.query(storeListingStatusesDocument, {
+                    options: { filter: { id: { in: ids }, storeListingStatus: { eq: status } } },
+                });
+                expect({ status, ids: filtered.items.map(p => p.id).sort() }).toEqual({
+                    status,
+                    ids: members.filter(id => expected[id] === status).sort(),
+                });
+            }
+
+            // The ProductVariant and Collection lists of the Store build the same catalog conditions,
+            // and the Shop API Product list the Seller offer condition inside them, which the
+            // Postgres run of this suite checks
+            const byStatus = (items: Array<{ id: string; storeListingStatus?: string | null }>) =>
+                Object.fromEntries(
+                    Object.values(StoreListingStatus).map(status => [
+                        status,
+                        items
+                            .filter(item => item.storeListingStatus === status)
+                            .map(item => item.id)
+                            .sort(),
+                    ]),
+                );
+            const { productVariants } = await adminClient.query(adminVariantsDocument, {
+                options: { filter: { productId: { in: ids } }, take: 100 },
+            });
+            expect(
+                productVariants.items.find(v => v.id === `T_${String(sellerVariant.id)}`)?.storeListingStatus,
+            ).toBe(StoreListingStatus.NOT_LISTED);
+            for (const status of Object.values(StoreListingStatus)) {
+                const { productVariants: filtered } = await adminClient.query(adminVariantsDocument, {
+                    options: {
+                        filter: { productId: { in: ids }, storeListingStatus: { eq: status } },
+                        take: 100,
+                    },
+                });
+                expect(filtered.items.map(v => v.id).sort()).toEqual(byStatus(productVariants.items)[status]);
+            }
+            const { collections } = await adminClient.query(collectionStoreListingStatusesDocument, {
+                options: { take: 100 },
+            });
+            for (const status of Object.values(StoreListingStatus)) {
+                const { collections: filtered } = await adminClient.query(
+                    collectionStoreListingStatusesDocument,
+                    { options: { filter: { storeListingStatus: { eq: status } }, take: 100 } },
+                );
+                expect(filtered.items.map(c => c.id).sort()).toEqual(byStatus(collections.items)[status]);
+            }
+            const { products: shopProducts } = await shopClient.query(shopProductsDocument, {
+                options: { filter: { id: { in: ids } } },
+            });
+            expect(shopProducts.items.map(p => p.id).sort()).toEqual(['T_10', 'T_12', 'T_14']);
+        } finally {
+            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            await connection.getRepository(Product).update(12, { ownerStoreId: null });
+            await listings().delete({ sellerId: numericId(createSeller.id) });
+        }
     });
 });

@@ -2,7 +2,7 @@
 title: "MigrateSessionActiveScope"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_session_active_scope.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_session_active_scope.ts" sourceLine="42" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Sets `session.activeStoreId`, `activeMarketId` and `activeSalesChannelId` from
 `session.activeChannelId`. The Store of a Channel has the Channel's id, and the Market and the
@@ -15,7 +15,7 @@ request. Idempotent: a session which already has an active Store is not changed.
 *Example*
 
 ```ts
-import { migrateSessionActiveScope } from '@vendure/core';
+import { migrateSessionActiveScope } from '@vendure/core/upgrade';
 
 export class V4SessionScope1700000000000 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

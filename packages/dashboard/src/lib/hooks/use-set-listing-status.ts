@@ -3,20 +3,11 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
+import type { ListingStatus } from '@/vdb/utils/store-listings.js';
 import { useLingui } from '@lingui/react/macro';
 import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
-
-/**
- * @description
- * Status values of a Seller's Listing returned by the Admin API.
- *
- * @docsCategory hooks
- * @docsPage useSetListingStatus
- * @since 4.0.0
- */
-export type ListingStatusValue = 'PENDING' | 'APPROVED' | 'PAUSED';
 
 /**
  * @description
@@ -38,7 +29,7 @@ export type ListingStatusAction = 'approve' | 'pause' | 'resume';
  */
 export interface ListingStatusTarget {
     id: string;
-    status: ListingStatusValue | string;
+    status: ListingStatus | string;
     storeId: string;
     sellerId?: string | null;
 }
@@ -57,7 +48,7 @@ export interface UseSetListingStatusOptions {
     /** Suppress the default success and error toasts. */
     silent?: boolean;
     /** Called after the status change succeeds and queries are invalidated. */
-    onSuccess?: (result: { id: string; status: ListingStatusValue }) => void;
+    onSuccess?: (result: { id: string; status: ListingStatus }) => void;
     /** Called if the mutation fails. */
     onError?: (error: Error) => void;
 }
@@ -100,7 +91,7 @@ export function getAllowedListingActions(
         return actions;
     }
 
-    if (listing.status === 'APPROVED') {
+    if (listing.status === 'LISTED') {
         actions.push('pause');
     } else if (listing.status === 'PAUSED') {
         actions.push('resume');
@@ -130,11 +121,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
 
     const { mutate, mutateAsync, isPending } = useMutation({
-        mutationFn: async (variables: {
-            id: string;
-            status: ListingStatusValue;
-            action: ListingStatusAction;
-        }) => {
+        mutationFn: async (variables: { id: string; status: ListingStatus; action: ListingStatusAction }) => {
             setPendingIds(prev => {
                 const next = new Set(prev);
                 next.add(variables.id);
@@ -162,7 +149,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
             }
             onSuccess?.({
                 id: data.setListingStatus.id,
-                status: data.setListingStatus.status as ListingStatusValue,
+                status: data.setListingStatus.status as ListingStatus,
             });
         },
         onError: error => {
@@ -185,22 +172,18 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     });
 
     const approve = useCallback(
-        (id: string) => mutate({ id, status: 'APPROVED', action: 'approve' }),
+        (id: string) => mutate({ id, status: 'LISTED', action: 'approve' }),
         [mutate],
     );
     const pause = useCallback((id: string) => mutate({ id, status: 'PAUSED', action: 'pause' }), [mutate]);
-    const resume = useCallback(
-        (id: string) => mutate({ id, status: 'APPROVED', action: 'resume' }),
-        [mutate],
-    );
+    const resume = useCallback((id: string) => mutate({ id, status: 'LISTED', action: 'resume' }), [mutate]);
     const setStatus = useCallback(
-        (id: string, status: ListingStatusValue, action: ListingStatusAction) =>
-            mutate({ id, status, action }),
+        (id: string, status: ListingStatus, action: ListingStatusAction) => mutate({ id, status, action }),
         [mutate],
     );
 
     const approveAsync = useCallback(
-        (id: string) => mutateAsync({ id, status: 'APPROVED', action: 'approve' }),
+        (id: string) => mutateAsync({ id, status: 'LISTED', action: 'approve' }),
         [mutateAsync],
     );
     const pauseAsync = useCallback(
@@ -208,7 +191,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
         [mutateAsync],
     );
     const resumeAsync = useCallback(
-        (id: string) => mutateAsync({ id, status: 'APPROVED', action: 'resume' }),
+        (id: string) => mutateAsync({ id, status: 'LISTED', action: 'resume' }),
         [mutateAsync],
     );
 

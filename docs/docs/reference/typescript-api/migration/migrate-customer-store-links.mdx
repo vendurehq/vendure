@@ -2,7 +2,7 @@
 title: "MigrateCustomerStoreLinks"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="87" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for the Channel memberships of Customers.
 
@@ -21,7 +21,7 @@ the last v3 server has stopped, drop the table with [removeLegacyCustomerChannel
 *Example*
 
 ```ts
-import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '@vendure/core';
+import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '@vendure/core/upgrade';
 
 export class V4Migration implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

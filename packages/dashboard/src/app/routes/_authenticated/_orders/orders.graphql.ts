@@ -629,14 +629,9 @@ export const setDraftOrderShippingMethodDocument = graphql(
     `
         mutation SetDraftOrderShippingMethod(
             $orderId: ID!
-            $shippingMethodId: ID!
-            $shippingOptionCode: String
+            $shippingMethods: [ShippingMethodSelectionInput!]!
         ) {
-            setDraftOrderShippingMethod(
-                orderId: $orderId
-                shippingMethodId: $shippingMethodId
-                shippingOptionCode: $shippingOptionCode
-            ) {
+            setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
                 __typename
                 ... on Order {
                     id

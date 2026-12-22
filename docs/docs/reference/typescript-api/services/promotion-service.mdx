@@ -2,7 +2,7 @@
 title: "PromotionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/promotion.service.ts" sourceLine="70" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/promotion.service.ts" sourceLine="71" packageName="@vendure/core" />
 
 Contains methods relating to [Promotion](/reference/typescript-api/entities/promotion#promotion) entities.
 
@@ -84,7 +84,7 @@ and "summer20" are treated as the same code. Additionally, if there is a usage l
 coupon code, this method will enforce that limit against the specified Customer.
 
 Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
-own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
+own Promotions, and of the Promotions of the Sellers with a LISTED Listing in it.
 ### getActivePromotionsInStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}  since="4.0.0"  />

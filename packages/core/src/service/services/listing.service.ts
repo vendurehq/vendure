@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { CreateListingInput } from '@vendure/common/lib/generated-types';
+import {
+    CreateListingInput,
+    DeletionResponse,
+    DeletionResult,
+    ListingStatus,
+} from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -9,8 +14,9 @@ import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../commo
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { getStoreIdsOfSeller } from '../../connection/scope/seller-store-ids';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -19,14 +25,14 @@ import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { resolveStoreOfInput } from '../helpers/scope/store-of-input';
 import {
     canCreateSellerListing,
+    canDeleteListing,
     canSetListingStatus,
     getReadableListingFilter,
 } from '../helpers/seller-access/seller-access';
-import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
-import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 /**
  * @description
@@ -35,11 +41,11 @@ import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
  *
  * A Seller sells a variant in a Store when it has a Listing there. Its Listing is created as
  * `PENDING`, and the Store approves it (`ApproveListing`). Once approved, it can be paused and put
- * back on sale (`UpdateListing`). A Seller in two Stores has a Listing in each, approved in each
+ * back on sale (`UpdateListing`), and it can be deleted (`DeleteListing`). A Seller in two Stores has a Listing in each, approved in each
  * on its own. A marketplace plugin applies its own approval policy by setting the status.
  *
- * The shop's own Listing of a variant is written through the variant's `enabledInChannel`, as
- * before, and not through this service.
+ * The shop's own Listing of a variant is written with `setProductVariantsStoreListing`
+ * (`StoreListingService`), and not through this service.
  *
  * @docsCategory services
  * @since 4.0.0
@@ -107,8 +113,8 @@ export class ListingService {
             sellerWithoutStore && input.storeId != null
                 ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
                 : await resolveStoreOfInput(
-                      this.connection,
                       ctx,
+                      this.connection,
                       input.storeId,
                       'error.listing-store-required',
                   );
@@ -147,7 +153,7 @@ export class ListingService {
             storeId,
             seller,
         });
-        if (status === ListingStatus.APPROVED) {
+        if (status === ListingStatus.LISTED) {
             await this.assertCanBeApproved(ctx, variant, storeId);
         }
         const saved = await repository.save(
@@ -160,16 +166,16 @@ export class ListingService {
             }),
         );
         await this.customFieldRelationService.updateRelations(ctx, Listing, input, saved);
-        await this.publish(ctx, saved, variant, seller, { before: null, after: status });
+        await this.publish(ctx, saved, variant, seller, { before: null, after: status }, input);
         return assertFound(this.findOne(ctx, saved.id));
     }
 
     /**
      * @description
      * Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any other change to
-     * or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
-     * it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
-     * `enabledInChannel` instead.
+     * or from `PENDING`, needs `ApproveListing` in its Store. Pausing a LISTED Listing and putting
+     * it back on sale needs `UpdateListing`. The shop's own Listing is set with
+     * `setProductVariantsStoreListing` instead.
      *
      * Approving is refused when the variant's Product is not yet in the Store and one of its slugs
      * is taken there (`error.slug-conflict-in-store`).
@@ -197,19 +203,54 @@ export class ListingService {
             this.connection.getEntityOrThrow(ctx, Seller, listing.sellerId),
         ]);
         if (before !== status) {
-            if (status === ListingStatus.APPROVED) {
+            if (status === ListingStatus.LISTED) {
                 await this.assertCanBeApproved(ctx, variant, listing.storeId);
             }
             listing.status = status;
             await this.connection.getRepository(ctx, Listing).save(listing, { reload: false });
         }
-        await this.publish(ctx, listing, variant, seller, { before, after: status });
+        await this.publish(ctx, listing, variant, seller, { before, after: status }, id);
         return assertFound(this.findOne(ctx, listing.id));
     }
 
     /**
      * @description
-     * Returns the ids of the Stores in which the Seller has at least one `APPROVED` Listing: the
+     * Deletes a Seller's Listing, which takes the Seller's offer out of the Store. It needs
+     * `DeleteListing`: a Store context in its own Store, and a Seller context for its own Listings.
+     * The shop's own Listing is not deleted (`NOT_DELETED`): it is set with
+     * `setProductVariantsStoreListing` instead.
+     *
+     * @since 4.0.0
+     */
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const listing = await this.findOne(ctx, id);
+        if (!listing) {
+            throw new EntityNotFoundError('Listing', id);
+        }
+        if (listing.sellerId == null) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-shop-listing'),
+            };
+        }
+        if (!canDeleteListing(ctx, listing)) {
+            throw new ForbiddenError();
+        }
+        const [variant, seller] = await Promise.all([
+            this.connection.getEntityOrThrow(ctx, ProductVariant, listing.productVariantId, {
+                includeSoftDeleted: true,
+            }),
+            this.connection.getEntityOrThrow(ctx, Seller, listing.sellerId),
+        ]);
+        const deleted = new Listing(listing);
+        await this.connection.getRepository(ctx, Listing).remove(listing);
+        await this.publish(ctx, deleted, variant, seller, { before: deleted.status, after: null }, id);
+        return { result: DeletionResult.DELETED };
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Stores in which the Seller has at least one `LISTED` Listing: the
      * Stores the Seller sells in. Cached for the request.
      */
     getStoreIdsOfSeller(ctx: RequestContext, sellerId: ID): Promise<ID[]> {
@@ -219,7 +260,7 @@ export class ListingService {
     /**
      * @description
      * Whether the Seller's offer of the ProductVariant is on sale in the Store: the Seller's Listing
-     * of the variant there is `APPROVED`. A customer buys that offer by passing the Seller's id when
+     * of the variant there is `LISTED`. A customer buys that offer by passing the Seller's id when
      * adding the variant to an Order. Cached for the request.
      */
     isSellerOfferListed(
@@ -232,13 +273,13 @@ export class ListingService {
             `ListingService.sellerOffer:${String(productVariantId)}:${String(storeId)}:${String(sellerId)}`,
             () =>
                 this.connection.getRepository(ctx, Listing).exists({
-                    where: { productVariantId, storeId, sellerId, status: ListingStatus.APPROVED },
+                    where: { productVariantId, storeId, sellerId, status: ListingStatus.LISTED },
                 }),
         );
     }
 
     /**
-     * An approved Listing puts the variant's Product in the Store, so its slug must not clash with
+     * A LISTED Listing puts the variant's Product in the Store, so its slug must not clash with
      * one there.
      */
     private assertCanBeApproved(ctx: RequestContext, variant: ProductVariant, storeId: ID): Promise<void> {
@@ -256,8 +297,11 @@ export class ListingService {
         variant: ProductVariant,
         seller: Seller,
         status: ListingStatusChange,
+        input: CreateListingInput | ID,
     ) {
         const store = await this.connection.getEntityOrThrow(ctx, Store, listing.storeId);
-        await this.eventBus.publish(new ListingEvent(ctx, variant, store, seller, status));
+        await this.eventBus.publish(
+            new ListingEvent(ctx, listing, variant, store, seller, status, false, input),
+        );
     }
 }

@@ -9,13 +9,12 @@ import {
     SearchContractFixture,
     setUpSearchContractFixture,
 } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TestSearchVisibilityPlugin } from './fixtures/test-plugins/search-visibility-test-plugin';
+import { graphql } from './graphql/graphql-admin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-
 /**
  * The cases the default search plugin doesn't pass yet. They run as expected failures, so the
  * suite fails when one starts to pass. An expected failure passes on any error, including the
@@ -24,7 +23,7 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  */
 const PENDING = new Set<string>([]);
 
-const GET_FIRST_CUSTOMER = gql`
+const GET_FIRST_CUSTOMER = graphql(`
     query GetFirstCustomer {
         customers(options: { take: 1, sort: { id: ASC } }) {
             items {
@@ -33,7 +32,7 @@ const GET_FIRST_CUSTOMER = gql`
             }
         }
     }
-`;
+`);
 
 describe('Search plugin contract: DefaultSearchPlugin', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -56,7 +55,7 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
             const login = await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
             if (!login.id) {
                 throw new Error(
-                    `Could not log in as ${customer.emailAddress as string}: ${login.message as string}`,
+                    `Could not log in as ${customer.emailAddress}: ${login.message as string}`,
                 );
             }
             return async () => {

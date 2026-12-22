@@ -1,17 +1,18 @@
 import { Subject } from 'rxjs';
 import { TransactionCommitEvent, TransactionRollbackEvent } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Logger } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Order } from '../../entity/order/order.entity';
 import { AnonymousSession } from '../../entity/session/anonymous-session.entity';
 import { User } from '../../entity/user/user.entity';
-import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { RoleEvent } from '../../event-bus/events/role-event';
+import { StoreLinkEvent } from '../../event-bus/events/store-link-event';
 
 import { SessionService } from './session.service';
 
@@ -36,7 +37,7 @@ describe('SessionService active order caching', () => {
         delete: ReturnType<typeof vi.fn>;
         clear: ReturnType<typeof vi.fn>;
     };
-    let primaryRead: ReturnType<typeof vi.fn>;
+    let primaryRead: Mock<() => Promise<AnonymousSession>>;
     let createQueryRunner: ReturnType<typeof vi.fn>;
     let release: ReturnType<typeof vi.fn>;
 
@@ -268,7 +269,11 @@ describe('SessionService shutdown', () => {
     const cases: Array<{ name: string; eventType: unknown; event: unknown }> = [
         { name: 'RoleAssignmentEvent', eventType: RoleAssignmentEvent, event: { user: { id: 1 } } },
         { name: 'RoleEvent', eventType: RoleEvent, event: { type: 'updated' } },
-        { name: 'CustomerStoreEvent', eventType: CustomerStoreEvent, event: { customerId: 1 } },
+        {
+            name: 'StoreLinkEvent of a Customer',
+            eventType: StoreLinkEvent,
+            event: { linkEntity: CustomerStore, rootId: 1 },
+        },
     ];
 
     it.each(cases)(

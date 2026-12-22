@@ -7,7 +7,7 @@ import { In, IsNull } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import {
     EntityNotFoundError,
-    NotPurchasableReason,
+    NotPurchasableCause,
     UnpurchasableVariantError,
 } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
@@ -63,7 +63,7 @@ export class OrderPurchasabilityChecker {
      */
     async checkLines(ctx: RequestContext, order: Order, lines: OrderLine[]): Promise<OrderLine[]> {
         const linesToCheck = lines.filter(line => line.quantity > 0 && line.pricingKey == null);
-        const reasons = new Map<OrderLine, NotPurchasableReason | null>(lines.map(line => [line, null]));
+        const reasons = new Map<OrderLine, NotPurchasableCause | null>(lines.map(line => [line, null]));
         if (linesToCheck.length) {
             const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
             const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
@@ -117,7 +117,7 @@ export class OrderPurchasabilityChecker {
             });
         }
         // One update for each reason that changes, rather than one for each line
-        const changed = new Map<NotPurchasableReason | null, OrderLine[]>();
+        const changed = new Map<NotPurchasableCause | null, OrderLine[]>();
         for (const [line, reason] of reasons) {
             if ((line.notPurchasableReason ?? null) !== reason) {
                 changed.set(reason, [...(changed.get(reason) ?? []), line]);
@@ -143,7 +143,7 @@ export class OrderPurchasabilityChecker {
         order: Order,
         variant: ProductVariant,
         options: { sellerId: ID | null; allowDisabled?: boolean },
-    ): Promise<NotPurchasableReason | undefined> {
+    ): Promise<NotPurchasableCause | undefined> {
         const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
         return this.productVariantService.getOfferGateReason(orderCtx, variant, {
             buyer: this.buyerIdentityService.forCustomer(orderCtx, order.customerId),

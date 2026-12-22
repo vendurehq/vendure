@@ -9,11 +9,11 @@ import { ConfigService } from '../../../config/config.service';
 import { CustomFields, isStoreScopedCustomField } from '../../../config/custom-field/custom-field-types';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { joinTreeRelationsDynamically } from '../../../connection/tree-relations-qb-joiner';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ProductPriceApplicator } from '../product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../translator/translator.service';
-import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
 import { HydrateOptions } from './entity-hydrator-types';
 import { mergeDeep } from './merge-deep';
@@ -185,7 +185,7 @@ export class EntityHydrator {
     }
 
     /**
-     * Store-scoped custom fields are stored on the channel assignment row of the entity, not on the
+     * Store-scoped custom fields are stored on the Store assignment row of the entity, not on the
      * entity, so they cannot be hydrated. Without this check, TypeORM would fail with an error which
      * does not say why.
      */
@@ -208,7 +208,7 @@ export class EntityHydrator {
                         throw new InternalServerError(
                             `Cannot hydrate "${path}": "${field.name}" is a Store-scoped custom field of ` +
                                 `${entityName}, which is not stored on the entity. Read it with ` +
-                                `getChannelCustomFields(ctx, { relations: ['${field.name}'] }) on the ${entityName}.`,
+                                `getStoreCustomFields(ctx, { relations: ['${field.name}'] }) on the ${entityName}.`,
                         );
                     }
                     break;

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
@@ -143,7 +145,7 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
         }
         variantId = variant.id;
         // `unitPrice` is the net price, so compare against the variant's net `price`
-        variantPrice = variant.price;
+        variantPrice = variant.price!;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

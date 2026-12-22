@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import type { EditorStores } from './price-editor-cells.js';
 import { cellKey, type Draft } from './price-editor-drafts.js';
@@ -14,9 +14,9 @@ import {
     rowsByVariant,
     type PreviewResult,
     type PreviewRow,
-    type ReviewChannel,
+    type ReviewSalesChannel,
     type ReviewRow,
-    type StoreChannels,
+    type StoreSalesChannels,
 } from './price-editor-review.js';
 
 function list(id: string, overrides: Partial<VariantPriceList> = {}): VariantPriceList {
@@ -60,15 +60,15 @@ const stores: EditorStores = {
     ],
 };
 
-const channel = (id: string, defaultMarket?: string, allowed: string[] = []): ReviewChannel => ({
+const channel = (id: string, defaultMarket?: string, allowed: string[] = []): ReviewSalesChannel => ({
     id,
     code: id,
     defaultMarket: defaultMarket ? { id: defaultMarket } : null,
     allowedMarkets: allowed.map(marketId => ({ id: marketId })),
 });
 
-const loaded = (...channels: ReviewChannel[]): StoreChannels => ({ kind: 'loaded', channels });
-const channels = new Map<string, StoreChannels>([
+const loaded = (...channels: ReviewSalesChannel[]): StoreSalesChannels => ({ kind: 'loaded', channels });
+const channels = new Map<string, StoreSalesChannels>([
     ['eu', loaded(channel('web'), channel('at-shop', 'at'))],
     ['b2b', loaded(channel('portal'))],
 ]);
@@ -260,7 +260,6 @@ describe('reviewRequests()', () => {
 describe('rowOutcome() and reviewCounts()', () => {
     const priced = (price: number, priceListId: string): PreviewResult => ({
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source: 'PRICE_LIST_ENTRY',
         priceListId,
@@ -268,7 +267,7 @@ describe('rowOutcome() and reviewCounts()', () => {
         amount: price,
         pricesIncludeTax: true,
         price,
-        taxStatus: 'ESTIMATED',
+        taxStatus: 'ESTIMATE',
         taxCountryCode: 'DE',
         includedTaxRate: 19,
         applicableTaxRate: 19,

@@ -185,7 +185,7 @@ describe('GraphiQLPlugin', () => {
             const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
             const readFileSyncSpy = vi
                 .spyOn(fs, 'readFileSync')
-                .mockReturnValue('<html><head></head><body></body></html>' as any);
+                .mockReturnValue('<html><head></head><body></body></html>');
 
             // Create mock request and response
             const req = {} as express.Request;
@@ -400,5 +400,5 @@ function createMockConsumer(): MockMiddlewareConsumer {
     return {
         apply: vi.fn().mockReturnThis(),
         forRoutes: vi.fn().mockReturnThis(),
-    } as unknown as MockMiddlewareConsumer;
+    };
 }

@@ -6,6 +6,7 @@ import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/
 import {
     DefaultOrderPlacedStrategy,
     mergeConfig,
+    Order,
     Payment,
     PaymentMethod,
     PaymentMethodHandler,
@@ -15,6 +16,7 @@ import {
 import { migratePaymentMethodOwners } from '@vendure/core/upgrade';
 import {
     createMarket,
+    createSalesChannel,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -24,9 +26,16 @@ import path from 'path';
 import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
+import {
+    deleteSalesChannelDocument,
+    deleteMarketResultDocument,
+    createShippingMethodIdDocument,
+    setProductsStoreListingProductIdDocument,
+} from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
-
 /**
  * PaymentMethods are owned by one Store, and can be restricted to its Markets. This is a suite of
  * its own because it needs a second Store and Markets, which the PaymentMethod CRUD suite does
@@ -52,17 +61,27 @@ const accountHandler = new PaymentMethodHandler({
     }),
 });
 
-const CREATE_METHOD = gql`
+const CREATE_METHOD = graphql(`
     mutation CreateMethod($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
             id
             owner {
                 storeId
             }
+            salesChannels {
+                code
+            }
         }
     }
-`;
-const METHODS = gql`
+`);
+const DELETE_METHOD = graphql(`
+    mutation DeleteMethod($id: ID!) {
+        deletePaymentMethod(id: $id) {
+            result
+        }
+    }
+`);
+const METHODS = graphql(`
     query Methods {
         paymentMethods {
             items {
@@ -74,46 +93,35 @@ const METHODS = gql`
             }
         }
     }
-`;
-const UPDATE_METHOD = gql`
+`);
+const UPDATE_METHOD = graphql(`
     mutation UpdateMethod($input: UpdatePaymentMethodInput!) {
         updatePaymentMethod(input: $input) {
             id
             markets {
                 code
             }
+            salesChannels {
+                code
+            }
         }
     }
-`;
-const DELETE_MARKET = gql`
-    mutation DeleteMarket($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-        }
-    }
-`;
-const CREATE_SHIPPING_METHOD = gql`
-    mutation CreateShippingMethod($input: CreateShippingMethodInput!) {
-        createShippingMethod(input: $input) {
-            id
-        }
-    }
-`;
-const SET_PRODUCTS_LISTING = gql`
-    mutation SetProductsListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`;
-const ACTIVE_METHODS = gql`
+`);
+const ACTIVE_METHODS = shopGraphql(`
     query ActiveMethods {
         activePaymentMethods {
             code
         }
     }
-`;
-const ADD_PAYMENT = gql`
+`);
+const ELIGIBLE_METHODS = shopGraphql(`
+    query EligibleMethods {
+        eligiblePaymentMethods {
+            code
+        }
+    }
+`);
+const ADD_PAYMENT = shopGraphql(`
     mutation AddPayment($method: String!) {
         addPaymentToOrder(input: { method: $method, metadata: {} }) {
             ... on Order {
@@ -127,7 +135,7 @@ const ADD_PAYMENT = gql`
             }
         }
     }
-`;
+`);
 
 function methodInput(code: string, account: string) {
     return {
@@ -231,12 +239,12 @@ describe('PaymentMethod owners and Market restriction', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         }));
-        await adminClient.query(SET_PRODUCTS_LISTING, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { productIds: ['T_1'], storeIds: [storeBId], status: 'LISTED' },
         });
         // A ShippingMethod belongs to the Store it is created in
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
-        await adminClient.query(CREATE_SHIPPING_METHOD, {
+        await adminClient.query(createShippingMethodIdDocument, {
             input: {
                 code: 'store-b-shipping',
                 fulfillmentHandler: 'manual-fulfillment',
@@ -273,30 +281,21 @@ describe('PaymentMethod owners and Market restriction', () => {
         const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('b-only', 'b'),
         });
-        expect(createPaymentMethod.owner.storeId).toBe(storeBId);
+        expect(createPaymentMethod.owner!.storeId).toBe(storeBId);
 
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createPaymentMethod: own } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('shared', 'default'),
         });
         sharedId = own.id;
-        expect(own.owner.storeId).toBe(defaultStoreId);
+        expect(own.owner!.storeId).toBe(defaultStoreId);
 
         expect(await methodCodes(STORE_B_TOKEN)).toEqual(['b-only']);
         expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
         expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['b-only']);
-        await adminClient.query(
-            gql`
-                mutation ($id: ID!) {
-                    deletePaymentMethod(id: $id) {
-                        result
-                    }
-                }
-            `,
-            { id: createPaymentMethod.id },
-        );
+        await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
     });
 
     it('offers a restricted method in its Markets only', async () => {
@@ -322,10 +321,106 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([]);
         shopClient.setMarketCode(null);
 
-        const { deleteMarket } = await adminClient.query(DELETE_MARKET, { id: de.id });
+        const { deleteMarket } = await adminClient.query(deleteMarketResultDocument, { id: de.id });
         expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
         await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [] } });
-        await adminClient.query(DELETE_MARKET, { id: at.id });
+        await adminClient.query(deleteMarketResultDocument, { id: at.id });
+    });
+
+    it("judges an Order by the Order's own Market, not by the request's", async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const nl = await createMarket(adminClient, {
+            storeId: defaultStoreId,
+            code: 'nl',
+            currencyCode: CurrencyCode.USD,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+        await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [nl.id] } });
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setMarketCode('nl');
+        try {
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            const eligibleCodes = async () =>
+                (await shopClient.query(ELIGIBLE_METHODS)).eligiblePaymentMethods.map((m: any) => m.code);
+            expect(await eligibleCodes()).toEqual(['shared']);
+
+            // An Order without a Market is not offered a method restricted to some, even when
+            // the request is in one of them
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .update((addItemToOrder as { id: string }).id.replace(/^T_/, ''), { marketId: null });
+            expect(await eligibleCodes()).toEqual([]);
+        } finally {
+            shopClient.setMarketCode(null);
+            await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [] } });
+            await adminClient.query(deleteMarketResultDocument, { id: nl.id });
+        }
+    });
+
+    it('offers a restricted method through its SalesChannels only, and through all with an empty list', async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const till = await createSalesChannel(adminClient, { code: 'till' });
+        const { updatePaymentMethod } = await adminClient.query(UPDATE_METHOD, {
+            input: { id: sharedId, salesChannelIds: [till.id] },
+        });
+        expect(updatePaymentMethod.salesChannels).toEqual([{ code: 'till' }]);
+
+        expect(await methodCodes(till.token)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([]);
+
+        // Deleting the SalesChannel would widen the method to every SalesChannel of the Store
+        const { deleteSalesChannel } = await adminClient.query(deleteSalesChannelDocument, { id: till.id });
+        expect(deleteSalesChannel).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message:
+                'The SalesChannel "till" cannot be deleted as payment methods are restricted to it: shared',
+        });
+
+        await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, salesChannelIds: [] } });
+        expect(await methodCodes(till.token)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
+        const { deleteSalesChannel: deleted } = await adminClient.query(deleteSalesChannelDocument, {
+            id: till.id,
+        });
+        expect(deleted.result).toBe(DeletionResult.DELETED);
+    });
+
+    it('refuses a SalesChannel of another Store', async () => {
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
+        const kiosk = await createSalesChannel(adminClient, { code: 'b-kiosk' });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        await expect(
+            adminClient.query(UPDATE_METHOD, { input: { id: sharedId, salesChannelIds: [kiosk.id] } }),
+        ).rejects.toThrow(`No SalesChannel with the id "${kiosk.id.replace(/^T_/, '')}" could be found`);
+        await expect(
+            adminClient.query(CREATE_METHOD, {
+                input: { ...methodInput('b-kiosk-only', 'default'), salesChannelIds: [kiosk.id] },
+            }),
+        ).rejects.toThrow(`No SalesChannel with the id "${kiosk.id.replace(/^T_/, '')}" could be found`);
+        const { paymentMethods } = await adminClient.query(METHODS);
+        expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['shared']);
+    });
+
+    it('creates a method limited to SalesChannels', async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const counter = await createSalesChannel(adminClient, { code: 'counter' });
+        const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
+            input: { ...methodInput('counter-only', 'default'), salesChannelIds: [counter.id] },
+        });
+        try {
+            expect(createPaymentMethod.salesChannels).toEqual([{ code: 'counter' }]);
+            expect((await methodCodes(counter.token)).sort()).toEqual(['counter-only', 'shared']);
+            expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
+        } finally {
+            await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
+            await adminClient.query(deleteSalesChannelDocument, { id: counter.id });
+        }
     });
 
     it('copies a shared v3 method per Store, and each storefront pays with its own', async () => {
@@ -405,7 +500,11 @@ describe('PaymentMethod owners and Market restriction', () => {
             );
             await proceedToArrangingPayment(shopClient, 0);
             const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, { method: 'shared' });
-            expect(addPaymentToOrder.payments[0].metadata.public.account).toBe(account);
+            // the payment is valid, so the union resolves to Order
+            expect(
+                (addPaymentToOrder as Extract<typeof addPaymentToOrder, { payments: unknown }>).payments![0]
+                    .metadata.public.account,
+            ).toBe(account);
         }
     });
 

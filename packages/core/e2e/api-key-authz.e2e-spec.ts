@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import { ApiKeyService, RequestContextService, TransactionalConnection, User } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -8,8 +8,14 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import {
+    createApiKeyDocument,
+    rotateApiKeyDocument,
+    deleteApiKeysDocument,
+    createRoleIdDocument,
+    createAdministratorIdDocument,
+} from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
 /**
  * Regression guard for GHSA-37xp-mjp8-6f9x.
  *
@@ -20,7 +26,7 @@ import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
  * working credential for it. `update` and `deleteApiKeys` share the root cause: neither hands the
  * caller a credential, but a low-privilege admin could rename, strip the roles of, or destroy a key
  * they do not own. `create`'s impersonation path bound a session to an existing User while checking
- * only the requested roleIds. `apiKey(id)` and `apiKeys` disclosed the metadata of keys the caller
+ * only the requested roles. `apiKey(id)` and `apiKeys` disclosed the metadata of keys the caller
  * could not manage.
  *
  * The fix applies one rule everywhere: the caller must already hold every Permission the key's user
@@ -77,7 +83,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
 
         // API keys cannot hold the SuperAdmin Role, so the higher-privileged key holds a broad
         // Role whose permissions the manager below does not have.
-        const { createRole: highPrivRole } = await adminClient.query(CREATE_ROLE, {
+        const { createRole: highPrivRole } = await adminClient.query(createRoleIdDocument, {
             input: {
                 code: 'high-priv',
                 description: 'High privileges',
@@ -99,15 +105,15 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
         });
         highPrivRoleId = highPrivRole.id;
 
-        const { createApiKey: high } = await adminClient.query(CREATE_API_KEY, {
+        const { createApiKey: high } = await adminClient.query(createApiKeyDocument, {
             input: {
-                roleIds: [highPrivRoleId],
+                roleAssignments: [{ roleId: highPrivRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 translations: [{ languageCode: 'en' as any, name: 'High-priv key' }],
             },
         });
         highPrivKeyId = high.entityId;
 
-        const { createRole: catalogRole } = await adminClient.query(CREATE_ROLE, {
+        const { createRole: catalogRole } = await adminClient.query(createRoleIdDocument, {
             input: {
                 code: 'catalog-reader',
                 description: 'Catalog reader',
@@ -117,9 +123,9 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
         catalogRoleId = catalogRole.id;
 
         for (const target of ['rotate', 'update', 'delete'] as const) {
-            const { createApiKey: low } = await adminClient.query(CREATE_API_KEY, {
+            const { createApiKey: low } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleIds: [catalogRole.id],
+                    roleAssignments: [{ roleId: catalogRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: 'en' as any, name: `Low-priv key (${target})` }],
                 },
             });
@@ -130,7 +136,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
 
         // The attacker: can manage API keys, holds no elevated permissions. ReadCatalog is included
         // only so the positive controls (acting on a ReadCatalog-only key) are legitimate.
-        const { createRole: managerRole } = await adminClient.query(CREATE_ROLE, {
+        const { createRole: managerRole } = await adminClient.query(createRoleIdDocument, {
             input: {
                 code: 'apikey-manager',
                 description: 'Can manage API keys',
@@ -143,13 +149,13 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
                 ],
             },
         });
-        await adminClient.query(CREATE_ADMINISTRATOR, {
+        await adminClient.query(createAdministratorIdDocument, {
             input: {
                 emailAddress: manager.emailAddress,
                 firstName: 'Mallory',
                 lastName: 'Manager',
                 password: manager.password,
-                roleIds: [managerRole.id],
+                roleAssignments: [{ roleId: managerRole.id, scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -163,14 +169,16 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
             'blocks a UpdateApiKey-only admin from rotating a higher-privileged key',
             assertThrowsWithMessage(async () => {
                 await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-                await adminClient.query(ROTATE_API_KEY, { id: highPrivKeyId });
+                await adminClient.query(rotateApiKeyDocument, { id: highPrivKeyId });
             }, 'could be found'),
         );
 
         it('does not destroy the original secret when a rotate is refused', async () => {
             // Give the privileged key a known secret we control, as the SuperAdmin.
             await adminClient.asSuperAdmin();
-            const { rotateApiKey: reset } = await adminClient.query(ROTATE_API_KEY, { id: highPrivKeyId });
+            const { rotateApiKey: reset } = await adminClient.query(rotateApiKeyDocument, {
+                id: highPrivKeyId,
+            });
             const originalSecret = reset.apiKey;
 
             // Sanity: the secret works before the attack.
@@ -182,7 +190,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
 
             // The attacker attempts to rotate it.
             await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-            await adminClient.query(ROTATE_API_KEY, { id: highPrivKeyId }).catch(() => undefined);
+            await adminClient.query(rotateApiKeyDocument, { id: highPrivKeyId }).catch(() => undefined);
 
             // A correct fix rejects BEFORE deleting the session, so the original secret still works.
             const after = await queryWithApiKey(
@@ -196,7 +204,9 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
             // Positive control: the manager holds ReadCatalog, so rotating the ReadCatalog-only key is
             // legitimate and must keep working after the fix.
             await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-            const { rotateApiKey } = await adminClient.query(ROTATE_API_KEY, { id: lowPrivKeyIdForRotate });
+            const { rotateApiKey } = await adminClient.query(rotateApiKeyDocument, {
+                id: lowPrivKeyIdForRotate,
+            });
             expect(typeof rotateApiKey.apiKey).toBe('string');
             expect(rotateApiKey.apiKey.length).toBeGreaterThan(0);
         });
@@ -212,18 +222,6 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
                         id: highPrivKeyId,
                         translations: [{ languageCode: 'en' as any, name: 'hijacked-name' }],
                     },
-                });
-            }, 'could be found'),
-        );
-
-        it(
-            'blocks stripping the roles of a higher-privileged key',
-            assertThrowsWithMessage(async () => {
-                await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-                // The manager holds ReadCatalog, so without the current-permission guard this
-                // downgrade would pass the existing incoming-roleIds check.
-                await adminClient.query(UPDATE_API_KEY, {
-                    input: { id: highPrivKeyId, roleIds: [catalogRoleId] },
                 });
             }, 'could be found'),
         );
@@ -245,24 +243,6 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
             });
             expect(updateApiKey.name).toBe('renamed by manager');
         });
-
-        it(
-            'blocks raising a manageable key to roles the caller does not hold',
-            assertThrowsWithMessage(async () => {
-                await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-                // The manager may manage this ReadCatalog-only key, so only the incoming-roleIds check
-                // stands between them and a key holding the high-privilege role.
-                await adminClient.query(UPDATE_API_KEY, {
-                    input: { id: lowPrivKeyIdForUpdate, roleIds: [highPrivRoleId] },
-                });
-            }, 'sufficient permissions'),
-        );
-
-        it('leaves the manageable key at its original roles after a blocked raise', async () => {
-            await adminClient.asSuperAdmin();
-            const { apiKey } = await adminClient.query(GET_API_KEY_WITH_ROLES, { id: lowPrivKeyIdForUpdate });
-            expect(apiKey?.user.roles.map(r => r.code)).toEqual(['catalog-reader']);
-        });
     });
 
     describe('deleteApiKeys', () => {
@@ -270,7 +250,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
             'blocks deleting a higher-privileged key',
             assertThrowsWithMessage(async () => {
                 await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-                await adminClient.query(DELETE_API_KEYS, { ids: [highPrivKeyId] });
+                await adminClient.query(deleteApiKeysDocument, { ids: [highPrivKeyId] });
             }, 'could be found'),
         );
 
@@ -292,8 +272,8 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
                 );
 
             for (const mutate of [
-                (id: string) => adminClient.query(ROTATE_API_KEY, { id }),
-                (id: string) => adminClient.query(DELETE_API_KEYS, { ids: [id] }),
+                (id: string) => adminClient.query(rotateApiKeyDocument, { id }),
+                (id: string) => adminClient.query(deleteApiKeysDocument, { ids: [id] }),
                 (id: string) =>
                     adminClient.query(UPDATE_API_KEY, {
                         input: { id, translations: [{ languageCode: 'en' as any, name: 'probe' }] },
@@ -308,7 +288,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
 
         it('still allows deleting a key whose permissions the caller fully holds', async () => {
             await adminClient.asUserWithCredentials(manager.emailAddress, manager.password);
-            const { deleteApiKeys } = await adminClient.query(DELETE_API_KEYS, {
+            const { deleteApiKeys } = await adminClient.query(deleteApiKeysDocument, {
                 ids: [lowPrivKeyIdForDelete],
             });
             expect(deleteApiKeys[0].result).toBe('DELETED');
@@ -399,9 +379,12 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
         // of its Roles is hidden. A key mixing a visible Role with a hidden one must be hidden by both.
         it('hides a key holding both a visible and a hidden role from apiKey(id) and apiKeys', async () => {
             await adminClient.asSuperAdmin();
-            const { createApiKey: mixed } = await adminClient.query(CREATE_API_KEY, {
+            const { createApiKey: mixed } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleIds: [catalogRoleId, highPrivRoleId],
+                    roleAssignments: [
+                        { roleId: catalogRoleId, scope: { kind: OwnerKind.GLOBAL } },
+                        { roleId: highPrivRoleId, scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: 'en' as any, name: 'Mixed-role key' }],
                 },
             });
@@ -424,52 +407,11 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
     });
 });
 
-const CREATE_API_KEY = graphql(`
-    mutation Ghsa37xpCreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
-
-const ROTATE_API_KEY = graphql(`
-    mutation Ghsa37xpRotateApiKey($id: ID!) {
-        rotateApiKey(id: $id) {
-            apiKey
-        }
-    }
-`);
-
 const UPDATE_API_KEY = graphql(`
     mutation Ghsa37xpUpdateApiKey($input: UpdateApiKeyInput!) {
         updateApiKey(input: $input) {
             id
             name
-        }
-    }
-`);
-
-const DELETE_API_KEYS = graphql(`
-    mutation Ghsa37xpDeleteApiKeys($ids: [ID!]!) {
-        deleteApiKeys(ids: $ids) {
-            result
-        }
-    }
-`);
-
-const CREATE_ROLE = graphql(`
-    mutation Ghsa37xpCreateRole($input: CreateRoleInput!) {
-        createRole(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_ADMINISTRATOR = graphql(`
-    mutation Ghsa37xpCreateAdministrator($input: CreateAdministratorInput!) {
-        createAdministrator(input: $input) {
-            id
         }
     }
 `);

@@ -42,10 +42,10 @@ myMutation(@Ctx() ctx: RequestContext) {
 class RequestContext {
     empty() => RequestContext;
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
-    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
-    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    userHasPermissions(permissions: Permission[], target?: EntityOwner) => boolean;
+    userHasAllPermissions(permissions: Permission[], target?: EntityOwner) => boolean;
     isUnscoped: boolean
-    permissionTarget: PermissionTarget
+    permissionTarget: EntityOwner
     serialize() => SerializedRequestContext;
     toJSON() => SerializedRequestContext;
     copy(scope?: RequestContextScope, options?: {
@@ -122,7 +122,7 @@ only, without custom fields, relations or the SalesChannel token, and the pool h
 id. Use `RequestContextService.deserialize()` to get the full rows.
 ### userHasPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}   />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>) => boolean`}   />
 
 Returns `true` if there is an active Session & User associated with this request,
 and that User has **at least one** of the specified permissions for the given target.
@@ -130,12 +130,12 @@ and that User has **at least one** of the specified permissions for the given ta
 The target defaults to the scope of this context: its Seller in a Seller context, else its
 Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
 that Store, and a global role assignment covers it, as it covers every Store. See
-[PermissionTarget](/reference/typescript-api/auth/permission-target#permissiontarget) for the targets and which role assignments cover them:
+[EntityOwner](/reference/typescript-api/data-access/entity-owner#entityowner) for the targets. The role assignments which cover each target:
 
-- `'global'`: only the User's global role assignments count. Use it for operations on
-  global data.
-- `{ storeId }`: the User's global assignments and those in that Store.
-- `{ sellerId }`: the User's global assignments and those for that Seller.
+- `{ kind: 'global' }`: only the User's global role assignments count. Use it for
+  operations on global data.
+- `{ kind: 'store', storeId }`: the User's global assignments and those in that Store.
+- `{ kind: 'seller', sellerId }`: the User's global assignments and those for that Seller.
 
 A Store or Seller assignment only counts with the permissions which apply at its scope (see
 the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
@@ -147,7 +147,7 @@ Seller: the kind of context decides.
 On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
 with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
 administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
-Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
+Explicit targets (e.g. `{ kind: 'global' }`) and scoped contexts always check only that target.
 
 This method uses OR logic - it checks if the user has ANY of the given permissions,
 not ALL of them. For AND logic, use `userHasAllPermissions`.
@@ -159,14 +159,14 @@ not ALL of them. For AND logic, use `userHasAllPermissions`.
 ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
 
 // Returns true if user has UpdateStore in the Store with the given id
-ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+ctx.userHasPermissions([Permission.UpdateStore], { kind: 'store', storeId });
 
 // Returns true only if a global role assignment grants UpdateGlobalSettings
-ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
+ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' });
 ```
 ### userHasAllPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}  since="3.6.0"  />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>) => boolean`}  since="3.6.0"  />
 
 Returns `true` if there is an active Session & User associated with this request,
 and that User has **all** of the specified permissions for the given target. The target and
@@ -184,7 +184,7 @@ For OR logic (any permission), use `userHasPermissions`.
 ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
 
 // Returns true only if user has BOTH permissions in the Store with the given id
-ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
+ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { kind: 'store', storeId });
 ```
 ### isUnscoped
 
@@ -196,7 +196,7 @@ multi-Seller administrator without a global role omits scope headers (`vendure-s
 `vendure-seller`).
 ### permissionTarget
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>`}  since="4.0.0"  />
 
 The target a permission check of this context is about when it names none: its Seller in a
 Seller context, the global scope in a global context, else the context's Store. A global

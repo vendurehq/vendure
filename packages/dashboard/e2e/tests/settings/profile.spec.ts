@@ -143,7 +143,7 @@ test.describe('Profile', () => {
                     lastName: 'Admin',
                     emailAddress,
                     password,
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: 'GLOBAL' } }],
                 },
             },
         );

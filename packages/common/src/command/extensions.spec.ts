@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { describe, expect, it } from 'vitest';
 
 import { defineCommand, defineCommandExtension, defineError, fail, failed, incomplete } from './define';
@@ -184,7 +186,7 @@ describe('applyCommandExtensions', () => {
             { deployed: 'staging' },
             incomplete([{ kind: 'input', field: 'environment', description: 'Where' }]),
             failed({ deployed: 'half' }),
-            fail(deploy.errors![0], {}),
+            fail(deploy.errors[0], {}),
         ];
         const inner = defineCommand({
             ...deploy,

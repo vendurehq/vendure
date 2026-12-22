@@ -317,7 +317,7 @@ type Query {
 >
 {`"""
 The active sessions in which an Administrator is logged in to the storefront as a Customer.
-Lists only the sessions of Customers which the active Administrator can see.
+Lists only the sessions of Customers which the active Administrator can see. Since 4.0.0
 """
 type Query {
   customerImpersonationSessions(options: CustomerImpersonationSessionListOptions): CustomerImpersonationSessionList!
@@ -729,7 +729,7 @@ Lists the Markets of a Store: the given Store in a global context, and otherwise
 Store.
 
 With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
-has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+has a LISTED Listing), which a price list of the Seller can name. A storeId then narrows
 them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
 only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
 pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
@@ -926,8 +926,8 @@ type Query {
 >
 {`"""
 Returns the tax-inclusive refund amount for the given units, excluding shipping. Units that were
-cancelled are valued at the price recorded when they were cancelled, for lines priced by
-\`OrderItemPriceCalculationStrategy.calculateLinePrices\`. Returns an error if more units are
+cancelled are valued at the price recorded when they were cancelled, for lines priced as a
+line total, such as by an external system. Returns an error if more units are
 requested than the line can still refund.
 """
 type Query {
@@ -1088,17 +1088,18 @@ type Query {
   typeLinks={{
     ProductStoreListingList: '/reference/graphql-api/admin/object-types#productstorelistinglist',
     ID: '/reference/graphql-api/admin/object-types#id',
-    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+    StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
   }}
 >
 {`"""
 The listing of a Product in each Store the active administrator reads the catalog of: one row
-per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
-without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
-without a row (see the implicit field), and such Stores are included. Since 4.0.0
+per Store, paged, and sorted by Store code unless the options sort it. In a Store context, only
+that Store. A Seller context without a Store reads the Stores in which its Seller has a
+Listing. A Store can list the Product without a row (see the implicit field), and such Stores
+are included. Since 4.0.0
 """
 type Query {
-  productStoreListings(productId: ID!, options: StoreListingListOptions): ProductStoreListingList!
+  productStoreListings(productId: ID!, options: StoreListOptions): ProductStoreListingList!
 }`}
 </GraphQLDoc>
 
@@ -1130,7 +1131,7 @@ type Query {
   typeLinks={{
     ProductVariantStoreListingList: '/reference/graphql-api/admin/object-types#productvariantstorelistinglist',
     ID: '/reference/graphql-api/admin/object-types#id',
-    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+    StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
   }}
 >
 {`"""
@@ -1138,7 +1139,7 @@ The shop's listing of a ProductVariant in each Store the active administrator re
 of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
 """
 type Query {
-  productVariantStoreListings(productVariantId: ID!, options: StoreListingListOptions): ProductVariantStoreListingList!
+  productVariantStoreListings(productVariantId: ID!, options: StoreListOptions): ProductVariantStoreListingList!
 }`}
 </GraphQLDoc>
 
@@ -1332,7 +1333,7 @@ type Query {
 >
 {`"""
 Get a paginated list of the RoleAssignments of the Users the active user may manage: those
-whose every assignment the active user could grant.
+whose every assignment the active user could grant. Since 4.0.0
 """
 type Query {
   roleAssignments(options: RoleAssignmentListOptions): RoleAssignmentList!
@@ -1630,7 +1631,7 @@ type Query {
 >
 {`"""
 Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
-active user holds ReadSettings, or only the given ones. It writes nothing.
+active user holds ReadSettings, or only the given ones. It writes nothing. Since 4.0.0
 """
 type Query {
   storeReadiness(storeIds: [ID!]): StoreReadinessReport!
@@ -1647,18 +1648,20 @@ type Query {
   typeLinks={{
     StoreReadinessMissingPriceList: '/reference/graphql-api/admin/object-types#storereadinessmissingpricelist',
     ID: '/reference/graphql-api/admin/object-types#id',
-    StoreReadinessMissingPricesOptions: '/reference/graphql-api/admin/input-types#storereadinessmissingpricesoptions',
+    ProductVariantListOptions: '/reference/graphql-api/admin/input-types#productvariantlistoptions',
   }}
 >
 {`"""
 The product variants that a store.market.missing-prices finding counts: those the Market's
-Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
-and the list come from the same query. A converted price or another price from the
-ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
-ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+Store lists without a catalog price in the Market's currency, by Product, then by ID unless the
+options sort them. A page takes 25 variants unless the options say, and at most 100. Without a
+filter, the count and the list come from the same query as the finding. A converted price or
+another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
+previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
+Store. It writes nothing. Since 4.0.0
 """
 type Query {
-  storeReadinessMissingPrices(marketId: ID!, options: StoreReadinessMissingPricesOptions): StoreReadinessMissingPriceList!
+  storeReadinessMissingPrices(marketId: ID!, options: ProductVariantListOptions): StoreReadinessMissingPriceList!
 }`}
 </GraphQLDoc>
 

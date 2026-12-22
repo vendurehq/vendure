@@ -191,7 +191,7 @@ describe('populate() function', () => {
 
         it('populates products', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(channel2.token);
+            adminClient.setSalesChannelToken(channel2.token);
             const { products } = await adminClient.query(getProductListDocument);
             expect(products.totalItems).toBe(1);
             expect(products.items.map(i => i.name).sort()).toEqual(['Model Hand']);
@@ -211,7 +211,7 @@ describe('populate() function', () => {
 
         // The Store owns what it populates, so the default Store does not list it
         it('product is not listed in the default Store', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products } = await adminClient.query(getProductListDocument);
             expect(products.items.map(i => i.name)).not.toContain('Model Hand');
         });
@@ -226,7 +226,7 @@ describe('populate() function', () => {
 
         it('populates variants & options', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products } = await adminClient.query(getProductListDocument, {
                 options: {
                     filter: {

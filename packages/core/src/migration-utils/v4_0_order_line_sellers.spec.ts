@@ -94,15 +94,17 @@ describe('v4_0_order_line_sellers & getLineSellerChannelsSql()', () => {
 
         const orderUpdates: number[] = [];
         const origQuery = queryRunner.query.bind(queryRunner);
-        vi.spyOn(queryRunner, 'query').mockImplementation(
-            (statement: string, params?: any[], structured?: boolean) => {
-                if (/^\s*UPDATE "order" SET "sellerId"/i.test(statement)) {
-                    const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
-                    orderUpdates.push(inClause ? inClause.split(',').length : 0);
-                }
-                return origQuery(statement, params, structured as any);
-            },
-        );
+        vi.spyOn(queryRunner, 'query').mockImplementation(((
+            statement: string,
+            params?: any[],
+            structured?: boolean,
+        ) => {
+            if (/^\s*UPDATE "order" SET "sellerId"/i.test(statement)) {
+                const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
+                orderUpdates.push(inClause ? inClause.split(',').length : 0);
+            }
+            return origQuery(statement, params, structured as any);
+        }) as typeof queryRunner.query);
 
         const result = await migrateOrderLineSellers(queryRunner);
         expect(result).toEqual({ lines: total, sellerOrders: total, sellerOrdersWithoutSeller: [] });

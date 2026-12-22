@@ -4,7 +4,7 @@ generated: true
 ---
 ## TaxLineCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="91" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="88" packageName="@vendure/core" />
 
 This strategy defines how the TaxLines of an Order are calculated. By default, the
 [DefaultTaxLineCalculationStrategy](/reference/typescript-api/tax/default-tax-line-calculation-strategy#defaulttaxlinecalculationstrategy) is used, which applies a single TaxLine based on the
@@ -114,9 +114,38 @@ per Order and its contents, so that it asks only when the Order changed.
 
 
 </div>
+## ChargeTaxLines
+
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="149" packageName="@vendure/core" since="4.0.0" />
+
+The tax lines of a charge that is taxed on its own rather than like its line, matched to the
+charge by `adjustmentSource`.
+
+```ts title="Signature"
+interface ChargeTaxLines {
+    adjustmentSource: string;
+    taxLines: PricedTaxLine[];
+}
+```
+
+<div className="members-wrapper">
+
+### adjustmentSource
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### taxLines
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#pricedtaxline'>PricedTaxLine</a>[]`}   />
+
+
+
+
+</div>
 ## CalculateTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="150" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="147" packageName="@vendure/core" />
 
 
 

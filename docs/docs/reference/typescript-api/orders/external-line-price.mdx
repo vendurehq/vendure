@@ -1,0 +1,76 @@
+---
+title: "ExternalLinePrice"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="262" packageName="@vendure/core" since="4.0.0" />
+
+The price of a whole OrderLine, for its quantity, from an external system such as an ERP: see
+`OrderPricingInput.linePrices`. Use it when the system prices a line as a total that no whole
+unit price reproduces: at precision 2, 20 units at 1.235 each are `{ price: 2470 }`, and the
+unit price shown for the line is the rounded 1.24.
+
+Every amount is a line total, an integer in the smallest unit of the configured
+[MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision, in the basis of `priceIncludesTax`.
+
+The line's own discounts and charges, such as an ERP's discount conditions and its freight or
+deposit surcharges, are stored as separate parts, as they are given. They stay on the line,
+also in a later run that doesn't price it, until the line gets a new price (see `keep` on
+[PricedAdjustment](/reference/typescript-api/orders/order-pricing-strategy#pricedadjustment)). The promotions are applied after them, so the order totals that
+their conditions test include the discounts, and not the charges.
+
+```ts title="Signature"
+interface ExternalLinePrice {
+    orderLineId: ID;
+    price: number;
+    priceIncludesTax: boolean;
+    metadata?: Record<string, any>;
+    adjustments?: Array<{
+        adjustmentSource: string;
+        type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
+        description: string;
+        amount: number;
+    }>;
+    charges?: Array<{
+        adjustmentSource: string;
+        description: string;
+        amount: number;
+        taxLines?: Array<{ description: string; taxRate: number }>;
+    }>;
+}
+```
+
+<div className="members-wrapper">
+
+### orderLineId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### price
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### priceIncludesTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### metadata
+
+<MemberInfo kind="property" type={`Record<string, any>`}   />
+
+
+### adjustments
+
+<MemberInfo kind="property" type={`Array<{         adjustmentSource: string;         type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;         description: string;         amount: number;     }>`}   />
+
+
+### charges
+
+<MemberInfo kind="property" type={`Array<{         adjustmentSource: string;         description: string;         amount: number;         taxLines?: Array<{ description: string; taxRate: number }>;     }>`}   />
+
+
+
+
+</div>

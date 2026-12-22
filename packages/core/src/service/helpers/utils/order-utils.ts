@@ -7,15 +7,15 @@ import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { FulfillmentState } from '../fulfillment-state-machine/fulfillment-state';
 import { PaymentState } from '../payment-state-machine/payment-state';
-
-import { getReadStoreId, restrictToStore } from './store-scope';
+import { getReadScope } from '../scope/owner-scope';
 
 /**
  * Returns true if the Order total is covered by Payments in the specified state.
@@ -212,7 +212,7 @@ export async function getOrdersFromLines(
         relations: { order: true },
         order: { id: 'ASC' },
     });
-    const readStoreId = readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx);
+    const readStoreId = readsSellerRowsOnly(ctx) ? undefined : getReadScope(ctx).filterStoreId;
     const sellerVisibleOrderIds =
         readsSellerRowsOnly(ctx) && lines.length > 0
             ? await getSellerVisibleOrderIds(
@@ -246,7 +246,7 @@ export async function getOrdersFromLines(
  * @description
  * Limits a query on Orders to the Orders a read in the context sees: in a Seller context, the
  * Seller's own Orders (see {@link restrictToSellerRows}); otherwise the Orders of the context's
- * Store, or of every Store in a global context outside the Shop API (see {@link getReadStoreId}).
+ * Store, or of every Store in a global context outside the Shop API (see `ReadScope.filterStoreId`).
  */
 export function restrictToVisibleOrders<T extends ObjectLiteral>(
     qb: SelectQueryBuilder<T>,
@@ -271,7 +271,7 @@ export function restrictOrdersToReadStore<T extends ObjectLiteral>(
     ctx: RequestContext,
     alias: string = qb.alias,
 ): SelectQueryBuilder<T> {
-    const storeId = readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx);
+    const storeId = readsSellerRowsOnly(ctx) ? undefined : getReadScope(ctx).filterStoreId;
     if (storeId != null) {
         // Order is not a registered Store record until its `storeId` column is NOT NULL, so the
         // ListQueryBuilder's `storeId` option does not apply yet: this filters on the column

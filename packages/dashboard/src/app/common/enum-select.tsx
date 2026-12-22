@@ -6,18 +6,28 @@ export interface EnumSelectProps<T extends string> {
     /** The label of each value, in the order they are offered. */
     options: Record<T, string>;
     ariaLabel?: string;
+    /** The id of the trigger, so that a `FieldLabel` can name it with `htmlFor`. */
+    id?: string;
     disabled?: boolean;
+    /** Shown while no value is picked. */
+    placeholder?: string;
+    /** Values that are shown but cannot be picked. */
+    disabledOptions?: readonly T[];
 }
 
 /**
- * Picks one value of a GraphQL enum, such as a Store's global catalog or a SalesChannel's assortment.
+ * Picks one value of a GraphQL enum, such as a Store's global catalog or a SalesChannel's assortment,
+ * or one of any short list of string values.
  */
 export function EnumSelect<T extends string>({
     value,
     onChange,
     options,
     ariaLabel,
+    id,
     disabled,
+    placeholder,
+    disabledOptions,
 }: Readonly<EnumSelectProps<T>>) {
     return (
         <Select
@@ -25,17 +35,17 @@ export function EnumSelect<T extends string>({
             value={value ?? null}
             disabled={disabled}
             onValueChange={newValue => {
-                if (newValue) {
+                if (newValue !== null) {
                     onChange(newValue as T);
                 }
             }}
         >
-            <SelectTrigger aria-label={ariaLabel}>
-                <SelectValue />
+            <SelectTrigger id={id} aria-label={ariaLabel}>
+                <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
                 {(Object.keys(options) as T[]).map(key => (
-                    <SelectItem key={key} value={key}>
+                    <SelectItem key={key} value={key} disabled={disabledOptions?.includes(key)}>
                         {options[key]}
                     </SelectItem>
                 ))}

@@ -56,8 +56,8 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
 
     beforeEach(() => {
         mocks.customFields = [
-            { name: 'infoUrl', type: 'string', scope: 'global' },
-            { name: 'storeNote', type: 'string', scope: 'store' },
+            { name: 'infoUrl', type: 'string', scope: 'GLOBAL' },
+            { name: 'storeNote', type: 'string', scope: 'STORE' },
         ];
         container = document.createElement('div');
         root = createRoot(container);
@@ -151,7 +151,7 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
         render(allStores, { canPickStore: true, disabled: true });
         expect(hint()).toBeNull();
 
-        mocks.customFields = [{ name: 'storeNote', type: 'string', scope: 'store', readonly: true }];
+        mocks.customFields = [{ name: 'storeNote', type: 'string', scope: 'STORE', readonly: true }];
         render(allStores);
         expect(hint()).toBeNull();
     });

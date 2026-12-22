@@ -69,8 +69,8 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     },
 }));
 
-vi.mock('../../../app/common/settings-store/store-picker.js', () => ({
-    StorePicker: ({ onChange }: { onChange: (storeId: string) => void }) => (
+vi.mock('@/vdb/components/shared/store-selector.js', () => ({
+    StoreSelector: ({ onChange }: { onChange: (storeId: string) => void }) => (
         <button data-testid="store-picker" onClick={() => onChange('2')} />
     ),
 }));

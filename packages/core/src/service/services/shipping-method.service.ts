@@ -33,10 +33,10 @@ import {
     OwnerAccessChecker,
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
+import { changeOwner } from '../helpers/scope/owner-assignment';
+import { getReadScope, isReadableOwned } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { changeOwner } from '../helpers/utils/owner-assignment';
-import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 
@@ -82,7 +82,6 @@ export class ShippingMethodService {
             .build(ShippingMethod, options, {
                 relations,
                 where: { deletedAt: IsNull() },
-                owners: getReadableOwners(ctx),
                 orderBy: options?.sort ? undefined : { createdAt: 'ASC' },
                 ctx,
             })
@@ -250,7 +249,7 @@ export class ShippingMethodService {
 
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const shippingMethod = await this.connection.getEntityOrThrow(ctx, ShippingMethod, id, {
-            owners: getReadableOwners(ctx),
+            owners: getReadScope(ctx).owners,
             where: { deletedAt: IsNull() },
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, shippingMethod, [

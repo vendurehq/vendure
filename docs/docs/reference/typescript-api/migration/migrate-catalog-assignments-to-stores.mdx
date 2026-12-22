@@ -2,7 +2,7 @@
 title: "MigrateCatalogAssignmentsToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="133" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="133" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for the assignments of Products and Collections.
 
@@ -28,7 +28,7 @@ Once no v3 server is running, drop the v3 tables with [removeLegacyCatalogAssign
 *Example*
 
 ```ts
-import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '@vendure/core';
+import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '@vendure/core/upgrade';
 
 export class V4Migration implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

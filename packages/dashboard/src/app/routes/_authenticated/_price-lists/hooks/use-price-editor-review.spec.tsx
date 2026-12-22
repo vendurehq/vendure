@@ -7,14 +7,14 @@ const query = vi.hoisted(() => vi.fn());
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 
-import { marketPriceChannelsDocument } from '../../_product-variants/components/market-price/market-price.graphql.js';
+import { marketPriceChannelsDocument } from '../../../../common/prices/market-price/market-price.graphql.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
 import type { EditorStores } from '../utils/price-editor-cells.js';
 import { cellKey, type Draft } from '../utils/price-editor-drafts.js';
 import type { PreviewInput, PreviewResult } from '../utils/price-editor-review.js';
 
 import { usePriceEditorReview } from './use-price-editor-review.js';
-import type { VariantPriceList } from './use-variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,7 +74,6 @@ const forbidden = () => Object.assign(new Error('Forbidden'), { extensions: { co
 function priced(price: number): PreviewResult {
     return {
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source: 'PRICE_LIST_ENTRY',
         priceListId: list.id,

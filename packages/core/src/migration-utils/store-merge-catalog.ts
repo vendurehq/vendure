@@ -1,18 +1,19 @@
+import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
+import { storeCatalogCondition } from '../connection/scope/store-catalog-membership';
 import { CollectionTranslation } from '../entity/collection/collection-translation.entity';
 import { Collection } from '../entity/collection/collection.entity';
-import { ListingStatus } from '../entity/listing/listing.entity';
 import { Market } from '../entity/market/market.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Product } from '../entity/product/product.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
-import { StoreGlobalCatalog } from '../entity/store/store.entity';
-import { storeCatalogCondition } from '../service/helpers/channel-assignment/store-catalog-membership';
 
 import { escTable, getExplicitIdClauses } from './migration-sql';
 import { StoreMergeRun } from './store-merge-run';
-import { chunks, Junction, normalizeId as norm } from './store-merge-utils';
+import { Junction, normalizeId as norm } from './store-merge-utils';
 
 type CatalogKind = 'products' | 'variants' | 'collections';
 
@@ -36,7 +37,7 @@ const ROWS: Record<
         entity: ProductVariant,
         table: 'listing',
         key: 'productVariantId',
-        listed: `'${ListingStatus.APPROVED}'`,
+        listed: `'${ListingStatus.LISTED}'`,
         offSale: `'${ListingStatus.PAUSED}'`,
         shopOnly: true,
     },
@@ -137,33 +138,33 @@ export class StoreMergeCatalog {
                 }
             }
         }
-        for (const chunk of chunks(toDelete)) {
+        for (const idChunk of chunk(toDelete, IN_LIST_CHUNK_SIZE)) {
             rows.duplicates += await this.merge.exec(
                 'listing',
                 `DELETE FROM ${tbl('listing')} WHERE ${esc('id')} IN (:...ids)`,
-                { ids: chunk },
+                { ids: idChunk },
             );
         }
-        for (const chunk of chunks(toMove)) {
+        for (const idChunk of chunk(toMove, IN_LIST_CHUNK_SIZE)) {
             rows.moved += await this.merge.exec(
                 'listing',
                 `UPDATE ${tbl('listing')} SET ${esc('storeId')} = :targetId WHERE ${esc('id')} IN (:...ids)`,
-                { targetId, ids: chunk },
+                { targetId, ids: idChunk },
             );
         }
     }
 
     /**
      * Once the rows and the owners have moved: the target lists the union of what the merged Stores
-     * listed, as an `ALL` Store when any of them was one, and the exclusions keep each Market or
+     * listed, as an `ALL_EXCEPT` Store when any of them was one, and the exclusions keep each Market or
      * SalesChannel to what its old Store listed.
      */
     async reconcile(before: CatalogSnapshot): Promise<void> {
         const { esc, tbl } = this.sql;
         const { target, targetId } = this.merge;
-        const globalCatalog = this.merge.stores.some(s => s.globalCatalog === StoreGlobalCatalog.ALL)
-            ? StoreGlobalCatalog.ALL
-            : StoreGlobalCatalog.SELECTED;
+        const globalCatalog = this.merge.stores.some(s => s.globalCatalog === AssortmentMode.ALL_EXCEPT)
+            ? AssortmentMode.ALL_EXCEPT
+            : AssortmentMode.ONLY;
         this.catalog.globalCatalog = globalCatalog;
         if (globalCatalog !== target.globalCatalog) {
             await this.merge.exec(
@@ -207,22 +208,25 @@ export class StoreMergeCatalog {
             [missing, listed],
             [extra, offSale],
         ] as const) {
-            for (const chunk of chunks(values.filter(id => hasRow.has(id)))) {
+            for (const idChunk of chunk(
+                values.filter(id => hasRow.has(id)),
+                IN_LIST_CHUNK_SIZE,
+            )) {
                 this.catalog.rows.changed += await this.merge.exec(
                     table,
                     `UPDATE ${tbl(table)} SET ${esc(column)} = ${value} WHERE ${esc('storeId')} = :targetId${shop} AND ${esc(key)} IN (:...ids)`,
-                    { targetId, ids: chunk },
+                    { targetId, ids: idChunk },
                 );
             }
             const ids_ = shopOnly
                 ? await getExplicitIdClauses(this.merge.queryRunner, this.sql.qualified(table))
                 : undefined;
-            for (const chunk of chunks(
+            for (const idChunk of chunk(
                 values.filter(id => !hasRow.has(id)),
                 200,
             )) {
                 const parameters: Record<string, unknown> = { targetId };
-                const tuples = chunk.map((id, i) => {
+                const tuples = idChunk.map((id, i) => {
                     parameters[`v${i}`] = id;
                     return ids_
                         ? `(${ids_.select}:v${i}, :targetId, ${value})`
@@ -250,10 +254,10 @@ export class StoreMergeCatalog {
     ): Promise<void> {
         const { esc, tbl } = this.sql;
         const productOf = new Map<string, string>();
-        for (const chunk of chunks([...union.variants])) {
+        for (const idChunk of chunk([...union.variants], IN_LIST_CHUNK_SIZE)) {
             const rows = await this.sql.rows<{ id: ID; productId: ID }>(
                 `SELECT ${esc('id')} AS ${esc('id')}, ${esc('productId')} AS ${esc('productId')} FROM ${tbl('product_variant')} WHERE ${esc('id')} IN (:...ids)`,
-                { ids: chunk },
+                { ids: idChunk },
             );
             rows.forEach(r => productOf.set(norm(r.id), norm(r.productId)));
         }
@@ -261,8 +265,8 @@ export class StoreMergeCatalog {
         const markets = this.merge.options.mode === 'markets';
         const junctions: { products: Junction; variants: Junction } = markets
             ? {
-                  products: this.merge.junction(Market, 'excludedProducts'),
-                  variants: this.merge.junction(Market, 'excludedVariants'),
+                  products: this.merge.junction(Market, 'assortmentProducts'),
+                  variants: this.merge.junction(Market, 'assortmentVariants'),
               }
             : {
                   products: this.merge.junction(SalesChannel, 'assortmentProducts'),

@@ -5,6 +5,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
+import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 import { hashKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -16,7 +17,6 @@ import {
     storesToCheck,
     type AvailabilityRow,
     type AvailabilityStore,
-    type ListingStatus,
     type PreviewResult,
 } from './variant-availability-model.js';
 
@@ -73,7 +73,6 @@ export const variantAvailabilityPreviewDocument = graphql(`
             salesChannelId
             current {
                 status
-                isPurchasable
                 reason
             }
         }
@@ -97,7 +96,7 @@ export function variantAvailabilityQueryKey(productVariantId: string | undefined
 export interface StoreAvailability {
     id: string;
     code: string;
-    status: ListingStatus;
+    status: StoreListingStatus;
     /** Loaded with the check. */
     store?: AvailabilityStore;
     rows: AvailabilityRow[];

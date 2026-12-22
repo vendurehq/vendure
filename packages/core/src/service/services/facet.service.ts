@@ -28,10 +28,10 @@ import { FacetEvent } from '../../event-bus/events/facet-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/owner-assignment';
+import { isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { FacetValueService } from './facet-value.service';
@@ -68,7 +68,6 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet'],
                 ctx,
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([facets, totalItems]) => {
@@ -131,7 +130,6 @@ export class FacetService {
         lang: LanguageCode,
     ): Promise<Translated<Facet> | undefined> {
         const relations = { values: { facet: true } };
-        const repository = this.connection.getRepository(ctx, Facet);
         const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
 
         // A code is unique per owner. A Store finds its own Facet first, then the global one. A
@@ -140,12 +138,8 @@ export class FacetService {
             ctx.isGlobal || ctx.isSellerContext
                 ? [{ kind: 'global' }]
                 : [{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }];
-        const candidates = await repository.find({
-            where: owners.map(owner =>
-                owner.kind === 'store'
-                    ? { code: facetCode, ownerStoreId: owner.storeId, ownerSellerId: IsNull() }
-                    : { code: facetCode, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
-            ),
+        const candidates = await this.connection.findOwnedBy(ctx, Facet, owners, {
+            where: { code: facetCode },
             relations,
         });
         const facet =

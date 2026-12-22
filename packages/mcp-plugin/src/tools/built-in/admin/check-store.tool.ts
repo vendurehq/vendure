@@ -3,6 +3,8 @@ import { Permission, RequestContext, StoreReadinessService } from '@vendure/core
 import { idSchema, MAX_ID_LIST_LENGTH, McpTool, McpToolHandler } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
+import { toToolFixes } from './store-readiness-fix-tools';
+
 const checkStoreInput = z.strictObject({
     storeIds: z
         .array(idSchema)
@@ -20,6 +22,7 @@ type CheckStoreInput = z.infer<typeof checkStoreInput>;
         'Check whether each store can take an order, and list the setup gaps that stop it: missing tax rates, ' +
         'prices, shipping, payment or stock locations. Each finding has a code, and fixes given as admin tool calls. ' +
         'Fix paths name the tools as vendure mcp does, with an "admin_" prefix: on this server, call them without it. ' +
+        'A fix without a path has no tool here: follow its description. ' +
         'Requires ReadSettings on at least one store (and on any active or requested storeIds). It changes nothing.',
     keywords: [
         'is the store ready to sell',
@@ -39,8 +42,8 @@ type CheckStoreInput = z.infer<typeof checkStoreInput>;
 export class CheckStoreTool implements McpToolHandler<CheckStoreInput> {
     constructor(private readonly storeReadinessService: StoreReadinessService) {}
 
-    execute(ctx: RequestContext, input: CheckStoreInput) {
+    async execute(ctx: RequestContext, input: CheckStoreInput) {
         const options = input.storeIds ? { storeIds: input.storeIds } : {};
-        return this.storeReadinessService.check(ctx, options);
+        return toToolFixes(ctx, await this.storeReadinessService.check(ctx, options));
     }
 }

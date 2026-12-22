@@ -11,7 +11,6 @@ class SimpleGraphQLClient {
     constructor(vendureConfig: Required<VendureConfig>, apiUrl: string | (() => string) = '')
     setAuthToken(token: string) => ;
     setSalesChannelToken(token: string | null) => ;
-    setChannelToken(token: string | null) => ;
     setMarketCode(code: string | null) => ;
     setStoreHeader(storeId: string | undefined) => ;
     setSellerHeader(sellerId: string | undefined) => ;
@@ -50,12 +49,6 @@ Sets the authToken to be used in each GraphQL request.
 Sets the token of the SalesChannel to be named in each GraphQL request. It is sent in the
 SalesChannel token header (`apiOptions.salesChannelTokenKey`). `null` stops sending the
 header.
-### setChannelToken
-
-<MemberInfo kind="method" type={`(token: string | null) => `}   />
-
-Sets the SalesChannel token. It sends the same header as
-`SimpleGraphQLClient.setSalesChannelToken`.
 ### setMarketCode
 
 <MemberInfo kind="method" type={`(code: string | null) => `}  since="4.0.0"  />

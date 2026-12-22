@@ -3,7 +3,7 @@ A brand's or tenant's order book, team and merchandising. It sells into one or m
 through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
 entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type Store implements Node {
     id: ID!

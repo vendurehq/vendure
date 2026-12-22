@@ -12,6 +12,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
+import { JsonCompatible } from '@vendure/common/lib/shared-types';
 import {
     buyXGetYFreeAction,
     buyXGetYFreeCondition,
@@ -25,6 +26,7 @@ import {
     EventBus,
     hasFacetValues,
     manualFulfillmentHandler,
+    marketCondition,
     mergeConfig,
     minimumOrderAmount,
     orderPercentageDiscount,
@@ -35,6 +37,7 @@ import {
 import {
     CreatedStore,
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -95,11 +98,11 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 class FacetValueCacheReadCounter extends InMemoryCacheStrategy {
     reads = 0;
 
-    get(key: string) {
+    get<T extends JsonCompatible<T>>(key: string): Promise<T | undefined> {
         if (key.startsWith('FacetValueChecker.')) {
             this.reads++;
         }
-        return super.get(key);
+        return super.get<T>(key);
     }
 }
 
@@ -138,9 +141,9 @@ describe('Promotions applied to Orders', () => {
     const orderResultGuard: ErrorResultGuard<OrderSuccessResult> = createErrorResultGuard(
         input => !!input.lines,
     );
-    type CheckedOutOrder = Extract<
+    type CheckedOutOrder = Exclude<
         NonNullable<ResultOf<typeof transitionToStateDocument>['transitionOrderToState']>,
-        { lines: unknown }
+        { errorCode: string }
     >;
     const checkoutGuard: ErrorResultGuard<CheckedOutOrder> = createErrorResultGuard(input => !!input.lines);
     type ApplyCouponSuccessResult = Exclude<
@@ -821,6 +824,55 @@ describe('Promotions applied to Orders', () => {
             await deletePromotion(promotion.id);
         });
 
+        it('market', async () => {
+            const markets = [];
+            for (const code of ['market-condition-a', 'market-condition-b']) {
+                markets.push(
+                    await createMarket(adminClient, {
+                        code,
+                        currencyCode: CurrencyCode.USD,
+                        defaultTaxZoneId: 'T_1',
+                        defaultShippingZoneId: 'T_1',
+                    }),
+                );
+            }
+            const [inMarket, otherMarket] = markets;
+            const totalInMarket = async (code: string) => {
+                await shopClient.asAnonymousUser();
+                shopClient.setMarketCode(code);
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: getVariantBySlug('item-5000').id,
+                    quantity: 1,
+                });
+                orderResultGuard.assertSuccess(addItemToOrder);
+                return addItemToOrder.totalWithTax;
+            };
+            let promotionId: string | undefined;
+            try {
+                const undiscounted = await totalInMarket(otherMarket.code);
+                expect(undiscounted).toBeGreaterThan(0);
+                const promotion = await createPromotion({
+                    enabled: true,
+                    name: 'Free in one Market',
+                    conditions: [
+                        {
+                            code: marketCondition.code,
+                            arguments: [{ name: 'marketIds', value: JSON.stringify([inMarket.id]) }],
+                        },
+                    ],
+                    actions: [freeOrderAction],
+                });
+                promotionId = promotion.id;
+                expect(await totalInMarket(inMarket.code)).toBe(0);
+                expect(await totalInMarket(otherMarket.code)).toBe(undiscounted);
+            } finally {
+                shopClient.setMarketCode(null);
+                if (promotionId) {
+                    await deletePromotion(promotionId);
+                }
+            }
+        });
+
         // https://github.com/vendurehq/vendure/issues/4856
         // A read → save round-trip (what the dashboard does on any edit) must not
         // corrupt the customerGroupId. Before the fix, encode re-quoted the id
@@ -1079,7 +1131,7 @@ describe('Promotions applied to Orders', () => {
                 expect(addItemToOrder.discounts.length).toBe(0);
 
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: ['T_1'],
+                    shippingMethods: [{ shippingMethodId: 'T_1' }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.totalWithTax).toBe(620);
@@ -1506,7 +1558,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -1536,7 +1588,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -1567,7 +1619,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -2156,7 +2208,9 @@ describe('Promotions applied to Orders', () => {
                     input: { streetLine1: '12 the street', countryCode: 'US' },
                 });
                 const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
-                await client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[1].id] });
+                await client.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
+                });
                 return client;
             }
 

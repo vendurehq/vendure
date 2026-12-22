@@ -82,7 +82,7 @@ type MissingConditionsError implements ErrorResult {
 
 """
 Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
-Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+Store are those of its own Promotions and of the Promotions of the Sellers with a LISTED Listing
 in it. Codes which differ only in case are the same. Since 4.0.0
 """
 type DuplicateCouponCodeError implements ErrorResult {

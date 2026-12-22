@@ -4,7 +4,7 @@ generated: true
 ---
 ## V4UpgradeDecisions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/common/src/upgrade-steps.ts" sourceLine="830" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The decisions of a v3 to v4 upgrade, from `vendure-v4-upgrade.json` in the project root. The
 generated migrations of a v3 database pass them to the data migration helpers as literal
@@ -12,11 +12,12 @@ options. Every key is optional: a missing key keeps the default of the helper.
 
 ```ts title="Signature"
 interface V4UpgradeDecisions {
+    $schema?: string;
     customerPools?: CustomerPoolPreset;
     defaultChannelAssignments?: DefaultChannelAssignments;
     defaultChannelIsStorefront?: boolean;
     sellerChannels?: Record<string, SellerChannelKind>;
-    entities?: PluginEntityMapping;
+    entities?: UpgradeEntityMapping;
     importedOrders?: 'none';
     v38RescaleRan?: boolean;
     rolling?: boolean;
@@ -25,6 +26,11 @@ interface V4UpgradeDecisions {
 ```
 
 <div className="members-wrapper">
+
+### $schema
+
+<MemberInfo kind="property" type={`string`}   />
+
 
 ### customerPools
 
@@ -36,37 +42,38 @@ the generated `3-data` migration.
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`}   />
 
-Where the role grants on the default Channel go. See [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
+Where the role grants on the default Channel go. See `migrateRoleAssignmentData()`.
 ### defaultChannelIsStorefront
 
 <MemberInfo kind="property" type={`boolean`}   />
 
-Whether Customers shop in the default Channel. See [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
+Whether Customers shop in the default Channel. See `migrateCustomersToPools()`.
 ### sellerChannels
 
 <MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>>`}   />
 
 The kind of a Channel by its code, instead of the detected one. See
-[detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels).
+`detectSellerChannels()`.
 ### entities
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-channels-from-v3#pluginentitymapping'>PluginEntityMapping</a>`}   />
+<MemberInfo kind="property" type={`UpgradeEntityMapping`}   />
 
-The v4 shape of each plugin entity which was `ChannelAware` in v3. Without it, the content
-of `vendure-v4-entities.json` is used.
+The v4 shape of each plugin entity which was `ChannelAware` in v3, or `Skip` to leave its v3
+Channels join table and rows as they are. Without it, the content of
+`vendure-v4-entities.json` is used.
 ### importedOrders
 
 <MemberInfo kind="property" type={`'none'`}   />
 
 Which orders were imported from another platform. `none`: no order was imported. For a
 rule, such as a custom field, edit the `isImportedOrder` option in the generated order
-pricing backfill migration. See [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot).
+pricing backfill migration. See `backfillOrderPricingSnapshot()`.
 ### v38RescaleRan
 
 <MemberInfo kind="property" type={`boolean`}   />
 
 Whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this
-database. See [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot).
+database. See `backfillOrderPricingSnapshot()`.
 ### rolling
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}   />
@@ -87,26 +94,9 @@ the options of the declaration, key by key.
 
 
 </div>
-## CustomerPoolPreset
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
-
-How the Customers of a v3 database are split into CustomerPools, as a preset of the
-`poolForChannel` option of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3):
-
-- `shared`: every Store is on one pool, so all Customers stay one customer base, as in v3. The
-  migration gets no `poolForChannel`.
-- `per-channel`: each Channel's Store gets its own pool, named by the Channel's code.
-- `per-seller`: the Stores of the Channels of one Seller share a pool, named `seller-<id>`. A
-  Channel without a Seller gets a pool of its own, named `channel-<code>`, so that it cannot share
-  the name of a Seller's pool.
-
-```ts title="Signature"
-type CustomerPoolPreset = 'shared' | 'per-channel' | 'per-seller'
-```
 ## customerPoolPreset
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="112" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="17" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The `poolForChannel` function of a [CustomerPoolPreset](/reference/typescript-api/migration/v4upgrade-decisions#customerpoolpreset), or `undefined` for `shared`.
 The migration which `vendure migrate generate` writes calls it, and so does the preview, so
@@ -121,3 +111,20 @@ Parameters
 
 <MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#customerpoolpreset'>CustomerPoolPreset</a>`} />
 
+## CustomerPoolPreset
+
+<GenerationInfo sourceFile="packages/common/src/upgrade-steps.ts" sourceLine="774" packageName="@vendure/core/upgrade" since="4.0.0" />
+
+How the Customers of a v3 database are split into CustomerPools, as a preset of the
+`poolForChannel` option of `migrateChannelsFromV3()`:
+
+- `shared`: every Store is on one pool, so all Customers stay one customer base, as in v3. The
+  migration gets no `poolForChannel`.
+- `per-channel`: each Channel's Store gets its own pool, named by the Channel's code.
+- `per-seller`: the Stores of the Channels of one Seller share a pool, named `seller-<id>`. A
+  Channel without a Seller gets a pool of its own, named `channel-<code>`, so that it cannot share
+  the name of a Seller's pool.
+
+```ts title="Signature"
+type CustomerPoolPreset = (typeof CUSTOMER_POOL_PRESETS)[number]
+```

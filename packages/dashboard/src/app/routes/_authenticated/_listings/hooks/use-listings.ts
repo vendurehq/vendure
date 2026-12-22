@@ -84,8 +84,7 @@ export function useListings() {
     const [newDialogOpen, setNewDialogOpen] = useState(false);
 
     const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
-    const defaultStoreLabel = t`Default store`;
-    const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess, '', defaultStoreLabel);
+    const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess);
 
     const statusMutation = useSetListingStatus({
         invalidateQueryKeys: LISTINGS_INVALIDATION_KEYS,
@@ -118,7 +117,7 @@ export function useListings() {
         [mode.isSellerScope, mode.showPendingPreset, pendingOnly],
     );
 
-    const canCreateListing = mode.isSellerScope && !!mode.sellerId && hasPermissions(['UpdateListing']);
+    const canCreateListing = mode.isSellerScope && !!mode.sellerId && hasPermissions(['CreateListing']);
 
     return {
         ...mode,

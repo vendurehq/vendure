@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
@@ -29,6 +31,7 @@ import {
     getProductWithVariantsDocument,
     modifyOrderDocument,
     refundOrderDocument,
+    previewRefundDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
@@ -47,12 +50,6 @@ class ThreeDecimalMoneyStrategy extends DefaultMoneyStrategy {
         return Math.round(value) * quantity;
     }
 }
-
-const previewRefundDocument = graphql(`
-    query PreviewQuotedRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
-        previewRefundLineTotal(orderId: $orderId, lines: $lines)
-    }
-`);
 
 describe('quoted order line prices', () => {
     let variantId: string;
@@ -103,7 +100,7 @@ describe('quoted order line prices', () => {
         variantId = variant.id;
         otherVariantId = otherVariant.id;
         // `unitPrice` is the net price, so compare against the variant's net `price`
-        variantPrice = variant.price;
+        variantPrice = variant.price!;
         await adminClient.query(createPromotionDocument, {
             input: {
                 enabled: true,

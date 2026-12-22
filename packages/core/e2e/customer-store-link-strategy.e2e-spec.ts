@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
@@ -18,7 +20,11 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql, ResultOf } from './graphql/graphql-admin';
-import { getCustomerListDocument, MeDocument } from './graphql/shared-definitions';
+import {
+    getCustomerListDocument,
+    MeDocument,
+    setProductsStoreListingProductIdDocument,
+} from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     getActiveCustomerDocument,
@@ -84,7 +90,7 @@ describe('CustomerStoreLinkStrategy', () => {
             });
             storeIds.set(token, storeId);
             if (code === NO_AUTOJOIN_STORE_CODE) {
-                await adminClient.query(setProductsStoreListingDocument, {
+                await adminClient.query(setProductsStoreListingProductIdDocument, {
                     input: {
                         productIds: ['T_1'],
                         storeIds: [storeId],
@@ -297,11 +303,3 @@ describe('default Store is never gated', () => {
         expect(me?.identifier).toBe(email);
     });
 });
-
-const setProductsStoreListingDocument = graphql(`
-    mutation CustomerStoreLinkSetProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);

@@ -27,9 +27,10 @@ import { DataSource, DataSourceOptions, EntitySchema, QueryRunner } from 'typeor
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { createPromotionIdDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 const isPostgres = process.env.DB === 'postgres';
 const PROCESS_TZ = 'Europe/Vienna';
 const MINUTE = 60_000;
@@ -42,16 +43,7 @@ const DB_NAME = 'e2e_timezone_migration_e2e_spec_ts';
 // The consistency check needs at least 3 orders in a month
 const ORDER_COUNT = 3;
 
-const CREATE_PROMOTION = gql`
-    mutation CreatePromotion($input: CreatePromotionInput!) {
-        createPromotion(input: $input) {
-            ... on Promotion {
-                id
-            }
-        }
-    }
-`;
-const GET_PROMOTION = gql`
+const GET_PROMOTION = graphql(`
     query GetPromotion($id: ID!) {
         promotion(id: $id) {
             id
@@ -64,7 +56,7 @@ const GET_PROMOTION = gql`
             }
         }
     }
-`;
+`);
 const GET_ORDER = gql`
     query GetOrderDates($id: ID!) {
         order(id: $id) {
@@ -134,7 +126,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
         });
         await legacy.adminClient.asSuperAdmin();
         let start = Date.now();
-        const { createPromotion } = await legacy.adminClient.query(CREATE_PROMOTION, {
+        const { createPromotion } = await legacy.adminClient.query(createPromotionIdDocument, {
             input: {
                 enabled: true,
                 couponCode: 'TZMIG',
@@ -149,7 +141,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
             },
         });
         promotionCreated = [start, Date.now()];
-        promotionId = createPromotion.id;
+        promotionId = (createPromotion as { id: string }).id;
         await legacy.shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         for (let i = 0; i < ORDER_COUNT; i++) {
             start = Date.now();
@@ -321,7 +313,10 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
     });
 
     async function expectCorrectValues() {
-        const { promotion } = await migrated.adminClient.query(GET_PROMOTION, { id: promotionId });
+        const { promotion: nullablePromotion } = await migrated.adminClient.query(GET_PROMOTION, {
+            id: promotionId,
+        });
+        const promotion = nullablePromotion!;
         expect(
             within(promotion.createdAt, promotionCreated),
             `promotion.createdAt ${promotion.createdAt}`,
@@ -347,7 +342,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
     });
 
     it('a datetime custom field default is the configured instant', async () => {
-        const { createPromotion } = await migrated.adminClient.query(CREATE_PROMOTION, {
+        const { createPromotion } = await migrated.adminClient.query(createPromotionIdDocument, {
             input: {
                 enabled: true,
                 couponCode: 'TZMIG2',
@@ -358,8 +353,10 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
                 translations: [{ languageCode: 'en', name: 'tz2' }],
             },
         });
-        const { promotion } = await migrated.adminClient.query(GET_PROMOTION, { id: createPromotion.id });
-        expect(promotion.customFields.reminderAt).toBe(REMINDER_DEFAULT);
+        const { promotion } = await migrated.adminClient.query(GET_PROMOTION, {
+            id: (createPromotion as { id: string }).id,
+        });
+        expect(promotion!.customFields.reminderAt).toBe(REMINDER_DEFAULT);
     });
 
     it('reverts, then migrates again, keeping the values and the session settings', async () => {

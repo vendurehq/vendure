@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
@@ -19,8 +21,10 @@ import {
     createAdministratorDocument,
     createRoleDocument,
     getZonesDocument,
+    createCustomerPoolDocument,
+    deleteStoreResultMessageDocument,
 } from './graphql/shared-definitions';
-import { MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
+import { MarketplaceFixture, setUpMarketplace, createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
 
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
@@ -141,15 +145,6 @@ const updateStoreDocument = graphql(
     [storeFragment],
 );
 
-const deleteStoreDocument = graphql(`
-    mutation DeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
 const activeScopeDocument = graphql(`
     query ActiveScope {
         activeScope {
@@ -180,77 +175,68 @@ const activeScopeSalesChannelDocument = graphql(`
     }
 `);
 
-const createSellerDocument = graphql(`
-    mutation CreateSellerForStores($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
-const createCustomerPoolDocument = graphql(`
-    mutation CreatePoolForStores($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-            code
-        }
-    }
-`);
-
 const shopActiveEnvironmentDocument = shopGraphql(`
     query ShopActiveEnvironment {
-        activeStore {
-            id
-            code
-            defaultLanguageCode
-            trackInventory
-            outOfStockThreshold
-            defaultMarket {
+        activeScope {
+            store {
                 id
                 code
-                currencyCode
-            }
-        }
-        activeMarket {
-            id
-            storeId
-            code
-            isDefault
-            currencyCode
-            defaultLanguageCode
-            availableLanguageCodes
-            pricesIncludeTax
-            defaultTaxZone {
-                id
-                name
-            }
-            defaultShippingZone {
-                id
-                name
-            }
-            countries {
-                id
-                code
-                name
-                translations {
-                    languageCode
-                    name
+                defaultLanguageCode
+                trackInventory
+                outOfStockThreshold
+                defaultMarket {
+                    id
+                    code
+                    currencyCode
                 }
             }
-        }
-        activeSalesChannel {
-            id
-            storeId
-            code
-            token
-            isDefault
-            defaultMarket {
+            market {
                 id
+                storeId
+                store {
+                    code
+                }
                 code
+                isDefault
+                currencyCode
+                defaultLanguageCode
+                availableLanguageCodes
+                pricesIncludeTax
+                defaultTaxZone {
+                    id
+                    name
+                }
+                defaultShippingZone {
+                    id
+                    name
+                }
+                countries {
+                    id
+                    code
+                    name
+                    translations {
+                        languageCode
+                        name
+                    }
+                }
             }
-            allowedMarkets {
+            salesChannel {
                 id
+                storeId
+                store {
+                    code
+                }
                 code
+                token
+                isDefault
+                defaultMarket {
+                    id
+                    code
+                }
+                allowedMarkets {
+                    id
+                    code
+                }
             }
         }
     }
@@ -284,8 +270,8 @@ describe('Store Admin API', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { zones } = await adminClient.query(getZonesDocument);
         zoneId = zones.items[0].id;
 
@@ -355,7 +341,7 @@ describe('Store Admin API', () => {
         adminClient.setMarketCode(null);
         adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
     });
 
     async function createAdmin(name: string, roleAssignments: Array<{ roleId: string; scope: any }>) {
@@ -372,7 +358,7 @@ describe('Store Admin API', () => {
 
     async function loginAs(name: string) {
         await adminClient.asUserWithCredentials(`${name}@stores.test`, PASSWORD);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
     }
 
     describe('CRUD', () => {
@@ -392,7 +378,7 @@ describe('Store Admin API', () => {
                     defaultTaxZoneId: zoneId,
                     defaultShippingZoneId: zoneId,
                     poolId: createCustomerPool.id,
-                    globalCatalog: 'ALL',
+                    globalCatalog: 'ALL_EXCEPT',
                     trackInventory: false,
                     outOfStockThreshold: 5,
                 },
@@ -401,7 +387,7 @@ describe('Store Admin API', () => {
             expect(store).toMatchObject({
                 code: 'new-store',
                 defaultLanguageCode: LanguageCode.en,
-                globalCatalog: 'ALL',
+                globalCatalog: 'ALL_EXCEPT',
                 trackInventory: false,
                 outOfStockThreshold: 5,
                 pool: { code: 'b2b' },
@@ -410,7 +396,7 @@ describe('Store Admin API', () => {
             });
         });
 
-        it('defaults to the SELECTED global catalog and the default pool', async () => {
+        it('defaults to the ONLY global catalog and the default pool', async () => {
             const { createStore: store } = await adminClient.query(createStoreDocument, {
                 input: {
                     code: 'plain-store',
@@ -423,12 +409,14 @@ describe('Store Admin API', () => {
                 },
             });
             expect(store).toMatchObject({
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 0,
                 pool: { code: 'default' },
             });
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: store.id });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: store.id,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
         });
 
@@ -480,14 +468,14 @@ describe('Store Admin API', () => {
                     id: createdId,
                     code: 'renamed-store',
                     token: 'renamed-store-token',
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                     trackInventory: true,
                     outOfStockThreshold: 2,
                 },
             });
             expect(updateStore).toMatchObject({
                 code: 'renamed-store',
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 2,
                 // Renaming the Store leaves the code of its Markets alone
@@ -497,7 +485,9 @@ describe('Store Admin API', () => {
         });
 
         it('deletes a Store', async () => {
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: createdId });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: createdId,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const { store } = await adminClient.query(storeDocument, { id: createdId });
             expect(store).toBeNull();
@@ -507,7 +497,9 @@ describe('Store Admin API', () => {
             const { stores } = await adminClient.query(storesDocument, {
                 options: { sort: { id: 'ASC' }, take: 1 },
             });
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: stores.items[0].id });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: stores.items[0].id,
+            });
             expect(deleteStore.result).toBe(DeletionResult.NOT_DELETED);
         });
     });
@@ -682,11 +674,11 @@ describe('Store Admin API', () => {
 
         beforeAll(async () => {
             marketplace = await setUpMarketplace(adminClient);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
         });
 
         it('has the Seller and the Store of a Seller and a Store header', async () => {
-            // acme has an approved Listing in MegaMart
+            // acme has a LISTED Listing in MegaMart
             adminClient.setSellerHeader(marketplace.acme.id);
             adminClient.setStoreHeader(marketplace.megaMart.id);
             const { activeScope } = await adminClient.query(activeScopeDocument);
@@ -740,29 +732,30 @@ describe('Store Admin API', () => {
         it('a Store admin cannot delete their Store, even with DeleteStore', async () => {
             await loginAs('store-deleter-a');
             adminClient.setStoreHeader(storeA.storeId);
-            await expect(adminClient.query(deleteStoreDocument, { id: storeA.storeId })).rejects.toThrow(
-                NOT_AUTHORIZED,
-            );
+            await expect(
+                adminClient.query(deleteStoreResultMessageDocument, { id: storeA.storeId }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
         });
     });
 
     describe('Shop API active environment', () => {
         afterEach(() => {
-            shopClient.setChannelToken(null);
+            shopClient.setSalesChannelToken(null);
             shopClient.setMarketCode(null);
         });
 
-        it('returns activeStore, activeMarket and activeSalesChannel for the targeted Store and Market', async () => {
-            shopClient.setChannelToken(storeB.token);
+        it('returns the active scope for the targeted Store and Market', async () => {
+            shopClient.setSalesChannelToken(storeB.token);
             const defaultEnv = await shopClient.query(shopActiveEnvironmentDocument);
-            expect(defaultEnv.activeStore).toMatchObject({
+            expect(defaultEnv.activeScope.store).toMatchObject({
                 id: storeB.storeId,
                 code: 'store-b',
                 defaultLanguageCode: LanguageCode.en,
                 defaultMarket: { code: 'store-b', currencyCode: CurrencyCode.EUR },
             });
-            expect(defaultEnv.activeMarket).toMatchObject({
+            expect(defaultEnv.activeScope.market).toMatchObject({
                 storeId: storeB.storeId,
+                store: { code: 'store-b' },
                 code: 'store-b',
                 isDefault: true,
                 currencyCode: CurrencyCode.EUR,
@@ -772,8 +765,9 @@ describe('Store Admin API', () => {
                 defaultShippingZone: { id: zoneId },
                 countries: [],
             });
-            expect(defaultEnv.activeSalesChannel).toMatchObject({
+            expect(defaultEnv.activeScope.salesChannel).toMatchObject({
                 storeId: storeB.storeId,
+                store: { code: 'store-b' },
                 code: 'store-b',
                 token: storeB.token,
                 isDefault: true,
@@ -784,17 +778,17 @@ describe('Store Admin API', () => {
             // Switch Market via market header
             shopClient.setMarketCode('ch');
             const chEnv = await shopClient.query(shopActiveEnvironmentDocument);
-            expect(chEnv.activeStore.id).toBe(storeB.storeId);
-            expect(chEnv.activeMarket).toMatchObject({
+            expect(chEnv.activeScope.store.id).toBe(storeB.storeId);
+            expect(chEnv.activeScope.market).toMatchObject({
                 storeId: storeB.storeId,
                 code: 'ch',
                 isDefault: false,
                 currencyCode: CurrencyCode.CHF,
             });
-            expect(chEnv.activeSalesChannel.token).toBe(storeB.token);
+            expect(chEnv.activeScope.salesChannel.token).toBe(storeB.token);
         });
 
-        it('translates activeMarket.countries across languages without poisoning cached Country instances', async () => {
+        it('translates activeScope.market.countries across languages without poisoning cached Country instances', async () => {
             await adminClient.query(
                 gql`
                     mutation ($input: UpdateGlobalSettingsInput!) {
@@ -874,7 +868,7 @@ describe('Store Admin API', () => {
                 },
             );
 
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             shopClient.setMarketCode('ch');
 
             const enRes = await shopClient.query(
@@ -882,9 +876,9 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.en },
             );
-            expect(enRes.activeMarket.countries).toHaveLength(1);
-            expect(enRes.activeMarket.countries[0].name).toBe('Testland EN');
-            expect(enRes.activeMarket.countries[0].translations).toEqual(
+            expect(enRes.activeScope.market.countries).toHaveLength(1);
+            expect(enRes.activeScope.market.countries[0].name).toBe('Testland EN');
+            expect(enRes.activeScope.market.countries[0].translations).toEqual(
                 expect.arrayContaining([
                     { languageCode: LanguageCode.en, name: 'Testland EN' },
                     { languageCode: LanguageCode.de, name: 'Testland DE' },
@@ -896,7 +890,7 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.de },
             );
-            expect(deRes.activeMarket.countries[0].name).toBe('Testland DE');
+            expect(deRes.activeScope.market.countries[0].name).toBe('Testland DE');
 
             // Query in EN again to confirm the cached Country was not mutated to DE
             const enResAgain = await shopClient.query(
@@ -904,7 +898,7 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.en },
             );
-            expect(enResAgain.activeMarket.countries[0].name).toBe('Testland EN');
+            expect(enResAgain.activeScope.market.countries[0].name).toBe('Testland EN');
         });
 
         it('exposes public Store custom fields in Shop API and hides private ones', async () => {
@@ -927,26 +921,30 @@ describe('Store Admin API', () => {
                 },
             );
 
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             const res = await shopClient.query(gql`
                 query {
-                    activeStore {
-                        id
-                        customFields {
-                            publicTag
+                    activeScope {
+                        store {
+                            id
+                            customFields {
+                                publicTag
+                            }
                         }
                     }
                 }
             `);
-            expect(res.activeStore.customFields.publicTag).toBe('flagship');
+            expect(res.activeScope.store.customFields.publicTag).toBe('flagship');
 
             await expect(
                 shopClient.query(gql`
                     query {
-                        activeStore {
-                            id
-                            customFields {
-                                internalNote
+                        activeScope {
+                            store {
+                                id
+                                customFields {
+                                    internalNote
+                                }
                             }
                         }
                     }
@@ -955,51 +953,54 @@ describe('Store Admin API', () => {
         });
 
         it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             const forbiddenQueries: Array<[string, string]> = [
-                ['query { activeStore { pool { id } } }', 'Cannot query field "pool" on type "Store"'],
                 [
-                    'query { activeStore { globalCatalog } }',
+                    'query { activeScope { store { pool { id } } } }',
+                    'Cannot query field "pool" on type "Store"',
+                ],
+                [
+                    'query { activeScope { store { globalCatalog } } }',
                     'Cannot query field "globalCatalog" on type "Store"',
                 ],
                 [
-                    'query { activeStore { defaultSalesChannel { token } } }',
+                    'query { activeScope { store { defaultSalesChannel { token } } } }',
                     'Cannot query field "defaultSalesChannel" on type "Store"',
                 ],
                 [
-                    'query { activeStore { markets { totalItems } } }',
+                    'query { activeScope { store { markets { totalItems } } } }',
                     'Cannot query field "markets" on type "Store"',
                 ],
                 [
-                    'query { activeStore { salesChannels { totalItems } } }',
+                    'query { activeScope { store { salesChannels { totalItems } } } }',
                     'Cannot query field "salesChannels" on type "Store"',
                 ],
                 [
-                    'query { activeMarket { stockLocations { id } } }',
+                    'query { activeScope { market { stockLocations { id } } } }',
                     'Cannot query field "stockLocations" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedProductIds } }',
-                    'Cannot query field "excludedProductIds" on type "Market"',
+                    'query { activeScope { market { assortmentProductIds } } }',
+                    'Cannot query field "assortmentProductIds" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedVariantIds } }',
-                    'Cannot query field "excludedVariantIds" on type "Market"',
+                    'query { activeScope { market { assortmentVariantIds } } }',
+                    'Cannot query field "assortmentVariantIds" on type "Market"',
                 ],
                 [
-                    'query { activeSalesChannel { assortment } }',
+                    'query { activeScope { salesChannel { assortment } } }',
                     'Cannot query field "assortment" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { assortmentProductIds } }',
+                    'query { activeScope { salesChannel { assortmentProductIds } } }',
                     'Cannot query field "assortmentProductIds" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { assortmentVariantIds } }',
+                    'query { activeScope { salesChannel { assortmentVariantIds } } }',
                     'Cannot query field "assortmentVariantIds" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { stockLocations { id } } }',
+                    'query { activeScope { salesChannel { stockLocations { id } } } }',
                     'Cannot query field "stockLocations" on type "SalesChannel"',
                 ],
             ];
@@ -1076,7 +1077,7 @@ describe('Store Admin API', () => {
                 const { stores } = await adminClient.query(storesDocument, {
                     options: { sort: { id: 'ASC' }, take: 1 },
                 });
-                const { deleteStore: refused } = await adminClient.query(deleteStoreDocument, {
+                const { deleteStore: refused } = await adminClient.query(deleteStoreResultMessageDocument, {
                     id: stores.items[0].id,
                 });
                 expect(refused.result).toBe(DeletionResult.NOT_DELETED);
@@ -1084,7 +1085,7 @@ describe('Store Admin API', () => {
                 expect(events).toHaveLength(0);
 
                 // Deleting the created Store succeeds and publishes StoreEvent 'deleted'
-                const { deleteStore: deleted } = await adminClient.query(deleteStoreDocument, {
+                const { deleteStore: deleted } = await adminClient.query(deleteStoreResultMessageDocument, {
                     id: created.id,
                 });
                 expect(deleted.result).toBe(DeletionResult.DELETED);
@@ -1215,7 +1216,7 @@ describe('Store Admin API', () => {
             await adminClient.asUserWithCredentials('multi-store-ops@stores.test', PASSWORD);
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
@@ -1295,7 +1296,7 @@ describe('Store Admin API', () => {
             await adminClient.asUserWithCredentials('multi-seller-ops@stores.test', PASSWORD);
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
@@ -1315,7 +1316,7 @@ describe('Store Admin API', () => {
             await adminClient.asAnonymousUser();
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             await expect(adminClient.query(storesDocument)).rejects.toThrow(NOT_AUTHORIZED);

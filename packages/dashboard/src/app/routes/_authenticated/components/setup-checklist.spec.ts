@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    getFindingRoute,
     readableFindingMessage,
     SetupChecklist,
     type SetupChecklistState,
@@ -37,6 +38,29 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
 }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('getFindingRoute', () => {
+    it('opens the page for a known code', () => {
+        expect(getFindingRoute({ code: 'store.no-payment-method', entityType: 'Zone', entityId: '3' })).toBe(
+            '/payment-methods',
+        );
+    });
+
+    // A plugin's code is unknown here, so its entity's detail page is the place to fix it
+    it("opens the detail page of an unknown code's entity", () => {
+        expect(getFindingRoute({ code: 'acme.no-logo', entityType: 'Store', entityId: '2' })).toBe(
+            '/stores/2',
+        );
+    });
+
+    it('has no page for an unknown code without a known entity', () => {
+        expect(getFindingRoute({ code: 'acme.no-logo' })).toBeUndefined();
+        expect(getFindingRoute({ code: 'acme.no-logo', entityType: 'Store' })).toBeUndefined();
+        expect(
+            getFindingRoute({ code: 'acme.no-logo', entityType: 'Widget', entityId: '1' }),
+        ).toBeUndefined();
+    });
+});
 
 describe('readableFindingMessage', () => {
     it('calls the v3 default Store "the default store" instead of its code', () => {
@@ -65,7 +89,7 @@ describe('readableFindingMessage', () => {
 // OSS-1947: the checklist must not push down widgets that are on screen, and must not hold them back
 // for longer than it takes to know where they go
 describe('useSetupChecklist', () => {
-    const finding = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
+    const finding = { code: 'a', severity: 'WARNING', message: 'A' };
     const clean = { storeReadiness: { ready: true, findings: [] } };
     const withFindings = { storeReadiness: { ready: true, findings: [finding] } };
 
@@ -272,21 +296,18 @@ describe('SetupChecklist', () => {
         code: 'store.market.missing-prices',
         severity: 'WARNING',
         message: '2 variants in the CH Market have no CHF price.',
-        dashboardUrl: '/products',
         missingPrices: { marketId: '5' },
     };
     const noMarket = {
         code: 'store.no-market',
         severity: 'ERROR',
         message: 'Store one has no Market.',
-        dashboardUrl: '/markets',
         missingPrices: null,
     };
     const noPaymentMethod = {
         code: 'store.no-payment-method',
         severity: 'ERROR',
         message: 'Store one has no payment method.',
-        dashboardUrl: '/payment-methods',
         missingPrices: null,
     };
 
@@ -339,7 +360,7 @@ describe('SetupChecklist', () => {
 
     it("links a Market's price gap to its variants, and other findings to their page", async () => {
         expect(await renderedLinks()).toEqual([
-            '/markets?storeId=%221%22',
+            '/markets?store=%221%22',
             '/markets/5/missing-prices?from=setup',
         ]);
     });
@@ -347,7 +368,7 @@ describe('SetupChecklist', () => {
     // OSS-2005 — Home can show another Store than the Dashboard's, whose pages work in the Dashboard's scope
     it("opens the Markets of the Store Home shows, also when it is not the Dashboard's", async () => {
         expect(await renderedLinks([noMarket], { kind: 'STORE', storeId: '2' })).toEqual([
-            '/markets?storeId=%221%22',
+            '/markets?store=%221%22',
         ]);
     });
 
@@ -360,14 +381,14 @@ describe('SetupChecklist', () => {
     // The page needs catalog access too, as the Store view's link does
     it('shows no variants link to an administrator without catalog access', async () => {
         mocks.canRead = false;
-        expect(await renderedLinks()).toEqual(['/markets?storeId=%221%22']);
+        expect(await renderedLinks()).toEqual(['/markets?store=%221%22']);
     });
 });
 
 // OSS-1947: the card of late findings can be out of view, so a message points to it
 describe('useLateFindingsToast', () => {
-    const warning = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
-    const error = { code: 'b', severity: 'ERROR', message: 'B', dashboardUrl: null };
+    const warning = { code: 'a', severity: 'WARNING', message: 'A' };
+    const error = { code: 'b', severity: 'ERROR', message: 'B' };
     const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
     const late = (finding: typeof warning, storeId = '1') => ({

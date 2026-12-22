@@ -17,7 +17,7 @@ import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/m
 import { CircleCheck } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 
-import { missingPricesLink } from '../_markets/utils/missing-prices.js';
+import { missingPricesLink } from '../../../common/prices/missing-prices.js';
 
 import { getFindingLink } from './home-store.js';
 
@@ -29,7 +29,8 @@ export const storeReadinessDocument = graphql(`
                 code
                 severity
                 message
-                dashboardUrl
+                entityType
+                entityId
                 missingPrices {
                     marketId
                 }
@@ -184,6 +185,86 @@ const FALLBACK_COPY: FindingCopy = { title: msg`Store setup issue`, action: msg`
 
 /**
  * @description
+ * The page where a person fixes a finding, by its code. The server names no pages: a finding
+ * without an entry, such as one a plugin adds, falls back to its entity's page (see
+ * {@link getFindingRoute}).
+ */
+export const FINDING_ROUTES: Readonly<Record<string, string>> = {
+    'store.auth.default-superadmin-password': '/administrators',
+    'store.market.missing-prices': '/products',
+    'store.market.no-default-shipping-zone': '/markets',
+    'store.market.no-default-tax-zone': '/markets',
+    'store.market.tax-country-outside-default-zone': '/markets',
+    'store.market.tax-country-unknown': '/markets',
+    'store.no-market': '/markets',
+    'store.no-payment-method': '/payment-methods',
+    'store.no-sellable-variant': '/products',
+    'store.no-shipping-method': '/shipping-methods',
+    'store.no-stock-location': '/stock-locations',
+    'store.price-rises-with-quantity': '/products',
+    'store.search.index-incomplete': '/products',
+    'store.search.index-missing': '/products',
+    'store.search.index-stale': '/products',
+    'store.seller-coupon-code-clash': '/promotions',
+    'store.shipping.no-eligible-method': '/shipping-methods',
+    'store.tax.ambiguous-zone-rates': '/tax-rates',
+    'store.tax.inclusive-rate-unknown': '/tax-rates',
+    'store.tax.no-rate': '/tax-rates',
+    'store.zone.no-enabled-country': '/zones',
+};
+
+/**
+ * @description
+ * The list page of each entity type that has a detail page at `<list>/<id>`. A finding with a code
+ * this Dashboard does not know, such as one a plugin adds, opens the page of the entity it is about.
+ */
+const ENTITY_ROUTES: Readonly<Record<string, string>> = {
+    Administrator: '/administrators',
+    ApiKey: '/api-keys',
+    Asset: '/assets',
+    Collection: '/collections',
+    Country: '/countries',
+    Customer: '/customers',
+    CustomerGroup: '/customer-groups',
+    CustomerPool: '/customer-pools',
+    Facet: '/facets',
+    Market: '/markets',
+    Order: '/orders',
+    PaymentMethod: '/payment-methods',
+    PriceList: '/price-lists',
+    Product: '/products',
+    ProductOptionGroup: '/option-groups',
+    ProductVariant: '/product-variants',
+    Promotion: '/promotions',
+    Role: '/roles',
+    SalesChannel: '/sales-channels',
+    Seller: '/sellers',
+    ShippingMethod: '/shipping-methods',
+    StockLocation: '/stock-locations',
+    Store: '/stores',
+    TaxCategory: '/tax-categories',
+    TaxRate: '/tax-rates',
+    Zone: '/zones',
+};
+
+/**
+ * @description
+ * The page where a person fixes a finding: the page for its code, or else the detail page of the
+ * entity it is about. A finding with neither has no button.
+ */
+export function getFindingRoute(
+    finding: Readonly<{ code: string; entityType?: string | null; entityId?: string | null }>,
+): string | undefined {
+    const route = FINDING_ROUTES[finding.code];
+    if (route) {
+        return route;
+    }
+    const list = finding.entityType ? ENTITY_ROUTES[finding.entityType] : undefined;
+    return list && finding.entityId ? `${list}/${encodeURIComponent(finding.entityId)}` : undefined;
+}
+
+/**
+ * @description
  * The server names a Store by its code. The code of the Store which a v3 database's default Channel
  * became is an internal name, so the card calls that Store "the default store".
  */
@@ -228,8 +309,8 @@ function FindingButton({
 /**
  * @description
  * Lists what needs the administrator on the active Store, with a button to the page that fixes
- * each finding. The fixes of a finding are MCP admin tool calls, written for an agent, so the card
- * leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
+ * each finding, from {@link getFindingRoute}. The fixes of a finding are written for an agent, so
+ * the card leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
  */
 export function SetupChecklist({
     state,
@@ -253,6 +334,7 @@ export function SetupChecklist({
     const items = findings
         .map((finding, index): ActionNeededItem => {
             const copy = FINDING_COPY[finding.code] ?? FALLBACK_COPY;
+            const route = getFindingRoute(finding);
             return {
                 key: keys[index],
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',
@@ -269,10 +351,10 @@ export function SetupChecklist({
                             {i18n._(copy.action)}
                         </Button>
                     ) : undefined
-                ) : finding.dashboardUrl ? (
+                ) : route ? (
                     <FindingButton
                         link={getFindingLink({
-                            dashboardUrl: finding.dashboardUrl,
+                            route,
                             homeStoreId: storeId,
                             dashboardScope,
                         })}
@@ -293,15 +375,15 @@ export function SetupChecklist({
 
     const title = <Trans>Store setup</Trans>;
     const description = isError ? (
-        <Trans>This server cannot check the store setup.</Trans>
+        <Trans>This server cannot check the Store setup.</Trans>
     ) : isPending || !report ? (
-        <Trans>Checking the store setup…</Trans>
+        <Trans>Checking the Store setup…</Trans>
     ) : hasErrors ? (
-        <Trans>Fix these before this channel can take orders.</Trans>
+        <Trans>Fix these before this Store can take orders.</Trans>
     ) : findings.length > 0 ? (
-        <Trans>This channel can take orders. These items are worth a look.</Trans>
+        <Trans>This Store can take orders. These items are worth a look.</Trans>
     ) : (
-        <Trans>This channel is ready to take orders.</Trans>
+        <Trans>This Store is ready to take orders.</Trans>
     );
 
     // With findings, the card header is the fold row of the list.
@@ -510,8 +592,8 @@ export function useLateFindingsToast(state: SetupChecklistState) {
             description: (
                 <span ref={liftOverFocus}>
                     {severity === 'error'
-                        ? t`Fix these before this channel can take orders.`
-                        : t`This channel can take orders. These items are worth a look.`}
+                        ? t`Fix these before this Store can take orders.`
+                        : t`This Store can take orders. These items are worth a look.`}
                 </span>
             ),
             duration: LATE_FINDINGS_TOAST_MS,

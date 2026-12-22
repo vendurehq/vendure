@@ -183,8 +183,8 @@ const ADD_TO_ASSORTMENT = gql`
 `;
 
 const ADD_MARKET_EXCLUSIONS = gql`
-    mutation SearchContractAddMarketExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+    mutation SearchContractAddToMarketAssortment($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
@@ -214,10 +214,13 @@ const CREATE_PRICE_LIST = gql`
     }
 `;
 
-const UPSERT_ENTRIES = gql`
-    mutation SearchContractUpsertEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
+const SAVE_ENTRY_CHANGES = gql`
+    mutation SearchContractSaveEntryChanges($input: PriceListEntryChangesInput!) {
+        savePriceListEntryChanges(input: $input) {
+            saved
+            failures {
+                message
+            }
         }
     }
 `;
@@ -583,7 +586,7 @@ async function createProduct(
 }
 
 /**
- * A Seller with an approved Listing of the red Kettle in Store A, priced above the Store's own
+ * A Seller with a LISTED Listing of the red Kettle in Store A, priced above the Store's own
  * offer, so the buy box stays the Store's whatever the offer selection strategy, and one of the
  * Lamp in Store C, which sells nothing else.
  */
@@ -616,18 +619,26 @@ async function createSellerOffer(
         },
     });
     const { prices } = SEARCH_CONTRACT_CATALOG;
-    await adminClient.query(UPSERT_ENTRIES, {
-        priceListId: createPriceList.id,
-        entries: [
-            { productVariantId: ids.kettleRedId, type: 'FIXED_PRICE', price: prices.sellerKettleRed },
-            { productVariantId: ids.lampId, type: 'FIXED_PRICE', price: prices.sellerLampInStoreC },
-        ],
+    const { savePriceListEntryChanges } = await adminClient.query(SAVE_ENTRY_CHANGES, {
+        input: {
+            upserts: [
+                { productVariantId: ids.kettleRedId, type: 'FIXED_PRICE', price: prices.sellerKettleRed },
+                { productVariantId: ids.lampId, type: 'FIXED_PRICE', price: prices.sellerLampInStoreC },
+            ].map(entry => ({ priceListId: createPriceList.id, entry })),
+        },
     });
+    if (!savePriceListEntryChanges.saved) {
+        throw new Error(
+            savePriceListEntryChanges.failures
+                .map((failure: { message: string }) => failure.message)
+                .join('; '),
+        );
+    }
     const approvedListing = async (productVariantId: string, storeId: string): Promise<string> => {
         const { createListing } = await adminClient.query(CREATE_LISTING, {
             input: { productVariantId, storeId, sellerId: createSeller.id },
         });
-        await adminClient.query(SET_LISTING_STATUS, { id: createListing.id, status: 'APPROVED' });
+        await adminClient.query(SET_LISTING_STATUS, { id: createListing.id, status: 'LISTED' });
         return createListing.id;
     };
     const listingId = await approvedListing(ids.kettleRedId, ids.storeAId);

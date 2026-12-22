@@ -4,7 +4,7 @@ generated: true
 ---
 ## previewRoleAssignmentMigration
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="200" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="202" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Reports, without writing anything, how the v4 role-assignment migration will change
 effective permissions for the Users of this database. Run it after upgrading the Vendure
@@ -15,7 +15,7 @@ Only intended behavior changes are reported; whether the migration copies the da
 correctly is verified by [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) itself.
 
 ```ts
-import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core';
+import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core/upgrade';
 
 const queryRunner = dataSource.createQueryRunner();
 // Pass the defaultChannelAssignments option you will migrate with
@@ -39,7 +39,7 @@ Parameters
 
 ## RoleAssignmentMigrationPreview
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="25" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The intended behavior changes [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) will cause for a given
 database, as reported by [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration).
@@ -188,7 +188,7 @@ are removed.
 </div>
 ## RoleAssignmentMigrationPreviewOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="157" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="159" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Options of [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration).
 
@@ -217,7 +217,7 @@ global-only are counted in `storeRolesWithGlobalOnlyPermissions`.
 </div>
 ## formatRoleAssignmentMigrationPreview
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="566" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments_preview.ts" sourceLine="568" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Renders a [RoleAssignmentMigrationPreview](/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview) as a human-readable report.
 

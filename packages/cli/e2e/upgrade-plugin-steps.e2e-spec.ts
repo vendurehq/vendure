@@ -104,7 +104,7 @@ type SupplierShape = 'Owned' | 'StoreRecord';
 
 /** The decorator of `@vendure/core` that adds the columns of each shape. */
 const SUPPLIER_COLUMNS: Record<SupplierShape, string> = {
-    Owned: 'OwnerColumns',
+    Owned: 'OwnedColumns',
     StoreRecord: 'StoreRecordColumns',
 };
 

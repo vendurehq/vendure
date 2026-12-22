@@ -246,7 +246,7 @@ test('a late finding stays on the page after its message, and takes no focus', a
     const dateRange = page.locator('[data-slot="date-range-picker"]').getByRole('button');
     await dateRange.focus();
     release();
-    await expect(lateNotice(page)).toContainText('Fix these before this channel can take orders.');
+    await expect(lateNotice(page)).toContainText('Fix these before this Store can take orders.');
     await expect(dateRange).toBeFocused();
     await page.clock.fastForward(10_000);
     await expect(lateNotice(page)).toHaveCount(0);
@@ -396,7 +396,7 @@ for (const order of ['message first', 'sidebar first'] as const) {
         if (order === 'message first') {
             await expect(notice).toHaveCount(0);
         } else {
-            await expect(notice).toContainText('Fix these before this channel can take orders.');
+            await expect(notice).toContainText('Fix these before this Store can take orders.');
         }
         await expect(page.getByTestId('setup-checklist')).toHaveCount(1);
         await expectChecklistAfterWidgets(page);
@@ -449,7 +449,7 @@ test('the message comes above a control that has the focus', async ({ page }) =>
 
     release();
     const notice = lateNotice(page);
-    await expect(notice).toContainText('Fix these before this channel can take orders.');
+    await expect(notice).toContainText('Fix these before this Store can take orders.');
     // Once the message is in its place
     await expect
         .poll(async () => {
@@ -600,10 +600,10 @@ for (const order of ['the other message first', 'the late message first'] as con
             languageSave.release();
             await expect(other).toBeVisible();
             releaseCheck();
-            await expect(notice).toContainText('Fix these before this channel can take orders.');
+            await expect(notice).toContainText('Fix these before this Store can take orders.');
         } else {
             releaseCheck();
-            await expect(notice).toContainText('Fix these before this channel can take orders.');
+            await expect(notice).toContainText('Fix these before this Store can take orders.');
             await expect
                 .poll(async () => (await isSettled(notice)) && (await isAbove(notice, tableSettings)))
                 .toBe(true);
@@ -664,7 +664,7 @@ test('a late warning that turns into a blocking finding is announced again', asy
     await expect(widgetCards(page).first()).toBeVisible();
     release();
     const notice = lateNotice(page);
-    await expect(notice).toContainText('This channel can take orders.');
+    await expect(notice).toContainText('This Store can take orders.');
     await page.clock.fastForward(10_000);
     await expect(notice).toHaveCount(0);
 
@@ -673,7 +673,7 @@ test('a late warning that turns into a blocking finding is announced again', asy
     await page.clock.fastForward(10 * 60_000);
     await context.setOffline(true);
     await context.setOffline(false);
-    await expect(notice).toContainText('Fix these before this channel can take orders.');
+    await expect(notice).toContainText('Fix these before this Store can take orders.');
     await expect(notice).toHaveCount(1);
     await expect(page.getByTestId('setup-checklist')).toContainText('No payment method');
     await expectChecklistAfterWidgets(page);

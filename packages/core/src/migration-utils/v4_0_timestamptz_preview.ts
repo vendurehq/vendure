@@ -1,6 +1,7 @@
 import type { QueryRunner } from 'typeorm';
 
-import { isPostgresDatabase, isUtcTimezone } from '../connection/timezone-utils';
+import { isPostgresDatabase } from '../connection/database-type';
+import { isUtcTimezone } from '../connection/timezone-utils';
 
 // The read-only part of the v4.0 timestamptz migration: the columns it converts and the timezone
 // offset the orders show. `previewTimestamptzMigrationFromSchema()` finds the columns from the

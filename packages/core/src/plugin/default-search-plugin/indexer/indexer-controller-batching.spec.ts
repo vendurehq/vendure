@@ -57,10 +57,15 @@ describe('Finding #13 — search entity indexes & batching', () => {
             {},
         );
 
+        // The controller keeps these two steps private
+        const internals = controller as unknown as {
+            getVariants(...args: unknown[]): Promise<ProductVariant[]>;
+            saveVariants(...args: unknown[]): Promise<void>;
+        };
         const getVariantsSpy = vi
-            .spyOn(controller, 'getVariants' as never)
-            .mockResolvedValue([new ProductVariant({ id: 101 }), new ProductVariant({ id: 102 })] as never);
-        const saveVariantsSpy = vi.spyOn(controller, 'saveVariants' as never).mockResolvedValue(undefined);
+            .spyOn(internals, 'getVariants')
+            .mockResolvedValue([new ProductVariant({ id: 101 }), new ProductVariant({ id: 102 })]);
+        const saveVariantsSpy = vi.spyOn(internals, 'saveVariants').mockResolvedValue(undefined);
 
         const scope: SearchIndexScope = {
             ...emptySearchIndexScope(),

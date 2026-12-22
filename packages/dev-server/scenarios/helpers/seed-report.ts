@@ -9,7 +9,7 @@ export async function summarizeStores(
     storeIds?: ID[],
 ): Promise<ScenarioStoreSummary[]> {
     const connection = scenario.app.get(TransactionalConnection);
-    const stores = await connection.rawConnection.getRepository(Store).find({
+    const stores = await connection.getRepository(scenario.globalCtx, Store).find({
         where: storeIds?.length ? { id: In(storeIds) } : {},
         relations: { pool: true },
         order: { id: 'ASC' },
@@ -17,11 +17,11 @@ export async function summarizeStores(
 
     const summaries: ScenarioStoreSummary[] = [];
     for (const store of stores) {
-        const markets = await connection.rawConnection.getRepository(Market).find({
+        const markets = await connection.getRepository(scenario.globalCtx, Market).find({
             where: { storeId: store.id },
             order: { id: 'ASC' },
         });
-        const salesChannels = await connection.rawConnection.getRepository(SalesChannel).find({
+        const salesChannels = await connection.getRepository(scenario.globalCtx, SalesChannel).find({
             where: { storeId: store.id },
             relations: { allowedMarkets: true },
             order: { id: 'ASC' },

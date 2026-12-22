@@ -1,7 +1,10 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
-import { getStoreAssignmentOf } from '../entity/channel-assignment/channel-assignment-registry';
+import { isUniqueViolation } from '../connection/db-errors';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
 import { PaymentMethodTranslation } from '../entity/payment-method/payment-method-translation.entity';
@@ -13,13 +16,13 @@ import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { ShippingMethodTranslation } from '../entity/shipping-method/shipping-method-translation.entity';
 import { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../entity/stock-location/stock-location.entity';
-import { StoreGlobalCatalog } from '../entity/store/store.entity';
+import { getStoreAssignmentOf } from '../entity/store-assignment/store-assignment-registry';
 
 import { escTable, MigrationSql } from './migration-sql';
 import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
-import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
+import { freeCode, isTrue, Junction, normalizeId } from './store-merge-utils';
 import { findStoreMirrorDrift } from './store-mirror';
 import { findTableReferences, lastSegment, TableReference } from './table-references';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
@@ -33,7 +36,7 @@ export interface StoreRow {
     id: ID;
     code: string;
     poolId: ID;
-    globalCatalog: StoreGlobalCatalog;
+    globalCatalog: AssortmentMode;
     trackInventory: unknown;
     outOfStockThreshold: unknown;
     defaultLanguageCode: string;
@@ -428,7 +431,12 @@ export class StoreMergeRun {
         const targetMarkets = this.marketsOf.get(norm(this.targetId)) ?? [];
         const sets = async (market: MarketRow) => {
             const values: Record<string, string> = {};
-            for (const property of ['countries', 'stockLocations', 'excludedProducts', 'excludedVariants']) {
+            for (const property of [
+                'countries',
+                'stockLocations',
+                'assortmentProducts',
+                'assortmentVariants',
+            ]) {
                 values[property] = (
                     await this.junctionValues(this.junction(Market, property), market.id)
                 ).join(',');
@@ -845,18 +853,18 @@ export class StoreMergeRun {
                 });
             }
         }
-        for (const chunk of chunks(toDelete)) {
+        for (const idChunk of chunk(toDelete, IN_LIST_CHUNK_SIZE)) {
             this.result.roleAssignments.duplicates += await this.exec(
                 'role_assignment',
                 `DELETE FROM ${tbl('role_assignment')} WHERE ${esc('id')} IN (:...ids)`,
-                { ids: chunk },
+                { ids: idChunk },
             );
         }
-        for (const chunk of chunks(toMove)) {
+        for (const idChunk of chunk(toMove, IN_LIST_CHUNK_SIZE)) {
             this.result.roleAssignments.moved += await this.exec(
                 'role_assignment',
                 `UPDATE ${tbl('role_assignment')} SET ${esc('storeId')} = :targetId WHERE ${esc('id')} IN (:...ids)`,
-                { targetId: this.targetId, ids: chunk },
+                { targetId: this.targetId, ids: idChunk },
             );
         }
     }
@@ -1168,11 +1176,11 @@ export class StoreMergeRun {
             .filter(([key]) => !target.has(key))
             .map(([, e]) => e.id);
         let moved = 0;
-        for (const chunk of chunks(moving)) {
+        for (const idChunk of chunk(moving, IN_LIST_CHUNK_SIZE)) {
             moved += await this.exec(
                 'price_list_entry',
                 `UPDATE ${tbl('price_list_entry')} SET ${esc('priceListId')} = :targetListId WHERE ${esc('id')} IN (:...ids)`,
-                { targetListId, ids: chunk },
+                { targetListId, ids: idChunk },
             );
         }
         await this.exec(
@@ -1347,19 +1355,19 @@ export class StoreMergeRun {
     private async mergePaymentMethods(): Promise<void> {
         const { esc, tbl } = this.sql;
         const markets = this.junction(PaymentMethod, 'markets');
+        const salesChannels = this.junction(PaymentMethod, 'salesChannels');
         const references = await findTableReferences(this.sql, ['payment_method']);
         const translationTable = lastSegment(
             this.queryRunner.connection.getMetadata(PaymentMethodTranslation).tablePath,
         );
         const allMarkets = [...this.marketsOf.values()].flat();
         const marketCode = (id: string) => allMarkets.find(m => norm(m.id) === id)?.code ?? id;
-        let widenedAny = false;
+        const allSalesChannels = [...this.salesChannelsOf.values()].flat();
+        const salesChannelCode = (id: string) => allSalesChannels.find(c => norm(c.id) === id)?.code ?? id;
         for (const [code, methods] of this.groupByCode(this.paymentMethods)) {
             const keep = methods.find(m => m.stores.includes(this.target.code)) ?? methods[0];
-            // The Stores of the whole group: the kept method serves each of them from now on
-            const groupStores = this.stores.filter(s => methods.some(m => m.stores.includes(s.code)));
-            // markets mode: the Markets where a method of the group was offered, its own restriction or
-            // else every Market of its Stores
+            // The Markets where a method of the group was offered: its own restriction, or else every
+            // Market of its Stores
             const coverage = new Set<string>();
             for (const method of methods) {
                 const restricted = await this.junctionValues(markets, method.id);
@@ -1369,6 +1377,19 @@ export class StoreMergeRun {
                           .filter(s => method.stores.includes(s.code))
                           .flatMap(s => (this.marketsOf.get(norm(s.id)) ?? []).map(m => norm(m.id)));
                 own.forEach(id => coverage.add(id));
+            }
+            // The SalesChannels through which a method of the group was offered, in the same way
+            const salesChannelCoverage = new Set<string>();
+            let hasSalesChannelRestriction = false;
+            for (const method of methods) {
+                const restricted = await this.junctionValues(salesChannels, method.id);
+                hasSalesChannelRestriction ||= restricted.length > 0;
+                const own = restricted.length
+                    ? restricted
+                    : this.stores
+                          .filter(s => method.stores.includes(s.code))
+                          .flatMap(s => (this.salesChannelsOf.get(norm(s.id)) ?? []).map(c => norm(c.id)));
+                own.forEach(id => salesChannelCoverage.add(id));
             }
             for (const method of methods.filter(m => m !== keep)) {
                 const duplicateOf = method.stores[0];
@@ -1400,51 +1421,48 @@ export class StoreMergeRun {
                 });
             }
             const from = keep.stores.includes(this.target.code) ? this.target.code : keep.stores[0];
-            const inEveryStore = groupStores.length === this.stores.length;
-            if (this.options.mode === 'markets') {
-                const covered = [...coverage].sort((a, b) => a.localeCompare(b));
-                const everyMarket = allMarkets.map(m => norm(m.id)).sort((a, b) => a.localeCompare(b));
-                const current = await this.junctionValues(markets, keep.id);
-                if (covered.join(',') === everyMarket.join(',')) {
-                    // Offered in every Market: no restriction
-                    if (current.length) {
-                        await this.exec(
-                            markets.table,
-                            `DELETE FROM ${escTable(this.queryRunner, markets.table)} WHERE ${esc(markets.owner)} = :id`,
-                            { id: keep.id },
-                        );
-                    }
-                } else if (current.join(',') !== covered.join(',')) {
-                    await this.insertPairs(
-                        markets,
-                        covered.map(id => [keep.id, id]),
-                    );
-                    this.result.paymentMethods.push({
-                        code,
-                        from,
-                        action: 'limited-to-markets',
-                        markets: covered.map(marketCode),
-                    });
-                    continue;
-                }
-                if (from !== this.target.code) {
-                    this.result.paymentMethods.push({ code, from, action: 'moved' });
-                }
-                continue;
-            }
-            if (!inEveryStore) {
-                // A payment method has no SalesChannel restriction: it is offered through every SalesChannel
-                this.result.paymentMethods.push({ code, from, action: 'widened' });
-                widenedAny = true;
+            // In markets mode the Market restriction already keeps the method out of the SalesChannels
+            // of the other Stores, whose Markets it does not name. So only a SalesChannel restriction
+            // of the group itself is carried over.
+            const salesChannelLimit =
+                this.options.mode === 'salesChannels' || hasSalesChannelRestriction
+                    ? await this.restrictToCoverage(
+                          salesChannels,
+                          keep.id,
+                          salesChannelCoverage,
+                          allSalesChannels.map(c => norm(c.id)),
+                      )
+                    : { changed: false };
+            const salesChannelCodes = salesChannelLimit.limitedTo
+                ? { salesChannels: salesChannelLimit.limitedTo.map(salesChannelCode) }
+                : {};
+            const marketLimit =
+                this.options.mode === 'markets'
+                    ? await this.restrictToCoverage(
+                          markets,
+                          keep.id,
+                          coverage,
+                          allMarkets.map(m => norm(m.id)),
+                      )
+                    : { changed: false };
+            if (marketLimit.limitedTo && marketLimit.changed) {
+                this.result.paymentMethods.push({
+                    code,
+                    from,
+                    action: 'limited-to-markets',
+                    markets: marketLimit.limitedTo.map(marketCode),
+                    ...salesChannelCodes,
+                });
+            } else if (salesChannelLimit.limitedTo && salesChannelLimit.changed) {
+                this.result.paymentMethods.push({
+                    code,
+                    from,
+                    action: 'limited-to-sales-channels',
+                    ...salesChannelCodes,
+                });
             } else if (from !== this.target.code) {
-                this.result.paymentMethods.push({ code, from, action: 'moved' });
+                this.result.paymentMethods.push({ code, from, action: 'moved', ...salesChannelCodes });
             }
-        }
-        if (widenedAny) {
-            this.result.notes.push(
-                'A payment method can be limited to Markets but not to SalesChannels, so each widened payment ' +
-                    'method is now offered in every SalesChannel of the merged Store. Limit it with its eligibility checker if need be.',
-            );
         }
         if (this.result.paymentMethods.some(m => m.action === 'removed-duplicate')) {
             this.result.notes.push(
@@ -1735,6 +1753,41 @@ export class StoreMergeRun {
         return names.map(n => `${alias}.${esc(n)} AS ${esc(n)}`).join(', ');
     }
 
+    /**
+     * Limits the owner to the covered ids through the junction, or removes its limit when they are
+     * all of the ids. An empty junction means no limit. `limitedTo` has the covered ids when the
+     * owner is limited.
+     */
+    private async restrictToCoverage(
+        junction: Junction,
+        ownerId: ID,
+        coverage: Set<string>,
+        all: string[],
+    ): Promise<{ limitedTo?: string[]; changed: boolean }> {
+        const { esc } = this.sql;
+        const covered = [...coverage].sort((a, b) => a.localeCompare(b));
+        const current = await this.junctionValues(junction, ownerId);
+        if (all.every(id => coverage.has(id))) {
+            if (current.length) {
+                await this.exec(
+                    junction.table,
+                    `DELETE FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.owner)} = :id`,
+                    { id: ownerId },
+                );
+            }
+            return { changed: current.length > 0 };
+        }
+        if (current.join(',') === covered.join(',')) {
+            return { limitedTo: covered, changed: false };
+        }
+        // The covered ids include the current ones, which the method of the group had
+        await this.insertPairs(
+            junction,
+            covered.map(id => [ownerId, id]),
+        );
+        return { limitedTo: covered, changed: true };
+    }
+
     junction(entity: Type<any>, property: string): Junction {
         const relation = this.queryRunner.connection
             .getMetadata(entity)
@@ -1776,9 +1829,9 @@ export class StoreMergeRun {
             const values = ids.filter(
                 (id, i) => missing.includes(norm(id)) && ids.findIndex(x => norm(x) === norm(id)) === i,
             );
-            for (const chunk of chunks(values, 200)) {
+            for (const idChunk of chunk(values, 200)) {
                 const parameters: Record<string, unknown> = { ownerId };
-                const rows = chunk.map((id, i) => {
+                const rows = idChunk.map((id, i) => {
                     parameters[`v${i}`] = id;
                     return `(:ownerId, :v${i})`;
                 });

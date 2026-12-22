@@ -183,12 +183,18 @@ export interface StoreMergePreview {
          *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.
          * - `limited-to-markets`: markets mode, the kept method is limited to the Markets where a
          *   method of its code was offered.
-         * - `widened`: salesChannels mode, a method which not every merged Store had. A payment method
-         *   cannot be limited to SalesChannels, so it is now offered in every SalesChannel.
+         * - `limited-to-sales-channels`: the kept method is newly limited to the SalesChannels through
+         *   which a method of its code was offered. In salesChannels mode this is how the merge keeps
+         *   each method where it was offered; in markets mode it carries over a SalesChannel limit of
+         *   a method of its code.
          * - `moved`: a source's method, offered as before.
          */
-        action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'widened';
+        action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'limited-to-sales-channels';
         markets?: string[];
+        /**
+         * The codes of the SalesChannels the kept method is limited to, when it is limited to some.
+         */
+        salesChannels?: string[];
         /** For `removed-duplicate`: the rows of other tables which referenced it, re-pointed to the kept method. */
         referencesMoved?: number;
     }>;

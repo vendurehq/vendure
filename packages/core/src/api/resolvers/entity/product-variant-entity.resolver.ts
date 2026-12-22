@@ -3,6 +3,7 @@ import {
     CurrencyCode,
     PriceListEntryListOptions,
     StockMovementListOptions,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
@@ -16,14 +17,14 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
+import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/scope/owner-scope';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import {
     ApiPurchasableStatus,
     toApiPurchasableStatus,
 } from '../../../service/helpers/utils/not-purchasable-reason';
-import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { PriceListService } from '../../../service/services/price-list.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -37,7 +38,7 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import { resolveEnabledInStore, resolveStoreIdsOfMember } from './store-membership-fields';
+import { resolveStoreListingStatus, resolveStoreIdsOfMember } from './store-membership-fields';
 
 /**
  * The parent object of the GraphQL `Offer` type: an offer with its variant.
@@ -217,7 +218,7 @@ export class ProductVariantAdminEntityResolver {
         private productVariantService: ProductVariantService,
         private stockMovementService: StockMovementService,
         private stockLevelService: StockLevelService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
         private priceListService: PriceListService,
@@ -236,13 +237,16 @@ export class ProductVariantAdminEntityResolver {
     }
 
     @ResolveField()
-    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<boolean> {
-        return resolveEnabledInStore(
+    storeListingStatus(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+    ): Promise<StoreListingStatus | null> {
+        return resolveStoreListingStatus(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             ProductVariant,
-            CacheKey.ProductVariantEnabledInChannelLoader,
+            CacheKey.ProductVariantStoreListingStatusLoader,
             productVariant,
         );
     }
@@ -306,7 +310,7 @@ export class ProductVariantAdminEntityResolver {
         return resolveStoreIdsOfMember(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             ProductVariant,
             CacheKey.ProductVariantStoreIdsLoader,
             productVariant.id,

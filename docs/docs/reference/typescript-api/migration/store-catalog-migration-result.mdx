@@ -2,20 +2,20 @@
 title: "StoreCatalogMigrationResult"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="169" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="169" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The result of [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog). Stores are named by their code.
 
 ```ts title="Signature"
 interface StoreCatalogMigrationResult {
     migrated: boolean;
-    allStores: string[];
-    selectedStores: string[];
+    allExceptStores: string[];
+    onlyStores: string[];
     owned: Record<OwnedCatalogKey, number>;
     madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
     productStoreRows: { hidden: number; removed: number };
     collectionStoreRows: { hidden: number; removed: number };
-    listings: { approved: number; paused: number };
+    listings: { listed: number; paused: number };
 }
 ```
 
@@ -26,12 +26,12 @@ interface StoreCatalogMigrationResult {
 <MemberInfo kind="property" type={`boolean`}   />
 
 
-### allStores
+### allExceptStores
 
 <MemberInfo kind="property" type={`string[]`}   />
 
 
-### selectedStores
+### onlyStores
 
 <MemberInfo kind="property" type={`string[]`}   />
 
@@ -58,7 +58,7 @@ interface StoreCatalogMigrationResult {
 
 ### listings
 
-<MemberInfo kind="property" type={`{ approved: number; paused: number }`}   />
+<MemberInfo kind="property" type={`{ listed: number; paused: number }`}   />
 
 
 

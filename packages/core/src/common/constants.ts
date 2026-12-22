@@ -2,13 +2,9 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../api/common/request-context';
+import type { EntityOwner } from '../connection/types';
 
-import {
-    CrudPermissionDefinition,
-    PermissionDefinition,
-    PermissionMetadata,
-    PermissionScope,
-} from './permission-definition';
+import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } from './permission-definition';
 
 /**
  * This value should be rarely used - only in those contexts where we have no access to the
@@ -47,13 +43,13 @@ export const IMPERSONATION_AUTH_STRATEGY_NAME = 'impersonation';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
 // The scopes of the default permissions. A tag limits only Store and Seller role assignments.
 // Data which every Store shares, and the lifecycle of Stores and Sellers
-const GLOBAL_ONLY: PermissionScope[] = ['global'];
+const GLOBAL_ONLY: Array<EntityOwner['kind']> = ['global'];
 // What a Store team manages, but which a Seller does not own
-const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
+const GLOBAL_STORE: Array<EntityOwner['kind']> = ['global', 'store'];
 // What a Seller can also own or work on: its products, orders, fulfilment setup and team
-const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
+const GLOBAL_STORE_SELLER: Array<EntityOwner['kind']> = ['global', 'store', 'seller'];
 // Only a global role creates or deletes the entity, while `scopes` can read and update it
-const globalLifecycle = (scopes: PermissionScope[]) => ({
+const globalLifecycle = (scopes: Array<EntityOwner['kind']>) => ({
     create: GLOBAL_ONLY,
     read: scopes,
     update: scopes,
@@ -170,19 +166,14 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('System', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Zone', { scopes: GLOBAL_STORE }),
+    // A Seller creates its own Listings, and pauses or deletes them. The Store approves them.
+    new CrudPermissionDefinition('Listing', { scopes: GLOBAL_STORE_SELLER }),
     new PermissionDefinition({
         name: 'ApproveListing',
         description: 'Grants permission to approve the Listings of Sellers in a Store',
         assignable: true,
         internal: false,
         scopes: GLOBAL_STORE,
-    }),
-    new PermissionDefinition({
-        name: 'UpdateListing',
-        description: 'Grants permission to update Listings',
-        assignable: true,
-        internal: false,
-        scopes: GLOBAL_STORE_SELLER,
     }),
 ];
 
@@ -233,10 +224,11 @@ export const CacheKey = {
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionReadableLoader: 'CollectionEntityResolver.readableLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
-    ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
+    CollectionStoreListingStatusLoader: 'CollectionAdminEntityResolver.storeListingStatusLoader',
+    ProductStoreListingStatusLoader: 'ProductAdminEntityResolver.storeListingStatusLoader',
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
-    ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
+    ProductVariantStoreListingStatusLoader: 'ProductVariantAdminEntityResolver.storeListingStatusLoader',
     VariantPricedInStoreLoader: (storeId: ID) => `StoreEnabledChecker.pricedLoader:${storeId}`,
     CatalogGates: 'StoreEnabledChecker.catalogGates',
     CatalogGateReasonLoader: 'StoreEnabledChecker.catalogGateReasonLoader',

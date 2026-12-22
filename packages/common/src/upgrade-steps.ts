@@ -52,6 +52,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isRecord } from './shared-utils';
+
 /**
  * Where in the upgrade a step runs:
  *
@@ -224,10 +226,6 @@ function isExportName(value: unknown): value is string {
     return typeof value === 'string' && IDENTIFIER.test(value) && !RESERVED_WORDS.has(value);
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * The steps that the package.json declares in `vendure.upgrade.steps`, checked. A package without
  * the entry declares none. An invalid entry throws an {@link UpgradeStepDeclarationError}, which
@@ -243,12 +241,12 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
  * entry throws an {@link UpgradeStepDeclarationError}, which lists every problem.
  */
 export function readUpgradeDeclarations(packageJson: unknown): UpgradeDeclarations {
-    if (!isPlainObject(packageJson)) {
+    if (!isRecord(packageJson)) {
         return { steps: [], entities: [] };
     }
     const name = typeof packageJson.name === 'string' ? packageJson.name : '';
     const vendure = packageJson.vendure;
-    const upgrade = isPlainObject(vendure) ? vendure.upgrade : undefined;
+    const upgrade = isRecord(vendure) ? vendure.upgrade : undefined;
     if (upgrade === undefined) {
         return { steps: [], entities: [] };
     }
@@ -257,7 +255,7 @@ export function readUpgradeDeclarations(packageJson: unknown): UpgradeDeclaratio
         problems.push('the package.json has no name');
     }
     if (
-        !isPlainObject(upgrade) ||
+        !isRecord(upgrade) ||
         (upgrade.steps === undefined && upgrade.entities === undefined) ||
         (upgrade.steps !== undefined && !Array.isArray(upgrade.steps))
     ) {
@@ -295,7 +293,7 @@ function readEntities(
     if (value === undefined) {
         return [];
     }
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
         problems.push('vendure.upgrade.entities must be an object of entity names and their v4 shapes');
         return [];
     }
@@ -309,7 +307,7 @@ function readEntities(
             );
             continue;
         }
-        const entry = isPlainObject(declaration) ? declaration : undefined;
+        const entry = isRecord(declaration) ? declaration : undefined;
         const shape = entry ? entry.shape : declaration;
         if (!isEntityShape(shape)) {
             problems.push(
@@ -350,7 +348,7 @@ function readSteps(
     const declaredExports = new Set<string>();
     entries.forEach((entry: unknown, i: number) => {
         const at = `vendure.upgrade.steps[${i}]`;
-        if (!isPlainObject(entry)) {
+        if (!isRecord(entry)) {
             problems.push(`${at} must be an object`);
             return;
         }
@@ -374,7 +372,7 @@ function readSteps(
         } else {
             declaredExports.add(exportName);
         }
-        if (options !== undefined && !isPlainObject(options)) {
+        if (options !== undefined && !isRecord(options)) {
             problems.push(`${at}.options must be an object`);
         }
         if (preview !== undefined && !isExportName(preview)) {
@@ -420,8 +418,8 @@ export function findUpgradeSteps(projectDir: string): UpgradeStep[] {
  */
 export function findUpgradeDeclarations(projectDir: string): UpgradeDeclarations {
     const projectPackageJson = readJson(path.join(projectDir, 'package.json'), 'the project');
-    const dependencies = isPlainObject(projectPackageJson) ? projectPackageJson.dependencies : undefined;
-    if (!isPlainObject(dependencies)) {
+    const dependencies = isRecord(projectPackageJson) ? projectPackageJson.dependencies : undefined;
+    if (!isRecord(dependencies)) {
         return { steps: [], entities: [] };
     }
     const declarations = Object.keys(dependencies)
@@ -516,16 +514,16 @@ export interface MergedUpgradeEntityMapping {
 
 /** Whether the value of an entity mapping is {@link UPGRADE_ENTITY_SKIP}, short or with a join table. */
 export function isSkippedUpgradeEntity(value: unknown): boolean {
-    return (isPlainObject(value) ? value.shape : value) === UPGRADE_ENTITY_SKIP;
+    return (isRecord(value) ? value.shape : value) === UPGRADE_ENTITY_SKIP;
 }
 
 function entityShapeOf(value: unknown): UpgradeEntityMappingShape | undefined {
-    const shape = isPlainObject(value) ? value.shape : value;
+    const shape = isRecord(value) ? value.shape : value;
     return isEntityShape(shape) || shape === UPGRADE_ENTITY_SKIP ? shape : undefined;
 }
 
 function joinTableOf(entity: string, value: unknown): string {
-    const table = isPlainObject(value) ? value.channelJoinTable : undefined;
+    const table = isRecord(value) ? value.channelJoinTable : undefined;
     return typeof table === 'string' && table.length ? table : defaultChannelJoinTable(entity);
 }
 
@@ -538,7 +536,7 @@ function declarationOf(entity: UpgradeEntity): UpgradeEntityDeclaration {
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function explicitJoinTable(value: unknown): string | undefined {
-    return isPlainObject(value) && typeof value.channelJoinTable === 'string' && value.channelJoinTable
+    return isRecord(value) && typeof value.channelJoinTable === 'string' && value.channelJoinTable
         ? value.channelJoinTable
         : undefined;
 }
@@ -782,17 +780,17 @@ export function upgradeStepOptions(
  * each an object of step exports, each an object of options. An empty list when it is valid.
  */
 export function upgradeStepDecisionsProblems(value: unknown): string[] {
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
         return ['must be an object of packages'];
     }
     const problems: string[] = [];
     for (const [packageName, steps] of Object.entries(value)) {
-        if (!isPlainObject(steps)) {
+        if (!isRecord(steps)) {
             problems.push(`"${packageName}" must be an object of step exports`);
             continue;
         }
         for (const [exportName, options] of Object.entries(steps)) {
-            if (!isPlainObject(options)) {
+            if (!isRecord(options)) {
                 problems.push(`"${packageName}"."${exportName}" must be an object of options`);
             }
         }
@@ -983,7 +981,7 @@ const UPGRADE_DECISION_CHECKS = {
     defaultChannelAssignments: value => oneOfProblems(value, DEFAULT_CHANNEL_ASSIGNMENTS),
     defaultChannelIsStorefront: booleanProblems,
     sellerChannels: value =>
-        isPlainObject(value)
+        isRecord(value)
             ? Object.entries(value).flatMap(([code, kind]) =>
                   oneOfProblems(kind, SELLER_CHANNEL_KINDS).map(
                       problem => `the kind of Channel ${JSON.stringify(code)} ${problem}`,
@@ -1022,7 +1020,7 @@ export function isUpgradeEntityMappingValue(value: unknown): value is UpgradeEnt
     if (value === null || entityShapeOf(value) === undefined) {
         return value === null;
     }
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
         return true;
     }
     const { channelJoinTable } = value;
@@ -1038,7 +1036,7 @@ export function isUpgradeEntityMappingValue(value: unknown): value is UpgradeEnt
  * `{ shape, channelJoinTable? }` or `null`. An empty list when it is valid.
  */
 export function upgradeEntityMappingProblems(value: unknown): string[] {
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
         return ['must be an object of entity names and their v4 shapes'];
     }
     const shapes = [...UPGRADE_ENTITY_SHAPES, UPGRADE_ENTITY_SKIP].map(s => JSON.stringify(s)).join(', ');
@@ -1057,7 +1055,7 @@ export function upgradeEntityMappingProblems(value: unknown): string[] {
  * are valid.
  */
 export function upgradeDecisionsProblems(value: unknown): string[] {
-    if (!isPlainObject(value)) {
+    if (!isRecord(value)) {
         return ['must be a JSON object of upgrade decisions'];
     }
     const checks: Record<string, (value: unknown) => string[]> = UPGRADE_DECISION_CHECKS;
@@ -1117,7 +1115,7 @@ function readJsonObjectFile(file: string): Record<string, unknown> | undefined {
             `not valid JSON: ${e instanceof Error ? e.message : String(e)}`,
         ]);
     }
-    if (!isPlainObject(parsed)) {
+    if (!isRecord(parsed)) {
         throw new InvalidUpgradeDecisionsError(file, ['must be a JSON object']);
     }
     return parsed;

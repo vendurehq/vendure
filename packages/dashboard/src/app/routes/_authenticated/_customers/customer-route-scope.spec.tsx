@@ -1,6 +1,6 @@
 import { act, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
     id: '1',
@@ -62,10 +62,14 @@ import { Route } from './customers_.$id.js';
 
 const options = (Route as unknown as { options: Record<string, any> }).options;
 
+const Page = options.component as ComponentType & { preload?: () => Promise<void> };
+
+// The router plugin code-splits the page, so the lazy component loads it first. Loading it
+// transforms the whole page's module graph, which takes longer than a test may on a busy machine,
+// so it is a hook with its own timeout.
+beforeAll(() => Page.preload?.(), 120_000);
+
 async function renderPage() {
-    const Page = options.component as ComponentType & { preload?: () => Promise<void> };
-    // The router plugin code-splits the page, so the lazy component loads it first
-    await Page.preload?.();
     const root = createRoot(document.createElement('div'));
     await act(async () => root.render(<Page />));
     act(() => root.unmount());

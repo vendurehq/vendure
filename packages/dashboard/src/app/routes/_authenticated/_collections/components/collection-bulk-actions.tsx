@@ -39,7 +39,7 @@ export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
                     input: {
                         collectionIds: selectedRowIds,
                         storeIds,
-                        listed: true,
+                        status: 'LISTED',
                     },
                 })
             }
@@ -77,7 +77,7 @@ export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
                     input: {
                         collectionIds: selectedRowIds,
                         storeIds,
-                        listed: false,
+                        status: 'NOT_LISTED',
                     },
                 })
             }

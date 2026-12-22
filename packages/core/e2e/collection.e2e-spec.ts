@@ -7,7 +7,8 @@ import {
     DeletionResult,
     LanguageCode,
     SortOrder,
-    StoreGlobalCatalog,
+    AssortmentMode,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import {
@@ -86,6 +87,11 @@ describe('Collection resolver', () => {
     const collectionResultGuard: ErrorResultGuard<CollectionResult> = createErrorResultGuard(
         input => !!input,
     );
+
+    // Guard for the collection query which also selects the product IDs of its variants
+    const collectionProductVariantsGuard: ErrorResultGuard<
+        NonNullable<ResultOf<typeof getCollectionProductVariantsDocument>['collection']>
+    > = createErrorResultGuard(input => !!input);
 
     // Guard for product query results
     type ProductResult = NonNullable<ResultOf<typeof getProductCollectionsDocument>['product']>;
@@ -957,7 +963,7 @@ describe('Collection resolver', () => {
             const { collection } = await adminClient.query(getCollectionProductVariantsDocument, {
                 id: collectionToDeleteParent.id,
             });
-            collectionResultGuard.assertSuccess(collection);
+            collectionProductVariantsGuard.assertSuccess(collection);
             expect(collection.productVariants.items.map(pick(['name']))).toEqual([
                 { name: 'Laptop 13 inch 8GB' },
                 { name: 'Laptop 15 inch 8GB' },
@@ -2108,7 +2114,7 @@ describe('Collection resolver', () => {
                 adminClient,
                 [testCollection.id],
                 [secondChannel.storeId],
-                false,
+                StoreListingStatus.NOT_LISTED,
             );
 
             expect(unlisted.map(c => c.id)).toEqual([testCollection.id]);
@@ -2402,8 +2408,8 @@ describe('Collection resolver', () => {
          * statements are captured and re-run because the row count is what grows when an
          * unwanted relation is joined, and it is not visible in the GraphQL response.
          *
-         * Only the statements carrying an `lqb__channel` alias are counted (`lqb__channelAssignment`
-         * for a Collection). That alias is added by the Channel scoping join, so it selects the list query's own statements
+         * Only the statements carrying the `lqb__storeAssignment` alias are counted. That alias is
+         * added by the Store scoping join, so it selects the list query's own statements
          * and leaves out session lookups and any job queue activity, whose number varies
          * between runs. The test asserts a non-zero row count, so this narrowing fails
          * loudly rather than silently measuring nothing if that alias is ever renamed.
@@ -2431,7 +2437,7 @@ describe('Collection resolver', () => {
 
             let rows = 0;
             for (const [sql, parameters] of statements) {
-                if (!/^SELECT/i.test(sql.trim()) || !sql.includes('lqb__channel')) {
+                if (!/^SELECT/i.test(sql.trim()) || !sql.includes('lqb__storeAssignment')) {
                     continue;
                 }
                 const result = await dataSource.query(sql, parameters);
@@ -2785,7 +2791,7 @@ describe('Collection resolver', () => {
 
     // A global Collection's filters run once, in a global context, however many Stores list it.
     // Each Store's reads keep only the variants that Store sells.
-    describe('filters of a global Collection with a SELECTED and an ALL Store', () => {
+    describe('filters of a global Collection with an ONLY and an ALL_EXCEPT Store', () => {
         const STORE_A_TOKEN = 'filters-selected-store';
         const STORE_B_TOKEN = 'filters-all-store';
         let storeAId: string;
@@ -2805,7 +2811,7 @@ describe('Collection resolver', () => {
             },
         ];
 
-        async function createStoreWithCatalog(token: string, globalCatalog: StoreGlobalCatalog) {
+        async function createStoreWithCatalog(token: string, globalCatalog: AssortmentMode) {
             adminClient.setSalesChannelToken(null);
             const { storeId } = await createStore(adminClient, {
                 code: token,
@@ -2846,8 +2852,8 @@ describe('Collection resolver', () => {
         }
 
         beforeAll(async () => {
-            storeAId = await createStoreWithCatalog(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
-            await createStoreWithCatalog(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
+            storeAId = await createStoreWithCatalog(STORE_A_TOKEN, AssortmentMode.ONLY);
+            await createStoreWithCatalog(STORE_B_TOKEN, AssortmentMode.ALL_EXCEPT);
             // Store A sells Product T_3 and its variants. Store B sells every global Product.
             await listProductsInStores(adminClient, ['T_3'], [storeAId]);
             const { product: storeAProduct } = await adminClient.query(productVariantIdsDocument, {

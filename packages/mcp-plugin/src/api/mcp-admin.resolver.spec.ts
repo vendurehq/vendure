@@ -1,4 +1,4 @@
-import { ForbiddenError } from '@vendure/core';
+import { EntityOwner, ForbiddenError } from '@vendure/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveMcpPluginOptions } from '../resolve-options';
@@ -87,7 +87,7 @@ describe('McpAdminResolver scope enforcement', () => {
         store: { id: 2 },
         isGlobal: false,
         isSellerContext: false,
-        userHasPermissions: vi.fn((_perms: any, target?: any) => target !== 'global'),
+        userHasPermissions: vi.fn((_perms: any, target?: EntityOwner) => target?.kind !== 'global'),
     } as any;
 
     const globalCtx = {

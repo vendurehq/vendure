@@ -1,13 +1,14 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { globalSettingsFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { FragmentOf } from './graphql/graphql-admin';
 import { getGlobalSettingsDocument, updateGlobalSettingsDocument } from './graphql/shared-definitions';
+import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
 describe('GlobalSettings resolver', () => {
     const { server, adminClient } = createTestEnvironment({
@@ -19,10 +20,6 @@ describe('GlobalSettings resolver', () => {
         },
     });
     let globalSettings: FragmentOf<typeof globalSettingsFragment>;
-
-    const globalSettingsGuard: ErrorResultGuard<
-        Exclude<ResultOf<typeof updateGlobalSettingsDocument>['updateGlobalSettings'], { errorCode: unknown }>
-    > = createErrorResultGuard(input => !!input.availableLanguages);
 
     beforeAll(async () => {
         await server.init({
@@ -74,18 +71,18 @@ describe('GlobalSettings resolver', () => {
     });
 
     describe('update', () => {
-        it('returns error result when removing required language', async () => {
-            const { updateGlobalSettings } = await adminClient.query(updateGlobalSettingsDocument, {
-                input: {
-                    availableLanguages: [LanguageCode.zh],
-                },
-            });
-            globalSettingsGuard.assertErrorResult(updateGlobalSettings);
-
-            expect(updateGlobalSettings.message).toBe(
+        it(
+            'throws when removing a language which is the default language of a Store',
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(updateGlobalSettingsDocument, {
+                        input: {
+                            availableLanguages: [LanguageCode.zh],
+                        },
+                    }),
                 'Cannot make language "en" unavailable as it is the default language of "default-store"',
-            );
-        });
+            ),
+        );
 
         it('successful update', async () => {
             const { updateGlobalSettings } = await adminClient.query(updateGlobalSettingsDocument, {
@@ -93,8 +90,6 @@ describe('GlobalSettings resolver', () => {
                     availableLanguages: [LanguageCode.en, LanguageCode.zh],
                 },
             });
-            globalSettingsGuard.assertSuccess(updateGlobalSettings);
-
             expect(updateGlobalSettings.availableLanguages).toEqual([LanguageCode.en, LanguageCode.zh]);
         });
     });

@@ -8,19 +8,20 @@ import { JobQueueModule } from '../job-queue/job-queue.module';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 
 import { ActiveOrderService } from './helpers/active-order/active-order.service';
-import { ChannelAssignmentService } from './helpers/channel-assignment/channel-assignment.service';
 import { ConfigArgService } from './helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from './helpers/custom-field-relation/custom-field-relation.service';
 import { CustomerStoreLinkService } from './helpers/customer-store-link/customer-store-link.service';
 import { EncryptionKeyVerifierService } from './helpers/encryption-key-verifier/encryption-key-verifier.service';
 import { EntityDuplicatorService } from './helpers/entity-duplicator/entity-duplicator.service';
 import { EntityHydrator } from './helpers/entity-hydrator/entity-hydrator.service';
+import { EntityLoaderService } from './helpers/entity-loader/entity-loader.service';
 import { EntitySlugService } from './helpers/entity-slug.service';
 import { ExternalAuthenticationService } from './helpers/external-authentication/external-authentication.service';
 import { FacetValueChecker } from './helpers/facet-value-checker/facet-value-checker';
 import { FulfillmentStateMachine } from './helpers/fulfillment-state-machine/fulfillment-state-machine';
 import { ListQueryBuilder } from './helpers/list-query-builder/list-query-builder';
 import { LocaleStringHydrator } from './helpers/locale-string-hydrator/locale-string-hydrator';
+import { OrderMarketFollower } from './helpers/order-market-follower/order-market-follower';
 import { OrderMerger } from './helpers/order-merger/order-merger';
 import { OrderModifier } from './helpers/order-modifier/order-modifier';
 import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
@@ -45,6 +46,7 @@ import { ShippingCalculator } from './helpers/shipping-calculator/shipping-calcu
 import { SlugValidator } from './helpers/slug-validator/slug-validator';
 import { SlugService } from './helpers/slug.service';
 import { StoreAssignmentService } from './helpers/store-assignment/store-assignment.service';
+import { StoreCustomFieldService } from './helpers/store-custom-field/store-custom-field.service';
 import { StoreEnabledChecker } from './helpers/store-enabled-checker/store-enabled-checker';
 import { StoreLinkService } from './helpers/store-link/store-link.service';
 import { StoredMediaService } from './helpers/stored-media/stored-media.service';
@@ -166,6 +168,7 @@ const helpers = [
     OrderStateMachine,
     FulfillmentStateMachine,
     OrderMerger,
+    OrderMarketFollower,
     OrderModifier,
     OrderPurchasabilityChecker,
     OrderSplitter,
@@ -189,9 +192,10 @@ const helpers = [
     RolePermissionResolver,
     CustomerStoreLinkService,
     StoreLinkService,
-    ChannelAssignmentService,
+    StoreCustomFieldService,
     StoreEnabledChecker,
     OwnerAccessChecker,
+    EntityLoaderService,
     StoreAssignmentService,
     TranslatorService,
     EntityDuplicatorService,

@@ -4,14 +4,14 @@ generated: true
 ---
 ## SlugValidator
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="93" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="95" packageName="@vendure/core" />
 
 Used to validate slugs to ensure they are URL-safe and unique. Designed to be used with translatable
 entities such as [Product](/reference/typescript-api/entities/product#product) and [Collection](/reference/typescript-api/entities/collection#collection).
 
 With the default uniqueness scope of `'store'` (see [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)), a slug must be unique (per language)
 in every Store the entity is in. That includes the global entities which the Store lists without
-a row, because its `globalCatalog` is `ALL`. If the slug is taken, a suffix is added. The one
+a row, because its `globalCatalog` is `ALL_EXCEPT`. If the slug is taken, a suffix is added. The one
 exception: a global entity whose slug is taken in a Store by an entity owned by that Store (or by
 a Seller) is rejected with an error which names the Store.
 
@@ -20,7 +20,7 @@ against every entity.
 
 ```ts title="Signature"
 class SlugValidator {
-    constructor(connection: TransactionalConnection, configService: ConfigService, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, storeAssignmentService: StoreAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
     assertNoConflictsInStore(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], storeId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
@@ -66,7 +66,7 @@ the `owner` of the entity if it is already known, or that of an entity which is 
 </div>
 ## InputWithSlug
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="28" packageName="@vendure/core" />
 
 
 
@@ -98,7 +98,7 @@ type InputWithSlug = {
 </div>
 ## TranslationEntity
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="41" packageName="@vendure/core" />
 
 
 
@@ -112,7 +112,7 @@ type TranslationEntity = VendureEntity & {
 ```
 ## ValidateSlugsOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
 
 Options for [SlugValidator](/reference/typescript-api/service-helpers/slug-validator#slugvalidator)`.validateSlugs()`.
 

@@ -46,9 +46,11 @@ import {
     getProductListDocument,
     getProductWithVariantsDocument,
     getPromotionListDocument,
+    setProductsStoreListingProductIdDocument,
+    setProductVariantsStoreListingIdDocument,
 } from './graphql/shared-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
 const CHANNEL_B_TOKEN = 'channel-b-token';
 const CHANNEL_B_ADMIN_IDENTIFIER = 'channel-b@test.com';
 const CHANNEL_B_ADMIN_PASSWORD = 'test';
@@ -257,7 +259,9 @@ describe('duplicateEntity Store scope', () => {
         });
 
         // An administrator of a Seller, who may create Promotions of the Seller only
-        const { createSeller } = await adminClient.query(CREATE_SELLER, { input: { name: 'Dup seller' } });
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Dup seller' },
+        });
         sellerId = createSeller.id;
         await adminClient.query(createAdministratorDocument, {
             input: {
@@ -375,7 +379,7 @@ describe('duplicateEntity Store scope', () => {
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
-            await adminClient.query(setProductsStoreListingDocument, {
+            await adminClient.query(setProductsStoreListingProductIdDocument, {
                 input: {
                     storeIds: [channelBId],
                     productIds: [SHARED_PRODUCT_ID],
@@ -433,7 +437,7 @@ describe('duplicateEntity Store scope', () => {
             const variantToRemove = product!.variants[0];
             removedVariantSku = variantToRemove.sku;
 
-            await adminClient.query(setProductVariantsStoreListingDocument, {
+            await adminClient.query(setProductVariantsStoreListingIdDocument, {
                 input: {
                     storeIds: [channelBId],
                     productVariantIds: [variantToRemove.id],
@@ -598,27 +602,3 @@ describe('duplicateEntity Store scope', () => {
         }
     });
 });
-
-const CREATE_SELLER = graphql(`
-    mutation CreateDuplicateScopeSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation DuplicateEntitySetProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setProductVariantsStoreListingDocument = graphql(`
-    mutation DuplicateEntitySetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-        }
-    }
-`);

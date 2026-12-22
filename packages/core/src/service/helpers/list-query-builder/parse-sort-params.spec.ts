@@ -1,3 +1,4 @@
+import { SortOrder } from '@vendure/common/lib/generated-types';
 import { Type } from '@vendure/common/lib/shared-types';
 import { fail } from 'assert';
 import { DefaultNamingStrategy } from 'typeorm';
@@ -12,7 +13,27 @@ import { ProductTranslation } from '../../../entity/product/product-translation.
 import { Product } from '../../../entity/product/product.entity';
 import { I18nError } from '../../../i18n/i18n-error';
 
-import { parseSortParams } from './parse-sort-params';
+import { orderByWithIdLast, parseSortParams } from './parse-sort-params';
+
+describe('orderByWithIdLast()', () => {
+    const defaultOrder = { code: 'ASC', id: 'ASC' } as const;
+
+    it('uses the default order without a sort', () => {
+        expect(orderByWithIdLast<Product>(undefined, defaultOrder)).toEqual(defaultOrder);
+        expect(orderByWithIdLast<Product>({}, defaultOrder)).toEqual(defaultOrder);
+        expect(orderByWithIdLast<Product>({ name: null }, defaultOrder)).toEqual(defaultOrder);
+    });
+
+    it('adds the ID as the last key of a sort', () => {
+        expect(orderByWithIdLast<Product>({ name: SortOrder.DESC }, defaultOrder)).toEqual({ id: 'ASC' });
+    });
+
+    it('adds nothing when the sort names the ID', () => {
+        expect(orderByWithIdLast<Product>({ name: SortOrder.ASC, id: SortOrder.DESC }, defaultOrder)).toEqual(
+            {},
+        );
+    });
+});
 
 class EntityWithCalculatedProperty {
     @Calculated({

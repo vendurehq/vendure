@@ -4,8 +4,8 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { PriceListOwner } from '../../../../common/prices/price-list-input.js';
 import { priceListCurrencyCodesDocument, priceListMarketsDocument } from '../price-lists.graphql.js';
-import { PriceListOwner } from '../utils/price-list-input.js';
 
 /** Placeholder: Markets beyond the first 100 can't be picked. */
 const MARKET_PAGE_SIZE = 100;
@@ -17,7 +17,7 @@ const sortedCurrencies = (codes: string[]) => Array.from(new Set(codes)).sort((a
  * no Market applies in every Market of its currency.
  *
  * - A Store owner: that Store's Markets and their currencies.
- * - A Seller owner: the Markets of the Stores it sells in (where it has approved Listings).
+ * - A Seller owner: the Markets of the Stores it sells in (where it has LISTED Listings).
  * - A shared list: the Markets the page's scope reads. A global scope reads none, as the server
  *   lists the Markets of one Store at a time.
  * - A shared or Seller list can have the currencies of the Markets the page's scope reads: every

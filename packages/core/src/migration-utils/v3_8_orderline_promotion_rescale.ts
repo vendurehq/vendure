@@ -1,5 +1,6 @@
-/* eslint-disable no-console */
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
+/* eslint-disable no-console */
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { OrderHistoryEntry } from '../entity/history-entry/order-history-entry.entity';
@@ -293,17 +294,16 @@ export async function rescaleOrderLinePromotionAdjustments(
         );
     }
 
-    for (let offset = 0; offset < updates.length; offset += UPDATE_CHUNK_SIZE) {
-        const chunk = updates.slice(offset, offset + UPDATE_CHUNK_SIZE);
+    for (const updateChunk of chunk(updates, UPDATE_CHUNK_SIZE)) {
         const params: Array<string | number> = [];
-        const whenClauses = chunk
+        const whenClauses = updateChunk
             .map(update => {
                 const idParam = param(params.push(update.id) - 1);
                 const adjustmentsParam = param(params.push(update.adjustments) - 1);
                 return `WHEN ${idParam} THEN ${adjustmentsParam}`;
             })
             .join(' ');
-        const idParams = chunk.map(update => param(params.push(update.id) - 1)).join(', ');
+        const idParams = updateChunk.map(update => param(params.push(update.id) - 1)).join(', ');
         await queryRunner.query(
             `UPDATE ${orderLineTable}
              SET ${orderLineAdjustments} = CASE ${orderLineId} ${whenClauses} END

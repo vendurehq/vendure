@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import {
     DefaultTaxLineCalculationStrategy,
@@ -152,7 +154,7 @@ function depositRate(item: SapItem): number {
 /** Step 1, for a line that SAP rejects: the catalog price (SAP-8). */
 export class SapLinePriceStrategy implements OrderItemPriceCalculationStrategy {
     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant): PriceCalculationResult {
-        return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
+        return { price: productVariant.listPrice!, priceIncludesTax: productVariant.listPriceIncludesTax };
     }
 }
 

@@ -160,7 +160,7 @@ The Customer can then choose one of the available ShippingMethods, and we then s
 
 ```graphql
 mutation SetShippingMethod($shippingMethodId: ID!){
-  setOrderShippingMethod(shippingMethodId: $shippingMethodId) {
+  setOrderShippingMethod(shippingMethods: [{ shippingMethodId: $shippingMethodId }]) {
     ... ActiveOrder
     ... on ErrorResult {
       errorCode

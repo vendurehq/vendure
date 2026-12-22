@@ -9,10 +9,11 @@ import {
     TaxZoneStrategy,
 } from '..';
 import { RequestContext } from '../../api/common/request-context';
+import { Injector } from '../../common/injector';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Zone } from '../../entity/zone/zone.entity';
-import { checkTaxRateOverlaps } from '../../service/helpers/store-readiness/tax-rate-overlaps.check';
+import { TaxRateOverlapsCheck } from '../../service/helpers/store-readiness/tax-rate-overlaps.check';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { DefaultProductVariantPriceCalculationStrategy } from '../catalog/default-product-variant-price-calculation-strategy';
 
@@ -23,6 +24,20 @@ import { StrategyLayer } from './strategy-layer';
  * Core reads what a configured strategy can do from the properties it declares, never from its
  * class, so a default strategy wrapped in a layer behaves as the bare default.
  */
+/** Runs the tax rate overlap check for the shared setup, with the given strategy configured. */
+function checkTaxRateOverlaps(
+    ctx: RequestContext,
+    taxRateService: TaxRateService,
+    taxZoneStrategy: TaxZoneStrategy,
+) {
+    const check = new TaxRateOverlapsCheck();
+    check.init({
+        get: (token: unknown) =>
+            token === TaxRateService ? taxRateService : { taxOptions: { taxZoneStrategy } },
+    } as unknown as Injector);
+    return check.check(ctx, { zones: [], shippingZones: [] });
+}
+
 describe('capabilities of the default strategies', () => {
     class PassThroughOrderPricing extends StrategyLayer.passThrough<OrderPricingStrategy>() {
         static priority = 100;
@@ -48,17 +63,25 @@ describe('capabilities of the default strategies', () => {
     });
 
     it('buyer price and price calculation strategies: previewsPriceListChanges', () => {
-        for (const bare of [
-            new DefaultProductVariantBuyerPriceStrategy(),
-            new DefaultProductVariantPriceCalculationStrategy(),
-        ]) {
-            const PassThrough = class extends StrategyLayer.passThrough<typeof bare>() {
+        const buyerPrice = new DefaultProductVariantBuyerPriceStrategy();
+        const layeredBuyerPrice = composeStrategy(
+            class extends StrategyLayer.passThrough<DefaultProductVariantBuyerPriceStrategy>() {
                 static priority = 100;
-            };
-            const layered = composeStrategy(PassThrough, bare);
-            expect(bare.previewsPriceListChanges).toBe(true);
-            expect(layered.previewsPriceListChanges).toBe(true);
-        }
+            },
+            buyerPrice,
+        );
+        expect(buyerPrice.previewsPriceListChanges).toBe(true);
+        expect(layeredBuyerPrice.previewsPriceListChanges).toBe(true);
+
+        const priceCalculation = new DefaultProductVariantPriceCalculationStrategy();
+        const layeredPriceCalculation = composeStrategy(
+            class extends StrategyLayer.passThrough<DefaultProductVariantPriceCalculationStrategy>() {
+                static priority = 100;
+            },
+            priceCalculation,
+        );
+        expect(priceCalculation.previewsPriceListChanges).toBe(true);
+        expect(layeredPriceCalculation.previewsPriceListChanges).toBe(true);
     });
 
     it.each([

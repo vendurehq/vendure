@@ -1,7 +1,7 @@
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
 import type { QueryRunner } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
 
 import { MigrationSql } from './migration-sql';
 import { readAsInstants } from './v4_0_timestamptz_preview';

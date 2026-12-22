@@ -213,6 +213,7 @@ export class EmailPreviewService {
         if (
             caller &&
             !caller.userHasAllPermissions([Permission.UpdateSettings, previewEmailPermission.Permission], {
+                kind: 'store',
                 storeId: ctx.storeId,
             })
         ) {
@@ -321,6 +322,7 @@ export class EmailPreviewService {
                 caller &&
                 store &&
                 !caller.userHasPermissions([previewEmailPermission.Permission], {
+                    kind: 'store',
                     storeId: store.id,
                 });
             if (!store || forbidden) {

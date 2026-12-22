@@ -7,6 +7,7 @@ import {
     Asset,
     CustomFields,
     dummyPaymentHandler,
+    Injector,
     Logger,
     mergeConfig,
     OrderService,
@@ -74,7 +75,7 @@ const customConfig = mergeConfig(testConfig(), {
             {
                 name: 'validateFn1',
                 type: 'string',
-                validate: value => {
+                validate: (value: string) => {
                     if (value !== 'valid') {
                         return `The value ['${value}'] is not valid`;
                     }
@@ -83,7 +84,7 @@ const customConfig = mergeConfig(testConfig(), {
             {
                 name: 'validateFn2',
                 type: 'string',
-                validate: value => {
+                validate: (value: string) => {
                     if (value !== 'valid') {
                         return [
                             {
@@ -97,7 +98,7 @@ const customConfig = mergeConfig(testConfig(), {
             {
                 name: 'validateFn3',
                 type: 'string',
-                validate: (value, injector) => {
+                validate: (value: string, injector: Injector) => {
                     const connection = injector.get(TransactionalConnection);
                     validateInjectorSpy(connection);
                 },
@@ -105,7 +106,7 @@ const customConfig = mergeConfig(testConfig(), {
             {
                 name: 'validateFn4',
                 type: 'string',
-                validate: async (value, injector) => {
+                validate: async (value: string, injector: Injector) => {
                     await new Promise(resolve => setTimeout(resolve, 1));
                     return 'async error';
                 },
@@ -114,7 +115,7 @@ const customConfig = mergeConfig(testConfig(), {
                 name: 'validateRelation',
                 type: 'relation',
                 entity: Asset,
-                validate: async value => {
+                validate: async () => {
                     await new Promise(resolve => setTimeout(resolve, 1));
                     return 'relation error';
                 },
@@ -194,7 +195,7 @@ const customConfig = mergeConfig(testConfig(), {
                 name: 'intListWithValidation',
                 type: 'int',
                 list: true,
-                validate: (value, injector, ctx) => {
+                validate: (value: number[], injector: Injector, ctx: RequestContext) => {
                     validateListInjectorSpy(injector.get(TransactionalConnection), ctx);
                     if (!value.includes(42)) {
                         return 'Must include the number 42!';

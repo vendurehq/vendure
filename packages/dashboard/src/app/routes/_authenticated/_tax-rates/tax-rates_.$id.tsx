@@ -1,5 +1,5 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
-import { CountryIdSelector } from '@/vdb/components/shared/country-id-selector.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
@@ -237,7 +237,8 @@ function TaxRateDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                                 name="regionId"
                                 label={<Trans>Country</Trans>}
                                 render={({ field }) => (
-                                    <CountryIdSelector
+                                    <CountrySelect
+                                        valueKey="id"
                                         value={field.value ?? undefined}
                                         onChange={field.onChange}
                                     />

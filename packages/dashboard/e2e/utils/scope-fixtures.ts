@@ -38,6 +38,50 @@ export class ScopeFixtures {
         return this.client.gql(...args);
     }
 
+    /**
+     * Creates or replaces entries of a price list, without stating the entries they replace.
+     * Throws with the failure messages if the server saved none of them.
+     */
+    async upsertPriceListEntries(
+        priceListId: string,
+        entries: Array<Record<string, unknown>>,
+        salesChannelToken?: string,
+    ): Promise<void> {
+        await this.saveEntryChanges(
+            { upserts: entries.map(entry => ({ priceListId, entry })) },
+            salesChannelToken,
+        );
+    }
+
+    /** Removes entries of a price list by their variant and minimum quantity. */
+    async removePriceListEntries(
+        priceListId: string,
+        entries: Array<{ productVariantId: string; minQuantity: number }>,
+        salesChannelToken?: string,
+    ): Promise<void> {
+        await this.saveEntryChanges(
+            { removals: entries.map(entry => ({ priceListId, ...entry })) },
+            salesChannelToken,
+        );
+    }
+
+    private async saveEntryChanges(input: Record<string, unknown>, salesChannelToken?: string) {
+        const { savePriceListEntryChanges } = await this.gql(
+            `mutation ($input: PriceListEntryChangesInput!) {
+                savePriceListEntryChanges(input: $input) { saved failures { message } }
+            }`,
+            { input },
+            salesChannelToken,
+        );
+        if (!savePriceListEntryChanges.saved) {
+            throw new Error(
+                savePriceListEntryChanges.failures
+                    .map((failure: { message: string }) => failure.message)
+                    .join('; '),
+            );
+        }
+    }
+
     /** The id of the default Store. */
     async defaultStoreId(): Promise<string> {
         const { stores } = await this.gql(
@@ -52,7 +96,7 @@ export class ScopeFixtures {
      */
     async createStore(
         code: string,
-        settings: { currencyCode?: string; globalCatalog?: 'ALL' | 'SELECTED'; poolId?: string } = {},
+        settings: { currencyCode?: string; globalCatalog?: 'ALL_EXCEPT' | 'ONLY'; poolId?: string } = {},
     ): Promise<string> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,

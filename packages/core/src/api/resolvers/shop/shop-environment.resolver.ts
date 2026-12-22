@@ -14,27 +14,17 @@ export class ShopEnvironmentResolver {
     constructor(private buyerVisibilityService: BuyerVisibilityService) {}
 
     @Query()
-    async activeStore(@Ctx() ctx: RequestContext): Promise<Store> {
+    activeScope(@Ctx() ctx: RequestContext): { store: Store; market: Market; salesChannel: SalesChannel } {
         if (!ctx.store) {
             throw new InternalServerError('error.no-active-store');
         }
-        return ctx.store;
-    }
-
-    @Query()
-    async activeMarket(@Ctx() ctx: RequestContext): Promise<Market> {
         if (!ctx.market) {
             throw new InternalServerError('error.no-active-market');
         }
-        return ctx.market;
-    }
-
-    @Query()
-    async activeSalesChannel(@Ctx() ctx: RequestContext): Promise<SalesChannel> {
         if (!ctx.salesChannel) {
             throw new InternalServerError('error.no-active-sales-channel');
         }
-        return ctx.salesChannel;
+        return { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
     }
 
     @Query()

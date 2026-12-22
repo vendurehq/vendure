@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
@@ -33,6 +35,8 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
+    deleteMarketResultDocument,
+    createVariantDocument,
 } from './graphql/shared-definitions';
 import {
     getProductWithStockLevelDocument,
@@ -50,22 +54,6 @@ import {
 const createMarketDocument = graphql(`
     mutation CreateMarketWithStockLocations($input: CreateMarketInput!) {
         createMarket(input: $input) {
-            id
-        }
-    }
-`);
-
-const deleteMarketDocument = graphql(`
-    mutation DeleteMarketWithStockLocations($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-        }
-    }
-`);
-
-const createVariantIdDocument = graphql(`
-    mutation StockLocationCreateVariantId($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
             id
         }
     }
@@ -381,7 +369,7 @@ describe('Stock location', () => {
 
             afterAll(async () => {
                 adminClient.setSalesChannelToken(null);
-                await adminClient.query(deleteMarketDocument, { id: marketId });
+                await adminClient.query(deleteMarketResultDocument, { id: marketId });
                 adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
@@ -655,7 +643,7 @@ describe('Stock location', () => {
 
         // Only the id: a Seller context without a Store reads no price or currency
         const createVariant = (productId: string, sku: string, stockOnHand: number) =>
-            adminClient.query(createVariantIdDocument, {
+            adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId,
@@ -719,7 +707,7 @@ describe('Stock location', () => {
                 const { createSeller } = await adminClient.query(createSellerDocument, {
                     input: { name: 'No Location Seller' },
                 });
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(createSeller.id);
                 productId = await createProduct('No Location Seller Product', 'no-location-seller-product');
             });

@@ -154,6 +154,32 @@ jobs:
               run: bun run lint:boundaries
             - name: Type-check the Nx plugin
               run: bun run nx run nx-plugin:typecheck
+    # The unit and e2e specs of core are not part of its build, and Vitest strips types without
+    # checking them, so a type error in a spec only shows here.
+    spec-types:
+        name: core spec types
+        needs: detect-changes
+        if: needs.detect-changes.outputs.packages == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: $/.github/actions/setup
+            # The build job runs at the same time, so this restores the latest build cache.
+            - name: Restore Nx cache
+              uses: $/.github/actions/restore-nx-cache
+              with:
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
+            - name: Build what the specs import
+              run: bun run nx run-many -t build --projects=@vendure/core,@vendure/testing
+            - name: Type-check the core specs
+              run: bun run nx run @vendure/core:typecheck
     unit-tests:
         name: unit tests (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
@@ -418,7 +444,9 @@ jobs:
         needs: detect-changes
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-e2e != '[]'
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # The focused plan runs the e2e suites of every affected package one after the other. A change to
+        # core and to the CLI upgrade path takes about 17 minutes for core and 13 for the CLI.
+        timeout-minutes: 60
         permissions:
             contents: read
         services:
@@ -805,6 +833,7 @@ jobs:
             - codegen
             - build
             - package-schema
+            - spec-types
             - unit-tests
             - focused-unit-tests
             - dashboard-i18n

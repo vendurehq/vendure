@@ -12,7 +12,7 @@ import {
 import { print, type DocumentNode } from 'graphql';
 import { act, type ComponentType, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { Route } from './stores.js';
 
@@ -56,9 +56,14 @@ function ListPage({ listQuery }: { listQuery: DocumentNode }) {
     return <div>Store list</div>;
 }
 
+const Page = Route.options.component as ComponentType & { preload?: () => Promise<void> };
+
+// The router plugin code-splits the page, so the lazy component loads it first. Loading it
+// transforms the whole page's module graph, which takes longer than a test may on a busy machine,
+// so it is a hook with its own timeout.
+beforeAll(() => Page.preload?.(), 120_000);
+
 async function enter(path: string, { slowStore = false } = {}) {
-    const Page = Route.options.component as ComponentType & { preload?: () => Promise<void> };
-    await Page.preload?.();
     const parent = createRootRoute();
     const history = createMemoryHistory({ initialEntries: ['/', path] });
     const router = createRouter({

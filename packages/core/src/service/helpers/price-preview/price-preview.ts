@@ -7,7 +7,8 @@ import {
     BuyerPricePreviewSource,
     BuyerPricePreviewStatus,
     BuyerPricePreviewTaxStatus,
-    NotPurchasableReason,
+    ListingStatus,
+    NotPurchasableCause,
     Permission,
     PriceListEntryType,
 } from '@vendure/common/lib/generated-types';
@@ -20,7 +21,7 @@ import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
@@ -35,9 +36,9 @@ import { ProductVariantService } from '../../services/product-variant.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { assertPriceListEntryRules } from '../price-list/price-list-rules';
 import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-resolver/price-resolver';
-import { findInCatalogOfRead } from '../utils/owner-assignment';
-import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';
-import { canAccessStore } from '../utils/store-of-input';
+import { findInCatalogOfRead } from '../scope/owner-assignment';
+import { isReadableOwned, isVisibleInStore } from '../scope/owner-scope';
+import { canAccessStore } from '../scope/store-of-input';
 
 import { EntryChange, PreviewChange, PricePreviewContext } from './preview-context';
 
@@ -185,7 +186,9 @@ export class PricePreview {
         }
         if (sellerId != null) {
             // A Store role alone cannot read a Seller's price lists.
-            requireAccess(ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], 'global'));
+            requireAccess(
+                ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], { kind: 'global' }),
+            );
         }
     }
 
@@ -258,7 +261,7 @@ export class PricePreview {
             });
             requireAccess(rows.length === ids.length);
             for (const row of rows) {
-                if (row.status === ListingStatus.APPROVED) {
+                if (row.status === ListingStatus.LISTED) {
                     listings.set(String(row.productVariantId), row.id);
                 }
             }
@@ -334,7 +337,7 @@ export class PricePreview {
             requireAccess(list);
             const isGlobal = list.ownerStoreId == null && list.ownerSellerId == null;
             if (isGlobal || list.ownerSellerId != null) {
-                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, 'global'));
+                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, { kind: 'global' }));
             }
             requireAccess(
                 groups.some(group => {
@@ -417,7 +420,7 @@ export class PricePreview {
                     break;
                 default:
                     // Plugin targets have no general Admin authorization contract.
-                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], 'global'));
+                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'global' }));
             }
         }
         return result;
@@ -482,16 +485,15 @@ export class PricePreview {
                 continue;
             }
             const { buyerPrice, purchasable } = offer;
-            const reason = purchasable.reason && NotPurchasableReason[purchasable.reason];
+            const reason = purchasable.reason && NotPurchasableCause[purchasable.reason];
             const result: BuyerPricePreviewResult = {
                 ...unknownResult(),
                 status:
-                    reason === NotPurchasableReason.PRICE_MISSING
+                    reason === NotPurchasableCause.PRICE_MISSING
                         ? BuyerPricePreviewStatus.MISSING
                         : reason
                           ? BuyerPricePreviewStatus.UNAVAILABLE
                           : BuyerPricePreviewStatus.PRICED,
-                isPurchasable: purchasable.isPurchasable,
                 reason,
             };
             results.set(key, result);
@@ -530,7 +532,7 @@ export class PricePreview {
             }
             if (applicable && (!result.pricesIncludeTax || included)) {
                 result.price = buyerPrice.price;
-                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATED;
+                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATE;
                 result.estimatedPriceWithTax = buyerPrice.priceWithTax;
             } else if (result.pricesIncludeTax === false) {
                 result.price = buyerPrice.price;

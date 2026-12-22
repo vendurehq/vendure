@@ -1,7 +1,6 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
-import { priceReadState, readWithFrozenPriceInputs } from './frozen-price-reads';
 import { PricedTaxLine } from './order-price-snapshot-types';
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 
@@ -82,26 +81,6 @@ describe('cachedPriceValues', () => {
         const other = vi.fn(() => ({ other: true }));
         expect(cachedPriceValues(p, other)).toEqual({ other: true });
         expect(other).toHaveBeenCalledTimes(1);
-    });
-
-    it('reads the inputs once per epoch', () => {
-        const p = part();
-        const order = {};
-        let first: unknown;
-        let insideEpoch: unknown;
-        readWithFrozenPriceInputs(order, () => {
-            const { epoch } = priceReadState(order);
-            first = cachedPriceValues(p, compute, epoch);
-            compute.mockClear();
-            // A change inside the epoch breaks the contract of readWithFrozenPriceInputs, and is
-            // not seen: the inputs aren't read again.
-            p.listPrice = 5;
-            insideEpoch = cachedPriceValues(p, compute, epoch);
-        });
-        expect(insideEpoch).toBe(first);
-        expect(compute).not.toHaveBeenCalled();
-        // A read outside that epoch sees the change.
-        expect(cachedPriceValues(p, compute)).toEqual({ listPrice: 5 });
     });
 });
 

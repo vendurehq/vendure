@@ -10,29 +10,30 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { getReadPoolId, restrictToPool } from '../../connection/scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
-import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
+import { getAssignmentScopeId } from '../../entity/store-assignment/assignment-scope-id';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
-import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
     restrictToReadableOptionGroups,
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
+import { EntityLoaderService } from '../../service/helpers/entity-loader/entity-loader.service';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
+import { getReadScope } from '../../service/helpers/scope/owner-scope';
+import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
-import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
-import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
-import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
-import { restrictToStoreStockLocations } from '../../service/helpers/utils/store-stock-locations';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
+import { restrictToStoreStockLocations } from '../../service/services/store-stock-locations';
 
 import { RequestContext } from './request-context';
 
@@ -48,10 +49,11 @@ export class CustomFieldRelationResolverService {
     constructor(
         private connection: TransactionalConnection,
         private requestCache: RequestContextCacheService,
+        private entityLoader: EntityLoaderService,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
         private storeEnabledChecker: StoreEnabledChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -162,7 +164,7 @@ export class CustomFieldRelationResolverService {
         // Fetch the parent -> relation id mapping for all batched parent ids in a single query.
         // Store-scoped fields live on the entity's assignment row in the active Store.
         const assignment = isStoreScopedCustomField(fieldDef)
-            ? this.channelAssignmentService.getMetadataByEntityName(entityName)
+            ? this.storeAssignmentService.getMetadataByEntityName(entityName)
             : undefined;
         // Only the queried table, its id column and the Store condition differ
         const idColumn = assignment ? `entity.${assignment.entityIdProperty}` : 'entity.id';
@@ -288,19 +290,19 @@ export class CustomFieldRelationResolverService {
             }
         } else if (scope.channelAware) {
             // A global context without a Store reads the entities of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
+                this.storeAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
             }
         } else if (scope.order) {
             restrictOrdersToReadStore(qb, ctx, qb.alias);
         } else if (scope.stockLocation) {
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStoreStockLocations(qb, qb.alias, storeId);
             }
         } else if (scope.storeScope) {
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
             }
@@ -352,30 +354,12 @@ export class CustomFieldRelationResolverService {
         // batchLoad() selects the whole variant, so taxCategoryId is always present. A variant with
         // no TaxCategory is left without one, as before.
         if (!variant.taxCategory && variant.taxCategoryId != null) {
-            variant.taxCategory = await this.getTaxCategoryLoader(ctx).load(String(variant.taxCategoryId));
+            const taxCategory = await this.entityLoader.byId(ctx, TaxCategory).load(variant.taxCategoryId);
+            if (taxCategory) {
+                variant.taxCategory = taxCategory;
+            }
         }
         return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
-    }
-
-    /**
-     * Loads the TaxCategory of each ProductVariant a relation custom field returns. Batched per
-     * request, so a list of N variants costs one query rather than N.
-     */
-    private getTaxCategoryLoader(ctx: RequestContext): DataLoader<string, TaxCategory> {
-        return this.requestCache.get(
-            ctx,
-            'CustomFieldRelationTaxCategoryLoader',
-            () =>
-                new DataLoader<string, TaxCategory>(async ids => {
-                    const taxCategories = await this.connection
-                        .getRepository(ctx, TaxCategory)
-                        .createQueryBuilder('taxCategory')
-                        .where('taxCategory.id IN (:...ids)', { ids })
-                        .getMany();
-                    const byId = new Map(taxCategories.map(t => [String(t.id), t]));
-                    return ids.map(id => byId.get(id) as TaxCategory);
-                }),
-        );
     }
 }
 

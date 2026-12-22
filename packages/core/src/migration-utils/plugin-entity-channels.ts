@@ -82,17 +82,6 @@ export function columnName(metadata: EntityMetadata, property: string, helper: s
 }
 
 /**
- * Splits ids into chunks for `IN (...)` lists.
- */
-export function chunks<T>(items: T[], size = 500): T[][] {
-    const result: T[][] = [];
-    for (let i = 0; i < items.length; i += size) {
-        result.push(items.slice(i, i + size));
-    }
-    return result;
-}
-
-/**
  * The Channels which the v3 data migration converted to Sellers (see `detectSellerChannels()`),
  * by Channel id, with their Seller. A pure Seller has no Store of its own, and has the Store its
  * SalesChannel moved to. Empty before the conversion.

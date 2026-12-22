@@ -27,11 +27,12 @@ import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
+import { updateVariantDocument, updateLocationDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores, removeStockLocationsFromStores } from './utils/store-stock-locations';
-
 /**
  * StockLocations are owned by one Store and assigned to others, and the locations which serve a
  * request are narrowed by its Market. This is a suite of its own because it needs a second
@@ -40,7 +41,7 @@ import { assignStockLocationsToStores, removeStockLocationsFromStores } from './
 
 const STORE_B_TOKEN = 'stock-store-b';
 
-const CREATE_LOCATION = gql`
+const CREATE_LOCATION = graphql(`
     mutation CreateLocation($input: CreateStockLocationInput!) {
         createStockLocation(input: $input) {
             id
@@ -49,29 +50,15 @@ const CREATE_LOCATION = gql`
             }
         }
     }
-`;
-const UPDATE_LOCATION = gql`
-    mutation UpdateLocation($input: UpdateStockLocationInput!) {
-        updateStockLocation(input: $input) {
-            id
-        }
-    }
-`;
-const SET_STOCK = gql`
-    mutation SetStock($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-const STOCK = gql`
+`);
+const STOCK = graphql(`
     query Stock {
         productVariant(id: "T_1") {
             stockOnHand
             stockAllocated
         }
     }
-`;
+`);
 
 describe('StockLocation owners and resolution', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(mergeConfig(testConfig(), {}));
@@ -158,9 +145,9 @@ describe('StockLocation owners and resolution', () => {
             input: { name: 'Warehouse' },
         });
         warehouseId = createStockLocation.id;
-        expect(createStockLocation.owner.storeId).toBe(defaultStoreId);
+        expect(createStockLocation.owner!.storeId).toBe(defaultStoreId);
         await assignStockLocationsToStores(adminClient, [warehouseId], [storeBId]);
-        await adminClient.query(SET_STOCK, {
+        await adminClient.query(updateVariantDocument, {
             input: [
                 {
                     id: 'T_1',
@@ -180,9 +167,9 @@ describe('StockLocation owners and resolution', () => {
 
     it('serves both Stores from a shared location', async () => {
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
-        expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(25);
+        expect((await adminClient.query(STOCK)).productVariant!.stockOnHand).toBe(25);
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
-        expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(20);
+        expect((await adminClient.query(STOCK)).productVariant!.stockOnHand).toBe(20);
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     });
 
@@ -190,15 +177,15 @@ describe('StockLocation owners and resolution', () => {
         await adminClient.asUserWithCredentials('b@test.com', 'test');
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         await expect(
-            adminClient.query(UPDATE_LOCATION, { input: { id: warehouseId, name: 'Renamed' } }),
+            adminClient.query(updateLocationDocument, { input: { id: warehouseId, name: 'Renamed' } }),
         ).rejects.toThrow('You are not currently authorized');
         await expect(
-            adminClient.query(SET_STOCK, {
+            adminClient.query(updateVariantDocument, {
                 input: [{ id: 'T_1', stockLevels: [{ stockLocationId: warehouseId, stockOnHand: 1 }] }],
             }),
         ).rejects.toThrow('You are not currently authorized');
         // Sending an unchanged level is not an edit.
-        await adminClient.query(SET_STOCK, {
+        await adminClient.query(updateVariantDocument, {
             input: [{ id: 'T_1', stockLevels: [{ stockLocationId: warehouseId, stockOnHand: 20 }] }],
         });
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);

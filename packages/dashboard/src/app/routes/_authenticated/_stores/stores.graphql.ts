@@ -93,7 +93,7 @@ export const storeMarketsQuery = graphql(`
 
 // A channel editor can pick Markets of a covered Store without access to the
 // full Market settings. No prices, countries or zones are needed for the picker.
-export const channelMarketOptionsQuery = graphql(`
+export const salesChannelMarketOptionsQuery = graphql(`
     query ChannelMarketOptions($id: ID!, $options: MarketListOptions) {
         store(id: $id) {
             markets(options: $options) {

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import {
     BuyerVisibilityService,
-    ChannelAssignmentService,
+    StoreAssignmentService,
     StoreEnabledChecker,
     ConfigService,
     ID,
@@ -29,7 +29,7 @@ export class McpCatalogQueryService {
         private readonly listQueryBuilder: ListQueryBuilder,
         private readonly translator: TranslatorService,
         private readonly storeEnabledChecker: StoreEnabledChecker,
-        private readonly channelAssignmentService: ChannelAssignmentService,
+        private readonly storeAssignmentService: StoreAssignmentService,
         private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -56,13 +56,13 @@ export class McpCatalogQueryService {
             // A global context without a Store reads the variants of every Store
             if (ctx.store || !ctx.isGlobal) {
                 query.andWhere(
-                    this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    this.storeAssignmentService.storeCatalogConditionOrThrow(
+                        ctx,
                         query,
                         ProductVariant,
                         'variant',
                         ctx.storeId,
                         'member',
-                        ctx,
                     ),
                 );
             }

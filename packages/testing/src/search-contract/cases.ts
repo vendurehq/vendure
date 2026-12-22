@@ -358,9 +358,10 @@ const marketPrices: SearchContractCase = {
     },
 };
 
-const marketExclusion: SearchContractCase = {
-    id: 'market-exclusion',
-    description: "a Market exclusion hides the variant in that Market, and not in the Store's other Market",
+const marketAssortment: SearchContractCase = {
+    id: 'market-assortment',
+    description:
+        "a variant on a Market's assortment list is hidden in that Market, and not in the Store's other Market",
     async run(env, f) {
         const checks = new ContractChecks();
         const gbp = await search(env, storeAGbp(f), { groupByProduct: true });
@@ -808,7 +809,7 @@ export const searchContractCases: readonly SearchContractCase[] = [
     priceRangeFilter,
     storeIsolation,
     marketPrices,
-    marketExclusion,
+    marketAssortment,
     unpricedLast,
     unpricedOutOfPriceFilters,
     priceStats,

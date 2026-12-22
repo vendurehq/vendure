@@ -11,7 +11,7 @@ import {
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../entity/store-assignment/store-assignment-registry';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
@@ -204,7 +204,7 @@ export interface ChannelsMigrationOptions {
      *
      * @default 'detect'
      */
-    allStores?: StoreCatalogMigrationOptions['allStores'];
+    allExceptStores?: StoreCatalogMigrationOptions['allExceptStores'];
     /**
      * @description
      * The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
@@ -415,7 +415,8 @@ function channelsMigrationSteps(
                 ? narrowApiKeyRoleAssignments(queryRunner)
                 : undefined,
         catalogAssignments: () => migrateCatalogAssignmentsToStores(queryRunner, { log }),
-        storeCatalog: () => migrateStoreCatalog(queryRunner, { log, allStores: options.allStores }),
+        storeCatalog: () =>
+            migrateStoreCatalog(queryRunner, { log, allExceptStores: options.allExceptStores }),
         // Before sellerChannels, which deletes the rows of the Stores it removes
         storeCustomFieldValues: () => migrateStoreCustomFieldValues(queryRunner),
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),
@@ -924,7 +925,7 @@ async function migratePluginEntities(
 
 /** The StoreLink subclass declared for a pool root, if any. */
 function findStoreLinkEntity(root: Type<any>): Type<any> | undefined {
-    for (const [linkEntity, options] of getChannelAssignmentEntities()) {
+    for (const [linkEntity, options] of getStoreAssignmentEntities()) {
         if (options.storage === 'entity' && options.entity() === root) {
             return linkEntity;
         }

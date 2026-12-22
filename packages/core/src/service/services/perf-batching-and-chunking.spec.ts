@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../api/common/request-context';
 import { OfferEntityResolver } from '../../api/resolvers/entity/offer-entity.resolver';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { getStoreIdsOf } from '../../connection/scope/store-catalog-membership';
 import { Market } from '../../entity/market/market.entity';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
@@ -14,7 +15,7 @@ import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
-import { getStoreIdsOf } from '../helpers/channel-assignment/store-catalog-membership';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { BasePriceService } from '../helpers/price-list/base-price.service';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -31,11 +32,10 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
             },
         };
         const resolver = new OfferEntityResolver(
-            connection as any,
             {} as any,
             {} as any,
             {} as any,
-            new RequestContextCacheService(),
+            new EntityLoaderService(connection as any, new RequestContextCacheService()),
         );
         const ctx = {} as RequestContext;
 
@@ -224,10 +224,15 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
         const service = new BuyerVisibilityService(
             { catalogOptions: { buyerVisibilityStrategies: [] } } as any,
             connection as any,
+            {} as any,
             new RequestContextCacheService(),
             {} as any,
+            {} as any,
+            {} as any,
         );
-        vi.spyOn(service, 'getMembershipMetadata' as never).mockReturnValue({
+        // The service keeps this lookup private
+        const internals = service as unknown as { getMembershipMetadata(): unknown };
+        vi.spyOn(internals, 'getMembershipMetadata').mockReturnValue({
             entity: class {},
             keyColumn: { propertyPath: 'key' },
             variantIdColumn: { propertyPath: 'productVariantId' },
@@ -266,7 +271,16 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
                 }
                 return qb;
             }),
+            expressionMap: { parameters: {} },
+            setParameter: vi.fn().mockReturnThis(),
             getRawMany: vi.fn().mockResolvedValue([]),
+            subQuery: vi.fn(() => {
+                const sub: Record<string, unknown> = { getQuery: () => '(SELECT 1)' };
+                for (const method of ['select', 'from', 'where', 'andWhere']) {
+                    sub[method] = () => sub;
+                }
+                return sub;
+            }),
         };
         const findChunks: number[] = [];
         const manager = {

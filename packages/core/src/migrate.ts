@@ -32,10 +32,14 @@ import { camelCase } from 'typeorm/util/StringUtils';
 import { preBootstrapConfig } from './bootstrap';
 import { resetConfig } from './config/config-helpers';
 import { VendureConfig } from './config/vendure-config';
-import { getDatabaseType, VendureDatabaseType } from './connection/database-type';
+import {
+    VendureDatabaseType,
+    getDatabaseType,
+    isMysqlDatabase,
+    isPostgresDatabase,
+} from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
-import { isMysqlDatabase, isPostgresDatabase } from './connection/timezone-utils';
 import { Product } from './entity/product/product.entity';
 import { wrapMigrationRun } from './migration-utils/migration-run-hooks';
 import { MigrationSql } from './migration-utils/migration-sql';

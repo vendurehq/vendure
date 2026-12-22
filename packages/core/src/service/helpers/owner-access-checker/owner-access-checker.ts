@@ -9,12 +9,18 @@ import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFields, getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import type { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
+import {
+    fromOwnerKind,
+    getDefaultCreateOwner,
+    isReadableOwned,
+    OwnerColumnValues,
+} from '../scope/owner-scope';
 import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
-import { getDefaultCreateOwner, isReadableOwned, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
  * @description
@@ -151,17 +157,17 @@ export class OwnerAccessChecker {
         permissions: Permission[],
         options: ResolveCreateOwnerOptions = {},
     ): Promise<OwnerColumnValues> {
-        const allowedKinds = options.allowedKinds ?? [OwnerKind.GLOBAL, OwnerKind.STORE];
+        const allowedKinds = options.allowedKinds ?? DEFAULT_ALLOWED_KINDS;
         if (!input) {
             const defaultOwner: OwnerColumnValues =
-                allowedKinds.includes(OwnerKind.GLOBAL) || ctx.isSellerContext
+                allowedKinds.includes('global') || ctx.isSellerContext
                     ? getDefaultCreateOwner(ctx)
                     : // Throws in a context without a Store: the owner is never guessed
                       { ownerStoreId: ctx.storeId, ownerSellerId: null };
             assertSellerOwnerAllowed(defaultOwner, { allowedKinds });
             return this.assertCanCreateFor(ctx, defaultOwner, permissions);
         }
-        if (!allowedKinds.includes(input.kind)) {
+        if (!allowedKinds.includes(fromOwnerKind(input.kind))) {
             throw new UserInputError(
                 input.kind === OwnerKind.GLOBAL
                     ? 'error.owner-input-global-not-allowed'
@@ -336,9 +342,11 @@ export class OwnerAccessChecker {
      * assignment. An assignment in a Store does not count.
      */
     private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
-        return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
+        return this.roleService.userHasPermissionsFresh(ctx, permissions, { kind: 'global' });
     }
 }
+
+const DEFAULT_ALLOWED_KINDS: Array<EntityOwner['kind']> = ['global', 'store'];
 
 /**
  * True if the owner is the Seller of a Seller context.
@@ -375,8 +383,8 @@ export function assertSellerOwnerAllowed(
     owner: OwnerColumnValues,
     options: ResolveCreateOwnerOptions = {},
 ): void {
-    const allowedKinds = options.allowedKinds ?? [OwnerKind.GLOBAL, OwnerKind.STORE];
-    if (owner.ownerSellerId != null && !allowedKinds.includes(OwnerKind.SELLER)) {
+    const allowedKinds = options.allowedKinds ?? DEFAULT_ALLOWED_KINDS;
+    if (owner.ownerSellerId != null && !allowedKinds.includes('seller')) {
         throw new UserInputError('error.owner-input-seller-not-supported', { kind: OwnerKind.SELLER });
     }
 }
@@ -389,7 +397,7 @@ export function assertSellerOwnerAllowed(
  * @internal
  */
 export const SELLER_OWNABLE: ResolveCreateOwnerOptions = {
-    allowedKinds: [OwnerKind.GLOBAL, OwnerKind.STORE, OwnerKind.SELLER],
+    allowedKinds: ['global', 'store', 'seller'],
 };
 
 /**
@@ -401,7 +409,7 @@ export const SELLER_OWNABLE: ResolveCreateOwnerOptions = {
  * @internal
  */
 export const STORE_OR_SELLER_OWNED: ResolveCreateOwnerOptions = {
-    allowedKinds: [OwnerKind.STORE, OwnerKind.SELLER],
+    allowedKinds: ['store', 'seller'],
 };
 
 /**
@@ -413,9 +421,9 @@ export const STORE_OR_SELLER_OWNED: ResolveCreateOwnerOptions = {
  */
 export interface ResolveCreateOwnerOptions {
     /**
-     * The owner kinds which the entity type allows. Defaults to `GLOBAL` and `STORE`.
+     * The owner kinds which the entity type allows. Defaults to `'global'` and `'store'`.
      */
-    allowedKinds?: OwnerKind[];
+    allowedKinds?: Array<EntityOwner['kind']>;
 }
 
 /**

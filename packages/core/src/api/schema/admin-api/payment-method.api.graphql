@@ -14,6 +14,11 @@ extend type PaymentMethod {
     The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0
     """
     markets: [Market!]!
+    """
+    The SalesChannels through which the method is offered. Empty means every SalesChannel of its
+    Store. Since 4.0.0
+    """
+    salesChannels: [SalesChannel!]!
 }
 
 type Mutation {
@@ -22,12 +27,9 @@ type Mutation {
     "Update an existing PaymentMethod"
     updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
     "Delete a PaymentMethod"
-    deletePaymentMethod(id: ID!, force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")): DeletionResponse!
+    deletePaymentMethod(id: ID!): DeletionResponse!
     "Delete multiple PaymentMethods"
-    deletePaymentMethods(
-        ids: [ID!]!
-        force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")
-    ): [DeletionResponse!]!
+    deletePaymentMethods(ids: [ID!]!): [DeletionResponse!]!
 }
 
 type PaymentMethodList implements PaginatedList {
@@ -53,6 +55,8 @@ input CreatePaymentMethodInput {
     translations: [PaymentMethodTranslationInput!]!
     "The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"
     marketIds: [ID!]
+    "The SalesChannels of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    salesChannelIds: [ID!]
 }
 
 input UpdatePaymentMethodInput {
@@ -64,4 +68,6 @@ input UpdatePaymentMethodInput {
     translations: [PaymentMethodTranslationInput!]
     "The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"
     marketIds: [ID!]
+    "The SalesChannels of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    salesChannelIds: [ID!]
 }

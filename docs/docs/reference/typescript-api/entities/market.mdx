@@ -2,15 +2,20 @@
 title: "Market"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
-A Market is a region which a [Store](/reference/typescript-api/entities/store#store) sells into, with exactly one currency. It holds the
-languages, the tax settings and the default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s of that region.
-Selling into one region in two currencies takes two Markets.
+A Market holds the commercial terms which a [Store](/reference/typescript-api/entities/store#store) sells under: exactly one currency, the
+prices which apply, the languages, the tax settings, the countries it sells into, and the
+default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s. A Store usually has one Market per region and
+currency, so selling into one region in two currencies takes two Markets.
+
+Like a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel), a Market can narrow what the Store offers: its products (by
+excluding some), its stock locations and its payment methods. An empty list means everything
+the Store offers. Where a sale happens, such as a web shop, an app or a till, is a SalesChannel.
 
 Each Store has a default Market (see `Store.defaultMarket`), and further Markets are created
 with the [MarketService](/reference/typescript-api/services/market-service#marketservice). Each request is in one Market of its Store, which the
-[MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks. Prices and taxes don't read the Market yet.
+[MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks.
 
 ```ts title="Signature"
 class Market extends VendureEntity implements HasCustomFields {
@@ -49,10 +54,11 @@ class Market extends VendureEntity implements HasCustomFields {
     stockLocations: StockLocation[];
     @ManyToMany(type => Product)
     @JoinTable()
-    excludedProducts: Product[];
+    assortmentProducts: Product[];
     @ManyToMany(type => ProductVariant)
     @JoinTable()
-    excludedVariants: ProductVariant[];
+    assortmentVariants: ProductVariant[];
+    assortment: AssortmentMode
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;
 }
@@ -136,18 +142,26 @@ The countries the Market sells into. Empty means no restriction: every country.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]`}  since="4.0.0"  />
 
 Narrows the stock locations which serve the Market. Empty means all of the Store's.
-### excludedProducts
+### assortmentProducts
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}  since="4.0.0"  />
 
-The Products which are not sold in the Market, with all their variants. Not loaded with the
-Market: use `MarketService.getExclusions()`.
-### excludedVariants
+The Products of the Market's assortment list, with all their variants: those which are not
+sold in the Market. A Market's assortment is always `ALL_EXCEPT`: it sells everything its
+Store sells except the items on the list. Not loaded with the Market: use
+`MarketService.getAssortment()`.
+### assortmentVariants
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]`}  since="4.0.0"  />
 
-The ProductVariants which are not sold in the Market. Not loaded with the Market: use
-`MarketService.getExclusions()`.
+The ProductVariants of the Market's assortment list. See `assortmentProducts`.
+### assortment
+
+<MemberInfo kind="property" type={`AssortmentMode`}  since="4.0.0"  />
+
+Which of the Store's products the Market sells: always `ALL_EXCEPT`, everything the Store
+sells except the items on the assortment list. The SQL expression lets a Market list be
+filtered on it like on a column.
 ### customFields
 
 <MemberInfo kind="property" type={`CustomMarketFields`}   />

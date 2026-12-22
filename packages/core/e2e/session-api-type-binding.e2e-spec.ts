@@ -1,6 +1,8 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
@@ -26,8 +28,12 @@ import {
     TestSSOStrategyShopOnlyAdmin,
 } from './fixtures/test-authentication-strategies';
 import { SessionApiTypeTestPlugin } from './fixtures/test-plugins/session-api-type-test-plugin';
+import {
+    createApiKeyDocument,
+    rotateApiKeyDocument,
+    createRoleIdDocument,
+} from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
 const SSO_ADMIN_EMAIL = 'sso-admin@test.com';
 // The SuperAdmin Role in the e2e seed data.
 
@@ -56,23 +62,6 @@ const SHOP_LOGIN = gql`
             ... on ErrorResult {
                 errorCode
             }
-        }
-    }
-`;
-
-const CREATE_API_KEY = gql`
-    mutation CreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`;
-
-const ROTATE_API_KEY = gql`
-    mutation RotateApiKey($id: ID!) {
-        rotateApiKey(id: $id) {
-            apiKey
         }
     }
 `;
@@ -133,14 +122,14 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
     let adminReaderRole: string | undefined;
     async function adminReaderRoleId(): Promise<string> {
         if (!adminReaderRole) {
-            const { createRole } = await adminClient.query(CREATE_KEY_ROLE, {
+            const { createRole } = await adminClient.query(createRoleIdDocument, {
                 input: {
                     code: 'key-admin-reader',
                     description: '',
                     permissions: [Permission.ReadAdministrator],
                 },
             });
-            adminReaderRole = createRole.id as string;
+            adminReaderRole = createRole.id;
         }
         return adminReaderRole;
     }
@@ -157,7 +146,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             customerCount: 1,
         });
         // A later test adds a Store, after which a Shop API request must name its SalesChannel
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         // Authenticate on the Shop API with the strategy which resolves to an administrator. The
         // resulting session belongs to a SuperAdmin User but was minted on the Shop API.
         const { authenticate } = await shopClient.query(SHOP_AUTHENTICATE, {
@@ -273,9 +262,11 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         beforeAll(async () => {
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const result = await adminClient.query(CREATE_API_KEY, {
+            const result = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Session API type test key' }],
                 },
             });
@@ -550,8 +541,10 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const { rotateApiKey } = await adminClient.query(ROTATE_API_KEY, { id: keyEntity?.id });
-            const rotatedKey = rotateApiKey.apiKey as string;
+            const { rotateApiKey } = await adminClient.query(rotateApiKeyDocument, {
+                id: String(keyEntity!.id),
+            });
+            const rotatedKey = rotateApiKey.apiKey;
             expect(rotatedKey).toBeTruthy();
             expect((await sessionOfKey(rotatedKey))?.apiType).toBe('shop');
 
@@ -606,13 +599,15 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // was presented on would take an Admin API key's access away after one Shop API call.
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
+            const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Recovery test key' }],
                 },
             });
-            const adminKey = createApiKey.apiKey as string;
+            const adminKey = createApiKey.apiKey;
             const connection = server.app.get(TransactionalConnection).rawConnection;
             const keyEntity = await connection
                 .getRepository(ApiKey)
@@ -828,11 +823,3 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         });
     });
 });
-
-const CREATE_KEY_ROLE = gql`
-    mutation CreateKeyRole($input: CreateRoleInput!) {
-        createRole(input: $input) {
-            id
-        }
-    }
-`;

@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+
+import { Collection } from '../../entity/collection/collection.entity';
+import { Product } from '../../entity/product/product.entity';
+import { registerScopedEntity } from '../../entity/scoped-entity-registry';
+import { Store } from '../../entity/store/store.entity';
+import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
+// Registers the assignment entities of Product and Collection
+import '../../entity/store-assignment/store-assignment.entities';
+import { getStoreScope } from './store-scope';
+
+class TestStoreRecord {}
+class TestStoreRecordSubclass extends TestStoreRecord {}
+registerScopedEntity('storeRecord', TestStoreRecord);
+
+function metadata(target: any, relations: Array<{ propertyName: string; to: any; manyToMany?: boolean }>) {
+    return {
+        target,
+        inheritanceTree: [target, Object.getPrototypeOf(target)].filter(t => t !== Function.prototype),
+        relations: relations.map(r => ({
+            propertyName: r.propertyName,
+            isManyToMany: r.manyToMany ?? true,
+            inverseEntityMetadata: { target: r.to },
+        })),
+    } as any;
+}
+
+describe('getStoreScope()', () => {
+    it('is storeAware for a many-to-many stores relation', () => {
+        expect(getStoreScope(metadata(class Brand {}, [{ propertyName: 'stores', to: Store }]))).toBe(
+            'storeAware',
+        );
+    });
+
+    it('is not storeAware for a one-to-many stores relation', () => {
+        expect(
+            getStoreScope(
+                metadata(class Pool {}, [{ propertyName: 'stores', to: Store, manyToMany: false }]),
+            ),
+        ).toBeUndefined();
+    });
+
+    it('is storeAssignment for Product and Collection, whose assignment rows are keyed by Store', () => {
+        expect(getStoreScope(metadata(Product, []))).toBe('storeAssignment');
+        expect(getStoreScope(metadata(Collection, []))).toBe('storeAssignment');
+    });
+
+    it('is undefined for an entity which is not Store-scoped', () => {
+        expect(getStoreScope(metadata(TaxCategory, []))).toBeUndefined();
+    });
+
+    it('is storeRecord for an entity declared with StoreRecordColumns, and its subclasses', () => {
+        expect(getStoreScope(metadata(TestStoreRecord, []))).toBe('storeRecord');
+        expect(getStoreScope(metadata(TestStoreRecordSubclass, []))).toBe('storeRecord');
+    });
+});

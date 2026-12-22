@@ -4,8 +4,8 @@ import {
     CurrencyCode,
     DeletionResponse,
     DeletionResult,
-    LanguageCode,
-    MarketExclusionsInput,
+    MarketAssortmentInput,
+    Permission,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -29,34 +29,31 @@ import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
+import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     followSoleMarketTaxBasis,
     relabelBasePriceLists,
     removeMarketsFromPriceLists,
 } from '../helpers/price-list/base-price-lists';
+import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/scope/catalog-links';
+import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    addCatalogLinks,
-    CatalogLinkPair,
-    getCatalogLinkIds,
-    removeCatalogLinks,
-} from '../helpers/utils/catalog-links';
-import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
-import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
+import { assertLanguagesAvailable, checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { ListingService } from './listing.service';
+import { findMarketsDeletionBlockers } from './market-deletion-guards';
+import { changedMarketTaxSettings, marketTaxSettingsOf } from './market-tax-settings';
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
-
-const MARKET_EXCLUSIONS: CatalogLinkPair = ['excludedProducts', 'excludedVariants'];
 
 /** The fields of UpdateMarketInput whose columns can't be null. */
 const requiredFields = [
@@ -102,6 +99,7 @@ export class MarketService {
         private stockLocationService: StockLocationService,
         private translator: TranslatorService,
         private listingService: ListingService,
+        private entityLoader: EntityLoaderService,
     ) {}
 
     /**
@@ -115,8 +113,36 @@ export class MarketService {
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
-        return this.findAllOfStore(ctx, id, options, relations);
+        const id = await resolveStoreOfInput(ctx, this.connection, storeId, 'error.market-store-required');
+        return this.findByStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the Markets which the context may list, optionally of one Seller or one Store. A
+     * Seller context lists the Markets of its own Seller only, and any other context needs the
+     * `ReadSettings` or `ReadMarket` permission. Otherwise it fails with a `ForbiddenError`. The
+     * Markets are those of findBySeller() when a `sellerId` is given, and those of findAll() if not.
+     *
+     * @since 4.0.0
+     */
+    async findReadable(
+        ctx: RequestContext,
+        args: { sellerId?: ID | null; storeId?: ID | null },
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
+        if (ctx.isSellerContext) {
+            if (args.sellerId == null || !idsAreEqual(args.sellerId, ctx.sellerId)) {
+                throw new ForbiddenError();
+            }
+        } else if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadMarket])) {
+            throw new ForbiddenError();
+        }
+        if (args.sellerId != null) {
+            return this.findBySeller(ctx, args.sellerId, args.storeId, options, relations);
+        }
+        return this.findAll(ctx, args.storeId, options, relations);
     }
 
     /**
@@ -149,7 +175,7 @@ export class MarketService {
 
     /**
      * @description
-     * Returns the Markets of the Stores the Seller sells in: those where it has an `APPROVED`
+     * Returns the Markets of the Stores the Seller sells in: those where it has a `LISTED`
      * Listing (see {@link ListingService}.getStoreIdsOfSeller()). These are the Markets a price
      * list of the Seller can name.
      *
@@ -164,7 +190,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    async findAllOfSeller(
+    async findBySeller(
         ctx: RequestContext,
         sellerId: ID,
         storeId?: ID | null,
@@ -175,7 +201,7 @@ export class MarketService {
             throw new ForbiddenError();
         }
         if (storeId != null && !ctx.isSellerContext) {
-            await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+            await resolveStoreOfInput(ctx, this.connection, storeId, 'error.market-store-required');
         }
         const storeIds = (await this.listingService.getStoreIdsOfSeller(ctx, sellerId)).filter(
             id =>
@@ -202,7 +228,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<Market>,
@@ -244,6 +270,38 @@ export class MarketService {
 
     /**
      * @description
+     * Returns the Zone which sets the tax of the Market's prices, if it has one. The Zones of a
+     * list of Markets are loaded with one query.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultTaxZone(ctx: RequestContext, market: Market): Promise<Zone | undefined> {
+        if (market.defaultTaxZone) {
+            return market.defaultTaxZone;
+        }
+        return market.defaultTaxZoneId
+            ? this.entityLoader.byId(ctx, Zone).load(market.defaultTaxZoneId)
+            : undefined;
+    }
+
+    /**
+     * @description
+     * Returns the Zone which sets the shipping of the Market's orders, if it has one. The Zones of
+     * a list of Markets are loaded with one query.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultShippingZone(ctx: RequestContext, market: Market): Promise<Zone | undefined> {
+        if (market.defaultShippingZone) {
+            return market.defaultShippingZone;
+        }
+        return market.defaultShippingZoneId
+            ? this.entityLoader.byId(ctx, Zone).load(market.defaultShippingZoneId)
+            : undefined;
+    }
+
+    /**
+     * @description
      * Returns the countries the Market sells into. None means every country.
      */
     async getCountries(ctx: RequestContext, market: Market): Promise<Array<Translated<Country>>> {
@@ -268,44 +326,48 @@ export class MarketService {
 
     /**
      * @description
-     * Returns the ids of the Products and ProductVariants which are not sold in the Market.
+     * Returns the ids of the Products and ProductVariants of the Market's assortment list: those
+     * which are not sold in the Market. A Market's assortment is always `ALL_EXCEPT`.
      *
      * @since 4.0.0
      */
-    getExclusions(
+    getAssortment(
         ctx: RequestContext,
         market: Market,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS);
+        return getCatalogLinkIds(ctx, this.connection, Market, market.id, ASSORTMENT_LINKS);
     }
 
     /**
      * @description
-     * Stops selling Products and ProductVariants of the Store's catalog in the Market. A Product
+     * Adds Products and ProductVariants of the Store's catalog to the Market's assortment list,
+     * which stops selling them in the Market. A Product
      * stands for all its variants, including new ones. The Shop API does not return them to
-     * requests in the Market, and their purchasable status there is `MARKET_EXCLUDED`.
+     * requests in the Market, and their purchasable status there is `NOT_IN_MARKET`.
      *
      * @since 4.0.0
      */
-    async addExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
-        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await addCatalogLinks(this.connection, ctx, Market, market, MARKET_EXCLUSIONS, input);
-        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
-        return market;
+    async addToAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
+        const market = await this.getReadableOrThrow(ctx, input.marketId);
+        await addCatalogLinks(ctx, this.connection, Market, market, ASSORTMENT_LINKS, input);
+        const updated = await assertFound(this.findOne(ctx, market.id));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
      * @description
-     * Sells excluded Products and ProductVariants in the Market again. Ids which are not excluded
-     * are ignored.
+     * Removes Products and ProductVariants from the Market's assortment list, which sells them in
+     * the Market again. Ids which are not on the list are ignored.
      *
      * @since 4.0.0
      */
-    async removeExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
-        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await removeCatalogLinks(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS, input);
-        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
-        return market;
+    async removeFromAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
+        const market = await this.getReadableOrThrow(ctx, input.marketId);
+        await removeCatalogLinks(ctx, this.connection, Market, market.id, ASSORTMENT_LINKS, input);
+        const updated = await assertFound(this.findOne(ctx, market.id));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -315,8 +377,8 @@ export class MarketService {
      */
     async create(ctx: RequestContext, input: CreateMarketInput): Promise<Market> {
         const storeId = await resolveStoreOfInput(
-            this.connection,
             ctx,
+            this.connection,
             input.storeId,
             'error.market-store-required',
         );
@@ -329,10 +391,16 @@ export class MarketService {
             defaultLanguageCode,
             availableLanguageCodes: unique([defaultLanguageCode, ...(input.availableLanguageCodes ?? [])]),
             pricesIncludeTax: input.pricesIncludeTax,
-            taxCountryCode: (await this.storeService.validTaxCountryCode(ctx, input.taxCountryCode)) ?? null,
+            taxCountryCode:
+                (await checkedCountryCode(
+                    ctx,
+                    this.connection,
+                    input.taxCountryCode,
+                    'error.tax-country-code-not-valid',
+                )) ?? null,
             customFields: input.customFields,
         });
-        await this.assertLanguagesAvailable(ctx, market.availableLanguageCodes);
+        await assertLanguagesAvailable(ctx, this.globalSettingsService, market.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, market, input);
         const saved = await this.connection.getRepository(ctx, Market).save(market);
         await this.customFieldRelationService.updateRelations(ctx, Market, input, saved);
@@ -415,7 +483,7 @@ export class MarketService {
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
-        const market = await this.getAccessibleOrThrow(ctx, input.id);
+        const market = await this.getReadableOrThrow(ctx, input.id);
         const originalCurrencyCode = market.currencyCode;
         const originalTaxSettings = marketTaxSettingsOf(market);
         if (input.code != null && input.code !== market.code) {
@@ -428,13 +496,18 @@ export class MarketService {
         const updated = patchEntity(market, rest);
         if (taxCountryCode !== undefined) {
             updated.taxCountryCode =
-                (await this.storeService.validTaxCountryCode(ctx, taxCountryCode)) ?? null;
+                (await checkedCountryCode(
+                    ctx,
+                    this.connection,
+                    taxCountryCode,
+                    'error.tax-country-code-not-valid',
+                )) ?? null;
         }
         updated.availableLanguageCodes = unique([
             updated.defaultLanguageCode,
             ...(updated.availableLanguageCodes ?? []),
         ]);
-        await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
+        await assertLanguagesAvailable(ctx, this.globalSettingsService, updated.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, updated, input);
         if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
             const manager = this.connection.getRepository(ctx, Market).manager;
@@ -465,15 +538,14 @@ export class MarketService {
         }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
         await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
-        const result = await assertFound(this.findOne(ctx, market.id));
-        await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
-        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(result));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', rawInput));
+        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(updated));
         if (changed.length) {
             await this.eventBus.publish(
-                new MarketTaxSettingsEvent(ctx, result, changed, originalTaxSettings),
+                new MarketTaxSettingsEvent(ctx, updated, changed, originalTaxSettings),
             );
         }
-        return result;
+        return assertFound(this.findOne(ctx, market.id));
     }
 
     /**
@@ -482,14 +554,14 @@ export class MarketService {
      * Market of a SalesChannel, and a Market with Orders can't be deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const market = await this.getAccessibleOrThrow(ctx, id);
+        const market = await this.getReadableOrThrow(ctx, id);
         if (await this.isDefault(ctx, market)) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
             };
         }
-        const blockers = (await findMarketsDeletionBlockers(this.connection, ctx, [id])).get(String(id));
+        const blockers = (await findMarketsDeletionBlockers(ctx, this.connection, [id])).get(String(id));
         if (blockers?.salesChannels.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -554,6 +626,7 @@ export class MarketService {
                 input.defaultTaxZoneId,
                 market.storeId,
             );
+            market.defaultTaxZoneId = market.defaultTaxZone.id;
         }
         if (input.defaultShippingZoneId) {
             market.defaultShippingZone = await this.storeService.getStoreZoneOrThrow(
@@ -561,6 +634,7 @@ export class MarketService {
                 input.defaultShippingZoneId,
                 market.storeId,
             );
+            market.defaultShippingZoneId = market.defaultShippingZone.id;
         }
         if (input.countryIds) {
             const ids = unique(input.countryIds.map(String));
@@ -575,14 +649,6 @@ export class MarketService {
         }
     }
 
-    private async assertLanguagesAvailable(ctx: RequestContext, languageCodes: LanguageCode[]) {
-        const { availableLanguages } = await this.globalSettingsService.getSettings(ctx);
-        const unavailable = languageCodes.find(code => !availableLanguages.includes(code));
-        if (unavailable) {
-            throw new UserInputError('error.market-language-not-available', { languageCode: unavailable });
-        }
-    }
-
     private async assertCodeFree(ctx: RequestContext, storeId: ID, code: string) {
         const existing = await this.connection
             .getRepository(ctx, Market)
@@ -592,7 +658,7 @@ export class MarketService {
         }
     }
 
-    private async getAccessibleOrThrow(ctx: RequestContext, id: ID): Promise<Market> {
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<Market> {
         const market = await this.findOne(ctx, id);
         if (!market) {
             throw new EntityNotFoundError('Market', id);

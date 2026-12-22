@@ -1,4 +1,4 @@
-import { AddressCountrySelect } from '@/vdb/components/shared/address-country-select.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/vdb/components/ui/accordion.js';
 import { Form } from '@/vdb/components/ui/form.js';
@@ -150,7 +150,14 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                             control={form.control}
                             name="streetLine1"
                             label={<Trans>Street Address</Trans>}
-                            render={({ field }) => <Input dir="auto" className="rtl:text-right" {...field} placeholder="123 Main Street" />}
+                            render={({ field }) => (
+                                <Input
+                                    dir="auto"
+                                    className="rtl:text-right"
+                                    {...field}
+                                    placeholder="123 Main Street"
+                                />
+                            )}
                         />
 
                         <FormFieldWrapper
@@ -194,7 +201,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                                 label={<Trans>Country</Trans>}
                                 renderFormControl={false}
                                 render={({ field }) => (
-                                    <AddressCountrySelect value={field.value} onChange={field.onChange} />
+                                    <CountrySelect value={field.value} onChange={field.onChange} />
                                 )}
                             />
                             <FormFieldWrapper
@@ -202,7 +209,10 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                                 name="phoneNumber"
                                 label={<Trans>Phone Number</Trans>}
                                 render={({ field }) => (
-                                    <Input type="tel" dir="ltr" className="text-left rtl:text-right"
+                                    <Input
+                                        type="tel"
+                                        dir="ltr"
+                                        className="text-left rtl:text-right"
                                         {...field}
                                         value={field.value || ''}
                                         placeholder="+1 (555) 123-4567"

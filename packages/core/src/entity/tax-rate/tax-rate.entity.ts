@@ -1,8 +1,7 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
-import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
-import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn } from '../../common/tax-utils';
+import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn, TaxRateLine } from '../../common/tax-utils';
 import { Owned } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -10,7 +9,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomTaxRateFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import { EntityId } from '../entity-id.decorator';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Region } from '../region/region.entity';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
@@ -35,7 +34,7 @@ import { Zone } from '../zone/zone.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class TaxRate extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<TaxRate>) {

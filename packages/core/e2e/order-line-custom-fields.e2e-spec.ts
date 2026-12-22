@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
     mergeConfig,
@@ -16,12 +16,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { FragmentOf as AdminFragmentOf, graphql as adminGraphql } from './graphql/graphql-admin';
 import { FragmentOf, graphql } from './graphql/graphql-shop';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    createDraftOrderDocument,
+} from './graphql/shared-definitions';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
+import { customFieldsInput } from './utils/untyped-input';
 const orderWithCustomFieldsFragment = graphql(`
     fragment OrderWithCustomFields on Order {
         id
@@ -240,14 +241,6 @@ const getDraftOrderWithCustomFieldsDocument = adminGraphql(
     `,
     [draftOrderWithCustomFieldsFragment],
 );
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForCustomFields {
-        createDraftOrder {
-            id
-        }
-    }
-`);
 
 const addItemToDraftOrderWithCustomFieldsDocument = adminGraphql(
     `
@@ -781,7 +774,7 @@ describe('OrderLine Custom Fields', () => {
                             firstName: 'Limited',
                             lastName: 'Admin',
                             emailAddress: limitedAdminEmail,
-                            roleIds: [createRole.id],
+                            roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                             password: 'test',
                         },
                     });
@@ -901,7 +894,11 @@ describe('OrderLine Custom Fields', () => {
         }
 
         it('merges into the existing line when the input has custom fields', async () => {
-            const input = { productVariantId: 'T_1', quantity: 1, customFields: { stringField: 'merge' } };
+            const input = {
+                productVariantId: 'T_1',
+                quantity: 1,
+                customFields: customFieldsInput({ stringField: 'merge' }),
+            };
             const { addItemToOrder: first } = await shopClient.query(
                 addItemToOrderWithCustomFieldsDocument,
                 input,
@@ -943,7 +940,7 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-                customFields: { stringField: 'service' },
+                customFields: customFieldsInput({ stringField: 'service' }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             await setServerSideFields(addItemToOrder.lines[0].id);

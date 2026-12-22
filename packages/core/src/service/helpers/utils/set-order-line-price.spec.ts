@@ -191,7 +191,7 @@ describe('setOrderLinePrices()', () => {
         it('keeps the list of a line that keeps its price', async () => {
             const strategy: OrderItemPriceCalculationStrategy = {
                 calculateUnitPrice: () => {
-                    throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                    throw new UnpurchasableVariantError(1, 'PRICE_ON_REQUEST');
                 },
             };
             const existing = entry(1);
@@ -327,7 +327,7 @@ describe('setOrderLinePrices()', () => {
                 calculateUnitPrice: async (_ctx, variant) => {
                     if (variant.id === 1) {
                         await new Promise(resolve => setTimeout(resolve, 20));
-                        throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                        throw new UnpurchasableVariantError(1, 'PRICE_ON_REQUEST');
                     }
                     if (variant.id === 2) {
                         // Rejects faster than variant 1, but variant 1 must still win
@@ -362,7 +362,7 @@ describe('setOrderLinePrices()', () => {
                 }),
             ).rejects.toMatchObject({
                 productVariantId: 1,
-                reason: 'NO_BUYER_PRICE',
+                reason: 'PRICE_ON_REQUEST',
             });
 
             // line0 was applied sequentially before line1's error was thrown

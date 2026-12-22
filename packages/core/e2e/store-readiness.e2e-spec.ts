@@ -1,16 +1,22 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     AddressBasedTaxZoneStrategy,
     EventBus,
     Market,
     Order,
     OrderLine,
+    RequestContext,
     Seller,
     ShippingLine,
     StockLocationStore,
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
+    StoreReadinessFinding,
+    StoreReadinessSeverity,
     TransactionalConnection,
+    VendurePlugin,
 } from '@vendure/core';
 import {
     createMarket,
@@ -18,57 +24,73 @@ import {
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
 } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { createListDocument } from './graphql/shared-definitions';
 import { DEFAULT_STORE_CODE } from './utils/currency-market';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
-
 const SECOND_STORE_TOKEN = 'second-token';
 
-interface Finding {
-    code: string;
-    severity: 'ERROR' | 'WARNING';
-    message: string;
-    storeId: string | null;
-    zoneId: string | null;
-    countryCode: string | null;
-    taxCategoryId: string | null;
-    fixes: Array<{ path: string[]; input: any; description: string }>;
-    dashboardUrl: string | null;
-    missingPrices: {
-        storeId: string;
-        marketId: string;
-        marketCode: string;
-        currencyCode: CurrencyCode;
-        totalItems: number;
-    } | null;
+/** Whether the check which the test plugin adds reports anything. */
+let pluginCheckEnabled = false;
+
+class PluginCheck implements StoreReadinessCheck {
+    readonly name = 'test-plugin-check';
+
+    check(_ctx: RequestContext, input: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        if (!pluginCheckEnabled) {
+            return Promise.resolve([]);
+        }
+        return Promise.resolve([
+            {
+                code: input.store ? 'test.store.plugin-finding' : 'test.shared.plugin-finding',
+                severity: StoreReadinessSeverity.WARNING,
+                message: input.store
+                    ? `Store "${input.store.code}" was checked`
+                    : 'The shared setup was checked',
+                storeId: input.store?.id,
+                entityType: input.store ? 'Store' : undefined,
+                entityId: input.store?.id,
+                fixes: [{ id: 'test.plugin-fix', input: { a: 1 }, description: 'A fix of the plugin' }],
+            },
+        ]);
+    }
 }
 
-interface Report {
-    ready: boolean;
-    findings: Finding[];
-}
+@VendurePlugin({
+    configuration: config => {
+        config.systemOptions.storeReadinessChecks = [
+            ...(config.systemOptions.storeReadinessChecks ?? []),
+            new PluginCheck(),
+        ];
+        return config;
+    },
+})
+class ReadinessCheckPlugin {}
 
-const UPDATE_MARKET = gql`
+const UPDATE_MARKET = graphql(`
     mutation ($input: UpdateMarketInput!) {
         updateMarket(input: $input) {
             id
         }
     }
-`;
+`);
 
-const DELETE_MARKET = gql`
+const DELETE_MARKET = graphql(`
     mutation ($id: ID!) {
         deleteMarket(id: $id) {
             result
         }
     }
-`;
+`);
 
-const STORE_READINESS = gql`
+const STORE_READINESS = graphql(`
     query StoreReadiness($storeIds: [ID!]) {
         storeReadiness(storeIds: $storeIds) {
             ready
@@ -77,15 +99,15 @@ const STORE_READINESS = gql`
                 severity
                 message
                 storeId
-                zoneId
+                entityType
+                entityId
                 countryCode
                 taxCategoryId
                 fixes {
-                    path
+                    id
                     input
                     description
                 }
-                dashboardUrl
                 missingPrices {
                     storeId
                     marketId
@@ -96,10 +118,12 @@ const STORE_READINESS = gql`
             }
         }
     }
-`;
+`);
 
-const MISSING_PRICES = gql`
-    query MissingPrices($marketId: ID!, $options: StoreReadinessMissingPricesOptions) {
+type Report = ResultOf<typeof STORE_READINESS>['storeReadiness'];
+
+const MISSING_PRICES = graphql(`
+    query MissingPrices($marketId: ID!, $options: ProductVariantListOptions) {
         storeReadinessMissingPrices(marketId: $marketId, options: $options) {
             items {
                 id
@@ -113,53 +137,38 @@ const MISSING_PRICES = gql`
             currencyCode
         }
     }
-`;
+`);
 
-const CREATE_PRICE_LIST = gql`
-    mutation ($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-
-const UPSERT_PRICE_LIST_ENTRIES = gql`
-    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-        }
-    }
-`;
-
-const DELETE_PRICE_LIST = gql`
+const DELETE_PRICE_LIST = graphql(`
     mutation ($id: ID!) {
         deletePriceList(id: $id) {
             result
         }
     }
-`;
+`);
 
-const CREATE_ROLE = gql`
+const CREATE_ROLE = graphql(`
     mutation ($input: CreateRoleInput!) {
         createRole(input: $input) {
             id
         }
     }
-`;
+`);
 
-const CREATE_ADMINISTRATOR = gql`
+const CREATE_ADMINISTRATOR = graphql(`
     mutation ($input: CreateAdministratorInput!) {
         createAdministrator(input: $input) {
             id
         }
     }
-`;
+`);
 
 describe('storeReadiness', () => {
     const config = testConfig();
     config.paymentOptions.paymentMethodHandlers = [testSuccessfulPaymentMethod];
     // The tax zone follows the address, so a zone's own rates decide the tax of orders to its countries.
     config.taxOptions.taxZoneStrategy = new AddressBasedTaxZoneStrategy();
+    config.plugins = [...(config.plugins ?? []), ReadinessCheckPlugin];
     const { server, adminClient } = createTestEnvironment(config);
 
     beforeAll(async () => {
@@ -198,16 +207,49 @@ describe('storeReadiness', () => {
             }
         `);
         const activeStore = activeScope.store;
-        expect(finding).toMatchObject({
-            severity: 'ERROR',
-            dashboardUrl: '/payment-methods',
-            storeId: activeStore.id,
-        });
-        expect(finding?.fixes.map(fix => fix.path[0])).toEqual([
-            'admin_list_payment_options',
-            'admin_create_payment_method',
+        expect(finding).toMatchObject({ severity: 'ERROR', storeId: activeStore.id });
+        expect(finding?.fixes.map(fix => fix.id)).toEqual([
+            'payment-method.list-handlers',
+            'payment-method.create',
         ]);
-        expect(finding?.fixes[1].input.input.handler.code).toBe(testSuccessfulPaymentMethod.code);
+        expect(finding?.fixes[1].input.handler.code).toBe(testSuccessfulPaymentMethod.code);
+    });
+
+    it('reports the findings of a check that a plugin adds, after the core checks', async () => {
+        pluginCheckEnabled = true;
+        try {
+            const report = await check();
+            const shared = report.findings.find(f => f.code === 'test.shared.plugin-finding');
+            expect(shared).toMatchObject({ storeId: null, severity: 'WARNING' });
+            const perStore = report.findings.filter(f => f.code === 'test.store.plugin-finding');
+            expect(perStore.length).toBeGreaterThan(0);
+            for (const finding of perStore) {
+                expect(finding).toMatchObject({ entityType: 'Store', entityId: finding.storeId });
+                expect(finding.fixes).toEqual([
+                    { id: 'test.plugin-fix', input: { a: 1 }, description: 'A fix of the plugin' },
+                ]);
+            }
+            // The plugin's check runs after the core checks of the Store it reports on
+            const firstPluginIndex = report.findings.findIndex(f => f.code === 'test.store.plugin-finding');
+            const paymentIndex = report.findings.findIndex(
+                f => f.code === 'store.no-payment-method' && f.storeId === perStore[0].storeId,
+            );
+            expect(paymentIndex).toBeGreaterThanOrEqual(0);
+            expect(paymentIndex).toBeLessThan(firstPluginIndex);
+        } finally {
+            pluginCheckEnabled = false;
+        }
+    });
+
+    it('translates the messages and fix descriptions of the core checks', async () => {
+        const report = await check();
+        const finding = report.findings.find(f => f.code === 'store.no-payment-method');
+        expect(finding?.message).toMatch(
+            /^Store ".+" has no enabled payment method, so no order can be paid\.$/,
+        );
+        expect(finding?.fixes[0].description).toBe(
+            'See the payment handlers and the arguments each one takes.',
+        );
     });
 
     it('warns about the default superadmin password without making the store not ready', async () => {
@@ -299,15 +341,16 @@ describe('storeReadiness', () => {
 
         const report = await check();
         const missing = report.findings.filter(
-            f => f.code === 'store.tax.no-rate' && f.zoneId === createZone.id,
+            f => f.code === 'store.tax.no-rate' && f.entityId === createZone.id,
         );
         // The fixture's variants all use one tax category.
         expect(missing).toHaveLength(1);
         expect(missing[0].message).toContain('orders to NZ');
-        // A fix is an MCP tool call, so its IDs are the database IDs the tools take, not the encoded
-        // IDs the e2e ID strategy gives the Admin API.
-        const fixInput = missing[0].fixes[0].input.input;
-        expect(missing[0].fixes[0].path).toEqual(['admin_create_tax_rate']);
+        // The input of a fix is JSON, so its IDs are database IDs, not the encoded IDs the e2e ID
+        // strategy gives the Admin API.
+        const fixInput = missing[0].fixes[0].input;
+        expect(missing[0]).toMatchObject({ entityType: 'Zone' });
+        expect(missing[0].fixes[0].id).toBe('tax-rate.create');
         expect(`T_${String(fixInput.target.zoneId)}`).toBe(createZone.id);
         expect(`T_${String(fixInput.taxCategoryId)}`).toBe(missing[0].taxCategoryId);
         expect(report.ready).toBe(false);
@@ -336,7 +379,7 @@ describe('storeReadiness', () => {
             after.findings.some(
                 f =>
                     f.code === 'store.tax.no-rate' &&
-                    f.zoneId === createZone.id &&
+                    f.entityId === createZone.id &&
                     f.taxCategoryId === missing[0].taxCategoryId,
             ),
         ).toBe(false);
@@ -426,15 +469,15 @@ describe('storeReadiness', () => {
             // The tax rate check leaves this zone to the tax-inclusive check, so the report has one
             // finding and one fix for it, not two zone rates to create.
             const forCategory = report.findings.filter(
-                f => f.taxCategoryId === createTaxCategory.id && f.zoneId === defaultTaxZone.id,
+                f => f.taxCategoryId === createTaxCategory.id && f.entityId === defaultTaxZone.id,
             );
             expect(forCategory.map(f => f.code)).toEqual(['store.tax.inclusive-rate-unknown']);
             const [finding] = forCategory;
             expect(finding).toMatchObject({
                 severity: 'ERROR',
                 storeId: activeStoreId,
-                zoneId: defaultTaxZone.id,
-                dashboardUrl: '/tax-rates',
+                entityType: 'Zone',
+                entityId: defaultTaxZone.id,
             });
             expect(finding.message).toContain('"Inclusive test"');
             expect(finding.message).toContain('orders with no address yet');
@@ -442,8 +485,8 @@ describe('storeReadiness', () => {
             // The Market's tax country is set with updateMarket, which the message names, so the
             // only fix is the zone rate
             expect(finding.message).toContain('updateMarket');
-            expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_create_tax_rate']);
-            const fixInput = finding.fixes[0].input.input;
+            expect(finding.fixes.map(f => f.id)).toEqual(['tax-rate.create']);
+            const fixInput = finding.fixes[0].input;
             expect(`T_${String(fixInput.target.zoneId)}`).toBe(defaultTaxZone.id);
             expect(`T_${String(fixInput.taxCategoryId)}`).toBe(createTaxCategory.id);
 
@@ -646,7 +689,7 @@ describe('storeReadiness', () => {
         }
     });
 
-    it("warns of a Seller's approved Listings without a price, until the Seller prices them", async () => {
+    it("warns of a Seller's LISTED Listings without a price, until the Seller prices them", async () => {
         const { createSeller } = await adminClient.query(
             gql`
                 mutation ($input: CreateSellerInput!) {
@@ -680,7 +723,7 @@ describe('storeReadiness', () => {
                     }
                 }
             `,
-            { id: createListing.id, status: 'APPROVED' },
+            { id: createListing.id, status: 'LISTED' },
         );
         const [finding, ...others] = await sellerFindings();
         expect(others).toEqual([]);
@@ -708,19 +751,9 @@ describe('storeReadiness', () => {
                 },
             },
         );
-        await adminClient.query(
-            gql`
-                mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                    upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                        id
-                    }
-                }
-            `,
-            {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 }],
-            },
-        );
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 },
+        ]);
         try {
             expect(await sellerFindings()).toEqual([]);
 
@@ -798,23 +831,15 @@ describe('storeReadiness', () => {
                     },
                 },
             );
-            await adminClient.query(
-                gql`
-                    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                            id
-                        }
-                    }
-                `,
-                {
-                    priceListId: createPriceList.id,
-                    entries: entries.map(([productVariantId, minQuantity, price]) => ({
-                        productVariantId,
-                        type,
-                        minQuantity,
-                        [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
-                    })),
-                },
+            await upsertPriceListEntries(
+                adminClient,
+                createPriceList.id,
+                entries.map(([productVariantId, minQuantity, price]) => ({
+                    productVariantId,
+                    type,
+                    minQuantity,
+                    [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
+                })),
             );
         }
 
@@ -922,14 +947,13 @@ describe('storeReadiness', () => {
                 `,
                 { id: createListing.id, status },
             );
-        await setStatus('APPROVED');
+        await setStatus('LISTED');
         try {
             const [finding, ...others] = await clashes();
             expect(others).toEqual([]);
             expect(finding).toMatchObject({
                 severity: 'WARNING',
                 storeId: 'T_1',
-                dashboardUrl: '/promotions',
             });
             expect(finding.message).toContain('"shared10"');
             expect(finding.message).toContain('"Coupon Seller"');
@@ -1009,8 +1033,8 @@ describe('storeReadiness', () => {
             const report = await check();
             const ineligible = report.findings.filter(f => f.code === 'store.shipping.no-eligible-method');
             // One finding per zone the channel ships to.
-            expect(ineligible.map(f => f.zoneId).sort()).toEqual(shippingZoneIds);
-            expect(ineligible[0]).toMatchObject({ severity: 'ERROR', dashboardUrl: '/shipping-methods' });
+            expect(ineligible.map(f => f.entityId).sort()).toEqual(shippingZoneIds);
+            expect(ineligible[0]).toMatchObject({ severity: 'ERROR', entityType: 'Zone' });
             expect(ineligible[0].countryCode).toMatch(/^[A-Z]{2}$/);
         } finally {
             await setOrderMinimum(0);
@@ -1101,37 +1125,14 @@ describe('storeReadiness', () => {
             const storeIds = new Set(report.findings.filter(f => f.storeId != null).map(f => f.storeId));
             expect([...storeIds]).toEqual([second.id]);
             expect(codes(report)).not.toContain('store.auth.default-superadmin-password');
-            // The fixes of a finding about the active channel need no switch.
             const payment = report.findings.find(f => f.code === 'store.no-payment-method');
-            expect(payment?.fixes[0].path).toEqual(['admin_list_payment_options']);
+            expect(payment?.fixes[0].id).toBe('payment-method.list-handlers');
 
             await expect(check([defaultStore.id])).rejects.toThrow(/not currently authorized/);
         } finally {
             adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
         }
-    });
-
-    it("starts the fixes for another Store's finding by switching to it", async () => {
-        const { stores } = await adminClient.query(gql`
-            query {
-                stores {
-                    items {
-                        id
-                        code
-                    }
-                }
-            }
-        `);
-        const second = stores.items.find((c: { code: string }) => c.code === 'second');
-        const report = await check();
-        const payment = report.findings.find(f => f.code === 'store.no-payment-method' && f.storeId !== null);
-        expect(payment?.fixes.map(fix => fix.path[0])).toEqual([
-            'admin_set_active_store',
-            'admin_list_payment_options',
-            'admin_create_payment_method',
-        ]);
-        expect(payment?.fixes[0].input).toEqual({ id: second.id });
     });
 
     it('reports the gaps of each further Market of a Store', async () => {
@@ -1311,7 +1312,7 @@ describe('storeReadiness', () => {
         `);
         const zoneId = zones.items[0].id;
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         const { createZone: emptyGlobalZone } = await adminClient.query(gql`
             mutation {
                 createZone(input: { name: "Empty Global Readiness Zone" }) {
@@ -1350,7 +1351,7 @@ describe('storeReadiness', () => {
         // Confirm SuperAdmin sees the unscoped global finding (storeId: null) for the empty global Zone
         const superadminReport = await check();
         expect(
-            superadminReport.findings.some(f => f.storeId === null && f.zoneId === emptyGlobalZone.id),
+            superadminReport.findings.some(f => f.storeId === null && f.entityId === emptyGlobalZone.id),
         ).toBe(true);
 
         const { createRole: readSettingsRole } = await adminClient.query(
@@ -1420,7 +1421,7 @@ describe('storeReadiness', () => {
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         try {
             // 1. Headerless call checks exactly the 2 Stores with ReadSettings and leaks no unscoped findings
             const report = await check();
@@ -1488,7 +1489,12 @@ describe('storeReadiness', () => {
             currencyCode: CurrencyCode.CHF,
         });
         const priceListIds: string[] = [];
-        const missingPrices = async (options?: { skip?: number; take?: number }) =>
+        const missingPrices = async (options?: {
+            skip?: number;
+            take?: number;
+            sort?: Record<string, SortOrder>;
+            filter?: Record<string, Record<string, unknown>>;
+        }) =>
             (await adminClient.query(MISSING_PRICES, { marketId: chf.id, options }))
                 .storeReadinessMissingPrices as { items: Array<{ id: string }>; totalItems: number };
         const chfFinding = async () =>
@@ -1522,8 +1528,36 @@ describe('storeReadiness', () => {
             expect(rest.totalItems).toBe(4);
             expect([...first.items, ...rest.items].map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
             await expect(missingPrices({ take: 101 })).rejects.toThrow(/Cannot take more than 100/);
+            // The options sort and filter the variants as other variant lists do
+            const sorted = await missingPrices({
+                sort: { id: SortOrder.DESC },
+                filter: { id: { in: ['T_1', 'T_2', 'T_3'] } },
+            });
+            expect(sorted.items.map(v => v.id)).toEqual(['T_3', 'T_2', 'T_1']);
+            expect(sorted.totalItems).toBe(3);
+            // The filter fields which are not columns of the variant work as in other variant lists
+            const unowned = await missingPrices({
+                filter: { ownerStoreId: { isNull: true }, ownerSellerId: { isNull: true } },
+            });
+            expect(unowned.totalItems).toBe(4);
+            // The variants of the fixture have no facet values of their own
+            const withFacetValue = await missingPrices({ filter: { facetValueId: { eq: 'T_1' } } });
+            expect(withFacetValue.totalItems).toBe(0);
+            // All four variants belong to one Product: the ID orders the rows a sort leaves tied
+            const byProduct = await missingPrices({ sort: { productId: SortOrder.ASC }, take: 2 });
+            const byProductRest = await missingPrices({
+                sort: { productId: SortOrder.ASC },
+                skip: 2,
+                take: 2,
+            });
+            expect([...byProduct.items, ...byProductRest.items].map(v => v.id)).toEqual([
+                'T_1',
+                'T_2',
+                'T_3',
+                'T_4',
+            ]);
 
-            const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList } = await adminClient.query(createListDocument, {
                 input: {
                     name: 'Swiss prices',
                     code: 'readiness-chf-prices',
@@ -1533,24 +1567,21 @@ describe('storeReadiness', () => {
                 },
             });
             priceListIds.push(createPriceList.id);
-            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
-                priceListId: createPriceList.id,
-                entries: [
-                    // Zero is a price
-                    { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 0 },
-                    // A tier only prices from 10 items: one item still has no price
-                    { productVariantId: 'T_2', type: 'FIXED_PRICE', price: 900, minQuantity: 10 },
-                    // A percentage only changes a price which an entry gives
-                    { productVariantId: 'T_3', type: 'PERCENTAGE_DISCOUNT', percentage: 10 },
-                ],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                // Zero is a price
+                { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 0 },
+                // A tier only prices from 10 items: one item still has no price
+                { productVariantId: 'T_2', type: 'FIXED_PRICE', price: 900, minQuantity: 10 },
+                // A percentage only changes a price which an entry gives
+                { productVariantId: 'T_3', type: 'PERCENTAGE_DISCOUNT', percentage: 10 },
+            ]);
             expect((await missingPrices()).items.map(v => v.id)).toEqual(['T_2', 'T_3', 'T_4']);
 
             // A Market which excludes a variant does not sell it, so its missing price is no gap
             await adminClient.query(
                 gql`
-                    mutation ($input: MarketExclusionsInput!) {
-                        addMarketExclusions(input: $input) {
+                    mutation ($input: MarketAssortmentInput!) {
+                        addToMarketAssortment(input: $input) {
                             id
                         }
                     }
@@ -1563,7 +1594,7 @@ describe('storeReadiness', () => {
 
             // A price that a global list gives, which the Store inherits, is a price
             adminClient.setSalesChannelToken(null);
-            const { createPriceList: globalList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList: globalList } = await adminClient.query(createListDocument, {
                 input: {
                     owner: { kind: 'GLOBAL' },
                     name: 'Global CHF prices',
@@ -1573,10 +1604,9 @@ describe('storeReadiness', () => {
                 },
             });
             priceListIds.push(globalList.id);
-            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
-                priceListId: globalList.id,
-                entries: [{ productVariantId: 'T_3', type: 'FIXED_PRICE', price: 1200 }],
-            });
+            await upsertPriceListEntries(adminClient, globalList.id, [
+                { productVariantId: 'T_3', type: 'FIXED_PRICE', price: 1200 },
+            ]);
             adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const after = await missingPrices();

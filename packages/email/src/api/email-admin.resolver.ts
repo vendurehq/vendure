@@ -272,7 +272,10 @@ export class EmailAdminResolver {
         const { type, languageCode, content } = args.input;
         const scope = toScope(args.input.scope);
         // Every Store reads the text for all Stores, so only a global role may change it.
-        if (scope === 'all-stores' && !ctx.userHasPermissions([Permission.UpdateSettings], 'global')) {
+        if (
+            scope === 'all-stores' &&
+            !ctx.userHasPermissions([Permission.UpdateSettings], { kind: 'global' })
+        ) {
             throw new ForbiddenError();
         }
         const template = await this.getTemplate(ctx, type, languageCode);

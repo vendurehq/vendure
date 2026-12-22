@@ -18,6 +18,7 @@ import { NoopSchedulerStrategy } from '../scheduler/noop-scheduler-strategy';
 import { cleanSessionsTask } from '../scheduler/tasks/clean-sessions-task';
 import { cleanStockReservationsTask } from '../scheduler/tasks/clean-stock-reservations-task';
 import { priceListValidityTask } from '../scheduler/tasks/price-list-validity-task';
+import { defaultStoreReadinessChecks } from '../service/helpers/store-readiness/default-store-readiness-checks';
 
 import { RandomBytesApiKeyStrategy } from './api-key-strategy/random-bytes-api-key-strategy';
 import { DefaultAssetImportStrategy } from './asset-import-strategy/default-asset-import-strategy';
@@ -303,5 +304,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         instrumentationStrategy: new NoopInstrumentationStrategy(),
         encryptionStrategy: new DefaultEncryptionStrategy(),
         secretAccessStrategy: new PermissionSecretAccessStrategy(),
+        storeReadinessChecks: defaultStoreReadinessChecks(),
     },
 };

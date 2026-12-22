@@ -1,7 +1,7 @@
 type Query {
     """
     Get a paginated list of the RoleAssignments of the Users the active user may manage: those
-    whose every assignment the active user could grant.
+    whose every assignment the active user could grant. Since 4.0.0
     """
     roleAssignments(options: RoleAssignmentListOptions): RoleAssignmentList!
 }
@@ -11,12 +11,12 @@ type Mutation {
     Grants the User each Role at the given scope: global, a Store or a Seller. The active user
     must hold every permission of the Role at that scope, be able to grant every assignment the
     User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
-    scope involved. The SuperAdmin Role can only be granted globally.
+    scope involved. The SuperAdmin Role can only be granted globally. Since 4.0.0
     """
     assignRolesToUser(input: AssignRolesToUserInput!): User!
     """
     Revokes each Role at the given scope from the User, under the same rules as
-    assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
+    assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role. Since 4.0.0
     """
     removeRolesFromUser(input: RemoveRolesFromUserInput!): User!
 }
@@ -27,22 +27,6 @@ extend type User {
     none otherwise.
     """
     roleAssignments: [RoleAssignment!]!
-}
-
-"""
-Grants a User the permissions of a Role at a scope: globally (in every Store and for every
-Seller, including those created later), in one Store, or for one Seller.
-"""
-type RoleAssignment implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    userId: ID!
-    user: User!
-    roleId: ID!
-    role: Role!
-    "Where the Role is held: `GLOBAL`, a Store or a Seller"
-    scope: Owner!
 }
 
 type RoleAssignmentList implements PaginatedList {

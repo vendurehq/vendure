@@ -2,6 +2,7 @@
 
 import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
+import { V4UpgradeDecisions } from '@vendure/common/lib/upgrade-steps';
 import { mergeConfig, PriceList, Store } from '@vendure/core';
 import {
     V4UpgradeVerification,
@@ -9,7 +10,6 @@ import {
     writeMigrationFiles,
     writeV4UpgradeFinishMigration,
 } from '@vendure/core/dist/migrate';
-import type { V4UpgradeDecisions } from '@vendure/core/dist/migration-utils/v4_0_upgrade_decisions';
 import { checkV4DataMigrations, previewChannelsMigration } from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import path from 'path';
@@ -73,7 +73,7 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         expect(await runMigrations(files, fixture.source)).toHaveLength(files.length);
 
         rolling = await verifyV4Upgrade(fixture.source);
-    });
+    }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
     it('finds no data migration missing while the v3 tables are kept', () => {
         expect(rolling.dataMigrations).toEqual([]);
@@ -90,14 +90,14 @@ describe('Verify and finish the upgrade of a v3 database', () => {
             );
             // The v3 channel table, which v4 has no entity of
             const esc = (name: string) => fixture.source.driver.escape(name);
-            const channel: { sellerId: string | number } = await queryRunner.manager
+            const channel = await queryRunner.manager
                 .createQueryBuilder()
                 .select(`c.${esc('sellerId')}`, 'sellerId')
                 .from('channel', 'c')
                 .where(`c.${esc('id')} = :id`, { id: bobsParts.id })
-                .getRawOne();
+                .getRawOne<{ sellerId: string | number }>();
             const lists = await queryRunner.manager.getRepository(PriceList).findBy({
-                ownerSellerId: channel.sellerId,
+                ownerSellerId: channel!.sellerId,
                 ownerStoreId: IsNull(),
                 isBase: true,
             });

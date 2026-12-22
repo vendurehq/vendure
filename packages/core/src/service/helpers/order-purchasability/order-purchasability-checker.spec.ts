@@ -95,7 +95,7 @@ describe('OrderPurchasabilityChecker DataLoader batching', () => {
                     await buyerPriceLoader.load(variant.id);
                     if (variant.id === 2) {
                         await new Promise(resolve => setTimeout(resolve, 15));
-                        throw new UnpurchasableVariantError(2, 'NO_BUYER_PRICE');
+                        throw new UnpurchasableVariantError(2, 'PRICE_ON_REQUEST');
                     }
                     if (variant.id === 3) {
                         // Fails faster than variant 2, but variant 2 is earlier in the list
@@ -123,7 +123,7 @@ describe('OrderPurchasabilityChecker DataLoader batching', () => {
         // Exact error ordering preserved: variant 2 wins over faster-failing variant 3
         expect(error).toBeInstanceOf(UnpurchasableVariantError);
         expect(error?.productVariantId).toBe(2);
-        expect(error?.reason).toBe('NO_BUYER_PRICE');
+        expect(error?.reason).toBe('PRICE_ON_REQUEST');
     });
 
     it('findUnpurchasableLine returns an earlier line UnpurchasableVariantError even if a later line rejects in applyOfferPriceAndTax', async () => {
@@ -139,7 +139,7 @@ describe('OrderPurchasabilityChecker DataLoader batching', () => {
                 },
                 calculateBuyerPriceForOrder: async (_ctx: RequestContext, variant: ProductVariant) => {
                     if (variant.id === 1) {
-                        throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                        throw new UnpurchasableVariantError(1, 'PRICE_ON_REQUEST');
                     }
                     return { price: 100, priceIncludesTax: false };
                 },
@@ -156,7 +156,7 @@ describe('OrderPurchasabilityChecker DataLoader batching', () => {
 
         expect(error).toBeInstanceOf(UnpurchasableVariantError);
         expect(error?.productVariantId).toBe(1);
-        expect(error?.reason).toBe('NO_BUYER_PRICE');
+        expect(error?.reason).toBe('PRICE_ON_REQUEST');
     });
 });
 

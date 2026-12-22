@@ -11,10 +11,10 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { NotPurchasableReason } from '../../../common/error/errors';
+import { NotPurchasableCause } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { getReadScope } from '../../../service/helpers/scope/owner-scope';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
-import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
 
 /**
  * The reasons which the index records, from the closest to being purchasable. A grouped result
@@ -23,7 +23,7 @@ import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
 export const NOT_PURCHASABLE_RANKS = [
     'OUT_OF_STOCK',
     'PRICE_MISSING',
-    'MARKET_EXCLUDED',
+    'NOT_IN_MARKET',
     'NOT_LISTED',
 ] as const;
 
@@ -59,7 +59,7 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
     };
     const storeIds = splitIds(raw.storeIds);
     // Without a Market, nothing can be bought. A grouped result can be bought when a variant can.
-    const reason: NotPurchasableReason | null =
+    const reason: NotPurchasableCause | null =
         raw.purchasable == null
             ? 'NOT_LISTED'
             : toBoolean(raw.purchasable)
@@ -120,9 +120,9 @@ export function parseCountPairs(value: unknown): Map<ID, number> {
     return result;
 }
 
-/** Whether the context sees an Asset of the given owner: see `getReadableOwners()` */
+/** Whether the context sees an Asset of the given owner: see `ReadScope.owners` */
 function isVisibleTo(ctx: RequestContext, ownerStoreId: ID | null, ownerSellerId: ID | null): boolean {
-    const owners = getReadableOwners(ctx);
+    const owners = getReadScope(ctx).owners;
     if (!owners) {
         return true;
     }

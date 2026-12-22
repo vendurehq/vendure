@@ -1485,8 +1485,8 @@ describe('MCP built-in shop tools', () => {
         expect(await search('shirt product')).toEqual({ names: [], total: 0 });
     });
 
-    // #3777 — a product disabled in the active store only is hidden from the shop tools
-    it('hides a product disabled in the active store from search_products and get_product', async () => {
+    // #3777 — a product paused in the active store only is hidden from the shop tools
+    it('hides a product paused in the active store from search_products and get_product', async () => {
         const { products } = await adminClient.query(gql`
             query TestProductId {
                 products(options: { filter: { name: { eq: "Test Product" } } }) {
@@ -1496,29 +1496,35 @@ describe('MCP built-in shop tools', () => {
                 }
             }
         `);
-        const setEnabledInChannel = (enabledInChannel: boolean) =>
+        const setStoreListing = (status: 'LISTED' | 'PAUSED') =>
             adminClient.query(
                 gql`
-                    mutation SetEnabledInChannel($input: UpdateProductInput!) {
-                        updateProduct(input: $input) {
-                            id
+                    mutation SetStoreListing($input: SetProductsStoreListingInput!) {
+                        setProductsStoreListing(input: $input) {
+                            productId
                         }
                     }
                 `,
-                { input: { id: products.items[0].id, enabledInChannel } },
+                {
+                    input: {
+                        productIds: [products.items[0].id],
+                        storeIds: [defaultChannelAdminId],
+                        status,
+                    },
+                },
             );
         const searchNames = async () => {
             const response = await postMcp(baseUrl(), 'shop', callTool('search_products', { query: 'test' }));
             const result = response.body.result.structuredContent as { items: Array<{ name: string }> };
             return result.items.map(item => item.name).sort();
         };
-        await setEnabledInChannel(false);
+        await setStoreListing('PAUSED');
         try {
             expect(await searchNames()).toEqual(['Test Shirt']);
             const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }));
             expect(response.body.result.structuredContent).toEqual({ product: null });
         } finally {
-            await setEnabledInChannel(true);
+            await setStoreListing('LISTED');
         }
         expect(await searchNames()).toEqual(['Test Product', 'Test Shirt']);
     });
@@ -2444,13 +2450,13 @@ describe('MCP built-in shop tools', () => {
             `);
             await rival.query(
                 gql`
-                    mutation RivalShippingMethod($id: [ID!]!) {
-                        setOrderShippingMethod(shippingMethodId: $id) {
+                    mutation RivalShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+                        setOrderShippingMethod(shippingMethods: $shippingMethods) {
                             __typename
                         }
                     }
                 `,
-                { id: [eligibleShippingMethods[0].id] },
+                { shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }] },
             );
             const rivalMove = await rival.query(gql`
                 mutation RivalMove {

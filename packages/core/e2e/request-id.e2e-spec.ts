@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LogLine } from '@vendure/common/lib/log';
 import { ConfigService, DefaultJobQueuePlugin, DefaultLogger, LogLevel, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
@@ -12,14 +13,14 @@ import {
     REQUEST_ID_TEST_LOGGER_CTX,
     RequestIdTestPlugin,
 } from './fixtures/test-plugins/request-id-test-plugin';
-
-const getJobDataDocument = gql`
+import { graphql as adminGraphql } from './graphql/graphql-admin';
+const getJobDataDocument = adminGraphql(`
     query GetJobData($id: ID!) {
         job(jobId: $id) {
             data
         }
     }
-`;
+`);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -127,7 +128,7 @@ describe('Request IDs', () => {
         const response = await adminClient.fetch(`${baseUrl()}/request-id-test/failing-job`, {
             headers: { 'x-request-id': 'e2e-failing-job' },
         });
-        const { jobId } = await response.json();
+        const { jobId } = (await response.json()) as { jobId: string };
 
         let line: LogLine | undefined;
         for (let i = 0; i < 100 && !line; i++) {
@@ -150,7 +151,7 @@ describe('Request IDs', () => {
             const response = await adminClient.fetch(`${baseUrl()}/request-id-test`, {
                 headers: { 'x-request-id': 'e2e-with-job' },
             });
-            const body = await response.json();
+            const body = (await response.json()) as { ctxRequestId: string; jobId: string };
             ctxRequestId = body.ctxRequestId;
             processed = await waitForProcessedJob(body.jobId);
             lines = logLines();
@@ -188,7 +189,7 @@ describe('Request IDs', () => {
 
         it('leaves the stored ID out of the job data', async () => {
             await adminClient.asSuperAdmin();
-            const { job } = await adminClient.query(getJobDataDocument, { id: processed.jobId });
+            const job = (await adminClient.query(getJobDataDocument, { id: processed.jobId })).job!;
 
             expect(Object.keys(job.data)).toEqual(['ctx']);
         });

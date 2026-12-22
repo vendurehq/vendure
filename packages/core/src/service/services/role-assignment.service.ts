@@ -15,10 +15,10 @@ import {
     UserInputError,
 } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { scopeAsTarget } from '../../common/permission-coverage';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { EntityOwner } from '../../connection/types';
 import { Administrator } from '../../entity/administrator/administrator.entity';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
@@ -29,15 +29,14 @@ import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { isSameOwner, toOwnerColumns } from '../helpers/scope/owner-scope';
 import {
     dedupePairs,
-    getDeprecatedInputPair,
-    isGlobalScope,
+    getPairAtRequestScope,
     pairFromInput,
     RoleAssignmentPair,
-    RoleAssignmentScope,
-    scopesAreEqual,
-} from '../helpers/utils/role-assignment-scope';
+    getAssignmentScope,
+} from '../helpers/scope/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
 import { RoleService } from './role.service';
@@ -120,12 +119,12 @@ export class RoleAssignmentService {
             restrictToUsersOfSeller(qb, ctx.sellerId, userIdProperty);
         }
         // A SuperAdmin may grant every assignment. This early return only saves the query.
-        if (ctx.userHasPermissions([Permission.SuperAdmin], 'global')) {
+        if (ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'global' })) {
             return;
         }
         if (
             unassignedAdministratorPermission &&
-            !ctx.userHasPermissions([unassignedAdministratorPermission], 'global')
+            !ctx.userHasPermissions([unassignedAdministratorPermission], { kind: 'global' })
         ) {
             qb.andWhere(outerQb => {
                 const assignedQuery = outerQb
@@ -230,7 +229,7 @@ export class RoleAssignmentService {
     async getGrantableAssignmentsForUser(ctx: RequestContext, userId: ID): Promise<RoleAssignment[]> {
         const assignments = await this.getAssignmentsForUser(ctx, userId);
         for (const assignment of assignments) {
-            if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
+            if (!(await this.roleService.canGrant(ctx, assignment.roleId, getAssignmentScope(assignment)))) {
                 return [];
             }
         }
@@ -275,7 +274,7 @@ export class RoleAssignmentService {
                 .getRepository(ctx, Administrator)
                 .exists({ where: { user: { id: userId } } });
             if (isAdministrator) {
-                return ctx.userHasPermissions([unassignedPermission], 'global');
+                return ctx.userHasPermissions([unassignedPermission], { kind: 'global' });
             }
             const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
                 where: { userId, deletedAt: IsNull() },
@@ -284,7 +283,7 @@ export class RoleAssignmentService {
             return !apiKey || this.activeUserOwnsOrHoldsGlobally(ctx, apiKey.ownerId, unassignedPermission);
         }
         for (const assignment of assignments) {
-            if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
+            if (!(await this.roleService.canGrant(ctx, assignment.roleId, getAssignmentScope(assignment)))) {
                 return false;
             }
         }
@@ -299,7 +298,7 @@ export class RoleAssignmentService {
     private activeUserOwnsOrHoldsGlobally(ctx: RequestContext, ownerId: ID | null, permission: Permission) {
         return (
             (ownerId != null && idsAreEqual(ownerId, ctx.activeUserId)) ||
-            ctx.userHasPermissions([permission], 'global')
+            ctx.userHasPermissions([permission], { kind: 'global' })
         );
     }
 
@@ -423,7 +422,7 @@ export class RoleAssignmentService {
      * holds included; those are then left as-is and not reported, so a write which changes
      * nothing publishes nothing.
      *
-     * Publishes an `assigned` {@link RoleAssignmentEvent} for the pairs actually added, and
+     * Publishes a `created` {@link RoleAssignmentEvent} for the rows actually added, and
      * returns the User's assignments after the write.
      *
      * @throws {EntityNotFoundError} if the User, a Role, a Store or a Seller does not exist
@@ -452,7 +451,7 @@ export class RoleAssignmentService {
      * hand out. Pairs the User does not hold pass the same check and are then left as-is and not
      * reported. The sole SuperAdmin cannot have the SuperAdmin Role taken away.
      *
-     * Publishes a `removed` {@link RoleAssignmentEvent} for the pairs actually removed, and
+     * Publishes a `deleted` {@link RoleAssignmentEvent} for the rows actually removed, and
      * returns the User's assignments after the write.
      *
      * @throws {EntityNotFoundError} if the User or a Role does not exist
@@ -464,7 +463,7 @@ export class RoleAssignmentService {
         const target = dedupePairs(pairs);
         await this.roleService.assertActiveUserCanGrantRoles(ctx, target);
         const removesSuperAdmin = target.some(
-            pair => idsAreEqual(pair.roleId, superAdminRole.id) && isGlobalScope(pair.scope),
+            pair => idsAreEqual(pair.roleId, superAdminRole.id) && pair.scope.kind === 'global',
         );
         if (removesSuperAdmin && (await this.isSoleSuperAdminHolder(ctx, userId))) {
             throw new InternalServerError('error.superadmin-must-have-superadmin-role');
@@ -541,10 +540,10 @@ export class RoleAssignmentService {
     assertActiveUserHasPermissionAtScopes(
         ctx: RequestContext,
         permission: Permission,
-        scopes: RoleAssignmentScope[],
+        scopes: EntityOwner[],
     ): void {
         for (const scope of scopes) {
-            if (!ctx.userHasPermissions([permission], scopeAsTarget(scope))) {
+            if (!ctx.userHasPermissions([permission], scope)) {
                 throw new ForbiddenError();
             }
         }
@@ -594,143 +593,38 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-     * the request's Store, or for the request's Seller in a Seller context, and globally in a
-     * global context. The SuperAdmin Role is always assigned globally (see
-     * `getDeprecatedInputPair()`).
-     * The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
-     * authentication strategy returns all resolve their pairs here.
+     * The pairs which assign the given Roles at the scope of the request: each Role in the
+     * request's Store, or for the request's Seller in a Seller context, and globally in a global
+     * context. The SuperAdmin Role is always assigned globally (see `getPairAtRequestScope()`).
+     * The global Roles which an external authentication strategy returns resolve their pairs here.
      *
      * @since 4.0.0
      */
-    async getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]): Promise<RoleAssignmentPair[]> {
+    async getPairsAtRequestScope(ctx: RequestContext, roleIds: ID[]): Promise<RoleAssignmentPair[]> {
         if (!roleIds.length) {
             return [];
         }
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        return unique(roleIds).map(roleId => getDeprecatedInputPair(ctx, roleId, superAdminRole.id));
+        return unique(roleIds).map(roleId => getPairAtRequestScope(ctx, roleId, superAdminRole.id));
     }
 
     /**
      * @description
-     * The pairs a create input requests: its `roleAssignments`, or for the deprecated `roleIds`
-     * input (since 4.0.0) the pairs of {@link getDeprecatedInputPairs}. Throws if both are
-     * given, or if a scope does not match its kind. Remove the `roleIds` alternative in v5.0.0.
+     * The pairs the `roleAssignments` of a create input request. Throws if a scope does not match
+     * its kind.
      *
      * @since 4.0.0
      */
-    async getRequestedRoleAssignments(
-        ctx: RequestContext,
-        input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null },
-    ): Promise<RoleAssignmentPair[]> {
-        if (input.roleIds && input.roleAssignments) {
-            throw new UserInputError('error.role-ids-and-role-assignments-are-mutually-exclusive');
-        }
-        if (input.roleAssignments) {
-            return input.roleAssignments.map(pairFromInput);
-        }
-        return this.getDeprecatedInputPairs(ctx, input.roleIds ?? []);
-    }
-
-    /**
-     * @description
-     * Implements the deprecated `roleIds` inputs of the administrator and API-key update
-     * mutations, which replace the User's Roles at the scope {@link getDeprecatedInputPairs} assigns
-     * them at: the global assignments in a global context, and those in the
-     * request's Store in a request in a Store. The SuperAdmin Role is held
-     * globally: a global context replaces it with the other global assignments, and a request in
-     * a Store can add it but not remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
-     * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
-     * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
-     * a pair the active user may not revoke fails rather than being applied in part.
-     *
-     * The `roleIds` inputs are deprecated since 4.0.0 in favor of the `assignRolesToUser` and
-     * `removeRolesFromUser` mutations. Remove this method in v5.0.0 together with them.
-     *
-     * @since 4.0.0
-     */
-    /**
-     * @description
-     * Validates upfront that the active user holds the subject's update permission
-     * (`UpdateAdministrator` or `UpdateApiKey`) at every scope that
-     * {@link replaceRolesFromRoleIds} would touch (both requested targets and existing assignments
-     * that would be removed). Callers that perform other writes before calling
-     * `replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
-     * behind even outside a transaction.
-     *
-     * @since 4.0.0
-     */
-    async assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
-        const { target, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
-        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
-    }
-
-    async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
-        const { target, toAdd, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
-        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
-        if (toAdd.length) {
-            await this.assign(ctx, userId, toAdd);
-        }
-        if (toRemove.length) {
-            await this.remove(ctx, userId, toRemove);
-        }
-    }
-
-    private async planReplaceRolesFromRoleIds(
-        ctx: RequestContext,
-        userId: ID,
-        roleIds: ID[],
-    ): Promise<{
-        target: RoleAssignmentPair[];
-        toAdd: RoleAssignmentPair[];
-        toRemove: RoleAssignmentPair[];
-    }> {
-        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        const target = await this.getDeprecatedInputPairs(ctx, roleIds);
-        // The pairs the input replaces: the global ones in a global context, and those in
-        // the request's Store elsewhere, where `roleIds` can
-        // add SuperAdmin but never takes it away.
-        const existing = (await this.getAssignmentsForUser(ctx, userId))
-            .map(assignment => ({ roleId: assignment.roleId, scope: scopeOf(assignment) }))
-            .filter(
-                pair =>
-                    (ctx.isGlobal || !idsAreEqual(pair.roleId, superAdminRole.id)) &&
-                    scopesAreEqual(
-                        pair.scope,
-                        getDeprecatedInputPair(ctx, pair.roleId, superAdminRole.id).scope,
-                    ),
-            );
-        const isIn = (pairs: RoleAssignmentPair[], pair: RoleAssignmentPair) =>
-            pairs.some(
-                other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
-            );
-        return {
-            target,
-            toAdd: target.filter(pair => !isIn(existing, pair)),
-            toRemove: existing.filter(pair => !isIn(target, pair)),
-        };
-    }
-
-    private async assertPermissionForRoleReplacement(
-        ctx: RequestContext,
-        userId: ID,
-        checkedPairs: RoleAssignmentPair[],
-    ): Promise<void> {
-        if (!checkedPairs.length) {
-            return;
-        }
-        const updatePermission = await this.getSubjectUpdatePermission(ctx, userId);
-        this.assertActiveUserHasPermissionAtScopes(
-            ctx,
-            updatePermission,
-            checkedPairs.map(pair => pair.scope),
-        );
+    getRequestedRoleAssignments(input: {
+        roleAssignments?: RoleAssignmentInput[] | null;
+    }): RoleAssignmentPair[] {
+        return (input.roleAssignments ?? []).map(pairFromInput);
     }
 
     /**
      * @description
      * Creates a RoleAssignment for each of the given `(roleId, scope)` pairs the User does not
-     * already hold, and publishes one `assigned` {@link RoleAssignmentEvent} for the pairs
+     * already hold, and publishes one `created` {@link RoleAssignmentEvent} for the rows
      * added. Nothing is published when nothing changes.
      *
      * Performs no authorization: this is the row primitive beneath {@link assign}, for writes
@@ -761,20 +655,26 @@ export class RoleAssignmentService {
                 throw new UserInputError('error.role-not-assignable-at-scope', { roleCode: role.code });
             }
         }
-        await repository.save(
-            toAdd.map(
-                ({ roleId, scope }) =>
-                    new RoleAssignment({ userId, roleId, storeId: scope.storeId, sellerId: scope.sellerId }),
-            ),
+        const created = await repository.save(
+            toAdd.map(({ roleId, scope }) => {
+                // An assignment scope has the columns of an owner, named storeId and sellerId
+                const { ownerStoreId, ownerSellerId } = toOwnerColumns(scope);
+                return new RoleAssignment({
+                    userId,
+                    roleId,
+                    storeId: ownerStoreId,
+                    sellerId: ownerSellerId,
+                });
+            }),
         );
         this.roleService.invalidateRequestCachedPermissions(ctx, userId);
-        await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));
+        await this.eventBus.publish(new RoleAssignmentEvent(ctx, created, 'created', user, pairs));
     }
 
     /**
      * @description
      * Deletes the User's RoleAssignments matching the given `(roleId, scope)` pairs, and
-     * publishes one `removed` {@link RoleAssignmentEvent} for the pairs removed. Pairs the User
+     * publishes one `deleted` {@link RoleAssignmentEvent} for the rows removed. Pairs the User
      * does not hold are ignored, and nothing is published when nothing changes.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the row primitive beneath
@@ -789,12 +689,13 @@ export class RoleAssignmentService {
             ctx,
             user,
             existing.filter(assignment => pairs.some(pair => this.matches(assignment, pair))),
+            pairs,
         );
     }
 
     /**
      * @description
-     * Deletes every RoleAssignment of the User at every scope, and publishes one `removed`
+     * Deletes every RoleAssignment of the User at every scope, and publishes one `deleted`
      * {@link RoleAssignmentEvent} for them. Nothing is published for a User holding no
      * assignments.
      *
@@ -814,7 +715,7 @@ export class RoleAssignmentService {
     /**
      * @description
      * Deletes every RoleAssignment in the given Store, or for the given Seller, and publishes
-     * one `removed` {@link RoleAssignmentEvent} per affected User. Call it before the Store or
+     * one `deleted` {@link RoleAssignmentEvent} per affected User. Call it before the Store or
      * Seller row is deleted, which the foreign key would otherwise refuse.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind the
@@ -825,9 +726,9 @@ export class RoleAssignmentService {
      */
     async removeAllAssignmentsOnScope(
         ctx: RequestContext,
-        scope: { storeId: ID; sellerId?: null } | { storeId?: null; sellerId: ID },
+        scope: Exclude<EntityOwner, { kind: 'global' }>,
     ): Promise<void> {
-        const where = scope.storeId != null ? { storeId: scope.storeId } : { sellerId: scope.sellerId };
+        const where = scope.kind === 'store' ? { storeId: scope.storeId } : { sellerId: scope.sellerId };
         const rows = await this.connection
             .getRepository(ctx, RoleAssignment)
             .find({ where, relations: { user: true } });
@@ -836,7 +737,7 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Deletes every RoleAssignment of the given Role, and publishes one `removed`
+     * Deletes every RoleAssignment of the given Role, and publishes one `deleted`
      * {@link RoleAssignmentEvent} per affected User. Call it before the Role row is deleted:
      * the foreign key would otherwise cascade the rows away with no event.
      *
@@ -857,22 +758,32 @@ export class RoleAssignmentService {
         }
     }
 
-    private async removeRows(ctx: RequestContext, user: User, rows: RoleAssignment[]): Promise<void> {
+    private async removeRows(
+        ctx: RequestContext,
+        user: User,
+        rows: RoleAssignment[],
+        input?: RoleAssignmentPair[],
+    ): Promise<void> {
         if (!rows.length) {
             return;
         }
-        const pairs = rows.map(row => ({ roleId: row.roleId, scope: scopeOf(row) }));
+        // remove() clears the ids of the removed rows, and the event reports them with their ids
+        const deleted = rows.map(row => new RoleAssignment(row));
         await this.connection.getRepository(ctx, RoleAssignment).remove(rows);
         this.roleService.invalidateRequestCachedPermissions(ctx, user.id);
-        await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, pairs, 'removed'));
+        await this.eventBus.publish(new RoleAssignmentEvent(ctx, deleted, 'deleted', user, input));
     }
 
     /**
      * Throws if a pair names a Store or Seller which does not exist. A global scope names none.
      */
     private async assertScopesExist(ctx: RequestContext, pairs: RoleAssignmentPair[]): Promise<void> {
-        const storeIds = unique(pairs.map(pair => pair.scope.storeId).filter((id): id is ID => id != null));
-        const sellerIds = unique(pairs.map(pair => pair.scope.sellerId).filter((id): id is ID => id != null));
+        const storeIds = unique(
+            pairs.flatMap(({ scope }) => (scope.kind === 'store' ? [scope.storeId] : [])),
+        );
+        const sellerIds = unique(
+            pairs.flatMap(({ scope }) => (scope.kind === 'seller' ? [scope.sellerId] : [])),
+        );
         for (const storeId of storeIds) {
             await this.connection.getEntityOrThrow(ctx, Store, storeId);
         }
@@ -899,15 +810,11 @@ export class RoleAssignmentService {
     }
 
     private matches(assignment: RoleAssignment, pair: RoleAssignmentPair): boolean {
-        return idsAreEqual(assignment.roleId, pair.roleId) && scopesAreEqual(scopeOf(assignment), pair.scope);
+        return (
+            idsAreEqual(assignment.roleId, pair.roleId) &&
+            isSameOwner(getAssignmentScope(assignment), pair.scope)
+        );
     }
-}
-
-/**
- * The scope of a RoleAssignment row.
- */
-function scopeOf(assignment: RoleAssignment): RoleAssignmentScope {
-    return { storeId: assignment.storeId ?? null, sellerId: assignment.sellerId ?? null };
 }
 
 /**

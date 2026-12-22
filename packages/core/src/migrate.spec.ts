@@ -1,4 +1,4 @@
-import { ID } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { UpgradeStep } from '@vendure/common/lib/upgrade-steps';
 import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
@@ -63,6 +63,10 @@ class ComposedMigrationEntity extends VendureEntity {
 @StoreRecordColumns()
 @Entity()
 class MigrationStoreRecordEntity extends VendureEntity implements StoreRecord {
+    constructor(input?: DeepPartial<MigrationStoreRecordEntity>) {
+        super(input);
+    }
+
     storeId: ID;
     store?: Store;
 
@@ -84,7 +88,7 @@ class CompositeMigrationPlugin {}
  * columns, such as an owner scope key, with a parameterized insert into its metadata table, which a
  * migration run would create.
  */
-function runUpStatements(db: BetterSqlite3.Database, migrationFile: string) {
+function runUpStatements(db: InstanceType<typeof BetterSqlite3>, migrationFile: string) {
     const src = fs.readFileSync(migrationFile, 'utf-8');
     const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
     // The parameters are a JSON array literal, which TypeORM writes on one line
@@ -1420,7 +1424,10 @@ describe('the migration of a v3 database with Channels', () => {
 // OSS-1835: the migrations that the generator adds after the schema migration of a v3 database.
 describe('getOrderPricingBackfillTemplate()', () => {
     const backfill = (upgrade: { v37: boolean; rescaledLines: number }) =>
-        getOrderPricingBackfillTemplate('v4-order-pricing-backfill', 1700000000001, upgrade);
+        getOrderPricingBackfillTemplate('v4-order-pricing-backfill', 1700000000001, {
+            ...upgrade,
+            quoteColumns: false,
+        });
 
     it('runs the backfill outside a transaction', () => {
         const template = backfill({ v37: false, rescaledLines: 0 });

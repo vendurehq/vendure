@@ -2,10 +2,10 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     CurrencyCode,
     DeletionResponse,
-    MutationAddMarketExclusionsArgs,
+    MutationAddToMarketAssortmentArgs,
     MutationCreateMarketArgs,
     MutationDeleteMarketArgs,
-    MutationRemoveMarketExclusionsArgs,
+    MutationRemoveFromMarketAssortmentArgs,
     MutationUpdateMarketArgs,
     Permission,
     QueryMarketArgs,
@@ -14,7 +14,6 @@ import {
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { ForbiddenError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { MarketService } from '../../../service/services/market.service';
 import { RequestContext } from '../../common/request-context';
@@ -36,23 +35,7 @@ export class MarketResolver {
         @Args() args: QueryMarketsArgs,
         @Relations(Market) relations: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        if (ctx.isSellerContext) {
-            if (args.sellerId == null || !idsAreEqual(args.sellerId, ctx.sellerId)) {
-                throw new ForbiddenError();
-            }
-        } else if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadMarket])) {
-            throw new ForbiddenError();
-        }
-        if (args.sellerId != null) {
-            return this.marketService.findAllOfSeller(
-                ctx,
-                args.sellerId,
-                args.storeId,
-                args.options || undefined,
-                relations,
-            );
-        }
-        return this.marketService.findAll(ctx, args.storeId, args.options || undefined, relations);
+        return this.marketService.findReadable(ctx, args, args.options || undefined, relations);
     }
 
     @Query()
@@ -97,20 +80,20 @@ export class MarketResolver {
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
-    async addMarketExclusions(
+    async addToMarketAssortment(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationAddMarketExclusionsArgs,
+        @Args() args: MutationAddToMarketAssortmentArgs,
     ): Promise<Market> {
-        return this.marketService.addExclusions(ctx, args.input);
+        return this.marketService.addToAssortment(ctx, args.input);
     }
 
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
-    async removeMarketExclusions(
+    async removeFromMarketAssortment(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveMarketExclusionsArgs,
+        @Args() args: MutationRemoveFromMarketAssortmentArgs,
     ): Promise<Market> {
-        return this.marketService.removeExclusions(ctx, args.input);
+        return this.marketService.removeFromAssortment(ctx, args.input);
     }
 }

@@ -40,7 +40,7 @@ export async function calculateOrderLineUnitPrice(
         if (result?.price == null) {
             throw new UnpurchasableVariantError(
                 variant.id,
-                variant.listPrice == null ? 'PRICE_MISSING' : 'NO_BUYER_PRICE',
+                variant.listPrice == null ? 'PRICE_MISSING' : 'PRICE_ON_REQUEST',
             );
         }
         return result;

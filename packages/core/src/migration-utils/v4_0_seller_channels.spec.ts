@@ -255,8 +255,8 @@ describe('convertSellerChannels() edge cases', () => {
         );
         await queryRunner.query(
             `INSERT INTO "sales_channel" ("id", "code", "storeId", "defaultMarketId", "assortment") VALUES
-             ('sc-1', 'default', 'ch-1', 'mkt-1', 'ALL'),
-             ('sc-2', 'bob', 'ch-2', 'mkt-2', 'ALL')`,
+             ('sc-1', 'default', 'ch-1', 'mkt-1', 'ALL_EXCEPT'),
+             ('sc-2', 'bob', 'ch-2', 'mkt-2', 'ALL_EXCEPT')`,
         );
         await queryRunner.query(
             `INSERT INTO "product" ("id", "ownerStoreId", "ownerSellerId") VALUES ('p-1', NULL, NULL)`,
@@ -265,7 +265,7 @@ describe('convertSellerChannels() edge cases', () => {
             `INSERT INTO "product_variant" ("id", "productId", "deletedAt") VALUES ('pv-1', 'p-1', NULL)`,
         );
         // Variant is in both default Store and Bob's Channel, with NO existing shop listing row
-        // (e.g. globalCatalog = 'ALL' Store).
+        // (e.g. globalCatalog = 'ALL_EXCEPT' Store).
         await queryRunner.query(
             `INSERT INTO "product_variant_channels_channel" VALUES ('pv-1', 'ch-1'), ('pv-1', 'ch-2')`,
         );
@@ -291,8 +291,8 @@ describe('convertSellerChannels() edge cases', () => {
                 `SELECT "storeId", "sellerId", "status" FROM "listing" ORDER BY "storeId"`,
             );
         expect(listings).toEqual([
-            { storeId: 'ch-1', sellerId: 'sel-2', status: 'APPROVED' },
-            { storeId: 'ch-2', sellerId: 'sel-2', status: 'APPROVED' },
+            { storeId: 'ch-1', sellerId: 'sel-2', status: 'LISTED' },
+            { storeId: 'ch-2', sellerId: 'sel-2', status: 'LISTED' },
         ]);
         expect(result.sellerListings).toBe(2);
     });
@@ -316,8 +316,8 @@ describe('convertSellerChannels() edge cases', () => {
         );
         await queryRunner.query(
             `INSERT INTO "sales_channel" ("id", "code", "storeId", "defaultMarketId", "assortment") VALUES
-             (1, 'default', 1, 1, 'ALL'),
-             (2, 'bob', 2, 2, 'ALL')`,
+             (1, 'default', 1, 1, 'ALL_EXCEPT'),
+             (2, 'bob', 2, 2, 'ALL_EXCEPT')`,
         );
         await queryRunner.query(`INSERT INTO "product" ("id", "ownerStoreId") VALUES (1, 2)`);
 
@@ -361,15 +361,17 @@ describe('convertSellerChannels() edge cases', () => {
 
         const entryInsertBatchSizes: number[] = [];
         const origQuery = queryRunner.query.bind(queryRunner);
-        vi.spyOn(queryRunner, 'query').mockImplementation(
-            (statement: string, params?: any[], structured?: boolean) => {
-                if (/INSERT INTO "price_list_entry"[\s\S]*e\."productVariantId" IN/i.test(statement)) {
-                    const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
-                    entryInsertBatchSizes.push(inClause ? inClause.split(',').length : 0);
-                }
-                return origQuery(statement, params, structured as any);
-            },
-        );
+        vi.spyOn(queryRunner, 'query').mockImplementation(((
+            statement: string,
+            params?: any[],
+            structured?: boolean,
+        ) => {
+            if (/INSERT INTO "price_list_entry"[\s\S]*e\."productVariantId" IN/i.test(statement)) {
+                const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
+                entryInsertBatchSizes.push(inClause ? inClause.split(',').length : 0);
+            }
+            return origQuery(statement, params, structured as any);
+        }) as typeof queryRunner.query);
 
         const result = await convertSellerChannels(queryRunner, [
             {
@@ -430,9 +432,9 @@ describe('convertSellerChannels() edge cases', () => {
             );
             await qr.query(
                 `INSERT INTO "store" ("id", "code", "defaultLanguageCode", "poolId", "globalCatalog") VALUES
-                 (1, '__default_channel__', 'en', 1, 'ALL'),
-                 (2, 'seller-a', 'en', 1, 'SELECTED'),
-                 (3, 'seller-b', 'en', 1, 'SELECTED')`,
+                 (1, '__default_channel__', 'en', 1, 'ALL_EXCEPT'),
+                 (2, 'seller-a', 'en', 1, 'ONLY'),
+                 (3, 'seller-b', 'en', 1, 'ONLY')`,
             );
             await qr.query(
                 `INSERT INTO "market" ("id", "code", "storeId", "currencyCode", "defaultLanguageCode",
@@ -444,9 +446,9 @@ describe('convertSellerChannels() edge cases', () => {
             await qr.query(
                 `INSERT INTO "sales_channel" ("id", "code", "token", "storeId", "defaultMarketId",
                  "assortment") VALUES
-                 (1, 'default', 't-default', 1, 1, 'ALL'),
-                 (2, 'a', 't-a', 2, 2, 'ALL'),
-                 (3, 'b', 't-b', 3, 3, 'ALL')`,
+                 (1, 'default', 't-default', 1, 1, 'ALL_EXCEPT'),
+                 (2, 'a', 't-a', 2, 2, 'ALL_EXCEPT'),
+                 (3, 'b', 't-b', 3, 3, 'ALL_EXCEPT')`,
             );
             await qr.query(`INSERT INTO "product" ("id", "enabled") VALUES (1, 1)`);
             await qr.query(
@@ -487,8 +489,8 @@ describe('convertSellerChannels() edge cases', () => {
                 `SELECT "storeId", "sellerId", "status" FROM "listing" ORDER BY "sellerId", "storeId"`,
             );
             expect(listings).toEqual([
-                { storeId: 1, sellerId: 2, status: 'APPROVED' },
-                { storeId: 1, sellerId: 3, status: 'APPROVED' },
+                { storeId: 1, sellerId: 2, status: 'LISTED' },
+                { storeId: 1, sellerId: 3, status: 'LISTED' },
             ]);
             expect(result.sellerListings).toBe(2);
         } finally {

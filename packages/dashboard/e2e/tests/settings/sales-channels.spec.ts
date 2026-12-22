@@ -19,35 +19,35 @@ const storeCode = `e2e-sales-channels-${suffix}`;
 test.beforeAll(async ({ browser }) => {
     fixtures = await ScopeFixtures.open(browser);
     crudStoreId = await fixtures.createStore(`e2e-sales-channels-crud-${suffix}`);
-    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
 });
 
 test.afterAll(async () => {
     await fixtures?.cleanUp();
 });
 
-test.describe('Sales channels', () => {
+test.describe('Sales Channels', () => {
     test.describe.configure({ mode: 'serial' });
 
     createCrudTestSuite({
         entityName: 'sales channel',
         entityNamePlural: 'sales channels',
         listPath: '/sales-channels',
-        listTitle: 'Sales channels',
+        listTitle: 'Sales Channels',
         newButtonLabel: 'New Sales Channel',
-        newPageTitle: 'New sales channel',
+        newPageTitle: 'New Sales Channel',
         createFields: [
             { label: 'Code', value: 'e2e-test-sales-channel' },
             { label: 'Token', value: `e2e-test-sales-channel-token-${suffix}` },
         ],
         updateFields: [{ label: 'Code', value: 'e2e-test-sales-channel-updated' }],
         hasBulkDelete: true,
-        search: () => `?storeId=${crudStoreId}`,
+        search: () => `?store=${crudStoreId}`,
         ownSession: { preparePage: startInAllStores },
     });
 });
 
-test.describe('Sales channel assortment', () => {
+test.describe('Sales Channel assortment', () => {
     test.describe.configure({ mode: 'serial' });
 
     test('should offer only the listed products under an ONLY assortment', async ({ browser }) => {
@@ -61,7 +61,7 @@ test.describe('Sales channel assortment', () => {
             const dp = new BaseDetailPage(page, {
                 newPath: '/sales-channels/new',
                 pathPrefix: '/sales-channels/',
-                newTitle: 'New sales channel',
+                newTitle: 'New Sales Channel',
             });
             await dp.gotoExisting(createSalesChannel.id);
             await expect(page.getByTestId('page-heading')).toContainText(code, { timeout: 10_000 });
@@ -69,9 +69,9 @@ test.describe('Sales channel assortment', () => {
 
             await dp.selectOption('Assortment', 'Only the listed items');
             await dp.clickUpdate();
-            await dp.expectSuccessToast(/Successfully updated sales channel/);
+            await dp.expectSuccessToast(/Successfully updated Sales Channel/);
             await expect(
-                page.getByText('The sales channel offers only these products and variants.'),
+                page.getByText('The Sales Channel offers only these products and variants.'),
             ).toBeVisible();
 
             const products = page.getByTestId('catalog-item-list-product');
@@ -99,7 +99,7 @@ test.describe('Sales channel assortment', () => {
 
 // With two or more Stores the server needs to know whose SalesChannels to list, so in the All
 // Stores scope the page lists those of the Store picked on it.
-test.describe('Sales channels in the All Stores scope', () => {
+test.describe('Sales Channels in the All Stores scope', () => {
     test('should list the SalesChannels of the Store picked on the page', async ({ browser }) => {
         const code = `e2e-global-sales-channel-${suffix}`;
         await fixtures.gql(
@@ -115,7 +115,7 @@ test.describe('Sales channels in the All Stores scope', () => {
             await expect(page.locator('tbody tr').first()).toBeVisible();
 
             await picker.click();
-            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByPlaceholder('Search Stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(picker).toContainText(storeCode);
             await expect(page.locator('tbody').getByText(code, { exact: true })).toBeVisible({
@@ -123,7 +123,7 @@ test.describe('Sales channels in the All Stores scope', () => {
             });
 
             await page.getByRole('link', { name: 'New Sales Channel' }).click();
-            await expect(page).toHaveURL(new RegExp(`/sales-channels/new\\?storeId=${storeId}`));
+            await expect(page).toHaveURL(new RegExp(`/sales-channels/new\\?store=${storeId}`));
             await expect(page.getByTestId('store-picker')).toContainText(storeCode);
         });
     });
@@ -131,16 +131,16 @@ test.describe('Sales channels in the All Stores scope', () => {
 
 // OSS-2005 — an administrator of all Stores picks another Store on the page than the one of the
 // link, and that Store's SalesChannel opens with that Store's Markets
-test.describe('Sales channels of another Store', () => {
+test.describe('Sales Channels of another Store', () => {
     test("should list and open another Store's SalesChannels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
-            await page.goto(`/sales-channels?storeId=${crudStoreId}`);
+            await page.goto(`/sales-channels?store=${crudStoreId}`);
             const picker = page.getByTestId('store-picker');
             await expect(picker).toContainText(`e2e-sales-channels-crud-${suffix}`, { timeout: 10_000 });
 
             await picker.click();
-            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByPlaceholder('Search Stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(picker).toContainText(storeCode);
             // The default SalesChannel of a Store has the Store's code, and so has its default Market
@@ -152,12 +152,12 @@ test.describe('Sales channels of another Store', () => {
             const dp = new BaseDetailPage(page, {
                 newPath: '/sales-channels/new',
                 pathPrefix: '/sales-channels/',
-                newTitle: 'New sales channel',
+                newTitle: 'New Sales Channel',
             });
-            await expect(dp.formItem('Default market').getByRole('combobox')).toBeEnabled({
+            await expect(dp.formItem('Default Market').getByRole('combobox')).toBeEnabled({
                 timeout: 10_000,
             });
-            await expect(page.getByText('Could not load market choices')).toHaveCount(0);
+            await expect(page.getByText('Could not load Market choices')).toHaveCount(0);
             await saveScreenshot(page, 'oss-2005-3d-sales-channel-global-admin');
         });
     });

@@ -1,0 +1,67 @@
+---
+title: "StoreSelector"
+generated: true
+---
+## StoreSelectorProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-selector.tsx" sourceLine="30" packageName="@vendure/dashboard" since="4.0.0" />
+
+Props for [StoreSelector](/reference/dashboard/components/store-selector#storeselector).
+
+```ts title="Signature"
+interface StoreSelectorProps {
+    value: string | undefined;
+    onChange: (storeId: string) => void;
+    allStores?: { selected: boolean; onSelect: () => void };
+    label?: ReactNode;
+}
+```
+
+<div className="members-wrapper">
+
+### value
+
+<MemberInfo kind="property" type={`string | undefined`}   />
+
+
+### onChange
+
+<MemberInfo kind="property" type={`(storeId: string) => void`}   />
+
+
+### allStores
+
+<MemberInfo kind="property" type={`{ selected: boolean; onSelect: () => void }`}   />
+
+
+### label
+
+<MemberInfo kind="property" type={`ReactNode`}   />
+
+
+
+
+</div>
+## StoreSelector
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-selector.tsx" sourceLine="65" packageName="@vendure/dashboard" since="4.0.0" />
+
+Picks a Store from the paged and searchable list of the Stores the administrator covers, such
+as the Store a settings page shows in the All Stores scope. The default Store is named
+"Default Store".
+
+Use it for a toolbar or a form. Three other pickers exist because they do more than pick one
+Store from a list: `StorePickerDialog` (exported) picks several Stores with a confirm step and
+disables the Stores where a permission is missing; `ScopeEntityCombobox` picks Stores or
+Sellers for a role assignment, with disabled rows and notes; and the `Store` relation input of
+a custom field uses `RelationSelector`, which shows the picked Store as a chip.
+
+```ts title="Signature"
+function StoreSelector(props: Readonly<StoreSelectorProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/store-selector#storeselectorprops'>StoreSelectorProps</a>>`} />
+

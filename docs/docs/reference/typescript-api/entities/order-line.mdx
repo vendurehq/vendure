@@ -77,7 +77,7 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
     @Column({ type: 'varchar', nullable: true })
-    notPurchasableReason: NotPurchasableReason | null;
+    notPurchasableReason: NotPurchasableCause | null;
     @Column({ default: true })
     customerCanRemove: boolean;
     @Column({ default: true })
@@ -117,8 +117,6 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     proratedLineTax: number
     discounts: Discount[]
     setEmptyCharges() => ;
-    addAdjustment(adjustment: Adjustment) => ;
-    clearAdjustments(type?: AdjustmentType) => ;
     getUnitPriceForPromotion(withTax: boolean) => number;
 }
 ```
@@ -240,7 +238,7 @@ which, depending on the current Store, may or may not include tax.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/applied-price-list#appliedpricelist'>AppliedPriceList</a> | null`}  since="4.0.0"  />
 
 The [PriceList](/reference/typescript-api/entities/price-list#pricelist) that `listPrice` comes from, as the `metadata.appliedPriceList` of the
-price calculation that set it. A quote from `calculateLinePrices` records the
+price calculation that set it. A line price from `OrderPricingInput.linePrices` records the
 `metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
 example a price that an outer layer replaced without naming a list, or a line priced before
 v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
@@ -277,7 +275,7 @@ Whether the listPrice includes tax, which depends on the settings of the current
 
 ### charges
 
-<MemberInfo kind="property" type={`PricedCharge[]`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#pricedcharge'>PricedCharge</a>[]`}  since="4.0.0"  />
 
 Positive amounts on the line that are not part of its price, such as a deposit. They are
 included in `proratedLinePrice`.
@@ -289,7 +287,7 @@ Identifies a line that the [OrderPricingStrategy](/reference/typescript-api/orde
 unique within the Order. `null` for a line that the customer added.
 ### notPurchasableReason
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablecause'>NotPurchasableCause</a> | null`}  since="4.0.0"  />
 
 Why the line can't be bought, as found by the last check of the line, or `null` when it can.
 It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
@@ -422,26 +420,16 @@ left to discount.
 <MemberInfo kind="method" type={`() => `}   />
 
 
-### addAdjustment
-
-<MemberInfo kind="method" type={`(adjustment: Adjustment) => `}   />
-
-
-### clearAdjustments
-
-<MemberInfo kind="method" type={`(type?: AdjustmentType) => `}   />
-
-
 ### getUnitPriceForPromotion
 
 <MemberInfo kind="method" type={`(withTax: boolean) => number`}  since="3.9.0"  />
 
 The unit price that a promotion should discount, in the requested tax basis: the line price
-divided by the quantity, before rounding. For a line priced by
-`OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
-quantity. For other lines it is the `listPrice` converted to the requested tax basis. Since it
-is not rounded, a percentage discount on the unit price matches the same discount on the line
-total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithTax`.
+divided by the quantity, before rounding. For a line priced from a quote this is the quote
+divided by its quantity. For other lines it is the `listPrice` converted to the requested tax
+basis. Since it is not rounded, a percentage discount on the unit price matches the same
+discount on the line total. It can differ by a fraction of a cent from `unitPrice` or
+`unitPriceWithTax`.
 
 *Example*
 

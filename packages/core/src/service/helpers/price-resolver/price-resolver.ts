@@ -1,19 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
+import { isMysqlDatabase, isPostgresDialect, isSqliteDialect } from '../../../connection/database-type';
 import { escapeTablePath } from '../../../connection/escape-table-path';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { escapeQueryWithParameters } from '../../../migration-utils/migration-sql';
 import { PreviewResolutionKind, previewOverlayOf } from '../price-preview/preview-context';
 
 import {
@@ -89,7 +93,7 @@ export interface PriceListBuyerPriceItem {
  *
  * @internal
  */
-export const PRICE_LIST_RESOLUTION_CHUNK = 500;
+export const PRICE_LIST_RESOLUTION_CHUNK = IN_LIST_CHUNK_SIZE;
 
 /**
  * @description
@@ -104,7 +108,7 @@ export const PRICE_LIST_RESOLUTION_QUANTITIES = 20;
 /**
  * @description
  * The catalog prices of the offers of a variant in a Store: the shop's, if it has one, and those of
- * the Sellers with an `APPROVED` Listing of it there. A Seller's offer with no price in the
+ * the Sellers with a `LISTED` Listing of it there. A Seller's offer with no price in the
  * Seller's lists is `undefined`.
  *
  * @internal
@@ -127,7 +131,7 @@ interface ResolutionRow {
 
 interface ChunkResult {
     prices: Map<string, PriceListResolvedPrice>;
-    /** The APPROVED Listings of Sellers, per variant id */
+    /** The LISTED Listings of Sellers, per variant id */
     sellerListings: Map<string, Array<{ sellerId: ID; listingId: ID }>>;
 }
 
@@ -202,7 +206,7 @@ export class PriceResolver {
     /**
      * @description
      * The catalog prices of all offers of the variants in the Store: the shop's, as
-     * `resolveCatalogPrices()` gives them, and those of the Sellers with an `APPROVED` Listing.
+     * `resolveCatalogPrices()` gives them, and those of the Sellers with a `LISTED` Listing.
      * The shop's query also finds the Sellers' Listings, so a Store without Seller Listings for the
      * variants needs no other query. Otherwise all Sellers' offers are resolved in one batched
      * query per variant chunk, partitioned by `seller_id`.
@@ -223,8 +227,8 @@ export class PriceResolver {
         const prices = new Map<string, PriceListResolvedPrice>();
         const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
         const variantsWithSellers: ID[] = [];
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const result = await this.resolveChunk(ctx, chunk, shopScope, [], true, 'catalog');
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const result = await this.resolveChunk(ctx, pairChunk, shopScope, [], true, 'catalog');
             for (const [key, price] of result.prices) {
                 prices.set(key, price);
             }
@@ -277,8 +281,8 @@ export class PriceResolver {
         kind: PreviewResolutionKind,
     ): Promise<Map<string, PriceListResolvedPrice>> {
         const results = new Map<string, PriceListResolvedPrice>();
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const { prices } = await this.resolveChunk(ctx, chunk, scope, targetKeys, false, kind);
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const { prices } = await this.resolveChunk(ctx, pairChunk, scope, targetKeys, false, kind);
             for (const [key, price] of prices) {
                 results.set(key, price);
             }
@@ -298,11 +302,10 @@ export class PriceResolver {
             names: this.getNames(dataSource),
             targetCount: 1,
         });
-        for (let i = 0; i < variantIds.length; i += PRICE_LIST_RESOLUTION_CHUNK) {
-            const chunkIds = variantIds.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
+        for (const chunkIds of chunk(variantIds, PRICE_LIST_RESOLUTION_CHUNK)) {
             const parameters: Record<string, unknown> = {
                 storeId: scope.storeId,
-                approved: ListingStatus.APPROVED,
+                listed: ListingStatus.LISTED,
                 marketId: scope.marketId,
                 currencyCode: scope.currencyCode,
                 now: scope.now ?? new Date(),
@@ -314,7 +317,7 @@ export class PriceResolver {
                 targetType0: PUBLIC_BUYER_TARGET_TYPE,
                 targetId0: '',
             };
-            const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+            const [query, queryParameters] = escapeQueryWithParameters(dataSource.driver, sql, parameters);
             const rows: ResolutionRow[] = await this.connection
                 .getRepository(ctx, PriceList)
                 .query(query, queryParameters);
@@ -367,7 +370,7 @@ export class PriceResolver {
         const parameters: Record<string, unknown> = {
             storeId: scope.storeId,
             sellerId: scope.sellerId ?? null,
-            approved: ListingStatus.APPROVED,
+            listed: ListingStatus.LISTED,
             marketId: scope.marketId,
             currencyCode: scope.currencyCode,
             now: scope.now ?? preview?.now ?? new Date(),
@@ -398,7 +401,7 @@ export class PriceResolver {
             parameters[`marketPrice${n}`] = entry.price;
             parameters[`marketPit${n}`] = entry.pricesIncludeTax;
         });
-        const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+        const [query, queryParameters] = escapeQueryWithParameters(dataSource.driver, sql, parameters);
         const rows: ResolutionRow[] = await this.connection
             .getRepository(ctx, PriceList)
             .query(query, queryParameters);
@@ -538,26 +541,17 @@ function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
     });
 }
 
-function dialectOf(dataSource: DataSource): PriceResolverDialect {
-    switch (dataSource.options.type) {
-        case 'postgres':
-        case 'cockroachdb':
-            return 'postgres';
-        case 'mysql':
-        case 'mariadb':
-        case 'aurora-mysql':
-            return 'mysql';
-        case 'sqljs':
-        case 'better-sqlite3':
-        case 'capacitor':
-        case 'cordova':
-        case 'expo':
-        case 'nativescript':
-        case 'react-native':
-            return 'sqlite';
-        default:
-            throw new Error(
-                `The price-list resolver does not support the database type ${dataSource.options.type}`,
-            );
+/** @internal */
+export function dialectOf(dataSource: DataSource): PriceResolverDialect {
+    const type = dataSource.options.type;
+    if (isPostgresDialect(type)) {
+        return 'postgres';
     }
+    if (isMysqlDatabase(type)) {
+        return 'mysql';
+    }
+    if (isSqliteDialect(type)) {
+        return 'sqlite';
+    }
+    throw new Error(`The price-list resolver does not support the database type ${type}`);
 }

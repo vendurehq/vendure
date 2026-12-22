@@ -17,7 +17,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { ProductOptionGroupTranslation } from '../../entity/product-option-group/product-option-group-translation.entity';
@@ -27,18 +27,18 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
-import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
-import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
-} from '../helpers/utils/option-group-readability';
-import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
+} from '../helpers/scope/option-group-readability';
+import { getReadScope } from '../helpers/scope/owner-scope';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
+import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
+import { TranslatorService } from '../helpers/translator/translator.service';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ProductOptionService } from './product-option.service';
@@ -63,7 +63,7 @@ export class ProductOptionGroupService {
         private listQueryBuilder: ListQueryBuilder,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private storeEnabledChecker: StoreEnabledChecker,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
@@ -76,6 +76,9 @@ export class ProductOptionGroupService {
         const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
             relations: relations ?? ['options'],
             ctx,
+            // applyReadableOptionGroupFilter() limits the owners, and also reads the groups of the
+            // Products in the Store
+            owners: null,
             where: {
                 deletedAt: IsNull(),
             },
@@ -210,19 +213,19 @@ export class ProductOptionGroupService {
             return restrictToSellerRows(qb, ctx) ? qb.getCount() : Promise.resolve(0);
         }
         // A global context without a Store counts the Products of every Store
-        const storeId = getCatalogStoreIdOfRead(ctx);
+        const storeId = getReadScope(ctx).catalogStoreId;
         if (storeId == null) {
             return qb.getCount();
         }
         return qb
             .andWhere(
-                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
                     storeId,
                     'member',
-                    ctx,
                 ),
             )
             .getCount();
@@ -264,7 +267,7 @@ export class ProductOptionGroupService {
     ): Promise<Translated<ProductOptionGroup>> {
         // Only the owner, or a global admin, may edit the group's base data. Any Store which reads
         // the group may set its Store-scoped custom fields.
-        const existing = await this.getReadableGroupOrThrow(ctx, input.id, { relations: ['translations'] });
+        const existing = await this.getReadableOrThrow(ctx, input.id, { relations: ['translations'] });
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: existing,
             entityType: ProductOptionGroup,
@@ -290,7 +293,7 @@ export class ProductOptionGroupService {
      * will fail unless `force` is set to `true`.
      */
     async delete(ctx: RequestContext, id: ID, force: boolean = false): Promise<DeletionResponse> {
-        const optionGroup = await this.getReadableGroupOrThrow(ctx, id, {
+        const optionGroup = await this.getReadableOrThrow(ctx, id, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             relations: ['options', 'products'],
@@ -373,7 +376,7 @@ export class ProductOptionGroupService {
         return groups.filter(group => readable.some(r => idsAreEqual(r.id, group.id)));
     }
 
-    private async getReadableGroupOrThrow(
+    private async getReadableOrThrow(
         ctx: RequestContext,
         id: ID,
         options: VendureFindOneOptions<ProductOptionGroup> = {},

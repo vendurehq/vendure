@@ -1,5 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { LogicalOperator } from '@vendure/common/lib/generated-types';
+import { LogicalOperator, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import {
@@ -29,30 +29,31 @@ import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
-import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { applyOwnerFilter, isOwnedEntity } from '../../../connection/scope/owner-filter';
+import { isPoolScoped, restrictToPool, restrictToReadPool } from '../../../connection/scope/pool-scope';
 import {
     getSellerReadShape,
     readsSellerRowsOnly,
     restrictToSellerRows,
-} from '../../../connection/seller-read-scope';
+} from '../../../connection/scope/seller-read-scope';
+import { getStoreCatalogAssignment } from '../../../connection/scope/store-catalog-membership';
+import { getStoreScope, restrictToStore } from '../../../connection/scope/store-scope';
+import { joinTreeRelationsDynamically } from '../../../connection/tree-relations-qb-joiner';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
-import { getAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
-import { rowFilterSql } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { getAssignmentScopeId } from '../../../entity/store-assignment/assignment-scope-id';
+import { rowFilterSql } from '../../../entity/store-assignment/store-assignment-registry';
+import { getReadScope } from '../scope/owner-scope';
 import {
-    ChannelAssignmentService,
-    LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    StoreAssignmentService,
+    LOADED_STORE_ASSIGNMENT_PROPERTY,
     StoreCatalogCondition,
-} from '../channel-assignment/channel-assignment.service';
-import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
-import { isPoolScoped, restrictToPool, restrictToReadPool } from '../utils/pool-scope';
-import { getStoreScope, restrictToStore } from '../utils/store-scope';
-import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
+} from '../store-assignment/store-assignment.service';
 
 import { resolveCalculatedColumnJoin } from './calculated-column-join';
 import { getColumnMetadata } from './connection-utils';
 import { getCalculatedColumns } from './get-calculated-columns';
-import { parseFilterParams, WhereCondition, WhereGroup } from './parse-filter-params';
+import { LIKE_ESCAPE_CLAUSE, parseFilterParams, WhereCondition, WhereGroup } from './parse-filter-params';
 import { parseSortParams } from './parse-sort-params';
 import { createSqliteRegexpFunction } from './sqlite-regexp-function';
 
@@ -65,13 +66,13 @@ let existsSubqueryCounter = 0;
 /**
  * The alias of the assignment row joined when a list is scoped to a Store.
  */
-const CHANNEL_ASSIGNMENT_ALIAS = 'lqb__channelAssignment';
+const STORE_ASSIGNMENT_ALIAS = 'lqb__storeAssignment';
 
-// The value of the row column which lists the entity, in the enabledInChannel filter expression
+// The value of the row column which lists the entity, in the storeListingStatus filter expression
 const LISTED_VALUE_PARAM = 'lqb__listedValue';
 
-interface ChannelAssignmentJoin {
-    /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
+interface StoreAssignmentJoin {
+    /** The assignment entity: a Store assignment entity such as `ProductStore` */
     target: Type<any>;
     /** The property holding the owning entity's id, e.g. `productId` */
     ownerColumn: string;
@@ -82,8 +83,8 @@ interface ChannelAssignmentJoin {
     /**
      * Per-store properties used by the filter or sort which are an SQL expression on the row
      * rather than a column, mapped to the expression, for a Product, ProductVariant or Collection,
-     * whose members without a row read defaults: `enabledInChannel`, from the listed column of
-     * its row (filtering only: Boolean fields have no sort parameter), and the Store-scoped custom
+     * whose members without a row read defaults: `storeListingStatus`, from the listed column of
+     * its row (filtering only: enum fields have no sort parameter), and the Store-scoped custom
      * fields with a `defaultValue`.
      */
     expressions: Map<string, string>;
@@ -99,7 +100,7 @@ interface ChannelAssignmentJoin {
 }
 
 /** Whether a filter or sort of the list reads the assignment row, as a column or an expression */
-function usesAssignmentRow(join: ChannelAssignmentJoin | undefined): join is ChannelAssignmentJoin {
+function usesAssignmentRow(join: StoreAssignmentJoin | undefined): join is StoreAssignmentJoin {
     return !!join && (join.columns.size > 0 || join.expressions.size > 0);
 }
 
@@ -124,20 +125,25 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
     storeId?: ID;
     /**
      * @description
-     * Limits the list to {@link Owned} entities with any of the given owners, e.g.
-     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
-     * it with entities declared with {@link OwnerColumns}.
+     * Which owners a list of {@link Owned} entities is limited to. By default, with a `ctx` and
+     * no `storeId`, they are the owners which the context reads: every owner in a global context
+     * outside the Shop API, the Seller in a Seller context, and otherwise the global entities and
+     * those of the context's Store. A list with a `storeId` has no owner filter by default: the
+     * Store decides, and a Store's catalog also lists Seller-owned entities. Pass a list such as
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]` to list other owners, or `null` to list
+     * every owner. An empty array matches nothing. Only use it with entities declared with
+     * {@link OwnedColumns}.
      *
      * @since 4.0.0
      */
-    owners?: readonly EntityOwner[];
+    owners?: readonly EntityOwner[] | null;
     /**
      * @description
      * Which {@link CustomerPool} a list of {@link PoolScoped} entities is limited to. By default,
      * with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
      * the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
      * to list another pool, or `null` to list every pool, for example in a job that works on
-     * global data. Only use it with entities declared with {@link PoolScopedColumn}.
+     * global data. Only use it with entities declared with {@link PoolScopedColumns}.
      *
      * @since 4.0.0
      */
@@ -228,13 +234,13 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @description
      * When the list is scoped to a Store (`storeId`) and the entity has a Store assignment entity
      * (see {@link StoreAssignment}), loads the assignment row of that Store onto each entity.
-     * {@link ChannelAssignmentService}`.getAssignment()` then returns it without a further query,
+     * {@link StoreAssignmentService}`.getAssignment()` then returns it without a further query,
      * e.g. for a field resolver of per-Store data on each item of the list.
      *
      * @since 4.0.0
      * @default false
      */
-    loadChannelAssignment?: boolean;
+    loadStoreAssignment?: boolean;
     /**
      * @description
      * When the list is scoped to a Store (`storeId`) and the entity is a Product, ProductVariant or
@@ -325,7 +331,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     /** @internal */
@@ -379,6 +385,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: ListQueryOptions<T> = {},
         extendedOptions: ExtendedListQueryOptions<T> = {},
     ): SelectQueryBuilder<T> {
+        extendedOptions = this.resolveOwners(entity, extendedOptions);
         const sellerScope = this.resolveSellerScope(entity, extendedOptions);
         extendedOptions = sellerScope.extendedOptions;
         const storeOption = this.resolveStoreOption(entity, extendedOptions);
@@ -424,16 +431,18 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         const contextStoreId = extendedOptions.ctx ? getAssignmentScopeId(extendedOptions.ctx) : undefined;
         const withoutStore = extendedOptions.ctx != null && contextStoreId == null;
         const assignmentStoreId = membersOfStoreId ?? contextStoreId;
-        const channelAssignmentJoin =
+        const storeAssignmentJoin =
             assignmentStoreId != null || (membersOfStoreId == null && withoutStore)
-                ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap, {
+                ? this.getStoreAssignmentJoin(qb, entity, options, providedCustomPropertyMap, {
                       // Only a list restricted to the Store's members knows that a missing row is a
                       // member's, which reads the defaults
                       readsDefaults: membersOfStoreId != null,
+                      storeId: assignmentStoreId,
+                      ctx: extendedOptions.ctx,
                   })
                 : undefined;
         const customPropertyMap =
-            usesAssignmentRow(channelAssignmentJoin) && !providedCustomPropertyMap
+            usesAssignmentRow(storeAssignmentJoin) && !providedCustomPropertyMap
                 ? {}
                 : providedCustomPropertyMap;
         // Store the original customPropertyMap before normalization for EXISTS subquery generation.
@@ -443,16 +452,16 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         if (customPropertyMap) {
             this.normalizeCustomPropertyMap(customPropertyMap, options, qb);
         }
-        if (customPropertyMap && channelAssignmentJoin) {
+        if (customPropertyMap && storeAssignmentJoin) {
             // Columns of the assignment row (e.g. `ProductStore.enabled`) resolve against the row of
             // the Store, joined below.
-            for (const [property, columnPath] of channelAssignmentJoin.columns) {
-                customPropertyMap[property] = `${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath}`;
+            for (const [property, columnPath] of storeAssignmentJoin.columns) {
+                customPropertyMap[property] = `${STORE_ASSIGNMENT_ALIAS}.${columnPath}`;
             }
-            for (const [property, expression] of channelAssignmentJoin.expressions) {
+            for (const [property, expression] of storeAssignmentJoin.expressions) {
                 customPropertyMap[property] = expression;
             }
-            qb.setParameters(channelAssignmentJoin.expressionParameters);
+            qb.setParameters(storeAssignmentJoin.expressionParameters);
         }
 
         const customFieldsForType = this.configService.customFields[entity.name as keyof CustomFields];
@@ -463,7 +472,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             dataSource,
             entity,
             sortParams,
-            this.selectSortExpressions(qb, customPropertyMap, channelAssignmentJoin, sortParams),
+            this.selectSortExpressions(qb, customPropertyMap, storeAssignmentJoin, sortParams),
             qb.alias,
             customFieldsForType,
         );
@@ -503,13 +512,13 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         }
 
         if (membersOfStoreId != null) {
-            this.joinStoreMembers(qb, entity, membersOfStoreId, channelAssignmentJoin, sortParams, {
-                loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
+            this.joinStoreMembers(qb, entity, membersOfStoreId, storeAssignmentJoin, sortParams, {
+                loadStoreAssignment: extendedOptions.loadStoreAssignment ?? false,
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
                 ctx: extendedOptions.ctx,
             });
-        } else if (usesAssignmentRow(channelAssignmentJoin)) {
-            this.leftJoinStoreAssignment(qb, assignmentStoreId, channelAssignmentJoin, sortParams);
+        } else if (usesAssignmentRow(storeAssignmentJoin)) {
+            this.leftJoinStoreAssignment(qb, assignmentStoreId, storeAssignmentJoin, sortParams);
         }
 
         qb.orderBy(sort);
@@ -751,10 +760,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return 'IN';
         } else if (clause.includes(' NOT IN ')) {
             return 'NOT IN';
+        } else if (clause.includes(' NOT LIKE ') || clause.includes(' NOT ILIKE ')) {
+            // Before ' ILIKE ', which ' NOT ILIKE ' contains
+            return clause.includes('ILIKE') ? 'NOT ILIKE' : 'NOT LIKE';
         } else if (clause.includes(' ILIKE ')) {
             return 'ILIKE';
-        } else if (clause.includes(' NOT LIKE ') || clause.includes(' NOT ILIKE ')) {
-            return clause.includes('ILIKE') ? 'NOT ILIKE' : 'NOT LIKE';
         } else if (clause.includes(' LIKE ')) {
             return 'LIKE';
         } else if (clause.includes(' IS NULL')) {
@@ -788,6 +798,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return `${col} IS NOT NULL`;
         } else if (operator === 'BETWEEN') {
             return `${col} BETWEEN :${paramKey}_a AND :${paramKey}_b`;
+        } else if (operator.endsWith('LIKE')) {
+            return `${col} ${operator} :${paramKey} ${LIKE_ESCAPE_CLAUSE}`;
         }
         return `${col} ${operator} :${paramKey}`;
     }
@@ -874,6 +886,31 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
+     * Resolves the `owners` option: a list of an {@link Owned} entity with a `ctx` is limited by
+     * default to the owners which the context reads, as a list of a PoolScoped entity is to its
+     * pool. The same owners decide `isReadableOwned()`, so a list and a single read agree. A list
+     * with a `storeId` gets no default: the Store decides, and a Store's catalog also has
+     * Seller-owned entities, which the owners of the context would leave out.
+     */
+    private resolveOwners<T extends VendureEntity>(
+        entity: Type<T>,
+        extendedOptions: ExtendedListQueryOptions<T>,
+    ): ExtendedListQueryOptions<T> {
+        const { owners, ctx } = extendedOptions;
+        if (
+            owners !== undefined ||
+            !ctx ||
+            // A Store scopes the list instead. An undefined storeId scopes nothing, so the owners
+            // still apply.
+            extendedOptions.storeId != null ||
+            !isOwnedEntity(this.connection.rawConnection.getMetadata(entity))
+        ) {
+            return extendedOptions;
+        }
+        return { ...extendedOptions, owners: getReadScope(ctx).ownersOf(entity) };
+    }
+
+    /**
      * In a Seller context, a list reads only the Seller's rows (see {@link restrictToSellerRows}),
      * which replaces the Store, owner and pool scoping the caller asks for: a Seller's own
      * rows are in no Store, and a Store it names narrows only its records. An entity type with no
@@ -889,7 +926,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return { extendedOptions };
         }
         const metadata = this.connection.rawConnection.getMetadata(entity);
-        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        // A Seller context may pass no Store (see `ReadScope.storeId`): the key alone scopes its read
         const scoped =
             'storeId' in extendedOptions ||
             extendedOptions.owners != null ||
@@ -948,45 +985,45 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         qb: SelectQueryBuilder<any>,
         entity: Type<any>,
         storeId: ID,
-        channelAssignmentJoin: ChannelAssignmentJoin | undefined,
+        storeAssignmentJoin: StoreAssignmentJoin | undefined,
         sortParams: Record<string, unknown>,
         options: {
-            loadChannelAssignment: boolean;
+            loadStoreAssignment: boolean;
             storeCatalogCondition: StoreCatalogCondition;
             ctx?: RequestContext;
         },
     ) {
-        if (!channelAssignmentJoin) {
-            this.channelAssignmentService.restrictToStoreMembers(qb, entity, qb.alias, storeId);
+        if (!storeAssignmentJoin) {
+            this.storeAssignmentService.restrictToStoreMembers(qb, entity, qb.alias, storeId);
             return;
         }
-        const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns, rowFilter } = storeAssignmentJoin;
         const condition =
-            `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :membersOfStoreId${rowFilter}`;
+            `${STORE_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
+            `AND ${STORE_ASSIGNMENT_ALIAS}.${scopeColumn} = :membersOfStoreId${rowFilter}`;
         // A Product, Collection or ProductVariant can be in a Store without a row there (see storeCatalogCondition),
         // so the list is restricted by the Store's condition and the row is left-joined. For any other
         // entity, the row decides, so it is inner-joined.
         // A filter or sort on a Store-scoped custom field reads a member without a row as its
         // default (see addStoreScopedDefaultExpressions).
-        const storeCondition = this.channelAssignmentService.storeCatalogCondition(
+        const storeCondition = this.storeAssignmentService.storeCatalogCondition(
+            options.ctx ?? RequestContext.empty(),
             qb,
             entity,
             qb.alias,
             storeId,
             options.storeCatalogCondition,
-            options.ctx,
         );
         if (storeCondition) {
             qb.andWhere(storeCondition);
         }
         const join = storeCondition ? 'left' : 'inner';
         const parameters = { membersOfStoreId: storeId };
-        if (options.loadChannelAssignment) {
+        if (options.loadStoreAssignment) {
             qb[`${join}JoinAndMapOne`](
-                `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,
+                `${qb.alias}.${LOADED_STORE_ASSIGNMENT_PROPERTY}`,
                 target,
-                CHANNEL_ASSIGNMENT_ALIAS,
+                STORE_ASSIGNMENT_ALIAS,
                 condition,
                 parameters,
             );
@@ -996,9 +1033,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // distinct-id subquery of a paginated query by selected columns only.
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
-            qb[`${join}JoinAndSelect`](target, CHANNEL_ASSIGNMENT_ALIAS, condition, parameters);
+            qb[`${join}JoinAndSelect`](target, STORE_ASSIGNMENT_ALIAS, condition, parameters);
         } else {
-            qb[`${join}Join`](target, CHANNEL_ASSIGNMENT_ALIAS, condition, parameters);
+            qb[`${join}Join`](target, STORE_ASSIGNMENT_ALIAS, condition, parameters);
         }
     }
 
@@ -1010,22 +1047,22 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     private leftJoinStoreAssignment(
         qb: SelectQueryBuilder<any>,
         storeId: ID | undefined,
-        channelAssignmentJoin: ChannelAssignmentJoin,
+        storeAssignmentJoin: StoreAssignmentJoin,
         sortParams: Record<string, unknown>,
     ) {
-        const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns, rowFilter } = storeAssignmentJoin;
         const condition =
-            `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id AND ` +
+            `${STORE_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id AND ` +
             (storeId == null
                 ? '1 = 0'
-                : `${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentStoreId${rowFilter}`);
+                : `${STORE_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentStoreId${rowFilter}`);
         const parameters = storeId == null ? {} : { assignmentStoreId: storeId };
         // Selected only when sorting on one of its columns, as in joinStoreMembers()
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
-            qb.leftJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, parameters);
+            qb.leftJoinAndSelect(target, STORE_ASSIGNMENT_ALIAS, condition, parameters);
         } else {
-            qb.leftJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, parameters);
+            qb.leftJoin(target, STORE_ASSIGNMENT_ALIAS, condition, parameters);
         }
     }
 
@@ -1034,20 +1071,25 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * columns on its rows. When the list is scoped to a Store, it is joined on the assignment row of
      * that Store (see `joinStoreMembers()`), and a filter or sort on such a column is resolved
      * against that row. A column is exposed under its own name,
-     * or as `<name>InChannel` if the entity itself has a column of that name (e.g.
-     * `ProductStore.enabled` → `enabledInChannel`, since `Product.enabled` is the global value).
+     * or as `<name>InStore` if the entity itself has a column of that name. The column which lists
+     * a Product, ProductVariant or Collection in the Store (`ProductStore.enabled`, a Listing's
+     * `status`) is not exposed: `storeListingStatus` reads it, also for a member without a row.
      *
      * Returns `undefined` if the entity has no Store assignment entity. `columns` maps the
      * per-Store properties used by the filter or sort to their property paths.
      */
-    private getChannelAssignmentJoin<T extends VendureEntity>(
+    private getStoreAssignmentJoin<T extends VendureEntity>(
         qb: SelectQueryBuilder<any>,
         entity: Type<T>,
         options: ListQueryOptions<T>,
         providedCustomPropertyMap: { [name: string]: string } | undefined,
-        { readsDefaults }: { readsDefaults: boolean },
-    ): ChannelAssignmentJoin | undefined {
-        const assignment = this.channelAssignmentService.getMetadata(entity);
+        {
+            readsDefaults,
+            storeId,
+            ctx,
+        }: { readsDefaults: boolean; storeId: ID | undefined; ctx: RequestContext | undefined },
+    ): StoreAssignmentJoin | undefined {
+        const assignment = this.storeAssignmentService.getMetadata(entity);
         if (!assignment) {
             return;
         }
@@ -1063,7 +1105,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         ]);
         // Maps the filter/sort property to the column's property path on the assignment entity
         const columns = new Map<string, string>();
+        const listedProperty = getStoreCatalogAssignment(entity) ? assignment.listedWhen.property : undefined;
         for (const column of qb.connection.getMetadata(assignment.target).columns) {
+            if (column.propertyName === listedProperty) {
+                continue;
+            }
             // The foreign key of a Store-scoped single relation custom field (`<name>Id`) is a
             // relation column too, but can be filtered and sorted by
             const isCustomFieldRelation =
@@ -1071,9 +1117,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             if (column.isPrimary || (column.relationMetadata && !isCustomFieldRelation)) {
                 continue;
             }
-            // A column which clashes with one of those names is exposed as `<name>InChannel`
+            // A column which clashes with one of those names is exposed as `<name>InStore`
             const property = reserved.has(column.propertyName)
-                ? `${column.propertyName}InChannel`
+                ? `${column.propertyName}InStore`
                 : column.propertyName;
             if (this.customPropertyIsBeingUsed(property, options)) {
                 columns.set(property, column.propertyPath);
@@ -1088,25 +1134,23 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 columns.set(relationName, column.propertyPath);
             }
         }
-        // `enabledInChannel` of an entity which a Store can list without a row (a Product,
-        // ProductVariant or Collection): whether its row lists it, by the row's own listed column
-        // (`ProductStore.enabled`, a Listing's `status`). A member without a row is listed.
+        // `storeListingStatus` of an entity which a Store can list without a row (a Product,
+        // ProductVariant or Collection): `LISTED` or `PAUSED` by its row's own listed column
+        // (`ProductStore.enabled`, a Listing's `status`). An entity without a row is `LISTED` if the
+        // Store has it implicitly, and otherwise `NOT_LISTED`, also when a Seller's Listing makes it
+        // a member. Null without a Store.
         const expressions = new Map<string, string>();
         const expressionParameters: Record<string, unknown> = {};
         if (
             getStoreCatalogAssignment(entity) &&
-            !reserved.has('enabledInChannel') &&
-            this.isPropertyUsedInFilter('enabledInChannel', options.filter as FilterParameter<any>)
+            !reserved.has('storeListingStatus') &&
+            this.isPropertyUsedInFilter('storeListingStatus', options.filter as FilterParameter<any>)
         ) {
-            const { property: listedProperty, listed } = assignment.listedWhen;
-            const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
             expressions.set(
-                'enabledInChannel',
-                `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
+                'storeListingStatus',
+                this.storeListingStatusExpression(qb, entity, assignment, { storeId, ctx }),
             );
-            expressionParameters[LISTED_VALUE_PARAM] = listed;
-            // The expression replaces the plain column, e.g. ProductStore.enabled as enabledInChannel
-            columns.delete('enabledInChannel');
+            expressionParameters[LISTED_VALUE_PARAM] = assignment.listedWhen.listed;
         }
         const sortSelects = new Map<string, { expression: string; alias: string }>();
         if (readsDefaults && getStoreCatalogAssignment(entity)) {
@@ -1118,8 +1162,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 expressionParameters,
             );
             for (const [property, expression] of expressions) {
-                if (property !== 'enabledInChannel') {
-                    sortSelects.set(property, { expression, alias: `lqb__sort_${property}` });
+                if (property !== 'storeListingStatus') {
+                    // In lower case: TypeORM 0.3 leaves the alias of an order by unquoted on PostgreSQL,
+                    // which folds a mixed-case name to lower case, so it would not match the select.
+                    sortSelects.set(property, { expression, alias: `lqb__sort_${property.toLowerCase()}` });
                 }
             }
         }
@@ -1131,8 +1177,39 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             expressions,
             expressionParameters,
             sortSelects,
-            rowFilter: rowFilterSql(assignment, CHANNEL_ASSIGNMENT_ALIAS),
+            rowFilter: rowFilterSql(assignment, STORE_ASSIGNMENT_ALIAS),
         };
+    }
+
+    /**
+     * The SQL expression of `storeListingStatus` (see `getStoreAssignmentJoin()`), which gives the
+     * same status as `StoreAssignmentService.getStoreListingStatuses()`. Without a row, the `listed`
+     * condition holds just when the Store has the entity implicitly.
+     */
+    private storeListingStatusExpression(
+        qb: SelectQueryBuilder<any>,
+        entity: Type<any>,
+        assignment: { listedWhen: { property: string } },
+        { storeId, ctx }: { storeId: ID | undefined; ctx: RequestContext | undefined },
+    ): string {
+        if (storeId == null) {
+            return 'NULL';
+        }
+        const column = `${STORE_ASSIGNMENT_ALIAS}.${assignment.listedWhen.property}`;
+        const implicit = this.storeAssignmentService.storeCatalogConditionOrThrow(
+            ctx ?? RequestContext.empty(),
+            qb,
+            entity,
+            qb.alias,
+            storeId,
+            'listed',
+        );
+        return (
+            `(CASE WHEN ${column} IS NULL THEN ` +
+            `(CASE WHEN ${implicit} THEN '${StoreListingStatus.LISTED}' ELSE '${StoreListingStatus.NOT_LISTED}' END) ` +
+            `WHEN ${column} = :${LISTED_VALUE_PARAM} THEN '${StoreListingStatus.LISTED}' ` +
+            `ELSE '${StoreListingStatus.PAUSED}' END)`
+        );
     }
 
     /**
@@ -1169,14 +1246,14 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     private selectSortExpressions(
         qb: SelectQueryBuilder<any>,
         customPropertyMap: { [name: string]: string } | undefined,
-        channelAssignmentJoin: ChannelAssignmentJoin | undefined,
+        storeAssignmentJoin: StoreAssignmentJoin | undefined,
         sortParams: Record<string, unknown>,
     ): { [name: string]: string } | undefined {
-        if (!customPropertyMap || !channelAssignmentJoin?.sortSelects.size) {
+        if (!customPropertyMap || !storeAssignmentJoin?.sortSelects.size) {
             return customPropertyMap;
         }
         const sortMap = { ...customPropertyMap };
-        for (const [property, { expression, alias }] of channelAssignmentJoin.sortSelects) {
+        for (const [property, { expression, alias }] of storeAssignmentJoin.sortSelects) {
             if (sortParams[property]) {
                 qb.addSelect(expression, alias);
                 sortMap[property] = alias;
@@ -1209,8 +1286,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             const parameter = `lqb__default_${property}`;
             expressions.set(
                 property,
-                `(CASE WHEN ${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} IS NULL THEN :${parameter} ` +
-                    `ELSE ${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath} END)`,
+                `(CASE WHEN ${STORE_ASSIGNMENT_ALIAS}.${ownerColumn} IS NULL THEN :${parameter} ` +
+                    `ELSE ${STORE_ASSIGNMENT_ALIAS}.${columnPath} END)`,
             );
             parameters[parameter] = field.defaultValue;
         }

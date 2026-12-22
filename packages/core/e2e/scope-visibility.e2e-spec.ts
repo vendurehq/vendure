@@ -20,9 +20,14 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    getStoreDocument,
+    updateStoreIdDocument,
+} from './graphql/shared-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
-
 /**
  * What an Administrator sees of the Stores and Sellers depends on the scopes they hold a
  * permission at, and the grantable scopes of a Role are found without a check per Store.
@@ -60,10 +65,10 @@ describe('Scope visibility', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        sellerOne = (await adminClient.query(CREATE_SELLER, { input: { name: 'Seller one' } })).createSeller
-            .id;
-        sellerTwo = (await adminClient.query(CREATE_SELLER, { input: { name: 'Seller two' } })).createSeller
-            .id;
+        sellerOne = (await adminClient.query(createSellerDocument, { input: { name: 'Seller one' } }))
+            .createSeller.id;
+        sellerTwo = (await adminClient.query(createSellerDocument, { input: { name: 'Seller two' } }))
+            .createSeller.id;
         storeA = await createTestStore('visibility-a');
         storeB = await createTestStore('visibility-b');
         storeC = await createTestStore('visibility-c');
@@ -133,9 +138,9 @@ describe('Scope visibility', () => {
 
         expect(await codesOfStores()).toEqual({ codes: ['visibility-a'], totalItems: 1 });
         // Single-entity store(id) and seller(id) enforce the same visibility rules
-        const { store: ownStore } = await adminClient.query(STORE_BY_ID, { id: storeA.id });
+        const { store: ownStore } = await adminClient.query(getStoreDocument, { id: storeA.id });
         expect(ownStore?.code).toBe('visibility-a');
-        const { store: otherStore } = await adminClient.query(STORE_BY_ID, { id: storeB.id });
+        const { store: otherStore } = await adminClient.query(getStoreDocument, { id: storeB.id });
         expect(otherStore).toBeNull();
         // A Seller is linked to a Store only through its Listings, so a Store Administrator holds
         // ReadSeller for no Seller
@@ -159,12 +164,12 @@ describe('Scope visibility', () => {
 
         const stores = await server.app
             .get(StoreService)
-            .findCovered(ctx, undefined, { permissions: [Permission.ReadSeller] });
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         // A Seller assignment covers no Store
         expect(stores.items).toEqual([]);
         const sellers = await server.app
             .get(SellerService)
-            .findAllVisible(ctx, undefined, [Permission.ReadSeller]);
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         expect(sellers.items).toHaveLength(1);
         const { entityIdStrategy } = server.app.get(ConfigService).entityOptions;
         expect(idsAreEqual(sellers.items[0].id, entityIdStrategy.decodeId(sellerTwo))).toBe(true);
@@ -184,7 +189,7 @@ describe('Scope visibility', () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', user });
         const sellerStores = await server.app
             .get(StoreService)
-            .findCovered(ctx, undefined, { permissions: [Permission.ReadSeller] });
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         expect(sellerStores.items.map(store => store.code)).toEqual(['visibility-b']);
         const { sellers } = await adminClient.query(SELLERS);
         // A Seller is not linked to the Store, so ReadSeller in Store B shows no Seller
@@ -305,14 +310,14 @@ describe('Scope visibility', () => {
             const expected = new Map<string, { global: boolean; stores: string[]; sellers: string[] }>();
             for (const role of roles) {
                 const entry = { global: false, stores: [] as string[], sellers: [] as string[] };
-                entry.global = await roleService.canGrant(ctx, role.id, { storeId: null, sellerId: null });
+                entry.global = await roleService.canGrant(ctx, role.id, { kind: 'global' });
                 for (const storeId of stores) {
-                    if (await roleService.canGrant(ctx, role.id, { storeId, sellerId: null })) {
+                    if (await roleService.canGrant(ctx, role.id, { kind: 'store', storeId })) {
                         entry.stores.push(String(storeId));
                     }
                 }
                 for (const sellerId of sellers) {
-                    if (await roleService.canGrant(ctx, role.id, { storeId: null, sellerId })) {
+                    if (await roleService.canGrant(ctx, role.id, { kind: 'seller', sellerId })) {
                         entry.sellers.push(String(sellerId));
                     }
                 }
@@ -376,7 +381,7 @@ describe('Scope visibility', () => {
             const created = await createTestStore('visibility-cache');
             expect(clear).not.toHaveBeenCalled();
 
-            await adminClient.query(UPDATE_STORE, {
+            await adminClient.query(updateStoreIdDocument, {
                 input: { id: created.id, trackInventory: false },
             });
             expect(clear).toHaveBeenCalled();
@@ -404,31 +409,6 @@ const SELLERS = graphql(`
                 id
             }
             totalItems
-        }
-    }
-`);
-
-const CREATE_SELLER = graphql(`
-    mutation VisibilityCreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
-const STORE_BY_ID = graphql(`
-    query VisibilityStore($id: ID!) {
-        store(id: $id) {
-            id
-            code
-        }
-    }
-`);
-
-const UPDATE_STORE = graphql(`
-    mutation VisibilityUpdateStore($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
         }
     }
 `);

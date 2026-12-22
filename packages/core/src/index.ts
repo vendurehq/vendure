@@ -1,8 +1,10 @@
 export {
     AdjustmentType,
     AssetType,
+    AssortmentMode,
     CurrencyCode,
     LanguageCode,
+    ListingStatus,
     Permission,
 } from '@vendure/common/lib/generated-types';
 export * from '@vendure/common/lib/shared-types';

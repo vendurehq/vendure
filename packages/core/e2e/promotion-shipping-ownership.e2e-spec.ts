@@ -21,10 +21,10 @@ import {
     writeV3ChannelOfStore,
     writeV3DefaultChannel,
 } from './fixtures/v3-channels/v3-channel-tables';
+import { graphql } from './graphql/graphql-admin';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
-
 /**
  * Promotions and ShippingMethods are owned by a Store or a Seller, never globally.
  */
@@ -49,13 +49,13 @@ const UPDATE_PROMOTION = gql`
         }
     }
 `;
-const DELETE_PROMOTION = gql`
+const DELETE_PROMOTION = graphql(`
     mutation ($id: ID!) {
         deletePromotion(id: $id) {
             result
         }
     }
-`;
+`);
 const PROMOTIONS = gql`
     query {
         promotions {
@@ -427,7 +427,7 @@ describe('Promotion and ShippingMethod owners', () => {
         `);
         await shopClient.query(gql`
             mutation {
-                setOrderShippingMethod(shippingMethodId: ["T_${methodId}"]) {
+                setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "T_${methodId}" }]) {
                     ... on Order {
                         id
                     }

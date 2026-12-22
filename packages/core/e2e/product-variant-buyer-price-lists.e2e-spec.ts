@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
@@ -13,6 +15,9 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-shop';
+import { createListDocument } from './graphql/shared-definitions';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 /** The Customers who are in the "gold" tier. */
 const goldCustomerIds = new Set<string>();
 
@@ -29,21 +34,7 @@ class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
     }
 }
 
-const CREATE_LIST = gql`
-    mutation ($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-const UPSERT_ENTRIES = gql`
-    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-        }
-    }
-`;
-const BUYER_PRICE = gql`
+const BUYER_PRICE = graphql(`
     query ($id: ID!) {
         buyerPrice(productVariantId: $id) {
             price
@@ -55,7 +46,7 @@ const BUYER_PRICE = gql`
             }
         }
     }
-`;
+`);
 
 describe('Buyer prices from targeted price lists', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -117,7 +108,7 @@ describe('Buyer prices from targeted price lists', () => {
             priority: number,
             target?: { type: string; targetId: string },
         ) {
-            const { createPriceList } = await adminClient.query(CREATE_LIST, {
+            const { createPriceList } = await adminClient.query(createListDocument, {
                 input: {
                     owner: { kind: 'STORE', storeId },
                     name: code,
@@ -127,10 +118,9 @@ describe('Buyer prices from targeted price lists', () => {
                     targets: target ? [target] : undefined,
                 },
             });
-            await adminClient.query(UPSERT_ENTRIES, {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price }],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                { productVariantId: variantId, type: 'FIXED_PRICE', price },
+            ]);
         }
 
         // Each list prices one variant, so that the cases stay independent
@@ -154,8 +144,8 @@ describe('Buyer prices from targeted price lists', () => {
     async function pricesOf(variantId: string) {
         const { buyerPrice, product } = await shopClient.query(BUYER_PRICE, { id: variantId });
         return {
-            buyer: buyerPrice.price,
-            catalog: product.variants.find((v: any) => v.id === variantId).price,
+            buyer: buyerPrice!.price,
+            catalog: product!.variants.find(v => v.id === variantId)!.price,
         };
     }
 

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -134,16 +136,21 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
             invalidateTags: cacheInvalidateTags,
         };
         const requestCache = new RequestContextCacheService();
-        const resolveBuyerPrices = vi.fn(async (_ctx, items: Array<{ productVariantId: unknown }>) =>
-            items.map(
-                (_, i) =>
-                    options.resolvedPrices?.[i] ?? {
-                        price: 750,
-                        pricesIncludeTax: false,
-                        priceListId: 200,
-                        priceListCode: 'vip-usd',
-                    },
-            ),
+        const resolveBuyerPrices = vi.fn(
+            async (
+                _ctx: unknown,
+                items: Array<{ productVariantId: unknown }>,
+                _options?: { targetKeys: BuyerTargetKey[] },
+            ) =>
+                items.map(
+                    (_, i) =>
+                        options.resolvedPrices?.[i] ?? {
+                            price: 750,
+                            pricesIncludeTax: false,
+                            priceListId: 200,
+                            priceListCode: 'vip-usd',
+                        },
+                ),
         );
         const priceResolver = { resolveBuyerPrices };
         const productPriceApplicator = {
@@ -338,7 +345,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
         // Both variants resolved in a single batched resolveBuyerPrices call with only the matched key
         expect(resolveBuyerPrices).toHaveBeenCalledTimes(1);
         expect(resolveBuyerPrices.mock.calls[0][1]).toHaveLength(2);
-        expect(resolveBuyerPrices.mock.calls[0][2].targetKeys).toEqual([
+        expect(resolveBuyerPrices.mock.calls[0][2]!.targetKeys).toEqual([
             { type: 'customerGroup', targetId: '7' },
         ]);
 

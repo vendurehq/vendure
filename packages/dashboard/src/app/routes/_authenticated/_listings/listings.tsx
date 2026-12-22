@@ -7,12 +7,12 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
+import { ListingStatusActions } from '../../../common/listings/listing-status-actions.js';
+import { ListingStatusBadge } from '../../../common/listings/listing-status-badge.js';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
-import { ListingStatusActions } from './components/listing-status-actions.js';
-import { ListingStatusBadge } from './components/listing-status-badge.js';
 import { NewListingDialog } from './components/new-listing-dialog.js';
 import { useListings } from './hooks/use-listings.js';
 import { listingsListDocument } from './listings.graphql.js';
@@ -194,7 +194,7 @@ function ListingList() {
                     title: t`Status`,
                     options: [
                         { label: t`Pending`, value: 'PENDING' },
-                        { label: t`Approved`, value: 'APPROVED' },
+                        { label: t`Listed`, value: 'LISTED' },
                         { label: t`Paused`, value: 'PAUSED' },
                     ],
                 },
@@ -217,7 +217,7 @@ function ListingList() {
                 </ActionBarItem>
             ) : null}
             {canCreateListing && sellerId ? (
-                <ActionBarItem itemId="create-listing-button" requiresPermission={['UpdateListing']}>
+                <ActionBarItem itemId="create-listing-button" requiresPermission={['CreateListing']}>
                     <NewListingDialog
                         open={newDialogOpen}
                         onOpenChange={setNewDialogOpen}

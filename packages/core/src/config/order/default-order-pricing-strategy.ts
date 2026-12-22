@@ -20,7 +20,6 @@ import {
     PricedAdjustment,
     PricedCharge,
     PricedTaxLine,
-    TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { cachedPriceValues } from '../../common/order-pricing/part-price-cache';
 import {
@@ -40,7 +39,7 @@ import {
 } from '../../common/order-pricing/reconcile-gross-amounts';
 import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
-import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
+import { StoredTaxLine, sumTaxAmounts, TaxRateLine, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import type { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -230,8 +229,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const priced = await this.applyFinalTax(ctx, order, paidTaxLines, paidParts);
         // A line that a modification lowered keeps its stored values, unless the promotions
         // changed its adjustments
-        priced.lines = priced.lines.map(result => {
-            const line = order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+        priced.lines = priced.lines.map((result, i) => {
+            // The results are in the order of the lines, so the line at the same position is tried first
+            const line = idsAreEqual(order.lines[i]?.id, result.orderLineId)
+                ? order.lines[i]
+                : order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
             const kept = line && keptLines.get(line);
             if (kept && kept.adjustments === adjustmentsKey(line)) {
                 return structuredClone(kept.result);

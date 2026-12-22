@@ -6,12 +6,14 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import {
     AccountRegistrationEvent,
     CustomerService,
+    CustomerStore,
     CustomerStoreLinkService,
     EventBus,
     mergeConfig,
     Order,
     OrderPlacedEvent,
     RequestContextService,
+    StoreLinkEvent,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -19,6 +21,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ResultOf } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAddressDocument,
@@ -41,7 +44,6 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
-
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
 
 const SECOND_CHANNEL_TOKEN = 'second_channel_token';
@@ -352,7 +354,7 @@ describe('Customers linked to Stores', () => {
             await adminClient.asSuperAdmin();
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { customer } = await adminClient.query(GET_STORE_NOTE, { id: firstCustomer.id });
-            expect(customer.customFields.storeNote).toBeNull();
+            expect(customer!.customFields.storeNote).toBeNull();
         });
 
         it(
@@ -489,6 +491,27 @@ describe('Customers linked to Stores', () => {
                 { timeout: 2000, interval: 100 },
             );
             shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        });
+
+        // Customer links publish the StoreLinkEvent which every StoreLink publishes
+        it('publishes a StoreLinkEvent of the CustomerStore link on link and unlink', async () => {
+            const events: StoreLinkEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(StoreLinkEvent)
+                .subscribe(event => events.push(event));
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const customerId = secondCustomer.id.replace('T_', '');
+            const storeId = await storeIdOfToken(THIRD_CHANNEL_TOKEN);
+            const linkService = server.app.get(CustomerStoreLinkService);
+            await linkService.linkToStore(ctx, customerId, storeId);
+            await linkService.unlinkFromStore(ctx, customerId, storeId);
+            await vi.waitFor(() => expect(events).toHaveLength(2), { timeout: 2000, interval: 50 });
+            subscription.unsubscribe();
+            expect(events.map(e => [e.linkEntity, String(e.rootId), String(e.storeId), e.type])).toEqual([
+                [CustomerStore, customerId, String(storeId), 'linked'],
+                [CustomerStore, customerId, String(storeId), 'unlinked'],
+            ]);
         });
 
         it('links the Customer of an order placed in a Store', async () => {
@@ -688,7 +711,7 @@ const UPDATE_STORE_NOTE = gql`
     }
 `;
 
-const GET_STORE_NOTE = gql`
+const GET_STORE_NOTE = graphql(`
     query GetStoreNote($id: ID!) {
         customer(id: $id) {
             id
@@ -697,13 +720,13 @@ const GET_STORE_NOTE = gql`
             }
         }
     }
-`;
+`);
 
-const DELETE_CUSTOMER_WITH_MESSAGE = gql`
+const DELETE_CUSTOMER_WITH_MESSAGE = graphql(`
     mutation DeleteCustomerWithMessage($id: ID!) {
         deleteCustomer(id: $id) {
             result
             message
         }
     }
-`;
+`);

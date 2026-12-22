@@ -25,6 +25,7 @@
         "build": "node ../../scripts/tooling/assert-typescript-7.cjs && rimraf dist && tsc -p ./build/tsconfig.build.json && tsc -p ./build/tsconfig.cli.json && tsx build/copy-static.ts build",
         "watch": "concurrently npm:tsc:watch npm:copy:watch",
         "lint": "oxlint --fix .",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
         "test": "vitest --config vitest.config.mts --run --typecheck",
         "e2e": "cross-env PACKAGE=core vitest --config ../../tools/e2e/vitest.config.mts --run",
         "e2e:watch": "cross-env PACKAGE=core vitest --config ../../tools/e2e/vitest.config.mts",

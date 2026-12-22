@@ -17,6 +17,10 @@ msgstr ""
 msgid "You do not have permission to create new options. Choose an existing option."
 msgstr "You do not have permission to create new options. Choose an existing option."
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No Sales Channels in this Store"
+msgstr "No Sales Channels in this Store"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Full Name"
@@ -52,10 +56,9 @@ msgstr "Failed to create the price list"
 msgid "The countries stay available in other zones."
 msgstr "The countries stay available in other zones."
 
-#. placeholder {0}: audiences.channels.get(id) ?? id
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel · {0}"
-msgstr "Sales channel · {0}"
+#~ msgid "Sales channel · {0}"
+#~ msgstr "Sales channel · {0}"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Next page"
@@ -86,7 +89,7 @@ msgstr "No buyer price changes"
 msgid "No products found."
 msgstr "No products found."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer · {id}"
 msgstr "Customer · {id}"
 
@@ -114,6 +117,10 @@ msgstr "New password"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "New role"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter Stores..."
+msgstr "Filter Stores..."
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "This price list no longer exists"
@@ -195,6 +202,10 @@ msgstr "The variant is paused in this Store. <0>Resume it under Stores</0>."
 msgid "Select a reason..."
 msgstr "Select a reason..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "For a guest buyer through each Market’s Sales Channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Implicit"
 msgstr "Implicit"
@@ -203,8 +214,8 @@ msgstr "Implicit"
 msgid "No price, so buyers in the Markets this list reaches can't buy it."
 msgstr "No price, so buyers in the Markets this list reaches can't buy it."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr "Search Sellers..."
 
@@ -232,18 +243,21 @@ msgstr "Projects"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "New store"
-msgstr "New store"
+#~ msgid "New store"
+#~ msgstr "New store"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
 msgstr "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A Sales Channel can have a different default Market."
+msgstr "A Sales Channel can have a different default Market."
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "Updated"
 
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Failed to update global settings"
 msgstr "Failed to update global settings"
@@ -265,8 +279,8 @@ msgstr "Inherit from variant"
 #~ msgstr "Are you sure you want to delete {0} {entityName}?"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add store"
-msgstr "Add store"
+#~ msgid "Add store"
+#~ msgstr "Add store"
 
 #: src/lib/providers/format-messages.ts
 msgid "Displays the mobile sidebar."
@@ -287,7 +301,7 @@ msgstr "Row actions"
 msgid "Countries in one Market share its prices and settings."
 msgstr "Countries in one Market share its prices and settings."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "Beats the Market price for this audience."
 
@@ -303,8 +317,8 @@ msgid "Duplicating... ({0}/{1})"
 msgstr "Duplicating... ({0}/{1})"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "No sales channel sells in this Market."
-msgstr "No sales channel sells in this Market."
+#~ msgid "No sales channel sells in this Market."
+#~ msgstr "No sales channel sells in this Market."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -337,6 +351,7 @@ msgstr "Successfully updated tax rate"
 msgid "Enter custom reason..."
 msgstr "Enter custom reason..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -382,7 +397,7 @@ msgstr "Select promotion"
 msgid "Search (command palette)"
 msgstr "Search (command palette)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Base list setting"
 msgstr "Base list setting"
 
@@ -404,6 +419,8 @@ msgctxt "current channel"
 msgid "Current"
 msgstr "Current"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 msgid "New Store"
 msgstr "New Store"
@@ -411,7 +428,7 @@ msgstr "New Store"
 #. placeholder {0}: row.list.name
 #. placeholder {1}: row.list.currencyCode
 #. placeholder {2}: row.minQuantity
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "{0} ({1}, minimum quantity {2})"
 msgstr "{0} ({1}, minimum quantity {2})"
 
@@ -426,14 +443,18 @@ msgstr "No fulfillments"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 
+#: src/app/common/owner/role-owner-label.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr "Shared"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr "Select sales channels"
+
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
 msgstr "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
 
@@ -512,7 +533,7 @@ msgid "Order items"
 msgstr "Order items"
 
 #. placeholder {0}: audiences.groups.get(id) ?? id
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Customer group · {0}"
 msgstr "Customer group · {0}"
 
@@ -520,7 +541,7 @@ msgstr "Customer group · {0}"
 msgid "File Size"
 msgstr "File Size"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -531,6 +552,10 @@ msgstr "Sellers"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "{before} becomes {after}"
 msgstr "{before} becomes {after}"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Sales Channel offers only these products and variants."
+msgstr "The Sales Channel offers only these products and variants."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -547,14 +572,14 @@ msgid "When enabled, this variant is available in every Store where it is listed
 msgstr "When enabled, this variant is available in every Store where it is listed"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Could not load sales channels."
-msgstr "Could not load sales channels."
+#~ msgid "Could not load sales channels."
+#~ msgstr "Could not load sales channels."
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "Loading top products…"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Same priority: the lower price wins."
 msgstr "Same priority: the lower price wins."
 
@@ -602,7 +627,7 @@ msgstr "Test this shipping method by simulating an order to see if it's eligible
 msgid "Stock Locations"
 msgstr "Stock Locations"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr "Select Sellers"
 
@@ -641,8 +666,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of this sales channel does not offer the variant."
-msgstr "The assortment of this sales channel does not offer the variant."
+#~ msgid "The assortment of this sales channel does not offer the variant."
+#~ msgstr "The assortment of this sales channel does not offer the variant."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
@@ -671,6 +696,10 @@ msgstr "Catalog inherits {0} from {1}"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Product variant"
 msgstr "Product variant"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Sales Channel does not offer the variant."
+msgstr "The assortment of this Sales Channel does not offer the variant."
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -775,7 +804,7 @@ msgstr "No widgets to add"
 msgid "{minQuantity} or more"
 msgstr "{minQuantity} or more"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Seller offers"
 
@@ -910,7 +939,7 @@ msgstr "Percentage off"
 msgid "Failed to delete assets: {message}"
 msgstr "Failed to delete assets: {message}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "List variants in Store"
 msgstr "List variants in Store"
 
@@ -922,7 +951,7 @@ msgstr "Return to stock"
 msgid "Visibility"
 msgstr "Visibility"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Choose a Market"
 msgstr "Choose a Market"
 
@@ -955,6 +984,10 @@ msgstr "{count} filters"
 msgid "Choose a password to finish setting up your administrator account."
 msgstr "Choose a password to finish setting up your administrator account."
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "You don't have permission to view Market settings"
+msgstr "You don't have permission to view Market settings"
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "Could not load orders"
@@ -983,8 +1016,8 @@ msgid "breadcrumb"
 msgstr "breadcrumb"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Successfully updated sales channel"
-msgstr "Successfully updated sales channel"
+#~ msgid "Successfully updated sales channel"
+#~ msgstr "Successfully updated sales channel"
 
 #. placeholder {0}: scope.storeId
 #: src/lib/hooks/use-scope-labels.ts
@@ -995,7 +1028,7 @@ msgstr "Store {0}"
 msgid "Shipping method is not eligible for this order"
 msgstr "Shipping method is not eligible for this order"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Showing {shown} of {total}"
 msgstr "Showing {shown} of {total}"
 
@@ -1020,7 +1053,7 @@ msgstr "Tax rate"
 
 #. placeholder {0}: roleLabel(groupToRemove)
 #. placeholder {1}: groupToRemove.assignments.length
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} from {1} scopes?"
 msgstr "Remove {0} from {1} scopes?"
 
@@ -1037,7 +1070,7 @@ msgid "Select facet values"
 msgstr "Select facet values"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "Scheduled for {0}"
 
@@ -1066,6 +1099,10 @@ msgstr "This is the contents of the <0>{collectionName}</0> collection."
 msgid "private"
 msgstr "private"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully updated Sales Channel"
+msgstr "Successfully updated Sales Channel"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully created product option"
 msgstr "Successfully created product option"
@@ -1089,6 +1126,11 @@ msgstr "{readOnly, plural, one {# cell was read-only} other {# cells were read-o
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Not checked: the Markets could not be loaded"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix these before this Store can take orders."
+msgstr "Fix these before this Store can take orders."
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "We couldn't load the stock levels"
@@ -1107,9 +1149,9 @@ msgstr "City"
 msgid "Default billing"
 msgstr "Default billing"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
+#: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
@@ -1120,8 +1162,8 @@ msgstr "All Stores"
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Default market"
-msgstr "Default market"
+#~ msgid "Default market"
+#~ msgstr "Default market"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1138,7 +1180,7 @@ msgstr "Administrators"
 msgid "Go to next page"
 msgstr "Go to next page"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Add role"
 msgstr "Add role"
 
@@ -1178,7 +1220,7 @@ msgstr "State/Province (optional)"
 msgid "Code block"
 msgstr "Code block"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Search options..."
 msgstr "Search options..."
 
@@ -1222,7 +1264,7 @@ msgstr "The Store has no Market to sell in. <0>Add a Market</0>."
 msgid "Add stock location"
 msgstr "Add stock location"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+#: src/app/common/role-assignment/effective-permissions-panel.tsx
 msgid "Effective permissions at"
 msgstr "Effective permissions at"
 
@@ -1231,8 +1273,8 @@ msgid "Inherit filters"
 msgstr "Inherit filters"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view market settings"
-msgstr "You don't have permission to view market settings"
+#~ msgid "You don't have permission to view market settings"
+#~ msgstr "You don't have permission to view market settings"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
@@ -1278,7 +1320,7 @@ msgstr "{count} more"
 msgid "Edit option group {name}"
 msgstr "Edit option group {name}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr "No matches"
@@ -1323,7 +1365,7 @@ msgstr "Profile picture"
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "Successfully removed {selectionLength} {entityType} from channel"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Could not check price coverage"
 msgstr "Could not check price coverage"
 
@@ -1348,10 +1390,9 @@ msgstr "Global Settings"
 msgid "Select shipping methods"
 msgstr "Select shipping methods"
 
-#. placeholder {0}: page + 1
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
-msgstr "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+#~ msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+#~ msgstr "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1373,8 +1414,8 @@ msgstr "Stored discount off the base price, from quantity {minQuantity}"
 msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 msgstr "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit facet values"
 msgstr "Edit facet values"
@@ -1383,7 +1424,7 @@ msgstr "Edit facet values"
 msgid "Adding..."
 msgstr "Adding..."
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 
@@ -1400,9 +1441,9 @@ msgstr "After saving, assign a shared location or create one for this Store in <
 msgid "Move Collections"
 msgstr "Move Collections"
 
+#: src/app/common/role-assignment/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1410,10 +1451,11 @@ msgid "Roles"
 msgstr "Roles"
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} sells to {names}"
 msgstr "{0} sells to {names}"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
 msgstr "Assortment list"
@@ -1559,11 +1601,7 @@ msgstr "Payment eligibility checker"
 msgid "Default tax zone"
 msgstr "Default tax zone"
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Sales channels"
 msgstr "Sales channels"
 
@@ -1579,18 +1617,19 @@ msgstr "Clear formatting"
 msgid "Order draft is ready to be completed"
 msgstr "Order draft is ready to be completed"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
 msgstr "Markets"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show fewer"
 msgstr "Show fewer"
 
@@ -1613,7 +1652,7 @@ msgstr "Retry"
 msgid "Failed to set shipping method for order: {0}"
 msgstr "Failed to set shipping method for order: {0}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Filter..."
 msgstr "Filter..."
@@ -1650,12 +1689,12 @@ msgstr "Show less"
 msgid "Short date"
 msgstr "Short date"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove Market price"
 msgstr "Remove Market price"
 
@@ -1670,7 +1709,7 @@ msgstr "Remove Market price"
 msgid "Search customers..."
 msgstr "Search customers..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{name}, list-wide adjustment"
 msgstr "{name}, list-wide adjustment"
 
@@ -1714,6 +1753,10 @@ msgstr "Complete draft"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "This deletes the administrator. They can no longer use the invite link."
 msgstr "This deletes the administrator. They can no longer use the invite link."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Sales Channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a Sales Channel."
+msgstr "No Sales Channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a Sales Channel."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
@@ -1819,8 +1862,8 @@ msgstr "Show password"
 msgid "Remove stock locations from Stores"
 msgstr "Remove stock locations from Stores"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
@@ -1839,7 +1882,7 @@ msgstr "No listings"
 msgid "(max: {0})"
 msgstr "(max: {0})"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Unlist variants from Store"
 msgstr "Unlist variants from Store"
 
@@ -1847,7 +1890,7 @@ msgstr "Unlist variants from Store"
 msgid "Show dev mode details"
 msgstr "Show dev mode details"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
 msgstr "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
 
@@ -1871,8 +1914,8 @@ msgstr "Add column after"
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Approved"
-msgstr "Approved"
+#~ msgid "Approved"
+#~ msgstr "Approved"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1902,7 +1945,7 @@ msgstr "Invite revoked"
 msgid "Order line removed"
 msgstr "Order line removed"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
 msgstr "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
 
@@ -1918,6 +1961,10 @@ msgstr "Adjust prices"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
 msgstr "User"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Market"
+msgstr "Not in this Market"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 #~ msgid "Same as in <0/>"
@@ -1948,7 +1995,7 @@ msgstr "Confirm"
 msgid "Failed to complete draft order: {0}"
 msgstr "Failed to complete draft order: {0}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
 
@@ -1993,14 +2040,14 @@ msgid "Administration"
 msgstr "Administration"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Successfully created market"
-msgstr "Successfully created market"
+#~ msgid "Successfully created market"
+#~ msgstr "Successfully created market"
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer"
 msgstr "Customer"
@@ -2009,13 +2056,17 @@ msgstr "Customer"
 msgid "Unknown tax-inclusive rate"
 msgstr "Unknown tax-inclusive rate"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, Sales Channels and price lists."
+msgstr "The check needs permission to read Stores, Markets, Sales Channels and price lists."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
 msgstr "Metadata returned by the payment handler."
 
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select stores"
-msgstr "Select stores"
+#~ msgid "Select stores"
+#~ msgstr "Select stores"
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Hide it in {channel} without affecting other channels."
@@ -2036,8 +2087,8 @@ msgid "Error loading order history: {0}"
 msgstr "Error loading order history: {0}"
 
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Filter stores..."
-msgstr "Filter stores..."
+#~ msgid "Filter stores..."
+#~ msgstr "Filter stores..."
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -2208,6 +2259,10 @@ msgstr "Select row"
 msgid "Permissions"
 msgstr "Permissions"
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully created Store"
+msgstr "Successfully created Store"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Shipping address changed"
 msgstr "Shipping address changed"
@@ -2224,6 +2279,10 @@ msgstr "Stores in the same pool share customer accounts. Leave blank for the def
 #: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "Sort by {display}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store is ready to take orders."
+msgstr "This Store is ready to take orders."
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
@@ -2253,7 +2312,7 @@ msgstr "Add row before"
 msgid "Scroll tabs left"
 msgstr "Scroll tabs left"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
 msgstr "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
 
@@ -2276,6 +2335,10 @@ msgstr "This month"
 msgid "Undo"
 msgstr "Undo"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose sales channels."
+msgstr "Pick a Store to choose sales channels."
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
 msgstr "Hide collections in Store"
@@ -2287,6 +2350,10 @@ msgstr "Failed to create facet"
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
 msgstr "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
+
+#: src/app/common/prices/market-price/market-price-preview.tsx
+msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
+msgstr "Choose a Sales Channel and a quantity to estimate the buyer price."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2316,6 +2383,10 @@ msgstr "Price of {variantName} in {listName}, from quantity {minQuantity}"
 
 #~ msgid "Add another option group"
 #~ msgstr "Add another option group"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a Sales Channel"
+msgstr "Pick a Sales Channel"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2361,7 +2432,7 @@ msgstr "{count, plural, one {Save # price change} other {Save # price changes}}"
 msgid "Every 5 seconds"
 msgstr "Every 5 seconds"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Store"
 msgstr "A Store"
 
@@ -2396,6 +2467,14 @@ msgstr "Draft order"
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "Enter your email address and we will send you a link to reset your password"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/price-list-labels.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Sales Channel"
+msgstr "Sales Channel"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Appearance"
 msgstr "Appearance"
@@ -2404,7 +2483,7 @@ msgstr "Appearance"
 msgid "Add target"
 msgstr "Add target"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -2414,6 +2493,10 @@ msgstr "Scope"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{0}% markup across the list"
 msgstr "{0}% markup across the list"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "Search Sales Channels..."
+msgstr "Search Sales Channels..."
 
 #: src/lib/components/shared/custom-fields-form.tsx
 #~ msgid "Applies to <0/> only. Each channel has its own value."
@@ -2448,11 +2531,11 @@ msgstr "Removed from group"
 msgid "Not placed"
 msgstr "Not placed"
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr "Price lists"
 
@@ -2480,7 +2563,7 @@ msgstr "Applies to <0/> only. Each Store has its own value."
 msgid "Select Variants"
 msgstr "Select Variants"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr "Only roles you can grant are shown."
 
@@ -2535,6 +2618,9 @@ msgstr "Images"
 msgid "Choose the shared marker color used for this Store."
 msgstr "Choose the shared marker color used for this Store."
 
+#: src/app/common/listings/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr "Listed"
@@ -2573,6 +2659,10 @@ msgstr "Open options"
 msgid "Cancel payment"
 msgstr "Cancel payment"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading Markets…"
+msgstr "Loading Markets…"
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select products from the catalog"
 msgstr "Search and select products from the catalog"
@@ -2592,8 +2682,8 @@ msgid "Loading prices…"
 msgstr "Loading prices…"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Not in this sales channel"
-msgstr "Not in this sales channel"
+#~ msgid "Not in this sales channel"
+#~ msgstr "Not in this sales channel"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx
@@ -2601,7 +2691,7 @@ msgstr "Not in this sales channel"
 msgid "Email address"
 msgstr "Email address"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load Markets."
 msgstr "Could not load Markets."
 
@@ -2627,6 +2717,12 @@ msgstr "This shows the saved variant. Save your changes to check them."
 msgid "Regenerate slug from source field"
 msgstr "Regenerate slug from source field"
 
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more Markets to edit ({0} of {1})"
+msgstr "Load more Markets to edit ({0} of {1})"
+
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
 msgstr "Failed to load listings"
@@ -2643,11 +2739,11 @@ msgstr "Stock threshold"
 msgid "Search facets..."
 msgstr "Search facets..."
 
-#: src/app/common/settings-store/store-picker.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/components/shared/store-selector.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "No results found"
@@ -2664,9 +2760,13 @@ msgstr "{unsaved, plural, one {Saved {saved} of {total} prices. # is unsaved.} o
 msgid "Set a shipping address and select a shipping method"
 msgstr "Set a shipping address and select a shipping method"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax ({country})"
 msgstr "incl. {rate}% tax ({country})"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Add Store"
+msgstr "Add Store"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -2707,7 +2807,7 @@ msgstr "New tax rate"
 msgid "Payment transitioned"
 msgstr "Payment transitioned"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Excludes tax"
 
@@ -2742,7 +2842,7 @@ msgstr "This field is required"
 msgid "{hidden, plural, one {# more column} other {# more columns}}"
 msgstr "{hidden, plural, one {# more column} other {# more columns}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Estimate for a guest"
 msgstr "Estimate for a guest"
 
@@ -2765,6 +2865,10 @@ msgstr "You cannot disable your own account"
 msgid "Open the Store"
 msgstr "Open the Store"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Your role cannot read Sales Channels, so buyer prices are not estimated."
+msgstr "Your role cannot read Sales Channels, so buyer prices are not estimated."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #~ msgid "Stored price, from quantity 1"
 #~ msgstr "Stored price, from quantity 1"
@@ -2779,7 +2883,7 @@ msgid "The variant is not in these Stores. <0>List it under Stores</0>."
 msgstr "The variant is not in these Stores. <0>List it under Stores</0>."
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Remove the Market price of {0}?"
 msgstr "Remove the Market price of {0}?"
 
@@ -2811,6 +2915,10 @@ msgstr "Inherit from Store (Do not track)"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0} selected"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully created Sales Channel"
+msgstr "Successfully created Sales Channel"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Price lists in the columns"
@@ -2848,8 +2956,8 @@ msgstr "Toggle sidebar"
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
-msgid "Default store"
-msgstr "Default store"
+#~ msgid "Default store"
+#~ msgstr "Default store"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2916,8 +3024,8 @@ msgid "Refund total"
 msgstr "Refund total"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "Not checked: no sales channel sells in this Market"
-msgstr "Not checked: no sales channel sells in this Market"
+#~ msgid "Not checked: no sales channel sells in this Market"
+#~ msgstr "Not checked: no sales channel sells in this Market"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -2928,7 +3036,7 @@ msgstr "Address deleted"
 #~ msgstr "Only roles assigned to your account are available."
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0}"
 msgstr "Priority {0}"
 
@@ -2962,8 +3070,8 @@ msgid "Edit focal point"
 msgstr "Edit focal point"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A sales channel can have a different default Market."
-msgstr "A sales channel can have a different default Market."
+#~ msgid "A sales channel can have a different default Market."
+#~ msgstr "A sales channel can have a different default Market."
 
 #~ msgid "No sellers found"
 #~ msgstr "No sellers found"
@@ -2972,7 +3080,7 @@ msgstr "A sales channel can have a different default Market."
 msgid "Asset"
 msgstr "Asset"
 
-#: src/app/routes/_authenticated/_products/components/shared-option-group-warning.tsx
+#: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
 msgstr "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
 
@@ -3045,7 +3153,7 @@ msgstr "{count, plural, one {# error} other {# errors}}"
 msgid "Failed to create option group"
 msgstr "Failed to create option group"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save Market price"
 msgstr "Save Market price"
 
@@ -3094,8 +3202,9 @@ msgstr "is before"
 msgid "Whether a guest can buy this variant in each Market, and what to fix."
 msgstr "Whether a guest can buy this variant in each Market, and what to fix."
 
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Tax country"
 msgstr "Tax country"
@@ -3190,9 +3299,9 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Store setup issue"
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Now"
 
@@ -3209,7 +3318,7 @@ msgstr "Now"
 #~ msgid "Channels"
 #~ msgstr "Channels"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Audience"
 msgstr "Audience"
 
@@ -3248,6 +3357,10 @@ msgid "New Customer"
 msgstr "New Customer"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default Sales Channel's token."
+msgstr "Leave blank to keep the default Sales Channel's token."
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Store list"
 msgstr "Store list"
@@ -3261,8 +3374,8 @@ msgid "Latest Orders"
 msgstr "Latest Orders"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
-msgstr "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+#~ msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+#~ msgstr "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
@@ -3274,13 +3387,21 @@ msgid "+ {leftOver} more"
 msgstr "+ {leftOver} more"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Your role cannot read sales channels, so buyer prices are not estimated."
-msgstr "Your role cannot read sales channels, so buyer prices are not estimated."
+#~ msgid "Your role cannot read sales channels, so buyer prices are not estimated."
+#~ msgstr "Your role cannot read sales channels, so buyer prices are not estimated."
 
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
 msgstr "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Checking the Store setup…"
+msgstr "Checking the Store setup…"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels. <0>Open the Store</0> to see the rest."
+msgstr "Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels. <0>Open the Store</0> to see the rest."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
@@ -3292,7 +3413,7 @@ msgstr "Navigation shortcuts available. Press a highlighted key."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
@@ -3341,8 +3462,8 @@ msgid "Countries"
 msgstr "Countries"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No sales channel"
-msgstr "No sales channel"
+#~ msgid "No sales channel"
+#~ msgstr "No sales channel"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3352,7 +3473,7 @@ msgstr "No sales channel"
 msgid "Customer account verified"
 msgstr "Customer account verified"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store…"
 msgstr "Unlist from Store…"
@@ -3361,7 +3482,7 @@ msgstr "Unlist from Store…"
 msgid "No shipping for a zone"
 msgstr "No shipping for a zone"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Read"
 msgstr "Read"
 
@@ -3375,6 +3496,11 @@ msgstr "Failed to rename view"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Countries and stock"
 msgstr "Countries and stock"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading Stores..."
+msgstr "Loading Stores..."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Available"
@@ -3428,8 +3554,8 @@ msgid "Sample Formatting"
 msgstr "Sample Formatting"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
-msgstr "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+#~ msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+#~ msgstr "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -3438,8 +3564,8 @@ msgstr "New option"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Allowed markets"
-msgstr "Allowed markets"
+#~ msgid "Allowed markets"
+#~ msgstr "Allowed markets"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "excl. tax"
@@ -3470,7 +3596,7 @@ msgid "Share Project"
 msgstr "Share Project"
 
 #. placeholder {0}: formatDate(list.validUntil)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ends {0}."
 msgstr "Ends {0}."
 
@@ -3555,7 +3681,7 @@ msgstr "New product option"
 msgid "Every Market"
 msgstr "Every Market"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
 
@@ -3569,7 +3695,7 @@ msgstr "A variant with these options already exists: {0} ({1})"
 #~ msgid "Go to last page"
 #~ msgstr "Go to last page"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Only the listed items"
 msgstr "Only the listed items"
@@ -3588,8 +3714,10 @@ msgid "Search price lists..."
 msgstr "Search price lists..."
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -3607,8 +3735,6 @@ msgstr "Search price lists..."
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -3632,12 +3758,12 @@ msgstr "Search price lists..."
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Resume variants in Store"
 msgstr "Resume variants in Store"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove from all scopes"
 msgstr "Remove from all scopes"
 
@@ -3661,7 +3787,7 @@ msgstr "Previous"
 msgid "Successfully created product variant"
 msgstr "Successfully created product variant"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
 msgstr "Checking prices…"
 
@@ -3695,6 +3821,10 @@ msgstr "Inc. Tax"
 msgid "Out of stock"
 msgstr "Out of stock"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else set it to {amount} while you were editing. Save price saves your change."
+msgstr "Someone else set it to {amount} while you were editing. Save price saves your change."
+
 #~ msgid "Add product options first"
 #~ msgstr "Add product options first"
 
@@ -3703,14 +3833,18 @@ msgstr "Out of stock"
 msgid "New tax category"
 msgstr "New tax category"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to create Sales Channel"
+msgstr "Failed to create Sales Channel"
+
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Listings"
 msgstr "Listings"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Choose a Store"
 
@@ -3728,8 +3862,8 @@ msgstr "Removed when you save. Then:"
 #~ msgstr "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Leave blank to keep the default sales channel's token."
-msgstr "Leave blank to keep the default sales channel's token."
+#~ msgid "Leave blank to keep the default sales channel's token."
+#~ msgstr "Leave blank to keep the default sales channel's token."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
@@ -3751,6 +3885,15 @@ msgstr "No price lists to compare"
 msgid "Column options"
 msgstr "Column options"
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to create Store"
+msgstr "Failed to create Store"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This Store can take orders. These items are worth a look."
+msgstr "This Store can take orders. These items are worth a look."
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
 msgstr "Set custom fields"
@@ -3770,9 +3913,17 @@ msgstr "Done"
 msgid "Select Shipping Eligibility Checker"
 msgstr "Select Shipping Eligibility Checker"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add Market"
+msgstr "Add Market"
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "Delete variant"
+
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Could not load Sales Channels."
+msgstr "Could not load Sales Channels."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "No modifications made"
@@ -3798,8 +3949,8 @@ msgstr "{0, plural, one {# value is not a price} other {# values are not prices}
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "All markets"
-msgstr "All markets"
+#~ msgid "All markets"
+#~ msgstr "All markets"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -3811,8 +3962,8 @@ msgid "Your role cannot check this Store."
 msgstr "Your role cannot check this Store."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Ask a Store administrator to check the sales channels for this Market."
-msgstr "Ask a Store administrator to check the sales channels for this Market."
+#~ msgid "Ask a Store administrator to check the sales channels for this Market."
+#~ msgstr "Ask a Store administrator to check the sales channels for this Market."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3871,7 +4022,7 @@ msgstr "Pricing problems"
 msgid "Create customer"
 msgstr "Create customer"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Could not estimate the buyer prices"
 msgstr "Could not estimate the buyer prices"
 
@@ -3880,8 +4031,8 @@ msgstr "Could not estimate the buyer prices"
 #~ msgstr "When enabled, a product is available in the shop"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter store ID"
-msgstr "Enter store ID"
+#~ msgid "Enter store ID"
+#~ msgstr "Enter store ID"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -3901,8 +4052,8 @@ msgstr "The customer group joins the customer pool of this Store."
 msgid "Listing approved"
 msgstr "Listing approved"
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -3919,6 +4070,10 @@ msgstr "Disabled"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "New promotion"
+
+#: src/app/common/market-setup/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr "Visit the storefront as a buyer and choose the destination. Check the Sales Channel, active Market and displayed price. Forcing a Market code skips this test."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
@@ -3949,24 +4104,26 @@ msgstr "Refund required"
 msgid "Select collections"
 msgstr "Select collections"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} Sales Channels of this Store are listed."
+msgstr "Only the first {listed} of {total} Sales Channels of this Store are listed."
+
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} marked. Press Backspace again to remove it."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
-msgstr "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+#~ msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+#~ msgstr "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
 msgstr "On hand"
 
-#. placeholder {0}: buyer.name
-#. placeholder {1}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
-msgstr "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
+#~ msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
+#~ msgstr "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3988,17 +4145,17 @@ msgctxt "date-range"
 msgid "Last 30 days"
 msgstr "Last 30 days"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "No facet values"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "No sales channel sells in this Market, so there are no buyer prices to check."
-msgstr "No sales channel sells in this Market, so there are no buyer prices to check."
+#~ msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+#~ msgstr "No sales channel sells in this Market, so there are no buyer prices to check."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "None"
 msgstr "None"
 
@@ -4010,7 +4167,7 @@ msgstr "A check could not run"
 msgid "A reason for the refund is required"
 msgstr "A reason for the refund is required"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
@@ -4032,7 +4189,7 @@ msgstr "Failed to update tax category"
 msgid "Refund settled successfully"
 msgstr "Refund settled successfully"
 
-#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "All except the listed items"
 msgstr "All except the listed items"
@@ -4042,8 +4199,9 @@ msgstr "All except the listed items"
 msgid "{0, plural, =1 {Select a target collection to move this collection to.} other {Select a target collection to move # collections to.}}"
 msgstr "{0, plural, =1 {Select a target collection to move this collection to.} other {Select a target collection to move # collections to.}}"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -4061,7 +4219,6 @@ msgstr "{0, plural, =1 {Select a target collection to move this collection to.} 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4105,6 +4262,10 @@ msgstr "Each part saves fully or not at all. The cells marked in red say why the
 msgid "Successfully updated profile"
 msgstr "Successfully updated profile"
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully updated Market"
+msgstr "Successfully updated Market"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collection"
 msgstr "Select collection"
@@ -4125,16 +4286,16 @@ msgstr "Customers share accounts with Stores in the default pool."
 msgid "Payment method"
 msgstr "Payment method"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "You can still save the price without the estimate."
 msgstr "You can still save the price without the estimate."
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Destination"
 msgstr "Destination"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Filter role assignments"
 msgstr "Filter role assignments"
 
@@ -4183,8 +4344,8 @@ msgstr "Select quantities to fulfill and configure the fulfillment handler"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Sales channel"
-msgstr "Sales channel"
+#~ msgid "Sales channel"
+#~ msgstr "Sales channel"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
@@ -4208,7 +4369,7 @@ msgstr "First allowed Market"
 msgid "Select customer group"
 msgstr "Select customer group"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -4268,7 +4429,7 @@ msgstr "Failed to remove option groups"
 msgid "Order delivered"
 msgstr "Order delivered"
 
-#: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search markets..."
 msgstr "Search markets..."
 
@@ -4317,6 +4478,10 @@ msgstr "Failed to assign option group"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Saving part {part} of {parts}…"
 msgstr "Saving part {part} of {parts}…"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load Market choices"
+msgstr "Could not load Market choices"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -4382,7 +4547,7 @@ msgstr "Administrator"
 msgid "Refund shipping"
 msgstr "Refund shipping"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} Markets of this Store are listed."
 msgstr "Only the first {listed} of {total} Markets of this Store are listed."
 
@@ -4404,7 +4569,7 @@ msgstr "Failed to duplicate global view"
 msgid "Showing {shown} of {total} • {selected} selected"
 msgstr "Showing {shown} of {total} • {selected} selected"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Open price list"
 msgstr "Open price list"
 
@@ -4418,7 +4583,7 @@ msgstr "Test Shipping Method"
 #~ msgstr "Facet Values"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Markets of {0}"
 msgstr "Markets of {0}"
 
@@ -4458,11 +4623,11 @@ msgstr "Select a language"
 msgid "Log out"
 msgstr "Log out"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove role"
 msgstr "Remove role"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "excl. tax, gross unknown"
 msgstr "excl. tax, gross unknown"
 
@@ -4801,7 +4966,7 @@ msgstr "Retries"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.salesChannelId"
-msgstr "Sales channel"
+msgstr "Sales Channel"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4960,8 +5125,8 @@ msgstr "No buyer prices checked"
 
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Price list {0}"
 
@@ -4997,8 +5162,8 @@ msgid "Failed to load Store listings."
 msgstr "Failed to load Store listings."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this market"
-msgstr "Select from globally available languages for this market"
+#~ msgid "Select from globally available languages for this market"
+#~ msgstr "Select from globally available languages for this market"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
@@ -5057,7 +5222,7 @@ msgstr "Pending"
 msgid "fulfillmentState.Shipped"
 msgstr "Shipped"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Return to variant"
 msgstr "Return to variant"
 
@@ -5089,7 +5254,7 @@ msgstr "Search option groups..."
 msgid "Modify order"
 msgstr "Modify order"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
 msgstr "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
 
@@ -5102,14 +5267,14 @@ msgid "Set shipping zone"
 msgstr "Set shipping zone"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Could not load sales channels"
-msgstr "Could not load sales channels"
+#~ msgid "Could not load sales channels"
+#~ msgstr "Could not load sales channels"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "Values"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
 msgstr "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
 
@@ -5121,7 +5286,8 @@ msgstr "Customer set for order"
 msgid "Delete this item?"
 msgstr "Delete this item?"
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Failed to delete the price"
 msgstr "Failed to delete the price"
 
@@ -5138,13 +5304,13 @@ msgstr "Facets"
 #~ msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 #~ msgstr "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 
-#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Search countries..."
 msgstr "Search countries..."
 
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr "Granted by {0}"
 
@@ -5221,7 +5387,7 @@ msgstr "Generate variants"
 msgid "Previous asset"
 msgstr "Previous asset"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Role"
 msgstr "Role"
 
@@ -5245,12 +5411,12 @@ msgid "Manage global views"
 msgstr "Manage global views"
 
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select store"
-msgstr "Select store"
+#~ msgid "Select store"
+#~ msgstr "Select store"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "No sales channels in this Store"
-msgstr "No sales channels in this Store"
+#~ msgid "No sales channels in this Store"
+#~ msgstr "No sales channels in this Store"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -5294,8 +5460,8 @@ msgid "Could not save the prices"
 msgstr "Could not save the prices"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "Add sales channel"
-msgstr "Add sales channel"
+#~ msgid "Add sales channel"
+#~ msgstr "Add sales channel"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5317,6 +5483,10 @@ msgstr "Schedule"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Cannot move a collection into its own descendant"
 msgstr "Cannot move a collection into its own descendant"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales Channel changed"
+msgstr "Sales Channel changed"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -5354,8 +5524,8 @@ msgid "Delete View"
 msgstr "Delete View"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
-msgstr "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+#~ msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+#~ msgstr "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
@@ -5385,8 +5555,8 @@ msgid "Changed by someone else since you opened it"
 msgstr "Changed by someone else since you opened it"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Exclusions"
-msgstr "Exclusions"
+#~ msgid "Exclusions"
+#~ msgstr "Exclusions"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
@@ -5414,8 +5584,8 @@ msgstr "The clipboard is not available. Select the API key and copy it by hand."
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "Loading stores..."
-msgstr "Loading stores..."
+#~ msgid "Loading stores..."
+#~ msgstr "Loading stores..."
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -5425,7 +5595,7 @@ msgstr "New Product"
 msgid "New asset"
 msgstr "New asset"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Uses the Market’s tax setting"
 
@@ -5444,10 +5614,10 @@ msgstr "Recalculate shipping"
 msgid "{totalItems, plural, one {# asset found} other {# assets found}}"
 msgstr "{totalItems, plural, one {# asset found} other {# assets found}}"
 
+#: src/app/common/main-form-assets.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Assets"
 
@@ -5469,8 +5639,8 @@ msgstr "This will remove all option groups from this product and return to the v
 msgid "Billing address"
 msgstr "Billing address"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "Add facet value"
 
@@ -5570,20 +5740,20 @@ msgstr "Adjusting {0} lines"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "New market"
-msgstr "New market"
+#~ msgid "New market"
+#~ msgstr "New market"
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Add facet values"
 msgstr "Add facet values"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "New Market price"
 msgstr "New Market price"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The sales channel offers only these products and variants."
-msgstr "The sales channel offers only these products and variants."
+#~ msgid "The sales channel offers only these products and variants."
+#~ msgstr "The sales channel offers only these products and variants."
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "after"
@@ -5592,6 +5762,10 @@ msgstr "after"
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Channel"
 msgstr "Channel"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a Sales Channel to the existing Store."
+msgstr "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a Sales Channel to the existing Store."
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -5670,7 +5844,7 @@ msgid "Refund only partially completed"
 msgstr "Refund only partially completed"
 
 #. placeholder {0}: formatCurrency(current, market.currencyCode)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Market price is {0} now."
 msgstr "The Market price is {0} now."
 
@@ -5697,7 +5871,7 @@ msgstr "Are you sure you want to delete this global view? This action cannot be 
 msgid "Store price"
 msgstr "Store price"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Remove {label}"
 msgstr "Remove {label}"
 
@@ -5724,7 +5898,7 @@ msgstr "Added"
 msgid "Customer history"
 msgstr "Customer history"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The list for this Market price is not only this Market’s price"
 msgstr "The list for this Market price is not only this Market’s price"
 
@@ -5740,7 +5914,7 @@ msgstr "Select an item, then click the drawing to place its hotspot."
 msgid "Failed to remove customer from group"
 msgstr "Failed to remove customer from group"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "How to check"
 msgstr "How to check"
 
@@ -5773,8 +5947,8 @@ msgstr "Pick a Store to create this in."
 msgid "Select product variants"
 msgstr "Select product variants"
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-price-list-entries.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Failed to save the price"
 msgstr "Failed to save the price"
 
@@ -5823,6 +5997,10 @@ msgstr "Select an option"
 msgid "Remove from Stores"
 msgstr "Remove from Stores"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "This server cannot check the Store setup."
+msgstr "This server cannot check the Store setup."
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -5845,12 +6023,16 @@ msgstr "Refund total exceeds maximum refundable amount of {0}"
 msgid "Next"
 msgstr "Next"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Sales Channel"
+msgstr "No Sales Channel"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Delete Global View"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -5988,6 +6170,10 @@ msgstr "Yesterday"
 msgid "Product listed in Store"
 msgstr "Product listed in Store"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "No Sales Channel sells in this Market."
+msgstr "No Sales Channel sells in this Market."
+
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
 msgstr "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
@@ -6001,7 +6187,7 @@ msgstr "Read-only here: only {ownerLabel} can edit this base data."
 msgid "Adding {0} surcharge(s)"
 msgstr "Adding {0} surcharge(s)"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Customer group"
@@ -6013,14 +6199,14 @@ msgstr "Set filter criteria for the {columnName} column"
 #~ msgid "Link href"
 #~ msgstr "Link href"
 
-#. placeholder {0}: row.original.percentage
+#. placeholder {0}: entry.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "{0}% off"
 msgstr "{0}% off"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Set Market price"
 msgstr "Set Market price"
 
@@ -6046,6 +6232,10 @@ msgstr "Override"
 #~ msgid "Edit channel"
 #~ msgstr "Edit channel"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to update Sales Channel"
+msgstr "Failed to update Sales Channel"
+
 #~ msgid "Notifications"
 #~ msgstr "Notifications"
 
@@ -6053,25 +6243,25 @@ msgstr "Override"
 msgid "Select a state"
 msgstr "Select a state"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "every country"
 msgstr "every country"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} more"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Failed to update store"
-msgstr "Failed to update store"
+#~ msgid "Failed to update store"
+#~ msgstr "Failed to update store"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "This tier already exists. Choose another quantity."
 msgstr "This tier already exists. Choose another quantity."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/common/prices/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Includes tax"
 
@@ -6083,14 +6273,14 @@ msgid "matches regex"
 msgstr "matches regex"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
-msgstr "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+#~ msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+#~ msgstr "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-msgid "Pick a sales channel"
-msgstr "Pick a sales channel"
+#~ msgid "Pick a sales channel"
+#~ msgstr "Pick a sales channel"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pause"
@@ -6143,17 +6333,17 @@ msgstr "None means every Market of the currency."
 msgid "Added to group"
 msgstr "Added to group"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 msgstr "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-msgid "All sales channels"
-msgstr "All sales channels"
+#~ msgid "All sales channels"
+#~ msgstr "All sales channels"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Add market"
-msgstr "Add market"
+#~ msgid "Add market"
+#~ msgstr "Add market"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6166,7 +6356,11 @@ msgstr "Impersonation sessions"
 #~ msgid "Insights"
 #~ msgstr "Insights"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Sales Channel offers everything the Store sells except these."
+msgstr "The Sales Channel offers everything the Store sells except these."
+
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "After removal"
 msgstr "After removal"
 
@@ -6275,7 +6469,7 @@ msgstr "Ask a Store administrator to assign shared or separate stock locations."
 msgid "Remove asset"
 msgstr "Remove asset"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
 msgstr "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
 
@@ -6408,7 +6602,7 @@ msgid "More actions"
 msgstr "More actions"
 
 #. placeholder {0}: countries[0].name
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Only buyers in {0} pay this price. Other Markets keep their price."
 msgstr "Only buyers in {0} pay this price. Other Markets keep their price."
 
@@ -6429,7 +6623,7 @@ msgid "Started"
 msgstr "Started"
 
 #. placeholder {0}: countries.length
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} countries"
 msgstr "{0} countries"
 
@@ -6484,6 +6678,10 @@ msgstr "Is default tax category"
 msgid "No Store price. Buyers get {amount} from {listName}."
 msgstr "No Store price. Buyers get {amount} from {listName}."
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully created Market"
+msgstr "Successfully created Market"
+
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
 msgstr "Slug is set"
@@ -6494,8 +6692,8 @@ msgid "Restore {0}"
 msgstr "Restore {0}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Excluded in this Market"
-msgstr "Excluded in this Market"
+#~ msgid "Excluded in this Market"
+#~ msgstr "Excluded in this Market"
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
@@ -6541,8 +6739,8 @@ msgstr "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
 #~ msgstr "Channel defaults"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
-msgstr "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+#~ msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+#~ msgstr "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
@@ -6557,8 +6755,7 @@ msgstr "Failed to create tax category"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Country"
 msgstr "Country"
@@ -6579,6 +6776,14 @@ msgstr "Job Queue"
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "The draft order is created in this Store, with its products, prices and customers."
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sales Channels"
+msgstr "Sales Channels"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "More actions for {name}"
@@ -6610,9 +6815,13 @@ msgstr "Tax"
 msgid "Failed to modify order"
 msgstr "Failed to modify order"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Updating…"
 msgstr "Updating…"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals."
+msgstr "Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals."
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
@@ -6661,7 +6870,7 @@ msgstr "Select Payment Handler"
 msgid "Approve pending"
 msgstr "Approve pending"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Pause variants in Store"
 msgstr "Pause variants in Store"
 
@@ -6701,8 +6910,8 @@ msgstr "in"
 #~ msgstr "Successfully cancelled {fulfilled} jobs"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Checking the store setup…"
-msgstr "Checking the store setup…"
+#~ msgid "Checking the store setup…"
+#~ msgstr "Checking the store setup…"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #~ msgid "Select channels"
@@ -6722,7 +6931,7 @@ msgstr "Product Variants"
 msgid "Manage Global Views"
 msgstr "Manage Global Views"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
 msgstr "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
 
@@ -6746,11 +6955,11 @@ msgstr "Set as featured asset"
 msgid "Select date range"
 msgstr "Select date range"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "Product"
 
@@ -6801,12 +7010,14 @@ msgid "Charges"
 msgstr "Charges"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All Markets"
 msgstr "All Markets"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This server cannot check the store setup."
-msgstr "This server cannot check the store setup."
+#~ msgid "This server cannot check the store setup."
+#~ msgstr "This server cannot check the store setup."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Type a number, such as 5 or 2.5."
@@ -6871,8 +7082,8 @@ msgid "Drag to reorder"
 msgstr "Drag to reorder"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr "The variant or its product is not enabled in this Store, or has no price here."
+#~ msgid "The variant or its product is not enabled in this Store, or has no price here."
+#~ msgstr "The variant or its product is not enabled in this Store, or has no price here."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6911,15 +7122,15 @@ msgstr "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "New sales channel"
-msgstr "New sales channel"
+#~ msgid "New sales channel"
+#~ msgstr "New sales channel"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Bold"
 msgstr "Bold"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The SuperAdmin role can only be assigned for all Stores"
 msgstr "The SuperAdmin role can only be assigned for all Stores"
 
@@ -6946,7 +7157,7 @@ msgstr "Color 3"
 msgid "{saleable} in stock"
 msgstr "{saleable} in stock"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr "Seller {id}"
 
@@ -6977,7 +7188,7 @@ msgid "Facet values"
 msgstr "Facet values"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
 msgstr "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
 
@@ -6985,7 +7196,7 @@ msgstr "Some price lists of {0} could not be checked. Ask an administrator who m
 msgid "The settings of the Market which is created with the Store."
 msgstr "The settings of the Market which is created with the Store."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyer"
 msgstr "Buyer"
 
@@ -7010,7 +7221,7 @@ msgstr "No eligible shipping methods found for this order."
 msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
 msgstr "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
 
-#: src/app/routes/_authenticated/_products/components/product-options-table.tsx
+#: src/app/common/option-groups/product-options-table.tsx
 msgid "Add product option"
 msgstr "Add product option"
 
@@ -7029,6 +7240,10 @@ msgstr "Shipping"
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
 msgstr "useWidgetDimensions must be used within a DashboardBaseWidget"
 
+#: src/app/common/role-assignment/role-permissions-display.tsx
+msgid "The assigned roles grant no permissions on this Store."
+msgstr "The assigned roles grant no permissions on this Store."
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
@@ -7036,6 +7251,10 @@ msgstr "This option group is in use by existing variants. Force removing it may 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
 msgstr "Email update requested"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no Sales Channel sells in this Market"
+msgstr "Not checked: no Sales Channel sells in this Market"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
@@ -7064,15 +7283,14 @@ msgstr "Successfully updated role"
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
 msgstr "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
 
-#: src/lib/components/shared/address-country-select.tsx
-#: src/lib/components/shared/country-id-selector.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select a country"
 msgstr "Select a country"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7129,7 +7347,7 @@ msgstr "Yes"
 msgid "Saved addresses"
 msgstr "Saved addresses"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "No missing prices reported for this Store."
 msgstr "No missing prices reported for this Store."
 
@@ -7178,7 +7396,7 @@ msgstr "Latest Customers Widget"
 msgid "Latest Orders Widget"
 msgstr "Latest Orders Widget"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr "Failed to remove role"
 
@@ -7195,8 +7413,12 @@ msgid "Tax basis unknown"
 msgstr "Tax basis unknown"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Failed to update market"
-msgstr "Failed to update market"
+#~ msgid "Failed to update market"
+#~ msgstr "Failed to update market"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to create Market"
+msgstr "Failed to create Market"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Shipping method changed"
@@ -7235,7 +7457,7 @@ msgstr "Reorder row"
 msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
 msgstr "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
 msgstr "{hidden} more destinations are not estimated."
 
@@ -7263,7 +7485,7 @@ msgstr "Quantity ({0})"
 msgid "Settle payment"
 msgstr "Settle payment"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
 msgstr "{shownCount} of {totalCount} scopes"
 
@@ -7287,7 +7509,7 @@ msgstr "New Stock Location"
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Enter a valid amount of zero or more."
 msgstr "Enter a valid amount of zero or more."
@@ -7328,7 +7550,7 @@ msgstr "Sold in"
 msgid "New product"
 msgstr "New product"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr "The list could not be loaded"
 
@@ -7355,7 +7577,7 @@ msgstr "Add action"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "Assign options to existing variant"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr "Role removed"
 
@@ -7397,7 +7619,7 @@ msgstr "Pass a getStorefrontUrl function to the customer impersonation strategy 
 msgid "Pick a date and time"
 msgstr "Pick a date and time"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices and the variant changes are unsaved."
 msgstr "Some prices and the variant changes are unsaved."
 
@@ -7427,13 +7649,17 @@ msgstr "This field is invalid"
 msgid "Percentage off the base price"
 msgstr "Percentage off the base price"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/lib/components/shared/store-code-label.tsx
+msgid "Default Store"
+msgstr "Default Store"
+
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Other prices in this Market"
 msgstr "Other prices in this Market"
 
 #: src/app/common/owner/new-entity-owner-scope.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -7501,6 +7727,7 @@ msgstr "The order can't be completed while its prices are an estimate"
 msgid "Assigned"
 msgstr "Assigned"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "Availability"
@@ -7513,7 +7740,7 @@ msgstr "Heading 1"
 msgid "Not visible to buyer"
 msgstr "Not visible to buyer"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Excludes tax, as the Market’s prices do."
 msgstr "Excludes tax, as the Market’s prices do."
 
@@ -7521,8 +7748,8 @@ msgstr "Excludes tax, as the Market’s prices do."
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
 
+#: src/app/common/prices/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
@@ -7559,10 +7786,14 @@ msgstr "Tax total"
 msgid "Draft order status"
 msgstr "Draft order status"
 
+#: src/app/common/prices/price-list-labels.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Expired"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else removed this price while you were editing. Save price adds it again."
+msgstr "Someone else removed this price while you were editing. Save price adds it again."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
@@ -7606,6 +7837,10 @@ msgstr "Marketing"
 msgid "Markets"
 msgstr "Markets"
 
+#: src/app/common/prices/use-price-list-entries.ts
+msgid "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
+msgstr "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
 msgstr "Existing address"
@@ -7642,7 +7877,7 @@ msgstr "Retrying"
 #~ msgid "Search currencies..."
 #~ msgstr "Search currencies..."
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "Some prices are unsaved."
 
@@ -7650,7 +7885,7 @@ msgstr "Some prices are unsaved."
 msgid "Invite"
 msgstr "Invite"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Tax basis"
 msgstr "Tax basis"
 
@@ -7693,8 +7928,8 @@ msgid "Successfully created country"
 msgstr "Successfully created country"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Successfully created sales channel"
-msgstr "Successfully created sales channel"
+#~ msgid "Successfully created sales channel"
+#~ msgstr "Successfully created sales channel"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
@@ -7705,9 +7940,13 @@ msgstr "Select seller"
 msgid "Could not load the prices"
 msgstr "Could not load the prices"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Another price in this save failed."
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Select from globally available languages for this Market"
+msgstr "Select from globally available languages for this Market"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -7716,6 +7955,10 @@ msgstr "Your image is cropped to fit wherever it appears."
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Only fixed prices change."
 msgstr "Only fixed prices change."
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Shop API requests send it to name the Sales Channel. A random token is generated when it is left empty."
+msgstr "Shop API requests send it to name the Sales Channel. A random token is generated when it is left empty."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -7740,8 +7983,12 @@ msgid "{0} variants"
 msgstr "{0} variants"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Choose a sales channel and a quantity to estimate the buyer price."
-msgstr "Choose a sales channel and a quantity to estimate the buyer price."
+#~ msgid "Choose a sales channel and a quantity to estimate the buyer price."
+#~ msgstr "Choose a sales channel and a quantity to estimate the buyer price."
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Market does not offer the variant."
+msgstr "The assortment of this Market does not offer the variant."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -7763,7 +8010,7 @@ msgstr "Total with Tax"
 msgid "No billing address"
 msgstr "No billing address"
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search sales channels..."
 msgstr "Search sales channels..."
 
@@ -7775,7 +8022,7 @@ msgstr "Select stock locations"
 msgid "Search Stores and Sellers..."
 msgstr "Search Stores and Sellers..."
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr "An API key cannot hold the SuperAdmin role"
 
@@ -7788,6 +8035,11 @@ msgstr "{0, plural, one {Failed to delete {1} stock location} other {Failed to d
 
 #~ msgid "Facet"
 #~ msgstr "Facet"
+
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems, plural, one {# Store} other {# Stores}})"
+msgstr "Page {0} of {totalPages} ({totalItems, plural, one {# Store} other {# Stores}})"
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
 msgid "Duplicate in another currency"
@@ -7827,8 +8079,8 @@ msgid "Higher priorities win when several lists apply."
 msgstr "Higher priorities win when several lists apply."
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Successfully updated store"
-msgstr "Successfully updated store"
+#~ msgid "Successfully updated store"
+#~ msgstr "Successfully updated store"
 
 #. placeholder {0}: adjustedKits.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -7848,8 +8100,8 @@ msgid "Option Group Name"
 msgstr "Option Group Name"
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
-msgid "The assigned roles grant no permissions on this channel."
-msgstr "The assigned roles grant no permissions on this channel."
+#~ msgid "The assigned roles grant no permissions on this channel."
+#~ msgstr "The assigned roles grant no permissions on this channel."
 
 #. placeholder {0}: selectedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
@@ -7860,12 +8112,12 @@ msgstr "{0, plural, one {Select # Asset} other {Select # Assets}}"
 msgid "AND"
 msgstr "AND"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Every country, Market tax setup"
 msgstr "Every country, Market tax setup"
 
 #. placeholder {0}: list.priority
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
 msgstr "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
 
@@ -7887,8 +8139,8 @@ msgid "No results found."
 msgstr "No results found."
 
 #: src/app/common/page-store-label.tsx
-#: src/app/common/settings-store/settings-store-label.tsx
-#: src/app/common/settings-store/store-picker.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -7896,7 +8148,6 @@ msgstr "No results found."
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7904,6 +8155,7 @@ msgstr "No results found."
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Store"
 msgstr "Store"
 
@@ -7923,7 +8175,7 @@ msgstr "Product name"
 msgid "Hidden — you do not have permission to view this value"
 msgstr "Hidden — you do not have permission to view this value"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Scopes"
 msgstr "Scopes"
 
@@ -7955,14 +8207,14 @@ msgstr "Address created"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel can take orders. These items are worth a look."
-msgstr "This channel can take orders. These items are worth a look."
+#~ msgid "This channel can take orders. These items are worth a look."
+#~ msgstr "This channel can take orders. These items are worth a look."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
 msgstr "API key rotated successfully"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7981,6 +8233,10 @@ msgstr "Add option group"
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "All"
 msgstr "All"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Add Sales Channel"
+msgstr "Add Sales Channel"
 
 #. placeholder {0}: formatCurrency(refund.refundTotal, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -8019,17 +8275,21 @@ msgstr "Failed to cancel payment"
 msgid "No setup gaps found."
 msgstr "No setup gaps found."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Includes tax, as the Market’s prices do."
 msgstr "Includes tax, as the Market’s prices do."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
 msgstr "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "Payment cancelled successfully"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not listed in this Store, or has no price here."
+msgstr "The variant or its product is not listed in this Store, or has no price here."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
@@ -8049,7 +8309,7 @@ msgstr "Search administrators..."
 msgid "Created by"
 msgstr "Created by"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
 
@@ -8087,6 +8347,10 @@ msgstr "Email Address or identifier"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Refund #{0} transitioned to {1}"
 msgstr "Refund #{0} transitioned to {1}"
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to update Store"
+msgstr "Failed to update Store"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8191,6 +8455,10 @@ msgstr "Successfully created API key"
 msgid "Overlapping tax rates"
 msgstr "Overlapping tax rates"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All Sales Channels"
+msgstr "All Sales Channels"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
@@ -8217,8 +8485,8 @@ msgid "View duplicated successfully"
 msgstr "View duplicated successfully"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
-msgstr "The check needs permission to read Stores, Markets, sales channels and price lists."
+#~ msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+#~ msgstr "The check needs permission to read Stores, Markets, sales channels and price lists."
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
@@ -8240,7 +8508,7 @@ msgid "Description"
 msgstr "Description"
 
 #. placeholder {0}: market.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Price in {0}"
 msgstr "Price in {0}"
 
@@ -8271,6 +8539,10 @@ msgstr "Your password is set. Signing you in…"
 msgid "Countries"
 msgstr "Countries"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select Store"
+msgstr "Select Store"
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "More channels to check"
 msgstr "More channels to check"
@@ -8289,7 +8561,7 @@ msgstr "Something went wrong"
 msgid "Failed to remove order line: {0}"
 msgstr "Failed to remove order line: {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "List-wide adjustment"
 msgstr "List-wide adjustment"
 
@@ -8328,6 +8600,7 @@ msgid "This week"
 msgstr "This week"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Change"
 msgstr "Change"
 
@@ -8343,7 +8616,7 @@ msgstr "Other Stores"
 msgid "Add a manual payment of {0}"
 msgstr "Add a manual payment of {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Guest"
 msgstr "Guest"
 
@@ -8356,7 +8629,7 @@ msgstr "is in"
 msgid "Email"
 msgstr "Email"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Please select at least one facet value or make changes to existing ones"
 
@@ -8465,8 +8738,8 @@ msgid "does not contain"
 msgstr "does not contain"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Successfully created store"
-msgstr "Successfully created store"
+#~ msgid "Successfully created store"
+#~ msgstr "Successfully created store"
 
 #~ msgid "Option Group"
 #~ msgstr "Option Group"
@@ -8476,7 +8749,7 @@ msgid "Edit the address details below."
 msgstr "Edit the address details below."
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Starts {0}."
 msgstr "Starts {0}."
 
@@ -8541,6 +8814,10 @@ msgstr "Lookup ID"
 msgid "+ {0} more"
 msgstr "+ {0} more"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Buyer, quantity and Sales Channel of the estimate"
+msgstr "Buyer, quantity and Sales Channel of the estimate"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Option Groups"
@@ -8555,8 +8832,8 @@ msgstr "Custom fields"
 msgid "Select or create {0}"
 msgstr "Select or create {0}"
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store…"
 msgstr "List in Store…"
@@ -8672,8 +8949,8 @@ msgstr "This cannot be saved until the following are fixed:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Fix these before this channel can take orders."
-msgstr "Fix these before this channel can take orders."
+#~ msgid "Fix these before this channel can take orders."
+#~ msgstr "Fix these before this channel can take orders."
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Updated the price list"
@@ -8756,7 +9033,7 @@ msgstr "price lists"
 #~ msgid "Some resources are down"
 #~ msgstr "Some resources are down"
 
-#: src/app/common/relation-multi-selectors.tsx
+#: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
 msgstr "Select countries"
 
@@ -8809,7 +9086,7 @@ msgstr "If enabled, the filters will be inherited from the parent collection and
 msgid "Select a zone"
 msgstr "Select a zone"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Resume in Store…"
@@ -8891,6 +9168,10 @@ msgstr "Average Order Value"
 msgid "Failed to create zone"
 msgstr "Failed to create zone"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No Sales Channel sells in this Market, so there are no buyer prices to check."
+msgstr "No Sales Channel sells in this Market, so there are no buyer prices to check."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
@@ -8942,14 +9223,18 @@ msgid "File exceeds the server upload size limit"
 msgstr "File exceeds the server upload size limit"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "This channel is ready to take orders."
-msgstr "This channel is ready to take orders."
+#~ msgid "This channel is ready to take orders."
+#~ msgstr "This channel is ready to take orders."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Unit price"
 msgstr "Unit price"
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr "Leave empty to offer it in every Market of the Store."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -8963,7 +9248,7 @@ msgstr "If an account exists for {submittedEmailAddress}, you will receive an em
 msgid "Schedule Pattern"
 msgstr "Schedule Pattern"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr "Show granted only"
 
@@ -8985,8 +9270,8 @@ msgstr "Payment failed"
 #~ msgstr "Add channel"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Failed to create sales channel"
-msgstr "Failed to create sales channel"
+#~ msgid "Failed to create sales channel"
+#~ msgstr "Failed to create sales channel"
 
 #~ msgid "Failed to update product option group"
 #~ msgstr "Failed to update product option group"
@@ -9009,6 +9294,10 @@ msgstr "Save as"
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Add customer groups"
 msgstr "Add customer groups"
+
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "Search Markets..."
+msgstr "Search Markets..."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Available Languages"
@@ -9104,7 +9393,7 @@ msgstr "Failed to create product option"
 msgid "Old email:"
 msgstr "Old email:"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
 msgstr "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
 
@@ -9202,7 +9491,7 @@ msgstr "e.g., Red, Large, Cotton"
 msgid "Failed to update profile"
 msgstr "Failed to update profile"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Show permissions"
 msgstr "Show permissions"
 
@@ -9227,15 +9516,14 @@ msgstr "Removed coupon codes"
 #~ msgid "products"
 #~ msgstr "products"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
 msgstr "Other Market, not changed"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -9261,6 +9549,18 @@ msgstr "Increase by a percentage"
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
 msgstr "Failed to save the changes"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load Sales Channels"
+msgstr "Could not load Sales Channels"
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
+msgstr "Leave empty to offer it through every sales channel of the Store."
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose Markets."
+msgstr "Pick a Store to choose Markets."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -9311,18 +9611,22 @@ msgid "Failed to update role"
 msgstr "Failed to update role"
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
-msgid "Currency of the copy"
-msgstr "Currency of the copy"
+#~ msgid "Currency of the copy"
+#~ msgstr "Currency of the copy"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
 #~ msgstr "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Percentage adjustment"
 msgstr "Percentage adjustment"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else set it to {stored} while you were editing. Update saves your change."
 msgstr "Someone else set it to {stored} while you were editing. Update saves your change."
 
@@ -9342,7 +9646,7 @@ msgstr "Could not check the buyer prices"
 msgid "Successfully updated payment method"
 msgstr "Successfully updated payment method"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+#: src/app/common/role-assignment/roles-page-block.tsx
 msgid "Changes save immediately."
 msgstr "Changes save immediately."
 
@@ -9358,10 +9662,10 @@ msgstr "Change selected variants"
 msgid "View deleted successfully"
 msgstr "View deleted successfully"
 
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% off"
@@ -9387,7 +9691,7 @@ msgstr "Failed to update seller listing: {0}"
 msgid "Manage tags"
 msgstr "Manage tags"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "incl. tax as entered, tax rate unknown"
 
@@ -9423,11 +9727,11 @@ msgstr "New listing"
 msgid "Completed"
 msgstr "Completed"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Choose customer"
 msgstr "Choose customer"
 
@@ -9449,6 +9753,10 @@ msgstr "Nothing to sell"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
 msgstr "Order fulfilled"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the Sales Channels for this Market."
+msgstr "Ask a Store administrator to check the Sales Channels for this Market."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
@@ -9539,7 +9847,8 @@ msgstr "Edit or delete existing tags"
 msgid "List collections in Store"
 msgstr "List collections in Store"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select Stores"
 msgstr "Select Stores"
 
@@ -9660,13 +9969,13 @@ msgstr "Wrong item shipped"
 msgid "Summary of modifications"
 msgstr "Summary of modifications"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax, rate not shown"
 msgstr "incl. tax, rate not shown"
 
 #. placeholder {0}: list.name
 #. placeholder {1}: list.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "{0} ({1}) differs from a Market price list in:"
 msgstr "{0} ({1}) differs from a Market price list in:"
 
@@ -9724,8 +10033,8 @@ msgid "Running"
 msgstr "Running"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Buyer, quantity and sales channel of the estimate"
-msgstr "Buyer, quantity and sales channel of the estimate"
+#~ msgid "Buyer, quantity and sales channel of the estimate"
+#~ msgstr "Buyer, quantity and sales channel of the estimate"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
@@ -9768,7 +10077,7 @@ msgstr "Cancel modification"
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Your role cannot read the Markets of this Store."
 msgstr "Your role cannot read the Markets of this Store."
 
@@ -9801,7 +10110,7 @@ msgstr "Link URL"
 msgid "Roles"
 msgstr "Roles"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Keep price"
 msgstr "Keep price"
 
@@ -9854,7 +10163,7 @@ msgstr "less than or equal"
 msgid "Customer group members for {customerGroupName}"
 msgstr "Customer group members for {customerGroupName}"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
 msgstr "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
 
@@ -9924,7 +10233,7 @@ msgstr "Other refund destinations"
 msgid "State / Province"
 msgstr "State / Province"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
 msgstr "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
 
@@ -9949,7 +10258,7 @@ msgstr "Your role cannot check what buyers pay here. Ask an administrator who ma
 msgid "Enabled"
 msgstr "Enabled"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr "The role belongs to another Store or Seller"
 
@@ -9997,7 +10306,7 @@ msgstr "Stored from quantity {minQuantity}. Below that, buyers get the next list
 msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
 msgstr "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/common/role-assignment/scope-picker.tsx
 msgid "Every Store and every Seller, including those created later."
 msgstr "Every Store and every Seller, including those created later."
 
@@ -10005,13 +10314,13 @@ msgstr "Every Store and every Seller, including those created later."
 msgid "ID"
 msgstr "ID"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "Access denied"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
 msgstr "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
 
@@ -10024,8 +10333,8 @@ msgid "No storefront URL is configured"
 msgstr "No storefront URL is configured"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The code of a Store's default market is the Store's code."
-msgstr "The code of a Store's default market is the Store's code."
+#~ msgid "The code of a Store's default market is the Store's code."
+#~ msgstr "The code of a Store's default market is the Store's code."
 
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Alerts"
@@ -10057,10 +10366,19 @@ msgstr "Variant deleted successfully"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales channels"
-msgstr "Sales channels"
+#~ msgid "Sales channels"
+#~ msgstr "Sales channels"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Sales Channels"
+msgstr "Sales Channels"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to update Market"
+msgstr "Failed to update Market"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store"
 msgstr "Pause in Store"
@@ -10118,7 +10436,7 @@ msgstr "Search customer pools..."
 msgid "Variants"
 msgstr "Variants"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price saved"
 msgstr "Market price saved"
 
@@ -10151,8 +10469,8 @@ msgid "Shipping Methods"
 msgstr "Shipping Methods"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "% off"
-msgstr "% off"
+#~ msgid "% off"
+#~ msgstr "% off"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"
@@ -10223,16 +10541,16 @@ msgid "Error"
 msgstr "Error"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
-msgid "Failed to update sales channel"
-msgstr "Failed to update sales channel"
+#~ msgid "Failed to update sales channel"
+#~ msgstr "Failed to update sales channel"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order modified"
 msgstr "Order modified"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
-msgstr "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+#~ msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+#~ msgstr "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
@@ -10248,7 +10566,7 @@ msgstr "Reset your password"
 msgid "Password reset requested"
 msgstr "Password reset requested"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Show variants"
 msgstr "Show variants"
 
@@ -10283,10 +10601,10 @@ msgid "Search customer groups"
 msgstr "Search customer groups"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "This Market excludes the variant or its product."
-msgstr "This Market excludes the variant or its product."
+#~ msgid "This Market excludes the variant or its product."
+#~ msgstr "This Market excludes the variant or its product."
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
 
@@ -10311,6 +10629,11 @@ msgstr "{0} items selected"
 msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "All widgets are hidden. Use the \"Add widget\" button to add them back."
 
+#. placeholder {0}: audiences.channels.get(id) ?? id
+#: src/app/common/prices/market-price/set-market-price.tsx
+msgid "Sales Channel · {0}"
+msgstr "Sales Channel · {0}"
+
 #: src/lib/components/shared/language-selector.tsx
 #~ msgid "Search languages..."
 #~ msgstr "Search languages..."
@@ -10330,7 +10653,7 @@ msgstr "Stores"
 msgid "Failed to update variant"
 msgstr "Failed to update variant"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
 msgstr "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
 
@@ -10355,11 +10678,13 @@ msgstr "Quantity: {0}"
 msgid "Contents"
 msgstr "Contents"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 msgid "New Sales Channel"
 msgstr "New Sales Channel"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Could not load the Market price of this variant"
 msgstr "Could not load the Market price of this variant"
 
@@ -10387,8 +10712,8 @@ msgid "Stored from quantity {minQuantity}. Below that, this base list has no pri
 msgstr "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The sales channel offers everything the Store sells except these."
-msgstr "The sales channel offers everything the Store sells except these."
+#~ msgid "The sales channel offers everything the Store sells except these."
+#~ msgstr "The sales channel offers everything the Store sells except these."
 
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
@@ -10406,7 +10731,7 @@ msgid "Variant name"
 msgstr "Variant name"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
@@ -10415,7 +10740,7 @@ msgstr "Variant name"
 msgid "Remove"
 msgstr "Remove"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store"
 msgstr "Resume in Store"
@@ -10511,7 +10836,7 @@ msgstr "Stock locations"
 msgid "Select items to refund and optionally return to stock"
 msgstr "Select items to refund and optionally return to stock"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "Enter a whole number of 1 or more."
 
@@ -10560,7 +10885,7 @@ msgstr "No low stock in this sample"
 #~ msgid "No more facets"
 #~ msgstr "No more facets"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
 msgstr "Check a cart with items separately. It keeps its original Market until the storefront moves it."
 
@@ -10571,6 +10896,12 @@ msgstr "Search index rebuild started"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collection position updated"
 msgstr "Collection position updated"
+
+#. placeholder {0}: buyer.name
+#. placeholder {1}: channel.code
+#: src/app/common/prices/market-price/market-price-preview.tsx
+msgid "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
+msgstr "Estimate for {0}, quantity {quantity}, through the {1} Sales Channel."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #~ msgid "The countries the Market sells into. None means every country."
@@ -10592,7 +10923,7 @@ msgstr "Search customers"
 msgid "New product variant"
 msgstr "New product variant"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Could not save the Market price."
 msgstr "Could not save the Market price."
 
@@ -10625,7 +10956,7 @@ msgstr "Please wait"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Failed to assign {entityIdsLength} {entityType} to channel"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
 
@@ -10700,11 +11031,15 @@ msgstr "Use a shared color marker to make Stores easier to recognize."
 msgid "This invite link is invalid or has expired"
 msgstr "This invite link is invalid or has expired"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Sales Channel"
+msgstr "Not in this Sales Channel"
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "Add option group to product"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr "Failed to assign role"
 
@@ -10727,7 +11062,7 @@ msgstr "Successfully updated seller"
 msgid "Collapse {0}"
 msgstr "Collapse {0}"
 
-#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
+#: src/app/common/role-assignment/add-role-assignment.tsx
 msgid "Assign role"
 msgstr "Assign role"
 
@@ -10773,16 +11108,16 @@ msgstr "The configured price calculation could not be checked."
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "Search stores..."
-msgstr "Search stores..."
+#~ msgid "Search stores..."
+#~ msgstr "Search stores..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 msgid "The selection is deleted. Prices do not change."
 msgstr "The selection is deleted. Prices do not change."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Only the first {listed} of {total} sales channels of this Store are listed."
-msgstr "Only the first {listed} of {total} sales channels of this Store are listed."
+#~ msgid "Only the first {listed} of {total} sales channels of this Store are listed."
+#~ msgstr "Only the first {listed} of {total} sales channels of this Store are listed."
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -10843,9 +11178,9 @@ msgstr "None of the changes applies in a Market that the review can check."
 #~ msgid "Gross price"
 #~ msgstr "Gross price"
 
+#: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "None picked"
 msgstr "None picked"
 
@@ -10880,6 +11215,10 @@ msgstr "Failed to delete global view"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default language"
 msgstr "Default language"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
+msgstr "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -10917,7 +11256,7 @@ msgstr "Upload assets"
 msgid "Failed to delete {selectionLength} assets"
 msgstr "Failed to delete {selectionLength} assets"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -10929,9 +11268,9 @@ msgstr "Pending"
 msgid "Pause products in Store"
 msgstr "Pause products in Store"
 
+#: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "After saving"
 
@@ -10975,7 +11314,7 @@ msgstr "Search countries"
 msgid "Seller listings"
 msgstr "Seller listings"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Storefront unverified"
 msgstr "Storefront unverified"
 
@@ -10987,6 +11326,8 @@ msgstr "Low Stock"
 msgid "Unchanged"
 msgstr "Unchanged"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
 msgstr "New Market"
@@ -11067,6 +11408,10 @@ msgstr "Transition to selected state"
 msgid "Pick a Seller to create this for."
 msgstr "Pick a Seller to create this for."
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully updated Store"
+msgstr "Successfully updated Store"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
@@ -11089,7 +11434,7 @@ msgstr "An additional payment of {formattedDiff} will be required."
 msgid "Track inventory by default"
 msgstr "Track inventory by default"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -11109,20 +11454,17 @@ msgstr "Ask an administrator for access to create variants and view prices."
 msgid "Verify"
 msgstr "Verify"
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "The server did not confirm every price."
 msgstr "The server did not confirm every price."
 
-#. placeholder {0}: markets.items.length
-#. placeholder {1}: markets.total
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Load more markets to edit ({0} of {1})"
-msgstr "Load more markets to edit ({0} of {1})"
+#~ msgid "Load more markets to edit ({0} of {1})"
+#~ msgstr "Load more markets to edit ({0} of {1})"
 
-#. placeholder {0}: channel.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
-msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
-msgstr "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
+#~ msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
+#~ msgstr "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -11195,7 +11537,7 @@ msgstr "Shared price"
 msgid "{start}–{end} of {total}"
 msgstr "{start}–{end} of {total}"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "New facet values to add:"
 
@@ -11230,7 +11572,7 @@ msgstr "{count, plural, one {Unlisted # product from selected Stores} other {Unl
 msgid "Select customer groups"
 msgstr "Select customer groups"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Resume"
@@ -11286,10 +11628,10 @@ msgstr "Value updated"
 msgid "Unverified"
 msgstr "Unverified"
 
+#: src/app/common/prices/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Quantity"
@@ -11313,7 +11655,7 @@ msgstr "Tax category"
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr "Showing {0} of {totalItems} prices."
 
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+#: src/app/common/prices/use-variant-price-editor.ts
 msgid "Someone else removed it while you were editing. Update saves your change."
 msgstr "Someone else removed it while you were editing. Update saves your change."
 
@@ -11322,6 +11664,11 @@ msgstr "Someone else removed it while you were editing. Update saves your change
 #: src/lib/components/layout/nav-user.tsx
 msgid "Profile"
 msgstr "Profile"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Allowed Markets"
+msgstr "Allowed Markets"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test data has been updated. Click \"Run Test\" to see updated results."
@@ -11340,8 +11687,8 @@ msgid "New Payment Method"
 msgstr "New Payment Method"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
-msgid "Sales channel changed"
-msgstr "Sales channel changed"
+#~ msgid "Sales channel changed"
+#~ msgstr "Sales channel changed"
 
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
@@ -11393,7 +11740,7 @@ msgstr "Customer groups"
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "Successfully removed {entityType} from channel"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Check for missing prices"
 msgstr "Check for missing prices"
 
@@ -11412,7 +11759,7 @@ msgstr "Option Groups"
 msgid "Add surcharge"
 msgstr "Add surcharge"
 
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 msgid "Current facet values"
 msgstr "Current facet values"
 
@@ -11462,7 +11809,7 @@ msgstr "Product unlisted from Store"
 msgid "As the Market sets"
 msgstr "As the Market sets"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
 msgstr "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
 
@@ -11536,6 +11883,10 @@ msgstr "Could not load search results"
 msgid "Metrics"
 msgstr "Metrics"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Enter Store ID"
+msgstr "Enter Store ID"
+
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
@@ -11557,13 +11908,13 @@ msgid "New Collection"
 msgstr "New Collection"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
 msgstr "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Failed to create market"
-msgstr "Failed to create market"
+#~ msgid "Failed to create market"
+#~ msgstr "Failed to create market"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund and cancel order"
@@ -11598,8 +11949,12 @@ msgstr "Tax and zones"
 msgid "Toggle columns"
 msgstr "Toggle columns"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr "Select markets"
+
 #. placeholder {0}: roleLabel(group)
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
 msgstr "Remove {0} at {label}"
 
@@ -11696,7 +12051,7 @@ msgstr "No actions available"
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 #~ msgstr "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "tax basis unknown"
 msgstr "tax basis unknown"
 
@@ -11763,13 +12118,18 @@ msgstr "Successfully created zone"
 msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
 msgstr "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr "{totalCount} scopes"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/common/owner/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr "Store {id}"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Store</0> to check which Sales Channels allow this Market and which use it by default."
+msgstr "<0>Open the Store</0> to check which Sales Channels allow this Market and which use it by default."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/providers/format-messages.ts
@@ -11814,11 +12174,11 @@ msgstr "Unchanged: {name} wins"
 msgid "Description (alt)"
 msgstr "Description (alt)"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Add a Market"
 msgstr "Add a Market"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 
@@ -11840,11 +12200,18 @@ msgstr "No tags found"
 msgid "No payment or refund is required for these changes."
 msgstr "No payment or refund is required for these changes."
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Default Market"
+msgstr "Default Market"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "All possible variant combinations already exist."
 msgstr "All possible variant combinations already exist."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enabled setting"
 msgstr "Enabled setting"
 
@@ -11970,12 +12337,12 @@ msgstr "is less than"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr "Recalculate tax, replacing the tax that was paid"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Unlist from Store"
 msgstr "Unlist from Store"
 
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
 msgstr "Pause in Store…"
@@ -11992,7 +12359,7 @@ msgstr "Refund ID"
 msgid "Order custom fields updated"
 msgstr "Order custom fields updated"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
+#: src/app/common/role-assignment/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr "Role assigned"
 
@@ -12020,8 +12387,8 @@ msgid "The owner has no Markets in another currency."
 msgstr "The owner has no Markets in another currency."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "The token of the Store's default sales channel."
-msgstr "The token of the Store's default sales channel."
+#~ msgid "The token of the Store's default sales channel."
+#~ msgstr "The token of the Store's default sales channel."
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "Failed to remove option group from channel: {message}"
@@ -12052,8 +12419,8 @@ msgid "Negative values allow backorders."
 msgstr "Negative values allow backorders."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Could not load market choices"
-msgstr "Could not load market choices"
+#~ msgid "Could not load market choices"
+#~ msgstr "Could not load market choices"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -12094,6 +12461,10 @@ msgstr "New Facet"
 msgid "Every checked buyer price stays the same."
 msgstr "Every checked buyer price stays the same."
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The code of a Store's default Market is the Store's code."
+msgstr "The code of a Store's default Market is the Store's code."
+
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"
 msgstr "Continue"
@@ -12124,6 +12495,11 @@ msgstr "Error message"
 #~ msgid "Add stock level for another location"
 #~ msgstr "Add stock level for another location"
 
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No Stores found."
+msgstr "No Stores found."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Cancel price changes"
 msgstr "Cancel price changes"
@@ -12140,7 +12516,7 @@ msgstr "We couldn't load this page"
 msgid "Failed to update facet"
 msgstr "Failed to update facet"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Ask an administrator to set up a separate Market."
 msgstr "Ask an administrator to set up a separate Market."
 
@@ -12156,7 +12532,7 @@ msgstr "Delete \"{singleName}\"?"
 msgid "Edit as form"
 msgstr "Edit as form"
 
-#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+#: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Show all permissions"
 msgstr "Show all permissions"
 
@@ -12202,8 +12578,8 @@ msgid "New Seller"
 msgstr "New Seller"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
-msgid "Back to store setup"
-msgstr "Back to store setup"
+#~ msgid "Back to store setup"
+#~ msgstr "Back to store setup"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
@@ -12234,7 +12610,7 @@ msgstr "0 of 0"
 msgid "Edit image"
 msgstr "Edit image"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Save or cancel the price changes first."
 msgstr "Save or cancel the price changes first."
 
@@ -12246,6 +12622,11 @@ msgstr "Manage Variants"
 msgid "There was a problem loading your latest orders."
 msgstr "There was a problem loading your latest orders."
 
+#. placeholder {0}: channel.code
+#: src/app/common/prices/market-price/market-price-preview.tsx
+msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
+msgstr "Estimate for a guest buyer, quantity {quantity}, through the {0} Sales Channel."
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
 #~ msgstr "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
@@ -12255,12 +12636,12 @@ msgid "Stock allocated"
 msgstr "Stock allocated"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
-msgid "Successfully updated market"
-msgstr "Successfully updated market"
+#~ msgid "Successfully updated market"
+#~ msgstr "Successfully updated market"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
-msgid "Failed to create store"
-msgstr "Failed to create store"
+#~ msgid "Failed to create store"
+#~ msgstr "Failed to create store"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than or equal"
@@ -12280,7 +12661,7 @@ msgstr "Pick a Store to see purchasable status"
 msgid "Keep original discounts"
 msgstr "Keep original discounts"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Store prices"
 msgstr "Store prices"
 
@@ -12295,7 +12676,7 @@ msgstr "Hide in Store…"
 msgid "Upload cancelled"
 msgstr "Upload cancelled"
 
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+#: src/app/common/market-setup/store-market-setup.tsx
 msgid "Ask a Store administrator to check for missing prices."
 msgstr "Ask a Store administrator to check for missing prices."
 
@@ -12308,7 +12689,7 @@ msgstr "Ask a Store administrator to check for missing prices."
 msgid "Saving..."
 msgstr "Saving..."
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. {rate}% tax"
 msgstr "incl. {rate}% tax"
 
@@ -12412,14 +12793,14 @@ msgstr "Failed to add option value"
 msgid "Add option value to {groupName}"
 msgstr "Add option value to {groupName}"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Source unknown"
 msgstr "Source unknown"
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
-msgid "No stores found."
-msgstr "No stores found."
+#~ msgid "No stores found."
+#~ msgstr "No stores found."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -12436,11 +12817,11 @@ msgid "Listing paused"
 msgstr "Listing paused"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
@@ -12461,7 +12842,7 @@ msgstr "More formatting options"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} item(s) refunded"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+#: src/app/common/prices/market-price/use-market-price.ts
 msgid "Market price removed"
 msgstr "Market price removed"
 
@@ -12469,21 +12850,29 @@ msgstr "Market price removed"
 msgid "New email:"
 msgstr "New email:"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store setup"
+msgstr "Back to Store setup"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to update payment method"
 msgstr "Failed to update payment method"
 
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store"
 msgstr "List in Store"
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr "Deleted the price"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Sales Channel</0> to offer it there."
+msgstr "<0>Open the Sales Channel</0> to offer it there."
+
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Start or end dates"
 msgstr "Start or end dates"
 
@@ -12532,7 +12921,7 @@ msgstr "Invite sent to {emailAddress}"
 #~ msgid "Language: {0}"
 #~ msgstr "Language: {0}"
 
-#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+#: src/app/common/owner/role-owner-picker.tsx
 msgid "A Seller"
 msgstr "A Seller"
 
@@ -12597,11 +12986,11 @@ msgstr "Added coupon codes"
 msgid "Tax base"
 msgstr "Tax base"
 
+#: src/app/common/market-setup/store-market-setup.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12619,7 +13008,7 @@ msgstr "Could not copy. The error is in the browser console."
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 
-#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr "Saved the price"
 
@@ -12685,8 +13074,13 @@ msgstr "This variant has no prices in any price list."
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/components/shared/store-selector.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Search Stores..."
 msgstr "Search Stores..."
 
@@ -12695,7 +13089,7 @@ msgid "Available Conditions"
 msgstr "Available Conditions"
 
 #. placeholder {0}: store.code
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/common/prices/market-price/set-market-price.tsx
 msgid "No other price list of {0} can beat this price in the Market."
 msgstr "No other price list of {0} can beat this price in the Market."
 
@@ -12751,11 +13145,11 @@ msgid "Add payment to order"
 msgstr "Add payment to order"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Loading markets…"
-msgstr "Loading markets…"
+#~ msgid "Loading markets…"
+#~ msgstr "Loading markets…"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/common/owner/scope-entity-combobox.tsx
+#: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "Loading..."
 
@@ -12776,7 +13170,7 @@ msgstr "Your role can't change this list"
 msgid "Actions for {rowLabel}"
 msgstr "Actions for {rowLabel}"
 
-#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/app/common/listings/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
 msgstr "Approve"
@@ -12806,8 +13200,8 @@ msgid "Fulfillment ID"
 msgstr "Fulfillment ID"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "<0>Open the sales channel</0> to offer it there."
-msgstr "<0>Open the sales channel</0> to offer it there."
+#~ msgid "<0>Open the sales channel</0> to offer it there."
+#~ msgstr "<0>Open the sales channel</0> to offer it there."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Select payments to refund"
@@ -12841,7 +13235,7 @@ msgstr "Fixed price"
 msgid "Add location"
 msgstr "Add location"
 
-#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "What buyers pay per unit"
 msgstr "What buyers pay per unit"
 
@@ -12901,7 +13295,7 @@ msgstr "Failed to add customer to group"
 msgid "Prices {from}–{to} of {of}"
 msgstr "Prices {from}–{to} of {of}"
 
-#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+#: src/app/common/role-assignment/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
 msgstr "You do not hold every permission of the role here"
 
@@ -12947,6 +13341,10 @@ msgstr "Failed to cancel order"
 msgid "Search sellers..."
 msgstr "Search sellers..."
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The token of the Store's default Sales Channel."
+msgstr "The token of the Store's default Sales Channel."
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
 msgid "Another price in this part failed."
 msgstr "Another price in this part failed."
@@ -12971,7 +13369,7 @@ msgstr "Resend invite"
 msgid "Order process"
 msgstr "Order process"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr "No roles assigned"
 
@@ -12996,9 +13394,9 @@ msgstr "Keep order"
 msgid "Private"
 msgstr "Private"
 
+#: src/app/common/variants/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -13022,8 +13420,8 @@ msgstr "Successfully updated API key"
 #~ msgstr "These languages will be available for all channels to use"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
-msgstr "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
+#~ msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
+#~ msgstr "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Store price for {label}"

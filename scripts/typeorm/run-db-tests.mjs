@@ -17,6 +17,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,7 +72,7 @@ const suites = [
 
 // Run the Nx entry point under the current Node binary, so neither the
 // executable nor the runtime is resolved through PATH.
-const nxCli = path.join(repoRoot, 'node_modules', 'nx', 'bin', 'nx.js');
+const nxCli = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
 if (!fs.existsSync(nxCli)) {
     console.error(`Could not find nx at ${nxCli}. Run \`bun install\` first.`);
     process.exit(1);

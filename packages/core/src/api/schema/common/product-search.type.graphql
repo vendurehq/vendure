@@ -73,7 +73,7 @@ type SearchResult {
     purchasable: PurchasableStatus!
     """
     The lowest and highest price of all offers of the result with a price in the Market: the shop's and
-    those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+    those of the Sellers with a LISTED Listing. Null when no offer has a price. Since 4.0.0
     """
     offerPriceRange: PriceRange
     "As offerPriceRange, with tax. Since 4.0.0"

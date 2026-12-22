@@ -3,6 +3,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -945,7 +946,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
-        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
         sellerName = `E2E Store Note Seller ${stamp}`;
         await fixtures.createSeller(sellerName);
         const customFields = { storeNote: 'Note in the Store' };
@@ -1119,7 +1120,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             const locationIds: string[] = [];
 
             await page.goto('/stock-locations/new');
-            await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+            await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
             await page.getByRole('combobox', { name: 'Select Sellers' }).click();
             await page.getByRole('option', { name: sellerName, exact: true }).click();
             await expect(noteInput(page)).toBeDisabled();

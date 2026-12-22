@@ -2,7 +2,12 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import {
+    AssortmentMode,
+    CurrencyCode,
+    LanguageCode,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
@@ -26,6 +31,7 @@ import {
     User,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
@@ -38,7 +44,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import {
+    deleteProductVariantDocument,
+    duplicateEntityDocument,
+    setGlobalCatalogDocument,
+    updateVariantDocument,
+} from './graphql/shared-definitions';
+import { listVariantsInStores } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 describe('Import resolver', () => {
@@ -520,7 +532,7 @@ describe('Import resolver', () => {
 
     // A shared import runs in a global context and writes only global data, so the state a Store
     // keeps for a global variant survives a reimport (the "supplier import" sequence of the v4
-    // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL); the default
+    // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL_EXCEPT); the default
     // Store stands for a second Store which keeps no state of its own. The tests run in order: each
     // builds on the data the tests before it imported.
     describe('shared and Store imports', () => {
@@ -583,10 +595,31 @@ describe('Import resolver', () => {
         }
 
         // Without a price, which a variant does not have in a Store that has not priced it
-        async function adminVariant(id: ID, channelToken: string, document = storeVariantDocument) {
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+        ): Promise<ResultOf<typeof storeVariantDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document: typeof storeVariantWithPriceDocument,
+        ): Promise<ResultOf<typeof storeVariantWithPriceDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document:
+                | typeof storeVariantDocument
+                | typeof storeVariantWithPriceDocument = storeVariantDocument,
+        ): Promise<
+            | ResultOf<typeof storeVariantDocument>['productVariant']
+            | ResultOf<typeof storeVariantWithPriceDocument>['productVariant']
+        > {
             adminClient.setSalesChannelToken(channelToken);
             try {
-                const { productVariant } = await adminClient.query(document, { id: apiId(id) });
+                // the overloads above give each document its own result type
+                const { productVariant } = await adminClient.query(document, {
+                    id: apiId(id),
+                });
                 return productVariant;
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
@@ -621,7 +654,7 @@ describe('Import resolver', () => {
             storeAId = createdStore.storeId;
             await adminClient.query(setGlobalCatalogDocument, {
                 id: storeAId,
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
             });
         });
 
@@ -636,29 +669,36 @@ describe('Import resolver', () => {
             expect(black.product.ownerStoreId).toBeNull();
             expect(await repository(ProductStore).countBy({ productId: black.productId })).toBe(0);
             expect(await repository(Listing).countBy({ productVariantId: In([black.id, white.id]) })).toBe(0);
-            // Both ALL Stores list the variants without a row. The default Store sells them at the
+            // Both ALL_EXCEPT Stores list the variants without a row. The default Store sells them at the
             // global price.
             expect(await shopVariants('shared-kettle', E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([
                 expect.objectContaining({ sku: 'KETTLE-B', price: 10000 }),
                 expect.objectContaining({ sku: 'KETTLE-W', price: 10000 }),
             ]);
-            expect((await adminVariant(black.id, STORE_A_TOKEN))?.enabledInChannel).toBe(true);
+            expect((await adminVariant(black.id, STORE_A_TOKEN))?.storeListingStatus).toBe(
+                StoreListingStatus.LISTED,
+            );
         });
 
         it("a Store's pause, price and Store-scoped value survive a reimport", async () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
+                await adminClient.query(updateVariantDocument, {
                     input: [
                         {
                             id: apiId(black.id),
                             price: 12000,
-                            enabledInChannel: false,
                             customFields: { storeNote: 'A note' },
                         },
                     ],
                 });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.PAUSED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -694,7 +734,7 @@ describe('Import resolver', () => {
             const inStoreA = await adminVariant(black.id, STORE_A_TOKEN, storeVariantWithPriceDocument);
             expect(inStoreA).toMatchObject({
                 name: 'Shared Kettle 2 Black',
-                enabledInChannel: false,
+                storeListingStatus: StoreListingStatus.PAUSED,
                 price: 12000,
                 customFields: { storeNote: 'A note' },
             });
@@ -708,9 +748,12 @@ describe('Import resolver', () => {
             // Unpaused, Store A sells it at its own price again
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
-                    input: [{ id: apiId(black.id), enabledInChannel: true }],
-                });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.LISTED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -723,9 +766,12 @@ describe('Import resolver', () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
-                    input: [{ id: apiId(black.id), enabledInChannel: false }],
-                });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.PAUSED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -739,7 +785,7 @@ describe('Import resolver', () => {
             expect(recreated.productId).toEqual(black.productId);
             expect(await listing(recreated.id, storeAId)).toBeNull();
             expect(await adminVariant(recreated.id, STORE_A_TOKEN)).toMatchObject({
-                enabledInChannel: true,
+                storeListingStatus: StoreListingStatus.LISTED,
                 customFields: { storeNote: null },
             });
         });
@@ -849,7 +895,7 @@ describe('Import resolver', () => {
             expect(storeOwned.length).toBe(1);
             const [mug] = storeOwned;
             expect(String(mug.product.ownerStoreId)).toBe(String(numericId(storeAId)));
-            expect((await listing(mug.id, storeAId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await listing(mug.id, storeAId))?.status).toBe(ListingStatus.LISTED);
             expect((await adminVariant(mug.id, STORE_A_TOKEN))?.customFields.storeNote).toBe('partner value');
 
             // A Store import upserts among the Store's own variants
@@ -1379,47 +1425,30 @@ const getProductsDocument3 = graphql(`
     }
 `);
 
-// Custom fields are not in the generated e2e schema, so these documents are untyped
-const storeVariantDocument = gql`
+const storeVariantDocument = graphql(`
     query ImportStoreVariant($id: ID!) {
         productVariant(id: $id) {
             id
             name
             stockOnHand
-            enabledInChannel
+            storeListingStatus
             customFields {
                 storeNote
             }
         }
     }
-`;
+`);
 
-const storeVariantWithPriceDocument = gql`
+const storeVariantWithPriceDocument = graphql(`
     query ImportStoreVariantWithPrice($id: ID!) {
         productVariant(id: $id) {
             id
             name
             price
-            enabledInChannel
+            storeListingStatus
             customFields {
                 storeNote
             }
-        }
-    }
-`;
-
-const updateStoreVariantDocument = gql`
-    mutation ImportUpdateStoreVariant($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-
-const setGlobalCatalogDocument = graphql(`
-    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
-            id
         }
     }
 `);

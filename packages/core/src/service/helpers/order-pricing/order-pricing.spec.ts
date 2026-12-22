@@ -1,3 +1,4 @@
+import { ModuleRef } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
@@ -6,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Injector } from '../../../common/injector';
-import { TaxRateLine } from '../../../common/order-pricing/order-price-snapshot-types';
+import { TaxRateLine } from '../../../common/tax-utils';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../../../config';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
@@ -212,7 +213,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
         describe('TaxZoneStrategy.determineTaxCountryCode()', () => {
             const defaultTaxOptions = () => ({
                 taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-                taxRounding: 'line',
+                taxRounding: 'line' as const,
             });
 
             afterEach(() => {
@@ -401,7 +402,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
                                         return [
                                             {
                                                 price: 500,
-                                                priceIncludesTax: requestCtx.channel.pricesIncludeTax,
+                                                priceIncludesTax: requestCtx.requireMarket().pricesIncludeTax,
                                                 taxRate: 20,
                                             },
                                         ];
@@ -2823,7 +2824,7 @@ async function createTestModule() {
  */
 async function withDefaultPricingStrategy(module: TestingModule) {
     const strategy = new DefaultOrderPricingStrategy();
-    await strategy.init(new Injector(module));
+    await strategy.init(new Injector(module.get(ModuleRef)));
     const config = module.get<ConfigService, MockConfigService>(ConfigService);
     (config.orderOptions as any).orderPricingStrategy = strategy;
     return module;

@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import { DefaultLogger, LogLevel, mergeConfig, Permission } from '@vendure/core';
 import { createStore, createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
 import { graphql } from 'gql.tada';
@@ -416,12 +416,12 @@ describe('Settings Store Read/Write Permissions', () => {
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
         });
 
         it('a Store administrator with the write permission there cannot write a global field', async () => {
             await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
-            adminClient.setChannelToken(storeToken);
+            adminClient.setSalesChannelToken(storeToken);
 
             const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
                 input: { key: 'rwtest.separateReadWrite', value: 'overwritten-by-store' },
@@ -437,7 +437,7 @@ describe('Settings Store Read/Write Permissions', () => {
 
         it('a global administrator with the write permission can write it', async () => {
             await adminClient.asUserWithCredentials(admins.readWriteCatalogAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
                 input: { key: 'rwtest.separateReadWrite', value: 'written-globally' },
             });
@@ -467,7 +467,7 @@ async function createAdminWithPermissions(input: {
             firstName: name,
             lastName: 'LastName',
             emailAddress: `${name}@test.com`,
-            roleIds: [createRole.id],
+            roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
             password: 'test',
         },
     });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { parseFilterInputList, parseNumberFilter, toFilterInputText } from './filter-input-values.js';
 
 describe('toFilterInputText', () => {

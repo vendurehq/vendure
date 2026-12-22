@@ -5,7 +5,7 @@ import { devServerErrors } from '../../devserver/devserver.js';
 
 import { storeCheckErrors } from './store-check.errors.js';
 
-// Not an MCP tool: the McpPlugin has `check_store`, which runs the same check on the server.
+// Not an MCP tool: it calls the McpPlugin's `check_store`, which the Developer MCP offers as admin_check_store.
 export const storeCheckDefinition = defineCommand({
     path: ['store', 'check'],
     description: 'Check whether each store of the running dev server can take an order',

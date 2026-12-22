@@ -1,37 +1,15 @@
-import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
-import { ID } from '@vendure/common/lib/shared-types';
-
 import { RequestContext } from '../../../api/common/request-context';
-import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
-import { TaxRateService, ZoneTaxRateOverlap } from '../../services/tax-rate.service';
-
+import { Injector } from '../../../common/injector';
+import { ConfigService } from '../../../config/config.service';
 import {
-    adminToolPath,
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
-    toFinding,
-} from './store-readiness-types';
+} from '../../../config/store-readiness/store-readiness-check';
+import { TaxRateService } from '../../services/tax-rate.service';
 
-export const ambiguousZoneRates = defineError<ZoneTaxRateOverlap>({
-    code: 'store.tax.ambiguous-zone-rates',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ countryCode, taxRates }) => {
-        const names = taxRates.map(rate => JSON.stringify(rate.name)).join(', ');
-        return (
-            `${countryCode} has no country rate and matches ${taxRates.length} zone rates of one tax category ` +
-            `(${names}). Which one applies depends on the tax zone strategy.`
-        );
-    },
-    fix: ({ countryCode, taxCategoryId }) => [
-        {
-            path: adminToolPath('create_tax_rate'),
-            input: {
-                input: { name: `${countryCode} rate`, taxCategoryId, target: { countryCode } },
-            },
-            description: `Add a rate for ${countryCode} itself, with its percentage as "value". A country rate wins over zone rates.`,
-        },
-    ],
-});
+import { finding, fix } from './store-readiness-types';
 
 /**
  * No country matches two zone rates of one tax category without a country rate of its own. It only
@@ -39,28 +17,50 @@ export const ambiguousZoneRates = defineError<ZoneTaxRateOverlap>({
  * `'market'`, such as the {@link DefaultTaxZoneStrategy}, always uses the default tax zone of the
  * Market, so the check reports nothing with it.
  *
- * Without a `store`, only the global rates are checked. With one, only the overlaps which involve
- * a rate of that Store are reported.
+ * For the shared setup, only the global rates are checked. For a Store, only the overlaps which
+ * involve a rate of that Store are reported.
  */
-export async function checkTaxRateOverlaps(
-    ctx: RequestContext,
-    taxRateService: TaxRateService,
-    taxZoneStrategy: TaxZoneStrategy,
-    store?: { storeId: ID },
-): Promise<StoreReadinessFinding[]> {
-    if (taxZoneStrategy.taxZoneSource === 'market') {
-        return [];
+export class TaxRateOverlapsCheck implements StoreReadinessCheck {
+    readonly name = 'tax-rate-overlaps';
+    private taxRateService: TaxRateService;
+    private configService: ConfigService;
+
+    init(injector: Injector) {
+        this.taxRateService = injector.get(TaxRateService);
+        this.configService = injector.get(ConfigService);
     }
-    const found = await taxRateService.findOverlappingZoneRates(ctx, store?.storeId ?? null);
-    const overlaps = store
-        ? found.filter(overlap => overlap.taxRates.some(rate => rate.ownerStoreId != null))
-        : found;
-    return overlaps.map(overlap =>
-        toFinding(ambiguousZoneRates, StoreReadinessSeverity.WARNING, overlap, {
-            storeId: store?.storeId,
-            countryCode: overlap.countryCode,
-            taxCategoryId: overlap.taxCategoryId,
-            dashboardUrl: '/tax-rates',
-        }),
-    );
+
+    async check(ctx: RequestContext, { store }: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        if (this.configService.taxOptions.taxZoneStrategy.taxZoneSource === 'market') {
+            return [];
+        }
+        const found = await this.taxRateService.findOverlappingZoneRates(ctx, store?.id ?? null);
+        const overlaps = store
+            ? found.filter(overlap => overlap.taxRates.some(rate => rate.ownerStoreId != null))
+            : found;
+        return overlaps.map(({ countryCode, taxCategoryId, taxRates }) =>
+            finding(ctx, {
+                code: 'store.tax.ambiguous-zone-rates',
+                severity: StoreReadinessSeverity.WARNING,
+                messageKey: 'ambiguous-zone-rates',
+                variables: {
+                    countryCode,
+                    count: String(taxRates.length),
+                    names: taxRates.map(rate => JSON.stringify(rate.name)).join(', '),
+                },
+                storeId: store?.id,
+                countryCode,
+                taxCategoryId,
+                fixes: [
+                    fix(
+                        ctx,
+                        'tax-rate.create',
+                        { name: `${countryCode} rate`, taxCategoryId, target: { countryCode } },
+                        'fix-create-country-rate',
+                        { countryCode },
+                    ),
+                ],
+            }),
+        );
+    }
 }

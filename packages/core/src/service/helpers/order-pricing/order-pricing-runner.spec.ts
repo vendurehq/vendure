@@ -179,16 +179,12 @@ describe('OrderPricingRunner', () => {
             expect(snapshot.status).toBe('final');
         });
 
-        it('stores a run over the limit as an estimate with a problem, and caches it so', async () => {
+        it('stores a run over the limit as an estimate with a problem', async () => {
             reset();
-            const ctx = createContext({});
             const order = createOrder();
             nextResult = { surcharges: [rounding(343)] };
-            const first = await runner.priceOrder(ctx, order, run);
-            const cached = await runner.priceOrder(ctx, order, run);
-            expect(calls).toBe(1);
-            expect(cached.snapshot.status).toBe('estimate');
-            expect(cached.snapshot.problems).toEqual(first.snapshot.problems);
+            const { snapshot } = await runner.priceOrder(createContext({}), order, run);
+            expect(snapshot.status).toBe('estimate');
             await runner.priceAndStore(createContext(), order, run);
             expect(order.pricingStatus).toBe('estimate');
             expect(order.pricingProblems).toEqual([
@@ -334,94 +330,7 @@ describe('OrderPricingRunner', () => {
         });
     });
 
-    describe('request cache (RFC OSS-1571, 6.2)', () => {
-        it('hits: prices an order once per fingerprint per request, across copies of the context', async () => {
-            reset();
-            const ctx = createContext({});
-            const first = await runner.priceOrder(ctx, createOrder(), run);
-            const second = await runner.priceOrder(ctx.copy(), createOrder(), run);
-            expect(calls).toBe(1);
-            expect(second.snapshot).toEqual(first.snapshot);
-            expect(first.snapshot.totalWithTax).toBe(0);
-        });
-
-        // Review of #6139, finding 6
-        it('hands out copies: changing one result does not change the next hit', async () => {
-            reset();
-            const ctx = createContext({});
-            nextResult = {
-                surcharges: [
-                    {
-                        type: 'surcharge',
-                        description: 'fee',
-                        sku: 'FEE',
-                        price: 100,
-                        priceWithTax: 120,
-                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 20 }],
-                    },
-                ],
-            };
-            const first = await runner.priceOrder(ctx, createOrder(), run);
-            first.result.surcharges[0].price = 1;
-            first.snapshot.surcharges[0].price = 1;
-            const second = await runner.priceOrder(ctx, createOrder(), run);
-            expect(calls).toBe(1);
-            expect(second.result.surcharges[0].price).toBe(100);
-            expect(second.snapshot.surcharges[0].price).toBe(100);
-            expect(second.workingCopy).not.toBe(first.workingCopy);
-        });
-
-        // Review of #6139, finding 6
-        it('does not cache a run that brings its own working copy', async () => {
-            reset();
-            const ctx = createContext({});
-            const order = createOrder();
-            await runner.priceOrder(ctx, order, run);
-            const ownCopy = createOrder();
-            const priced = await runner.priceOrder(ctx, order, { ...run, workingCopy: ownCopy });
-            expect(calls).toBe(2);
-            expect(priced.workingCopy).toBe(ownCopy);
-        });
-
-        it('misses when the intent changes', async () => {
-            reset();
-            const ctx = createContext({});
-            await runner.priceOrder(ctx, createOrder(), run);
-            await runner.priceOrder(ctx, createOrder(['SUMMER']), run);
-            await runner.priceOrder(ctx, createOrder(), { ...run, reason: 'checkout' });
-            expect(calls).toBe(3);
-            expect(new Set(fingerprints).size).toBe(3);
-        });
-
-        it('misses for another order with the same intent', async () => {
-            reset();
-            const ctx = createContext({});
-            await runner.priceOrder(ctx, createOrder([], 1), run);
-            await runner.priceOrder(ctx, createOrder([], 2), run);
-            expect(calls).toBe(2);
-        });
-
-        it("misses across requests, and doesn't cache without a request", async () => {
-            reset();
-            await runner.priceOrder(createContext({}), createOrder(), run);
-            await runner.priceOrder(createContext({}), createOrder(), run);
-            const noRequest = createContext();
-            await runner.priceOrder(noRequest, createOrder(), run);
-            await runner.priceOrder(noRequest, createOrder(), run);
-            expect(calls).toBe(4);
-        });
-
-        it("doesn't cache a run with a strategy other than the configured one", async () => {
-            reset();
-            const ctx = createContext({});
-            const other: OrderPricingStrategy = { priceOrder: (c, input) => strategy.priceOrder(c, input) };
-            await runner.priceOrder(ctx, createOrder(), run, other);
-            await runner.priceOrder(ctx, createOrder(), run, other);
-            expect(calls).toBe(2);
-        });
-    });
-
-    describe('fingerprint: every input a run reads misses the cache', () => {
+    describe('fingerprint: every input a run reads changes it', () => {
         function fullOrder() {
             return new Order({
                 id: 1,
@@ -565,7 +474,7 @@ describe('OrderPricingRunner', () => {
             ['previous values', () => undefined, () => ({ previous: { lines: [paidLine(1000)] } })],
         ];
 
-        it('misses when the previous values change', async () => {
+        it('changes with the previous values', async () => {
             reset();
             const ctx = createContext({});
             await runner.priceOrder(ctx, fullOrder(), {
@@ -573,7 +482,7 @@ describe('OrderPricingRunner', () => {
                 previous: { lines: [paidLine(1000)] },
             });
             await runner.priceOrder(ctx, fullOrder(), { ...baseRun(), previous: { lines: [paidLine(900)] } });
-            expect(calls).toBe(2);
+            expect(new Set(fingerprints).size).toBe(2);
         });
 
         it('gives the strategy a copy of the previous values', async () => {
@@ -591,25 +500,25 @@ describe('OrderPricingRunner', () => {
             expect(received).not.toBe(previous);
         });
 
-        it('hits when nothing changed', async () => {
+        it('stays the same when nothing changed', async () => {
             reset();
-            const ctx = createContext({});
-            await runner.priceOrder(ctx, fullOrder(), baseRun());
-            await runner.priceOrder(ctx, fullOrder(), baseRun());
-            expect(calls).toBe(1);
+            await runner.priceOrder(createContext({}), fullOrder(), baseRun());
+            await runner.priceOrder(createContext({}), fullOrder(), baseRun());
+            expect(fingerprints).toHaveLength(2);
+            expect(new Set(fingerprints).size).toBe(1);
         });
 
-        it.each(changes)('misses on a changed %s', async (_, change, runChange) => {
+        it.each(changes)('changes with the %s', async (_, change, runChange) => {
             reset();
             const ctx = createContext({});
             await runner.priceOrder(ctx, fullOrder(), baseRun());
             const changed = fullOrder();
             change(changed);
             await runner.priceOrder(ctx, changed, { ...baseRun(), ...runChange?.() });
-            expect(calls).toBe(2);
+            expect(new Set(fingerprints).size).toBe(2);
         });
 
-        it('misses for a Market with another price basis, or another currency', async () => {
+        it('changes for a Market with another price basis, or another currency', async () => {
             reset();
             const req = {};
             await runner.priceOrder(createContext(req), fullOrder(), baseRun());
@@ -631,7 +540,7 @@ describe('OrderPricingRunner', () => {
                 currencyCode: 'EUR' as any,
             });
             await runner.priceOrder(otherCurrency, fullOrder(), baseRun());
-            expect(calls).toBe(3);
+            expect(new Set(fingerprints).size).toBe(3);
         });
     });
 
@@ -671,7 +580,7 @@ describe('OrderPricingRunner', () => {
         });
     });
 
-    it('throws OrderPricingValidationError and caches nothing when the result breaks an invariant', async () => {
+    it('throws OrderPricingValidationError when the result breaks an invariant', async () => {
         reset();
         const ctx = createContext({});
         nextResult = {
@@ -690,10 +599,6 @@ describe('OrderPricingRunner', () => {
         await expect(runner.priceOrder(ctx, createOrder(), run)).rejects.toBeInstanceOf(
             OrderPricingValidationError,
         );
-        await expect(runner.priceOrder(ctx, createOrder(), run)).rejects.toBeInstanceOf(
-            OrderPricingValidationError,
-        );
-        expect(calls).toBe(2);
     });
     describe('priceCancellation', () => {
         function placedOrder() {

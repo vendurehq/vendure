@@ -4,13 +4,13 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { isPoolScoped } from '../../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreLinkEvent } from '../../../event-bus/events/store-link-event';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { isPoolScoped } from '../utils/pool-scope';
+import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 
 import { getStoreLinkOptions } from './store-link-visibility';
 
@@ -18,7 +18,7 @@ import { getStoreLinkOptions } from './store-link-visibility';
  * @description
  * Links {@link PoolScoped} roots to the Stores of their pool, through a {@link StoreLink}
  * subclass. For Customers use the {@link CustomerStoreLinkService}, which also applies the
- * {@link CustomerStoreLinkStrategy} and publishes the {@link CustomerStoreEvent}.
+ * {@link CustomerStoreLinkStrategy}.
  *
  * Like `StoreAssignmentService`, these methods do not check permissions.
  *
@@ -32,7 +32,7 @@ import { getStoreLinkOptions } from './store-link-visibility';
 export class StoreLinkService {
     constructor(
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private eventBus: EventBus,
     ) {}
 
@@ -100,20 +100,16 @@ export class StoreLinkService {
     /**
      * Writes the link row, keeping one which exists. It checks no pool and publishes no event:
      * the caller does.
-     *
-     * @internal
      */
-    async insertLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
-        await this.channelAssignmentService.insertRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
+    private async insertLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
+        await this.storeAssignmentService.insertRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
     /**
      * Deletes the link row. It publishes no event: the caller does.
-     *
-     * @internal
      */
-    async deleteLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
-        await this.channelAssignmentService.deleteRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
+    private async deleteLink(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID) {
+        await this.storeAssignmentService.deleteRows(ctx, this.getRootType(linkEntity), rootId, [storeId]);
     }
 
     private getRootType(linkEntity: Type<StoreLink>): Type<any> {
@@ -122,10 +118,8 @@ export class StoreLinkService {
 
     /**
      * Throws a `UserInputError` when the Store is in another pool than the root.
-     *
-     * @internal
      */
-    async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
+    private async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
         if (!isPoolScoped(this.connection.rawConnection.getMetadata(root))) {
             throw new InternalServerError(`${root.name} is not PoolScoped`);
         }

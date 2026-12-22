@@ -65,7 +65,7 @@ type ProductVariant implements Node {
     priceWithTax: Money
     """
     The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
-    sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+    sells it, and one for each Seller with a LISTED Listing of it there. Since 4.0.0
     """
     offers: [Offer!]!
     """
@@ -94,7 +94,7 @@ type ProductVariantTranslation {
 
 """
 An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
-an approved Listing. Since 4.0.0
+a LISTED Listing. Since 4.0.0
 """
 type Offer {
     "The Seller of the offer. Null for the shop's own offer"
@@ -127,6 +127,4 @@ Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0
 """
 type PurchasableStatus {
     isPurchasable: Boolean!
-    "The reason the ProductVariant cannot be bought, or null when it can"
-    reason: NotPurchasableReason
 }

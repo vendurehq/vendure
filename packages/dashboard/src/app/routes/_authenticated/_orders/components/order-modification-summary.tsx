@@ -9,7 +9,6 @@ import { modifyOrderDocument, orderDetailDocument } from '../orders.graphql.js';
 import {
     findSelectedShippingOption,
     getShippingLineLabel,
-    getShippingSelections,
     ShippingOptionInfo,
 } from '../utils/order-utils.js';
 
@@ -122,7 +121,7 @@ export function OrderModificationSummary({
 
     // Shipping method change detection
     const originalShippingLine = originalOrder.shippingLines?.[0];
-    const modifiedShipping = getShippingSelections(modifyOrderInput)?.[0];
+    const modifiedShipping = modifyOrderInput.shippingMethods?.[0];
     let shippingMethodChanged = false;
     let newShippingMethodName = '';
     if (modifiedShipping) {

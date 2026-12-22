@@ -2,13 +2,14 @@
 title: "PaymentMethod"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/payment-method/payment-method.entity.ts" sourceLine="28" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/payment-method/payment-method.entity.ts" sourceLine="30" packageName="@vendure/core" />
 
 A PaymentMethod is created automatically according to the configured [PaymentMethodHandler](/reference/typescript-api/payment/payment-method-handler#paymentmethodhandler)s defined
 in the [PaymentOptions](/reference/typescript-api/payment/payment-options#paymentoptions) config.
 
 A PaymentMethod is owned by one Store, and only that Store offers it. It can be restricted to
-some of the Store's Markets. A `code` can be used by several Stores, each with its own method.
+some of the Store's Markets, and to some of its SalesChannels: it is offered where both allow
+it. A `code` can be used by several Stores, each with its own method.
 A Seller does not own PaymentMethods.
 
 ```ts title="Signature"
@@ -29,6 +30,9 @@ class PaymentMethod extends VendureEntity implements Translatable, HasCustomFiel
     @ManyToMany(type => Market)
     @JoinTable()
     markets: Market[];
+    @ManyToMany(type => SalesChannel)
+    @JoinTable()
+    salesChannels: SalesChannel[];
     @Column(type => CustomPaymentMethodFields)
     customFields: CustomPaymentMethodFields;
 }
@@ -102,6 +106,12 @@ class PaymentMethod extends VendureEntity implements Translatable, HasCustomFiel
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}  since="4.0.0"  />
 
 The Markets in which the method is offered. Empty means every Market of its Store.
+### salesChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>[]`}  since="4.0.0"  />
+
+The SalesChannels through which the method is offered. Empty means every SalesChannel of its
+Store.
 ### customFields
 
 <MemberInfo kind="property" type={`CustomPaymentMethodFields`}   />

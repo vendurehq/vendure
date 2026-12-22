@@ -1,29 +1,30 @@
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import type { introspection } from '@/vdb/graphql/graphql-env.d.ts';
 
 /**
  * @description
- * Status of a Product or ProductVariant in a Store, matching the Admin API `StoreListingStatus` enum.
+ * Status of a Product or ProductVariant in a Store: the Admin API `StoreListingStatus` enum.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type StoreListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
+export type StoreListingStatus = introspection['types']['StoreListingStatus']['enumValues'];
 
 /**
  * @description
- * Status of a Seller's Listing in a Store, matching the Admin API `ListingStatus` enum.
+ * Status of a Seller's Listing in a Store: the Admin API `ListingStatus` enum.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type SellerListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED';
+export type ListingStatus = introspection['types']['ListingStatus']['enumValues'];
 
 /**
  * @description
  * Row actions available for a Store listing row based on its current status and whether it is
- * implicitly listed (owned by the Store or global with `globalCatalog: ALL`).
+ * implicitly listed (owned by the Store or global with `globalCatalog: ALL_EXCEPT`).
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
@@ -35,7 +36,7 @@ export const STORE_LISTINGS_PAGE_SIZE = 10;
 
 /**
  * Returns the row actions available for a Product or ProductVariant in a Store.
- * An implicit listing (owned by the Store or via `globalCatalog: ALL`) can be paused or resumed,
+ * An implicit listing (owned by the Store or via `globalCatalog: ALL_EXCEPT`) can be paused or resumed,
  * not unlisted, because unlisting an implicit listing pauses it.
  */
 export function getStoreListingActions(status: StoreListingStatus, implicit: boolean): StoreListingAction[] {
@@ -65,10 +66,26 @@ export function getTargetStatusForAction(action: StoreListingAction): StoreListi
 }
 
 /**
- * Formats a Store code for display, substituting `defaultStoreLabel` for the default channel code.
+ * True if the label contains the search term, ignoring case. An empty term matches everything.
  */
-export function formatStoreLabel(storeCode: string, defaultStoreLabel: string): string {
-    return storeCode === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
+export function labelMatches(label: string, term: string): boolean {
+    return label.toLowerCase().includes(term.trim().toLowerCase());
+}
+
+/**
+ * The list filter for searching Stores. Stores are searched by code, but the default Store is
+ * shown by `storeCodeLabel` (see `useStoreCodeLabel`), so a term that matches its label finds it
+ * too. An empty term has no filter.
+ */
+export function storeSearchFilter(term: string, storeCodeLabel: (code: string) => string) {
+    const needle = term.trim();
+    if (!needle) {
+        return undefined;
+    }
+    const byCode = { code: { contains: needle } };
+    return labelMatches(storeCodeLabel(V3_DEFAULT_CHANNEL_CODE), needle)
+        ? { _or: [byCode, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
+        : byCode;
 }
 
 /**

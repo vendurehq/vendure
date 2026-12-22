@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DeletionResponse, DeletionResult, OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, LessThanOrEqual, MoreThan } from 'typeorm';
@@ -11,17 +12,17 @@ import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { getReadScope } from '../helpers/scope/owner-scope';
 import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { getStockSettings } from '../helpers/utils/stock-settings';
-import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 
@@ -281,7 +282,7 @@ export class StockReservationService {
                     async ids => {
                         const rows = await this.connection.getRepository(ctx, StockReservation).find({
                             where: {
-                                orderLineId: In(this.uniqueIds(ids as ID[])),
+                                orderLineId: In(uniqueIds(ids as ID[])),
                                 expiresAt: MoreThan(new Date()),
                             },
                         });
@@ -572,7 +573,7 @@ export class StockReservationService {
             ctx,
             ProductVariant,
             reservation.productVariantId,
-            getStoreIdOfRead(ctx),
+            getReadScope(ctx).storeId,
         );
         return variant ? reservation : undefined;
     }
@@ -715,7 +716,7 @@ export class StockReservationService {
             .createQueryBuilder('reservation')
             .select('reservation.productVariantId', 'productVariantId')
             .addSelect('SUM(reservation.quantity)', 'quantity')
-            .where('reservation.productVariantId IN (:...ids)', { ids: this.uniqueIds(ids) })
+            .where('reservation.productVariantId IN (:...ids)', { ids: uniqueIds(ids) })
             .andWhere('reservation.expiresAt > :now', { now: new Date() })
             .groupBy('reservation.productVariantId');
         if (options.sellerId === null) {
@@ -744,9 +745,5 @@ export class StockReservationService {
 
     private offerKey(productVariantId: ID, sellerId: ID | null): string {
         return `${String(productVariantId)}:${String(sellerId ?? '')}`;
-    }
-
-    private uniqueIds(ids: ID[]): ID[] {
-        return [...new Map(ids.map(id => [String(id), id])).values()];
     }
 }

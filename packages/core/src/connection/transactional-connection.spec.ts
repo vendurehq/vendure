@@ -1,9 +1,18 @@
-import { DataSource, Entity, Column, Logger, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+    DataSource,
+    Entity,
+    Column,
+    FindOptionsWhere,
+    Logger,
+    ManyToOne,
+    OneToMany,
+    PrimaryGeneratedColumn,
+} from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../api/common/request-context';
 import { TRANSACTION_ISOLATION_LEVEL_KEY, TRANSACTION_MANAGER_KEY } from '../common/constants';
-import { registerStoreRecordEntity } from '../entity/store-record/store-record-registry';
+import { registerScopedEntity } from '../entity/scoped-entity-registry';
 
 import { TransactionalConnection } from './transactional-connection';
 import { FindOptionsRelationsInput } from './types';
@@ -26,7 +35,7 @@ class TestNode {
     @Column({ type: 'integer', nullable: true })
     storeId: number | null;
 }
-registerStoreRecordEntity(TestNode);
+registerScopedEntity('storeRecord', TestNode);
 
 describe('TransactionalConnection', () => {
     let executedQueries: string[] = [];
@@ -199,7 +208,9 @@ describe('TransactionalConnection', () => {
                 { storeId: 33, parent: null },
             ]);
 
-            const rows = await connection.lockRows(ctx, TestNode, [{ storeId: 33 }, { storeId: 31 }]);
+            // TestNode is not a VendureEntity, so the conditions are typed on the node itself
+            const where: Array<FindOptionsWhere<TestNode>> = [{ storeId: 33 }, { storeId: 31 }];
+            const rows = await connection.lockRows(ctx, TestNode, where);
 
             expect(rows.map(row => row.id)).toEqual([a.id, c.id]);
         });

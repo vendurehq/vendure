@@ -31,13 +31,17 @@ import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import {
+    RoleAssignmentValue,
+    toRoleAssignmentInputs,
+} from '../../../common/role-assignment/role-assignment-scopes.js';
+import { RolesPageBlock } from '../../../common/role-assignment/roles-page-block.js';
+
+import {
     administratorDetailDocument,
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
 import { AdministratorInviteCard, useAdministratorSignInOptions } from './components/administrator-invite.js';
-import { RolesPageBlock } from './components/roles-page-block.js';
-import { RoleAssignmentValue, toRoleAssignmentInputs } from './utils/role-assignment-scopes.js';
 
 type SignInMethod = 'invite' | 'password';
 
@@ -138,29 +142,19 @@ function AdministratorDetailPage() {
                 customFields: entity.customFields,
             };
         },
-        // The generated form seeds the deprecated roleIds list with []; sent as-is it would
-        // strip the roles on the active channel. roleIds is also mutually exclusive with
-        // roleAssignments on creation. Incomplete editor rows must not reach the input.
-        transformCreateInput: input => {
-            // With an invite, the server sends the link and the invitee chooses their own password.
-            const transformed = {
-                ...input,
-                password: invitingRef.current ? undefined : input.password || undefined,
-                roleAssignments: toRoleAssignmentInputs(
-                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
-                ),
-            };
-            delete transformed.roleIds;
-            return transformed;
-        },
-        transformUpdateInput: input => {
-            const transformed = {
-                ...input,
-                password: input.password || undefined,
-            };
-            delete transformed.roleIds;
-            return transformed;
-        },
+        // Incomplete editor rows must not reach the input. With an invite, the server sends the
+        // link and the invitee chooses their own password.
+        transformCreateInput: input => ({
+            ...input,
+            password: invitingRef.current ? undefined : input.password || undefined,
+            roleAssignments: toRoleAssignmentInputs(
+                input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
+            ),
+        }),
+        transformUpdateInput: input => ({
+            ...input,
+            password: input.password || undefined,
+        }),
         params: { id: params.id },
         onSuccess: async data => {
             if (creatingNewEntity && 'invite' in data && data.invite) {
