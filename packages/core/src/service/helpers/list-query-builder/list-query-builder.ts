@@ -55,6 +55,7 @@ import { getColumnMetadata } from './connection-utils';
 import { getCalculatedColumns } from './get-calculated-columns';
 import { LIKE_ESCAPE_CLAUSE, parseFilterParams, WhereCondition, WhereGroup } from './parse-filter-params';
 import { parseSortParams } from './parse-sort-params';
+import { sortAlias } from './sort-alias';
 import { createSqliteRegexpFunction } from './sqlite-regexp-function';
 
 /**
@@ -1161,11 +1162,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 expressions,
                 expressionParameters,
             );
+            let index = 0;
             for (const [property, expression] of expressions) {
                 if (property !== 'storeListingStatus') {
-                    // In lower case: TypeORM 0.3 leaves the alias of an order by unquoted on PostgreSQL,
-                    // which folds a mixed-case name to lower case, so it would not match the select.
-                    sortSelects.set(property, { expression, alias: `lqb__sort_${property.toLowerCase()}` });
+                    sortSelects.set(property, { expression, alias: sortAlias(index++, property) });
                 }
             }
         }
