@@ -2,6 +2,7 @@ import {
     Coordinate,
     CurrencyCode,
     PriceRange,
+    PurchasableStatus,
     SearchResult,
     SearchResultAsset,
     SearchResultSortParameter,
@@ -84,16 +85,37 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         productAsset: assetOf('product'),
         productVariantAsset: assetOf('productVariant'),
         score: Number(raw.score) || 0,
-        purchasable: {
-            isPurchasable: reason == null,
-            reason: reason == null ? null : toApiNotPurchasableReason(ctx, reason),
-        },
+        purchasable: toSearchPurchasableStatus(ctx, [reason]),
         offerPriceRange: rangeOf(raw.offerMinPrice, raw.offerMaxPrice),
         offerPriceRangeWithTax: rangeOf(raw.offerMinPriceWithTax, raw.offerMaxPriceWithTax),
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         inStock: raw.inStock == null ? null : toBoolean(raw.inStock),
     } as SearchResult;
+}
+
+/**
+ * @description
+ * The `SearchResult.purchasable` of a result, from the reason of each of its variants, which is
+ * `null` for a variant that can be bought. A grouped result can be bought when one of its variants
+ * can. Otherwise it has the reason closest to being purchasable, in the form which the API of the
+ * context gives: the Shop API does not say why a variant is unavailable.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export function toSearchPurchasableStatus(
+    ctx: RequestContext,
+    reasons: Array<NotPurchasableCause | null>,
+): { isPurchasable: boolean; reason: PurchasableStatus['reason'] | null } {
+    if (reasons.includes(null)) {
+        return { isPurchasable: true, reason: null };
+    }
+    const closest = NOT_PURCHASABLE_RANKS.find(reason => reasons.includes(reason)) ?? 'NOT_LISTED';
+    return {
+        isPurchasable: false,
+        reason: toApiNotPurchasableReason(ctx, closest) as PurchasableStatus['reason'],
+    };
 }
 
 /**

@@ -1,7 +1,9 @@
 import { SearchResultSortParameter, SortOrder } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
-import { hasSortParameter } from './search-strategy-utils';
+import { RequestContext } from '../../../api/common/request-context';
+
+import { hasSortParameter, toSearchPurchasableStatus } from './search-strategy-utils';
 
 describe('hasSortParameter()', () => {
     it('returns false when no sort parameter was given', () => {
@@ -27,5 +29,33 @@ describe('hasSortParameter()', () => {
         expect(
             hasSortParameter({ name: null, price: SortOrder.ASC } as unknown as SearchResultSortParameter),
         ).toBe(true);
+    });
+});
+
+describe('toSearchPurchasableStatus()', () => {
+    const admin = { apiType: 'admin' } as RequestContext;
+    const shop = { apiType: 'shop' } as RequestContext;
+
+    it('can be bought when one of the variants can', () => {
+        expect(toSearchPurchasableStatus(admin, ['NOT_LISTED', null])).toEqual({
+            isPurchasable: true,
+            reason: null,
+        });
+    });
+
+    it('gives the reason closest to being purchasable', () => {
+        expect(toSearchPurchasableStatus(admin, ['NOT_LISTED', 'PRICE_MISSING'])).toEqual({
+            isPurchasable: false,
+            reason: 'PRICE_MISSING',
+        });
+    });
+
+    it('is not listed without any variant', () => {
+        expect(toSearchPurchasableStatus(admin, [])).toEqual({ isPurchasable: false, reason: 'NOT_LISTED' });
+    });
+
+    it('does not tell the Shop API why a variant is unavailable', () => {
+        expect(toSearchPurchasableStatus(shop, ['PRICE_MISSING']).reason).toBe('UNAVAILABLE');
+        expect(toSearchPurchasableStatus(shop, ['OUT_OF_STOCK']).reason).toBe('OUT_OF_STOCK');
     });
 });

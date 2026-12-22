@@ -18,10 +18,8 @@ import {
 
 import { RequestContextScope, SerializedRequestContext } from '../../../api/common/request-context';
 import { AsyncQueue } from '../../../common/async-queue';
-import { InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation } from '../../../common/types/locale-types';
 import { asyncObservable, idsAreEqual } from '../../../common/utils';
-import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { isPostgresDialect } from '../../../connection/database-type';
@@ -37,15 +35,13 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
-import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
+import {
+    isNoActiveTaxZoneError,
+    MarketOfferResolver,
+    StoreListings,
+} from '../../../service/helpers/market-offer-resolver/market-offer-resolver';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
-import {
-    catalogGateFailsCondition,
-    findCatalogGates,
-} from '../../../service/helpers/store-enabled-checker/catalog-gates';
-import { isEnabledInStore } from '../../../service/helpers/store-enabled-checker/store-enabled-checker';
-import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StoreService } from '../../../service/services/store.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
@@ -94,12 +90,6 @@ interface IndexWrite {
     prices?: { storeIds?: ID[]; marketIds?: ID[] };
 }
 
-/** The Store-specific status of the variants of a batch, keyed by Store id */
-interface ListedInStores {
-    listedProducts: Map<string, Set<string>>;
-    listedVariants: Map<string, Set<string>>;
-}
-
 /** An IN list stays well within the bound-parameter limits of all supported drivers */
 const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** About 25 parameters per row: 500 rows per statement stay within SQLite's 32766 */
@@ -111,9 +101,8 @@ export class IndexerController {
 
     constructor(
         private connection: TransactionalConnection,
-        private productPriceApplicator: ProductPriceApplicator,
+        private marketOfferResolver: MarketOfferResolver,
         private configService: ConfigService,
-        private productVariantService: ProductVariantService,
         private storeAssignmentService: StoreAssignmentService,
         private requestContextService: RequestContextService,
         private storeService: StoreService,
@@ -522,38 +511,6 @@ export class IndexerController {
     }
 
     /**
-     * The Products and variants which each Store lists, keyed by Store id. A Product is listed when
-     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `LISTED`
-     * Listing of one of its variants, so that the Sellers' offers are on sale where the shop does
-     * not sell the Product. The shop's own offer still needs its variant's Listing.
-     */
-    private async getListedInStores(
-        ctx: MutableRequestContext,
-        productIds: ID[],
-        variantIds: ID[],
-        storeIds: string[],
-    ): Promise<ListedInStores> {
-        const listed = await Promise.all(
-            storeIds.map(storeId =>
-                Promise.all([
-                    this.storeAssignmentService.getIdsListedInStore(
-                        ctx,
-                        Product,
-                        productIds,
-                        storeId,
-                        'offered',
-                    ),
-                    this.storeAssignmentService.getIdsListedInStore(ctx, ProductVariant, variantIds, storeId),
-                ]),
-            ),
-        );
-        return {
-            listedProducts: new Map(storeIds.map((id, i) => [id, listed[i][0]])),
-            listedVariants: new Map(storeIds.map((id, i) => [id, listed[i][1]])),
-        };
-    }
-
-    /**
      * Writes the rows of the variants: with `text`, their text once per language and their
      * FacetValues and Collections; with `prices`, a price row for each Market of each Store of which
      * they are a member, narrowed to the given Stores and Markets.
@@ -583,11 +540,22 @@ export class IndexerController {
             );
             const only = write.prices.storeIds?.map(String);
             const storeIds = unique([...storeIdsOf.values()].flat()).filter(id => !only || only.includes(id));
-            const listed = await this.getListedInStores(
-                ctx,
-                productIds,
-                variants.map(v => v.id),
-                storeIds,
+            const variantIds = variants.map(v => v.id);
+            const listings = new Map(
+                await Promise.all(
+                    storeIds.map(
+                        async storeId =>
+                            [
+                                storeId,
+                                await this.marketOfferResolver.getStoreListings(
+                                    ctx,
+                                    storeId,
+                                    productIds,
+                                    variantIds,
+                                ),
+                            ] as const,
+                    ),
+                ),
             );
             await this.forEachMarket(
                 ctx,
@@ -595,7 +563,14 @@ export class IndexerController {
                 async (storeId, market) => {
                     const members = variants.filter(v => storeIdsOf.get(String(v.id))?.includes(storeId));
                     rows.prices.push(
-                        ...(await this.getPriceRows(ctx, storeId, market, members, products, listed)),
+                        ...(await this.getPriceRows(
+                            ctx,
+                            storeId,
+                            market,
+                            members,
+                            products,
+                            listings.get(storeId) as StoreListings,
+                        )),
                     );
                 },
                 write.prices.marketIds,
@@ -675,7 +650,7 @@ export class IndexerController {
                         await fn(storeId, market);
                     } catch (e) {
                         // One Market which cannot be priced does not stop the others
-                        if (!(e instanceof InternalServerError) || e.message !== 'error.no-active-tax-zone') {
+                        if (!isNoActiveTaxZoneError(e)) {
                             throw e;
                         }
                         Logger.warn(
@@ -755,11 +730,8 @@ export class IndexerController {
     }
 
     /**
-     * The price rows of the variants in the Market of the context. The price is the buy box: the
-     * default offer, which the configured OfferSelectionStrategy selects with no buyer among the
-     * shop's offer, if the Store sells the variant itself, and the offers of the Sellers with an
-     * `LISTED` Listing. Tax is that of the Market's default tax zone, as for any price without
-     * an Order.
+     * The price rows of the variants in the Market of the context, with the price of the buy box:
+     * see {@link MarketOfferResolver}.
      */
     private async getPriceRows(
         ctx: MutableRequestContext,
@@ -767,140 +739,28 @@ export class IndexerController {
         market: Market,
         variants: ProductVariant[],
         products: Map<string, Product>,
-        { listedProducts, listedVariants }: ListedInStores,
+        listings: StoreListings,
     ): Promise<SearchPrice[]> {
-        if (!variants.length) {
-            return [];
-        }
-        await this.productPriceApplicator.preloadStorePrices(ctx, variants);
-        const notInMarket = await this.getNotInMarket(ctx, variants);
-        const { offerSelectionStrategy } = this.configService.catalogOptions;
-        return Promise.all(
-            variants.map(async variant => {
-                const product = products.get(String(variant.productId)) as Product;
-                const productListed = !!listedProducts.get(storeId)?.has(String(product.id));
-                const shopSells =
-                    product.enabled &&
-                    productListed &&
-                    isEnabledInStore(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
-                const { shop, sellers } = await this.getOffers(ctx, variant);
-                const offers = shopSells ? [shop, ...sellers] : sellers;
-                // A variant which no offer sells, such as a disabled one, keeps the shop's price, as
-                // the Admin API shows it
-                const buyBox = sellers.length
-                    ? await offerSelectionStrategy.selectOffer(ctx, variant, offers)
-                    : shopSells
-                      ? shop
-                      : undefined;
-                const shown = buyBox ?? (offers.length ? undefined : shop);
-                const priced = offers.filter(offer => offer.price != null && offer.priceWithTax != null);
-                const isNotInMarket = notInMarket.has(String(variant.id));
-                const enabled = productListed && (shopSells || 0 < sellers.length) && !isNotInMarket;
-                return new SearchPrice({
-                    marketId: market.id,
-                    productId: variant.productId,
-                    productVariantId: variant.id,
-                    storeId,
-                    enabled,
-                    currencyCode: market.currencyCode,
-                    price: shown?.price ?? null,
-                    priceWithTax: shown?.priceWithTax ?? null,
-                    minPrice: minOf(priced.map(o => o.price as number)),
-                    maxPrice: maxOf(priced.map(o => o.price as number)),
-                    minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
-                    maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
-                    sellerId: shown?.sellerId ?? null,
-                    inStock: 0 < (shown ?? shop).saleableStock,
-                    // Without a buy box, no offer has a price which can be bought
-                    notPurchasableReason: enabled
-                        ? buyBox
-                            ? (buyBox.purchasable.reason ?? null)
-                            : 'PRICE_MISSING'
-                        : isNotInMarket
-                          ? 'NOT_IN_MARKET'
-                          : 'NOT_LISTED',
-                });
-            }),
-        );
-    }
-
-    /**
-     * The offers of the variant in the Market of the context, without buyer: the shop's, whether or
-     * not the Store sells the variant itself, and those of the Sellers with a `LISTED` Listing in
-     * the Store.
-     */
-    private async getOffers(
-        ctx: MutableRequestContext,
-        variant: ProductVariant,
-    ): Promise<{ shop: ProductVariantOffer; sellers: ProductVariantOffer[] }> {
-        const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, variant);
-        await this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
-        const shop = this.toOffer(
-            variant,
-            null,
-            null,
-            await this.productVariantService.getSaleableStockLevel(ctx, variant),
-        );
-        const sellers: ProductVariantOffer[] = [];
-        for (const { sellerId, listingId } of catalogOffers?.sellers.values() ?? []) {
-            const offerVariant = await this.productPriceApplicator.copyWithOfferPrice(ctx, variant, sellerId);
-            const stock = await this.productVariantService.getSaleableStockLevel(ctx, offerVariant, {
-                sellerId,
+        const resolved = await this.marketOfferResolver.resolve(ctx, variants, products, listings);
+        return resolved.map(({ variant, enabled, shown, priced, inStock, notPurchasableReason }) => {
+            return new SearchPrice({
+                marketId: market.id,
+                productId: variant.productId,
+                productVariantId: variant.id,
+                storeId,
+                enabled,
+                currencyCode: market.currencyCode,
+                price: shown?.price ?? null,
+                priceWithTax: shown?.priceWithTax ?? null,
+                minPrice: minOf(priced.map(o => o.price as number)),
+                maxPrice: maxOf(priced.map(o => o.price as number)),
+                minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
+                maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
+                sellerId: shown?.sellerId ?? null,
+                inStock,
+                notPurchasableReason,
             });
-            sellers.push(this.toOffer(offerVariant, sellerId, listingId, stock));
-        }
-        return { shop, sellers };
-    }
-
-    private toOffer(
-        variant: ProductVariant,
-        sellerId: ID | null,
-        listingId: ID | null,
-        saleableStock: number,
-    ): ProductVariantOffer {
-        const price = variant.listPrice == null ? null : variant.price;
-        const priceWithTax = variant.listPrice == null ? null : variant.priceWithTax;
-        const reason = price == null ? 'PRICE_MISSING' : saleableStock <= 0 ? 'OUT_OF_STOCK' : undefined;
-        return {
-            sellerId,
-            listingId,
-            price,
-            priceWithTax,
-            saleableStock,
-            purchasable: reason ? { isPurchasable: false, reason } : { isPurchasable: true },
-        };
-    }
-
-    /**
-     * The ids of the variants which are not in the assortment of the context's Market, by
-     * themselves or through their Product
-     */
-    private async getNotInMarket(
-        ctx: MutableRequestContext,
-        variants: ProductVariant[],
-    ): Promise<Set<string>> {
-        const repository = this.connection.getRepository(ctx, ProductVariant);
-        const gates = await findCatalogGates(repository.manager, ctx);
-        if (gates.marketId == null) {
-            return new Set();
-        }
-        const notInMarket = new Set<string>();
-        for (const ids of chunk(
-            variants.map(v => v.id),
-            ID_CHUNK_SIZE,
-        )) {
-            const qb = repository
-                .createQueryBuilder('variant')
-                .select('variant.id', 'id')
-                .where('variant.id IN (:...assortmentVariantIds)', { assortmentVariantIds: ids });
-            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'NOT_IN_MARKET');
-            if (!condition) {
-                return notInMarket;
-            }
-            const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
-            rows.forEach(row => notInMarket.add(String(row.id)));
-        }
-        return notInMarket;
+        });
     }
 
     /**

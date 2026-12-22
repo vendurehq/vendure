@@ -51,7 +51,6 @@ describe('Finding #13 — search entity indexes & batching', () => {
             {} as any,
             {} as any,
             {} as any,
-            {} as any,
             requestContextService as any,
             {} as any,
             {},
