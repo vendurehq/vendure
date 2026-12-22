@@ -113,6 +113,24 @@ describe('DefaultStockLocationStrategy', () => {
         return { unlockedFind, lockedRead };
     }
 
+    it('does not use UUID order to guess which warehouse to restock on a timestamp tie', async () => {
+        const createdAt = new Date();
+        const lines = [
+            { id: 'a', createdAt, fulfillmentId: 'first', quantity: 1 },
+            { id: 'b', createdAt, fulfillmentId: 'second', quantity: 1 },
+        ];
+        const sales = [
+            { id: 'c', createdAt, stockLocationId: 1, quantity: -1 },
+            { id: 'd', createdAt, stockLocationId: 2, quantity: -1 },
+        ];
+        const find = vi.fn().mockResolvedValueOnce(lines).mockResolvedValueOnce(sales);
+        (strategy as any).connection = { getRepository: () => ({ find }) };
+        const locations = [stockLocation, new StockLocation({ id: 2 })];
+        await expect(strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).rejects.toThrow(
+            'error.inconsistent-stock-movements',
+        );
+    });
+
     describe('forAllocation()', () => {
         it('reads the StockLevels under a lock and allocates the full quantity when stock allows', async () => {
             const { lockedRead } = setUpAllocation({ trackInventory: GlobalFlag.TRUE });

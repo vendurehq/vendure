@@ -12,6 +12,7 @@ import { pick } from '@vendure/common/lib/pick';
 import {
     DefaultOrderPlacedStrategy,
     EventBus,
+    FulfillmentLine,
     manualFulfillmentHandler,
     mergeConfig,
     type Order,
@@ -20,6 +21,7 @@ import {
     Release,
     type RequestContext,
     RequestContextService,
+    Sale,
     StockLevel,
     StockLevelService,
     StockMovementService,
@@ -2016,6 +2018,100 @@ describe('Stock control', () => {
             const cancelled = await cancelUnits(orderId, lineId, 1);
             expect(cancelled.state).toBe('Cancelled');
             await expectAllocatedDelta(0, 0);
+        });
+
+        async function fulfill(lineId: string, ...quantities: number[]) {
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: quantities.map(quantity => ({ orderLineId: lineId, quantity })),
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [
+                            { name: 'method', value: 'test method' },
+                            { name: 'trackingCode', value: 'ABC123' },
+                        ],
+                    },
+                },
+            });
+            fulfillmentGuard.assertSuccess(addFulfillmentToOrder);
+            return addFulfillmentToOrder.id;
+        }
+
+        async function onHandByLocation() {
+            const { productVariant } = await adminClient.query(testGetStockLevelsForVariantDocument, {
+                id: variantId,
+            });
+            return new Map(productVariant!.stockLevels.map(l => [l.stockLocationId, l.stockOnHand]));
+        }
+
+        // #6578 - two fulfillments of the same line can draw from different locations.
+        it('restores only the second fulfillment to its original location', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            await fulfill(lineId, 1);
+            const afterFirst = await onHandByLocation();
+            const id = await fulfill(lineId, 2);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(afterFirst);
+            await expectAllocatedDelta(0, 2);
+        });
+
+        it('reverses a split sale after a later fulfillment and a repeated line', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const before = await onHandByLocation();
+            const first = await fulfill(lineId, 2);
+            const second = await fulfill(lineId, 1, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: first, state: 'Cancelled' });
+            const after = await onHandByLocation();
+            expect(after.get(defaultLocationId)).toBe(before.get(defaultLocationId));
+            expect(after.get(secondLocationId)).toBe(before.get(secondLocationId)! - 2);
+            await expectAllocatedDelta(1, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: second, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 3);
+        });
+
+        it('rejects a fulfillment after a historical split sale overstated consumption', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const orderLineId = lineId.replace(/^T_/, '');
+            await fulfill(lineId, 2);
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            const sales = db.getRepository(Sale);
+            const where = { orderLine: { id: orderLineId } };
+            // Older versions recorded the entire sale on each location's row.
+            const split = await sales.find({ where });
+            expect(split).toHaveLength(2);
+            for (const sale of split) {
+                await sales.update(sale.id, { quantity: -2 });
+            }
+            const before = await onHandByLocation();
+            await expect(fulfill(lineId, 2)).rejects.toThrow(/stock movements/i);
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(0, 2);
+            expect(await sales.count({ where })).toBe(2);
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(1);
+        });
+
+        it('rolls back a fulfillment when the line has too little allocated stock', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            await connection.withTransaction(ctx, txCtx =>
+                server.app
+                    .get(StockMovementService)
+                    .createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 1 }]),
+            );
+            const before = await onHandByLocation();
+            await expect(fulfill(lineId, 3)).rejects.toThrow(/allocated stock/i);
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(0, 2);
+            const db = connection.rawConnection;
+            expect(await db.getRepository(Sale).countBy({ orderLine: { id: orderLineId } })).toBe(0);
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(0);
         });
 
         // #6578 - a sale consumes allocated stock before the remaining units are released.

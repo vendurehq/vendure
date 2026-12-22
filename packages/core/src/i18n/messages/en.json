@@ -65,6 +65,8 @@
     "secret-custom-field-value-required": "A value must be provided for the secret field \"{ name }\"",
     "secret-value-required": "A value must be provided for the secret argument \"{ name }\"",
     "shop-has-no-native-auth-strategy": "The Shop API has no NativeAuthenticationStrategy, so a Customer cannot reset their password",
+    "inconsistent-stock-movements": "Cannot reconcile stock movements for OrderLine { orderLineId }. Check its allocations, sales and releases.",
+    "insufficient-allocated-stock": "Cannot fulfill OrderLine { orderLineId } because its allocated stock ({ allocated }) does not match the requested quantity ({ quantity })",
     "stockonhand-cannot-be-negative": "stockOnHand cannot be a negative value",
     "superadmin-must-have-superadmin-role": "Cannot remove the SuperAdmin role from the sole SuperAdmin",
     "target-customer-not-assigned-to-order-channels": "The target Customer is not assigned to the same Channels as the Order. Missing channels IDs: { missingChannelIds }",

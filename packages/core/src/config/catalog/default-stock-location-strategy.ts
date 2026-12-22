@@ -1,13 +1,15 @@
-import { GlobalFlag } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 
+import { GlobalFlag } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+
 import { RequestContext } from '../../api/common/request-context';
-import { InternalServerError } from '../../common/error/errors';
+import { InternalServerError, UserInputError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
@@ -49,8 +51,88 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
+        fulfillmentId?: ID,
     ): Promise<LocationWithQuantity[]> {
+        if (fulfillmentId != null) {
+            return this.getFulfillmentLocations(ctx, stockLocations, orderLine, quantity, fulfillmentId);
+        }
         return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity);
+    }
+
+    private async getFulfillmentLocations(
+        ctx: RequestContext,
+        stockLocations: StockLocation[],
+        orderLine: OrderLine,
+        quantity: number,
+        fulfillmentId: ID,
+    ): Promise<LocationWithQuantity[]> {
+        // Sales reference the order line, not the fulfillment. Match each fulfillment's
+        // units to its batch of sales in creation order, including previously cancelled
+        // fulfillments: cancellation adds movements but does not remove the original sales.
+        const order = { createdAt: 'ASC', id: 'ASC' } as const;
+        const lines = await this.connection.getRepository(ctx, FulfillmentLine).find({
+            where: { orderLineId: orderLine.id },
+            order,
+        });
+        const sales = await this.connection.getRepository(ctx, Sale).find({
+            where: { orderLine: { id: orderLine.id } },
+            order,
+        });
+        if (!sales.length) {
+            // An untracked variant may have no stock movements.
+            return [];
+        }
+        const inconsistent = () =>
+            new UserInputError('error.inconsistent-stock-movements', { orderLineId: orderLine.id });
+        // Unlike incrementing ids, UUIDs cannot break a timestamp tie between
+        // fulfillments. Never guess when it could change the warehouse restocked.
+        const needsDistinctTimes =
+            typeof sales[0].id === 'string' &&
+            sales.some(s => s.stockLocationId !== sales[0].stockLocationId);
+        // A fulfillment can repeat an order line. Sales are grouped once per line.
+        const quantities = new Map<ID, number>();
+        for (const [i, line] of lines.entries()) {
+            const previous = lines[i - 1];
+            if (
+                needsDistinctTimes &&
+                previous &&
+                line.fulfillmentId !== previous.fulfillmentId &&
+                line.createdAt.getTime() === previous.createdAt.getTime()
+            ) {
+                throw inconsistent();
+            }
+            quantities.set(line.fulfillmentId, (quantities.get(line.fulfillmentId) ?? 0) + line.quantity);
+        }
+        const result: LocationWithQuantity[] = [];
+        let index = 0;
+        for (const [id, units] of quantities) {
+            if (
+                needsDistinctTimes &&
+                index > 0 &&
+                sales[index]?.createdAt.getTime() === sales[index - 1].createdAt.getTime()
+            ) {
+                throw inconsistent();
+            }
+            let remaining = units;
+            while (remaining > 0) {
+                const sale = sales[index++];
+                if (!sale || sale.quantity >= 0 || -sale.quantity > remaining) {
+                    throw inconsistent();
+                }
+                if (idsAreEqual(id, fulfillmentId)) {
+                    const location = stockLocations.find(l => idsAreEqual(l.id, sale.stockLocationId));
+                    if (!location) {
+                        throw inconsistent();
+                    }
+                    result.push({ location, quantity: -sale.quantity });
+                }
+                remaining += sale.quantity;
+            }
+        }
+        if (index !== sales.length || result.reduce((sum, l) => sum + l.quantity, 0) !== quantity) {
+            throw inconsistent();
+        }
+        return result;
     }
 
     async forRelease(
@@ -159,9 +241,6 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         let unallocated = quantity;
         const quantityByLocationId = new Map<ID, number>();
         for (const allocation of allocations) {
-            if (unallocated <= 0) {
-                break;
-            }
             const consumed = consumedByLocationId.get(allocation.stockLocationId) ?? 0;
             const used = Math.min(allocation.quantity, consumed);
             consumedByLocationId.set(allocation.stockLocationId, consumed - used);
@@ -176,6 +255,11 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
                 quantityByLocationId.set(allocation.stockLocationId, qtyToAdd);
             }
             unallocated -= qtyToAdd;
+        }
+        // Older split sales recorded the full quantity at every location. If any
+        // consumption cannot be matched, choosing another location would hide the discrepancy.
+        if ([...consumedByLocationId.values()].some(remaining => remaining > 0)) {
+            throw new UserInputError('error.inconsistent-stock-movements', { orderLineId: orderLine.id });
         }
         return [...quantityByLocationId.entries()].map(([locationId, qty]) => ({
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion

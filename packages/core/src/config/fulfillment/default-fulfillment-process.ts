@@ -96,7 +96,7 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
                 orderLineId: l.orderLineId,
                 quantity: l.quantity,
             }));
-            await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput);
+            await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput, fulfillment.id);
             await stockMovementService.createAllocationsForOrderLines(ctx, orderLineInput);
         }
         if (fromState === 'Created' && toState === 'Pending') {

@@ -9,6 +9,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -319,12 +320,7 @@ export class StockMovementService {
         );
         // Locations are selected from persisted movements. Sales in this batch
         // are saved together, so select once per line to avoid reusing stock.
-        const quantities = new Map<string, number>();
-        for (const line of lines) {
-            const id = line.orderLineId.toString();
-            quantities.set(id, (quantities.get(id) ?? 0) + line.quantity);
-        }
-        for (const [orderLineId, quantity] of quantities) {
+        for (const [orderLineId, quantity] of this.quantitiesByOrderLine(lines)) {
             const orderLine = orderLines.find(line => idsAreEqual(line.id, orderLineId));
             if (!orderLine) {
                 continue;
@@ -336,6 +332,15 @@ export class StockMovementService {
                 { includeSoftDeleted: true },
             );
             const saleLocations = await this.stockLocationService.getSaleLocations(ctx, orderLine, quantity);
+            const trackInventory = this.trackInventoryForVariant(productVariant, globalTrackInventory);
+            const allocated = saleLocations.reduce((sum, l) => sum + l.quantity, 0);
+            if (trackInventory && allocated !== quantity) {
+                throw new UserInputError('error.insufficient-allocated-stock', {
+                    orderLineId: orderLine.id,
+                    allocated,
+                    quantity,
+                });
+            }
             for (const saleLocation of saleLocations) {
                 const sale = new Sale({
                     productVariant,
@@ -345,7 +350,7 @@ export class StockMovementService {
                 });
                 sales.push(sale);
 
-                if (this.trackInventoryForVariant(productVariant, globalTrackInventory)) {
+                if (trackInventory) {
                     await this.stockLevelService.updateStockAllocatedForLocation(
                         ctx,
                         orderLine.productVariantId,
@@ -377,6 +382,7 @@ export class StockMovementService {
     async createCancellationsForOrderLines(
         ctx: RequestContext,
         lineInputs: OrderLineInput[],
+        fulfillmentId?: ID,
     ): Promise<Cancellation[]> {
         const orderLines = await this.connection.getRepository(ctx, OrderLine).find({
             where: {
@@ -392,15 +398,17 @@ export class StockMovementService {
 
         const cancellations: Cancellation[] = [];
         const globalTrackInventory = (await this.globalSettingsService.getSettings(ctx)).trackInventory;
+        const quantities = this.quantitiesByOrderLine(lineInputs);
         for (const orderLine of orderLines) {
-            const lineInput = lineInputs.find(l => idsAreEqual(l.orderLineId, orderLine.id));
-            if (!lineInput) {
+            const quantity = quantities.get(orderLine.id.toString());
+            if (quantity == null) {
                 continue;
             }
             const cancellationLocations = await this.stockLocationService.getCancellationLocations(
                 ctx,
                 orderLine,
-                lineInput.quantity,
+                quantity,
+                fulfillmentId,
             );
             for (const cancellationLocation of cancellationLocations) {
                 const cancellation = new Cancellation({
@@ -479,6 +487,15 @@ export class StockMovementService {
             await this.eventBus.publish(new StockMovementEvent(ctx, savedReleases));
         }
         return savedReleases;
+    }
+
+    private quantitiesByOrderLine(lines: OrderLineInput[]) {
+        const quantities = new Map<string, number>();
+        for (const line of lines) {
+            const id = line.orderLineId.toString();
+            quantities.set(id, (quantities.get(id) ?? 0) + line.quantity);
+        }
+        return quantities;
     }
 
     private trackInventoryForVariant(variant: ProductVariant, globalTrackInventory: boolean): boolean {

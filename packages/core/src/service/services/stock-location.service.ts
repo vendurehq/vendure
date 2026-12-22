@@ -343,7 +343,12 @@ export class StockLocationService {
      * Returns the locations and quantities to use for cancelling sales when an OrderLine is cancelled
      * after fulfillment. This uses the configured {@link StockLocationStrategy}.
      */
-    async getCancellationLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) {
+    async getCancellationLocations(
+        ctx: RequestContext,
+        orderLine: OrderLine,
+        quantity: number,
+        fulfillmentId?: ID,
+    ) {
         const { stockLocationStrategy } = this.configService.catalogOptions;
         const stockLocations = await this.getAllStockLocations(ctx);
         const cancellationLocations = await stockLocationStrategy.forCancellation(
@@ -351,6 +356,7 @@ export class StockLocationService {
             stockLocations,
             orderLine,
             quantity,
+            fulfillmentId,
         );
         return cancellationLocations;
     }
