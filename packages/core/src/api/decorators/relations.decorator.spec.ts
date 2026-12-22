@@ -32,7 +32,7 @@ function getInfo(source: string): GraphQLResolveInfo {
 }
 
 /** Returns a function which resolves the relations for one usage of the decorator. */
-function createUsage(config: FieldsDecoratorConfig<any>): (source: string) => string[] {
+function createUsage(config: FieldsDecoratorConfig<any>): (source: string | GraphQLResolveInfo) => string[] {
     class TestResolver {
         order(@Relations(config) relations: string[]) {
             return relations;
@@ -40,7 +40,7 @@ function createUsage(config: FieldsDecoratorConfig<any>): (source: string) => st
     }
     const [param] = Object.values<any>(Reflect.getMetadata(ROUTE_ARGS_METADATA, TestResolver, 'order'));
     return source => {
-        const args = [undefined, {}, {}, getInfo(source)];
+        const args = [undefined, {}, {}, typeof source === 'string' ? getInfo(source) : source];
         return param.factory(param.data, { getArgByIndex: (index: number) => args[index] });
     };
 }
@@ -92,5 +92,28 @@ describe('Relations decorator', () => {
         getRelations('{ order { customer { id } } }');
         getRelations('query Named { alias: order { customer { id } } }');
         expect(filterRelations).toHaveBeenCalledTimes(callCount);
+    });
+
+    it('inspects the selection only once for all items of a list', () => {
+        const infos: GraphQLResolveInfo[] = [];
+        const order = (_args: unknown, _ctx: unknown, info: GraphQLResolveInfo) => {
+            infos.push(info);
+            return null;
+        };
+        graphqlSync({
+            schema,
+            source: '{ order { lines { order { customer { id } } } } }',
+            rootValue: { order: { lines: [{ order }, { order }, { order }] } },
+        });
+        expect(infos.length).toBe(3);
+
+        const getRelations = createUsage({ entity: Order });
+        const stringify = vi.spyOn(JSON, 'stringify');
+        const results = infos.map(info => getRelations(info));
+        const callCount = stringify.mock.calls.length;
+        stringify.mockRestore();
+
+        expect(callCount).toBe(1);
+        expect(results).toEqual([['customer'], ['customer'], ['customer']]);
     });
 });

@@ -201,6 +201,12 @@ describe('Relations decorator', () => {
             expect(result.data.activeOrder.totalQuantity).toBe(2);
         };
 
+        // The first request of each test fills the cache, so it must have reached the resolver
+        const expectActiveOrder = (result: any) => {
+            expect(result.errors).toBeUndefined();
+            expect(result.data.activeOrder.id).toBeDefined();
+        };
+
         beforeAll(async () => {
             const { customers } = await adminClient.query(gql`
                 {
@@ -221,7 +227,7 @@ describe('Relations decorator', () => {
         });
 
         it('GET requests', async () => {
-            await get('{ activeOrder { id } }');
+            expectActiveOrder(await get('{ activeOrder { id } }'));
             expectTotalQuantity(await get('{ activeOrder { totalQuantity } }'));
         });
 
@@ -235,7 +241,7 @@ describe('Relations decorator', () => {
             await post({ query: idQuery, extensions: toPersistedQuery(idQuery) });
             await post({ query: quantityQuery, extensions: toPersistedQuery(quantityQuery) });
 
-            await post({ extensions: toPersistedQuery(idQuery) });
+            expectActiveOrder(await post({ extensions: toPersistedQuery(idQuery) }));
             expectTotalQuantity(await post({ extensions: toPersistedQuery(quantityQuery) }));
         });
 
@@ -250,7 +256,7 @@ describe('Relations decorator', () => {
             const query = `query ($include: Boolean!) {
                 activeOrder { id totalQuantity @include(if: $include) }
             }`;
-            await post({ query, variables: { include: false } });
+            expectActiveOrder(await post({ query, variables: { include: false } }));
             expectTotalQuantity(await post({ query, variables: { include: true } }));
         });
 
@@ -258,7 +264,7 @@ describe('Relations decorator', () => {
             const query = `query ($skip: Boolean!) {
                 activeOrder { id totalQuantity @skip(if: $skip) }
             }`;
-            await post({ query, variables: { skip: true } });
+            expectActiveOrder(await post({ query, variables: { skip: true } }));
             expectTotalQuantity(await post({ query, variables: { skip: false } }));
         });
 
@@ -267,7 +273,7 @@ describe('Relations decorator', () => {
                 query OperationId { activeOrder { id } }
                 query OperationQuantity { activeOrder { totalQuantity } }
             `;
-            await post({ query, operationName: 'OperationId' });
+            expectActiveOrder(await post({ query, operationName: 'OperationId' }));
             expectTotalQuantity(await post({ query, operationName: 'OperationQuantity' }));
         });
 
