@@ -16,6 +16,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,7 +90,7 @@ process.exit(0);
 function readProjectTargets() {
     const graphFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nx-graph-')), 'graph.json');
     // Run the Nx entry point under the current Node binary, as run-db-tests.mjs does.
-    const nxCli = path.join(repoRoot, 'node_modules', 'nx', 'bin', 'nx.js');
+    const nxCli = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
     const result = spawnSync(process.execPath, [nxCli, 'graph', `--file=${graphFile}`], {
         cwd: repoRoot,
         stdio: 'inherit',

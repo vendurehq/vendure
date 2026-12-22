@@ -1,5 +1,6 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Seller, TransactionalConnection } from '@vendure/core';
+import { escapeQueryWithParameters } from '@vendure/core/dist/migration-utils/migration-sql';
 import { migrateCatalogAssignmentsToStores, migrateStoreCatalog } from '@vendure/core/upgrade';
 import { QueryRunner, TableIndex } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -155,7 +156,8 @@ describe('migrateStoreCatalog()', () => {
                 },
             ]);
             await queryRunner.query(
-                ...queryRunner.connection.driver.escapeQueryWithParameters(
+                ...escapeQueryWithParameters(
+                    queryRunner.connection.driver,
                     `UPDATE ${esc('collection')} SET ${esc('filters')} = :filters
                      WHERE ${esc('id')} = ${await translatedIdOf('collection', 'plants')}`,
                     { filters },

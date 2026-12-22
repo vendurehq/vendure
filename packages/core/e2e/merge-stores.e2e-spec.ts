@@ -17,6 +17,7 @@ import {
     StoreMergePreview,
     TransactionalConnection,
 } from '@vendure/core';
+import { escapeQueryWithParameters } from '@vendure/core/dist/migration-utils/migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     migrateChannelsFromV3,
@@ -751,7 +752,8 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         sql: string,
         parameters: Record<string, unknown> = {},
     ): Promise<T[]> => {
-        const [statement, values] = queryRunner.connection.driver.escapeQueryWithParameters(
+        const [statement, values] = escapeQueryWithParameters(
+            queryRunner.connection.driver,
             sql.replace(/"/g, quote),
             parameters,
         );

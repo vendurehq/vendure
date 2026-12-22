@@ -73,7 +73,7 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         expect(await runMigrations(files, fixture.source)).toHaveLength(files.length);
 
         rolling = await verifyV4Upgrade(fixture.source);
-    });
+    }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
     it('finds no data migration missing while the v3 tables are kept', () => {
         expect(rolling.dataMigrations).toEqual([]);
