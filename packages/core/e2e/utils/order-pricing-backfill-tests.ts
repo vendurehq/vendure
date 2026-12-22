@@ -915,114 +915,155 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             }
         });
 
-        it('stops when lines were partly cancelled before 3.8 and the rescale is not confirmed', async () => {
-            const placed = await placeOrder(3);
-            const line = placed.lines[0];
-            await adminClient.query(cancelOrderDocument, {
-                input: {
-                    orderId: gqlId(placed.id),
-                    lines: [{ orderLineId: gqlId(line.id), quantity: 1 }],
-                },
-            });
-            await repo(OrderLine).update(line.id, {
-                adjustments: [
-                    {
-                        adjustmentSource: 'PROMOTION:1',
-                        type: 'PROMOTION' as any,
-                        description: 'promotion',
-                        amount: -100,
-                    },
-                ],
-            });
-            const entries = await repo(HistoryEntry).find({ where: { type: 'ORDER_CANCELLATION' as any } });
-            await repo(HistoryEntry).update(
-                entries.map(e => e.id as number),
-                { createdAt: new Date('2020-01-01T00:00:00Z') },
-            );
-            await clearSnapshot(placed.id);
+        // Each backfill takes seconds on a database server, so this is one test for each rule. They run in
+        // order: each one can change the shared order, its cancellation or the pricing times of all
+        // orders, and the last one backfills the order.
+        describe('an order partly cancelled before 3.8', () => {
+            let placed: Order;
+            let cancellationIds: number[];
 
-            await expect(
-                withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
-            ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
-            expect((await loadOrder(placed.id)).total).toBeNull();
-            // A known upgrade time before the cancellation: it rescaled, so nothing is ambiguous.
-            const preview = await withQueryRunner(connection.rawConnection, qr =>
-                previewOrderPricingBackfill(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
-            );
-            expect(preview.result.v38UpgradedAt?.toISOString()).toBe('2019-01-01T00:00:00.000Z');
-            // Without the option, the cutoff is the earliest pricingUpdatedAt.
-            const [first] = await repo(Order).find({
-                where: { pricingUpdatedAt: Not(IsNull()) },
-                order: { pricingUpdatedAt: 'ASC' },
-                take: 1,
-            });
-            const unconfirmed = await withQueryRunner(connection.rawConnection, qr =>
-                previewOrderPricingBackfill(qr, { v38RescaleRan: false }),
-            );
-            // Truncated to the second, since v3 writes history entries on SQLite to the second.
-            expect(unconfirmed.result.v38UpgradedAt?.getTime()).toBe(
-                Math.floor(first.pricingUpdatedAt!.getTime() / 1000) * 1000,
-            );
-            // A cancellation in the same second as the first pricing run counts as one on 3.8. On
-            // SQLite, v3 wrote its time to the second, as text without milliseconds.
-            const setCancelledAt = async (iso: string) => {
+            beforeAll(async () => {
+                placed = await placeOrder(3);
+                const line = placed.lines[0];
+                await adminClient.query(cancelOrderDocument, {
+                    input: {
+                        orderId: gqlId(placed.id),
+                        lines: [{ orderLineId: gqlId(line.id), quantity: 1 }],
+                    },
+                });
+                await repo(OrderLine).update(line.id, {
+                    adjustments: [
+                        {
+                            adjustmentSource: 'PROMOTION:1',
+                            type: 'PROMOTION' as any,
+                            description: 'promotion',
+                            amount: -100,
+                        },
+                    ],
+                });
+                const entries = await repo(HistoryEntry).find({
+                    where: { type: 'ORDER_CANCELLATION' as any },
+                });
+                cancellationIds = entries.map(e => e.id as number);
+                await repo(HistoryEntry).update(cancellationIds, {
+                    createdAt: new Date('2020-01-01T00:00:00Z'),
+                });
+                await clearSnapshot(placed.id);
+            }, TEST_SETUP_TIMEOUT_MS);
+
+            async function findFirstPricedOrder() {
+                const [first] = await repo(Order).find({
+                    where: { pricingUpdatedAt: Not(IsNull()) },
+                    order: { pricingUpdatedAt: 'ASC' },
+                    take: 1,
+                });
+                return first;
+            }
+
+            /** On SQLite, v3 wrote the time of an entry to the second, as text without milliseconds. */
+            async function setCancelledAt(iso: string) {
                 if (!isSqlite) {
-                    await repo(HistoryEntry).update(
-                        entries.map(e => e.id as number),
-                        { createdAt: new Date(iso) },
-                    );
+                    await repo(HistoryEntry).update(cancellationIds, { createdAt: new Date(iso) });
                     return;
                 }
                 const esc = (n: string) => connection.rawConnection.driver.escape(n);
                 await connection.rawConnection.query(
-                    `UPDATE ${esc('history_entry')} SET ${esc('createdAt')} = ? WHERE ${esc('id')} IN (${entries.map(() => '?').join(', ')})`,
-                    [iso.replace('T', ' ').replace(/\.\d+Z$/, ''), ...entries.map(e => e.id)],
+                    `UPDATE ${esc('history_entry')} SET ${esc('createdAt')} = ? WHERE ${esc('id')} IN (${cancellationIds.map(() => '?').join(', ')})`,
+                    [iso.replace('T', ' ').replace(/\.\d+Z$/, ''), ...cancellationIds],
                 );
-            };
-            await repo(Order).update(first.id, { pricingUpdatedAt: new Date('2021-06-01T12:00:00.750Z') });
-            await setCancelledAt('2021-06-01T12:00:00.000Z');
-            await withQueryRunner(connection.rawConnection, qr => previewOrderPricingBackfill(qr));
-            expect(await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr))).toEqual({
-                ran: true,
-                lines: 0,
+            }
+
+            /** Makes the database look like one that has the column but priced no order on 3.8. */
+            async function clearPricingTimes() {
+                await repo(Order).update(
+                    { pricingUpdatedAt: Not(IsNull()) },
+                    { pricingUpdatedAt: null as any },
+                );
+            }
+
+            it('stops the backfill when the rescale is not confirmed', async () => {
+                await expect(
+                    withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
+                ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
+                expect((await loadOrder(placed.id)).total).toBeNull();
             });
-            expect(
-                (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr))).v38
-                    .rescaledLines,
-            ).toBe(0);
-            // One second earlier, it is from before 3.8.
-            await setCancelledAt('2021-06-01T11:59:59.000Z');
-            expect(await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr))).toEqual({
-                ran: true,
-                lines: 1,
+
+            it('takes the upgrade time from the option, or else from the earliest pricingUpdatedAt', async () => {
+                // A known upgrade time before the cancellation: it rescaled, so nothing is ambiguous.
+                const preview = await withQueryRunner(connection.rawConnection, qr =>
+                    previewOrderPricingBackfill(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
+                );
+                expect(preview.result.v38UpgradedAt?.toISOString()).toBe('2019-01-01T00:00:00.000Z');
+                // Without the option, the cutoff is the earliest pricingUpdatedAt.
+                const first = await findFirstPricedOrder();
+                const unconfirmed = await withQueryRunner(connection.rawConnection, qr =>
+                    previewOrderPricingBackfill(qr, { v38RescaleRan: false }),
+                );
+                // Truncated to the second, since v3 writes history entries on SQLite to the second.
+                expect(unconfirmed.result.v38UpgradedAt?.getTime()).toBe(
+                    Math.floor(first.pricingUpdatedAt!.getTime() / 1000) * 1000,
+                );
             });
-            expect(
-                (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr))).v38
-                    .rescaledLines,
-            ).toBe(1);
+
+            it('counts a cancellation in the same second as the first pricing run as one on 3.8', async () => {
+                const first = await findFirstPricedOrder();
+                await repo(Order).update(first.id, {
+                    pricingUpdatedAt: new Date('2021-06-01T12:00:00.750Z'),
+                });
+                await setCancelledAt('2021-06-01T12:00:00.000Z');
+                await withQueryRunner(connection.rawConnection, qr => previewOrderPricingBackfill(qr));
+                expect(
+                    await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr)),
+                ).toEqual({
+                    ran: true,
+                    lines: 0,
+                });
+                expect(
+                    (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr)))
+                        .v38.rescaledLines,
+                ).toBe(0);
+                // One second earlier, it is from before 3.8.
+                await setCancelledAt('2021-06-01T11:59:59.000Z');
+                expect(
+                    await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr)),
+                ).toEqual({
+                    ran: true,
+                    lines: 1,
+                });
+                expect(
+                    (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr)))
+                        .v38.rescaledLines,
+                ).toBe(1);
+            });
 
             // OSS-1833: with the column but no order priced on 3.8, every cancellation is from before it.
-            await repo(Order).update({ pricingUpdatedAt: Not(IsNull()) }, { pricingUpdatedAt: null as any });
-            await expect(
-                withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
-            ).rejects.toThrow(/taken as before now: no order has a pricingUpdatedAt/);
-            // A reduced line with no cancellation entry or row, on an order never modified, counts
-            // whatever the cutoff: the backfill takes its units as cancelled before 3.8.
-            await repo(HistoryEntry).delete(entries.map(e => e.id as number));
-            await cancellationRepo().delete({ orderLineId: line.id });
-            await expect(
-                withQueryRunner(connection.rawConnection, qr =>
-                    backfillOrderPricingSnapshot(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
-                ),
-            ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
+            it('stops the backfill when no order was priced on 3.8', async () => {
+                await clearPricingTimes();
+                await expect(
+                    withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
+                ).rejects.toThrow(/taken as before now: no order has a pricingUpdatedAt/);
+            });
 
-            // The migration didn't run: the backfill replays it.
-            const result = await withQueryRunner(connection.rawConnection, qr =>
-                backfillOrderPricingSnapshot(qr, { v38RescaleRan: false }),
-            );
-            expect([result.orders, result.cancellationsWithoutHistory]).toEqual([1, 1]);
-            expect(result.v38UpgradedAt).toBeNull();
-            expect((await loadOrder(placed.id)).total).not.toBeNull();
+            it('replays the rescale of a reduced line that has no cancellation record', async () => {
+                await clearPricingTimes();
+                // A reduced line with no cancellation entry or row, on an order never modified, counts
+                // whatever the cutoff: the backfill takes its units as cancelled before 3.8.
+                await repo(HistoryEntry).delete(cancellationIds);
+                await cancellationRepo().delete({ orderLineId: placed.lines[0].id });
+                await expect(
+                    withQueryRunner(connection.rawConnection, qr =>
+                        backfillOrderPricingSnapshot(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
+                    ),
+                ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
+
+                // The migration didn't run: the backfill replays it.
+                const result = await withQueryRunner(connection.rawConnection, qr =>
+                    backfillOrderPricingSnapshot(qr, { v38RescaleRan: false }),
+                );
+                expect([result.orders, result.cancellationsWithoutHistory]).toEqual([1, 1]);
+                expect(result.v38UpgradedAt).toBeNull();
+                expect((await loadOrder(placed.id)).total).not.toBeNull();
+            });
         });
 
         // OSS-1833: a preview inside the caller's transaction still writes nothing.
