@@ -1364,7 +1364,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T16:35:35Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -4844,7 +4844,7 @@
                   "title": "SalesChannelService",
                   "slug": "sales-channel-service",
                   "file": "docs/reference/typescript-api/services/sales-channel-service.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T16:35:35Z"
                 },
                 {
                   "title": "SavedPriceListEntryChanges",
@@ -6118,7 +6118,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T16:35:35Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6156,7 +6156,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T16:35:35Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
