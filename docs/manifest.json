@@ -1908,7 +1908,7 @@
                   "title": "SearchSqlDialect",
                   "slug": "search-sql-dialect",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-sql-dialect.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T00:12:25Z"
                 },
                 {
                   "title": "SearchStrategy",
@@ -1962,7 +1962,7 @@
                   "title": "SqlSearchStrategy",
                   "slug": "sql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T00:12:25Z"
                 }
               ],
               "lastModified": "2026-12-21T22:26:48Z"
