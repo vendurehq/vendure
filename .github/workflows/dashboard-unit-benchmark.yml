@@ -1,0 +1,69 @@
+name: Dashboard unit benchmark
+on:
+    push:
+        branches: [bench/dashboard-unit-imports-20261222]
+
+permissions:
+    contents: read
+
+jobs:
+    measure:
+        name: Dashboard ${{ matrix.variant }} ${{ matrix.trial }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 25
+        strategy:
+            fail-fast: false
+            matrix:
+                trial: [1, 2, 3]
+                variant: [base, candidate]
+                include:
+                    - variant: base
+                      revision: 200853616d51c95d63506cd0a7645acd8f33cb08
+                    - variant: candidate
+                      revision: e6db3fcaf3e496480e737fa5daa8b957559920e1
+        env:
+            CI: 'true'
+            VITEST_MAX_WORKERS: '2'
+            NX_DAEMON: 'false'
+            NO_COLOR: '1'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  ref: ${{ matrix.revision }}
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - name: Build test prerequisites
+              run: |
+                  test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
+                  node -v
+                  bun --version
+                  nproc
+                  bun run nx run-many -t build --projects=@vendure/core,@vendure/testing --output-style=stream
+            - name: Run both Dashboard unit suites
+              working-directory: packages/dashboard
+              run: |
+                  set -euo pipefail
+                  start=$(date +%s%3N)
+                  node ../../node_modules/vitest/vitest.mjs run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/main.json"
+                  middle=$(date +%s%3N)
+                  node ../../node_modules/vitest/vitest.mjs run --config vitest.plugin.config.mts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/plugin.json"
+                  end=$(date +%s%3N)
+                  echo "BENCHMARK revision=$(git rev-parse HEAD) main_ms=$((middle-start)) plugin_ms=$((end-middle)) total_ms=$((end-start))"
+            - name: Compare test inventories
+              if: always()
+              working-directory: packages/dashboard
+              run: |
+                  python3 - <<'PY'
+                  import hashlib, json, os, pathlib
+                  for suite in ['main', 'plugin']:
+                      report = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / (suite + '.json')).read_text())
+                      cases = []
+                      for spec in report['testResults']:
+                          path = os.path.relpath(spec['name'])
+                          for test in spec['assertionResults']:
+                              cases.append([path, test['ancestorTitles'], test['title'], test['status']])
+                      digest = hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest()
+                      print(f"INVENTORY {suite} files={len(report['testResults'])} cases={len(cases)} passed={report['numPassedTests']} sha256={digest}")
+                      assert report['success'] and cases and len(cases) == report['numTotalTests']
+                  PY
+
