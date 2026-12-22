@@ -2,87 +2,9 @@
 title: "Presets"
 generated: true
 ---
-## BaseDataServices
-
-<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
-
-The services that base data is created with: countries, zones, tax categories and rates, shipping
-and payment methods, stock locations and the settings of Markets. A [Preset](/reference/typescript-api/import-export/presets#preset) gets them in its
-`apply()` method.
-
-```ts title="Signature"
-interface BaseDataServices {
-    configService: ConfigService;
-    storeService: StoreService;
-    marketService: MarketService;
-    zoneService: ZoneService;
-    countryService: CountryService;
-    taxCategoryService: TaxCategoryService;
-    taxRateService: TaxRateService;
-    shippingMethodService: ShippingMethodService;
-    paymentMethodService: PaymentMethodService;
-    stockLocationService: StockLocationService;
-}
-```
-
-<div className="members-wrapper">
-
-### configService
-
-<MemberInfo kind="property" type={`ConfigService`}   />
-
-
-### storeService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/store-service#storeservice'>StoreService</a>`}   />
-
-
-### marketService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/market-service#marketservice'>MarketService</a>`}   />
-
-
-### zoneService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/zone-service#zoneservice'>ZoneService</a>`}   />
-
-
-### countryService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/country-service#countryservice'>CountryService</a>`}   />
-
-
-### taxCategoryService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-category-service#taxcategoryservice'>TaxCategoryService</a>`}   />
-
-
-### taxRateService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-rate-service#taxrateservice'>TaxRateService</a>`}   />
-
-
-### shippingMethodService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/shipping-method-service#shippingmethodservice'>ShippingMethodService</a>`}   />
-
-
-### paymentMethodService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/payment-method-service#paymentmethodservice'>PaymentMethodService</a>`}   />
-
-
-### stockLocationService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/stock-location-service#stocklocationservice'>StockLocationService</a>`}   />
-
-
-
-
-</div>
 ## BaseDataResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="143" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="115" packageName="@vendure/core" since="4.0.0" />
 
 What base data was created, with a count per entity.
 
@@ -140,10 +62,14 @@ interface BaseDataResult {
 </div>
 ## applyPreset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
 
 Applies a base-data preset to the only Store, in one transaction. The preset's data and the
 `vendure.seed.preset` sentinel commit together, or nothing is written.
+
+The preset sets up the default Market of the Store, which may sell to every country. The other
+Markets of the Store, if there are any, get the zone of the preset. For a Store with a preset for
+each Market, use [seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion).
 
 It refuses with a [SeedError](/reference/typescript-api/import-export/presets#seederror):
 
@@ -180,6 +106,211 @@ Parameters
 ### options
 
 <MemberInfo kind="parameter" type={`Record<string, string>`} />
+
+## SharedBaseDataResult
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/market-region.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+
+What [seedSharedBaseData](/reference/typescript-api/import-export/presets#seedsharedbasedata) created, with a count per entity.
+
+```ts title="Signature"
+interface SharedBaseDataResult {
+    created: BaseDataResult;
+    notices: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### created
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#basedataresult'>BaseDataResult</a>`}   />
+
+
+### notices
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## MarketRegionInput
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/market-region.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+A Market and the [Preset](/reference/typescript-api/import-export/presets#preset) to set it up with. It is plain data, so it can be kept in a file.
+
+```ts title="Signature"
+interface MarketRegionInput {
+    marketCode?: string;
+    preset: string;
+    options?: Record<string, string>;
+    countries?: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### marketCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### preset
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### options
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+
+### countries
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## MarketRegionResult
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/market-region.ts" sourceLine="77" packageName="@vendure/core" since="4.0.0" />
+
+What [seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion) did.
+
+```ts title="Signature"
+interface MarketRegionResult {
+    marketId: ID;
+    marketCode: string;
+    preset: string;
+    options: Record<string, string>;
+    created: BaseDataResult;
+    notices: string[];
+    market: PresetMarketSettings & { countries: string[] };
+}
+```
+
+<div className="members-wrapper">
+
+### marketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### marketCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### preset
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### options
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+
+### created
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#basedataresult'>BaseDataResult</a>`}   />
+
+
+### notices
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#presetmarketsettings'>PresetMarketSettings</a> &#38; { countries: string[] }`}   />
+
+
+
+
+</div>
+## seedSharedBaseData
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/market-region.ts" sourceLine="102" packageName="@vendure/core" since="4.0.0" />
+
+Creates the base data that all Markets share: every ISO country, and for the Store of the
+context a stock location, and a test payment method outside production. Call it once, before
+[seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion). What exists already is kept, so it is safe to call again.
+
+It joins the transaction of `ctx`, or starts one.
+
+```ts title="Signature"
+function seedSharedBaseData(ctx: RequestContext, app: INestApplicationContext): Promise<SharedBaseDataResult>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### app
+
+<MemberInfo kind="parameter" type={`INestApplicationContext`} />
+
+## seedMarketRegion
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/market-region.ts" sourceLine="151" packageName="@vendure/core" since="4.0.0" />
+
+Sets up one Market of the context's Store with a [Preset](/reference/typescript-api/import-export/presets#preset): its currency, whether its prices include tax, its tax
+country, its default tax and shipping zone, and the countries it sells to. A Store can have
+several such Markets, for example one for the EU and one for the UK. [seedSharedBaseData](/reference/typescript-api/import-export/presets#seedsharedbasedata) must
+have run before.
+
+The Markets share what they can:
+
+- There is one tax category for each [PresetTaxClass](/reference/typescript-api/import-export/presets#presettaxclass). Where a preset has no rate for a class
+  that another Market uses, the category gets the standard rate, and `notices` says so.
+- Two Markets with the same preset share its zone and tax rates.
+- The Store has one flat-rate shipping method. Its price is in the currency of the Market. When one
+  fixed tax rate does not suit every Market, it is taxed at the standard rate of the destination.
+
+Every Store has a default Market. Give it a preset too: until it has a default tax zone, products
+can't be created in it.
+
+An existing zone, tax category or tax rate is kept as it is, also if its rate was edited. The
+settings of the Market are overwritten. The currency of a Market with Orders can't change.
+
+It joins the transaction of `ctx`, or starts one. With several Stores, `ctx` must name one. A wrong preset, option or country throws a
+[SeedError](/reference/typescript-api/import-export/presets#seederror) before anything is written.
+
+*Example*
+
+```ts
+await seedSharedBaseData(ctx, app);
+// Without a marketCode, it sets up the default Market
+await seedMarketRegion(ctx, app, {
+    preset: 'eu',
+    options: { country: 'DE' },
+    countries: ['DE', 'FR'],
+});
+await seedMarketRegion(ctx, app, { marketCode: 'uk', preset: 'uk' });
+```
+
+```ts title="Signature"
+function seedMarketRegion(ctx: RequestContext, app: INestApplicationContext, input: MarketRegionInput): Promise<MarketRegionResult>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### app
+
+<MemberInfo kind="parameter" type={`INestApplicationContext`} />
+
+### input
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/presets#marketregioninput'>MarketRegionInput</a>`} />
 
 ## PresetDescription
 
@@ -261,7 +392,7 @@ Parameters
 
 ## PresetOptionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="13" packageName="@vendure/core" since="4.0.0" />
 
 An option that a [Preset](/reference/typescript-api/import-export/presets#preset) accepts, such as `country`.
 
@@ -287,9 +418,55 @@ interface PresetOptionDefinition {
 
 
 </div>
+## PresetMarketSettings
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
+
+The settings that a [Preset](/reference/typescript-api/import-export/presets#preset) gives a Market.
+
+```ts title="Signature"
+interface PresetMarketSettings {
+    currencyCode: CurrencyCode;
+    pricesIncludeTax: boolean;
+    taxCountryCode: string;
+    defaultTaxZone: string;
+    defaultShippingZone: string;
+}
+```
+
+<div className="members-wrapper">
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultTaxZone
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultShippingZone
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
 ## PresetResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
 
 What a [Preset](/reference/typescript-api/import-export/presets#preset) created, with a count per entity.
 
@@ -299,14 +476,7 @@ interface PresetResult {
     options: Record<string, string>;
     created: BaseDataResult;
     notices: string[];
-    market: {
-        currencyCode: CurrencyCode;
-        pricesIncludeTax: boolean;
-        /** The Market's tax country, when the preset sets one. */
-        taxCountryCode?: string;
-        defaultTaxZone: string;
-        defaultShippingZone: string;
-    };
+    market: PresetMarketSettings;
 }
 ```
 
@@ -334,7 +504,97 @@ interface PresetResult {
 
 ### market
 
-<MemberInfo kind="property" type={`{         currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         pricesIncludeTax: boolean;         /** The <a href='/reference/typescript-api/entities/market#market'>Market</a>'s tax country, when the preset sets one. */         taxCountryCode?: string;         defaultTaxZone: string;         defaultShippingZone: string;     }`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#presetmarketsettings'>PresetMarketSettings</a>`}   />
+
+
+
+
+</div>
+## PresetTaxClass
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="62" packageName="@vendure/core" since="4.0.0" />
+
+A class of tax rate. The tax categories of the three classes are named "Standard", "Reduced" and
+"Zero". The standard class uses the default tax category, if there is one, whatever its name. Presets share the categories, so a product has one tax category in every Market.
+
+```ts title="Signature"
+type PresetTaxClass = 'standard' | 'reduced' | 'zero'
+```
+## PresetTaxRates
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
+
+The rates of one [PresetTaxClass](/reference/typescript-api/import-export/presets#presettaxclass), in percent.
+
+```ts title="Signature"
+interface PresetTaxRates {
+    zoneRate?: number;
+    zoneRateName?: string;
+    countryRates?: Record<string, number>;
+}
+```
+
+<div className="members-wrapper">
+
+### zoneRate
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### zoneRateName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### countryRates
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+
+
+</div>
+## PresetPlan
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="89" packageName="@vendure/core" since="4.0.0" />
+
+What a [Preset](/reference/typescript-api/import-export/presets#preset) sets up for one Market.
+
+```ts title="Signature"
+interface PresetPlan {
+    currencyCode: CurrencyCode;
+    pricesIncludeTax: boolean;
+    zone: { name: string; countryCodes: string[] };
+    taxCountryCode: string;
+    taxRates: { standard: PresetTaxRates } & Partial<Record<PresetTaxClass, PresetTaxRates>>;
+}
+```
+
+<div className="members-wrapper">
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### zone
+
+<MemberInfo kind="property" type={`{ name: string; countryCodes: string[] }`}   />
+
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### taxRates
+
+<MemberInfo kind="property" type={`{ standard: <a href='/reference/typescript-api/import-export/presets#presettaxrates'>PresetTaxRates</a> } &#38; Partial<Record<<a href='/reference/typescript-api/import-export/presets#presettaxclass'>PresetTaxClass</a>, <a href='/reference/typescript-api/import-export/presets#presettaxrates'>PresetTaxRates</a>>>`}   />
 
 
 
@@ -342,16 +602,15 @@ interface PresetResult {
 </div>
 ## Preset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="117" packageName="@vendure/core" since="4.0.0" />
 
-A base-data preset: a typical starting point for a new store. It sets the currency, languages
-and `pricesIncludeTax` of the default Market of the only Store, and creates countries, zones,
-tax categories and rates, a shipping method, a test payment method outside production, and a
-stock location.
+A base-data preset: a typical starting point for selling in a country or region. It describes
+the currency, tax zone, tax rates and tax country of one Market.
 
-A preset runs once, on an empty database, through [applyPreset](/reference/typescript-api/import-export/presets#applypreset). It is meant for a new
-project. Test data and scripted imports use [InitialData](/reference/typescript-api/import-export/initial-data#initialdata), which creates the same kinds of
-base data in the same way.
+[applyPreset](/reference/typescript-api/import-export/presets#applypreset) sets up a new project with one preset. It runs once, on an empty database.
+[seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion) applies a preset to one Market of a Store, so that a Store can have
+several. Test data and scripted imports use [InitialData](/reference/typescript-api/import-export/initial-data#initialdata), which creates the same kinds of base
+data.
 
 ```ts title="Signature"
 interface Preset {
@@ -359,11 +618,7 @@ interface Preset {
     description: string;
     options?: Record<string, PresetOptionDefinition>;
     validate?(options: Record<string, string>): { option: string; reason: string } | undefined;
-    apply(
-        ctx: RequestContext,
-        services: BaseDataServices,
-        options: Record<string, string>,
-    ): Promise<PresetResult>;
+    plan(options: Record<string, string>): PresetPlan;
 }
 ```
 
@@ -389,9 +644,9 @@ interface Preset {
 <MemberInfo kind="method" type={`(options: Record<string, string>) => { option: string; reason: string } | undefined`}   />
 
 
-### apply
+### plan
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, services: <a href='/reference/typescript-api/import-export/presets#basedataservices'>BaseDataServices</a>, options: Record<string, string>) => Promise<<a href='/reference/typescript-api/import-export/presets#presetresult'>PresetResult</a>>`}   />
+<MemberInfo kind="method" type={`(options: Record<string, string>) => <a href='/reference/typescript-api/import-export/presets#presetplan'>PresetPlan</a>`}   />
 
 
 
