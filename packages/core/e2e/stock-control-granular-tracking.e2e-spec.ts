@@ -34,22 +34,15 @@ import {
     addManualPaymentStateDocument,
     createDraftOrderDocument,
     updateVariantDocument,
-    getStockDocument,
     createStockLocationDocument,
     cancelOrderStateDocument,
 } from './graphql/shared-definitions';
-import {
-    setCustomerResultDocument,
-    addItemDocument,
-    setAddressDocument,
-    eligibleShippingDocument,
-    setShippingDocument,
-    transitionDocument,
-    addPaymentIdStateDocument,
-    shopProductStockDocument,
-} from './graphql/shop-definitions';
+import { addItemDocument, shopProductStockDocument } from './graphql/shop-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
+import { placeGuestOrder, settleActiveOrder, startGuestOrder } from './utils/test-order-utils';
+import { getVariantStock, levelAt } from './utils/variant-stock';
+
 const CHANNEL_B_TOKEN = 'channel-b-token';
 
 const GET_STOCK_WITH_FLAGS = graphqlAdmin(`
@@ -209,7 +202,6 @@ describe('Stock control: granular trackInventory', () => {
 
     let defaultLocationId: string;
     let secondLocationId: string;
-    let orderCounter = 0;
 
     beforeAll(async () => {
         await server.init({
@@ -241,14 +233,7 @@ describe('Stock control: granular trackInventory', () => {
         await server.destroy();
     });
 
-    async function getStock(variantId: string) {
-        const { productVariant } = await adminClient.query(getStockDocument, { id: variantId });
-        return productVariant!;
-    }
-
-    function levelAt(variant: Awaited<ReturnType<typeof getStock>>, locationId: string) {
-        return variant.stockLevels.find(l => l.stockLocationId === locationId);
-    }
+    const getStock = (variantId: string) => getVariantStock(adminClient, variantId);
 
     async function setVariantTracking(variantId: string, trackInventory: 'TRUE' | 'FALSE' | 'INHERIT') {
         await adminClient.query(updateVariantDocument, {
@@ -256,54 +241,8 @@ describe('Stock control: granular trackInventory', () => {
         });
     }
 
-    async function placeOrder(variantId: string, quantity: number) {
-        await startOrder(variantId, quantity);
-        return payOrder();
-    }
-
-    /** Takes a guest Order up to ArrangingPayment, in the shop client's current Store. */
-    async function startOrder(variantId: string, quantity: number) {
-        await shopClient.asAnonymousUser();
-        const { addItemToOrder } = await shopClient.query(addItemDocument, {
-            productVariantId: variantId,
-            quantity,
-        });
-        if (!('lines' in addItemToOrder)) {
-            throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
-        }
-        orderCounter++;
-        await shopClient.query(setCustomerResultDocument, {
-            input: {
-                emailAddress: `granular-${orderCounter}@test.com`,
-                firstName: 'Granular',
-                lastName: `Tester${orderCounter}`,
-            },
-        });
-        await shopClient.query(setAddressDocument, {
-            input: { streetLine1: '1 Test St', countryCode: 'GB' },
-        });
-        const { eligibleShippingMethods } = await shopClient.query(eligibleShippingDocument);
-        await shopClient.query(setShippingDocument, {
-            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
-        });
-        const { transitionOrderToState } = await shopClient.query(transitionDocument, {
-            state: 'ArrangingPayment',
-        });
-        if (!('state' in transitionOrderToState!) || transitionOrderToState.state !== 'ArrangingPayment') {
-            throw new Error(`transition failed: ${JSON.stringify(transitionOrderToState)}`);
-        }
-        return addItemToOrder.id;
-    }
-
-    async function payOrder() {
-        const { addPaymentToOrder } = await shopClient.query(addPaymentIdStateDocument, {
-            input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
-        });
-        if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {
-            throw new Error(`addPaymentToOrder failed: ${JSON.stringify(addPaymentToOrder)}`);
-        }
-        return addPaymentToOrder.id;
-    }
+    const placeOrder = (variantId: string, quantity: number) =>
+        placeGuestOrder(shopClient, testSuccessfulPaymentMethod, variantId, quantity);
 
     async function waitFor(condition: () => boolean, timeoutMs = 5000) {
         const start = Date.now();
@@ -442,7 +381,7 @@ describe('Stock control: granular trackInventory', () => {
             await copyShippingMethodsToStore(adminClient, channelBId);
             const before = levelAt(await getStock('T_3'), defaultLocationId)!;
             shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-            const orderId = await startOrder('T_3', 3);
+            const orderId = await startGuestOrder(shopClient, 'T_3', 3);
             shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             adminClient.setSalesChannelToken(null);
@@ -481,7 +420,7 @@ describe('Stock control: granular trackInventory', () => {
                     ],
                 });
                 shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-                const orderId = await startOrder('T_3', 1);
+                const orderId = await startGuestOrder(shopClient, 'T_3', 1);
                 shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 stockLevelService.lockStockLevelsForVariants = async (ctx, ids, options) => {
@@ -831,7 +770,7 @@ describe('Stock control: granular trackInventory', () => {
                     },
                 ],
             });
-            await startOrder('T_5', 2);
+            await startGuestOrder(shopClient, 'T_5', 2);
             // Another Store sells a unit between the stock check and the payment.
             await adminClient.query(updateVariantDocument, {
                 input: [
@@ -847,7 +786,7 @@ describe('Stock control: granular trackInventory', () => {
                 .ofType(StockShortfallEvent)
                 .subscribe(e => events.push(e));
             try {
-                await payOrder();
+                await settleActiveOrder(shopClient, testSuccessfulPaymentMethod);
                 // Events are published after the transaction commits.
                 await waitFor(() => events.length > 0);
                 expect(levelAt(await getStock('T_5'), defaultLocationId)!.stockAllocated).toBe(1);

@@ -44,9 +44,7 @@ import { createCountryDocument, getTaxCategoryListDocument } from './graphql/adm
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    createAdministratorDocument,
     createCollectionDocument,
-    createRoleDocument,
     createTaxRateDocument,
     getCountryListDocument,
     getZonesDocument,
@@ -57,6 +55,7 @@ import {
     deleteZoneDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, removeAllLinesDocument } from './graphql/shop-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { expectRejects } from './utils/expect-rejects';
 import {
@@ -677,27 +676,17 @@ describe('Markets', () => {
 
     describe('in a Store context', () => {
         beforeAll(async () => {
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'market-manager',
-                    description: 'Manages Markets',
-                    permissions: [
-                        Permission.ReadMarket,
-                        Permission.CreateMarket,
-                        Permission.UpdateMarket,
-                        Permission.DeleteMarket,
-                    ],
-                },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: storeAdmin.emailAddress,
-                    firstName: 'Market',
-                    lastName: 'Admin',
-                    password: storeAdmin.password,
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
-                },
-            });
+            await createAdminWithRole(
+                adminClient,
+                storeAdmin,
+                [
+                    Permission.ReadMarket,
+                    Permission.CreateMarket,
+                    Permission.UpdateMarket,
+                    Permission.DeleteMarket,
+                ],
+                [storeScope(euStore.storeId)],
+            );
             await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
             adminClient.setSalesChannelToken(euStore.token);
         });
@@ -794,22 +783,14 @@ describe('Markets', () => {
 
     describe('permissions', () => {
         beforeAll(async () => {
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: { code: 'no-markets', description: 'No Markets', permissions: [Permission.ReadOrder] },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: 'no-markets@test.com',
-                    firstName: 'No',
-                    lastName: 'Markets',
-                    password: 'test-password',
-                    roleAssignments: [
-                        { roleId: createRole.id, scope: storeScope(euStore.storeId) },
-                        { roleId: createRole.id, scope: storeScope(defaultStoreId) },
-                    ],
-                },
-            });
-            await adminClient.asUserWithCredentials('no-markets@test.com', 'test-password');
+            const admin = { emailAddress: 'no-markets@test.com', password: 'test-password' };
+            await createAdminWithRole(
+                adminClient,
+                admin,
+                [Permission.ReadOrder],
+                [storeScope(euStore.storeId), storeScope(defaultStoreId)],
+            );
+            await adminClient.asUserWithCredentials(admin.emailAddress, admin.password);
         });
 
         afterAll(async () => {
@@ -871,47 +852,24 @@ describe('Markets', () => {
                 input: { productVariantId: 'T_1', storeId: sellerStore.storeId, sellerId },
             });
             pendingListingId = pending.id;
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'seller-market-reader',
-                    description: 'Reads Markets',
-                    permissions: [Permission.ReadMarket],
-                },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: sellerAdmin.emailAddress,
-                    firstName: 'Seller',
-                    lastName: 'Admin',
-                    password: sellerAdmin.password,
-                    roleAssignments: [{ roleId: createRole.id, scope: sellerScope(sellerId) }],
-                },
-            });
-            const { createRole: priceListRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'seller-price-list-reader',
-                    description: 'Reads price lists',
-                    permissions: [Permission.ReadPriceList],
-                },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: priceListAdmin.emailAddress,
-                    firstName: 'Seller',
-                    lastName: 'Prices',
-                    password: priceListAdmin.password,
-                    roleAssignments: [{ roleId: priceListRole.id, scope: sellerScope(sellerId) }],
-                },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: storePriceListAdmin.emailAddress,
-                    firstName: 'Store',
-                    lastName: 'Prices',
-                    password: storePriceListAdmin.password,
-                    roleAssignments: [{ roleId: priceListRole.id, scope: storeScope(euStore.storeId) }],
-                },
-            });
+            await createAdminWithRole(
+                adminClient,
+                sellerAdmin,
+                [Permission.ReadMarket],
+                [sellerScope(sellerId)],
+            );
+            await createAdminWithRole(
+                adminClient,
+                priceListAdmin,
+                [Permission.ReadPriceList],
+                [sellerScope(sellerId)],
+            );
+            await createAdminWithRole(
+                adminClient,
+                storePriceListAdmin,
+                [Permission.ReadPriceList],
+                [storeScope(euStore.storeId)],
+            );
         });
 
         afterEach(async () => {
