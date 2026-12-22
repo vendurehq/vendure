@@ -551,12 +551,17 @@ jobs:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: sqljs
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -635,12 +640,17 @@ jobs:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mariadb
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -730,12 +740,17 @@ jobs:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mysql
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -808,12 +823,17 @@ jobs:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: postgres
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}

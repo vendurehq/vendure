@@ -8,57 +8,24 @@
  * and that the database of the config is the same afterwards, table by table and row count by row
  * count, and that the command refuses a copy that is the database of the config.
  */
-import {
-    dropV3Fixture,
-    fixtureDbOf,
-    LoadedV3Fixture,
-    loadV3Fixture,
-    V3_FIXTURE_BUILD_TIMEOUT_MS,
-    V3_FIXTURE_CUSTOM_FIELDS,
-} from '@tools/e2e/v3-fixtures';
-import { spawnSync } from 'node:child_process';
+import { dropV3Fixture, LoadedV3Fixture, V3_FIXTURE_BUILD_TIMEOUT_MS } from '@tools/e2e/v3-fixtures';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import os from 'node:os';
-import path from 'node:path';
-import { DataSource, DataSourceOptions } from 'typeorm';
+import { DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+    CliRun,
+    createProjectDir,
+    DB,
+    loadProjectFixture,
+    MINOR,
+    partsOf,
+    RUN_TIMEOUT_MS,
+    UPGRADE_PARTS,
+    UpgradeProject,
+} from './upgrade-project.js';
 import { tableSnapshot } from './upgrade-test-utils.js';
-
-const CLI_DIR = path.join(__dirname, '..');
-const PACKAGES_DIR = path.join(CLI_DIR, '..');
-const requireHere = createRequire(__filename);
-const DB = fixtureDbOf();
-const MINOR = '3.8';
-/** A full upgrade of the fixture takes a few seconds on SQLite, and up to a minute on a server. */
-const RUN_TIMEOUT_MS = 5 * 60_000;
-
-/** The folder of an installed package, whose `exports` may not include its package.json. */
-function packageDir(name: string): string {
-    let dir = path.dirname(requireHere.resolve(name));
-    while (!fs.existsSync(path.join(dir, 'package.json')) || readName(dir) !== name) {
-        dir = path.dirname(dir);
-    }
-    return dir;
-}
-
-function readName(dir: string): string {
-    return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).name;
-}
-
-interface CliRun {
-    exitCode: number | null;
-    signal: NodeJS.Signals | null;
-    envelope: {
-        status?: string;
-        output?: any;
-        error?: { code: string; message: string };
-        needs?: Array<{ kind: string; consent?: string; digest?: string }>;
-    };
-    stderr: string;
-}
 
 /** The URL of `--db-url` that opens the database of the fixture, as a user writes it. */
 function urlOf(options: DataSourceOptions): string {
@@ -72,182 +39,37 @@ function urlOf(options: DataSourceOptions): string {
 }
 
 /**
- * A v4 project around a fixture database, which its config names, and a second fixture database
- * that is the copy the rehearsal runs on. The project's migrations folder has the v3 migration
- * that the fixture recorded, and its decisions file answers the decisions the preview asks for.
+ * An upgrade project with a second fixture database, the copy that the rehearsal runs on.
+ * `fixture` is the database of the config.
  */
-class RehearseProject {
+class RehearseProject extends UpgradeProject {
     private constructor(
-        readonly dir: string,
-        /** The database of the config. */
-        readonly configured: LoadedV3Fixture,
+        dir: string,
+        configured: LoadedV3Fixture,
         /** The copy. */
         readonly copy: LoadedV3Fixture,
-    ) {}
+    ) {
+        super(dir, configured);
+        // Vendure 3.8 wrote every order line of the fixture, so none is from before its rescale.
+        // On Postgres the preview finds one, as the session timezone of the fixture shifts the
+        // timestamps, and asks.
+        this.writeDecisions({ v38RescaleRan: true });
+    }
 
     static async create(name: string): Promise<RehearseProject> {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-rehearse-${name}-`));
-        const load = (suffix: string) =>
-            loadV3Fixture(MINOR, DB, {
-                name: `rehearse_${name}_${suffix}`.replace(/-/g, '_'),
-                sqliteDir: dir,
-                sqliteDriver: 'better-sqlite3',
-            });
-        const project = new RehearseProject(dir, await load('prod'), await load('copy'));
-        project.writeFiles();
-        // The fixture's Supplier plugin is not part of this project: without its entity, its v3 join
-        // table has no v4 shape, which the preflight refuses
-        await project.query(project.copy, async dataSource => {
-            const queryRunner = dataSource.createQueryRunner();
-            try {
-                await queryRunner.dropTable('supplier_channels_channel');
-            } finally {
-                await queryRunner.release();
-            }
-        });
-        return project;
-    }
-
-    private writeFiles() {
-        const modules = path.join(this.dir, 'node_modules');
-        fs.mkdirSync(path.join(modules, '@vendure'), { recursive: true });
-        fs.symlinkSync(path.join(PACKAGES_DIR, 'core'), path.join(modules, '@vendure/core'), 'dir');
-        fs.symlinkSync(path.join(PACKAGES_DIR, 'common'), path.join(modules, '@vendure/common'), 'dir');
-        fs.symlinkSync(packageDir('typeorm'), path.join(modules, 'typeorm'), 'dir');
-        this.write('package.json', {
-            name: 'v4-shop',
-            private: true,
-            dependencies: { '@vendure/core': '4.0.0' },
-        });
-        this.write('tsconfig.json', {
-            compilerOptions: {
-                module: 'commonjs',
-                target: 'es2022',
-                strict: true,
-                esModuleInterop: true,
-                skipLibCheck: true,
-                experimentalDecorators: true,
-            },
-        });
-        fs.mkdirSync(path.join(this.dir, 'src'));
-        fs.writeFileSync(
-            path.join(this.dir, 'src/vendure-config.ts'),
-            `import { NoopLogger, VendureConfig } from '@vendure/core';
-import path from 'node:path';
-
-const upgrade = JSON.parse(process.env.UPGRADE_E2E_CONFIG ?? '{}');
-
-export const config: VendureConfig = {
-    apiOptions: { port: 3000 },
-    authOptions: { tokenMethod: 'bearer' },
-    logger: new NoopLogger(),
-    dbConnectionOptions: {
-        ...upgrade.dbConnectionOptions,
-        synchronize: false,
-        logging: false,
-        migrations: [path.join(__dirname, '../migrations/*.ts')],
-    },
-    paymentOptions: { paymentMethodHandlers: [] },
-    customFields: upgrade.customFields,
-    plugins: [],
-};
-`,
+        const dir = createProjectDir(`rehearse-${name}`);
+        const project = new RehearseProject(
+            dir,
+            await loadProjectFixture(dir, `rehearse_${name}_prod`),
+            await loadProjectFixture(dir, `rehearse_${name}_copy`),
         );
-        const migrations = path.join(this.dir, 'migrations');
-        fs.mkdirSync(migrations);
-        for (const name of this.configured.manifest.migrations) {
-            const timestamp = /(\d+)$/.exec(name)![1];
-            fs.writeFileSync(
-                path.join(migrations, `${timestamp}-v3.ts`),
-                `export class ${name} { async up() {} async down() {} }\n`,
-            );
-        }
-        this.write('vendure-v4-upgrade.json', {
-            defaultChannelAssignments: 'global',
-            sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store' },
-            customerPools: 'shared',
-            // Vendure 3.8 wrote every order line of the fixture, so none is from before its rescale.
-            // On Postgres the preview finds one, as the session timezone of the fixture shifts the
-            // timestamps, and asks.
-            v38RescaleRan: true,
-        });
-    }
-
-    private write(file: string, content: object) {
-        fs.writeFileSync(path.join(this.dir, file), `${JSON.stringify(content, null, 2)}\n`);
-    }
-
-    /**
-     * Runs the built CLI in the project, and returns the envelope of its JSON output. The config
-     * of the project names `configured`.
-     */
-    cli(args: string[], env: Record<string, string> = {}): CliRun {
-        const child = spawnSync(process.execPath, [path.join(CLI_DIR, 'dist/cli.js'), ...args, '--json'], {
-            cwd: this.dir,
-            encoding: 'utf-8',
-            env: {
-                ...process.env,
-                UPGRADE_E2E_CONFIG: JSON.stringify({
-                    dbConnectionOptions: this.configured.dbConnectionOptions,
-                    customFields: V3_FIXTURE_CUSTOM_FIELDS,
-                }),
-                ...env,
-            },
-            maxBuffer: 64 * 1024 * 1024,
-        });
-        const last = child.stdout.trim().split('\n').at(-1);
-        return {
-            exitCode: child.status,
-            signal: child.signal,
-            envelope: last ? JSON.parse(last) : {},
-            stderr: child.stderr,
-        };
+        await project.dropSupplierJoinTable(project.copy);
+        return project;
     }
 
     /** `rehearse` on `--db-url`, with each consent it asks for given, as a caller that agreed would. */
     rehearse(dbUrl: string, args: string[] = []): CliRun {
-        const consents: string[] = [];
-        for (let attempt = 0; attempt < 3; attempt++) {
-            const result = this.cli([
-                'migrate',
-                'upgrade',
-                'rehearse',
-                '--db-url',
-                dbUrl,
-                ...args,
-                ...consents,
-            ]);
-            const needs = (result.envelope.needs ?? []).filter(need => need.kind === 'consent');
-            if (result.envelope.status !== 'incomplete' || !needs.length) {
-                return result;
-            }
-            for (const need of needs) {
-                consents.push(
-                    `--${need.consent!.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`,
-                    need.digest!,
-                );
-            }
-        }
-        throw new Error('rehearse kept asking for consents');
-    }
-
-    files(): string[] {
-        return fs.readdirSync(path.join(this.dir, 'migrations')).sort();
-    }
-
-    async query<T>(fixture: LoadedV3Fixture, work: (dataSource: DataSource) => Promise<T>): Promise<T> {
-        const dataSource = new DataSource({
-            ...fixture.dbConnectionOptions,
-            entities: [],
-            synchronize: false,
-            logging: false,
-        });
-        await dataSource.initialize();
-        try {
-            return await work(dataSource);
-        } finally {
-            await dataSource.destroy();
-        }
+        return this.cliWithConsents(['migrate', 'upgrade', 'rehearse', '--db-url', dbUrl, ...args]);
     }
 
     /**
@@ -255,7 +77,7 @@ export const config: VendureConfig = {
      * has recorded. Two reads of a database nothing changed give the same hash.
      */
     fingerprint(fixture: LoadedV3Fixture): Promise<string> {
-        return this.query(fixture, async dataSource => {
+        return this.query(async dataSource => {
             const tables = await tableSnapshot(dataSource, DB);
             const migrations: Array<{ name: string }> = await dataSource.query(
                 `SELECT ${dataSource.driver.escape('name')} AS name FROM ${dataSource.driver.escape('migrations')} ORDER BY name`,
@@ -263,16 +85,7 @@ export const config: VendureConfig = {
             return createHash('sha256')
                 .update(JSON.stringify([tables, migrations]))
                 .digest('hex');
-        });
-    }
-
-    async executedMigrations(fixture: LoadedV3Fixture): Promise<string[]> {
-        return this.query(fixture, async dataSource => {
-            const rows: Array<{ name: string }> = await dataSource.query(
-                `SELECT ${dataSource.driver.escape('name')} AS ${dataSource.driver.escape('name')} FROM ${dataSource.driver.escape('migrations')}`,
-            );
-            return rows.map(row => row.name);
-        });
+        }, fixture);
     }
 
     /** The bytes of the SQLite file of the database of the config, which nothing may change. */
@@ -280,40 +93,18 @@ export const config: VendureConfig = {
         if (DB !== 'sqlite') {
             return undefined;
         }
-        const file = (this.configured.dbConnectionOptions as unknown as { database: string }).database;
+        const file = (this.fixture.dbConnectionOptions as unknown as { database: string }).database;
         return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     }
 
     async close() {
         try {
             await dropV3Fixture(this.copy);
-            await dropV3Fixture(this.configured);
         } finally {
-            fs.rmSync(this.dir, { recursive: true, force: true });
+            await super.close();
         }
     }
 }
-
-/** The part of each upgrade migration that ran, such as `2-schema`. */
-function partsOf(migrations: string[]): string[] {
-    return migrations.map(name =>
-        /^V4Upgrade(\w+?)\d+$/
-            .exec(name)![1]
-            .replace(/([a-z])([A-Z])/g, '$1-$2')
-            .replace(/^(\d)/, '$1-')
-            .toLowerCase(),
-    );
-}
-
-const expectedParts = [
-    ...(DB === 'postgres' ? ['timestamptz'] : []),
-    '1-prepare',
-    '2-schema',
-    '3-data',
-    '4-deferred-schema',
-    'order-pricing-backfill',
-    'order-pricing-constraints',
-];
 
 describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB})`, () => {
     describe('a rehearsal on a copy', () => {
@@ -323,13 +114,13 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
 
         beforeAll(async () => {
             project = await RehearseProject.create('full');
-            configuredBefore = await project.fingerprint(project.configured);
+            configuredBefore = await project.fingerprint(project.fixture);
             configuredFileBefore = project.configuredFileHash();
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'refuses the database of the config, and asks for no consent first',
@@ -339,14 +130,14 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     'upgrade',
                     'rehearse',
                     '--db-url',
-                    urlOf(project.configured.dbConnectionOptions),
+                    urlOf(project.fixture.dbConnectionOptions),
                 ]);
 
                 expect(refused.exitCode).toBe(1);
                 expect(refused.envelope.error?.code).toBe('migrate.upgrade-rehearse-same-database');
                 expect(refused.envelope.needs).toBeUndefined();
                 expect(project.files()).not.toContainEqual(expect.stringContaining('v4-upgrade'));
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
                 expect(project.configuredFileHash()).toBe(configuredFileBefore);
             },
             RUN_TIMEOUT_MS,
@@ -383,10 +174,10 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                 ).toBe(0);
                 const output = rehearsed.envelope.output;
                 expect(output).toMatchObject({ nothingToDo: false, rolling: false, finish: null });
-                expect(partsOf(output.migrationsRan)).toEqual(expectedParts);
+                expect(partsOf(output.migrationsRan)).toEqual(UPGRADE_PARTS);
                 expect(
                     partsOf(output.migrationSeconds.map((m: { migration: string }) => m.migration)),
-                ).toEqual(expectedParts);
+                ).toEqual(UPGRADE_PARTS);
                 // The orders of the fixture, which the backfill converts
                 const orders = project.copy.manifest.tables.order;
                 // Enough orders for 1,000 orders to be a small extrapolation, and for the rounding of
@@ -431,11 +222,11 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
             'has upgraded the copy and left the database of the config as it was',
             async () => {
                 const executed = await project.executedMigrations(project.copy);
-                expect(partsOf(executed.filter(name => name.startsWith('V4')))).toEqual(expectedParts);
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(partsOf(executed.filter(name => name.startsWith('V4')))).toEqual(UPGRADE_PARTS);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
                 expect(project.configuredFileHash()).toBe(configuredFileBefore);
-                expect(await project.executedMigrations(project.configured)).toEqual(
-                    project.configured.manifest.migrations,
+                expect(await project.executedMigrations(project.fixture)).toEqual(
+                    project.fixture.manifest.migrations,
                 );
             },
             RUN_TIMEOUT_MS,
@@ -462,7 +253,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     migrationsRan: [],
                     orderPricing: null,
                 });
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
             },
             RUN_TIMEOUT_MS,
         );
@@ -474,12 +265,12 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
 
         beforeAll(async () => {
             project = await RehearseProject.create('rolling');
-            configuredBefore = await project.fingerprint(project.configured);
+            configuredBefore = await project.fingerprint(project.fixture);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'removes the v3 tables of the copy at the end, and leaves the database of the config as it was',
@@ -492,7 +283,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                 ).toBe(0);
                 const output = rehearsed.envelope.output;
                 expect(partsOf(output.migrationsRan)).toEqual(
-                    expectedParts.filter(part => part !== '4-deferred-schema'),
+                    UPGRADE_PARTS.filter(part => part !== '4-deferred-schema'),
                 );
                 expect(output.rolling).toBe(true);
                 expect(output.finish).toMatchObject({
@@ -500,7 +291,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     migrationsRan: [expect.stringMatching(/^V4UpgradeFinish\d+$/)],
                 });
                 expect(output.verify).toMatchObject({ phase: 'migrated', legacyTables: [] });
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
             },
             RUN_TIMEOUT_MS,
         );

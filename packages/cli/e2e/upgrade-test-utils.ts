@@ -1,4 +1,22 @@
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { DataSource } from 'typeorm';
+
+const requireHere = createRequire(__filename);
+
+/** The folder of an installed package, whose `exports` may not include its package.json. */
+export function packageDir(name: string): string {
+    let dir = path.dirname(requireHere.resolve(name));
+    while (!fs.existsSync(path.join(dir, 'package.json')) || readName(dir) !== name) {
+        dir = path.dirname(dir);
+    }
+    return dir;
+}
+
+function readName(dir: string): string {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).name;
+}
 
 /**
  * The escaped name of a table for raw SQL, in the `schema` of the connection on Postgres. With

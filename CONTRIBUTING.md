@@ -448,7 +448,7 @@ When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which
 
 #### Tests in CI
 
-A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database.
+A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database. The CLI specs that do not use the database of the job, which are all except its upgrade specs, run on SQLite only.
 
 A pull request to `major` runs focused tests instead. Each one is a single job on Node 22, with no matrix. `.github/workflows/scripts/plan-tests.js` selects them from the full diff between the base and the head of the pull request:
 
