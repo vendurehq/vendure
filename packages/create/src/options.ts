@@ -1,18 +1,10 @@
-import { Command } from 'commander';
+import type { SeedAnswers } from '@vendure/common/lib/create-record';
+import { Command, Option } from 'commander';
 import path from 'node:path';
 
 import { CreateError } from './errors.js';
 import { detectPackageManager, PACKAGE_MANAGERS, parsePackageManager } from './package-manager.js';
 import { PresetDescription, validatePreset } from './presets.js';
-import {
-    FEATURE_SETS,
-    FeatureSetDefinition,
-    findFeatureSets,
-    findScenario,
-    resolvePresetAndScenario,
-    ScenarioDefinition,
-    SCENARIOS,
-} from './registries.js';
 import { STOREFRONT_STARTERS, StorefrontId } from './storefront-starters.js';
 import { AGENT_CLIENTS, AgentClient, CliLogLevel, CreateOptions, PresetChoice } from './types.js';
 
@@ -25,8 +17,8 @@ export interface RawCreateFlags {
     preset?: string;
     country?: string;
     currency?: string;
-    scenario?: string;
-    features?: string;
+    set?: string[];
+    list?: boolean;
     packageManager?: string;
     agents?: string;
     yes?: boolean;
@@ -45,6 +37,8 @@ export interface CreateOption {
     key: keyof RawCreateFlags;
     flags: string;
     description: string;
+    /** Needs a `CreateExtension`. Without one, `--help` leaves the flag out and create refuses it. */
+    forExtension?: boolean;
 }
 
 /** The options of a preset that are also flags. They match `vendure seed`'s flags. */
@@ -59,8 +53,7 @@ export const CREATE_OPTIONS: readonly CreateOption[] = [
     {
         key: 'preset',
         flags: '--preset <name>',
-        description:
-            'The base-data preset the first `vendure dev` seeds, for example uk. A scenario sets its own preset',
+        description: 'The base-data preset the first `vendure dev` seeds, for example uk',
     },
     {
         key: 'country',
@@ -73,14 +66,16 @@ export const CREATE_OPTIONS: readonly CreateOption[] = [
         description: 'The currency option of the preset, as an ISO 4217 code, for example NZD',
     },
     {
-        key: 'scenario',
-        flags: '--scenario <name>',
-        description: 'The demo scenario the first `vendure dev` seeds, or none (default none)',
+        key: 'set',
+        flags: '--set <name=value>',
+        description: 'Answer a question by its name. Can be given several times',
+        forExtension: true,
     },
     {
-        key: 'features',
-        flags: '--features <sets>',
-        description: 'A comma-separated list of feature sets to install',
+        key: 'list',
+        flags: '--list',
+        description: 'Print the questions and their possible answers as JSON, and create nothing',
+        forExtension: true,
     },
     {
         key: 'packageManager',
@@ -108,16 +103,57 @@ export const CREATE_OPTIONS: readonly CreateOption[] = [
     { key: 'verbose', flags: '--verbose', description: 'Alias for --log-level verbose' },
 ];
 
-export function buildProgram(version: string): Command {
+export function buildProgram(version: string, { hasExtension = false } = {}): Command {
     const program = new Command('@vendure/create')
         .version(version)
         .argument('[project-directory]', 'The directory to create the project in')
         .usage('<project-directory> [options]')
         .helpOption('-h, --help', 'Show this help');
     for (const option of CREATE_OPTIONS) {
-        program.option(option.flags, option.description);
+        const commanderOption = new Option(option.flags, option.description);
+        if (option.key === 'set') {
+            commanderOption.argParser((value: string, previous: string[] = []) => [...previous, value]);
+        }
+        program.addOption(commanderOption.hideHelp(!!option.forExtension && !hasExtension));
     }
     return program;
+}
+
+/** Refuses the flags that only a `CreateExtension` can answer. */
+export function refuseExtensionFlags(flags: RawCreateFlags): void {
+    const used = CREATE_OPTIONS.find(option => option.forExtension && flags[option.key] !== undefined);
+    if (used) {
+        throw new CreateError(
+            'create.option-unavailable',
+            `--${used.key} is not available: this version of create has no questions for it.`,
+            'Run with --help to see the options.',
+        );
+    }
+}
+
+/** The `--set name=value` options by name. The `CreateExtension` checks the names and the values. */
+export function parseSetFlags(values: readonly string[] = []): Record<string, string> {
+    const given = new Map<string, string>();
+    for (const item of values) {
+        const separator = item.indexOf('=');
+        const name = item.slice(0, Math.max(separator, 0)).trim();
+        if (!name) {
+            throw new CreateError(
+                'create.set-invalid',
+                `--set ${item} has no name and value.`,
+                'Use --set name=value.',
+            );
+        }
+        if (given.has(name)) {
+            throw new CreateError(
+                'create.set-invalid',
+                `--set ${name} was given twice.`,
+                'Give each name once.',
+            );
+        }
+        given.set(name, item.slice(separator + 1).trim());
+    }
+    return Object.fromEntries(given);
 }
 
 export function resolveLogLevel(flags: RawCreateFlags): CliLogLevel {
@@ -177,11 +213,6 @@ export function parseAgents(value: string): AgentClient[] {
     return AGENT_CLIENTS.filter(client => names.includes(client));
 }
 
-export function parseFeatures(value: string): string[] {
-    const names = splitList(value);
-    return names.length === 1 && names[0] === 'none' ? [] : [...new Set(names)];
-}
-
 function splitList(value: string): string[] {
     return value
         .split(',')
@@ -219,8 +250,8 @@ export interface ResolveContext {
     /** The `npm_config_user_agent` of the process, for the package manager default. */
     userAgent: string | undefined;
     presets: readonly PresetDescription[];
-    scenarios?: readonly ScenarioDefinition[];
-    featureSets?: readonly FeatureSetDefinition[];
+    /** The answers for the `CreateExtension`, from `--set` and its questions. */
+    answers?: SeedAnswers;
 }
 
 /**
@@ -240,16 +271,7 @@ export function resolveCreateOptions(
         );
     }
     const projectDir = path.resolve(context.cwd, projectDirectory);
-    const scenarioName = flags.scenario?.toLowerCase();
-    const scenario =
-        scenarioName && scenarioName !== 'none'
-            ? findScenario(scenarioName, context.scenarios ?? SCENARIOS)
-            : null;
-    const givenPreset = presetFromFlags(flags);
-    const resolved = resolvePresetAndScenario(givenPreset, scenario);
-    const preset = resolved.preset ? validatePreset(resolved.preset, context.presets) : null;
-    const features = flags.features ? parseFeatures(flags.features) : [];
-    findFeatureSets(features, context.featureSets ?? FEATURE_SETS);
+    const preset = presetFromFlags(flags);
     return {
         projectDir,
         name: path.basename(projectDir),
@@ -257,9 +279,8 @@ export function resolveCreateOptions(
             ? parsePackageManager(flags.packageManager)
             : detectPackageManager(context.userAgent),
         storefront: flags.storefront ? parseStorefront(flags.storefront) : null,
-        preset,
-        scenario: resolved.scenario,
-        features,
+        preset: preset ? validatePreset(preset, context.presets) : null,
+        answers: context.answers ?? {},
         agents: flags.agents !== undefined ? parseAgents(flags.agents) : [...AGENT_CLIENTS],
         install: flags.install !== false,
         git: flags.git !== false,

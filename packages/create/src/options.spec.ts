@@ -5,14 +5,14 @@ import {
     CREATE_OPTIONS,
     isInteractive,
     parseAgents,
-    parseFeatures,
+    parseSetFlags,
     parseStorefront,
     resolveCreateOptions,
+    refuseExtensionFlags,
     resolveLogLevel,
 } from './options.js';
 import { detectPackageManager } from './package-manager.js';
 import { PresetDescription } from './presets.js';
-import { ScenarioDefinition } from './registries.js';
 
 const presets: PresetDescription[] = [
     { name: 'uk', description: 'UK', options: {} },
@@ -26,17 +26,7 @@ const presets: PresetDescription[] = [
     },
 ];
 
-const scenarios: ScenarioDefinition[] = [
-    {
-        name: 'demo',
-        description: 'A demo',
-        package: '@example/scenario-demo',
-        version: '1.0.0',
-        preset: { name: 'uk', options: {} },
-    },
-];
-
-const context = { cwd: '/work', userAgent: undefined, presets, scenarios };
+const context = { cwd: '/work', userAgent: undefined, presets };
 
 function codeOf(fn: () => unknown): string | undefined {
     try {
@@ -59,8 +49,10 @@ describe('option table', () => {
                 '--preset=uk',
                 '--country=GB',
                 '--currency=GBP',
-                '--scenario=none',
-                '--features=none',
+                '--set=a=1',
+                '--set',
+                'b=2',
+                '--list',
                 '--package-manager=pnpm',
                 '--agents=claude',
                 '--yes',
@@ -73,6 +65,16 @@ describe('option table', () => {
             { from: 'node' },
         );
         expect(Object.keys(program.opts()).sort()).toEqual(CREATE_OPTIONS.map(option => option.key).sort());
+        expect(program.opts().set).toEqual(['a=1', 'b=2']);
+    });
+
+    it('shows --set and --list only when create has an extension', () => {
+        const without = buildProgram('0.0.0').helpInformation();
+        expect(without).not.toMatch(/--set|--list/);
+        expect(without).toContain('--storefront');
+        expect(buildProgram('0.0.0', { hasExtension: true }).helpInformation()).toMatch(/--set[\s\S]*--list/);
+        expect(codeOf(() => refuseExtensionFlags({ set: ['a=1'] }))).toBe('create.option-unavailable');
+        expect(codeOf(() => refuseExtensionFlags({ yes: true }))).toBeUndefined();
     });
 
     it('has no --ci, --use-npm or database flags', () => {
@@ -105,9 +107,12 @@ describe('flag parsing', () => {
         expect(codeOf(() => parseAgents('claude,emacs'))).toBe('create.agent-unknown');
     });
 
-    it('parses feature lists', () => {
-        expect(parseFeatures('b2b, B2B')).toEqual(['b2b']);
-        expect(parseFeatures('none')).toEqual([]);
+    it('parses --set, keeping everything after the first equals sign', () => {
+        expect(parseSetFlags(['a=1', ' b = x=y ', 'c='])).toEqual({ a: '1', b: 'x=y', c: '' });
+        expect(parseSetFlags()).toEqual({});
+        for (const values of [['a'], ['=1'], ['a=1', 'a=2']]) {
+            expect(codeOf(() => parseSetFlags(values))).toBe('create.set-invalid');
+        }
     });
 
     it('refuses an unknown log level', () => {
@@ -138,8 +143,7 @@ describe('resolveCreateOptions()', () => {
             packageManager: 'bun',
             storefront: null,
             preset: null,
-            scenario: null,
-            features: [],
+            answers: {},
             agents: ['claude', 'cursor', 'vscode', 'codex'],
             install: true,
             git: true,
@@ -181,48 +185,6 @@ describe('resolveCreateOptions()', () => {
         expect(codeOf(() => resolveCreateOptions('a', { country: 'GB' }, context))).toBe(
             'create.preset-option-without-preset',
         );
-    });
-
-    it("records a scenario's own preset when --preset is left out", () => {
-        const options = resolveCreateOptions('a', { scenario: 'demo' }, context);
-        expect(options.scenario).toEqual({
-            name: 'demo',
-            package: '@example/scenario-demo',
-            version: '1.0.0',
-        });
-        expect(options.preset).toEqual({ name: 'uk', options: {} });
-    });
-
-    it("accepts a --preset that names the scenario's preset", () => {
-        expect(resolveCreateOptions('a', { scenario: 'demo', preset: 'uk' }, context).preset).toEqual({
-            name: 'uk',
-            options: {},
-        });
-    });
-
-    it('refuses any other preset with a scenario', () => {
-        expect(
-            codeOf(() =>
-                resolveCreateOptions(
-                    'a',
-                    { scenario: 'demo', preset: 'single-country', country: 'NZ', currency: 'NZD' },
-                    context,
-                ),
-            ),
-        ).toBe('create.preset-conflicts-with-scenario');
-    });
-
-    it('refuses scenarios and feature sets the registries do not have', () => {
-        expect(codeOf(() => resolveCreateOptions('a', { scenario: 'nope' }, context))).toBe(
-            'create.scenario-unknown',
-        );
-        expect(codeOf(() => resolveCreateOptions('a', { features: 'b2b' }, context))).toBe(
-            'create.feature-unknown',
-        );
-        expect(resolveCreateOptions('a', { scenario: 'none', features: 'none' }, context)).toMatchObject({
-            scenario: null,
-            features: [],
-        });
     });
 
     it('turns --no-install and --no-git off', () => {

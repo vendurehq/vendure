@@ -25,11 +25,13 @@ In development, `vendure dev` does not send email. It keeps every email in a loc
 
 {{#if serverDir}}
 - `{{ serverDir }}/src/vendure-config.ts`: the Vendure configuration, a Cloud Config.
+- `{{ serverDir }}/src/generated-plugins.ts`: generated plugin declarations, empty at first. The configuration imports it.
 - `{{ serverDir }}/src/email/`: the emails the server sends, with the order confirmation as an example.
 - `{{ serverDir }}/src/migrations/`: the database migrations.
 - `apps/storefront/`: the {{ storefront.frameworkName }} storefront.
 {{else}}
 - `src/vendure-config.ts`: the Vendure configuration, a Cloud Config.
+- `src/generated-plugins.ts`: generated plugin declarations, empty at first. The configuration imports it.
 - `src/email/`: the emails the server sends, with the order confirmation as an example.
 - `src/migrations/`: the database migrations.
 {{/if}}

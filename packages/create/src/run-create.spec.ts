@@ -55,8 +55,7 @@ function optionsFor(name: string, overrides: Partial<CreateOptions> = {}): Creat
         packageManager: 'npm',
         storefront: null,
         preset: { name: 'uk', options: {} },
-        scenario: null,
-        features: [],
+        answers: {},
         // Agent files have their own spec; these tests cover the project files.
         agents: [],
         install: true,

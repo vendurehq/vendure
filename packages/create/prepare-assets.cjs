@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const prepareExtension = require('./prepare-extension.cjs');
+
 /** The skills of the repository's `skills/` folder that every created project gets. */
 const BUNDLED_SKILLS = ['vendure-cli', 'vendure-store-setup', 'vendure-troubleshooting'];
 
@@ -35,6 +37,7 @@ function findUiSkills(createRoot) {
  * - `presets.json`: the base-data presets of the `@vendure/core` version create installs. Create
  *   cannot load `@vendure/core` before the project is installed, so it validates `--preset`
  *   against this list. The two packages share one version, and core is built before create.
+ * - What `prepare-extension.cjs` adds: nothing in this build.
  */
 module.exports = function prepareAssets(createRoot, { clean = true } = {}) {
     const assets = path.join(createRoot, 'assets');
@@ -61,4 +64,5 @@ module.exports = function prepareAssets(createRoot, { clean = true } = {}) {
         path.join(createRoot, '../core/dist/data-import/presets/preset-registry.js'),
     );
     fs.writeFileSync(path.join(assets, 'presets.json'), JSON.stringify(listPresets(), null, 2) + '\n');
+    prepareExtension(createRoot, assets);
 };

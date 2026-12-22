@@ -23,6 +23,7 @@ import {
     getWorkspaceRootPackageJson,
     renderReadme,
     renderServerConfig,
+    seedFromPreset,
     toPackageName,
 } from './project-files.js';
 import { STOREFRONT_STARTERS } from './storefront-starters.js';
@@ -34,8 +35,7 @@ const options: CreateOptions = {
     packageManager: 'pnpm',
     storefront: 'nextjs',
     preset: { name: 'single-country', options: { country: 'NZ', currency: 'NZD' } },
-    scenario: null,
-    features: [],
+    answers: {},
     agents: ['claude', 'codex'],
     install: true,
     git: true,
@@ -45,8 +45,6 @@ const serverInput = {
     name: 'my-shop',
     vendureVersion: '4.0.0',
     packageManager: 'npm' as const,
-    features: [],
-    scenario: null,
     isRoot: true,
 };
 
@@ -76,8 +74,6 @@ describe('getServerPackageJson()', () => {
                 ...serverInput,
                 packageManager,
                 isRoot,
-                scenario: { name: 'demo', package: '@example/scenario-demo', version: '1.2.3' },
-                features: [{ name: 'b2b', description: '', dependencies: { '@example/b2b': '2.0.0' } }],
             }) as any;
             expect(pkg.devDependencies['@vendure/core']).toBe('4.0.0');
             expect(pkg.dependencies['@vendure/core']).toBeUndefined();
@@ -138,14 +134,15 @@ describe('getServerPackageJson()', () => {
         }
     });
 
-    it('adds the scenario package and the feature set dependencies', () => {
+    it('adds the dependencies of an extension', () => {
         const pkg = getServerPackageJson({
             ...serverInput,
-            scenario: { name: 'demo', package: '@example/scenario-demo', version: '1.2.3' },
-            features: [{ name: 'b2b', description: '', dependencies: { '@example/b2b': '2.0.0' } }],
+            dependencies: { '@example/plugin': '2.0.0' },
+            devDependencies: { '@example/seed': '1.2.3' },
         }) as any;
-        expect(pkg.devDependencies['@example/scenario-demo']).toBe('1.2.3');
-        expect(pkg.dependencies['@example/b2b']).toBe('2.0.0');
+        expect(pkg.dependencies['@example/plugin']).toBe('2.0.0');
+        expect(pkg.devDependencies['@example/seed']).toBe('1.2.3');
+        expect(pkg.dependencies['@vendure/cloud']).toBe(CLOUD_PACKAGE_RANGE);
     });
 
     it('carries the build-script allowlist only at the root', () => {
@@ -218,6 +215,11 @@ describe('the Cloud Config template', () => {
         expect(source).toMatch(
             /defineVendureExtension\(\{\s*id: 'store',[\s\S]*migrations: \['\.\/migrations\/\*'\]/,
         );
+    });
+
+    it('reads the plugins that tools add from their own file', () => {
+        expect(source).toContain("import { generatedPlugins } from './generated-plugins';");
+        expect(source).toMatch(/plugins: \[\s*store,\s*generatedPlugins,/);
     });
 
     it('declares the MCP plugin, with its production settings from the environment', () => {
@@ -295,11 +297,19 @@ describe('renderReadme()', () => {
 
 describe('buildCreateRecord()', () => {
     it('writes a record that parseCreateRecord accepts unchanged', () => {
-        const record = buildCreateRecord(options, '4.0.0', { agents: ['claude', 'codex'] });
+        const record = buildCreateRecord(options, '4.0.0', {
+            seed: seedFromPreset(options.preset),
+            agents: ['claude', 'codex'],
+        });
         expect(parseCreateRecord(JSON.parse(JSON.stringify(record)))).toEqual({ result: 'ok', record });
         expect(record).toMatchObject({
             version: 2,
             createdWith: '4.0.0',
+            seed: {
+                regions: [{ preset: 'single-country', options: { country: 'NZ', currency: 'NZD' } }],
+                structure: null,
+                sampleData: null,
+            },
             storefront: 'nextjs',
             agents: ['claude', 'codex'],
         });

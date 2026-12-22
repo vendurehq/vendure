@@ -17,7 +17,7 @@ Known issue in the 4.0 previews, up to `@vendure/cli` 4.0.0-preview.3: in this p
 ## Rules
 
 - Change the database schema only through migrations. After you change an entity or a custom field, run `{{ exec }} vendure migrate generate <name>`, and commit the file it writes in `{{ serverPath }}src/migrations/`.
-- Keep plugins in `{{ serverPath }}src/plugins/`, and add them to the `store` extension in `{{ serverPath }}src/vendure-config.ts`.
+- Keep plugins in `{{ serverPath }}src/plugins/`, and add them to the `store` extension in `{{ serverPath }}src/vendure-config.ts`. Do not add them to `{{ serverPath }}src/generated-plugins.ts`, which is a generated file.
 - Keep the emails in `{{ serverPath }}src/email/`: a `definition.ts` and a `template.tsx` for each, listed in `{{ serverPath }}src/email/index.ts`. The `store` extension passes that list to `CloudEmailPlugin.init`. Use `{{ exec }} vendure email render <type> --preview` to preview an email and `{{ exec }} vendure email check` before you finish. `vendure dev` keeps every email in a local mailbox and sends nothing. Read `node_modules/@vendure/email/AGENTS.md` before you change an email.
 - Before you build Dashboard UI in a plugin, read the `vendure-ui` skill. It names the design-system part to use, so you do not build your own.
 - `{{ serverPath }}.vendure/create.json` records what the project was created with. Do not edit it.

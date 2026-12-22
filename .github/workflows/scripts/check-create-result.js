@@ -48,6 +48,7 @@ for (const file of [
     'tsconfig.json',
     '.gitignore',
     'src/vendure-config.ts',
+    'src/generated-plugins.ts',
     'src/migrations/.gitkeep',
     '.vendure/create.json',
 ]) {

@@ -1,9 +1,10 @@
-import { isCancel, multiselect, select, text } from '@clack/prompts';
+import { confirm, isCancel, multiselect, select, text } from '@clack/prompts';
+import type { SeedAnswers, SeedAnswerValue } from '@vendure/common/lib/create-record';
 
+import type { CreateExtension, ExtensionQuestion } from './create-extension.js';
 import { CreateError } from './errors.js';
-import { CREATE_OPTIONS, PRESET_OPTION_FLAGS, RawCreateFlags } from './options.js';
+import { parseStorefront, PRESET_OPTION_FLAGS, RawCreateFlags } from './options.js';
 import { PresetDescription } from './presets.js';
-import { FEATURE_SETS, SCENARIOS } from './registries.js';
 import { STOREFRONT_STARTERS } from './storefront-starters.js';
 import { AGENT_CLIENT_LABELS, AGENT_CLIENTS } from './types.js';
 
@@ -14,19 +15,60 @@ function answer<T>(value: T | symbol): T {
     return value;
 }
 
-function describe(key: keyof RawCreateFlags): string {
-    return CREATE_OPTIONS.find(option => option.key === key)?.description ?? key;
+function ask(question: ExtensionQuestion): Promise<SeedAnswerValue | symbol> {
+    const { message } = question;
+    switch (question.type) {
+        case 'select':
+            return select({ message, options: question.choices, initialValue: question.initialValue });
+        case 'multiselect':
+            return multiselect({
+                message,
+                options: question.choices,
+                initialValues: question.initialValues,
+                required: question.required ?? false,
+            });
+        case 'confirm':
+            return confirm({ message, initialValue: question.initialValue });
+        case 'text': {
+            const { placeholder, initialValue, validate } = question;
+            return text({ message, placeholder, initialValue, validate: value => validate?.(value ?? '') });
+        }
+    }
+}
+
+/** Asks the questions of the extension that `--set` left open, and returns all the answers. */
+async function askExtensionQuestions(
+    extension: CreateExtension,
+    given: SeedAnswers,
+    storefront: string,
+): Promise<SeedAnswers> {
+    const answers = { ...given };
+    const context = { storefront: parseStorefront(storefront) };
+    for (;;) {
+        const question = extension.nextQuestion?.(answers, context);
+        if (!question) {
+            return answers;
+        }
+        if (question.name in answers) {
+            throw new Error(`The question "${question.name}" was already answered.`);
+        }
+        answers[question.name] = answer(await ask(question));
+    }
 }
 
 /**
  * Asks for every choice that has no flag, and returns the flags with the answers merged in. Each
  * prompt has a flag in the option table, so `--yes` and `--json` never need one.
+ *
+ * With an extension, its questions take the place of the preset question, because the extension
+ * decides what is seeded. `answers` are the ones `--set` gave.
  */
 export async function promptForMissing(
     projectDirectory: string | undefined,
     flags: RawCreateFlags,
     presets: readonly PresetDescription[],
-): Promise<{ projectDirectory: string; flags: RawCreateFlags }> {
+    { extension, answers = {} }: { extension?: CreateExtension; answers?: SeedAnswers } = {},
+): Promise<{ projectDirectory: string; flags: RawCreateFlags; answers: SeedAnswers }> {
     const result: RawCreateFlags = { ...flags };
     const directory =
         projectDirectory ??
@@ -51,22 +93,11 @@ export async function promptForMissing(
         );
     }
 
-    if (result.scenario === undefined && SCENARIOS.length) {
-        result.scenario = answer(
-            await select({
-                message: 'Seed a demo scenario?',
-                options: [
-                    { label: 'No scenario', value: 'none' },
-                    ...SCENARIOS.map(s => ({ label: s.name, value: s.name, hint: s.description })),
-                ],
-                initialValue: 'none',
-            }),
-        );
-    }
+    const allAnswers = extension
+        ? await askExtensionQuestions(extension, answers, result.storefront)
+        : answers;
 
-    // A scenario brings its own preset.
-    const scenarioChosen = result.scenario !== undefined && result.scenario !== 'none';
-    if (result.preset === undefined && !scenarioChosen && presets.length) {
+    if (result.preset === undefined && !extension && presets.length) {
         const presetName = answer(
             await select({
                 message: 'Which base data should the first `vendure dev` seed?',
@@ -92,17 +123,6 @@ export async function promptForMissing(
         }
     }
 
-    if (result.features === undefined && FEATURE_SETS.length) {
-        const features = answer(
-            await multiselect({
-                message: describe('features'),
-                options: FEATURE_SETS.map(f => ({ label: f.name, value: f.name, hint: f.description })),
-                required: false,
-            }),
-        );
-        result.features = features.join(',');
-    }
-
     if (result.agents === undefined) {
         const agents = answer(
             await multiselect({
@@ -115,5 +135,5 @@ export async function promptForMissing(
         result.agents = agents.length ? agents.join(',') : 'none';
     }
 
-    return { projectDirectory: directory, flags: result };
+    return { projectDirectory: directory, flags: result, answers: allAnswers };
 }

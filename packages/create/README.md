@@ -27,7 +27,11 @@ A client whose config could not be completed is listed in `agentFiles.failed` wi
 
 The project sends email with `@vendure/email`. `src/email/` holds the emails, with the order confirmation as a copy you can edit, and the config passes them to `CloudEmailPlugin`. `vendure dev` keeps every email in a local mailbox (System > Emails in the Dashboard, or `vendure email`), and Vendure Cloud sends the email when deployed. The links in the account emails use the `STOREFRONT_URL` and `SERVER_URL` environment variables, which default to the local servers.
 
+`src/vendure-config.ts` imports `src/generated-plugins.ts`, which starts with no plugins. A tool can add plugins by writing that file, without changing the config.
+
 Create records your choices in `.vendure/create.json`, which `vendure dev` reads.
+
+Create only makes new projects. In an existing Vendure project it stops with `create.existing-vendure-project` and changes nothing.
 
 ## Options
 
@@ -36,8 +40,6 @@ Create records your choices in `.vendure/create.json`, which `vendure dev` reads
 | `--storefront <storefront>` | `nextjs`, `tanstack` or `none`. A storefront makes the project a workspace, with the server in `apps/server`.           |
 | `--preset <name>`           | The base-data preset the first `vendure dev` seeds, for example `uk`. `vendure seed` lists the presets.                 |
 | `--country`, `--currency`   | The options of a preset that takes them, for example `--preset single-country --country NZ --currency NZD`.             |
-| `--scenario <name>`         | The demo scenario to seed, or `none`. A scenario sets its own preset, and another `--preset` is refused.                |
-| `--features <sets>`         | A comma-separated list of feature sets to install.                                                                      |
 | `--package-manager <name>`  | `npm`, `pnpm`, `yarn` or `bun`. The default is the one that ran create, for example `pnpm` for `pnpm dlx`.              |
 | `--agents <clients>`        | The agent clients to set the project up for: `claude`, `cursor`, `vscode`, `codex`, or `none`. The default is all four. |
 | `-y`, `--yes`               | Accept every default and never prompt.                                                                                  |
@@ -82,3 +84,13 @@ With `--json`, create prints one document on stdout:
 ```
 
 `git.status` is `skipped`, with a `reason`, when git is not installed or the directory is already inside a repository. On failure, create exits with a non-zero code and prints `{"error": {"code", "message", "fix"}}`.
+
+## Building create with an extension
+
+An extension adds questions, files, dependencies and seed data to the projects create makes. It is compiled into create: create looks for nothing and loads nothing when it runs. This repository has none.
+
+- `src/create-extension.ts` has the interface, `CreateExtension`.
+- `src/extension/index.ts` exports the implementation, here `undefined`. Replace this file, and put any other source files beside it.
+- `prepare-extension.cjs` runs before the sources are compiled. Replace it to copy files into `src/extension/` or `assets/`.
+
+With an extension, create also accepts `--set <name=value>`, once for each answer, and `--list`, which prints the questions as JSON. Without one, both fail with `create.option-unavailable`.
