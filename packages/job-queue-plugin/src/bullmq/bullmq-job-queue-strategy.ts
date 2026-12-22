@@ -99,7 +99,7 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
         this.cancelledJobListName = `${prefix}:vendure:cancelled-jobs`;
         this.connectionOptions =
             options.connection ??
-            ({ host: 'localhost', port: 6379, maxRetriesPerRequest: null });
+            ({ host: 'localhost', port: 6379, maxRetriesPerRequest: null } as RedisOptions);
 
         const suppliedConnection = isRedisInstance(this.connectionOptions)
             ? this.connectionOptions

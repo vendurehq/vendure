@@ -46,7 +46,7 @@ import {
     setOrderMarketDocument,
     buyerPricesDocument,
     getPurchasableDocument,
-    setCustomer2Document,
+    setCustomerResultDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
@@ -584,7 +584,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         const firstLine = await addToCart(shopClient, channelPrices[0].id, 1);
         expect(firstLine.unitPrice).toBe(channelPrices[0].price);
 
-        await shopClient.query(setCustomer2Document, {
+        await shopClient.query(setCustomerResultDocument, {
             input: { emailAddress: GUEST_EMAIL_ADDRESS, firstName: 'Guest', lastName: 'Buyer' },
         });
         const secondLine = await addToCart(shopClient, channelPrices[1].id, 1);
@@ -710,7 +710,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         });
 
         it('keeps its price when the customer of the order changes, and the other lines get the new price', async () => {
-            const { setCustomerForOrder } = await shopClient.query(setCustomer2Document, {
+            const { setCustomerForOrder } = await shopClient.query(setCustomerResultDocument, {
                 input: { emailAddress: GUEST_EMAIL_ADDRESS, firstName: 'Guest', lastName: 'Buyer' },
             });
 

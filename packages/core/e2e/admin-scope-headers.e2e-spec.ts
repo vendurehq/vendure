@@ -33,13 +33,13 @@ import {
     createFacetValueDocument,
     createRoleDocument,
     createDraftOrderDocument,
-    createPromotion2Document,
-    createProduct2Document,
+    createPromotionIdDocument,
+    createProductIdDocument,
     updateProductFacetValuesDocument as updateProductForReadsDocument,
     createVariantDocument,
     updateOwnedOptionDocument,
-    updateFacet2Document,
-    updateFacetValues2Document,
+    updateFacetIdDocument,
+    updateFacetValuesIdDocument,
 } from './graphql/shared-definitions';
 import {
     createListingDocument,
@@ -795,11 +795,11 @@ describe('Admin API Store and Seller headers', () => {
                 })
             ).createCollection.id;
             rows.storePromotionId = (
-                (await adminClient.query(createPromotion2Document, { input: promotionInput('Mega') }))
+                (await adminClient.query(createPromotionIdDocument, { input: promotionInput('Mega') }))
                     .createPromotion as { id: string }
             ).id;
             rows.storeProductId = (
-                await adminClient.query(createProduct2Document, {
+                await adminClient.query(createProductIdDocument, {
                     input: {
                         translations: [
                             {
@@ -819,13 +819,13 @@ describe('Admin API Store and Seller headers', () => {
             const acmeOwner = { kind: OwnerKind.SELLER, sellerId: m.acme.id };
             rows.sellerPromotionId = (
                 (
-                    await adminClient.query(createPromotion2Document, {
+                    await adminClient.query(createPromotionIdDocument, {
                         input: { ...promotionInput('Acme'), owner: acmeOwner },
                     })
                 ).createPromotion as { id: string }
             ).id;
             rows.sellerProductId = (
-                await adminClient.query(createProduct2Document, {
+                await adminClient.query(createProductIdDocument, {
                     input: {
                         owner: acmeOwner,
                         translations: [
@@ -983,7 +983,7 @@ describe('Admin API Store and Seller headers', () => {
             it(`as a ${actor}, creates a Product with a variant, then reads and updates the variant, without a Store header`, async () => {
                 await actAs(actor);
                 const name = actor === 'seller admin' ? 'seller-admin' : 'global-admin';
-                const { createProduct } = await adminClient.query(createProduct2Document, {
+                const { createProduct } = await adminClient.query(createProductIdDocument, {
                     input: {
                         translations: [
                             {
@@ -1050,7 +1050,7 @@ describe('Admin API Store and Seller headers', () => {
                     },
                 );
                 const optionId = createProductOptionGroup.options[0].id;
-                const { createProduct } = await adminClient.query(createProduct2Document, {
+                const { createProduct } = await adminClient.query(createProductIdDocument, {
                     input: {
                         translations: [
                             {
@@ -1222,7 +1222,7 @@ describe('Admin API Store and Seller headers', () => {
                     // UpdateFacet and DeleteFacet do not apply to a Seller, also through a global
                     // assignment, and the service refuses an edit of a global Facet too
                     await expect(
-                        adminClient.query(updateFacet2Document, {
+                        adminClient.query(updateFacetIdDocument, {
                             input: { id: facets.globalId, code: 'material-2' },
                         }),
                     ).rejects.toThrow(NOT_AUTHORIZED);
@@ -1230,7 +1230,7 @@ describe('Admin API Store and Seller headers', () => {
                         adminClient.query(deleteFacetForSellerDocument, { id: facets.globalId }),
                     ).rejects.toThrow(NOT_AUTHORIZED);
                     await expect(
-                        adminClient.query(updateFacetValues2Document, {
+                        adminClient.query(updateFacetValuesIdDocument, {
                             input: [{ id: facets.globalValueId, code: 'steel-2' }],
                         }),
                     ).rejects.toThrow(NOT_AUTHORIZED);

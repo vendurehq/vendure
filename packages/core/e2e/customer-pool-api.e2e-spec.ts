@@ -24,7 +24,7 @@ import {
     createCustomerPoolDocument,
     updateStoreIdDocument,
     deletePoolDocument,
-    createCustomerGroup2Document,
+    createCustomerGroupIdDocument,
 } from './graphql/shared-definitions';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 
@@ -355,7 +355,7 @@ describe('CustomerPool Admin API', () => {
         const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'held-group' },
         });
-        const { createCustomerGroup } = await adminClient.query(createCustomerGroup2Document, {
+        const { createCustomerGroup } = await adminClient.query(createCustomerGroupIdDocument, {
             input: { name: 'Pool group', poolId: createCustomerPool.id },
         });
         const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {

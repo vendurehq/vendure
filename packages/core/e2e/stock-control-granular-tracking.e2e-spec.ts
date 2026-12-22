@@ -39,13 +39,13 @@ import {
     cancelOrderStateDocument,
 } from './graphql/shared-definitions';
 import {
-    setCustomer2Document,
+    setCustomerResultDocument,
     addItemDocument,
     setAddressDocument,
     eligibleShippingDocument,
     setShippingDocument,
     transitionDocument,
-    addPayment2Document,
+    addPaymentIdStateDocument,
     shopProductStockDocument,
 } from './graphql/shop-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
@@ -272,7 +272,7 @@ describe('Stock control: granular trackInventory', () => {
             throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
         }
         orderCounter++;
-        await shopClient.query(setCustomer2Document, {
+        await shopClient.query(setCustomerResultDocument, {
             input: {
                 emailAddress: `granular-${orderCounter}@test.com`,
                 firstName: 'Granular',
@@ -296,7 +296,7 @@ describe('Stock control: granular trackInventory', () => {
     }
 
     async function payOrder() {
-        const { addPaymentToOrder } = await shopClient.query(addPayment2Document, {
+        const { addPaymentToOrder } = await shopClient.query(addPaymentIdStateDocument, {
             input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
         });
         if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {

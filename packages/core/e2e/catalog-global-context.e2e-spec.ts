@@ -44,7 +44,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { searchProductsAdminDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
-import { getRunningJobsDocument, createProduct2Document } from './graphql/shared-definitions';
+import { getRunningJobsDocument, createProductIdDocument } from './graphql/shared-definitions';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 const STORE_A_TOKEN = 'global-ctx-store-a';
 const STORE_B_TOKEN = 'global-ctx-store-b';
@@ -471,7 +471,7 @@ describe('Catalog in a global context without a Store', () => {
             try {
                 for (const token of [STORE_A_TOKEN, STORE_B_TOKEN]) {
                     adminClient.setSalesChannelToken(token);
-                    await adminClient.query(createProduct2Document, {
+                    await adminClient.query(createProductIdDocument, {
                         input: {
                             translations: [
                                 {

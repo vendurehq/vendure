@@ -34,7 +34,7 @@ import {
     updateProductFacetValuesDocument,
     setProductsStoreListingProductIdDocument,
     updateVariantDocument,
-    updateFacetValues2Document,
+    updateFacetValuesIdDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
@@ -622,7 +622,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             'does not let a Store admin update a global FacetValue',
             assertThrowsWithMessage(async () => {
                 await asStoreAAdmin();
-                await adminClient.query(updateFacetValues2Document, {
+                await adminClient.query(updateFacetValuesIdDocument, {
                     input: [{ id: globalValueId, code: 'x' }],
                 });
             }, 'You are not currently authorized to perform this action'),

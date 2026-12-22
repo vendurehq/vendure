@@ -19,13 +19,13 @@ import {
     cancelOrderStateDocument,
 } from './graphql/shared-definitions';
 import {
-    setCustomer2Document,
+    setCustomerResultDocument,
     addItemDocument,
     setAddressDocument,
     eligibleShippingDocument,
     setShippingDocument,
     transitionDocument,
-    addPayment2Document,
+    addPaymentIdStateDocument,
 } from './graphql/shop-definitions';
 describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -86,7 +86,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
             throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
         }
         orderCounter++;
-        await shopClient.query(setCustomer2Document, {
+        await shopClient.query(setCustomerResultDocument, {
             input: {
                 emailAddress: `granular-default-${orderCounter}@test.com`,
                 firstName: 'Granular',
@@ -101,7 +101,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
             shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
         await shopClient.query(transitionDocument, { state: 'ArrangingPayment' });
-        const { addPaymentToOrder } = await shopClient.query(addPayment2Document, {
+        const { addPaymentToOrder } = await shopClient.query(addPaymentIdStateDocument, {
             input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
         });
         if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {

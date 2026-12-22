@@ -26,7 +26,7 @@ import {
 } from '../src/migration-utils/v4_0_store_custom_field_values';
 
 import { graphql } from './graphql/graphql-admin';
-import { updateFacet2Document } from './graphql/shared-definitions';
+import { updateFacetIdDocument } from './graphql/shared-definitions';
 const STORE_B_TOKEN = 'values-store-b-token';
 const FACET_ID = 'T_1';
 
@@ -135,7 +135,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
 
         it("the first write in a Store inserts the Store's row, and no other Store's", async () => {
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
-            await adminClient.query(updateFacet2Document, {
+            await adminClient.query(updateFacetIdDocument, {
                 input: { id: FACET_ID, customFields: { storeNote: 'b', storeAssetsIds: ['T_1'] } },
             });
             expect(await facetIn(STORE_B_TOKEN)).toEqual({
@@ -171,7 +171,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
         it('cannot be linked by a relation custom field in a Store', async () => {
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
-                adminClient.query(updateFacet2Document, {
+                adminClient.query(updateFacetIdDocument, {
                     input: { id: FACET_ID, customFields: { storeAssetsIds: [SYSTEM_ASSET_ID] } },
                 }),
             ).rejects.toThrow(`No Asset with the id "${numeric(SYSTEM_ASSET_ID)}" could be found`);
@@ -244,7 +244,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
 
         it('keeps the values which the new server wrote when it runs again', async () => {
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
-            await adminClient.query(updateFacet2Document, {
+            await adminClient.query(updateFacetIdDocument, {
                 input: { id: FACET_ID, customFields: { storeNote: 'from v4', storeAssetsIds: [] } },
             });
             const result = await migrateStoreCustomFieldValues(queryRunner);

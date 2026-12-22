@@ -2781,8 +2781,8 @@ export const adminCollectionDocument = graphql(`
     }
 `);
 
-export const createPromotion2Document = graphql(`
-    mutation CreatePromotion2($input: CreatePromotionInput!) {
+export const createPromotionIdDocument = graphql(`
+    mutation CreatePromotionId($input: CreatePromotionInput!) {
         createPromotion(input: $input) {
             ... on Promotion {
                 id
@@ -2791,8 +2791,8 @@ export const createPromotion2Document = graphql(`
     }
 `);
 
-export const createProduct2Document = graphql(`
-    mutation CreateProduct2($input: CreateProductInput!) {
+export const createProductIdDocument = graphql(`
+    mutation CreateProductId($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
         }
@@ -2808,16 +2808,16 @@ export const updateOwnedOptionDocument = graphql(`
     }
 `);
 
-export const updateFacet2Document = graphql(`
-    mutation UpdateFacet2($input: UpdateFacetInput!) {
+export const updateFacetIdDocument = graphql(`
+    mutation UpdateFacetId($input: UpdateFacetInput!) {
         updateFacet(input: $input) {
             id
         }
     }
 `);
 
-export const updateFacetValues2Document = graphql(`
-    mutation UpdateFacetValues2($input: [UpdateFacetValueInput!]!) {
+export const updateFacetValuesIdDocument = graphql(`
+    mutation UpdateFacetValuesId($input: [UpdateFacetValueInput!]!) {
         updateFacetValues(input: $input) {
             id
         }
@@ -2849,8 +2849,8 @@ export const deletePoolDocument = graphql(`
     }
 `);
 
-export const createCustomerGroup2Document = graphql(`
-    mutation CreateCustomerGroup2($input: CreateCustomerGroupInput!) {
+export const createCustomerGroupIdDocument = graphql(`
+    mutation CreateCustomerGroupId($input: CreateCustomerGroupInput!) {
         createCustomerGroup(input: $input) {
             id
         }
@@ -2885,7 +2885,7 @@ export const variantStockDocument = graphql(`
     }
 `);
 
-export const createPromotion3Document = graphql(`
+export const createPromotionIdNameDocument = graphql(`
     mutation ($input: CreatePromotionInput!) {
         createPromotion(input: $input) {
             ... on Promotion {
@@ -2909,8 +2909,8 @@ export const deleteSalesChannelDocument = graphql(`
     }
 `);
 
-export const createShippingMethod2Document = graphql(`
-    mutation CreateShippingMethod2($input: CreateShippingMethodInput!) {
+export const createShippingMethodIdDocument = graphql(`
+    mutation CreateShippingMethodId($input: CreateShippingMethodInput!) {
         createShippingMethod(input: $input) {
             id
         }

@@ -118,7 +118,7 @@ export class Test1664Plugin implements OnApplicationBootstrap {
         // Create a Profile and assign it to all the products
         const users = await this.connection.rawConnection.getRepository(User).find();
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const user = users[1];
+        const user = users[1]!;
         const profile = await this.connection.rawConnection.getRepository(Profile).save(
             new Profile({
                 name: 'Test Profile',
@@ -158,7 +158,7 @@ export class Test1664Plugin implements OnApplicationBootstrap {
         // Create order
         const users = await this.connection.rawConnection.getRepository(User).find();
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const customer = users[1];
+        const customer = users[1]!;
         const created = await this.orderService.create(ctx, customer.id);
 
         // Add products

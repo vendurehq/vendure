@@ -21,7 +21,7 @@ export class HideValidationErrorsPlugin implements ApolloServerPlugin {
                 }
                 body.singleResult.errors = body.singleResult.errors.map(error =>
                     error.message.includes('Did you mean')
-                        ? ({ message: 'Invalid request' })
+                        ? ({ message: 'Invalid request' } as GraphQLFormattedError)
                         : error,
                 );
             },

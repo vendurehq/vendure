@@ -28,7 +28,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
-import { createPromotion2Document } from './graphql/shared-definitions';
+import { createPromotionIdDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 const isPostgres = process.env.DB === 'postgres';
@@ -126,7 +126,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
         });
         await legacy.adminClient.asSuperAdmin();
         let start = Date.now();
-        const { createPromotion } = await legacy.adminClient.query(createPromotion2Document, {
+        const { createPromotion } = await legacy.adminClient.query(createPromotionIdDocument, {
             input: {
                 enabled: true,
                 couponCode: 'TZMIG',
@@ -342,7 +342,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
     });
 
     it('a datetime custom field default is the configured instant', async () => {
-        const { createPromotion } = await migrated.adminClient.query(createPromotion2Document, {
+        const { createPromotion } = await migrated.adminClient.query(createPromotionIdDocument, {
             input: {
                 enabled: true,
                 couponCode: 'TZMIG2',

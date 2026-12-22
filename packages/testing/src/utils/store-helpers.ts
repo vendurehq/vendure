@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
-
 import { CurrencyCode, LanguageCode, AssortmentMode } from '@vendure/common/lib/generated-types';
 import gql from 'graphql-tag';
 

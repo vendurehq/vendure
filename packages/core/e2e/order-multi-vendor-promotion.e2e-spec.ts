@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
-import { createPromotion3Document } from './graphql/shared-definitions';
+import { createPromotionIdNameDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -245,7 +245,7 @@ describe('Multi-vendor order promotions', () => {
 
     // A Seller's own Promotion, created by a global admin with the Seller as its owner
     it("creates a Promotion owned by Bob's Seller", async () => {
-        const { createPromotion } = await adminClient.query(createPromotion3Document, {
+        const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
             input: {
                 owner: { kind: 'SELLER', sellerId: bobsSellerId },
                 enabled: true,
@@ -377,7 +377,7 @@ describe('Multi-vendor order promotions', () => {
                 ],
                 ['store free shipping', { code: 'free_shipping', arguments: [] }],
             ] as const) {
-                const { createPromotion } = await adminClient.query(createPromotion3Document, {
+                const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
                     input: {
                         enabled: true,
                         translations: [{ languageCode: 'en', name, description: '' }],

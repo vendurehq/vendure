@@ -31,7 +31,7 @@ import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     deleteSalesChannelDocument,
     deleteMarketResultDocument,
-    createShippingMethod2Document,
+    createShippingMethodIdDocument,
     setProductsStoreListingProductIdDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -244,7 +244,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         });
         // A ShippingMethod belongs to the Store it is created in
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
-        await adminClient.query(createShippingMethod2Document, {
+        await adminClient.query(createShippingMethodIdDocument, {
             input: {
                 code: 'store-b-shipping',
                 fulfillmentHandler: 'manual-fulfillment',

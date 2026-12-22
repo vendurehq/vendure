@@ -55,7 +55,7 @@ import {
     updateProductVariantsDocument,
     deleteProductOptionDocument,
     updatePriceListDocument,
-    createCustomerGroup2Document,
+    createCustomerGroupIdDocument,
 } from './graphql/shared-definitions';
 import { createPriceListDocument } from './utils/marketplace-fixture';
 type Intercepted = Tag | InterceptedNote | InterceptedEvent;
@@ -429,7 +429,7 @@ describe('EntityInterceptor', () => {
         it('rejects the delete of a row which save() removes from a relation', async () => {
             const groupIds: string[] = [];
             for (const name of ['Wholesale', 'Retail']) {
-                const { createCustomerGroup } = await adminClient.query(createCustomerGroup2Document, {
+                const { createCustomerGroup } = await adminClient.query(createCustomerGroupIdDocument, {
                     input: { name },
                 });
                 groupIds.push(createCustomerGroup.id);

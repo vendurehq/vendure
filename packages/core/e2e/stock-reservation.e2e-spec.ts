@@ -33,7 +33,7 @@ import {
     adminTransitionToStateDocument,
     updateProductVariantsDocument,
     createDraftOrderDocument,
-    createProduct2Document,
+    createProductIdDocument,
     createVariantDocument,
 } from './graphql/shared-definitions';
 import {
@@ -667,7 +667,7 @@ describe('Stock reservations', () => {
             adminClient.setSellerHeader(createSeller.id);
             try {
                 // A Product created in a Seller context is the Seller's
-                const { createProduct } = await adminClient.query(createProduct2Document, {
+                const { createProduct } = await adminClient.query(createProductIdDocument, {
                     input: {
                         translations: [
                             {

@@ -46,7 +46,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { addItem2Document } from './graphql/shop-definitions';
+import { addItemIdDocument } from './graphql/shop-definitions';
 import { listProductsInStores, unlistProductsFromStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 const CHANNEL_B_TOKEN = 'cf_channel_b_token';
@@ -1210,7 +1210,7 @@ describe('Store-scoped custom fields (#490)', () => {
     it('saves the values of a guest Customer created by setCustomerForOrder', async () => {
         asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const { setCustomerForOrder } = await shopClient.query(SET_CUSTOMER, {
             input: {
                 emailAddress: 'guest@channel-scoped.test',
@@ -1337,7 +1337,7 @@ describe('Store-scoped custom fields (#490)', () => {
         // belong to the link to each Store, so the new link to the Store of channel B has none.
         asChannel(CHANNEL_B_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const { setCustomerForOrder } = await shopClient.query(SET_CUSTOMER, {
             input: { emailAddress: 'guest@channel-scoped.test', firstName: 'Guest', lastName: 'Shopper' },
         });
@@ -1360,7 +1360,7 @@ describe('Store-scoped custom fields (#490)', () => {
     it('modifyOrder saves the custom fields of the Order', async () => {
         asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(SET_CUSTOMER, {
             input: { emailAddress: 'modify@channel-scoped.test', firstName: 'Mo', lastName: 'Dify' },
         });
@@ -1434,7 +1434,7 @@ describe('Store-scoped custom fields (#490)', () => {
             { input: { id: 'T_1', translations: [], customFields: { methodNote: 'method note' } } },
         );
         await shopClient.asAnonymousUser();
-        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const shop = await shopClient.query(gql`
             {
                 activeShippingMethods {

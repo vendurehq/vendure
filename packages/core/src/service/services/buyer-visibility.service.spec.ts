@@ -180,9 +180,11 @@ describe('BuyerVisibilityService', () => {
         });
     });
 
-    // The union of the keys of one strategy is covered by the e2e suite. Two restricting strategies need a
-    // second strategy in the e2e config, so only their intersection is asserted here.
-    it('gives the intersection of the strategies', async () => {
+    it('gives the union of a strategy keys, and the intersection of the strategies', async () => {
+        const ctx = RequestContext.empty();
+        expect(await setUp([catalogs()]).service.isVisible(ctx, [1, 2, 3, 4], { buyer: buyer(1) })).toEqual([
+            1, 2, 3,
+        ]);
         expect(
             await setUp([catalogs(), regions()]).service.isVisible(RequestContext.empty(), [1, 2, 3, 4], {
                 buyer: buyer(1),

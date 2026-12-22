@@ -1634,8 +1634,8 @@ export const buyerPricesDocument = graphql(`
     }
 `);
 
-export const setCustomer2Document = graphql(`
-    mutation SetCustomer2($input: CreateCustomerInput!) {
+export const setCustomerResultDocument = graphql(`
+    mutation SetCustomerResult($input: CreateCustomerInput!) {
         setCustomerForOrder(input: $input) {
             ... on Order {
                 id
@@ -1722,8 +1722,8 @@ export const transitionDocument = graphql(`
     }
 `);
 
-export const addPayment2Document = graphql(`
-    mutation AddPayment2($input: PaymentInput!) {
+export const addPaymentIdStateDocument = graphql(`
+    mutation AddPaymentIdState($input: PaymentInput!) {
         addPaymentToOrder(input: $input) {
             ... on Order {
                 id
@@ -1756,8 +1756,8 @@ export const shopCollectionDocument = graphql(`
     }
 `);
 
-export const addItem2Document = graphql(`
-    mutation AddItem2($productVariantId: ID!, $quantity: Int!) {
+export const addItemIdDocument = graphql(`
+    mutation AddItemId($productVariantId: ID!, $quantity: Int!) {
         addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
             ... on Order {
                 id

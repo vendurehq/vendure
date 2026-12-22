@@ -40,18 +40,18 @@ import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-meth
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    createShippingMethod2Document,
+    createShippingMethodIdDocument,
     setProductsStoreListingProductIdDocument,
     addManualPaymentStateDocument,
     cancelOrderStateDocument,
-    createPromotion2Document,
+    createPromotionIdDocument,
     createDraftOrderDocument,
     updateVariantDocument,
     customersDocument,
 } from './graphql/shared-definitions';
 import {
     addItemWithFieldsDocument,
-    setCustomer2Document,
+    setCustomerResultDocument,
     setAddressDocument,
     eligibleShippingDocument,
     removeAllLinesDocument,
@@ -490,7 +490,7 @@ describe('SAP-style ERP pricing', () => {
         });
     }
     async function checkout() {
-        await shopClient.query(setCustomer2Document, {
+        await shopClient.query(setCustomerResultDocument, {
             input: { emailAddress: `sap-${Math.random()}@example.com`, firstName: 'S', lastName: 'AP' },
         });
         await setAddress();
@@ -619,7 +619,7 @@ describe('SAP-style ERP pricing', () => {
                 [coupons.low, 1000],
                 [coupons.high, 1920],
             ] as const) {
-                await adminClient.query(createPromotion2Document, {
+                await adminClient.query(createPromotionIdDocument, {
                     input: {
                         enabled: true,
                         couponCode,
@@ -735,7 +735,7 @@ describe('SAP-style ERP pricing', () => {
                 [coupons.below, 418924],
                 [coupons.inGap, 418925],
             ] as const) {
-                await adminClient.query(createPromotion2Document, {
+                await adminClient.query(createPromotionIdDocument, {
                     input: {
                         enabled: true,
                         couponCode,
@@ -1046,7 +1046,7 @@ describe('SAP-style ERP pricing', () => {
             calculator: { code: string; arguments: Array<{ name: string; value: string }> },
             test: (id: string) => Promise<void>,
         ) {
-            const { createShippingMethod } = await adminClient.query(createShippingMethod2Document, {
+            const { createShippingMethod } = await adminClient.query(createShippingMethodIdDocument, {
                 input: {
                     code: `sap-${calculator.code}-${Math.random().toString(36).slice(2)}`,
                     fulfillmentHandler: 'manual-fulfillment',
@@ -1088,7 +1088,7 @@ describe('SAP-style ERP pricing', () => {
                 sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 19 } });
                 await shopClient.asAnonymousUser();
                 await add(SCREW, 10);
-                await shopClient.query(setCustomer2Document, {
+                await shopClient.query(setCustomerResultDocument, {
                     input: {
                         emailAddress: `sap-${Math.random()}@example.com`,
                         firstName: 'S',

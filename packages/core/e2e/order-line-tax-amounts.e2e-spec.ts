@@ -23,7 +23,7 @@ import {
     refundOrderDocument,
     previewRefundDocument,
 } from './graphql/shared-definitions';
-import { addItem2Document } from './graphql/shop-definitions';
+import { addItemIdDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 /**
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
@@ -176,7 +176,7 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
 
     it('uses the amount as the tax of the line and the order', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 3 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 3 });
         const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
         if (!activeOrder) throw new Error('Expected an active order');
         const [line] = activeOrder.lines;
@@ -315,8 +315,8 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
 
         beforeAll(async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
-            await shopClient.query(addItem2Document, { productVariantId: 'T_2', quantity: 1 });
+            await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(addItemIdDocument, { productVariantId: 'T_2', quantity: 1 });
             const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
             if (!activeOrder) throw new Error('Expected an active order');
             [keptLineId, changedLineId] = activeOrder.lines.map(l => l.id);

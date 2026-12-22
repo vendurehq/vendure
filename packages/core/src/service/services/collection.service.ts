@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
-
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import {
     ConfigurableOperation,

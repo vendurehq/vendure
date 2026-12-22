@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
-import { createPromotion3Document } from './graphql/shared-definitions';
+import { createPromotionIdNameDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -212,7 +212,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
     // The seller Order belongs to the Store of the aggregate Order, so a shipping Promotion of that
     // Store discounts its shipping as it does the aggregate's.
     it("a shipping Promotion of the aggregate's Store discounts the seller Order too", async () => {
-        const { createPromotion } = await adminClient.query(createPromotion3Document, {
+        const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
             input: {
                 enabled: true,
                 conditions: [
