@@ -12,10 +12,12 @@ import {
 import {
     CREATE_RECORD_PATH,
     CreateRecord,
-    CreateRecordScenario,
+    CreateRecordRegion,
     parseCreateRecord,
+    SeedPackReference,
 } from '@vendure/common/lib/create-record';
-import type { VendureConfig } from '@vendure/core';
+import { SEED_PARTS, SeedPackPart, SeedPart } from '@vendure/common/lib/seed-sentinel';
+import type { SeedPack, VendureConfig } from '@vendure/core';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,6 +31,8 @@ import { loadVendureConfigFromPath } from '../../shared/load-vendure-config-file
 import { requireProjectCore, withCoreRunningInCli } from '../../shared/project-core.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../shared/project-root.js';
 
+import { CLI_SEED_PACKS } from './cli-seed-packs.js';
+import { EarlierSteps, PART_NAMES, PartPlan, planPart } from './seed-plan.js';
 import { readSeedState, SeedState } from './seed-state.js';
 import {
     seedConfigUnreadable,
@@ -38,10 +42,12 @@ import {
     seedDatabaseUnreadable,
     seedErrorsByCode,
     seedFailed,
+    seedTablesMissing,
 } from './seed.errors.js';
 import { SeedInput, SeedOutput, SeedStep } from './seed.schema.js';
 
 type ProjectCore = ReturnType<typeof requireProjectCore>;
+type App = Awaited<ReturnType<ProjectCore['bootstrapWorker']>>['app'];
 
 export async function run(input: SeedInput, ctx: CommandContext): Promise<CommandRunResult<SeedOutput>> {
     if (input.firstRun) {
@@ -52,6 +58,11 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
             });
         }
         return runFirstRun(input, ctx);
+    }
+    if (input.skipSampleData) {
+        return fail(seedConflictingOptions, {
+            message: '--skip-sample-data works only with --first-run. A preset has no sample data.',
+        });
     }
     const core = requireProjectCore(ctx.cwd);
     const unsupported = checkCoreSupportsSeeding(core);
@@ -71,6 +82,10 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
     if (isErrorResult(config)) {
         return config;
     }
+    const tablesMissing = await checkTables(core, config);
+    if (tablesMissing) {
+        return tablesMissing;
+    }
     ctx.progress(`Applying the ${input.preset} preset`);
     return withApp(core, config, async app => {
         const result = await core.applyPreset(app, input.preset as string, options);
@@ -79,10 +94,17 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
     });
 }
 
+/** The key of each part in the output. `preset` and `scenario` are the names other tools read. */
+const OUTPUT_KEYS = {
+    regions: 'preset',
+    structure: 'structure',
+    sampleData: 'scenario',
+} as const satisfies Record<SeedPart, keyof SeedOutput>;
+
 /**
- * Applies the preset and the scenario that `.vendure/create.json` records, once per database. The
- * seed sentinels are read over a plain database connection first, so a database that is already
- * seeded returns without bootstrapping Vendure.
+ * Seeds the parts that `.vendure/create.json` records, each once per database. {@link planPart} says
+ * what happens to each part. The seed sentinels are read over a plain database connection first, so
+ * a database that is already seeded returns without bootstrapping Vendure.
  */
 async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<CommandRunResult<SeedOutput>> {
     const projectRoot = projectRootDir(resolveProjectRoot(ctx.cwd, INSIDE_VENDURE_PROJECT)) ?? ctx.cwd;
@@ -90,11 +112,11 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
     if (isErrorResult(record)) {
         return record;
     }
-    if (!record || (!record.preset && !record.scenario)) {
-        const reason = record
-            ? 'create.json records no preset and no scenario'
-            : `there is no ${CREATE_RECORD_PATH}`;
-        return { preset: { status: 'skipped', reason }, scenario: { status: 'skipped', reason } };
+    const seed = record?.seed;
+    if (!seed || !(seed.regions.length || seed.structure || seed.sampleData)) {
+        const reason = record ? 'create.json records nothing to seed' : `there is no ${CREATE_RECORD_PATH}`;
+        const skipped: SeedStep = { status: 'skipped', reason };
+        return toOutput({ regions: skipped, structure: skipped, sampleData: skipped });
     }
     const config = await loadSeedConfig(ctx, input.config);
     if (isErrorResult(config)) {
@@ -107,131 +129,165 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
         return fail(seedDatabaseUnreadable, { message: errorMessage(e) });
     }
 
-    let presetStep = planPreset(record, state);
-    let scenarioStep = planScenario(record, state, presetStep);
-    if (presetStep.status !== 'pending' && scenarioStep.status !== 'pending') {
-        return { preset: presetStep, scenario: scenarioStep };
+    const plan = (part: SeedPart, earlier: EarlierSteps): PartPlan =>
+        part === 'sampleData' && seed.sampleData && input.skipSampleData
+            ? {
+                  action: 'done',
+                  step: {
+                      status: 'skipped',
+                      name: seed.sampleData.name,
+                      reason: '--skip-sample-data was given',
+                  },
+              }
+            : planPart(part, seed, state, earlier);
+
+    // The parts before the first one with work are decided without starting Vendure.
+    const steps: EarlierSteps = {};
+    const firstPending = SEED_PARTS.find(part => {
+        const planned = plan(part, steps);
+        if (planned.action === 'done') {
+            steps[part] = planned.step;
+        }
+        return planned.action !== 'done';
+    });
+    if (!firstPending) {
+        return toOutput(steps);
     }
 
     const core = requireProjectCore(ctx.cwd);
-    const unsupported = checkCoreSupportsSeeding(core);
+    const unsupported = checkCoreSupportsSeeding(core) ?? (await checkTables(core, config));
     if (unsupported) {
         return unsupported;
     }
-    let anyFailed = false;
+    const remaining = SEED_PARTS.slice(SEED_PARTS.indexOf(firstPending));
     const outcome = await withApp(core, config, async app => {
-        if (presetStep.status === 'pending' && record.preset) {
-            ctx.progress(`Applying the ${record.preset.name} preset`);
-            try {
-                const result = await core.applyPreset(app, record.preset.name, record.preset.options);
-                result.notices.forEach(notice => ctx.notice('info', notice));
-                presetStep = { status: 'applied', name: result.preset, created: { ...result.created } };
-            } catch (e) {
-                // The database filled up since the sentinels were read, without a preset.
-                if (
-                    core.isSeedError(e) &&
-                    e.vendureCode === 'core.preset-database-not-empty' &&
-                    !e.details.appliedPreset
-                ) {
-                    presetStep = { status: 'skipped', name: record.preset.name, reason: NOT_EMPTY_REASON };
-                } else {
-                    presetStep = failedStep(record.preset.name, e, core);
-                    anyFailed = true;
-                }
-            }
-            scenarioStep = planScenario(record, state, presetStep);
-        }
-        if (scenarioStep.status === 'pending' && record.scenario) {
-            ctx.progress(`Seeding the ${record.scenario.name} scenario`);
-            scenarioStep = await seedScenario(core, app, record.scenario, projectRoot);
-            anyFailed = anyFailed || scenarioStep.status === 'failed';
+        for (const part of remaining) {
+            const planned = plan(part, steps);
+            steps[part] =
+                planned.action === 'done'
+                    ? planned.step
+                    : await runPart({ part, planned, record, core, app, projectRoot, ctx });
         }
         return {};
     });
     if (isErrorResult(outcome)) {
-        // Vendure did not start, or failed outside a seed: every step that was still to run failed.
+        // Vendure did not start, or failed outside a seed: every part that was still to run failed.
         // The callback catches every seed error, so the outcome is never incomplete here.
         const { code } = outcome;
         const message =
             (outcome.details as { message?: string } | undefined)?.message ??
             'Vendure could not be started to seed the database';
-        const failPending = (step: PlannedStep): PlannedStep =>
-            step.status === 'pending'
-                ? { status: 'failed', name: step.name, reason: message, error: { code, message } }
-                : step;
-        presetStep = failPending(presetStep);
-        scenarioStep = failPending(scenarioStep);
-        anyFailed = true;
+        for (const part of remaining) {
+            if (!steps[part]) {
+                const planned = plan(part, steps);
+                steps[part] =
+                    planned.action === 'done'
+                        ? planned.step
+                        : { status: 'failed', name: planned.name, reason: message, error: { code, message } };
+            }
+        }
     }
-    const output = { preset: presetStep as SeedStep, scenario: scenarioStep as SeedStep };
-    return anyFailed ? failed(output) : output;
+    const output = toOutput(steps);
+    return Object.values(steps).some(step => step.status === 'failed') ? failed(output) : output;
+}
+
+function toOutput(steps: EarlierSteps): SeedOutput {
+    return Object.fromEntries(SEED_PARTS.map(part => [OUTPUT_KEYS[part], steps[part]]));
 }
 
 const DEFAULT_CONFIG_FILES = ['src/vendure-config.ts', 'vendure-config.ts'];
 
-const NOT_EMPTY_REASON =
-    'The database has setup data and no vendure.seed.preset sentinel, so it was set up another way. It is never seeded.';
-
-type PlannedStep = SeedStep | { status: 'pending'; name: string };
-
-function planPreset(record: CreateRecord, state: SeedState): PlannedStep {
-    if (!record.preset) {
-        return { status: 'skipped', reason: 'create.json records no preset' };
-    }
-    const { name } = record.preset;
-    if (state.preset) {
-        return state.preset.name === name
-            ? { status: 'already-applied', name }
-            : {
-                  status: 'skipped',
-                  name,
-                  reason: `The database was seeded with the "${state.preset.name}" preset`,
-              };
-    }
-    if (!state.empty) {
-        return { status: 'skipped', name, reason: NOT_EMPTY_REASON };
-    }
-    return { status: 'pending', name };
+interface RunPartOptions {
+    part: SeedPart;
+    planned: Exclude<PartPlan, { action: 'done' }>;
+    record: CreateRecord;
+    core: ProjectCore;
+    app: App;
+    projectRoot: string;
+    ctx: CommandContext;
 }
 
-function planScenario(record: CreateRecord, state: SeedState, presetStep: PlannedStep): PlannedStep {
-    if (!record.scenario) {
-        return { status: 'skipped', reason: 'create.json records no scenario' };
+async function runPart(options: RunPartOptions): Promise<SeedStep> {
+    const { part, planned, record, core, app, projectRoot, ctx } = options;
+    const { name } = planned;
+    ctx.progress(
+        planned.action === 'finish'
+            ? `Finishing the ${PART_NAMES[part]} "${name}"`
+            : `Seeding the ${PART_NAMES[part]} "${name}"`,
+    );
+    if (planned.action === 'finish' && planned.otherAnswers) {
+        ctx.notice(
+            'info',
+            `The ${PART_NAMES[part]} "${name}" was seeded with other answers than ${CREATE_RECORD_PATH} has now. It is finished with the answers it was seeded with.`,
+        );
     }
-    const { name } = record.scenario;
-    if (state.scenario) {
-        return state.scenario.name === name
-            ? { status: 'already-applied', name }
-            : {
-                  status: 'skipped',
-                  name,
-                  reason: `The database was seeded with the "${state.scenario.name}" scenario`,
-              };
-    }
-    const presetApplied = presetStep.status === 'applied' || presetStep.status === 'already-applied';
-    if (!record.preset || !presetApplied) {
-        return {
-            status: 'skipped',
-            name,
-            reason: 'The scenario is seeded only after the preset it builds on was applied to this database',
-        };
-    }
-    return { status: 'pending', name };
-}
-
-async function seedScenario(
-    core: ProjectCore,
-    app: Awaited<ReturnType<ProjectCore['bootstrapWorker']>>['app'],
-    reference: CreateRecordScenario,
-    projectRoot: string,
-): Promise<SeedStep> {
     try {
-        const pack = core.loadScenarioPack(reference, projectRoot);
-        await core.seedScenario(app, reference, pack);
-        return { status: 'applied', name: reference.name };
+        if (part === 'regions') {
+            const result = await seedRegions(core, app, record.seed.regions);
+            result.notices.forEach(notice => ctx.notice('info', notice));
+            return { status: 'applied', name, created: { ...result.created } };
+        }
+        await seedPackPart(core, app, part, record.seed[part] as SeedPackReference, projectRoot);
+        return { status: 'applied', name };
     } catch (e) {
-        return failedStep(reference.name, e, core);
+        // The database filled up since its state was read.
+        if (core.isSeedError(e)) {
+            const filledUp =
+                e.vendureCode === 'core.seed-shop-not-empty' ||
+                (e.vendureCode === 'core.preset-database-not-empty' && !e.details.appliedPreset);
+            if (filledUp) {
+                return { status: 'skipped', name, reason: e.message };
+            }
+        }
+        return failedStep(name, e, core);
     }
+}
+
+function seedRegions(core: ProjectCore, app: App, regions: CreateRecordRegion[]) {
+    const [region, ...others] = regions;
+    if (others.length || region.marketCode || region.countries) {
+        throw new Error(
+            'This version of @vendure/cli sets up one region, for the default Market and every country of its preset',
+        );
+    }
+    return core.applyPreset(app, region.preset, region.options);
+}
+
+async function seedPackPart(
+    core: ProjectCore,
+    app: App,
+    part: SeedPackPart,
+    reference: SeedPackReference,
+    projectRoot: string,
+): Promise<void> {
+    let pack: SeedPack;
+    if (reference.source.type === 'cli') {
+        const cliPack = CLI_SEED_PACKS.find(p => p.name === reference.name);
+        if (!cliPack) {
+            throw new Error(
+                `This version of @vendure/cli has no seed pack "${reference.name}". ${CREATE_RECORD_PATH} names it from version ${reference.source.version}`,
+            );
+        }
+        pack = await cliPack.load(core);
+    } else {
+        pack = core.loadSeedPack(reference, projectRoot);
+    }
+    await core.seedPack(app, part, reference, pack);
+}
+
+/**
+ * Checks that the database has a table for every entity, before Vendure starts. A plugin that reads
+ * its table on start would otherwise fail with an error of the database driver.
+ */
+async function checkTables(core: ProjectCore, config: VendureConfig): Promise<ErrorResult | undefined> {
+    let tables: string[];
+    try {
+        tables = await withCoreRunningInCli(() => core.findMissingTables(config));
+    } catch {
+        // A config or connection problem. Vendure reports it when it starts.
+        return undefined;
+    }
+    return tables.length ? fail(seedTablesMissing, { tables }) : undefined;
 }
 
 function failedStep(name: string, e: unknown, core: ProjectCore): SeedStep {
@@ -312,9 +368,9 @@ export async function loadSeedConfig(
 async function withApp(
     core: ProjectCore,
     config: VendureConfig,
-    fn: (app: Awaited<ReturnType<ProjectCore['bootstrapWorker']>>['app']) => Promise<SeedOutput>,
+    fn: (app: App) => Promise<SeedOutput>,
 ): Promise<CommandRunResult<SeedOutput>> {
-    let app: Awaited<ReturnType<ProjectCore['bootstrapWorker']>>['app'] | undefined;
+    let app: App | undefined;
     try {
         return await withCoreRunningInCli(async () => {
             // Only errors are logged, so the seed's own output is not buried in bootstrap logs.
@@ -375,7 +431,8 @@ function checkCoreSupportsSeeding(core: ProjectCore): ErrorResult | undefined {
     const api = core as Partial<ProjectCore>;
     if (
         typeof api.applyPreset !== 'function' ||
-        typeof api.seedScenario !== 'function' ||
+        typeof api.seedPack !== 'function' ||
+        typeof api.findMissingTables !== 'function' ||
         typeof api.isSeedError !== 'function'
     ) {
         return fail(seedCoreUnsupported, { version: core.VENDURE_VERSION ?? 'unknown' });

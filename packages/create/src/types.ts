@@ -1,12 +1,21 @@
-import type {
-    CreateRecordPackageManager,
-    CreateRecordPreset,
-    CreateRecordScenario,
-} from '@vendure/common/lib/create-record';
+import type { CreateRecordPackageManager } from '@vendure/common/lib/create-record';
 
 import type { StorefrontId } from './storefront-starters.js';
 
 export type PackageManager = CreateRecordPackageManager;
+
+/** A base-data preset with its options, as the flags and prompts give it. */
+export interface PresetChoice {
+    name: string;
+    options: Record<string, string>;
+}
+
+/** A scenario: a seed pack of a package that create adds to `devDependencies`. */
+export interface ScenarioChoice {
+    name: string;
+    package: string;
+    version: string;
+}
 
 export type CliLogLevel = 'silent' | 'info' | 'verbose';
 
@@ -32,8 +41,8 @@ export interface CreateOptions {
     packageManager: PackageManager;
     storefront: StorefrontId | null;
     /** The preset that will run: the scenario's preset when a scenario is chosen. */
-    preset: CreateRecordPreset | null;
-    scenario: CreateRecordScenario | null;
+    preset: PresetChoice | null;
+    scenario: ScenarioChoice | null;
     features: string[];
     agents: AgentClient[];
     /** Whether to run the package manager's install. */

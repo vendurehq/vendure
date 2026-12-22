@@ -196,7 +196,7 @@ Specify the database as above to populate that database:
 
 ### Multi-Store / Market / Seller / SalesChannel Scenarios
 
-Named v4 scenarios can be populated and run independently to exercise specific Store, Market, SalesChannel, Seller, Listing, CustomerPool, PriceList, and RBAC setups. Each one is a `ScenarioPack`, the same kind of package that `vendure seed` applies, built on the `single-country` preset (US, USD). `populate:scenario` empties the database, applies the preset and seeds the pack, as `vendure seed` does:
+Named v4 scenarios can be populated and run independently to exercise specific Store, Market, SalesChannel, Seller, Listing, CustomerPool, PriceList, and RBAC setups. Each one is a `SeedPack`, the same kind of pack that `vendure seed --first-run` seeds as sample data. `populate:scenario` empties the database, applies the `single-country` preset (US, USD) and seeds the pack:
 
 ```bash
 # List available scenarios

@@ -1,9 +1,9 @@
-import type { CreateRecordPreset } from '@vendure/common/lib/create-record';
 import type { PresetDescription } from '@vendure/core';
 import fs from 'fs-extra';
 import path from 'node:path';
 
 import { CreateError } from './errors.js';
+import type { PresetChoice } from './types.js';
 
 /**
  * The presets of the `@vendure/core` version create installs, as `listPresets()` describes them.
@@ -22,10 +22,7 @@ export function readPresetCatalog(assetsDir: string): PresetDescription[] {
  * Checks a preset name, and the names of its options, against the catalog. The option values,
  * such as whether a country code exists, are checked by `vendure seed` when it applies the preset.
  */
-export function validatePreset(
-    preset: CreateRecordPreset,
-    catalog: readonly PresetDescription[],
-): CreateRecordPreset {
+export function validatePreset(preset: PresetChoice, catalog: readonly PresetDescription[]): PresetChoice {
     const description = catalog.find(p => p.name === preset.name);
     if (!description) {
         throw new CreateError(

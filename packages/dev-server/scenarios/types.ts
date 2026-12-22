@@ -1,6 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
-import { RequestContext, User, VendureConfig } from '@vendure/core';
+import { RequestContext, SeedAnswers, SeedPack, User, VendureConfig } from '@vendure/core';
 
 export interface ScenarioCredential {
     role: string;
@@ -19,8 +19,7 @@ export interface ScenarioStoreSummary {
 }
 
 /**
- * What the dev server prints after it seeded a scenario pack. A `ScenarioPack` returns nothing, so
- * the dev server collects the report of each pack beside it.
+ * What the dev server prints after it seeded a scenario. The `seed` of the scenario returns it.
  */
 export interface ScenarioReport {
     stores: ScenarioStoreSummary[];
@@ -33,6 +32,9 @@ export interface ScenarioReport {
      */
     afterCommitHighlights?: (app: INestApplicationContext, ctx: RequestContext) => Promise<string[]>;
 }
+
+/** A dev scenario: a seed pack without answers, whose `seed` returns a report. */
+export type ScenarioPack = SeedPack<SeedAnswers, ScenarioReport>;
 
 /**
  * The helpers a scenario pack's `seed` works with. Every context it creates belongs to the
@@ -53,7 +55,7 @@ export interface ScenarioContext {
 
 /**
  * Adds the plugins, strategies and custom fields a scenario pack needs to the dev config. A
- * `ScenarioPack` cannot carry configuration, so the dev server applies it when `VENDURE_SCENARIO`
+ * seed pack cannot carry configuration, so the dev server applies it when `VENDURE_SCENARIO`
  * names the pack.
  */
 export type ScenarioConfigCustomizer = (config: VendureConfig) => VendureConfig;

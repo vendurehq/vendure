@@ -298,7 +298,7 @@ describe('buildCreateRecord()', () => {
         const record = buildCreateRecord(options, '4.0.0', { agents: ['claude', 'codex'] });
         expect(parseCreateRecord(JSON.parse(JSON.stringify(record)))).toEqual({ result: 'ok', record });
         expect(record).toMatchObject({
-            version: 1,
+            version: 2,
             createdWith: '4.0.0',
             storefront: 'nextjs',
             agents: ['claude', 'codex'],

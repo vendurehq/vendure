@@ -7,8 +7,10 @@ import {
     defaultConfig,
     JobQueueService,
     mergeConfig,
-    ScenarioPack,
-    seedScenario,
+    RequestContextService,
+    seedPack,
+    TransactionalConnection,
+    User,
     VendureConfig,
 } from '@vendure/core';
 import { clearAllTables } from '@vendure/testing';
@@ -18,7 +20,7 @@ import path from 'path';
 import { getDevConfig } from './dev-config';
 import { DEV_SCENARIO_PACKS, getScenarioPack, SCENARIO_DESCRIPTIONS } from './scenarios';
 import { DEV_SCENARIO_PRESET } from './scenarios/helpers/seed-base';
-import type { ScenarioReport } from './scenarios/types';
+import type { ScenarioPack, ScenarioReport } from './scenarios/types';
 
 /* eslint-disable no-console */
 
@@ -31,7 +33,7 @@ function printScenarioList() {
     console.log('');
 }
 
-function printScenarioReport(scenario: ScenarioPack<ScenarioReport>, report: ScenarioReport) {
+function printScenarioReport(scenario: ScenarioPack, report: ScenarioReport) {
     const db = process.env.DB || 'mysql';
     const divider = '='.repeat(76);
     console.log(`\n${divider}`);
@@ -142,11 +144,11 @@ function buildPopulateConfig(scenarioId: string): VendureConfig {
 }
 
 /**
- * Empties the database, applies the preset the scenario builds on, and seeds the scenario, the way
- * `vendure seed` does for a scenario package.
+ * Empties the database, applies the preset, and seeds the scenario as sample data, the way
+ * `vendure seed --first-run` does for a seed pack.
  */
 async function seedDevScenario(
-    scenario: ScenarioPack<ScenarioReport>,
+    scenario: ScenarioPack,
 ): Promise<{ app: INestApplicationContext; report: ScenarioReport | undefined }> {
     // The config has the scenario's plugins and custom fields, so the schema that is created
     // matches what the dev server runs with.
@@ -154,12 +156,26 @@ async function seedDevScenario(
     await clearAllTables(config, true);
     const app = await bootstrap(config);
     await app.get(JobQueueService).start();
-    await applyPreset(app, scenario.preset, DEV_SCENARIO_PRESET.options);
-    const { result } = await seedScenario(
+    await applyPreset(app, DEV_SCENARIO_PRESET.name, DEV_SCENARIO_PRESET.options);
+    const { result } = await seedPack(
         app,
-        { name: scenario.name, package: '@vendure/dev-server', version: '0.0.0' },
+        'sampleData',
+        {
+            name: scenario.name,
+            source: { type: 'package', package: '@vendure/dev-server', version: '0.0.0' },
+            answers: {},
+        },
         scenario,
     );
+    if (result?.afterCommitHighlights) {
+        const ctx = await app.get(RequestContextService).create({
+            apiType: 'admin',
+            user: await app.get(TransactionalConnection).rawConnection.getRepository(User).findOneByOrFail({
+                identifier: config.authOptions.superadminCredentials?.identifier,
+            }),
+        });
+        result.highlights.push(...(await result.afterCommitHighlights(app, ctx)));
+    }
     return { app, report: result };
 }
 

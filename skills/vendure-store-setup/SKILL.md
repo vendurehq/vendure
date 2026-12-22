@@ -51,9 +51,10 @@ channel's tax country, so its rates are the ones entered prices include.
 
 ### Applying a preset
 
-- Recorded: `vendure seed --first-run` applies the preset and scenario that
-  `.vendure/create.json` records, once per database. It is safe to run on every
-  start: an already seeded database returns at once.
+- Recorded: `vendure seed --first-run` seeds the regions, structure and sample
+  data that `.vendure/create.json` records, each once per database. It is safe
+  to run on every start: an already seeded database returns at once. For a
+  deployed database, add `--skip-sample-data`.
 - On demand: `vendure seed --preset <name> [--country XX] [--currency XXX]`.
 
 Known issue in the 4.0 previews, up to `@vendure/cli` 4.0.0-preview.3: in a
@@ -67,17 +68,18 @@ the store up with the MCP admin tools below, and check it with
 Rules that matter when something looks wrong:
 
 - A preset runs only on an empty database. If the database has countries, zones,
-  tax categories or rates, shipping or payment methods, products or a second
-  channel, it fails with `core.preset-database-not-empty`. Never empty a database
+  tax categories or rates, shipping methods, products, orders, customers or a
+  second Store, it fails with `core.preset-database-not-empty`. Never empty a database
   to make a preset run; change the store with the tools below.
 - Each database records what it was seeded with in the settings store
-  (`vendure.seed.preset`, `vendure.seed.scenario`, SuperAdmin only; read them with
-  `admin_get_setting`). So each database is seeded once, and checkouts that share
-  a database share the record.
+  (`vendure.seed.regions`, `vendure.seed.structure`, `vendure.seed.sampleData`,
+  SuperAdmin only; read them with `admin_get_setting`). So each database is
+  seeded once, and checkouts that share a database share the record.
 - `vendure seed --first-run --json` reports each step as `applied`,
   `already-applied`, `skipped` (with a reason) or `failed`. A database that was
-  set up by hand is `skipped` and never written to. A failed scenario is retried
-  on the next run.
+  set up by hand is `skipped` and never written to. The next run retries what
+  failed. In the output, `preset` is the regions and `scenario` is the sample
+  data.
 
 ## Changing the setup with the MCP admin tools
 

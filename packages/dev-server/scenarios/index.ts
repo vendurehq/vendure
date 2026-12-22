@@ -1,5 +1,3 @@
-import { ScenarioPack } from '@vendure/core';
-
 import { omnichannelMarketsScenario, omnichannelMarketsScenarioConfig } from './01-omnichannel-markets';
 import { multiBrandPoolsScenario, multiBrandPoolsScenarioConfig } from './02-multi-brand-pools';
 import { marketplaceScenario, marketplaceScenarioConfig } from './03-marketplace';
@@ -8,9 +6,9 @@ import {
     b2bPricingVisibilityScenarioConfig,
 } from './04-b2b-pricing-visibility';
 import { readinessAndScaleScenario } from './05-readiness-and-scale';
-import { ScenarioConfigCustomizer, ScenarioReport } from './types';
+import { ScenarioConfigCustomizer, ScenarioPack } from './types';
 
-export const DEV_SCENARIO_PACKS: Array<ScenarioPack<ScenarioReport>> = [
+export const DEV_SCENARIO_PACKS: ScenarioPack[] = [
     omnichannelMarketsScenario,
     multiBrandPoolsScenario,
     marketplaceScenario,
@@ -35,7 +33,7 @@ const SCENARIO_CONFIG: Record<string, ScenarioConfigCustomizer> = {
     [b2bPricingVisibilityScenario.name]: b2bPricingVisibilityScenarioConfig,
 };
 
-export function getScenarioPack(name: string): ScenarioPack<ScenarioReport> | undefined {
+export function getScenarioPack(name: string): ScenarioPack | undefined {
     return DEV_SCENARIO_PACKS.find(pack => pack.name === name);
 }
 

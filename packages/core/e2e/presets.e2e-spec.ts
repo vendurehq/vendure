@@ -11,7 +11,7 @@ import {
     InitialData,
     isSeedError,
     listPresets,
-    loadScenarioPack,
+    loadSeedPack,
     Market,
     MarketService,
     mergeConfig,
@@ -21,9 +21,10 @@ import {
     ProductService,
     RequestContext,
     RequestContextService,
-    SEED_PRESET_KEY,
-    SEED_SCENARIO_KEY,
-    seedScenario,
+    SEED_SENTINEL_KEYS,
+    SeedPack,
+    seedPack,
+    SeedPackReference,
     SettingsStoreEntry,
     ShippingMethod,
     ShippingMethodService,
@@ -34,7 +35,9 @@ import {
     TaxRate,
     TransactionalConnection,
     User,
-    validateScenarioPack,
+    VENDURE_VERSION,
+    validateSeedAnswers,
+    validateSeedPack,
     Zone,
     ZoneService,
 } from '@vendure/core';
@@ -207,10 +210,12 @@ describe('Base-data presets', () => {
                 expect(await repo(StockLocation).count()).toBe(1);
                 expect(await repo(Country).count()).toBe(result.created.countries);
 
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual({
-                    name: 'uk',
-                    options: {},
-                    appliedAt: expect.any(String),
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual({
+                    state: 'complete',
+                    source: { type: 'core', version: VENDURE_VERSION },
+                    regions: [{ preset: 'uk', options: {} }],
+                    committedAt: expect.any(String),
+                    completedAt: expect.any(String),
                 });
             },
             TEST_SETUP_TIMEOUT_MS,
@@ -230,14 +235,18 @@ describe('Base-data presets', () => {
             async () => {
                 await adminClient.asSuperAdmin();
                 const { getSettingsStoreValue } = await adminClient.query(getSettingsStoreValueDocument, {
-                    key: SEED_PRESET_KEY,
+                    key: SEED_SENTINEL_KEYS.regions,
                 });
-                expect(getSettingsStoreValue).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(getSettingsStoreValue).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
                 const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
-                    input: { key: SEED_PRESET_KEY, value: { name: 'us' } },
+                    input: { key: SEED_SENTINEL_KEYS.regions, value: { name: 'us' } },
                 });
                 expect(setSettingsStoreValue.result).toBe(false);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
 
                 const { createRole } = await adminClient.query(createRoleDocument, {
                     input: {
@@ -258,7 +267,7 @@ describe('Base-data presets', () => {
                 await adminClient.asUserWithCredentials('settings-reader@test.com', 'password');
                 const { getSettingsStoreValue: read } = await adminClient.query(
                     getSettingsStoreValueDocument,
-                    { key: SEED_PRESET_KEY },
+                    { key: SEED_SENTINEL_KEYS.regions },
                 );
                 expect(read).toBeNull();
                 await adminClient.asSuperAdmin();
@@ -349,10 +358,9 @@ describe('Base-data presets', () => {
                 expect(zones.map(z => [z.name, z.members.map(m => m.code)])).toEqual([['NZ', ['NZ']]]);
                 const rates = await repo(TaxRate).find();
                 expect(rates.map(r => [r.name, r.value])).toEqual([['Standard rate, set the value', 0]]);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
                     expect.objectContaining({
-                        name: 'single-country',
-                        options: { country: 'NZ', currency: 'NZD' },
+                        regions: [{ preset: 'single-country', options: { country: 'NZ', currency: 'NZD' } }],
                     }),
                 );
             },
@@ -714,11 +722,13 @@ describe('Base-data presets', () => {
                     taxCategories: 0,
                     shippingMethods: 0,
                     products: 0,
+                    orders: 0,
+                    customers: 0,
                     stores: field === 'stores' ? 2 : 1,
                     ...(field === 'stores' ? {} : { [field]: 1 }),
                 });
                 expect(await repo(Country).count()).toBe(0);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toBeUndefined();
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -828,10 +838,12 @@ describe('Base-data presets', () => {
                 expect(await repo(Country).count()).toBe(0);
                 expect(await repo(Zone).count()).toBe(0);
                 expect(await repo(TaxRate).count()).toBe(0);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toBeUndefined();
 
                 await applyPreset(server.app, 'uk');
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -860,118 +872,210 @@ describe('Base-data presets', () => {
         );
     });
 
-    describe('seedScenario', () => {
-        const reference = { name: 'fixture', package: './fixture-scenario', version: '1.0.0' };
+    describe('seed packs', () => {
+        const reference: SeedPackReference = {
+            name: 'fixture',
+            source: { type: 'package', package: './fixture-pack', version: '1.0.0' },
+            answers: { zones: ['A', 'B'] },
+        };
+        const afterCommit = vi.fn<NonNullable<SeedPack['afterCommit']>>(() => Promise.resolve());
 
-        beforeAll(resetToEmptyDatabase, TEST_SETUP_TIMEOUT_MS);
-
-        it('validates the manifest preset', () => {
-            expect(() =>
-                validateScenarioPack({ name: 'x', preset: 'mars', seed: () => undefined }, 'pkg'),
-            ).toThrow('unknown preset "mars"');
-            expect(() => validateScenarioPack({ name: 'x', preset: 'uk' }, 'pkg')).toThrow(
-                'no seed function',
-            );
-            expect(
-                validateScenarioPack({ name: 'x', preset: 'uk', seed: () => Promise.resolve() }, 'pkg')
-                    .preset,
-            ).toBe('uk');
-        });
-
-        it('refuses before the scenario preset is applied', async () => {
-            const pack = validateScenarioPack(
-                { name: 'fixture', preset: 'uk', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            const error = await expectSeedError(
-                seedScenario(server.app, reference, pack),
-                'core.scenario-preset-mismatch',
-            );
-            expect(error.details.appliedPreset).toBeUndefined();
-        });
-
-        it(
-            'a failed scenario leaves no data and no sentinel, and runs again',
-            async () => {
-                await applyPreset(server.app, 'uk');
-                const failing = validateScenarioPack(
-                    {
-                        name: 'fixture',
-                        preset: 'uk',
-                        seed: async (ctx: RequestContext, app: any) => {
-                            await app.get(ZoneService).create(ctx, { name: 'scenario zone' });
-                            throw new Error('scenario failed');
-                        },
+        function createPack(overrides: Partial<SeedPack<any>> = {}): SeedPack<{ zones: string[] }> {
+            return {
+                name: 'fixture',
+                answers: {
+                    zones: { type: 'string-list', description: 'Zones to create', required: true },
+                    size: {
+                        type: 'string',
+                        description: 'A size',
+                        default: 'small',
+                        choices: ['small', 'big'],
                     },
-                    'pkg',
-                );
-                await expect(seedScenario(server.app, reference, failing)).rejects.toThrow('scenario failed');
-                expect(await repo(Zone).count({ where: { name: 'scenario zone' } })).toBe(0);
-                expect(await sentinelValue(SEED_SCENARIO_KEY)).toBeUndefined();
+                },
+                async seed(ctx, app, { answers }) {
+                    for (const name of answers.zones) {
+                        await app.get(ZoneService).create(ctx, { name });
+                    }
+                    return { zones: answers.zones.length };
+                },
+                ...overrides,
+            };
+        }
 
-                const afterCommit = vi.fn(() => Promise.resolve());
-                const pack = validateScenarioPack(
-                    {
-                        name: 'fixture',
-                        preset: 'uk',
-                        seed: async (ctx: RequestContext, app: any) => {
-                            await app.get(ZoneService).create(ctx, { name: 'scenario zone' });
-                            return { zones: 1 };
+        const countZones = (name: string) => repo(Zone).count({ where: { name } });
+
+        describe('without a database', () => {
+            it('validates the shape of a pack', () => {
+                expect(() => validateSeedPack({ seed: () => undefined }, 'pkg')).toThrow('without a name');
+                expect(() => validateSeedPack({ name: 'x' }, 'pkg')).toThrow('without a seed function');
+                expect(() =>
+                    validateSeedPack({ name: 'x', seed: () => undefined, afterCommit: 1 }, 'pkg'),
+                ).toThrow('afterCommit that is not a function');
+                expect(validateSeedPack(createPack(), 'pkg').name).toBe('fixture');
+            });
+
+            it('fills in the defaults of the answers', () => {
+                expect(validateSeedAnswers(createPack(), { zones: ['A'] })).toEqual({
+                    zones: ['A'],
+                    size: 'small',
+                });
+            });
+
+            it.each([
+                ['zones', {}, 'is required'],
+                ['zones', { zones: 'A' }, 'must be a list of strings'],
+                ['size', { zones: [], size: 3 }, 'must be a string'],
+                ['size', { zones: [], size: 'medium' }, 'must be one of small, big'],
+                ['color', { zones: [], color: 'red' }, 'is not known; the answers are zones, size'],
+            ])('refuses the answer %s of %o', async (answer, answers, reason) => {
+                const error = await expectSeedError(
+                    Promise.resolve().then(() => validateSeedAnswers(createPack(), answers as any)),
+                    'core.seed-answer-invalid',
+                );
+                expect(error.details).toEqual({ pack: 'fixture', answer, reason });
+            });
+
+            it('refuses an answer the pack itself refuses', () => {
+                const pack = createPack({ validate: () => ({ answer: 'zones', reason: 'is too long' }) });
+                expect(() => validateSeedAnswers(pack, { zones: ['A'] })).toThrow('"zones" answer');
+            });
+
+            it('loads the pack a reference names from a package', () => {
+                const dir = path.join(__dirname, 'fixtures/seed-pack');
+                expect(loadSeedPack(reference, dir).name).toBe('fixture');
+                expect(() => loadSeedPack({ ...reference, name: 'absent' }, dir)).toThrow(
+                    'has no seed pack "absent"',
+                );
+            });
+        });
+
+        describe('on a database', () => {
+            beforeAll(resetToEmptyDatabase, TEST_SETUP_TIMEOUT_MS);
+
+            it('refuses a pack whose name differs from the reference', async () => {
+                await expectSeedError(
+                    seedPack(server.app, 'structure', reference, createPack({ name: 'other' })),
+                    'core.seed-pack-invalid',
+                );
+            });
+
+            it(
+                'a failed seed leaves no data and no sentinel',
+                async () => {
+                    await applyPreset(server.app, 'uk');
+                    const failing = createPack({
+                        seed: async (ctx, app) => {
+                            await app.get(ZoneService).create(ctx, { name: 'A' });
+                            throw new Error('seed failed');
                         },
                         afterCommit,
-                    },
-                    'pkg',
+                    });
+                    await expect(seedPack(server.app, 'structure', reference, failing)).rejects.toThrow(
+                        'seed failed',
+                    );
+                    expect(await countZones('A')).toBe(0);
+                    expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toBeUndefined();
+                    expect(afterCommit).not.toHaveBeenCalled();
+                },
+                TEST_SETUP_TIMEOUT_MS,
+            );
+
+            it('a failure after the commit is repeated by the next call, without seeding again', async () => {
+                const pack = createPack({ afterCommit });
+                afterCommit.mockRejectedValueOnce(new Error('no images'));
+                const error = await expectSeedError(
+                    seedPack(server.app, 'structure', reference, pack),
+                    'core.seed-after-commit-failed',
                 );
-                const seeded = await seedScenario(server.app, reference, pack);
-                expect(seeded.result).toEqual({ zones: 1 });
-                expect(await repo(Zone).count({ where: { name: 'scenario zone' } })).toBe(1);
-                expect(afterCommit).toHaveBeenCalledTimes(1);
-                expect(afterCommit).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-                    zones: 1,
-                });
-                expect(await sentinelValue(SEED_SCENARIO_KEY)).toEqual({
-                    name: 'fixture',
-                    package: './fixture-scenario',
-                    version: '1.0.0',
-                    appliedAt: expect.any(String),
+                expect(error.message).toContain('no images');
+                expect(await countZones('A')).toBe(1);
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
+                    ...reference,
+                    state: 'committed',
+                    committedAt: expect.any(String),
                 });
 
+                // The later part waits until the earlier one is complete.
                 await expectSeedError(
-                    seedScenario(server.app, reference, pack),
-                    'core.scenario-already-seeded',
+                    seedPack(server.app, 'sampleData', reference, pack),
+                    'core.seed-part-unfinished',
                 );
-            },
-            TEST_SETUP_TIMEOUT_MS,
-        );
+                // Another pack cannot finish it.
+                await expectSeedError(
+                    seedPack(
+                        server.app,
+                        'structure',
+                        { ...reference, name: 'other' },
+                        createPack({ name: 'other' }),
+                    ),
+                    'core.seed-already-seeded',
+                );
 
-        it('refuses a scenario that builds on another preset', async () => {
-            await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(SettingsStoreEntry)
-                .delete({ key: SEED_SCENARIO_KEY });
-            const pack = validateScenarioPack(
-                { name: 'fixture', preset: 'us', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            const error = await expectSeedError(
-                seedScenario(server.app, reference, pack),
-                'core.scenario-preset-mismatch',
-            );
-            expect(error.details.appliedPreset).toBe('uk');
-        });
+                afterCommit.mockClear();
+                const changed = { ...reference, answers: { zones: ['C'] } };
+                expect(await seedPack(server.app, 'structure', changed, pack)).toEqual({
+                    status: 'finished',
+                    result: undefined,
+                });
+                expect(await countZones('A')).toBe(1);
+                expect(await countZones('C')).toBe(0);
+                expect(afterCommit).toHaveBeenCalledTimes(1);
+                // With the answers that were seeded, not the ones of this call.
+                expect(afterCommit.mock.calls[0][2]).toEqual({
+                    part: 'structure',
+                    answers: { zones: ['A', 'B'], size: 'small' },
+                    earlier: {
+                        regions: expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                    },
+                });
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
+                    ...reference,
+                    state: 'complete',
+                    committedAt: expect.any(String),
+                    completedAt: expect.any(String),
+                });
+                await expectSeedError(
+                    seedPack(server.app, 'structure', reference, pack),
+                    'core.seed-already-seeded',
+                );
+            });
 
-        it('refuses a pack whose name differs from the record', async () => {
-            const pack = validateScenarioPack(
-                { name: 'other', preset: 'uk', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            await expectSeedError(seedScenario(server.app, reference, pack), 'core.scenario-invalid');
-        });
+            it('seeds the sample data into the shop, and gives the pack the earlier parts', async () => {
+                const seed = vi.fn(() => Promise.resolve({ products: 0 }));
+                expect(await seedPack(server.app, 'sampleData', reference, createPack({ seed }))).toEqual({
+                    status: 'seeded',
+                    result: { products: 0 },
+                });
+                expect(seed).toHaveBeenCalledWith(
+                    expect.anything(),
+                    expect.anything(),
+                    expect.objectContaining({
+                        earlier: {
+                            regions: expect.objectContaining({ state: 'complete' }),
+                            structure: expect.objectContaining({ name: 'fixture', state: 'complete' }),
+                        },
+                    }),
+                );
+            });
 
-        it('loads a scenario pack from a package', () => {
-            const pack = loadScenarioPack(reference, path.join(__dirname, 'fixtures/seed-scenario'));
-            expect(pack.name).toBe('fixture');
-            expect(pack.preset).toBe('uk');
+            it('refuses sample data in a shop with a product, and without a sentinel in any set up database', async () => {
+                const entries = repo(SettingsStoreEntry);
+                await entries.delete({ key: SEED_SENTINEL_KEYS.sampleData });
+                await addMug(100);
+                const error = await expectSeedError(
+                    seedPack(server.app, 'sampleData', reference, createPack()),
+                    'core.seed-shop-not-empty',
+                );
+                expect(error.details.reason).toBe('1 product');
+
+                await entries.delete({ key: SEED_SENTINEL_KEYS.structure });
+                await entries.delete({ key: SEED_SENTINEL_KEYS.regions });
+                const unknown = await expectSeedError(
+                    seedPack(server.app, 'structure', reference, createPack()),
+                    'core.seed-shop-not-empty',
+                );
+                expect(unknown.details.reason).toContain('zones');
+            });
         });
     });
 });

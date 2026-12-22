@@ -1,6 +1,5 @@
-import type { CreateRecordPreset, CreateRecordScenario } from '@vendure/common/lib/create-record';
-
 import { CreateError } from './errors.js';
+import type { PresetChoice, ScenarioChoice } from './types.js';
 
 /**
  * A scenario `--scenario` can name: a package of demo data, and the preset it builds on. create
@@ -11,7 +10,7 @@ export interface ScenarioDefinition {
     description: string;
     package: string;
     version: string;
-    preset: CreateRecordPreset;
+    preset: PresetChoice;
 }
 
 /** A set of plugins `--features` can name, added to the project's dependencies. */
@@ -69,9 +68,9 @@ export function findFeatureSets(
  * preset is refused, so the record's preset is always the one that runs.
  */
 export function resolvePresetAndScenario(
-    preset: CreateRecordPreset | null,
+    preset: PresetChoice | null,
     scenario: ScenarioDefinition | null,
-): { preset: CreateRecordPreset | null; scenario: CreateRecordScenario | null } {
+): { preset: PresetChoice | null; scenario: ScenarioChoice | null } {
     if (!scenario) {
         return { preset, scenario: null };
     }
@@ -91,14 +90,14 @@ export function resolvePresetAndScenario(
 }
 
 /** The same preset, with either no options given or the scenario's own options. */
-function sameOrUnsetOptions(given: CreateRecordPreset, required: CreateRecordPreset): boolean {
+function sameOrUnsetOptions(given: PresetChoice, required: PresetChoice): boolean {
     if (given.name !== required.name) {
         return false;
     }
     return Object.entries(given.options).every(([key, value]) => required.options[key] === value);
 }
 
-function describePreset(preset: CreateRecordPreset): string {
+function describePreset(preset: PresetChoice): string {
     const options = Object.entries(preset.options).map(([key, value]) => `${key}=${value}`);
     return options.length ? `${preset.name} (${options.join(', ')})` : preset.name;
 }

@@ -1,4 +1,3 @@
-import type { CreateRecordPreset } from '@vendure/common/lib/create-record';
 import { Command } from 'commander';
 import path from 'node:path';
 
@@ -15,7 +14,7 @@ import {
     SCENARIOS,
 } from './registries.js';
 import { STOREFRONT_STARTERS, StorefrontId } from './storefront-starters.js';
-import { AGENT_CLIENTS, AgentClient, CliLogLevel, CreateOptions } from './types.js';
+import { AGENT_CLIENTS, AgentClient, CliLogLevel, CreateOptions, PresetChoice } from './types.js';
 
 /**
  * The raw values of the flags, as commander parses them. Every choice is a string here, and
@@ -191,7 +190,7 @@ function splitList(value: string): string[] {
 }
 
 /** The preset from `--preset` and its option flags, or `null`. */
-export function presetFromFlags(flags: RawCreateFlags): CreateRecordPreset | null {
+export function presetFromFlags(flags: RawCreateFlags): PresetChoice | null {
     const options: Record<string, string> = {};
     for (const key of PRESET_OPTION_FLAGS) {
         const value = flags[key];

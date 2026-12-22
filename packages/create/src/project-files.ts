@@ -300,9 +300,23 @@ export function buildCreateRecord(
         version: CREATE_RECORD_VERSION,
         createdWith,
         packageManager: options.packageManager,
-        preset: options.preset,
-        scenario: options.scenario,
-        features: [...options.features],
+        seed: {
+            regions: options.preset
+                ? [{ preset: options.preset.name, options: { ...options.preset.options } }]
+                : [],
+            structure: null,
+            sampleData: options.scenario
+                ? {
+                      name: options.scenario.name,
+                      source: {
+                          type: 'package',
+                          package: options.scenario.package,
+                          version: options.scenario.version,
+                      },
+                      answers: {},
+                  }
+                : null,
+        },
         storefront: options.storefront,
         // Only the clients whose files were written, as the record's contract says.
         agents: [...written.agents],

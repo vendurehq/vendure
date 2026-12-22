@@ -4,8 +4,9 @@
  * `@vendure/cloud` and `vendure seed` read it through {@link parseCreateRecord}. Each package reads
  * or writes the file itself: this module imports no `node:` module, so any package can use it.
  *
- * The file is committed, and written once, by create. No later command writes it. Whether a seed
- * has run is recorded in the database, not here.
+ * The file is committed. It says what an empty database is seeded with, so every checkout and every
+ * environment of the project gets the same start. Whether a part has been seeded is recorded in the
+ * database, not here: see `seed-sentinel.ts`.
  */
 
 import { isRecord } from './shared-utils';
@@ -16,58 +17,106 @@ import { isRecord } from './shared-utils';
 export const CREATE_RECORD_PATH = '.vendure/create.json';
 
 /**
- * The format version of {@link CreateRecord}, which {@link parseCreateRecord} reads. A reader ignores a record with a higher version
- * and names the version in a notice. An optional field can be added without a new version; removing
- * a field or changing its meaning needs one.
+ * The format version of {@link CreateRecord}. {@link parseCreateRecord} also reads version 1. A
+ * reader ignores a record with a higher version and names the version in a notice. An optional field
+ * can be added without a new version, if a reader that ignores it still does the right thing.
+ * Removing a field or changing its meaning needs a new version.
  */
-export const CREATE_RECORD_VERSION = 1;
+export const CREATE_RECORD_VERSION = 2;
 
 /** The package managers create can record. */
 export const CREATE_RECORD_PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const;
 
 export type CreateRecordPackageManager = (typeof CREATE_RECORD_PACKAGE_MANAGERS)[number];
 
-/** The base-data preset a project was created with. */
-export interface CreateRecordPreset {
+/**
+ * @description
+ * The value of an answer to a {@link SeedPack}.
+ *
+ * @docsCategory import-export
+ * @docsPage Seed packs
+ * @since 4.0.0
+ */
+export type SeedAnswerValue = string | number | boolean | string[];
+
+/**
+ * @description
+ * The answers to a {@link SeedPack}, by name.
+ *
+ * @docsCategory import-export
+ * @docsPage Seed packs
+ * @since 4.0.0
+ */
+export type SeedAnswers = Record<string, SeedAnswerValue>;
+
+/**
+ * @description
+ * Where the code of a {@link SeedPack} comes from: `@vendure/cli` itself, or a package of the
+ * project. `version` is the version that was chosen. It is kept for reference: another version of
+ * the same source does not seed a database again.
+ *
+ * @docsCategory import-export
+ * @docsPage Seed packs
+ * @since 4.0.0
+ */
+export type SeedSource =
+    | { type: 'cli'; version: string }
+    | { type: 'package'; package: string; version: string };
+
+/**
+ * @description
+ * Names a {@link SeedPack}, and gives the answers for it.
+ *
+ * @docsCategory import-export
+ * @docsPage Seed packs
+ * @since 4.0.0
+ */
+export interface SeedPackReference {
+    /** The name of the pack, for example `default`. */
     name: string;
-    /** Option names mapped to string values. `{}` for a preset without options. */
-    options: Record<string, string>;
+    source: SeedSource;
+    /** `{}` for a pack without answers. */
+    answers: SeedAnswers;
 }
 
 /**
  * @description
- * The scenario a project was created with, as create added it to `devDependencies`.
+ * A region a project sells in: a preset for one Market.
  *
  * @docsCategory import-export
- * @docsPage Scenarios
+ * @docsPage Seed packs
  * @since 4.0.0
  */
-export interface CreateRecordScenario {
-    /** The scenario's name, for example `default`. */
-    name: string;
-    /** The package that holds the scenario pack. */
-    package: string;
-    /** The version of that package. */
-    version: string;
+export interface CreateRecordRegion {
+    /** The name of the preset, one of `listPresets()`. */
+    preset: string;
+    /** Option names mapped to string values. `{}` for a preset without options. */
+    options: Record<string, string>;
+    /** The code of the Market. Without it, the region sets up the default Market. */
+    marketCode?: string;
+    /** ISO 3166-1 alpha-2 codes of the countries the Market sells to. Without it, all of the preset. */
+    countries?: string[];
+}
+
+/** What a project seeds into an empty database, one field for each part. */
+export interface CreateRecordSeed {
+    /** `[]` when no preset applies. The first region is the default Market. */
+    regions: CreateRecordRegion[];
+    /** The seed pack that sets up the shop. `null` for none. */
+    structure: SeedPackReference | null;
+    /** The seed pack that adds sample data. `null` for none. */
+    sampleData: SeedPackReference | null;
 }
 
 /**
- * The content of `.vendure/create.json`, version 1.
+ * The content of `.vendure/create.json`, version 2.
  */
 export interface CreateRecord {
     version: typeof CREATE_RECORD_VERSION;
     /** The `@vendure/create` version that wrote the record. */
     createdWith: string;
     packageManager: CreateRecordPackageManager;
-    /** The preset that will run. `null` when no preset applies. */
-    preset: CreateRecordPreset | null;
-    /** `null` for `--scenario none`. */
-    scenario: CreateRecordScenario | null;
-    /**
-     * The feature sets create's `--features` option added, for example `b2b`. A reader ignores a
-     * value it does not recognise.
-     */
-    features: string[];
+    seed: CreateRecordSeed;
     /** For example `nextjs` or `tanstack`. `null` for no storefront. */
     storefront: string | null;
     /**
@@ -92,8 +141,11 @@ export type ParseCreateRecordResult =
     | { result: 'invalid'; field: string | undefined; message: string };
 
 /**
- * Checks a parsed `.vendure/create.json` against version 1 of the format. Fields it does not know
- * are ignored and left out of the returned record.
+ * Checks a parsed `.vendure/create.json`, of version 1 or 2, and returns it as version 2. Fields it
+ * does not know are ignored and left out of the returned record.
+ *
+ * In version 1, `preset` was the only region, `scenario` was the sample data, always from a package
+ * and without answers, and `features` was a list that no release filled. It is left out.
  */
 export function parseCreateRecord(json: unknown): ParseCreateRecordResult {
     if (!isRecord(json)) {
@@ -103,7 +155,7 @@ export function parseCreateRecord(json: unknown): ParseCreateRecordResult {
     if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
         return invalid('version', 'version must be a positive integer');
     }
-    if (version !== CREATE_RECORD_VERSION) {
+    if (version > CREATE_RECORD_VERSION) {
         return { result: 'unsupported-version', version };
     }
     if (typeof json.createdWith !== 'string' || !json.createdWith) {
@@ -115,16 +167,9 @@ export function parseCreateRecord(json: unknown): ParseCreateRecordResult {
             `packageManager must be one of ${CREATE_RECORD_PACKAGE_MANAGERS.join(', ')}`,
         );
     }
-    const preset = parsePreset(json.preset);
-    if (preset === INVALID) {
-        return invalid('preset', 'preset must be null or {name: string, options: {[name]: string}}');
-    }
-    const scenario = parseScenario(json.scenario);
-    if (scenario === INVALID) {
-        return invalid('scenario', 'scenario must be null or {name, package, version}, all strings');
-    }
-    if (!isStringArray(json.features)) {
-        return invalid('features', 'features must be an array of non-empty strings');
+    const seed = version === 1 ? parseSeedV1(json) : parseSeed(json.seed);
+    if ('result' in seed) {
+        return seed;
     }
     if (json.storefront !== null && (typeof json.storefront !== 'string' || !json.storefront)) {
         return invalid('storefront', 'storefront must be a non-empty string or null');
@@ -138,56 +183,126 @@ export function parseCreateRecord(json: unknown): ParseCreateRecordResult {
             version: CREATE_RECORD_VERSION,
             createdWith: json.createdWith,
             packageManager: json.packageManager as CreateRecordPackageManager,
-            preset,
-            scenario,
-            features: [...json.features],
+            seed,
             storefront: json.storefront,
             agents: [...json.agents],
         },
     };
 }
 
+type InvalidRecord = Extract<ParseCreateRecordResult, { result: 'invalid' }>;
+
 const INVALID = Symbol('invalid');
 
-function parsePreset(value: unknown): CreateRecordPreset | null | typeof INVALID {
-    if (value === null) {
-        return null;
+function parseSeed(value: unknown): CreateRecordSeed | InvalidRecord {
+    if (!isRecord(value)) {
+        return invalid('seed', 'seed must be {regions, structure, sampleData}');
     }
-    if (!isRecord(value) || typeof value.name !== 'string' || !value.name || !isRecord(value.options)) {
-        return INVALID;
+    const regions = Array.isArray(value.regions) ? value.regions.map(parseRegion) : undefined;
+    if (!regions || !regions.every(region => region !== INVALID)) {
+        return invalid(
+            'seed.regions',
+            'seed.regions must be an array of {preset: string, options: {[name]: string}, marketCode?: string, countries?: string[]}',
+        );
     }
-    const options: Record<string, string> = {};
-    for (const [key, optionValue] of Object.entries(value.options)) {
-        if (typeof optionValue !== 'string') {
-            return INVALID;
+    const packs = { structure: parsePack(value.structure), sampleData: parsePack(value.sampleData) };
+    for (const [part, pack] of Object.entries(packs)) {
+        if (pack === INVALID) {
+            return invalid(
+                `seed.${part}`,
+                `seed.${part} must be null or {name, source: {type: "cli", version} or {type: "package", package, version}, answers}`,
+            );
         }
-        options[key] = optionValue;
     }
-    return { name: value.name, options };
+    return { regions, ...(packs as Pick<CreateRecordSeed, 'structure' | 'sampleData'>) };
 }
 
-function parseScenario(value: unknown): CreateRecordScenario | null | typeof INVALID {
-    if (value === null) {
-        return null;
+function parseSeedV1(json: Record<string, unknown>): CreateRecordSeed | InvalidRecord {
+    const { preset, scenario } = json;
+    const region =
+        preset === null ? null : isRecord(preset) ? parseRegion({ ...preset, preset: preset.name }) : INVALID;
+    if (region === INVALID) {
+        return invalid('preset', 'preset must be null or {name: string, options: {[name]: string}}');
     }
+    const sampleData =
+        scenario === null
+            ? null
+            : isRecord(scenario)
+              ? parsePack({
+                    name: scenario.name,
+                    source: { type: 'package', package: scenario.package, version: scenario.version },
+                    answers: {},
+                })
+              : INVALID;
+    if (sampleData === INVALID) {
+        return invalid('scenario', 'scenario must be null or {name, package, version}, all strings');
+    }
+    return { regions: region ? [region] : [], structure: null, sampleData };
+}
+
+function parseRegion(value: unknown): CreateRecordRegion | typeof INVALID {
+    if (!isRecord(value) || !isNonEmptyString(value.preset) || !isRecord(value.options)) {
+        return INVALID;
+    }
+    const { preset, options, marketCode, countries } = value;
     if (
-        !isRecord(value) ||
-        typeof value.name !== 'string' ||
-        !value.name ||
-        typeof value.package !== 'string' ||
-        !value.package ||
-        typeof value.version !== 'string' ||
-        !value.version
+        !Object.values(options).every(option => typeof option === 'string') ||
+        (marketCode !== undefined && !isNonEmptyString(marketCode)) ||
+        (countries !== undefined && !(isStringArray(countries) && countries.length))
     ) {
         return INVALID;
     }
-    return { name: value.name, package: value.package, version: value.version };
+    return {
+        preset,
+        options: { ...options } as Record<string, string>,
+        ...(marketCode === undefined ? {} : { marketCode }),
+        ...(countries === undefined ? {} : { countries: [...countries] }),
+    };
 }
 
-function invalid(field: string | undefined, message: string): ParseCreateRecordResult {
+function parsePack(value: unknown): SeedPackReference | null | typeof INVALID {
+    if (value === null) {
+        return null;
+    }
+    if (!isRecord(value) || !isNonEmptyString(value.name) || !isRecord(value.answers)) {
+        return INVALID;
+    }
+    const source = parseSource(value.source);
+    if (source === INVALID || !Object.values(value.answers).every(isSeedAnswerValue)) {
+        return INVALID;
+    }
+    return { name: value.name, source, answers: { ...value.answers } as SeedAnswers };
+}
+
+function parseSource(value: unknown): SeedSource | typeof INVALID {
+    if (!isRecord(value) || !isNonEmptyString(value.version)) {
+        return INVALID;
+    }
+    if (value.type === 'cli') {
+        return { type: 'cli', version: value.version };
+    }
+    return value.type === 'package' && isNonEmptyString(value.package)
+        ? { type: 'package', package: value.package, version: value.version }
+        : INVALID;
+}
+
+function isSeedAnswerValue(value: unknown): value is SeedAnswerValue {
+    return (
+        typeof value === 'string' ||
+        typeof value === 'boolean' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        (Array.isArray(value) && value.every(item => typeof item === 'string'))
+    );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+    return typeof value === 'string' && value !== '';
+}
+
+function invalid(field: string | undefined, message: string): InvalidRecord {
     return { result: 'invalid', field, message };
 }
 
 function isStringArray(value: unknown): value is string[] {
-    return Array.isArray(value) && value.every(item => typeof item === 'string' && item !== '');
+    return Array.isArray(value) && value.every(isNonEmptyString);
 }

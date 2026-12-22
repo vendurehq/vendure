@@ -16,8 +16,11 @@ export function render(output: SeedOutput): void {
     if (output.preset) {
         renderStep('Preset', output.preset);
     }
+    if (output.structure) {
+        renderStep('Structure', output.structure);
+    }
     if (output.scenario) {
-        renderStep('Scenario', output.scenario);
+        renderStep('Sample data', output.scenario);
     }
 }
 

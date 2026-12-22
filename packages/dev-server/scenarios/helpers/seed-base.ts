@@ -9,7 +9,7 @@ import {
     ProductVariantService,
     RequestContext,
     RequestContextService,
-    ScenarioPack,
+    SeedPack,
     StockLocation,
     Store,
     TaxCategory,
@@ -20,36 +20,33 @@ import {
     ConfigService,
 } from '@vendure/core';
 
-import { ScenarioContext, ScenarioReport } from '../types';
+import { ScenarioContext, ScenarioPack, ScenarioReport } from '../types';
 
 import { reindexAndSettleSearch } from './search-settle';
 
-/** The preset every dev scenario pack builds on. Its country and currency are the dev store's. */
+/** The preset that is applied before every dev scenario. Its country and currency are the dev store's. */
 export const DEV_SCENARIO_PRESET = { name: 'single-country', options: { country: 'US', currency: 'USD' } };
 
 /**
- * Defines a dev scenario as a `ScenarioPack`. Its `seed` returns the report the dev server prints. Before the scenario's own seed runs, it adds what the
- * scenarios share on top of the preset: the countries and continent zones, a standard tax rate for
- * each zone, and a small catalog.
+ * Defines a dev scenario as a `SeedPack`. Its `seed` returns the report the dev server prints.
+ * Before the scenario's own seed runs, it adds what the scenarios share on top of the preset: the
+ * countries and continent zones, a standard tax rate for each zone, and a small catalog. A scenario
+ * therefore fills the `sampleData` part.
  */
 export function defineScenarioPack(
     name: string,
     seed: (scenario: ScenarioContext) => Promise<ScenarioReport>,
-): ScenarioPack<ScenarioReport> {
+): ScenarioPack {
     return {
         name,
-        preset: DEV_SCENARIO_PRESET.name,
         async seed(ctx, app) {
             const scenario = await createScenarioContext(ctx, app);
             await seedSharedBase(scenario);
             return seed(scenario);
         },
         // The search index and collection filters are job queue work, which needs the committed data.
-        async afterCommit(ctx, app, report) {
+        async afterCommit(ctx, app) {
             await reindexAndSettleSearch(app, ctx);
-            if (report?.afterCommitHighlights) {
-                report.highlights.push(...(await report.afterCommitHighlights(app, ctx)));
-            }
         },
     };
 }

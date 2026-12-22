@@ -21,6 +21,7 @@ export * from './health-check/index';
 export * from './i18n/index';
 export * from './job-queue/index';
 export {
+    findMissingTables,
     generateMigration,
     mergeStoresOfDatabase,
     previewStoreMergeOfDatabase,
