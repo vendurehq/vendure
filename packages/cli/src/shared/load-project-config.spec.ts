@@ -24,7 +24,7 @@ vi.mock('./resolve-cli-plugins.js', async importOriginal => ({
     resolveCommandManifests: vi.fn(() => ({ manifests: [], failures: [], scopeErrors: [] })),
 }));
 vi.mock('./open-project.js', () => ({
-    openProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: '/project/tsconfig.json' })),
+    openConfigProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: '/project/tsconfig.json' })),
 }));
 vi.mock('./vendure-config-ref.js', () => ({
     VendureConfigRef: vi.fn(function (this: Record<string, unknown>) {

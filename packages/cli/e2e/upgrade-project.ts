@@ -92,12 +92,6 @@ interface ProjectFiles {
     plugin?: { name: string; from: string };
     /** The dependencies next to `@vendure/core`. */
     dependencies?: Record<string, string>;
-    /**
-     * Whether TypeScript follows the imports of the config, as in a project of a user. The CLI
-     * then parses the types of `@vendure/core` and its dependencies each time it starts, which
-     * is more than half of the CPU time of a short command, so it is off by default.
-     */
-    resolveImports?: boolean;
 }
 
 /**
@@ -115,7 +109,7 @@ export class UpgradeProject {
         this.writeFiles(files);
     }
 
-    private writeFiles({ plugin, dependencies, resolveImports = false }: ProjectFiles) {
+    private writeFiles({ plugin, dependencies }: ProjectFiles) {
         const modules = path.join(this.dir, 'node_modules');
         fs.mkdirSync(path.join(modules, '@vendure'), { recursive: true });
         fs.symlinkSync(path.join(PACKAGES_DIR, 'core'), path.join(modules, '@vendure/core'), 'dir');
@@ -134,7 +128,6 @@ export class UpgradeProject {
                 esModuleInterop: true,
                 skipLibCheck: true,
                 experimentalDecorators: true,
-                noResolve: !resolveImports,
             },
         });
         fs.mkdirSync(path.join(this.dir, 'src'));
@@ -317,15 +310,11 @@ export const config: VendureConfig = {
 /** A project without plugins, for the specs of `generate` and `run`. */
 export async function createUpgradeProject(
     name: string,
-    {
-        minor,
-        variant,
-        resolveImports,
-    }: { minor?: string; variant?: V3FixtureVariant } & Pick<ProjectFiles, 'resolveImports'> = {},
+    { minor, variant }: { minor?: string; variant?: V3FixtureVariant } = {},
 ): Promise<UpgradeProject> {
     const dir = createProjectDir(`upgrade-${name}`);
     const fixture = await loadProjectFixture(dir, `upgrade_run_${name}`, minor, variant);
-    const project = new UpgradeProject(dir, fixture, { resolveImports });
+    const project = new UpgradeProject(dir, fixture);
     await project.dropSupplierJoinTable();
     return project;
 }
