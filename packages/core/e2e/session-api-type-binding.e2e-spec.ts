@@ -144,7 +144,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             customerCount: 1,
         });
         // A later test adds a Store, after which a Shop API request must name its SalesChannel
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         // Authenticate on the Shop API with the strategy which resolves to an administrator. The
         // resulting session belongs to a SuperAdmin User but was minted on the Shop API.
         const { authenticate } = await shopClient.query(SHOP_AUTHENTICATE, {

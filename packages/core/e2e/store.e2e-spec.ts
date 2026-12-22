@@ -268,8 +268,8 @@ describe('Store Admin API', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { zones } = await adminClient.query(getZonesDocument);
         zoneId = zones.items[0].id;
 
@@ -339,7 +339,7 @@ describe('Store Admin API', () => {
         adminClient.setMarketCode(null);
         adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
     });
 
     async function createAdmin(name: string, roleAssignments: Array<{ roleId: string; scope: any }>) {
@@ -356,7 +356,7 @@ describe('Store Admin API', () => {
 
     async function loginAs(name: string) {
         await adminClient.asUserWithCredentials(`${name}@stores.test`, PASSWORD);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
     }
 
     describe('CRUD', () => {
@@ -672,7 +672,7 @@ describe('Store Admin API', () => {
 
         beforeAll(async () => {
             marketplace = await setUpMarketplace(adminClient);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
         });
 
         it('has the Seller and the Store of a Seller and a Store header', async () => {
@@ -738,12 +738,12 @@ describe('Store Admin API', () => {
 
     describe('Shop API active environment', () => {
         afterEach(() => {
-            shopClient.setChannelToken(null);
+            shopClient.setSalesChannelToken(null);
             shopClient.setMarketCode(null);
         });
 
         it('returns the active scope for the targeted Store and Market', async () => {
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             const defaultEnv = await shopClient.query(shopActiveEnvironmentDocument);
             expect(defaultEnv.activeScope.store).toMatchObject({
                 id: storeB.storeId,
@@ -866,7 +866,7 @@ describe('Store Admin API', () => {
                 },
             );
 
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             shopClient.setMarketCode('ch');
 
             const enRes = await shopClient.query(
@@ -919,7 +919,7 @@ describe('Store Admin API', () => {
                 },
             );
 
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             const res = await shopClient.query(gql`
                 query {
                     activeScope {
@@ -951,7 +951,7 @@ describe('Store Admin API', () => {
         });
 
         it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
-            shopClient.setChannelToken(storeB.token);
+            shopClient.setSalesChannelToken(storeB.token);
             const forbiddenQueries: Array<[string, string]> = [
                 [
                     'query { activeScope { store { pool { id } } } }',
@@ -1214,7 +1214,7 @@ describe('Store Admin API', () => {
             await adminClient.asUserWithCredentials('multi-store-ops@stores.test', PASSWORD);
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
@@ -1294,7 +1294,7 @@ describe('Store Admin API', () => {
             await adminClient.asUserWithCredentials('multi-seller-ops@stores.test', PASSWORD);
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             const { stores } = await adminClient.query(storesDocument);
@@ -1314,7 +1314,7 @@ describe('Store Admin API', () => {
             await adminClient.asAnonymousUser();
             adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
 
             await expect(adminClient.query(storesDocument)).rejects.toThrow(NOT_AUTHORIZED);

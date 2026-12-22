@@ -56,6 +56,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, removeAllLinesDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { expectRejects } from './utils/expect-rejects';
 import {
     createListingDocument,
     createSellerDocument,
@@ -64,10 +65,6 @@ import {
 import { findBaseList, insertPriceListEntries } from './utils/price-list-test-data';
 import { sellerScope, storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
-async function expectRejects(operation: () => Promise<unknown>, message: string) {
-    await expect(operation()).rejects.toThrow(message);
-}
-
 /** Reports the Market and currency of the request's context. */
 @Resolver()
 class ActiveMarketResolver {

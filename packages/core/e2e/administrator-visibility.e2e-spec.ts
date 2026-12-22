@@ -166,7 +166,7 @@ describe('Administrator visibility', () => {
     // GHSA-37j3-p93w-fq6w — an actor with authority on Channel A only sees and modifies Channel A Administrators.
     describe('administrator scoped to a single Channel', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             await adminClient.asUserWithCredentials(channelAAdmin.emailAddress, channelAAdmin.password);
         });
 
@@ -297,7 +297,7 @@ describe('Administrator visibility', () => {
     // GHSA-37j3-p93w-fq6w — authority needs every Permission of the target's Role, not just a shared Channel.
     describe('administrator with narrower permissions than a colleague on the same Channel', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             await adminClient.asUserWithCredentials(channelAStaff.emailAddress, channelAStaff.password);
         });
 
@@ -320,7 +320,7 @@ describe('Administrator visibility', () => {
     // GHSA-37j3-p93w-fq6w — the filter runs in the list query, so counts, sorting and filtering agree with it.
     describe('administrator with authority on both Channels', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             await adminClient.asUserWithCredentials(
                 bothChannelsAdmin.emailAddress,
                 bothChannelsAdmin.password,
@@ -419,7 +419,7 @@ describe('Administrator visibility', () => {
                 // login() switches the client to the user's first Channel, so the token is set after it.
                 beforeAll(async () => {
                     await adminClient.asUserWithCredentials(row.actor.emailAddress, row.actor.password);
-                    adminClient.setChannelToken(row.channelToken);
+                    adminClient.setSalesChannelToken(row.channelToken);
                 });
 
                 if (row.expected === 'forbidden') {
@@ -499,7 +499,7 @@ describe('Administrator visibility', () => {
     // GHSA-37j3-p93w-fq6w — the SuperAdmin is not restricted.
     describe('SuperAdmin', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             await adminClient.asSuperAdmin();
         });
 

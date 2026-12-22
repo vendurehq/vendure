@@ -24,6 +24,7 @@ import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { cancelOrderDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+import { withQueryRunner } from './utils/with-query-runner';
 
 /**
  * A synthetic benchmark of the v4 order pricing backfill (OSS-1833, OSS-1834) on Postgres, MySQL
@@ -292,15 +293,6 @@ describe.skipIf((!isPostgres && !isMysql) || (uuids && !isPostgres))(
             );
         }
 
-        async function withQueryRunner<T>(fn: (qr: any) => Promise<T>) {
-            const qr = ds.createQueryRunner();
-            try {
-                return await fn(qr);
-            } finally {
-                await qr.release();
-            }
-        }
-
         it(
             'times the backfill and the preview estimate',
             async () => {
@@ -310,10 +302,10 @@ describe.skipIf((!isPostgres && !isMysql) || (uuids && !isPostgres))(
                     await clear();
                     await generate(copies);
                     const delay = netem(latencyMs);
-                    const preview = await withQueryRunner(qr =>
+                    const preview = await withQueryRunner(ds, qr =>
                         previewOrderPricingBackfill(qr, { workers, v38RescaleRan: true }),
                     );
-                    const result = await withQueryRunner(qr =>
+                    const result = await withQueryRunner(ds, qr =>
                         backfillOrderPricingSnapshot(qr, { workers, v38RescaleRan: true }),
                     );
                     netem('off');

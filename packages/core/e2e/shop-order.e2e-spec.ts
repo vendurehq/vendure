@@ -86,12 +86,9 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
-
+import { customFieldsInput } from './utils/untyped-input';
 type CreateAddressInput = VariablesOf<typeof setShippingAddressDocument>['input'];
 type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument>['input'];
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
 
 const getVariantPurchasableDocument = shopGraphql(`
     query GetVariantPurchasable($id: ID!) {

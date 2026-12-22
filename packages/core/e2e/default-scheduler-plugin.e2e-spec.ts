@@ -8,11 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getTasksDocument, runTaskDocument, updateTaskDocument } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { pollUntil } from './utils/poll-until';
-
+import { wait } from './utils/wait';
 // Mirrors DEFAULT_MAX_LOCK_HOLD_MS in default-scheduler-plugin/constants.ts.
 const MAX_HOLD_MS = 5_000;
-
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 class EmptyMessageError extends Error {}
 

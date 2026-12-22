@@ -436,8 +436,8 @@ describe('SAP-style ERP pricing', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -1390,14 +1390,14 @@ describe('SAP-style ERP pricing', () => {
                 input: [{ id: GIFT, trackInventory: 'INHERIT', stockOnHand: 1, outOfStockThreshold: 0 }],
             });
             sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
-            adminClient.setChannelToken('sap-channel-b-token');
+            adminClient.setSalesChannelToken('sap-channel-b-token');
             const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
             // The draft Order belongs to the Store, so the Store's token adds the line
             const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
                 orderId: createDraftOrder.id,
                 input: { productVariantId: NUT, quantity: 30 },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             expect(gifts(addItemToDraftOrder).map((l: any) => l.quantity)).toEqual([3]);
         });
 

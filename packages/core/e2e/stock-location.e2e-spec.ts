@@ -705,7 +705,7 @@ describe('Stock location', () => {
                 const { createSeller } = await adminClient.query(createSellerDocument, {
                     input: { name: 'No Location Seller' },
                 });
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(createSeller.id);
                 productId = await createProduct('No Location Seller Product', 'no-location-seller-product');
             });

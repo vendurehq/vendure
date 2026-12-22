@@ -44,15 +44,11 @@ import {
     getActiveOrderDocument,
     setOrderMarketDocument,
 } from './graphql/shop-definitions';
+import { expectRejects } from './utils/expect-rejects';
 import { storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
-
 /** The code of the Store, Market and SalesChannel which Vendure creates on a new install. */
 const DEFAULT_STORE_CODE = 'default-store';
-
-async function expectRejects(operation: () => Promise<unknown>, message: string) {
-    await expect(operation()).rejects.toThrow(message);
-}
 
 /** Reports the Store, Market and SalesChannel of the request's context. */
 @Resolver()

@@ -86,8 +86,8 @@ import {
     setUpMarketplace,
 } from './utils/marketplace-fixture';
 import { upsertPriceListEntries } from './utils/price-list-entries';
+import { requireItem } from './utils/require-item';
 import { storeScope } from './utils/role-scope';
-
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is
 // the same class which the server registered.
 const requireCore = createRequire(__filename);
@@ -96,13 +96,6 @@ const { BasePriceService } = requireCore('@vendure/core/dist/service/helpers/pri
 /** Runs the operation, and fails unless it throws an error containing the message */
 async function expectThrows(operation: () => Promise<unknown>, message: string): Promise<void> {
     await assertThrowsWithMessage(operation, message)();
-}
-
-function requireItem<T>(item: T | null | undefined): T {
-    if (item == null) {
-        throw new Error('Expected an item');
-    }
-    return item;
 }
 
 const listingsDocument = graphql(`

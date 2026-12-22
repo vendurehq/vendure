@@ -32,6 +32,7 @@ import {
 import { requestPasswordResetDocument } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
+import { waitForJobToComplete } from './utils/wait-for-job';
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
  *
@@ -228,7 +229,7 @@ describe('Serialized RequestContext in job data', () => {
         jobId = reindex.id;
         // Waiting for the job to complete proves that the worker can still rebuild a usable
         // context and index the catalogue.
-        await waitForJobToComplete();
+        await waitForJobToComplete(adminClient, jobId);
 
         const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
         restrictedClient = new SimpleGraphQLClient(activeConfig, `http://localhost:${port}/${adminApiPath}`);
@@ -238,20 +239,6 @@ describe('Serialized RequestContext in job data', () => {
     afterAll(async () => {
         await server.destroy();
     });
-
-    async function waitForJobToComplete() {
-        for (let i = 0; i < 100; i++) {
-            const job = (await adminClient.query(getJobDataDocument, { jobId })).job!;
-            if (job.state === JobState.COMPLETED) {
-                return;
-            }
-            if (job.state === JobState.FAILED || job.state === JobState.CANCELLED) {
-                throw new Error(`The reindex job ended in state ${job.state as string}`);
-            }
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        throw new Error('The reindex job did not complete');
-    }
 
     it('the `job` query does not expose another administrator session token', async () => {
         const job = (await restrictedClient.query(getJobDataDocument, { jobId })).job!;

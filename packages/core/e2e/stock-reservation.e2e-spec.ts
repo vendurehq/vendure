@@ -251,7 +251,7 @@ describe('Stock reservations', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -297,7 +297,7 @@ describe('Stock reservations', () => {
 
     function guestClient() {
         const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
-        client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        client.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         return client;
     }
 
@@ -642,19 +642,19 @@ describe('Stock reservations', () => {
             });
 
             // The Store is selected by its Channel token, then by the Store header, which takes its id
-            adminClient.setChannelToken('other-channel-token');
+            adminClient.setSalesChannelToken('other-channel-token');
             try {
                 const { releaseStockReservation } = await adminClient.query(releaseReservationDocument, {
                     id: reservation.id,
                 });
                 expect(releaseStockReservation.result).toBe('NOT_DELETED');
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setStoreHeader(storeId);
                 const byHeader = await adminClient.query(releaseReservationDocument, { id: reservation.id });
                 expect(byHeader.releaseStockReservation.result).toBe('NOT_DELETED');
             } finally {
                 adminClient.setStoreHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
             expect((await getVariant('T_1')).stockReserved).toBe(2);
         });
@@ -663,7 +663,7 @@ describe('Stock reservations', () => {
             const { createSeller } = await adminClient.query(createSellerDocument, {
                 input: { name: 'Reserving Seller' },
             });
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(createSeller.id);
             try {
                 // A Product created in a Seller context is the Seller's
@@ -728,7 +728,7 @@ describe('Stock reservations', () => {
                 expect((await repository.find()).map(r => r.holder)).toEqual(['shop-hold']);
             } finally {
                 adminClient.setSellerHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
     });

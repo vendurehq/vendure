@@ -1312,7 +1312,7 @@ describe('storeReadiness', () => {
         `);
         const zoneId = zones.items[0].id;
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         const { createZone: emptyGlobalZone } = await adminClient.query(gql`
             mutation {
                 createZone(input: { name: "Empty Global Readiness Zone" }) {
@@ -1421,7 +1421,7 @@ describe('storeReadiness', () => {
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         try {
             // 1. Headerless call checks exactly the 2 Stores with ReadSettings and leaks no unscoped findings
             const report = await check();

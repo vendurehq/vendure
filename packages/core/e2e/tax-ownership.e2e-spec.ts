@@ -21,6 +21,7 @@ import {
     updateMarketIdDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { asSuperAdminIn } from './utils/clients';
 import { storeScope } from './utils/role-scope';
 
 /**
@@ -126,18 +127,13 @@ describe('Zone and TaxRate owners', () => {
     let storeARateId: string;
     let categoryId: string;
 
-    async function asSuperAdminIn(token: string | null) {
-        await adminClient.asSuperAdmin();
-        adminClient.setSalesChannelToken(token);
-    }
-
     async function asStoreAAdmin() {
         adminClient.setSalesChannelToken(STORE_A_TOKEN);
         await adminClient.asUserWithCredentials('tax-a-admin@test.com', 'test');
     }
 
     async function effectiveRate(token: string) {
-        await asSuperAdminIn(token);
+        await asSuperAdminIn(adminClient, token);
         const { productVariant } = await adminClient.query(variantPriceDocument);
         return Math.round((productVariant!.priceWithTax! / productVariant!.price! - 1) * 100);
     }
@@ -239,7 +235,7 @@ describe('Zone and TaxRate owners', () => {
 
     it('refuses a global rate on a Store-owned Zone', async () => {
         // A global context, which sees the Store's Zone
-        await asSuperAdminIn(null);
+        await asSuperAdminIn(adminClient, null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(createTaxRateDocument, {
@@ -250,7 +246,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('reports a Store-owned Zone without a country once', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        await asSuperAdminIn(adminClient, E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { storeReadiness } = await adminClient.query(
             graphql(`
                 query TaxOwnerReadiness {
@@ -269,7 +265,7 @@ describe('Zone and TaxRate owners', () => {
 
     it('takes only global Zones, or those of the Store, as default zones', async () => {
         // A global context, which sees the Store's Zone and Markets
-        await asSuperAdminIn(null);
+        await asSuperAdminIn(adminClient, null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(updateMarketIdDocument, {
@@ -307,7 +303,7 @@ describe('Zone and TaxRate owners', () => {
         expect(createTaxRate.owner).toEqual({ kind: 'STORE', storeId: storeIds[0] });
         await adminClient.query(deleteTaxRateDocument, { id: createTaxRate.id });
 
-        await asSuperAdminIn(STORE_B_TOKEN);
+        await asSuperAdminIn(adminClient, STORE_B_TOKEN);
         const { createZone } = await adminClient.query(createZoneDocument, {
             input: { name: 'Store B zone' },
         });
@@ -322,7 +318,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('applies a global TaxRate change in two Stores', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        await asSuperAdminIn(adminClient, E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.query(updateTaxRateDocument, { input: { id: globalRateId, value: 30 } });
         expect(await effectiveRate(STORE_A_TOKEN)).toBe(30);
         expect(await effectiveRate(STORE_B_TOKEN)).toBe(30);
@@ -358,7 +354,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it("hides a Store's zone and rate from another Store", async () => {
-        await asSuperAdminIn(STORE_B_TOKEN);
+        await asSuperAdminIn(adminClient, STORE_B_TOKEN);
         const { zone } = await adminClient.query(zoneDocument, { id: storeAZoneId });
         expect(zone).toBeNull();
         const { zones, taxRates } = await adminClient.query(zonesDocument);

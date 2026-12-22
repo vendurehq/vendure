@@ -114,8 +114,8 @@ describe('Customer resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -1011,13 +1011,13 @@ describe('Customer resolver', () => {
             });
             expect(token).toBe('verify-scope-channel-token');
 
-            adminClient.setChannelToken('verify-scope-channel-token');
+            adminClient.setSalesChannelToken('verify-scope-channel-token');
             try {
                 await expect(
                     adminClient.query(verifyCustomerAccountDocument, { id: unverifiedCustomerId }),
                 ).rejects.toThrow('No Customer with the id');
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
 

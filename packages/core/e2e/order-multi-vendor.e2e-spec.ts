@@ -69,7 +69,7 @@ import {
 import { setListingStatusDocument } from './utils/marketplace-fixture';
 import { globalScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
-
+import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
         minPrice: number;
@@ -149,9 +149,6 @@ const customerOrderTreeDocument = graphql(`
         }
     }
 `);
-
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
 
 describe('Multi-vendor orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(

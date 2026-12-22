@@ -38,6 +38,7 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { asSuperAdminIn } from './utils/clients';
 import { storeScope } from './utils/role-scope';
 import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 /**
@@ -366,11 +367,6 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
     }
 
-    async function asSuperAdminIn(token: string | null) {
-        await adminClient.asSuperAdmin();
-        adminClient.setSalesChannelToken(token);
-    }
-
     async function asStoreAAdmin() {
         adminClient.setSalesChannelToken(STORE_A_TOKEN);
         await adminClient.asUserWithCredentials('store-a-admin@test.com', 'test');
@@ -468,7 +464,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         let globalValueId: string;
 
         it('makes Facet codes unique per owner', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { createFacet: globalFacet } = await adminClient.query(createFacetDocument, {
                 input: { ...facetInput('brand'), values: [{ code: 'acme', translations: [] }] },
             });
@@ -491,7 +487,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('shows a Store-owned Facet only in its Store', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
 
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
             const { facet: inB } = await adminClient.query(facetDocument, { id: storeAFacetId });
@@ -522,7 +518,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('shows a Store-owned FacetValue on a global Product only in its Store', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', facetValueIds: [globalValueId, storeAValueId] },
             });
@@ -594,7 +590,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('lets a global admin edit a global Facet in a Store context', async () => {
-            await asSuperAdminIn(STORE_A_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_A_TOKEN);
             const { updateFacet } = await adminClient.query(updateFacetDocument, {
                 input: { id: globalFacetId, code: 'global-brand' },
             });
@@ -603,7 +599,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
         // The input lists only the values the Store sees, so the others must be kept
         it("keeps another Store's FacetValue when a Store sets a Product's FacetValues", async () => {
-            await asSuperAdminIn(STORE_B_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_B_TOKEN);
             await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', facetValueIds: [globalValueId] },
             });
@@ -668,7 +664,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it("gives a value created in a global context under a Store's Facet to that Store", async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             await adminClient.query(createFacetValuesDocument, {
                 input: [{ facetId: storeAFacetId, code: 'from-global', translations: [] }],
             });
@@ -679,7 +675,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it("keeps another Store's FacetValue when a Store sets a variant's FacetValues", async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             await adminClient.query(updateVariantDocument, {
                 input: [{ id: 'T_1', facetValueIds: [globalValueId, storeAValueId] }],
             });
@@ -693,7 +689,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('does not find a Seller-owned Facet by code', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: facetInput('seller-brand'),
             });
@@ -712,7 +708,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
         // A Store reads the global Facets and FacetValues, and its own
         it('reads the values of a Facet by owner', async () => {
-            await asSuperAdminIn(STORE_B_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_B_TOKEN);
             await adminClient.query(createFacetValuesDocument, {
                 input: [{ facetId: globalFacetId, code: 'b-only', translations: [] }],
             });
@@ -741,14 +737,14 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         }
 
         beforeAll(async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             globalAssetId = await createAsset();
             await asStoreAAdmin();
             storeAAssetId = await createAsset();
         });
 
         it('shows a Store-owned Asset only in its Store', async () => {
-            await asSuperAdminIn(STORE_B_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_B_TOKEN);
             const { asset: inB } = await adminClient.query(assetDocument, { id: storeAAssetId });
             expect(inB).toBeNull();
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
@@ -765,7 +761,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         );
 
         it('shows a Store-owned featured Asset of a shared Product only in its Store and its index', async () => {
-            await asSuperAdminIn(STORE_A_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_A_TOKEN);
             await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', featuredAssetId: storeAAssetId, assetIds: [storeAAssetId] },
             });
@@ -803,7 +799,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             ).rejects.toThrow('You are not currently authorized to perform this action');
             const { asset: inA } = await adminClient.query(assetDocument, { id: globalAssetId });
             expect(inA?.id).toBe(globalAssetId);
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { asset: inGlobal } = await adminClient.query(assetDocument, { id: globalAssetId });
             expect(inGlobal?.id).toBe(globalAssetId);
         });
@@ -814,7 +810,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 input: { assetId: storeAAssetId },
             });
             expect(deleteAsset.result).toBe(DeletionResult.DELETED);
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { asset } = await adminClient.query(assetDocument, { id: storeAAssetId });
             expect(asset).toBeNull();
         });
@@ -822,10 +818,10 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         it('deletes a Store-owned Asset, when a global admin deletes it', async () => {
             await asStoreAAdmin();
             const assetId = await createAsset();
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { deleteAsset } = await adminClient.query(deleteAssetDocument, { input: { assetId } });
             expect(deleteAsset.result).toBe(DeletionResult.DELETED);
-            await asSuperAdminIn(STORE_A_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_A_TOKEN);
             const { asset } = await adminClient.query(assetDocument, { id: assetId });
             expect(asset).toBeNull();
         });
@@ -837,7 +833,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         let storeACollectionId: string;
 
         beforeAll(async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { createCollection: g1 } = await adminClient.query(createCollectionDocument, {
                 input: collectionInput('global-parent'),
             });
@@ -889,7 +885,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         it(
             'does not let a global Collection move under a Store Collection',
             assertThrowsWithMessage(async () => {
-                await asSuperAdminIn(null);
+                await asSuperAdminIn(adminClient, null);
                 await adminClient.query(moveCollectionDocument, {
                     input: { collectionId: otherGlobalCollectionId, parentId: storeACollectionId, index: 0 },
                 });
@@ -899,7 +895,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         it(
             'rejects a parent which is not in the active Store',
             assertThrowsWithMessage(async () => {
-                await asSuperAdminIn(null);
+                await asSuperAdminIn(adminClient, null);
                 const { createCollection: unassigned } = await adminClient.query(createCollectionDocument, {
                     input: collectionInput('not-in-store-a'),
                 });
@@ -913,7 +909,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         it(
             'rejects a parent owned by another Store',
             assertThrowsWithMessage(async () => {
-                await asSuperAdminIn(STORE_B_TOKEN);
+                await asSuperAdminIn(adminClient, STORE_B_TOKEN);
                 const { createCollection: storeBCollection } = await adminClient.query(
                     createCollectionDocument,
                     { input: collectionInput('store-b-own') },
@@ -947,7 +943,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         it(
             'checks the owner of a parentId given to updateCollection',
             assertThrowsWithMessage(async () => {
-                await asSuperAdminIn(null);
+                await asSuperAdminIn(adminClient, null);
                 await adminClient.query(updateCollectionDocument, {
                     input: { id: globalCollectionId, parentId: storeACollectionId },
                 });
@@ -955,13 +951,13 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         );
 
         it('repositions only the siblings the Store admin may edit', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { createCollection: globalSibling } = await adminClient.query(createCollectionDocument, {
                 input: collectionInput('global-sibling', otherGlobalCollectionId),
             });
             await listCollections([globalSibling.id], storeAId);
             const position = async (id: string) => {
-                await asSuperAdminIn(null);
+                await asSuperAdminIn(adminClient, null);
                 const { collection } = await adminClient.query(collectionPositionDocument, { id });
                 return collection?.position;
             };
@@ -977,7 +973,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('gives a Collection created in a global context under a Store Collection to that Store', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: collectionInput('store-a-grandchild', storeACollectionId),
             });
@@ -997,7 +993,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         let variantId: string;
 
         beforeAll(async () => {
-            await asSuperAdminIn(STORE_A_TOKEN);
+            await asSuperAdminIn(adminClient, STORE_A_TOKEN);
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: facetInput('owner-filter'),
             });
@@ -1033,7 +1029,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         async function listOwners(filter: Record<string, unknown>) {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const options = { filter };
             return adminClient.query(ownerListsDocument, {
                 facetOptions: options,
@@ -1092,7 +1088,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('filters ProductVariants by ownerStoreId in productId and collection queries', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const variantsByProductDoc = graphql(`
                 query OwnershipVariantsByProduct($productId: ID, $options: ProductVariantListOptions) {
                     productVariants(productId: $productId, options: $options) {
@@ -1133,7 +1129,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         });
 
         it('returns NOT_LISTED for ProductVariant.purchasable in a Seller-only context without a Store', async () => {
-            await asSuperAdminIn(null);
+            await asSuperAdminIn(adminClient, null);
             const createSellerDoc = graphql(`
                 mutation OwnershipCreateSeller($input: CreateSellerInput!) {
                     createSeller(input: $input) {
@@ -1195,7 +1191,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 });
             } finally {
                 adminClient.setSellerHeader(undefined);
-                await asSuperAdminIn(null);
+                await asSuperAdminIn(adminClient, null);
             }
         });
     });

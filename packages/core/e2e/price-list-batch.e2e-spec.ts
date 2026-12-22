@@ -28,6 +28,7 @@ import {
 } from './graphql/shared-definitions';
 import { createPriceListDocument, createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
+import { wait } from './utils/wait';
 /**
  * savePriceListEntryChanges saves changes to the entries of several PriceLists together, and
  * validatePriceListEntryChanges checks them without saving. Each change states the entry it is
@@ -171,8 +172,6 @@ const asRead = ({ id, updatedAt, type, price, percentage }: ReadEntry) => ({
 });
 /** The database id of an e2e id such as T_12. */
 const dbId = (id: string) => Number(id.replace('T_', ''));
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 describe('PriceList entry changes across lists', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {

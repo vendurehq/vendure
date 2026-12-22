@@ -22,10 +22,7 @@ import {
     createDraftOrderDocument,
 } from './graphql/shared-definitions';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
+import { customFieldsInput } from './utils/untyped-input';
 const orderWithCustomFieldsFragment = graphql(`
     fragment OrderWithCustomFields on Order {
         id

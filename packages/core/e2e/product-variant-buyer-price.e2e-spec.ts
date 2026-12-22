@@ -50,10 +50,7 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
+import { customFieldsInput } from './utils/untyped-input';
 // A Market has one currency: a second currency is a second Market of the Store.
 const attemptLoginDocument = graphql(`
     mutation AttemptLoginForBuyerPrice($username: String!, $password: String!) {

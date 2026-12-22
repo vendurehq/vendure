@@ -86,10 +86,7 @@ import {
 } from './graphql/shop-definitions';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
+import { customFieldsInput } from './utils/untyped-input';
 const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     mutation ModifyOrderWithLineCustomFields($input: ModifyOrderInput!) {
         modifyOrder(input: $input) {

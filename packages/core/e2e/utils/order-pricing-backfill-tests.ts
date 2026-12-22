@@ -39,6 +39,7 @@ import {
 import { addItemToOrderDocument } from '../graphql/shop-definitions';
 
 import { addPaymentToOrder, proceedToArrangingPayment } from './test-order-utils';
+import { withQueryRunner } from './with-query-runner';
 
 /**
  * The v4 migration adds the snapshot columns nullable, runs the backfill, then sets NOT NULL. In
@@ -150,17 +151,8 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             await repo(Order).update(id, { total: null as any, totalWithTax: null as any, ...changes });
         }
 
-        async function withQueryRunner<T>(fn: (qr: any) => Promise<T>) {
-            const queryRunner = connection.rawConnection.createQueryRunner();
-            try {
-                return await fn(queryRunner);
-            } finally {
-                await queryRunner.release();
-            }
-        }
-
         function backfill(options: OrderPricingBackfillOptions = {}) {
-            return withQueryRunner(qr =>
+            return withQueryRunner(connection.rawConnection, qr =>
                 backfillOrderPricingSnapshot(qr, { v38RescaleRan: true, ...options }),
             );
         }
@@ -210,7 +202,7 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
                 subTotalWithTax: cart.subTotalWithTax + 60,
             });
 
-            const preview = await withQueryRunner(qr =>
+            const preview = await withQueryRunner(connection.rawConnection, qr =>
                 previewOrderPricingBackfill(qr, { v38RescaleRan: true }),
             );
             expect([preview.result.repricedCarts, preview.result.differenceOrders]).toEqual([1, []]);
@@ -676,7 +668,7 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             await repo(OrderLine).update(placed.lines[0].id, { listPrice: -5000 });
             await clearSnapshot(placed.id);
 
-            const preview = await withQueryRunner(qr =>
+            const preview = await withQueryRunner(connection.rawConnection, qr =>
                 previewOrderPricingBackfill(qr, { v38RescaleRan: true }),
             );
 
@@ -705,7 +697,7 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             const taxSummary = (k: number) => [
                 { description: `rate ${k}`, taxRate: k, taxBase: k * 100, taxTotal: k },
             ];
-            await withQueryRunner(qr =>
+            await withQueryRunner(connection.rawConnection, qr =>
                 new BackfillTables(qr).update(
                     connection.rawConnection.getMetadata(Order),
                     ['total', 'taxSummary'],
@@ -745,7 +737,7 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
                 try {
                     // Another worker's open transaction, which has changed a line of its own order.
                     await blocker.manager.update(OrderLine, blocked.id, { quantity: blocked.quantity });
-                    await withQueryRunner(async qr => {
+                    await withQueryRunner(connection.rawConnection, async qr => {
                         await qr.query('SET SESSION innodb_lock_wait_timeout = 2');
                         await qr.startTransaction();
                         try {
@@ -949,12 +941,12 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             );
             await clearSnapshot(placed.id);
 
-            await expect(withQueryRunner(qr => backfillOrderPricingSnapshot(qr))).rejects.toThrow(
-                /partly cancelled before Vendure 3\.8/,
-            );
+            await expect(
+                withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
+            ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
             expect((await loadOrder(placed.id)).total).toBeNull();
             // A known upgrade time before the cancellation: it rescaled, so nothing is ambiguous.
-            const preview = await withQueryRunner(qr =>
+            const preview = await withQueryRunner(connection.rawConnection, qr =>
                 previewOrderPricingBackfill(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
             );
             expect(preview.result.v38UpgradedAt?.toISOString()).toBe('2019-01-01T00:00:00.000Z');
@@ -964,7 +956,7 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
                 order: { pricingUpdatedAt: 'ASC' },
                 take: 1,
             });
-            const unconfirmed = await withQueryRunner(qr =>
+            const unconfirmed = await withQueryRunner(connection.rawConnection, qr =>
                 previewOrderPricingBackfill(qr, { v38RescaleRan: false }),
             );
             // Truncated to the second, since v3 writes history entries on SQLite to the second.
@@ -989,31 +981,43 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             };
             await repo(Order).update(first.id, { pricingUpdatedAt: new Date('2021-06-01T12:00:00.750Z') });
             await setCancelledAt('2021-06-01T12:00:00.000Z');
-            await withQueryRunner(qr => previewOrderPricingBackfill(qr));
-            expect(await withQueryRunner(qr => findV38RescaledLines(qr))).toEqual({ ran: true, lines: 0 });
-            expect((await withQueryRunner(qr => previewOrderPricingUpgrade(qr))).v38.rescaledLines).toBe(0);
+            await withQueryRunner(connection.rawConnection, qr => previewOrderPricingBackfill(qr));
+            expect(await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr))).toEqual({
+                ran: true,
+                lines: 0,
+            });
+            expect(
+                (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr))).v38
+                    .rescaledLines,
+            ).toBe(0);
             // One second earlier, it is from before 3.8.
             await setCancelledAt('2021-06-01T11:59:59.000Z');
-            expect(await withQueryRunner(qr => findV38RescaledLines(qr))).toEqual({ ran: true, lines: 1 });
-            expect((await withQueryRunner(qr => previewOrderPricingUpgrade(qr))).v38.rescaledLines).toBe(1);
+            expect(await withQueryRunner(connection.rawConnection, qr => findV38RescaledLines(qr))).toEqual({
+                ran: true,
+                lines: 1,
+            });
+            expect(
+                (await withQueryRunner(connection.rawConnection, qr => previewOrderPricingUpgrade(qr))).v38
+                    .rescaledLines,
+            ).toBe(1);
 
             // OSS-1833: with the column but no order priced on 3.8, every cancellation is from before it.
             await repo(Order).update({ pricingUpdatedAt: Not(IsNull()) }, { pricingUpdatedAt: null as any });
-            await expect(withQueryRunner(qr => backfillOrderPricingSnapshot(qr))).rejects.toThrow(
-                /taken as before now: no order has a pricingUpdatedAt/,
-            );
+            await expect(
+                withQueryRunner(connection.rawConnection, qr => backfillOrderPricingSnapshot(qr)),
+            ).rejects.toThrow(/taken as before now: no order has a pricingUpdatedAt/);
             // A reduced line with no cancellation entry or row, on an order never modified, counts
             // whatever the cutoff: the backfill takes its units as cancelled before 3.8.
             await repo(HistoryEntry).delete(entries.map(e => e.id as number));
             await cancellationRepo().delete({ orderLineId: line.id });
             await expect(
-                withQueryRunner(qr =>
+                withQueryRunner(connection.rawConnection, qr =>
                     backfillOrderPricingSnapshot(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
                 ),
             ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
 
             // The migration didn't run: the backfill replays it.
-            const result = await withQueryRunner(qr =>
+            const result = await withQueryRunner(connection.rawConnection, qr =>
                 backfillOrderPricingSnapshot(qr, { v38RescaleRan: false }),
             );
             expect([result.orders, result.cancellationsWithoutHistory]).toEqual([1, 1]);

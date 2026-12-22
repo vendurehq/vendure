@@ -181,12 +181,12 @@ describe('API-key scope', () => {
 
     describe('visibility', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(storeB.token);
+            adminClient.setSalesChannelToken(storeB.token);
             await adminClient.asUserWithCredentials(storeBAdmin.emailAddress, storeBAdmin.password);
         });
 
         afterAll(async () => {
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setSalesChannelToken(DEFAULT_TOKEN);
             await adminClient.asSuperAdmin();
         });
 
@@ -206,7 +206,7 @@ describe('API-key scope', () => {
 
         it('the owner of a key without roles sees it', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setSalesChannelToken(DEFAULT_TOKEN);
             const { apiKeys } = await adminClient.query(GET_API_KEYS);
 
             expect(apiKeys.items.map(k => k.id)).toContain(emptyKeyId);
@@ -221,7 +221,7 @@ describe('API-key scope', () => {
 
         beforeAll(async () => {
             // Roles with a global scope are assigned in a global context
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             await adminClient.asSuperAdmin();
             const { createRole: readRole } = await adminClient.query(createRoleIdDocument, {
                 input: { code: 'key-reader', description: '', permissions: [Permission.ReadApiKey] },
@@ -262,12 +262,12 @@ describe('API-key scope', () => {
         });
 
         afterAll(async () => {
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setSalesChannelToken(DEFAULT_TOKEN);
             await adminClient.asSuperAdmin();
         });
 
         async function newKeyWithoutRoles(): Promise<string> {
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setSalesChannelToken(DEFAULT_TOKEN);
             await adminClient.asSuperAdmin();
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: keyInput('another key without roles'),
@@ -277,7 +277,7 @@ describe('API-key scope', () => {
 
         it('a global ReadApiKey holder sees it, but changing it needs the global permission', async () => {
             const keyId = await newKeyWithoutRoles();
-            adminClient.setChannelToken(storeB.token);
+            adminClient.setSalesChannelToken(storeB.token);
             await adminClient.asUserWithCredentials(partialAdmin.emailAddress, partialAdmin.password);
 
             const { apiKeys } = await adminClient.query(GET_API_KEYS);
@@ -303,7 +303,7 @@ describe('API-key scope', () => {
 
         it('a global holder of the matching permissions changes it', async () => {
             const keyId = await newKeyWithoutRoles();
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setSalesChannelToken(DEFAULT_TOKEN);
             await adminClient.asUserWithCredentials(globalManager.emailAddress, globalManager.password);
 
             const { updateApiKey } = await adminClient.query(UPDATE_API_KEY, {

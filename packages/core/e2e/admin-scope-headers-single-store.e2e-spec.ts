@@ -76,7 +76,7 @@ describe('Admin API Seller context with a single Store', () => {
 
     it("a Seller admin with ReadOrder cannot list the single Store's orders", async () => {
         await adminClient.asUserWithCredentials('seller-orders@single-store.test', PASSWORD);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         // A Seller context reads only the Seller's own orders, and the Seller has none
         const { orders } = await adminClient.query(ordersDocument);
         expect(orders.totalItems).toBe(0);
