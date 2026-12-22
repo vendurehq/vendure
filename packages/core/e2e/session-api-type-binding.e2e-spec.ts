@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
@@ -127,7 +129,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                     permissions: [Permission.ReadAdministrator],
                 },
             });
-            adminReaderRole = createRole.id as string;
+            adminReaderRole = createRole.id;
         }
         return adminReaderRole;
     }
@@ -542,7 +544,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             const { rotateApiKey } = await adminClient.query(rotateApiKeyDocument, {
                 id: String(keyEntity!.id),
             });
-            const rotatedKey = rotateApiKey.apiKey as string;
+            const rotatedKey = rotateApiKey.apiKey;
             expect(rotatedKey).toBeTruthy();
             expect((await sessionOfKey(rotatedKey))?.apiType).toBe('shop');
 
@@ -605,7 +607,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                     translations: [{ languageCode: LanguageCode.en, name: 'Recovery test key' }],
                 },
             });
-            const adminKey = createApiKey.apiKey as string;
+            const adminKey = createApiKey.apiKey;
             const connection = server.app.get(TransactionalConnection).rawConnection;
             const keyEntity = await connection
                 .getRepository(ApiKey)

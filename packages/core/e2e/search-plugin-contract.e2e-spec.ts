@@ -55,7 +55,7 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
             const login = await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
             if (!login.id) {
                 throw new Error(
-                    `Could not log in as ${customer.emailAddress as string}: ${login.message as string}`,
+                    `Could not log in as ${customer.emailAddress}: ${login.message as string}`,
                 );
             }
             return async () => {

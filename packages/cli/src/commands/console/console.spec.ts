@@ -94,7 +94,7 @@ describe('console command', () => {
 
     it('resolves the default working directory when the command runs', async () => {
         const root = vendureProject();
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch);
+        const test = testDependencies(root, vi.fn());
         delete test.dependencies.cwd;
         vi.spyOn(process, 'cwd').mockReturnValue(root);
 
@@ -186,7 +186,7 @@ describe('console command', () => {
         const root = vendureProject();
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), stagingManifest);
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             env: {
                 VENDURE_CONSOLE_APP_URL: 'https://console.vendure.io',
                 VENDURE_CONSOLE_API_URL: 'https://api.vendure.io',
@@ -1168,7 +1168,7 @@ describe('console command', () => {
         expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE');
         expect(fs.readJsonSync(getProjectLinkManifestPath(root)).link.id).toBe(OTHER_LINK_ID);
         expect(fs.existsSync(path.join(root, '.vendure', 'telemetry-attribution.json'))).toBe(false);
-        const status = testDependencies(root, vi.fn() as unknown as typeof fetch);
+        const status = testDependencies(root, vi.fn());
         expect(await statusOf(status)).toBe(0);
         expect(status.messages.join('\n')).toContain('Telemetry: not attributed');
     });
@@ -1213,7 +1213,7 @@ describe('console command', () => {
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(replacementRoot)));
         fs.writeFileSync(getProjectLinkManifestPath(replacementRoot), '{invalid');
         const replacementPrompt = vi.fn(() => Promise.resolve(true));
-        const refused = testDependencies(replacementRoot, vi.fn() as unknown as typeof fetch, {
+        const refused = testDependencies(replacementRoot, vi.fn(), {
             isNonInteractive: () => false,
             prompt: replacementPrompt,
         });
@@ -1233,7 +1233,7 @@ describe('console command', () => {
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(unlinkRoot)));
         fs.writeJsonSync(getProjectLinkManifestPath(unlinkRoot), manifest);
         const unlinkPrompt = vi.fn(() => Promise.resolve(true));
-        const unlink = testDependencies(unlinkRoot, vi.fn() as unknown as typeof fetch, {
+        const unlink = testDependencies(unlinkRoot, vi.fn(), {
             isNonInteractive: () => false,
             prompt: unlinkPrompt,
         });
@@ -1250,7 +1250,7 @@ describe('console command', () => {
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), manifest);
         const prompt = vi.fn(() => Promise.resolve(true));
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             env: { VENDURE_CONSOLE_APP_URL: 'https://console.example.com' },
             isNonInteractive: () => false,
             prompt,
@@ -1341,7 +1341,7 @@ describe('console command', () => {
         fs.writeJsonSync(getProjectLinkManifestPath(root), localManifest);
         const hook = vi.fn(async () => undefined);
         const prompt = vi.fn(() => Promise.resolve(false));
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             hooks: [{ pluginId: '@example/p', hook }],
             isNonInteractive: () => false,
             prompt,
@@ -1359,7 +1359,7 @@ describe('console command', () => {
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), localManifest);
         const prompt = vi.fn(() => Promise.resolve(true));
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             isNonInteractive: () => false,
             prompt,
         });
@@ -1375,7 +1375,7 @@ describe('console command', () => {
         fs.writeJsonSync(getProjectLinkManifestPath(root), stagingManifest);
         const prompt = vi.fn(() => Promise.resolve(true));
         const seen: Array<string | undefined> = [];
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             env: {},
             hooks: [
                 {
@@ -1417,7 +1417,7 @@ describe('console command', () => {
         const manifestPath = getProjectLinkManifestPath(root);
         fs.ensureDirSync(path.dirname(manifestPath));
         fs.writeJsonSync(manifestPath, manifest);
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             env: {},
             hooks: [{ pluginId: '@example/p', hook: vi.fn(async () => undefined) }],
             isNonInteractive: () => false,
@@ -1441,7 +1441,7 @@ describe('console command', () => {
         fs.writeJsonSync(getProjectLinkManifestPath(root), localManifest);
         const outcomes: string[] = [];
         const prompt = vi.fn(() => Promise.resolve(true));
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             hooks: [
                 {
                     pluginId: '@example/p',
@@ -1485,7 +1485,7 @@ describe('console command', () => {
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), localManifest);
         const hook = vi.fn(async () => undefined);
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             hooks: [{ pluginId: '@example/p', hook }],
             isNonInteractive: () => false,
             prompt: () => Promise.resolve(false),
@@ -1535,7 +1535,7 @@ describe('console command', () => {
         const root = vendureProject();
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), localManifest);
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             isNonInteractive: () => false,
             prompt: () => Promise.resolve(true),
         });
@@ -1602,7 +1602,7 @@ describe('console command', () => {
         const root = vendureProject();
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), manifest);
-        const test = testDependencies(root, vi.fn() as unknown as typeof fetch, {
+        const test = testDependencies(root, vi.fn(), {
             env: {
                 VENDURE_CONSOLE_APP_URL: STAGING_CONSOLE.appOrigin,
                 VENDURE_CONSOLE_API_URL: STAGING_CONSOLE.apiOrigin,

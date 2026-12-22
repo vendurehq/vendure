@@ -487,7 +487,7 @@ function offlineDependencies(root: string, messages: string[] = []): Partial<Con
             VENDURE_CLI_NON_INTERACTIVE: 'true',
             VENDURE_CLI_CONFIG_DIR: createCliConfigDir(temporaryDirectories),
         },
-        fetch: vi.fn() as unknown as typeof fetch,
+        fetch: vi.fn(),
         hooks: [],
         isNonInteractive: () => true,
         // The stored login's tokens expire relative to NOW, so none is renewed.

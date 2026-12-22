@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { UserInputError } from '../../../common/error/errors';
 
 /**

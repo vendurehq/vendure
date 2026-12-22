@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { describe, expectTypeOf, it } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
