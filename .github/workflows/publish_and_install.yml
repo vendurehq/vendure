@@ -468,7 +468,95 @@ jobs:
                   npx @vendure/create@ci shop-mono --yes --json --no-install --storefront nextjs > create-result.json
                   node "$GITHUB_WORKSPACE/.github/workflows/scripts/check-create-result.js" create-result.json npm nextjs
 
-    # Job 5: Run `vendure migrate upgrade preview` of the published CLI on a Vendure 3 project, as
+    # Job 5: Place a guest order in the storefront of a created project, for each starter. The
+    # project cannot be installed as a whole until a @vendure/cloud release accepts Vendure 4, so
+    # the storefront is copied out of it and runs against the self-hosted test app.
+    test_storefront:
+        needs: build_and_publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            contents: read
+        strategy:
+            matrix:
+                storefront: [nextjs, tanstack]
+            fail-fast: false
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - name: Use Node.js 24.x
+              uses: actions/setup-node@v7.0.0
+              with:
+                  node-version: 24.x
+            - name: Download Verdaccio storage
+              uses: actions/download-artifact@v8.0.1
+              with:
+                  name: verdaccio-storage
+                  path: ~/verdaccio-download
+            - name: Setup Verdaccio with pre-built packages
+              run: |
+                  npm install -g --ignore-scripts verdaccio@7.2.0 wait-on@9.5.1
+                  mkdir -p $HOME/.config/verdaccio
+                  cp -v ./.github/workflows/verdaccio/config.yaml $HOME/.config/verdaccio/config.yaml
+                  cd $HOME/.config/verdaccio
+                  tar -xzf ~/verdaccio-download/verdaccio-storage.tar.gz
+                  nohup verdaccio --config $HOME/.config/verdaccio/config.yaml &
+                  wait-on http://localhost:4873
+                  TOKEN_RES=$(curl -XPUT \
+                    -H "Content-type: application/json" \
+                    -d '{ "name": "test", "password": "test" }' \
+                    'http://localhost:4873/-/user/org.couchdb.user:test')
+                  TOKEN=$(echo "$TOKEN_RES" | jq -r '.token')
+                  npm set registry=http://localhost:4873
+                  npm set //localhost:4873/:_authToken $TOKEN
+            - name: Download the test app's initial data
+              uses: actions/download-artifact@v8.0.1
+              with:
+                  name: test-app-initial-data
+                  path: ~/test-app-data
+            - name: Create a project with the ${{ matrix.storefront }} storefront
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  GIT_AUTHOR_NAME: CI
+                  GIT_AUTHOR_EMAIL: ci@example.com
+                  GIT_COMMITTER_NAME: CI
+                  GIT_COMMITTER_EMAIL: ci@example.com
+              run: |
+                  mkdir -p $HOME/install
+                  cd $HOME/install
+                  npx @vendure/create@ci shop --yes --json --no-install --storefront ${{ matrix.storefront }} > create-result.json
+                  node $GITHUB_WORKSPACE/.github/workflows/scripts/check-create-result.js create-result.json npm ${{ matrix.storefront }}
+            - name: Install and start the self-hosted test app
+              timeout-minutes: 15
+              run: |
+                  cd $HOME/install
+                  VENDURE_VERSION=$(npm view @vendure/core@ci version)
+                  node $GITHUB_WORKSPACE/.github/workflows/scripts/install-test-app.js "$GITHUB_WORKSPACE" test-app "$VENDURE_VERSION"
+                  cd test-app
+                  # Dependency scripts run only for the allowlisted native packages.
+                  npm install --ignore-scripts --loglevel error
+                  npm rebuild bcrypt better-sqlite3 esbuild re2 sharp
+                  cp ~/test-app-data/initial-data.json initial-data.json
+                  MOCK_DATA_DIR="$GITHUB_WORKSPACE/packages/core/mock-data" npm run populate
+                  npm run dev &
+                  wait-on http://localhost:3000/health --timeout 120000
+            - name: Build and start the storefront
+              timeout-minutes: 15
+              run: |
+                  cp -r $HOME/install/shop/apps/storefront $HOME/install/storefront
+                  cd $HOME/install/storefront
+                  npm install --ignore-scripts --loglevel error
+                  npm run build
+                  PORT=3001 npm start &
+                  wait-on http://localhost:3001 --timeout 60000
+            - name: Place a guest order
+              run: |
+                  mkdir -p $HOME/playwright
+                  cd $HOME/playwright
+                  npm install --no-save --ignore-scripts playwright@1.66.1
+                  ./node_modules/.bin/playwright install --with-deps chromium
+                  NODE_PATH=$HOME/playwright/node_modules node $GITHUB_WORKSPACE/.github/workflows/scripts/storefront-checkout.js http://localhost:3001 http://localhost:3000/shop-api
+
+    # Job 6: Run `vendure migrate upgrade preview` of the published CLI on a Vendure 3 project, as
     # `npx @vendure/cli` runs it. The v3 project comes from the public registry, with the v3
     # release of `@vendure/create`, and has a SQLite database with the sample data. The CLI comes
     # from Verdaccio. The check is in upgrade-preview-smoke.js: the exit code, the JSON output and
