@@ -1611,6 +1611,34 @@ describe('readChannelsEntityMapping()', () => {
         });
     });
 
+    it('refuses to skip an entity that packages declare with different join tables, until each is named', () => {
+        const declared = [
+            {
+                package: 'a-plugin',
+                entity: 'Quote',
+                shape: 'StoreRecord' as const,
+                channelJoinTable: 'a_quote',
+            },
+            { package: 'b-plugin', entity: 'Quote', shape: 'Owned' as const, channelJoinTable: 'b_quote' },
+        ];
+        expect(() => readChannelsEntityMapping({ entities: { Quote: 'Skip' } }, declared)).toThrow(
+            'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
+                'and does not name each of these join tables with a "channelJoinTable" (a short "Skip" names none): ' +
+                'Quote (a_quote, b_quote) by a-plugin, b-plugin',
+        );
+        expect(
+            readChannelsEntityMapping(
+                {
+                    entities: {
+                        Quote: { shape: 'Skip', channelJoinTable: 'b_quote' },
+                        OldQuote: { shape: 'Skip', channelJoinTable: 'a_quote' },
+                    },
+                },
+                declared,
+            )?.skipped,
+        ).toEqual({ OldQuote: 'a-plugin', Quote: 'b-plugin' });
+    });
+
     it('checks vendure-v4-entities.json before any file is written', () => {
         fs.writeFileSync(path.join(dir, 'vendure-v4-entities.json'), JSON.stringify({ Review: 'Pool' }));
         try {

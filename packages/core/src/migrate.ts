@@ -12,6 +12,7 @@ import {
     UPGRADE_ENTITY_MAPPING_FILE,
     UPGRADE_ENTITY_SKIP,
     UpgradeEntity,
+    UpgradeEntityConflict,
     UpgradeStep,
     upgradeStepOptions,
     upgradeStepsOfPhase,
@@ -2002,6 +2003,35 @@ export interface EntityMappingOfUpgrade {
     skipped?: Record<string, string | null>;
 }
 
+/** Throws when plugin packages declare entities differently, or a skipped entity's join tables are not named. */
+function assertNoEntityConflicts(conflicts: UpgradeEntityConflict[]): void {
+    const describe = (list: UpgradeEntityConflict[]) =>
+        list
+            .map(
+                c =>
+                    `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
+            )
+            .join('; ');
+    const differently = conflicts.filter(c => !c.skipped);
+    if (differently.length) {
+        throw new Error(
+            'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
+                describe(differently) +
+                `. Give each of these entities its v4 shape in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
+        );
+    }
+    const skippedUnnamed = conflicts.filter(c => c.skipped);
+    if (skippedUnnamed.length) {
+        throw new Error(
+            'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
+                'and does not name each of these join tables with a "channelJoinTable" (a short "Skip" names none): ' +
+                describe(skippedUnnamed) +
+                `. In the "entities" of ${UPGRADE_DECISIONS_FILE}, give each join table an entry with its name, ` +
+                'for example { "shape": "Skip", "channelJoinTable": "<table>" }.',
+        );
+    }
+}
+
 /**
  * The `entities` of the decisions, or else the content of `vendure-v4-entities.json`, with the
  * entities that the plugin packages declare in their package.json (by default, those of the
@@ -2035,18 +2065,7 @@ export function readChannelsEntityMapping(
         };
     }
     const merged = mergeUpgradeEntityMapping(project?.mapping, packageEntities);
-    if (merged.conflicts.length) {
-        throw new Error(
-            'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
-                merged.conflicts
-                    .map(
-                        c =>
-                            `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
-                    )
-                    .join('; ') +
-                `. Give each of these entities its v4 shape in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
-        );
-    }
+    assertNoEntityConflicts(merged.conflicts);
     const packages: Record<string, string> = {};
     const skipped: Record<string, string | null> = {};
     for (const entity of merged.entities) {
@@ -2572,7 +2591,7 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
         const result = await backfillOrderPricingSnapshot(queryRunner, {
 ${options.join('\n')}
         });
-        console.log(\`The order pricing backfill converted \${result.orders} orders in \${result.seconds} s.\`);
+        console.log(\`The order pricing backfill converted \${result.orders} orders and \${result.detachedShippingLines} shipping lines of no order in \${result.seconds} s.\`);
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {

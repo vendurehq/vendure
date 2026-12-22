@@ -188,6 +188,15 @@ export interface OrderPricingBackfillResult {
     importedOrders: number;
     /** The shipping lines with no ShippingMethod created for imported orders. */
     importedShippingLines: number;
+    /**
+     * @description
+     * The shipping lines that belong to no order (their `orderId` is NULL, which v3 can leave
+     * behind), whose snapshot columns were filled, so that the constraints migration can make
+     * them NOT NULL. They are not counted in `shippingLines`.
+     *
+     * @since 4.0.0
+     */
+    detachedShippingLines: number;
     /** The orders that got a difference surcharge, by kind. */
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     /**
@@ -297,6 +306,7 @@ function emptyResult(): OrderPricingBackfillResult {
         v38UpgradedAt: null,
         importedOrders: 0,
         importedShippingLines: 0,
+        detachedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
         repricedCarts: 0,
         differenceBySize: {},
@@ -1547,6 +1557,9 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  *   `{ source: 'v3-import' }` for an imported order
  * - an order whose stored values break an invariant of the snapshot is written as it is, and
  *   counted in the result
+ * - a shipping line that belongs to no order (its `orderId` is NULL, which v3 can leave behind)
+ *   gets its snapshot values from its own stored list price, adjustments and tax lines, and is
+ *   counted in `detachedShippingLines`
  *
  * When `@vendure/v4-upgrade-plugin` backfilled the orders on 3.x, its `v4_upgrade_state` table
  * holds a high-water mark, and the orders that changed at or after it are backfilled again. Their
@@ -1585,7 +1598,7 @@ export async function backfillOrderPricingSnapshot(
     const state = await readUpgradeState(queryRunner, t);
     const changed = state ? await markChangedOrders(queryRunner, t, state) : 0;
     const result = await runWorkers(queryRunner, options, v38);
-    const detached = await backfillDetachedShippingLines(queryRunner, t);
+    result.detachedShippingLines = await backfillDetachedShippingLines(queryRunner, t);
     result.ordersChangedSinceMark = changed;
     const since = v38.since;
     result.v38UpgradedAt = since ?? null;
@@ -1602,7 +1615,9 @@ export async function backfillOrderPricingSnapshot(
             `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
             `${result.violationOrders.length} order(s) with an invariant violation. ` +
             `v3.8 taken as from ${since ? since.toISOString() : v38.ran ? 'now: no order priced on 3.8' : 'never'}.` +
-            (detached ? ` Priced ${detached} shipping line(s) that belong to no order.` : ''),
+            (result.detachedShippingLines
+                ? ` Priced ${result.detachedShippingLines} shipping line(s) that belong to no order.`
+                : ''),
     );
     return result;
 }
@@ -1618,7 +1633,7 @@ async function backfillDetachedShippingLines(queryRunner: QueryRunner, t: Backfi
     const properties = ['id', 'listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines'];
     const rows: any[] = await queryRunner.query(
         `SELECT ${properties.map(p => `${t.col(s, p)} AS ${t.esc(p)}`).join(', ')} FROM ${t.table(s)}
-         WHERE ${t.col(s, 'order')} IS NULL AND ${t.col(s, 'price')} IS NULL`,
+         WHERE ${detachedShippingLinesWhere(t)}`,
     );
     if (!rows.length) {
         return 0;
@@ -1640,11 +1655,26 @@ async function backfillDetachedShippingLines(queryRunner: QueryRunner, t: Backfi
     return values.length;
 }
 
+/** The shipping lines that {@link backfillDetachedShippingLines} fills. */
+function detachedShippingLinesWhere(t: BackfillTables): string {
+    const s = t.shipping;
+    return `${t.col(s, 'order')} IS NULL AND ${t.col(s, 'price')} IS NULL`;
+}
+
+/** The number of shipping lines that {@link backfillDetachedShippingLines} fills. Reads only. */
+async function countDetachedShippingLines(queryRunner: QueryRunner, t: BackfillTables): Promise<number> {
+    const [row] = await queryRunner.query(
+        `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.shipping)} WHERE ${detachedShippingLinesWhere(t)}`,
+    );
+    return Number(row?.count ?? 0);
+}
+
 /**
  * @description
  * Reports what {@link backfillOrderPricingSnapshot} would do, and writes nothing: the orders, the
- * imported orders, the orders that would get a difference surcharge and the orders whose stored
- * values break an invariant of the snapshot. It also writes a sample of `sampleOrders` orders,
+ * imported orders, the orders that would get a difference surcharge, the orders whose stored
+ * values break an invariant of the snapshot and the shipping lines that belong to no order
+ * (`detachedShippingLines`). It also writes a sample of `sampleOrders` orders,
  * rolls it back, and estimates from it how long the backfill takes. Run it on a copy of the
  * production database, with the options the migration will use.
  *
@@ -1674,6 +1704,7 @@ export async function previewOrderPricingBackfill(
     const ordersToBackfill = Number(row?.count ?? 0);
     const result = await runWorkers(queryRunner, { ...options, redoSince, readOnly: true }, v38);
     result.v38UpgradedAt = v38.since ?? null;
+    result.detachedShippingLines = await countDetachedShippingLines(queryRunner, t);
     const sampleOrders = Math.min(options.sampleOrders ?? 20000, ordersToBackfill);
     const sample = sampleOrders
         ? await runWorkers(queryRunner, { ...options, redoSince, rollback: true, limit: sampleOrders }, v38)

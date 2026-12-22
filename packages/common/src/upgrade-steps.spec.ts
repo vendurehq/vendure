@@ -345,6 +345,102 @@ describe('mergeUpgradeEntityMapping()', () => {
         expect(merged.mapping).toEqual({ Quote: 'Skip' });
     });
 
+    it('refuses a short Skip of an entity that packages declare with different join tables', () => {
+        const packages = [
+            declared('a-plugin', 'Quote', 'StoreRecord', 'a_quote_channels'),
+            declared('b-plugin', 'Quote', 'Owned', 'b_quote_channels'),
+        ];
+        for (const order of [packages, [...packages].reverse()]) {
+            const merged = mergeUpgradeEntityMapping({ Quote: 'Skip' }, order);
+            expect(merged.conflicts).toEqual([
+                {
+                    entities: ['Quote'],
+                    channelJoinTables: ['a_quote_channels', 'b_quote_channels'],
+                    packages: ['a-plugin', 'b-plugin'],
+                    skipped: true,
+                },
+            ]);
+        }
+    });
+
+    it('takes the join table that a long Skip names, and needs each other declared join table named', () => {
+        const packages = [
+            declared('a-plugin', 'Quote', 'StoreRecord', 'a_quote_channels'),
+            declared('b-plugin', 'Quote', 'Owned', 'b_quote_channels'),
+        ];
+        const one = mergeUpgradeEntityMapping(
+            { Quote: { shape: 'Skip', channelJoinTable: 'b_quote_channels' } },
+            packages,
+        );
+        expect(one.conflicts).toEqual([
+            {
+                entities: ['Quote'],
+                channelJoinTables: ['a_quote_channels'],
+                packages: ['a-plugin'],
+                skipped: true,
+            },
+        ]);
+
+        const both = mergeUpgradeEntityMapping(
+            {
+                Quote: { shape: 'Skip', channelJoinTable: 'b_quote_channels' },
+                OtherQuote: { shape: 'Skip', channelJoinTable: 'a_quote_channels' },
+            },
+            packages,
+        );
+        expect(both.conflicts).toEqual([]);
+        expect(both.mapping).toEqual({
+            Quote: { shape: 'Skip', channelJoinTable: 'b_quote_channels' },
+            OtherQuote: { shape: 'Skip', channelJoinTable: 'a_quote_channels' },
+        });
+        // Each entry names the package whose join table it skips, whatever the order of the packages
+        for (const order of [packages, [...packages].reverse()]) {
+            const merged = mergeUpgradeEntityMapping(
+                {
+                    Quote: { shape: 'Skip', channelJoinTable: 'b_quote_channels' },
+                    OtherQuote: { shape: 'Skip', channelJoinTable: 'a_quote_channels' },
+                },
+                order,
+            );
+            expect(merged.entities.map(e => [e.entity, e.channelJoinTable, e.package])).toEqual([
+                ['OtherQuote', 'a_quote_channels', 'a-plugin'],
+                ['Quote', 'b_quote_channels', 'b-plugin'],
+            ]);
+        }
+    });
+
+    it('refuses a short Skip of such an entity even when other entries name each join table', () => {
+        const merged = mergeUpgradeEntityMapping(
+            {
+                Quote: 'Skip',
+                AQuote: { shape: 'Skip', channelJoinTable: 'a_quote_channels' },
+                BQuote: { shape: 'Skip', channelJoinTable: 'b_quote_channels' },
+            },
+            [
+                declared('a-plugin', 'Quote', 'StoreRecord', 'a_quote_channels'),
+                declared('b-plugin', 'Quote', 'Owned', 'b_quote_channels'),
+            ],
+        );
+        expect(merged.conflicts).toEqual([
+            {
+                entities: ['Quote'],
+                channelJoinTables: ['a_quote_channels', 'b_quote_channels'],
+                packages: ['a-plugin', 'b-plugin'],
+                skipped: true,
+            },
+        ]);
+    });
+
+    it('skips an entity that packages declare with the same join table', () => {
+        const merged = mergeUpgradeEntityMapping({ Quote: 'Skip' }, [
+            declared('a-plugin', 'Quote', 'StoreRecord', 'quote_channels'),
+            declared('b-plugin', 'Quote', 'Owned', 'quote_channels'),
+        ]);
+
+        expect(merged.conflicts).toEqual([]);
+        expect(merged.mapping).toEqual({ Quote: { shape: 'Skip', channelJoinTable: 'quote_channels' } });
+    });
+
     it('names the default join table as TypeORM does', () => {
         expect(defaultChannelJoinTable('QuoteTemplate')).toBe('quote_template_channels_channel');
         expect(defaultChannelJoinTable('B2BAccount')).toBe('b2_b_account_channels_channel');

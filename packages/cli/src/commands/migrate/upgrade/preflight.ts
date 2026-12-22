@@ -1,6 +1,7 @@
 import {
     defaultChannelJoinTable,
     MergedUpgradeEntityMapping,
+    UpgradeEntityConflict,
     UPGRADE_ENTITY_SKIP,
     UPGRADE_DECISIONS_FILE,
     UPGRADE_ENTITY_MAPPING_FILE,
@@ -316,12 +317,9 @@ async function migrationFindings(
     return { findings: [], pending };
 }
 
-/**
- * The findings of the entities that plugin packages declare: the conflicts between packages, and
- * the declarations that the project's entity mapping overrides.
- */
-function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
-    const findings: Finding[] = mapping.conflicts.map(conflict => ({
+/** Packages that declare one entity, or one join table, differently. */
+function packageConflictFinding(conflict: UpgradeEntityConflict): Finding {
+    return {
         code: PREFLIGHT_CODES.entitiesPackageConflict,
         severity: 'blocker',
         message:
@@ -332,7 +330,40 @@ function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
             description: `Give ${conflict.entities.join(', ')} the v4 shape under "entities" in ${UPGRADE_DECISIONS_FILE}`,
         },
         docs: DOCS_PLUGIN_UPGRADE_STEPS,
-    }));
+    };
+}
+
+/**
+ * The finding of an entity that the project's mapping skips, which packages declare with different
+ * join tables: the mapping must name each of them, as the upgrade does not guess which one is the
+ * entity's.
+ */
+function skippedTablesFinding(conflict: UpgradeEntityConflict): Finding {
+    const tables = conflict.channelJoinTables.join(', ');
+    return {
+        code: PREFLIGHT_CODES.entitiesPackageConflict,
+        severity: 'blocker',
+        message:
+            `The entity mapping skips ${conflict.entities.join(', ')}, which the packages ` +
+            `${conflict.packages.join(', ')} declare with different v3 join tables, and does not name ` +
+            `the join tables ${tables} with a "channelJoinTable". A short "Skip" names none of them.`,
+        fix: {
+            description:
+                `Give each of ${tables} an entry under "entities" in ${UPGRADE_DECISIONS_FILE}, ` +
+                'for example { "shape": "Skip", "channelJoinTable": "<table>" }',
+        },
+        docs: DOCS_PLUGIN_UPGRADE_STEPS,
+    };
+}
+
+/**
+ * The findings of the entities that plugin packages declare: the conflicts between packages, and
+ * the declarations that the project's entity mapping overrides.
+ */
+function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
+    const findings: Finding[] = mapping.conflicts.map(conflict =>
+        conflict.skipped ? skippedTablesFinding(conflict) : packageConflictFinding(conflict),
+    );
     const skipped = mapping.entities.filter(e => e.shape === UPGRADE_ENTITY_SKIP);
     const skippedTables = new Set(skipped.map(e => e.channelJoinTable));
     // A skipped declaration is reported as skipped
