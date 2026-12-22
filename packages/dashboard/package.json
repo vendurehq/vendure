@@ -136,6 +136,7 @@
         "zod": "^3.25.0 || ^4.0.0"
     },
     "devDependencies": {
+        "@base-ui/react": "^1.8.0",
         "@playwright/test": "^1.58.2",
         "@storybook/addon-a11y": "^10.4.6",
         "@storybook/addon-docs": "^10.4.6",
