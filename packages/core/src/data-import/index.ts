@@ -5,4 +5,4 @@ export * from './providers/asset-importer/asset-importer';
 export * from './providers/import-parser/import-parser';
 export * from './types';
 export * from './presets/index';
-export type { BaseDataResult, BaseDataServices } from './base-data/seed-base-data';
+export type { BaseDataResult } from './base-data/seed-base-data';

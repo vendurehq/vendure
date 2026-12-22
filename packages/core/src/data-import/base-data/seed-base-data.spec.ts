@@ -91,7 +91,7 @@ describe('seedBaseData()', () => {
         ));
 
     it('throws an unknown default zone, or reports it as a failed step', async () => {
-        const badPlan = plan({ market: { defaultZone: 'EU' } });
+        const badPlan = plan({ defaultZone: 'EU' });
         await expect(
             seedBaseData(ctx, fakeServices() as unknown as BaseDataServices, badPlan),
         ).rejects.toThrow(

@@ -225,6 +225,14 @@ describe('ShippingMethod resolver', () => {
                         name: 'taxRate',
                         type: 'float',
                     },
+                    {
+                        ui: null,
+                        description:
+                            'Uses the rate of the default tax category for the destination of the order. The tax rate above applies only when that category has no rate for the destination',
+                        label: 'Tax by destination',
+                        name: 'taxByDestination',
+                        type: 'boolean',
+                    },
                 ],
                 code: 'default-shipping-calculator',
                 description: 'Default Flat-Rate Shipping Calculator',

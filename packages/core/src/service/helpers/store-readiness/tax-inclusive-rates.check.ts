@@ -75,7 +75,12 @@ export class TaxInclusiveRatesCheck implements StoreReadinessCheck {
         const categories = await this.connection
             .getRepository(ctx, TaxCategory)
             .find({ where: { id: In(categoryIds) }, order: { id: 'ASC' } });
-        const taxTargets = await resolveTaxTargets(ctx, input, this.configService.taxOptions.taxZoneStrategy);
+        const taxTargets = await resolveTaxTargets(
+            ctx,
+            input,
+            defaultMarket,
+            this.configService.taxOptions.taxZoneStrategy,
+        );
         const defaultZoneTargets = taxTargets.filter(target => idsAreEqual(target.zone.id, defaultZoneId));
         const shipsOutsideZone = taxTargets.some(
             target => target.countryCode != null && !idsAreEqual(target.zone.id, defaultZoneId),
