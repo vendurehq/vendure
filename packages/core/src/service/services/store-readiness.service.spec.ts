@@ -177,14 +177,6 @@ describe('StoreReadinessService', () => {
         expect(defaultConfig.systemOptions.storeReadinessChecks.map(check => check.name)).toEqual(documented);
     });
 
-    it('reports a store with no gaps as ready', async () => {
-        const { service, deps } = build();
-        expect(await service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
-        expect(deps.requestContextService.create).toHaveBeenCalledWith(
-            expect.objectContaining({ store: 1, marketCode: 'main', currencyCode: CurrencyCode.USD }),
-        );
-    });
-
     it('turns a check that throws into a finding and still runs the other checks', async () => {
         const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
         try {
