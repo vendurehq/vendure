@@ -25,7 +25,8 @@ vendure seed [options]
 | `--preset <preset>` | string | The preset to apply, for example uk. Without it, the presets are listed. |
 | `--country <country>` | string | The country option of the preset, as an ISO 3166-1 alpha-2 code, for example NZ. |
 | `--currency <currency>` | string | The currency option of the preset, as an ISO 4217 code, for example NZD. |
-| `--first-run`, `--no-first-run` | boolean | Apply the preset and scenario recorded in .vendure/create.json, once per database. Returns at once when the database is already seeded. |
+| `--first-run`, `--no-first-run` | boolean | Seed the parts recorded in .vendure/create.json, each once per database: structure, regions and sample data. Returns at once when the database is already seeded. |
+| `--sample-data`, `--no-sample-data` | boolean | With --first-run: whether to seed the sample data. By default it is seeded, except when NODE_ENV is production. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 
 ### Output
@@ -33,22 +34,28 @@ vendure seed [options]
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | `presets` (optional) | array of object | The presets, when no preset was given. |
-| `preset` (optional) | object | The preset seed. |
-| `scenario` (optional) | object | The scenario seed, with --first-run. |
+| `preset` (optional) | object | The regions, which presets set up. |
+| `structure` (optional) | object | The structure of the shop, with --first-run. |
+| `scenario` (optional) | object | The sample data, with --first-run. |
 
 ### Errors
 
 - `core.preset-unknown` (exit code 1)
 - `core.preset-invalid-option` (exit code 1)
 - `core.preset-database-not-empty` (exit code 1)
-- `core.scenario-invalid` (exit code 1)
-- `core.scenario-preset-mismatch` (exit code 1)
-- `core.scenario-already-seeded` (exit code 1)
+- `core.seed-pack-invalid` (exit code 1)
+- `core.seed-answer-invalid` (exit code 1)
+- `core.seed-regions-invalid` (exit code 1)
+- `core.seed-already-seeded` (exit code 1)
+- `core.seed-part-unfinished` (exit code 1)
+- `core.seed-shop-not-empty` (exit code 1)
+- `core.seed-after-commit-failed` (exit code 1)
 - `seed.conflicting-options` (exit code 1)
 - `seed.core-unsupported` (exit code 1)
 - `seed.config-unreadable` (exit code 1)
 - `config.resolver-failed` (exit code 1)
 - `seed.database-unreadable` (exit code 1)
+- `seed.tables-missing` (exit code 1)
 - `seed.create-record-invalid` (exit code 1)
 - `seed.failed` (exit code 1)
 
@@ -59,4 +66,5 @@ vendure seed
 vendure seed --preset uk
 vendure seed --preset single-country --country NZ --currency NZD
 vendure seed --first-run --json
+vendure seed --first-run --sample-data
 ```

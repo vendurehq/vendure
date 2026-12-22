@@ -1,0 +1,434 @@
+---
+title: "Seed Packs"
+generated: true
+---
+## SeedAnswerDefinition
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+
+An answer that a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) accepts.
+
+```ts title="Signature"
+interface SeedAnswerDefinition {
+    type: 'string' | 'number' | 'boolean' | 'string-list';
+    description: string;
+    required?: boolean;
+    default?: SeedAnswerValue;
+    choices?: readonly string[];
+}
+```
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={`'string' | 'number' | 'boolean' | 'string-list'`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### required
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### default
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedanswervalue'>SeedAnswerValue</a>`}   />
+
+
+### choices
+
+<MemberInfo kind="property" type={`readonly string[]`}   />
+
+
+
+
+</div>
+## SeedPackInput
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+
+What a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) works with.
+
+```ts title="Signature"
+interface SeedPackInput<TAnswers extends object = SeedAnswers> {
+    part: SeedPackPart;
+    answers: TAnswers;
+    earlier: Pick<SeedSentinels, 'regions' | 'structure'>;
+}
+```
+
+<div className="members-wrapper">
+
+### part
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-sentinels#seedpackpart'>SeedPackPart</a>`}   />
+
+
+### answers
+
+<MemberInfo kind="property" type={`TAnswers`}   />
+
+
+### earlier
+
+<MemberInfo kind="property" type={`Pick<<a href='/reference/typescript-api/import-export/seed-sentinels#seedsentinels'>SeedSentinels</a>, 'regions' | 'structure'>`}   />
+
+
+
+
+</div>
+## SeedPack
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="119" packageName="@vendure/core" since="4.0.0" />
+
+Code that seeds one part of a new shop: its structure, or its sample data. A package exports its
+packs as the array `seedPacks`.
+
+`seed` writes the data. It runs in the transaction that also writes the sentinel of the part, so
+a failure leaves neither, and the part is seeded again on the next run.
+
+`afterCommit` is for work that needs the committed data or cannot be rolled back, such as
+importing images or building the search index. It runs after the commit. When it fails, the next
+run calls it again, and does not call `seed`. **It must be safe to repeat**: check what is there
+before adding something. It can run in another process than `seed`, so it gets nothing that `seed`
+returned, and finds the seeded data in the database.
+
+Everything `seed` does must go through the `ctx` it is given. A RequestContext it creates, with
+`RequestContextService.create()`, takes that `ctx` as its `ctx` option, and a read uses
+`connection.getRepository(ctx, Entity)`. A context or a repository outside the transaction reads
+through another connection. That connection does not see the pack's own writes on PostgreSQL,
+MySQL and MariaDB, for example a Market the pack created, although it does on SQLite, which has
+one connection.
+
+The `ctx` acts as the SuperAdmin. In a database with one Store it has that Store. With several
+Stores it is global and has no Store.
+
+A pack of the `structure` part runs on an empty database, after [seedSharedBaseData](/reference/typescript-api/import-export/presets#seedsharedbasedata) and
+before the presets of the regions. The Markets it creates get their currency, tax and shipping
+from the region with their code, see [seedRegions](/reference/typescript-api/import-export/presets#seedregions). For a Market without a region, the
+pack can call [seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion) itself. It must not create products, orders or customers.
+Those are sample data, and later parts are only added to a shop without them.
+
+*Example*
+
+```ts
+import { SeedPack, StockLocationService } from '@vendure/core';
+
+const warehouses: SeedPack<{ locations: string[] }> = {
+    name: 'warehouses',
+    answers: {
+        locations: { type: 'string-list', description: 'The names of the warehouses', required: true },
+    },
+    async seed(ctx, app, { answers }) {
+        for (const name of answers.locations) {
+            await app.get(StockLocationService).create(ctx, { name });
+        }
+    },
+};
+
+export const seedPacks = [warehouses];
+```
+
+```ts title="Signature"
+interface SeedPack<TAnswers extends object = SeedAnswers, TResult = unknown> {
+    name: string;
+    answers?: Record<string, SeedAnswerDefinition>;
+    validate?(answers: TAnswers): { answer: string; reason: string } | undefined;
+    seed(
+        ctx: RequestContext,
+        app: INestApplicationContext,
+        input: SeedPackInput<TAnswers>,
+    ): Promise<TResult | void>;
+    afterCommit?(
+        ctx: RequestContext,
+        app: INestApplicationContext,
+        input: SeedPackInput<TAnswers>,
+    ): Promise<void>;
+}
+```
+
+<div className="members-wrapper">
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### answers
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/import-export/seed-packs#seedanswerdefinition'>SeedAnswerDefinition</a>>`}   />
+
+
+### validate
+
+<MemberInfo kind="method" type={`(answers: TAnswers) => { answer: string; reason: string } | undefined`}   />
+
+
+### seed
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, app: INestApplicationContext, input: <a href='/reference/typescript-api/import-export/seed-packs#seedpackinput'>SeedPackInput</a><TAnswers>) => Promise<TResult | void>`}   />
+
+
+### afterCommit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, app: INestApplicationContext, input: <a href='/reference/typescript-api/import-export/seed-packs#seedpackinput'>SeedPackInput</a><TAnswers>) => Promise<void>`}   />
+
+
+
+
+</div>
+## SeedPackResult
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
+
+What [seedPack](/reference/typescript-api/import-export/seed-packs#seedpack) did.
+
+- `seeded`: the data was written, and the work after the commit is done.
+- `finished`: an earlier run had written the data, and this one did the work after the commit.
+
+```ts title="Signature"
+interface SeedPackResult<TResult = unknown> {
+    status: 'seeded' | 'finished';
+    result: TResult | undefined;
+    notices: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### status
+
+<MemberInfo kind="property" type={`'seeded' | 'finished'`}   />
+
+
+### result
+
+<MemberInfo kind="property" type={`TResult | undefined`}   />
+
+
+### notices
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## validateSeedPack
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="171" packageName="@vendure/core" since="4.0.0" />
+
+Checks that `value` is a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack). Throws a [SeedError](/reference/typescript-api/import-export/presets#seederror) with the code
+`core.seed-pack-invalid` otherwise. `sourceName` names the source in the message, for example the
+package.
+
+```ts title="Signature"
+function validateSeedPack(value: unknown, sourceName: string): SeedPack
+```
+Parameters
+
+### value
+
+<MemberInfo kind="parameter" type={`unknown`} />
+
+### sourceName
+
+<MemberInfo kind="parameter" type={`string`} />
+
+## loadSeedPack
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="211" packageName="@vendure/core" since="4.0.0" />
+
+Loads the seed pack that a [SeedPackReference](/reference/typescript-api/import-export/seed-packs#seedpackreference) with a `package` source names, from the
+package's `seedPacks` export. The package is resolved from `projectDir`.
+
+```ts title="Signature"
+function loadSeedPack(reference: SeedPackReference, projectDir: string = process.cwd()): SeedPack
+```
+Parameters
+
+### reference
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedpackreference'>SeedPackReference</a>`} />
+
+### projectDir
+
+<MemberInfo kind="parameter" type={`string`} />
+
+## validateSeedAnswers
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="249" packageName="@vendure/core" since="4.0.0" />
+
+Checks the answers for a seed pack without touching a database, and returns them with the
+defaults of the pack filled in. Throws a [SeedError](/reference/typescript-api/import-export/presets#seederror) with the code
+`core.seed-answer-invalid`.
+
+```ts title="Signature"
+function validateSeedAnswers<TAnswers extends object = SeedAnswers>(pack: SeedPack<TAnswers>, answers: SeedAnswers): TAnswers
+```
+Parameters
+
+### pack
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedpack'>SeedPack</a><TAnswers>`} />
+
+### answers
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedanswers'>SeedAnswers</a>`} />
+
+## seedPack
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-pack.ts" sourceLine="313" packageName="@vendure/core" since="4.0.0" />
+
+Seeds one part of a database with a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack).
+
+The data and the sentinel of the part are written in one transaction. Then `afterCommit` runs,
+and the sentinel gets the state `complete`. When the sentinel exists with the state `committed`,
+`afterCommit` failed or was interrupted: only `afterCommit` runs, with the answers that the
+sentinel holds.
+
+It refuses with a [SeedError](/reference/typescript-api/import-export/presets#seederror):
+
+- `core.seed-pack-invalid` when the pack is not the one the reference names;
+- `core.seed-answer-invalid` when an answer is missing, unknown or invalid;
+- `core.seed-already-seeded` when the part is complete, was seeded with another pack, or came
+  with a restored database;
+- `core.seed-part-unfinished` when the work after the commit of an earlier part is not done;
+- `core.seed-shop-not-empty` when the database already holds data. Without the sentinel of an
+  earlier part, that is any country, zone, tax category, tax rate, shipping method, product, order
+  or customer, or more than one Store. With one, it is any product, order or customer. Deleted
+  ones count too.
+
+It throws `core.seed-after-commit-failed` when `afterCommit` failed.
+
+```ts title="Signature"
+function seedPack<TAnswers extends object = SeedAnswers, TResult = unknown>(app: INestApplicationContext, part: SeedPackPart, reference: SeedPackReference, pack: SeedPack<TAnswers, TResult>): Promise<SeedPackResult<TResult>>
+```
+Parameters
+
+### app
+
+<MemberInfo kind="parameter" type={`INestApplicationContext`} />
+
+### part
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-sentinels#seedpackpart'>SeedPackPart</a>`} />
+
+### reference
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedpackreference'>SeedPackReference</a>`} />
+
+### pack
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedpack'>SeedPack</a><TAnswers, TResult>`} />
+
+## SeedAnswerValue
+
+<GenerationInfo sourceFile="packages/common/src/create-record.ts" sourceLine="40" packageName="@vendure/common" since="4.0.0" />
+
+The value of an answer to a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack).
+
+```ts title="Signature"
+type SeedAnswerValue = string | number | boolean | string[]
+```
+## SeedAnswers
+
+<GenerationInfo sourceFile="packages/common/src/create-record.ts" sourceLine="50" packageName="@vendure/common" since="4.0.0" />
+
+The answers to a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack), by name.
+
+```ts title="Signature"
+type SeedAnswers = Record<string, SeedAnswerValue>
+```
+## SeedSource
+
+<GenerationInfo sourceFile="packages/common/src/create-record.ts" sourceLine="62" packageName="@vendure/common" since="4.0.0" />
+
+Where the code of a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) comes from: `@vendure/cli` itself, or a package of the
+project. `version` is the version that was chosen. It is kept for reference: another version of
+the same source does not seed a database again.
+
+```ts title="Signature"
+type SeedSource = | { type: 'cli'; version: string }
+    | { type: 'package'; package: string; version: string }
+```
+## SeedPackReference
+
+<GenerationInfo sourceFile="packages/common/src/create-record.ts" sourceLine="74" packageName="@vendure/common" since="4.0.0" />
+
+Names a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack), and gives the answers for it.
+
+```ts title="Signature"
+interface SeedPackReference {
+    name: string;
+    source: SeedSource;
+    answers: SeedAnswers;
+}
+```
+
+<div className="members-wrapper">
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### source
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedsource'>SeedSource</a>`}   />
+
+
+### answers
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedanswers'>SeedAnswers</a>`}   />
+
+
+
+
+</div>
+## CreateRecordRegion
+
+<GenerationInfo sourceFile="packages/common/src/create-record.ts" sourceLine="91" packageName="@vendure/common" since="4.0.0" />
+
+A region a project sells in: a preset for one Market. It has the fields of
+[MarketRegionInput](/reference/typescript-api/import-export/presets#marketregioninput).
+
+```ts title="Signature"
+interface CreateRecordRegion {
+    preset: string;
+    options: Record<string, string>;
+    marketCode?: string;
+    countries?: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### preset
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### options
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+
+### marketCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### countries
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>

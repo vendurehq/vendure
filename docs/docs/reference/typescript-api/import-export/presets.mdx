@@ -62,21 +62,22 @@ interface BaseDataResult {
 </div>
 ## applyPreset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="51" packageName="@vendure/core" since="4.0.0" />
 
 Applies a base-data preset to the only Store, in one transaction. The preset's data and the
-`vendure.seed.preset` sentinel commit together, or nothing is written.
+`vendure.seed.regions` sentinel commit together, or nothing is written.
 
 The preset sets up the default Market of the Store, which may sell to every country. The other
-Markets of the Store, if there are any, get the zone of the preset. For a Store with a preset for
-each Market, use [seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion).
+Markets of the Store, if there are any, get the zone of the preset. For a preset for each Market,
+use [seedRegions](/reference/typescript-api/import-export/presets#seedregions).
 
 It refuses with a [SeedError](/reference/typescript-api/import-export/presets#seederror):
 
 - `core.preset-unknown` or `core.preset-invalid-option` when the name or the options are wrong;
 - `core.preset-database-not-empty` when the database is not empty: it has countries, zones,
-  tax categories or rates, shipping methods, products, more than one Store, or a preset sentinel.
-  Payment methods do not count, as a payment plugin can create its method when it starts.
+  tax categories or rates, shipping methods, products, orders, customers, more than one Store, or
+  a sentinel of the regions. Payment methods do not count, as a payment plugin can create its
+  method when it starts.
 
 Errors are never swallowed: any failure rolls the transaction back and is thrown.
 
@@ -654,7 +655,7 @@ interface Preset {
 </div>
 ## SeedErrorCode
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
 
 The codes of a [SeedError](/reference/typescript-api/import-export/presets#seederror).
 
@@ -663,24 +664,36 @@ The codes of a [SeedError](/reference/typescript-api/import-export/presets#seede
   `{preset, option, reason}`.
 - `core.preset-database-not-empty`: the database already has setup data or a preset sentinel.
   Details: [PresetDatabaseNotEmptyDetails](/reference/typescript-api/import-export/presets#presetdatabasenotemptydetails).
-- `core.scenario-invalid`: a scenario pack could not be loaded, or its manifest is invalid.
-  Details: `{package, reason}`.
-- `core.scenario-preset-mismatch`: the database was not seeded with the scenario's preset.
-  Details: `{scenario, preset, appliedPreset?}`.
-- `core.scenario-already-seeded`: the database was already seeded with a scenario. Details:
-  `{appliedScenario}`.
+- `core.seed-pack-invalid`: a seed pack could not be loaded, or is not valid. Details:
+  `{source, reason}`.
+- `core.seed-answer-invalid`: an answer for a seed pack is missing, unknown or invalid. Details:
+  `{pack, answer, reason}`.
+- `core.seed-regions-invalid`: the regions do not fit together, or do not fit the Markets of the
+  database. Details: `{reason}`.
+- `core.seed-already-seeded`: the part was already seeded, or came with a restored database.
+  Details: `{part, name}`.
+- `core.seed-part-unfinished`: the work after the commit of an earlier part is not done. Details:
+  `{part, unfinished}`.
+- `core.seed-shop-not-empty`: the database already holds data the part cannot be added to.
+  Details: `{part, reason}`.
+- `core.seed-after-commit-failed`: the data was committed, and the work after it failed. The next
+  run repeats that work. Details: `{part, pack, reason}`.
 
 ```ts title="Signature"
 type SeedErrorCode = | 'core.preset-unknown'
     | 'core.preset-invalid-option'
     | 'core.preset-database-not-empty'
-    | 'core.scenario-invalid'
-    | 'core.scenario-preset-mismatch'
-    | 'core.scenario-already-seeded'
+    | 'core.seed-pack-invalid'
+    | 'core.seed-answer-invalid'
+    | 'core.seed-regions-invalid'
+    | 'core.seed-already-seeded'
+    | 'core.seed-part-unfinished'
+    | 'core.seed-shop-not-empty'
+    | 'core.seed-after-commit-failed'
 ```
 ## SeedErrorFix
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
 
 One way to fix a [SeedError](/reference/typescript-api/import-export/presets#seederror). It is the `Fix` type of `@vendure/common`. None of the seed
 errors can be fixed by a command, so these fixes carry only a `description`.
@@ -690,7 +703,7 @@ type SeedErrorFix = Fix
 ```
 ## PresetDatabaseNotEmptyDetails
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
 
 What the database already holds when [applyPreset](/reference/typescript-api/import-export/presets#applypreset) refuses to run.
 
@@ -702,8 +715,11 @@ interface PresetDatabaseNotEmptyDetails {
     taxCategories: number;
     shippingMethods: number;
     products: number;
+    orders: number;
+    customers: number;
     stores: number;
     appliedPreset?: string;
+    restoredFrom?: string;
 }
 ```
 
@@ -739,6 +755,16 @@ interface PresetDatabaseNotEmptyDetails {
 <MemberInfo kind="property" type={`number`}   />
 
 
+### orders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### customers
+
+<MemberInfo kind="property" type={`number`}   />
+
+
 ### stores
 
 <MemberInfo kind="property" type={`number`}   />
@@ -749,14 +775,19 @@ interface PresetDatabaseNotEmptyDetails {
 <MemberInfo kind="property" type={`string`}   />
 
 
+### restoredFrom
+
+<MemberInfo kind="property" type={`string`}   />
+
+
 
 
 </div>
 ## SeedError
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
 
-An error thrown by [applyPreset](/reference/typescript-api/import-export/presets#applypreset) or [seedScenario](/reference/typescript-api/import-export/scenarios#seedscenario). It carries a namespaced
+An error thrown by [applyPreset](/reference/typescript-api/import-export/presets#applypreset), [seedRegions](/reference/typescript-api/import-export/presets#seedregions) or [seedPack](/reference/typescript-api/import-export/seed-packs#seedpack). It carries a namespaced
 [SeedErrorCode](/reference/typescript-api/import-export/presets#seederrorcode), the details the message was built from, and fixes.
 
 ```ts title="Signature"
@@ -764,7 +795,14 @@ class SeedError<Details = any> extends Error {
     readonly vendureCode: SeedErrorCode;
     readonly details: Details;
     readonly fix: SeedErrorFix[];
-    constructor(options: { code: SeedErrorCode; message: string; details: Details; fix?: SeedErrorFix[] })
+    readonly cause?: unknown;
+    constructor(options: {
+        code: SeedErrorCode;
+        message: string;
+        details: Details;
+        fix?: SeedErrorFix[];
+        cause?: unknown;
+    })
 }
 ```
 * Extends: Error
@@ -788,12 +826,17 @@ class SeedError<Details = any> extends Error {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#seederrorfix'>SeedErrorFix</a>[]`}   />
 
 
+### cause
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
 
 
 </div>
 ## isSeedError
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="94" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="123" packageName="@vendure/core" since="4.0.0" />
 
 Whether `error` is a [SeedError](/reference/typescript-api/import-export/presets#seederror). It checks the shape, not the class, because the CLI can
 load a different copy of this package than the project.
@@ -806,4 +849,82 @@ Parameters
 ### error
 
 <MemberInfo kind="parameter" type={`unknown`} />
+
+## SeedRegionsResult
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-regions.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+What [seedRegions](/reference/typescript-api/import-export/presets#seedregions) did.
+
+```ts title="Signature"
+interface SeedRegionsResult {
+    created: BaseDataResult;
+    notices: string[];
+    regions: MarketRegionResult[];
+}
+```
+
+<div className="members-wrapper">
+
+### created
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#basedataresult'>BaseDataResult</a>`}   />
+
+
+### notices
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### regions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#marketregionresult'>MarketRegionResult</a>[]`}   />
+
+
+
+
+</div>
+## seedRegions
+
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-regions.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+
+Seeds the `regions` part of a database: the base data that all Markets share, then each region with
+[seedMarketRegion](/reference/typescript-api/import-export/presets#seedmarketregion). The data and the `vendure.seed.regions` sentinel commit together, or
+nothing is written.
+
+A region with a `marketCode` sets up the Market with that code, in whichever Store has it. When there
+is none, the Market is created in the first Store. A region without a `marketCode` sets up the
+default Market of the first Store.
+
+It refuses with a [SeedError](/reference/typescript-api/import-export/presets#seederror):
+
+- `core.preset-unknown` or `core.preset-invalid-option` when a region is wrong;
+- `core.seed-regions-invalid` when there is no region, when two regions name the same Market, when
+  several Stores have a Market with the code, or when the default Market of a Store would have no
+  tax zone. No product can be created in such a Market;
+- `core.seed-already-seeded` when the regions were seeded before;
+- `core.seed-part-unfinished` when the work after the commit of the structure is not done;
+- `core.seed-shop-not-empty` when the database already holds data, see [seedPack](/reference/typescript-api/import-export/seed-packs#seedpack).
+
+*Example*
+
+```ts
+await seedRegions(app, [
+    { preset: 'eu', options: { country: 'DE' }, countries: ['DE', 'FR'] },
+    { marketCode: 'uk', preset: 'uk', options: {} },
+]);
+```
+
+```ts title="Signature"
+function seedRegions(app: INestApplicationContext, regions: CreateRecordRegion[]): Promise<SeedRegionsResult>
+```
+Parameters
+
+### app
+
+<MemberInfo kind="parameter" type={`INestApplicationContext`} />
+
+### regions
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/import-export/seed-packs#createrecordregion'>CreateRecordRegion</a>[]`} />
 
