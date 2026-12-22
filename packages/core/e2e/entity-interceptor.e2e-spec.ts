@@ -51,8 +51,11 @@ import {
     getProductSimpleDocument,
     updateProductDocument,
     updateProductVariantsDocument,
+    deleteProductOptionDocument,
+    updatePriceListDocument,
+    createCustomerGroup2Document,
 } from './graphql/shared-definitions';
-
+import { createPriceListDocument } from './utils/marketplace-fixture';
 type Intercepted = Tag | InterceptedNote | InterceptedEvent;
 
 interface InterceptorCall {
@@ -424,7 +427,7 @@ describe('EntityInterceptor', () => {
         it('rejects the delete of a row which save() removes from a relation', async () => {
             const groupIds: string[] = [];
             for (const name of ['Wholesale', 'Retail']) {
-                const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
+                const { createCustomerGroup } = await adminClient.query(createCustomerGroup2Document, {
                     input: { name },
                 });
                 groupIds.push(createCustomerGroup.id);
@@ -939,39 +942,6 @@ const createInterceptedNoteWithoutTransactionDocument = gql`
 const createInterceptedNoteBeforeManualTransactionDocument = gql`
     mutation CreateInterceptedNoteBeforeManualTransaction($value: String!) {
         createInterceptedNoteBeforeManualTransaction(value: $value) {
-            id
-        }
-    }
-`;
-
-const deleteProductOptionDocument = graphql(`
-    mutation DeleteProductOption($id: ID!) {
-        deleteProductOption(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const createCustomerGroupDocument = gql`
-    mutation CreateCustomerGroup($input: CreateCustomerGroupInput!) {
-        createCustomerGroup(input: $input) {
-            id
-        }
-    }
-`;
-
-const createPriceListDocument = gql`
-    mutation CreatePriceList($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-
-const updatePriceListDocument = gql`
-    mutation UpdatePriceList($input: UpdatePriceListInput!) {
-        updatePriceList(input: $input) {
             id
         }
     }

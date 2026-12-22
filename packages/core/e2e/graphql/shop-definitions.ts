@@ -1599,3 +1599,191 @@ export const registerSellerDocument = graphql(`
         }
     }
 `);
+
+export const getPurchasableDocument = graphql(`
+    query GetPurchasable($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+            }
+        }
+    }
+`);
+
+export const shopProductsDocument = graphql(`
+    query ShopProducts($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+            }
+        }
+    }
+`);
+
+export const buyerPricesDocument = graphql(`
+    query BuyerPrices($input: [BuyerPriceInput!]!) {
+        buyerPrices(input: $input) {
+            productVariantId
+            price
+            priceWithTax
+        }
+    }
+`);
+
+export const setCustomer2Document = graphql(`
+    mutation SetCustomer2($input: CreateCustomerInput!) {
+        setCustomerForOrder(input: $input) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const removeAllLinesDocument = graphql(`
+    mutation RemoveAllLines {
+        removeAllOrderLines {
+            ... on Order {
+                id
+            }
+        }
+    }
+`);
+
+export const addItemDocument = graphql(`
+    mutation AddItem($productVariantId: ID!, $quantity: Int!) {
+        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+            ... on Order {
+                id
+                code
+                lines {
+                    id
+                    quantity
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+            ... on InsufficientStockError {
+                quantityAvailable
+            }
+        }
+    }
+`);
+
+export const setAddressDocument = graphql(`
+    mutation SetAddress($input: CreateAddressInput!) {
+        setOrderShippingAddress(input: $input) {
+            ... on Order {
+                id
+            }
+        }
+    }
+`);
+
+export const eligibleShippingDocument = graphql(`
+    query EligibleShipping {
+        eligibleShippingMethods {
+            id
+        }
+    }
+`);
+
+export const setShippingDocument = graphql(`
+    mutation SetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
+            ... on Order {
+                id
+            }
+        }
+    }
+`);
+
+export const transitionDocument = graphql(`
+    mutation Transition($state: String!) {
+        transitionOrderToState(state: $state) {
+            ... on Order {
+                id
+                state
+            }
+            ... on OrderStateTransitionError {
+                transitionError
+            }
+        }
+    }
+`);
+
+export const addPayment2Document = graphql(`
+    mutation AddPayment2($input: PaymentInput!) {
+        addPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const shopProductStockDocument = graphql(`
+    query ShopProductStock($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                stockLevel
+            }
+        }
+    }
+`);
+
+export const shopCollectionDocument = graphql(`
+    query ShopCollection($id: ID!) {
+        collection(id: $id) {
+            id
+        }
+    }
+`);
+
+export const addItem2Document = graphql(`
+    mutation AddItem2($productVariantId: ID!, $quantity: Int!) {
+        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+            ... on Order {
+                id
+            }
+        }
+    }
+`);
+
+export const addItemWithFieldsDocument = graphql(`
+    mutation AddItemWithFields(
+        $productVariantId: ID!
+        $quantity: Int!
+        $customFields: OrderLineCustomFieldsInput
+    ) {
+        addItemToOrder(
+            productVariantId: $productVariantId
+            quantity: $quantity
+            customFields: $customFields
+        ) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);

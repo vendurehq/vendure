@@ -57,6 +57,7 @@ import {
     updateCustomerDocument,
     updateCustomerNoteDocument,
     verifyCustomerAccountDocument,
+    createCustomerPoolIdDocument,
 } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
@@ -995,7 +996,7 @@ describe('Customer resolver', () => {
             // on a Store with its own pool must not be able to reach it by id.
             // A customer pool and a Store of another pool are created in a global context
             adminClient.setSalesChannelToken(null);
-            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolIdDocument, {
                 input: { code: 'verify-scope-pool' },
             });
             const { token } = await createStore(adminClient, {
@@ -1292,11 +1293,3 @@ describe('Customer resolver', () => {
         });
     });
 });
-
-const createCustomerPoolDocument = graphql(`
-    mutation CreateCustomerPoolForVerify($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-        }
-    }
-`);

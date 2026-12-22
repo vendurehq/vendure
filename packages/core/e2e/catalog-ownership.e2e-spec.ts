@@ -21,6 +21,10 @@ import {
     createAdministratorDocument,
     createRoleDocument,
     duplicateEntityDocument,
+    deleteProductDocument,
+    setProductsStoreListingStatusDocument,
+    updateOwnedOptionDocument,
+    deleteVariantDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, storeScope } from './utils/role-scope';
@@ -114,14 +118,6 @@ const getOwnedProductDocument = graphql(
     `,
     [ownedProductFragment],
 );
-
-const deleteOwnedProductDocument = graphql(`
-    mutation DeleteOwnedProduct($id: ID!) {
-        deleteProduct(id: $id) {
-            result
-        }
-    }
-`);
 
 const createVariantsDocument = graphql(`
     mutation CreateOwnedVariants($input: [CreateProductVariantInput!]!) {
@@ -365,14 +361,6 @@ const getOrderOptionGroupsDocument = graphql(`
     }
 `);
 
-const deleteVariantDocument = graphql(`
-    mutation DeleteOwnedVariant($id: ID!) {
-        deleteProductVariant(id: $id) {
-            result
-        }
-    }
-`);
-
 const removeOwnedOptionGroupDocument = graphql(`
     mutation RemoveOwnedOptionGroup($productId: ID!, $optionGroupId: ID!) {
         removeOptionGroupFromProduct(productId: $productId, optionGroupId: $optionGroupId) {
@@ -391,29 +379,10 @@ const deleteOwnedOptionGroupDocument = graphql(`
     }
 `);
 
-const updateOwnedOptionDocument = graphql(`
-    mutation UpdateOwnedOption($input: UpdateProductOptionInput!) {
-        updateProductOption(input: $input) {
-            id
-            code
-        }
-    }
-`);
-
 const deleteOwnedOptionDocument = graphql(`
     mutation DeleteOwnedOption($id: ID!) {
         deleteProductOption(id: $id) {
             result
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation SetOwnedProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-            storeCode
-            status
         }
     }
 `);
@@ -507,7 +476,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         storeId: string,
         status: StoreListingStatus = StoreListingStatus.LISTED,
     ) {
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingStatusDocument, {
             input: { productIds: [productId], storeIds: [storeId], status },
         });
     }
@@ -739,7 +708,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             "a Store admin can't delete a global product",
             assertThrowsWithMessage(async () => {
                 await asStoreAdmin();
-                await adminClient.query(deleteOwnedProductDocument, { id: globalProductId });
+                await adminClient.query(deleteProductDocument, { id: globalProductId });
             }, FORBIDDEN),
         );
 
@@ -789,7 +758,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     storeId: 'T_1',
                 });
                 // Clean up so later list counts stay unchanged
-                await adminClient.query(deleteOwnedProductDocument, { id: createProduct.id });
+                await adminClient.query(deleteProductDocument, { id: createProduct.id });
 
                 await assertThrowsWithMessage(async () => {
                     await adminClient.query(createOwnedProductDocument, {
@@ -1453,7 +1422,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             }
 
             await asGlobalAdmin();
-            await adminClient.query(deleteOwnedProductDocument, { id: storeShirtId });
+            await adminClient.query(deleteProductDocument, { id: storeShirtId });
 
             // The third Store's catalog admin can't read orders, so a SuperAdmin reads it in that Store.
             await asGlobalAdmin(THIRD_STORE_TOKEN);

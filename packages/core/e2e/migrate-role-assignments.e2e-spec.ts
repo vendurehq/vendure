@@ -49,6 +49,7 @@ import {
 } from './fixtures/v3-channels/v3-channel-tables';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
+import { createApiKeyDocument, deleteRoleResultMessageDocument } from './graphql/shared-definitions';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
@@ -58,7 +59,6 @@ import {
     GLOBAL,
 } from './utils/role-assignments-v3';
 import { storeScope } from './utils/role-scope';
-
 /**
  * Permissions per user (keyed by identifier, or `api-key`) and per channel code, as the
  * API reports them.
@@ -506,7 +506,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             input: { code: 'store-from-store-admin', description: '', permissions: [] },
         });
         expect((await getRoleOwners())['store-from-store-admin']).toBe(V3_DEFAULT_CHANNEL_CODE);
-        await adminClient.query(deleteRoleDocument, { id: createdStoreRole.id });
+        await adminClient.query(deleteRoleResultMessageDocument, { id: createdStoreRole.id });
 
         await assertThrowsWithMessage(
             () =>
@@ -707,24 +707,6 @@ async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<stri
         rows.map(row => [row.code, row.ownerSellerId != null ? 'seller' : (row.storeCode ?? GLOBAL)]),
     );
 }
-
-const deleteRoleDocument = graphql(`
-    mutation DeleteRoleForMigration($id: ID!) {
-        deleteRole(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const createApiKeyDocument = graphql(`
-    mutation CreateApiKeyForMigration($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
 
 const getCustomerEmailsDocument = graphql(`
     query GetCustomerEmailsForMigration {

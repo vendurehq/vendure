@@ -29,8 +29,21 @@ import {
     createFacetDocument,
     createFacetValueDocument,
     createRoleDocument,
+    createDraftOrderDocument,
+    createPromotion2Document,
+    createProduct2Document,
+    updateProductFacetValuesDocument as updateProductForReadsDocument,
+    createVariantDocument,
+    updateOwnedOptionDocument,
+    updateFacet2Document,
+    updateFacetValues2Document,
 } from './graphql/shared-definitions';
-import { createListingDocument, MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
+import {
+    createListingDocument,
+    MarketplaceFixture,
+    setUpMarketplace,
+    createSellerDocument,
+} from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
 
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
@@ -96,14 +109,6 @@ const scopeProbeDocument = gql`
     }
 `;
 
-const createSellerDocument = gql`
-    mutation CreateSellerForScopeHeaders($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`;
-
 const createRoleWithOwnerDocument = gql`
     mutation CreateRoleWithOwner($input: CreateRoleInput!) {
         createRole(input: $input) {
@@ -128,54 +133,12 @@ const marketProbeDocument = gql`
     }
 `;
 
-const createDraftOrderForReadsDocument = gql`
-    mutation CreateDraftOrderForReads {
-        createDraftOrder {
-            id
-        }
-    }
-`;
-
-const createPromotionForReadsDocument = gql`
-    mutation CreatePromotionForReads($input: CreatePromotionInput!) {
-        createPromotion(input: $input) {
-            ... on Promotion {
-                id
-            }
-        }
-    }
-`;
-
 const updatePromotionForReadsDocument = gql`
     mutation UpdatePromotionForReads($input: UpdatePromotionInput!) {
         updatePromotion(input: $input) {
             ... on Promotion {
                 id
             }
-        }
-    }
-`;
-
-const createProductForReadsDocument = gql`
-    mutation CreateProductForReads($input: CreateProductInput!) {
-        createProduct(input: $input) {
-            id
-        }
-    }
-`;
-
-const updateProductForReadsDocument = gql`
-    mutation UpdateProductForReads($input: UpdateProductInput!) {
-        updateProduct(input: $input) {
-            id
-        }
-    }
-`;
-
-const createVariantsForReadsDocument = gql`
-    mutation CreateVariantsForReads($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
         }
     }
 `;
@@ -219,15 +182,6 @@ const optionForReadsDocument = gql`
                     code
                 }
             }
-        }
-    }
-`;
-
-const updateOptionForReadsDocument = gql`
-    mutation UpdateOptionForReads($input: UpdateProductOptionInput!) {
-        updateProductOption(input: $input) {
-            id
-            code
         }
     }
 `;
@@ -353,26 +307,10 @@ const createVariantsWithFacetValuesDocument = gql`
     }
 `;
 
-const updateFacetForSellerDocument = gql`
-    mutation UpdateFacetForSeller($input: UpdateFacetInput!) {
-        updateFacet(input: $input) {
-            id
-        }
-    }
-`;
-
 const deleteFacetForSellerDocument = gql`
     mutation DeleteFacetForSeller($id: ID!) {
         deleteFacet(id: $id, force: true) {
             result
-        }
-    }
-`;
-
-const updateFacetValuesForSellerDocument = gql`
-    mutation UpdateFacetValuesForSeller($input: [UpdateFacetValueInput!]!) {
-        updateFacetValues(input: $input) {
-            id
         }
     }
 `;
@@ -832,7 +770,7 @@ describe('Admin API Store and Seller headers', () => {
 
         async function createDraftOrderIn(storeId: string): Promise<string> {
             adminClient.setStoreHeader(storeId);
-            const { createDraftOrder } = await adminClient.query(createDraftOrderForReadsDocument);
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
             adminClient.setStoreHeader(undefined);
             return createDraftOrder.id;
         }
@@ -855,10 +793,11 @@ describe('Admin API Store and Seller headers', () => {
                 })
             ).createCollection.id;
             rows.storePromotionId = (
-                await adminClient.query(createPromotionForReadsDocument, { input: promotionInput('Mega') })
-            ).createPromotion.id;
+                (await adminClient.query(createPromotion2Document, { input: promotionInput('Mega') }))
+                    .createPromotion as { id: string }
+            ).id;
             rows.storeProductId = (
-                await adminClient.query(createProductForReadsDocument, {
+                await adminClient.query(createProduct2Document, {
                     input: {
                         translations: [
                             {
@@ -877,12 +816,14 @@ describe('Admin API Store and Seller headers', () => {
             adminClient.setChannelToken(null);
             const acmeOwner = { kind: OwnerKind.SELLER, sellerId: m.acme.id };
             rows.sellerPromotionId = (
-                await adminClient.query(createPromotionForReadsDocument, {
-                    input: { ...promotionInput('Acme'), owner: acmeOwner },
-                })
-            ).createPromotion.id;
+                (
+                    await adminClient.query(createPromotion2Document, {
+                        input: { ...promotionInput('Acme'), owner: acmeOwner },
+                    })
+                ).createPromotion as { id: string }
+            ).id;
             rows.sellerProductId = (
-                await adminClient.query(createProductForReadsDocument, {
+                await adminClient.query(createProduct2Document, {
                     input: {
                         owner: acmeOwner,
                         translations: [
@@ -1040,7 +981,7 @@ describe('Admin API Store and Seller headers', () => {
             it(`as a ${actor}, creates a Product with a variant, then reads and updates the variant, without a Store header`, async () => {
                 await actAs(actor);
                 const name = actor === 'seller admin' ? 'seller-admin' : 'global-admin';
-                const { createProduct } = await adminClient.query(createProductForReadsDocument, {
+                const { createProduct } = await adminClient.query(createProduct2Document, {
                     input: {
                         translations: [
                             {
@@ -1052,7 +993,7 @@ describe('Admin API Store and Seller headers', () => {
                         ],
                     },
                 });
-                const { createProductVariants } = await adminClient.query(createVariantsForReadsDocument, {
+                const { createProductVariants } = await adminClient.query(createVariantDocument, {
                     input: [
                         {
                             productId: createProduct.id,
@@ -1063,7 +1004,7 @@ describe('Admin API Store and Seller headers', () => {
                         },
                     ],
                 });
-                const variantId = createProductVariants[0].id;
+                const variantId = createProductVariants[0]!.id;
 
                 // The variant of the Seller's own Product is the Seller's
                 const read = await adminClient.query(variantForReadsDocument, {
@@ -1107,7 +1048,7 @@ describe('Admin API Store and Seller headers', () => {
                     },
                 );
                 const optionId = createProductOptionGroup.options[0].id;
-                const { createProduct } = await adminClient.query(createProductForReadsDocument, {
+                const { createProduct } = await adminClient.query(createProduct2Document, {
                     input: {
                         translations: [
                             {
@@ -1123,7 +1064,7 @@ describe('Admin API Store and Seller headers', () => {
                     productId: createProduct.id,
                     optionGroupId: createProductOptionGroup.id,
                 });
-                const { createProductVariants } = await adminClient.query(createVariantsForReadsDocument, {
+                const { createProductVariants } = await adminClient.query(createVariantDocument, {
                     input: [
                         {
                             productId: createProduct.id,
@@ -1136,7 +1077,7 @@ describe('Admin API Store and Seller headers', () => {
                 });
 
                 const read = await adminClient.query(optionForReadsDocument, {
-                    variantId: createProductVariants[0].id,
+                    variantId: createProductVariants[0]!.id,
                 });
                 expect(read.productVariant.options).toEqual([
                     {
@@ -1146,7 +1087,7 @@ describe('Admin API Store and Seller headers', () => {
                     },
                 ]);
 
-                const { updateProductOption } = await adminClient.query(updateOptionForReadsDocument, {
+                const { updateProductOption } = await adminClient.query(updateOwnedOptionDocument, {
                     input: { id: optionId, code: `acme-xl-${name}` },
                 });
                 expect(updateProductOption).toEqual({ id: optionId, code: `acme-xl-${name}` });
@@ -1279,7 +1220,7 @@ describe('Admin API Store and Seller headers', () => {
                     // UpdateFacet and DeleteFacet do not apply to a Seller, also through a global
                     // assignment, and the service refuses an edit of a global Facet too
                     await expect(
-                        adminClient.query(updateFacetForSellerDocument, {
+                        adminClient.query(updateFacet2Document, {
                             input: { id: facets.globalId, code: 'material-2' },
                         }),
                     ).rejects.toThrow(NOT_AUTHORIZED);
@@ -1287,7 +1228,7 @@ describe('Admin API Store and Seller headers', () => {
                         adminClient.query(deleteFacetForSellerDocument, { id: facets.globalId }),
                     ).rejects.toThrow(NOT_AUTHORIZED);
                     await expect(
-                        adminClient.query(updateFacetValuesForSellerDocument, {
+                        adminClient.query(updateFacetValues2Document, {
                             input: [{ id: facets.globalValueId, code: 'steel-2' }],
                         }),
                     ).rejects.toThrow(NOT_AUTHORIZED);

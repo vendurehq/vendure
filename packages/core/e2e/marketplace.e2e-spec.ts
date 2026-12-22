@@ -67,6 +67,14 @@ import {
     deleteShippingMethodDocument,
     getCountryListDocument,
     updateProductVariantsDocument,
+    updateProductFacetValuesDocument,
+    setProductsStoreListingProductIdDocument,
+    createCustomerPoolIdDocument,
+    setProductVariantsStoreListingIdDocument,
+    createVariantDocument,
+    createStockLocationDocument,
+    deletePromotionDocument,
+    updateLocationDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -135,14 +143,6 @@ const listingCustomFieldsDocument = gql`
     }
 `;
 
-const createCustomerPoolDocument = graphql(`
-    mutation MarketplaceCreateCustomerPool($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-        }
-    }
-`);
-
 const storeDefaultSalesChannelDocument = graphql(`
     query MarketplaceStoreDefaultSalesChannel($id: ID!) {
         store(id: $id) {
@@ -168,22 +168,6 @@ const createOwnedProductDocument = graphql(`
 `);
 
 // A global context has no currency, so the shared ProductVariant fragment cannot be read there
-const createLeanProductVariantsDocument = graphql(`
-    mutation MarketplaceCreateLeanProductVariants($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
-const updateLeanProductDocument = graphql(`
-    mutation MarketplaceUpdateLeanProduct($input: UpdateProductInput!) {
-        updateProduct(input: $input) {
-            id
-        }
-    }
-`);
-
 const updateProductEnabledDocument = graphql(`
     mutation MarketplaceUpdateProductEnabled($input: UpdateProductInput!) {
         updateProduct(input: $input) {
@@ -219,26 +203,10 @@ const stockLocationDocument = graphql(`
     }
 `);
 
-const updateStockLocationDocument = graphql(`
-    mutation MarketplaceUpdateStockLocation($input: UpdateStockLocationInput!) {
-        updateStockLocation(input: $input) {
-            id
-        }
-    }
-`);
-
 const deleteStockLocationDocument = graphql(`
     mutation MarketplaceDeleteStockLocation($input: DeleteStockLocationInput!) {
         deleteStockLocation(input: $input) {
             result
-        }
-    }
-`);
-
-const createStockLocationDocument = graphql(`
-    mutation MarketplaceCreateStockLocationOwned($input: CreateStockLocationInput!) {
-        createStockLocation(input: $input) {
-            id
         }
     }
 `);
@@ -350,22 +318,6 @@ const shopProductListDocument = shopGraphql(`
                 id
             }
             totalItems
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation MarketplaceSetProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setProductVariantsStoreListingDocument = graphql(`
-    mutation MarketplaceSetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
         }
     }
 `);
@@ -554,14 +506,6 @@ const updatePromotionDocument = graphql(`
                 errorCode
                 message
             }
-        }
-    }
-`);
-
-const deletePromotionDocument = graphql(`
-    mutation MarketplaceDeletePromotion($id: ID!) {
-        deletePromotion(id: $id) {
-            result
         }
     }
 `);
@@ -1004,7 +948,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1114,7 +1058,7 @@ describe('Marketplace', () => {
                 adminClient.setSalesChannelToken(null);
             }
             // Its base price is written to the Seller's base list in the currency
-            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1144,7 +1088,7 @@ describe('Marketplace', () => {
             await adminClient.asSuperAdmin();
             await expectThrows(
                 () =>
-                    adminClient.query(setProductsStoreListingDocument, {
+                    adminClient.query(setProductsStoreListingProductIdDocument, {
                         input: {
                             productIds: [toaster.productId],
                             storeIds: [m.megaMart.id],
@@ -1155,7 +1099,7 @@ describe('Marketplace', () => {
             );
             await expectThrows(
                 () =>
-                    adminClient.query(setProductVariantsStoreListingDocument, {
+                    adminClient.query(setProductVariantsStoreListingIdDocument, {
                         input: {
                             productVariantIds: [toaster.variantId],
                             storeIds: [m.megaMart.id],
@@ -1265,7 +1209,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1298,7 +1242,7 @@ describe('Marketplace', () => {
                 'The target Store already uses these slugs: acme-lamp',
             );
 
-            await adminClient.query(updateLeanProductDocument, {
+            await adminClient.query(updateProductFacetValuesDocument, {
                 input: {
                     id: createProduct.id,
                     translations: [{ languageCode: LanguageCode.en, name: 'Acme Lamp', slug: 'acme-lamp-2' }],
@@ -1432,7 +1376,7 @@ describe('Marketplace', () => {
             expect(stockLocation).toBeNull();
             await expectThrows(
                 () =>
-                    adminClient.query(updateStockLocationDocument, {
+                    adminClient.query(updateLocationDocument, {
                         input: { id: m.acme.stockLocationId, name: 'Taken' },
                     }),
                 'No StockLocation with the id',
@@ -1523,7 +1467,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1577,7 +1521,7 @@ describe('Marketplace', () => {
             // customer shares the pool of MegaMart, though it is not linked to MegaMart.
             await sellerList('acme-pool-buyer', m.acme.id, 'customer', 'T_1');
             // A customer of a Store on another pool is not in reach of Acme
-            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolIdDocument, {
                 input: { code: 'other-pool' },
             });
             await createStore(adminClient, {
@@ -1710,7 +1654,7 @@ describe('Marketplace', () => {
             const drillId = requireItem(createProductVariants[0]).id;
             drill = { productId: createProduct.id, variantId: drillId };
             asGlobal();
-            await adminClient.query(setProductsStoreListingDocument, {
+            await adminClient.query(setProductsStoreListingProductIdDocument, {
                 input: {
                     productIds: [createProduct.id],
                     storeIds: [m.megaMart.id],

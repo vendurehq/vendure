@@ -17,7 +17,15 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { createCustomerDocument, setOrderCustomerDocument } from './graphql/shared-definitions';
+import {
+    createCustomerDocument,
+    setOrderCustomerDocument,
+    createDraftOrderDocument,
+    createCustomerPoolDocument,
+    updateStoreIdDocument,
+    deletePoolDocument,
+    createCustomerGroup2Document,
+} from './graphql/shared-definitions';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 const getPoolsDocument = graphql(`
@@ -41,53 +49,11 @@ const getPoolDocument = graphql(`
     }
 `);
 
-const createPoolDocument = graphql(`
-    mutation CreateCustomerPool($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-            code
-        }
-    }
-`);
-
 const updatePoolDocument = graphql(`
     mutation UpdateCustomerPool($input: UpdateCustomerPoolInput!) {
         updateCustomerPool(input: $input) {
             id
             code
-        }
-    }
-`);
-
-const deletePoolDocument = graphql(`
-    mutation DeleteCustomerPool($id: ID!) {
-        deleteCustomerPool(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const updateStorePoolDocument = graphql(`
-    mutation UpdateStoreCustomerPool($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
-        }
-    }
-`);
-
-const createDraftOrderDocument = graphql(`
-    mutation CustomerPoolDraftOrder {
-        createDraftOrder {
-            id
-        }
-    }
-`);
-
-const createCustomerGroupDocument = graphql(`
-    mutation CreatePoolCustomerGroup($input: CreateCustomerGroupInput!) {
-        createCustomerGroup(input: $input) {
-            id
         }
     }
 `);
@@ -171,7 +137,7 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('creates, reads and updates a pool, publishing events', async () => {
-        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+        const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'retail' },
         });
         poolId = createCustomerPool.id;
@@ -189,20 +155,20 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('refuses a duplicate or blank code', async () => {
-        await expect(adminClient.query(createPoolDocument, { input: { code: 'wholesale' } })).rejects.toThrow(
-            'A CustomerPool with the code "wholesale" already exists',
-        );
+        await expect(
+            adminClient.query(createCustomerPoolDocument, { input: { code: 'wholesale' } }),
+        ).rejects.toThrow('A CustomerPool with the code "wholesale" already exists');
         await expect(
             adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'default' } }),
         ).rejects.toThrow('A CustomerPool with the code "default" already exists');
-        await expect(adminClient.query(createPoolDocument, { input: { code: '  ' } })).rejects.toThrow(
-            'The "code" field cannot be blank',
-        );
+        await expect(
+            adminClient.query(createCustomerPoolDocument, { input: { code: '  ' } }),
+        ).rejects.toThrow('The "code" field cannot be blank');
     });
 
     it('trims codes, and compares them regardless of case', async () => {
         await expect(
-            adminClient.query(createPoolDocument, { input: { code: ' Wholesale ' } }),
+            adminClient.query(createCustomerPoolDocument, { input: { code: ' Wholesale ' } }),
         ).rejects.toThrow('A CustomerPool with the code "Wholesale" already exists');
         const { updateCustomerPool } = await adminClient.query(updatePoolDocument, {
             input: { id: poolId, code: ' Wholesale ' },
@@ -239,7 +205,7 @@ describe('CustomerPool Admin API', () => {
         const notFound = 'No CustomerPool with the id "999" could be found';
         await expect(addStore('unknown-pool', 'T_999')).rejects.toThrow(notFound);
         await expect(
-            adminClient.query(updateStorePoolDocument, {
+            adminClient.query(updateStoreIdDocument, {
                 input: { id: pooledStoreId, poolId: 'T_999' },
             }),
         ).rejects.toThrow(notFound);
@@ -259,16 +225,16 @@ describe('CustomerPool Admin API', () => {
         await inStoreContext('pooled', async () => {
             await expect(adminClient.query(getPoolsDocument)).rejects.toThrow(forbidden);
             await expect(adminClient.query(getPoolDocument, { id: poolId })).rejects.toThrow(forbidden);
-            await expect(adminClient.query(createPoolDocument, { input: { code: 'x' } })).rejects.toThrow(
-                forbidden,
-            );
+            await expect(
+                adminClient.query(createCustomerPoolDocument, { input: { code: 'x' } }),
+            ).rejects.toThrow(forbidden);
             await expect(
                 adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'x' } }),
             ).rejects.toThrow(forbidden);
             await expect(adminClient.query(deletePoolDocument, { id: poolId })).rejects.toThrow(forbidden);
             await expect(addStore('refused', poolId)).rejects.toThrow(forbidden);
             await expect(
-                adminClient.query(updateStorePoolDocument, {
+                adminClient.query(updateStoreIdDocument, {
                     input: { id: pooledStoreId, poolId: defaultPoolId },
                 }),
             ).rejects.toThrow(forbidden);
@@ -277,11 +243,11 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('moves a Store without Customers or Orders to another pool', async () => {
-        await adminClient.query(updateStorePoolDocument, {
+        await adminClient.query(updateStoreIdDocument, {
             input: { id: pooledStoreId, poolId: defaultPoolId },
         });
         expect(await storePoolCode(pooledStoreId)).toBe('default');
-        await adminClient.query(updateStorePoolDocument, {
+        await adminClient.query(updateStoreIdDocument, {
             input: { id: pooledStoreId, poolId },
         });
         expect(await storePoolCode(pooledStoreId)).toBe('wholesale');
@@ -295,12 +261,12 @@ describe('CustomerPool Admin API', () => {
             }),
         );
         await expect(
-            adminClient.query(updateStorePoolDocument, {
+            adminClient.query(updateStoreIdDocument, {
                 input: { id: customerStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 1 Customer and 0 Orders');
         // Naming the pool the Store is already on is not a change
-        await adminClient.query(updateStorePoolDocument, {
+        await adminClient.query(updateStoreIdDocument, {
             input: { id: customerStoreId, poolId: defaultPoolId },
         });
         expect(await storePoolCode(customerStoreId)).toBe('default');
@@ -310,7 +276,7 @@ describe('CustomerPool Admin API', () => {
         orderStoreId = await addStore('with-order');
         await inStoreContext('with-order', () => adminClient.query(createDraftOrderDocument));
         await expect(
-            adminClient.query(updateStorePoolDocument, {
+            adminClient.query(updateStoreIdDocument, {
                 input: { id: orderStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 0 Customers and 1 Order');
@@ -331,7 +297,7 @@ describe('CustomerPool Admin API', () => {
             .getRepository(PriceListTarget)
             .save(new PriceListTarget({ priceListId: priceList.id, type: 'customerGroup', targetId: '1' }));
         await expect(
-            adminClient.query(updateStorePoolDocument, {
+            adminClient.query(updateStoreIdDocument, {
                 input: { id: storeId, poolId },
             }),
         ).rejects.toThrow(
@@ -353,14 +319,14 @@ describe('CustomerPool Admin API', () => {
         expect(inStore).toContain(String(decodeId((createCustomer as { id: string }).id)));
         await rawConnection.getRepository(Customer).update(inStore, { deletedAt: new Date() });
         await expect(
-            adminClient.query(updateStorePoolDocument, {
+            adminClient.query(updateStoreIdDocument, {
                 input: { id: customerStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 2 Customers and 0 Orders');
     });
 
     it('does not delete a pool which holds only a soft-deleted Customer', async () => {
-        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+        const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'held-customer' },
         });
         const customers = server.app.get(TransactionalConnection).rawConnection.getRepository(Customer);
@@ -386,10 +352,10 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('does not delete a pool which holds only a CustomerGroup', async () => {
-        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+        const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'held-group' },
         });
-        const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
+        const { createCustomerGroup } = await adminClient.query(createCustomerGroup2Document, {
             input: { name: 'Pool group', poolId: createCustomerPool.id },
         });
         const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {
@@ -406,7 +372,7 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('deletes a pool which no Store uses', async () => {
-        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+        const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'unused' },
         });
         const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {
@@ -424,7 +390,7 @@ describe('CustomerPool Admin API', () => {
     });
 
     it("sets an order's Customer from the pool of the order's own Store", async () => {
-        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+        const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
             input: { code: 'orders' },
         });
         await addStore('orders-store', createCustomerPool.id);

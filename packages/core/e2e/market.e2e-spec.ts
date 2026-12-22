@@ -48,8 +48,12 @@ import {
     getCountryListDocument,
     getZonesDocument,
     updateProductVariantsDocument,
+    getStoreDocument,
+    deleteStoreResultMessageDocument,
+    deleteMarketDocument,
+    deleteZoneDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { addItemToOrderDocument, removeAllLinesDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import {
     createListingDocument,
@@ -211,15 +215,6 @@ const updateMarketDocument = graphql(
     [marketFragment],
 );
 
-const getStoreDocument = graphql(`
-    query MarketStore($id: ID!) {
-        store(id: $id) {
-            id
-            code
-        }
-    }
-`);
-
 const storesDocument = graphql(`
     query MarketStores {
         stores {
@@ -243,37 +238,10 @@ async function getInitialStore(client: SimpleGraphQLClient) {
     return stores.items[0];
 }
 
-const deleteStoreDocument = graphql(`
-    mutation MarketDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const deleteMarketDocument = graphql(`
-    mutation DeleteMarket($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
 const createZoneDocument = graphql(`
     mutation CreateZoneForMarket($input: CreateZoneInput!) {
         createZone(input: $input) {
             id
-        }
-    }
-`);
-
-const deleteZoneDocument = graphql(`
-    mutation DeleteZoneOfMarket($id: ID!) {
-        deleteZone(id: $id) {
-            result
-            message
         }
     }
 `);
@@ -367,16 +335,6 @@ const setOrderMarketDocument = gql`
                 errorCode
                 countryCode
                 marketCode
-            }
-        }
-    }
-`;
-
-const removeAllOrderLinesDocument = gql`
-    mutation MarketRemoveAllOrderLines {
-        removeAllOrderLines {
-            ... on Order {
-                id
             }
         }
     }
@@ -1305,7 +1263,7 @@ describe('Markets', () => {
             shopClient.setMarketCode('ch');
             const { addItemToOrder } = await shopClient.query(addItemDocument);
             await shopClient.query(setShippingCountryDocument, { countryCode: 'CH' });
-            await shopClient.query(removeAllOrderLinesDocument);
+            await shopClient.query(removeAllLinesDocument);
 
             shopClient.setMarketCode('de');
             const { addItemToOrder: added } = await shopClient.query(addItemDocument);
@@ -1731,14 +1689,16 @@ describe('Markets', () => {
             const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
             await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: new Date() });
 
-            const { deleteStore: refused } = await adminClient.query(deleteStoreDocument, {
+            const { deleteStore: refused } = await adminClient.query(deleteStoreResultMessageDocument, {
                 id: store.storeId,
             });
             expect(refused.result).toBe(DeletionResult.NOT_DELETED);
             expect(refused.message).toContain('its Store still has records in order');
 
             await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: null as any });
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: store.storeId });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: store.storeId,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             expect(await orders.countBy({ id: draft.id.replace(/^T_/, '') })).toBe(0);
         });
@@ -1912,7 +1872,9 @@ describe('Markets', () => {
         });
 
         it('deletes the further Markets of a Store with the Store', async () => {
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: euStore.storeId });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: euStore.storeId,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const { market } = await adminClient.query(marketDocument, { id: atMarketId });
             expect(market).toBeNull();

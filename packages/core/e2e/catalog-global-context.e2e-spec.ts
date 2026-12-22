@@ -43,19 +43,11 @@ import { lastValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { searchProductsAdminDocument } from './graphql/admin-definitions';
-import { getRunningJobsDocument } from './graphql/shared-definitions';
+import { getRunningJobsDocument, createProduct2Document } from './graphql/shared-definitions';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 const STORE_A_TOKEN = 'global-ctx-store-a';
 const STORE_B_TOKEN = 'global-ctx-store-b';
-
-const CREATE_PRODUCT = gql`
-    mutation CreateProductInStore($input: CreateProductInput!) {
-        createProduct(input: $input) {
-            id
-        }
-    }
-`;
 
 const GET_VARIANT_DETAIL = gql`
     query GetVariantDetail($id: ID!) {
@@ -479,7 +471,7 @@ describe('Catalog in a global context without a Store', () => {
             try {
                 for (const token of [STORE_A_TOKEN, STORE_B_TOKEN]) {
                     adminClient.setSalesChannelToken(token);
-                    await adminClient.query(CREATE_PRODUCT, {
+                    await adminClient.query(createProduct2Document, {
                         input: {
                             translations: [
                                 {

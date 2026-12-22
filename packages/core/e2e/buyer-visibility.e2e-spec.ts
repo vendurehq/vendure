@@ -35,24 +35,11 @@ import {
     removeItemFromOrderDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
+    getPurchasableDocument,
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
-
-const getPurchasableDocument = graphql(`
-    query GetPurchasableForBuyerVisibility($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                purchasable {
-                    isPurchasable
-                    reason
-                }
-            }
-        }
-    }
-`);
 
 const getOptionGroupsDocument = graphql(`
     query GetOptionGroupsForBuyerVisibility($id: ID!) {

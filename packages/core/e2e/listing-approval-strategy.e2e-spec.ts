@@ -26,6 +26,7 @@ import {
     createAdministratorDocument,
     createProductDocument,
     createRoleDocument,
+    createVariantDocument,
 } from './graphql/shared-definitions';
 import {
     createListingDocument,
@@ -39,14 +40,6 @@ import { sellerScope } from './utils/role-scope';
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
 
 // A Seller's variant has no catalog price outside a Store, so only its id is read
-const createVariantDocument = graphql(`
-    mutation ListingApprovalCreateVariant($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
 const sellerListingsDocument = graphql(`
     query ListingApprovalSellerListings {
         listings {

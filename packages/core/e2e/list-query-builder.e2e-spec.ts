@@ -8,10 +8,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ListQueryPlugin } from './fixtures/test-plugins/list-query-plugin';
+import { createTagDocument } from './graphql/admin-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
 import { sortById } from './utils/test-order-utils';
-
 fixPostgresTimezone();
 
 describe('ListQueryBuilder', () => {
@@ -255,7 +255,7 @@ describe('ListQueryBuilder', () => {
         it('contains and notContains find a value with %, _ and ! in it', async () => {
             const values = ['50% off', '50 off', 'a_b', 'axb', 'x!y', 'xy'];
             for (const value of values) {
-                await adminClient.query(CREATE_TAG, { input: { value } });
+                await adminClient.query(createTagDocument, { input: { value } });
             }
             const tagValues = async (filter: Record<string, unknown>) => {
                 const { tags } = await adminClient.query(GET_TAGS, {
@@ -2113,15 +2113,6 @@ const GET_LIST_WITH_TAGS = gql`
                     name
                 }
             }
-        }
-    }
-`;
-
-const CREATE_TAG = gql`
-    mutation CreateTag($input: CreateTagInput!) {
-        createTag(input: $input) {
-            id
-            value
         }
     }
 `;

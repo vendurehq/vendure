@@ -6,9 +6,9 @@ import { describe, expect } from 'vitest';
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
+import { updateStoreIdDocument } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';
-
 const storeCodesDocument = graphql(`
     query MigratedStoreCodes {
         stores {
@@ -16,14 +16,6 @@ const storeCodesDocument = graphql(`
                 code
             }
             totalItems
-        }
-    }
-`);
-
-const updateStoreCodeDocument = graphql(`
-    mutation MigratedUpdateStoreCode($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
         }
     }
 `);
@@ -209,7 +201,7 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
             // Nor can it be updated, nor named as a Store
             const bobId = `T_${String(bob.id)}`;
             await expect(
-                adminClient.query(updateStoreCodeDocument, { input: { id: bobId, code: 'renamed' } }),
+                adminClient.query(updateStoreIdDocument, { input: { id: bobId, code: 'renamed' } }),
             ).rejects.toThrow('No Store with the id');
             adminClient.setStoreHeader(bobId);
             try {

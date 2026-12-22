@@ -12,6 +12,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reindexDocument } from './graphql/admin-definitions';
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
  *
@@ -27,14 +28,6 @@ const getJobStateDocument = gql`
         job(jobId: $jobId) {
             id
             state
-        }
-    }
-`;
-
-const reindexDocument = gql`
-    mutation Reindex {
-        reindex {
-            id
         }
     }
 `;

@@ -7,10 +7,17 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { assignRolesToUserDocument } from './graphql/shared-definitions';
+import {
+    assignRolesToUserDocument,
+    createApiKeyDocument,
+    rotateApiKeyDocument,
+    deleteApiKeysDocument,
+    createRoleIdDocument,
+    createAdministratorIdDocument,
+} from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
-
 /**
  * The scope of an API key comes only from the role assignments of its User: global, in a Store or
  * for a Seller. A key belongs to no Store, so it can be presented in any Store and holds only what
@@ -86,7 +93,7 @@ describe('API-key scope', () => {
             defaultTaxZoneId: 'T_1',
         });
 
-        const { createRole } = await adminClient.query(CREATE_ROLE, {
+        const { createRole } = await adminClient.query(createRoleIdDocument, {
             input: {
                 code: 'catalog-reader',
                 description: '',
@@ -95,26 +102,26 @@ describe('API-key scope', () => {
         });
         readerRoleId = createRole.id;
 
-        ({ createApiKey: globalKey } = await adminClient.query(CREATE_API_KEY, {
+        ({ createApiKey: globalKey } = await adminClient.query(createApiKeyDocument, {
             input: keyInput('global key', [{ roleId: readerRoleId, scope: globalScope }]),
         }));
-        ({ createApiKey: storeBKey } = await adminClient.query(CREATE_API_KEY, {
+        ({ createApiKey: storeBKey } = await adminClient.query(createApiKeyDocument, {
             input: keyInput('store B key', [{ roleId: readerRoleId, scope: storeScope(storeB.storeId) }]),
         }));
-        const { createApiKey: empty } = await adminClient.query(CREATE_API_KEY, {
+        const { createApiKey: empty } = await adminClient.query(createApiKeyDocument, {
             input: keyInput('key without roles'),
         });
         emptyKeyId = empty.entityId;
 
         // A Store B admin who manages API keys in Store B
-        const { createRole: storeBRole } = await adminClient.query(CREATE_ROLE, {
+        const { createRole: storeBRole } = await adminClient.query(createRoleIdDocument, {
             input: {
                 code: 'store-b-key-manager',
                 description: '',
                 permissions: [Permission.ReadCatalog, Permission.ReadApiKey, Permission.CreateApiKey],
             },
         });
-        await adminClient.query(CREATE_ADMINISTRATOR, {
+        await adminClient.query(createAdministratorIdDocument, {
             input: {
                 ...storeBAdmin,
                 firstName: 'B',
@@ -147,7 +154,7 @@ describe('API-key scope', () => {
             if (!superAdmin) {
                 throw new Error('Expected the SuperAdmin role to exist');
             }
-            await adminClient.query(CREATE_API_KEY, {
+            await adminClient.query(createApiKeyDocument, {
                 input: keyInput('super key', [{ roleId: superAdmin.id, scope: globalScope }]),
             });
         }, 'The SuperAdmin role cannot be granted to an API key'),
@@ -155,8 +162,10 @@ describe('API-key scope', () => {
 
     it('a key can be given a role for a Seller', async () => {
         await adminClient.asSuperAdmin();
-        const { createSeller } = await adminClient.query(CREATE_SELLER, { input: { name: 'Key seller' } });
-        const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Key seller' },
+        });
+        const { createApiKey } = await adminClient.query(createApiKeyDocument, {
             input: keyInput('seller key', [{ roleId: readerRoleId, scope: storeScope(storeB.storeId) }]),
         });
         const apiKey = await getApiKeyUser(createApiKey.entityId);
@@ -214,24 +223,24 @@ describe('API-key scope', () => {
             // Roles with a global scope are assigned in a global context
             adminClient.setChannelToken(null);
             await adminClient.asSuperAdmin();
-            const { createRole: readRole } = await adminClient.query(CREATE_ROLE, {
+            const { createRole: readRole } = await adminClient.query(createRoleIdDocument, {
                 input: { code: 'key-reader', description: '', permissions: [Permission.ReadApiKey] },
             });
-            const { createRole: storeManageRole } = await adminClient.query(CREATE_ROLE, {
+            const { createRole: storeManageRole } = await adminClient.query(createRoleIdDocument, {
                 input: {
                     code: 'key-store-manager',
                     description: '',
                     permissions: [Permission.UpdateApiKey, Permission.DeleteApiKey],
                 },
             });
-            const { createRole: globalManageRole } = await adminClient.query(CREATE_ROLE, {
+            const { createRole: globalManageRole } = await adminClient.query(createRoleIdDocument, {
                 input: {
                     code: 'key-global-manager',
                     description: '',
                     permissions: [Permission.ReadApiKey, Permission.UpdateApiKey, Permission.DeleteApiKey],
                 },
             });
-            await adminClient.query(CREATE_ADMINISTRATOR, {
+            await adminClient.query(createAdministratorIdDocument, {
                 input: {
                     ...partialAdmin,
                     firstName: 'Partial',
@@ -242,7 +251,7 @@ describe('API-key scope', () => {
                     ],
                 },
             });
-            await adminClient.query(CREATE_ADMINISTRATOR, {
+            await adminClient.query(createAdministratorIdDocument, {
                 input: {
                     ...globalManager,
                     firstName: 'Global',
@@ -260,7 +269,7 @@ describe('API-key scope', () => {
         async function newKeyWithoutRoles(): Promise<string> {
             adminClient.setChannelToken(DEFAULT_TOKEN);
             await adminClient.asSuperAdmin();
-            const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
+            const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: keyInput('another key without roles'),
             });
             return createApiKey.entityId;
@@ -285,10 +294,10 @@ describe('API-key scope', () => {
                 });
             }, 'No ApiKey with the id')();
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(ROTATE_API_KEY, { id: keyId });
+                await adminClient.query(rotateApiKeyDocument, { id: keyId });
             }, 'No ApiKey with the id')();
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(DELETE_API_KEYS, { ids: [keyId] });
+                await adminClient.query(deleteApiKeysDocument, { ids: [keyId] });
             }, 'No ApiKey with the id')();
         });
 
@@ -301,66 +310,17 @@ describe('API-key scope', () => {
                 input: { id: keyId, translations: [{ languageCode: LanguageCode.en, name: 'renamed' }] },
             });
             expect(updateApiKey.id).toBe(keyId);
-            const { rotateApiKey } = await adminClient.query(ROTATE_API_KEY, { id: keyId });
+            const { rotateApiKey } = await adminClient.query(rotateApiKeyDocument, { id: keyId });
             expect(rotateApiKey.apiKey).toBeTruthy();
-            const { deleteApiKeys } = await adminClient.query(DELETE_API_KEYS, { ids: [keyId] });
+            const { deleteApiKeys } = await adminClient.query(deleteApiKeysDocument, { ids: [keyId] });
             expect(deleteApiKeys[0].result).toBe('DELETED');
         });
     });
 });
 
-const CREATE_API_KEY = graphql(`
-    mutation ScopeCreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
-
 const UPDATE_API_KEY = graphql(`
     mutation ScopeUpdateApiKey($input: UpdateApiKeyInput!) {
         updateApiKey(input: $input) {
-            id
-        }
-    }
-`);
-
-const ROTATE_API_KEY = graphql(`
-    mutation ScopeRotateApiKey($id: ID!) {
-        rotateApiKey(id: $id) {
-            apiKey
-        }
-    }
-`);
-
-const DELETE_API_KEYS = graphql(`
-    mutation ScopeDeleteApiKeys($ids: [ID!]!) {
-        deleteApiKeys(ids: $ids) {
-            result
-        }
-    }
-`);
-
-const CREATE_ROLE = graphql(`
-    mutation ScopeCreateRole($input: CreateRoleInput!) {
-        createRole(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_ADMINISTRATOR = graphql(`
-    mutation ScopeCreateAdministrator($input: CreateAdministratorInput!) {
-        createAdministrator(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_SELLER = graphql(`
-    mutation ScopeCreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
             id
         }
     }

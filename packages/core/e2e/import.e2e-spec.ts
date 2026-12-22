@@ -43,7 +43,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import {
+    deleteProductVariantDocument,
+    duplicateEntityDocument,
+    setGlobalCatalogDocument,
+    updateVariantDocument,
+} from './graphql/shared-definitions';
 import { listVariantsInStores } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
@@ -657,7 +662,7 @@ describe('Import resolver', () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
+                await adminClient.query(updateVariantDocument, {
                     input: [
                         {
                             id: apiId(black.id),
@@ -1426,22 +1431,6 @@ const storeVariantWithPriceDocument = gql`
         }
     }
 `;
-
-const updateStoreVariantDocument = gql`
-    mutation ImportUpdateStoreVariant($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-
-const setGlobalCatalogDocument = graphql(`
-    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
-        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
-            id
-        }
-    }
-`);
 
 const shopProductDocument = shopGraphql(`
     query ImportShopProduct($slug: String!) {

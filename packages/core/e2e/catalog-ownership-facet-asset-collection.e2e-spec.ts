@@ -31,11 +31,15 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    updateProductFacetValuesDocument,
+    setProductsStoreListingProductIdDocument,
+    updateVariantDocument,
+    updateFacetValues2Document,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { storeScope } from './utils/role-scope';
-
+import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 /**
  * Facets, FacetValues, Assets and Collections have an owner: global, or a Store. A row created in a
  * Store's context belongs to that Store, and only the owner, or a global admin, may edit it. A
@@ -124,14 +128,6 @@ const productFacetValuesDocument = graphql(`
     }
 `);
 
-const updateProductFacetValuesDocument = graphql(`
-    mutation OwnershipUpdateProduct($input: UpdateProductInput!) {
-        updateProduct(input: $input) {
-            id
-        }
-    }
-`);
-
 const assetDocument = graphql(`
     query OwnershipAsset($id: ID!) {
         asset(id: $id) {
@@ -152,14 +148,6 @@ const deleteAssetDocument = graphql(`
     mutation OwnershipDeleteAsset($input: DeleteAssetInput!) {
         deleteAsset(input: $input) {
             result
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation OwnershipSetProductsListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
         }
     }
 `);
@@ -201,14 +189,6 @@ const updateCollectionDocument = graphql(`
     }
 `);
 
-const updateFacetValuesDocument = graphql(`
-    mutation OwnershipUpdateFacetValues($input: [UpdateFacetValueInput!]!) {
-        updateFacetValues(input: $input) {
-            id
-        }
-    }
-`);
-
 const deleteFacetValuesDocument = graphql(`
     mutation OwnershipDeleteFacetValues($ids: [ID!]!) {
         deleteFacetValues(ids: $ids) {
@@ -235,28 +215,12 @@ const variantFacetValuesDocument = graphql(`
     }
 `);
 
-const updateVariantFacetValuesDocument = graphql(`
-    mutation OwnershipUpdateVariants($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
 const productFeaturedAssetDocument = graphql(`
     query OwnershipProductFeaturedAsset($id: ID!) {
         product(id: $id) {
             featuredAsset {
                 id
             }
-        }
-    }
-`);
-
-const updateProductFeaturedAssetDocument = graphql(`
-    mutation OwnershipUpdateProductAsset($input: UpdateProductInput!) {
-        updateProduct(input: $input) {
-            id
         }
     }
 `);
@@ -307,14 +271,6 @@ const shopProductFacetValuesDocument = shopGraphql(`
 const moveCollectionDocument = graphql(`
     mutation OwnershipMoveCollection($input: MoveCollectionInput!) {
         moveCollection(input: $input) {
-            id
-        }
-    }
-`);
-
-const setCollectionsStoreListingDocument = graphql(`
-    mutation OwnershipSetCollectionsListing($input: SetCollectionsStoreListingInput!) {
-        setCollectionsStoreListing(input: $input) {
             id
         }
     }
@@ -399,7 +355,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
     // Lists in a Store, as a global administrator
     async function listProduct(productId: string, storeId: string) {
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { productIds: [productId], storeIds: [storeId], status: StoreListingStatus.LISTED },
         });
     }
@@ -670,7 +626,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             'does not let a Store admin update a global FacetValue',
             assertThrowsWithMessage(async () => {
                 await asStoreAAdmin();
-                await adminClient.query(updateFacetValuesDocument, {
+                await adminClient.query(updateFacetValues2Document, {
                     input: [{ id: globalValueId, code: 'x' }],
                 });
             }, 'You are not currently authorized to perform this action'),
@@ -724,11 +680,11 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
         it("keeps another Store's FacetValue when a Store sets a variant's FacetValues", async () => {
             await asSuperAdminIn(null);
-            await adminClient.query(updateVariantFacetValuesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [{ id: 'T_1', facetValueIds: [globalValueId, storeAValueId] }],
             });
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
-            await adminClient.query(updateVariantFacetValuesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [{ id: 'T_1', facetValueIds: [globalValueId] }],
             });
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
@@ -810,7 +766,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
         it('shows a Store-owned featured Asset of a shared Product only in its Store and its index', async () => {
             await asSuperAdminIn(STORE_A_TOKEN);
-            await adminClient.query(updateProductFeaturedAssetDocument, {
+            await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', featuredAssetId: storeAAssetId, assetIds: [storeAAssetId] },
             });
             await awaitRunningJobs(adminClient);
@@ -833,7 +789,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
             // So that the Asset can be deleted below
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
-            await adminClient.query(updateProductFeaturedAssetDocument, {
+            await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
             });
             await awaitRunningJobs(adminClient);

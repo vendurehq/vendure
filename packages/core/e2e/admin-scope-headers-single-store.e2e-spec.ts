@@ -6,26 +6,14 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    createDraftOrderDocument,
+} from './graphql/shared-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope } from './utils/role-scope';
-
 const PASSWORD = 'test-password';
-
-const createSellerDocument = gql`
-    mutation CreateSellerForSingleStore($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`;
-
-const createDraftOrderDocument = gql`
-    mutation CreateDraftOrderForSingleStore {
-        createDraftOrder {
-            id
-        }
-    }
-`;
 
 const ordersDocument = gql`
     query OrdersOfSingleStore {
