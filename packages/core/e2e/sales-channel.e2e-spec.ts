@@ -5,7 +5,9 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import {
     Ctx,
+    Market,
     mergeConfig,
+    Order,
     OrderService,
     PluginCommonModule,
     RequestContext,
@@ -39,6 +41,7 @@ import {
     deleteStoreDocument,
     deleteMarketDocument,
     deleteSalesChannelDocument,
+    getCustomerListDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -182,6 +185,22 @@ const availableMarketsDocument = shopGraphql(`
             }
             availableMarkets {
                 code
+            }
+        }
+    }
+`);
+
+const customerOrderMarketsDocument = shopGraphql(`
+    query CustomerOrderMarkets {
+        activeCustomer {
+            orders {
+                items {
+                    id
+                    market {
+                        code
+                        isDefault
+                    }
+                }
             }
         }
     }
@@ -454,8 +473,18 @@ describe('SalesChannels', () => {
     describe('allowed Markets', () => {
         let atMarketId: string;
         let pos: { id: string; token: string };
-        // Created by the test of the default Markets of a list
-        const batchMarketCodes = ['batch-a', 'batch-b', 'batch-c'];
+
+        /** The codes of the Markets of the default Store, ordered by id. Its default Market is the first. */
+        async function getStoreMarketCodes(): Promise<string[]> {
+            const markets = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Market)
+                .find({
+                    where: { store: { code: DEFAULT_STORE_CODE } },
+                    order: { id: 'ASC' },
+                });
+            return markets.map(m => m.code);
+        }
 
         beforeAll(async () => {
             ({ id: atMarketId } = await createMarket(adminClient, {
@@ -487,7 +516,8 @@ describe('SalesChannels', () => {
             const { activeScope } = await shopClient.query(availableMarketsDocument);
             expect(activeScope.salesChannel.allowedMarkets).toEqual([]);
             const codes = activeScope.availableMarkets.map(m => m.code);
-            expect(codes).toEqual([DEFAULT_STORE_CODE, ...batchMarketCodes, 'at']);
+            expect(codes).toEqual(expect.arrayContaining([DEFAULT_STORE_CODE, 'at']));
+            expect(codes).toEqual(await getStoreMarketCodes());
             // A request may name each of them
             for (const { code } of activeScope.availableMarkets) {
                 shopClient.setMarketCode(code);
@@ -508,7 +538,7 @@ describe('SalesChannels', () => {
             try {
                 shopClient.setSalesChannelToken(createSalesChannel.token);
                 for (const [allowedMarketIds, others] of [
-                    [[], [DEFAULT_STORE_CODE, ...batchMarketCodes]],
+                    [[], (await getStoreMarketCodes()).filter(code => code !== 'at')],
                     [[defaultStoreId, atMarketId], [DEFAULT_STORE_CODE]],
                 ]) {
                     await adminClient.query(updateSalesChannelDocument, {
@@ -538,12 +568,40 @@ describe('SalesChannels', () => {
                 market: { code: DEFAULT_STORE_CODE, currencyCode: CurrencyCode.USD },
             });
 
+            // Also through a SalesChannel which does not allow the Market of the cart
+            shopClient.setSalesChannelToken(pos.token);
+            const throughPos = await shopClient.query(orderMarketDocument);
+            expect(throughPos.activeOrder?.market?.code).toBe(DEFAULT_STORE_CODE);
+
             await shopClient.query(setOrderMarketDocument, { marketCode: 'at' });
             const after = await shopClient.query(orderMarketDocument);
             expect(after.activeOrder).toEqual({
                 currencyCode: CurrencyCode.USD,
                 market: { code: 'at', currencyCode: CurrencyCode.USD },
             });
+        });
+
+        it('are the Markets of the Orders of a customer, or null for an Order without one', async () => {
+            const { customers } = await adminClient.query(getCustomerListDocument);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await shopClient.asUserWithCredentials(customers.items[0].emailAddress, 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            const list = await shopClient.query(customerOrderMarketsDocument);
+            expect(list.activeCustomer?.orders.items.map(o => o.market)).toEqual([
+                { code: DEFAULT_STORE_CODE, isDefault: true },
+            ]);
+
+            // As an Order from before v4 whose Store has no Market in its currency
+            const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            const orderId = Number(list.activeCustomer?.orders.items[0].id.replace('T_', ''));
+            const { marketId } = await orders.findOneByOrFail({ id: orderId });
+            await orders.update(orderId, { marketId: null });
+            try {
+                const { activeCustomer } = await shopClient.query(customerOrderMarketsDocument);
+                expect(activeCustomer?.orders.items.map(o => o.market)).toEqual([null]);
+            } finally {
+                await orders.update(orderId, { marketId });
+            }
         });
 
         it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets, allow allowed Markets, and leave Admin unrestricted", async () => {

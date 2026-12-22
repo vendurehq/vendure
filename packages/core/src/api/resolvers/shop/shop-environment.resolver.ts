@@ -40,7 +40,7 @@ export class ShopEnvironmentResolver {
 
 @Resolver('ActiveScope')
 export class ShopActiveScopeResolver {
-    constructor(private salesChannelService: SalesChannelService) {}
+    constructor(private readonly salesChannelService: SalesChannelService) {}
 
     @ResolveField()
     availableMarkets(
