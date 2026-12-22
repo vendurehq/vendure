@@ -36,7 +36,7 @@ node tools/e2e/v3-fixtures/v3-fixtures.js --versions 3.7,3.8,3.9 --db sqlite,pos
 
 A spec builds the fixtures it needs when they are missing, so this command is only needed to build them ahead of a run. It installs each release into `~/.cache/vendure-v3-fixtures` (`V3_FIXTURES_INSTALL_DIR`), writes the database on the e2e database server (the ports come from `E2E_POSTGRES_PORT`, `E2E_MYSQL_PORT` and `E2E_MARIADB_PORT`), and puts the dump and its manifest into `__cache__` (`V3_FIXTURES_CACHE_DIR`), which git ignores. Postgres is dumped with `pg_dump` from the `PATH`, or from the `postgres:16` image in Docker. MySQL and MariaDB need no client tools.
 
-The file names contain a hash of `versions.json`, the `seed` folder and `v3-fixtures.js`, so a change to the seed, the releases or the dump code builds new files and never loads a stale dump. `--force` builds them again. `--variants all` (or `--variants uuid,prefix`) builds the variants of each database type instead of the base fixture. CI caches `__cache__` with a key that hashes the same files (`build_and_test.yml`).
+The file names contain a hash of `versions.json`, the `seed` folder and `v3-fixtures.js`, so a change to the seed, the releases or the dump code builds new files and never loads a stale dump. `--force` builds them again. `--variants all` (or `--variants uuid,prefix`) builds the variants of each database type instead of the base fixture. CI caches the fixtures with keys that hash the same files. On SQLite, Build & Test has one cache for each release (`.github/actions/cache-sqlite-fixtures`), because a job builds only the releases that its specs need, and a saved cache never changes.
 
 The database drivers are pinned in `versions.json`. npm installs every other package as the registry stood at `registryDate` (`npm install --before`), so a later release of a dependency, such as TypeORM, does not change the fixtures. When you add a release, set `registryDate` to a time after it was published. A build takes a lock file next to its dump, and an install one next to its folder, so that parallel specs and Nx tasks build each one once. A lock whose process has exited is taken over.
 
@@ -62,4 +62,4 @@ The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3
 
 ## Adding a release
 
-Add it to `releases` in `versions.json`. The seed uses only the Admin and Shop APIs of 3.7 and later.
+Add it to `releases` in `versions.json`, and add its cache step to `.github/actions/cache-sqlite-fixtures/action.yml`. A workflow test fails when the step is missing. The seed uses only the Admin and Shop APIs of 3.7 and later.

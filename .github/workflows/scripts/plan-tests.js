@@ -149,7 +149,7 @@ const DASHBOARD_AREAS = {
 const DASHBOARD_AREA_PATH = /^src\/app\/routes\/_authenticated\/_([\w-]+)\//;
 
 /** The local actions in `.github/actions` that the focused test jobs run. */
-const TEST_ACTIONS = ['setup', 'restore-nx-cache'];
+const TEST_ACTIONS = ['setup', 'restore-nx-cache', 'cache-sqlite-fixtures'];
 /**
  * Files that change no product code and no test: the files in `.github` except `TEST_ACTIONS`,
  * documentation, and the Markdown files at the root. The focused plan gives them no jobs, and
