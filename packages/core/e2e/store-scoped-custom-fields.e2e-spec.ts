@@ -42,6 +42,8 @@ import { In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { addItem2Document } from './graphql/shop-definitions';
 import { listProductsInStores, unlistProductsFromStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
@@ -138,7 +140,7 @@ const UPDATE_PRODUCT_LIST_FIELDS = gql`
     }
 `;
 
-const CREATE_STOCK_LOCATION = gql`
+const CREATE_STOCK_LOCATION = graphql(`
     mutation CreateStockLocation($input: CreateStockLocationInput!) {
         createStockLocation(input: $input) {
             id
@@ -147,9 +149,9 @@ const CREATE_STOCK_LOCATION = gql`
             }
         }
     }
-`;
+`);
 
-const UPDATE_STOCK_LOCATION = gql`
+const UPDATE_STOCK_LOCATION = graphql(`
     mutation UpdateStockLocation($input: UpdateStockLocationInput!) {
         updateStockLocation(input: $input) {
             id
@@ -158,9 +160,9 @@ const UPDATE_STOCK_LOCATION = gql`
             }
         }
     }
-`;
+`);
 
-const SET_CUSTOMER = gql`
+const SET_CUSTOMER = shopGraphql(`
     mutation SetCustomer($input: CreateCustomerInput!) {
         setCustomerForOrder(input: $input) {
             ... on Order {
@@ -174,9 +176,9 @@ const SET_CUSTOMER = gql`
             }
         }
     }
-`;
+`);
 
-const CUSTOMER_BY_EMAIL = gql`
+const CUSTOMER_BY_EMAIL = graphql(`
     query CustomerByEmail($options: CustomerListOptions) {
         customers(options: $options) {
             items {
@@ -187,7 +189,7 @@ const CUSTOMER_BY_EMAIL = gql`
             }
         }
     }
-`;
+`);
 
 describe('Store-scoped custom fields (#490)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -1215,7 +1217,11 @@ describe('Store-scoped custom fields (#490)', () => {
                 customFields: { channelNickname: 'nick' },
             },
         });
-        expect(setCustomerForOrder.customer.emailAddress).toBe('guest@channel-scoped.test');
+        // the input is valid, so the union resolves to Order
+        expect(
+            (setCustomerForOrder as Extract<typeof setCustomerForOrder, { customer: unknown }>).customer!
+                .emailAddress,
+        ).toBe('guest@channel-scoped.test');
         const { customers } = await adminClient.query(CUSTOMER_BY_EMAIL, {
             options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
         });
@@ -1333,7 +1339,11 @@ describe('Store-scoped custom fields (#490)', () => {
         const { setCustomerForOrder } = await shopClient.query(SET_CUSTOMER, {
             input: { emailAddress: 'guest@channel-scoped.test', firstName: 'Guest', lastName: 'Shopper' },
         });
-        expect(setCustomerForOrder.customer.emailAddress).toBe('guest@channel-scoped.test');
+        // the input is valid, so the union resolves to Order
+        expect(
+            (setCustomerForOrder as Extract<typeof setCustomerForOrder, { customer: unknown }>).customer!
+                .emailAddress,
+        ).toBe('guest@channel-scoped.test');
         const { customers } = await adminClient.query(CUSTOMER_BY_EMAIL, {
             options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
         });

@@ -15,6 +15,7 @@ import { filter, firstValueFrom, timeout } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { getTaxCategoryListDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createProductDocument,
     createProductVariantsDocument,
@@ -25,7 +26,6 @@ import {
 } from './graphql/shared-definitions';
 import { createPriceListDocument } from './utils/marketplace-fixture';
 import { upsertPriceListEntries } from './utils/price-list-entries';
-
 /**
  * The Dashboard sets one Market's price of a variant with a dedicated list of the Store: public,
  * undated, for that one Market, at priority 1, with a code made of the Market, the currency and the
@@ -67,7 +67,7 @@ const previewDocument = gql`
     }
 `;
 
-const saveDocument = gql`
+const saveDocument = graphql(`
     mutation SaveMarketPrice($input: PriceListEntryChangesInput!) {
         savePriceListEntryChanges(input: $input) {
             saved
@@ -84,9 +84,9 @@ const saveDocument = gql`
             }
         }
     }
-`;
+`);
 
-const listsDocument = gql`
+const listsDocument = graphql(`
     query MarketPriceLists($options: PriceListListOptions) {
         priceLists(options: $options) {
             items {
@@ -109,9 +109,9 @@ const listsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const entryDocument = gql`
+const entryDocument = graphql(`
     query MarketPriceEntry($priceListId: ID!, $options: PriceListEntryListOptions) {
         priceListEntries(priceListId: $priceListId, options: $options) {
             items {
@@ -122,7 +122,7 @@ const entryDocument = gql`
             }
         }
     }
-`;
+`);
 
 const amount = (productVariantId: string, price: number) => ({
     productVariantId,
@@ -174,12 +174,18 @@ describe('A Market price in a dedicated Store list', () => {
         return priceListEntries.items[0];
     }
 
-    const asRead = (entry: { id: string; updatedAt: string; type: string; price: number }) => ({
+    const asRead = (entry: {
+        id: string;
+        updatedAt: string;
+        type: 'FIXED_PRICE' | 'PERCENTAGE_DISCOUNT';
+        price: number | null;
+    }) => ({
         exists: true,
         id: entry.id,
         updatedAt: entry.updatedAt,
-        type: entry.type,
-        price: entry.price,
+        // the read-back literal is the enum value the input expects
+        type: entry.type as PriceListEntryType,
+        price: entry.price!,
     });
 
     /** The default buyer strategy learns of new target types on the post-commit event. */
@@ -461,8 +467,7 @@ describe('A Market price in a dedicated Store list', () => {
             options: { filter: { isBase: { eq: true }, currencyCode: { eq: CurrencyCode.EUR } } },
         });
         const base = priceLists.items.find(
-            (list: { owner: { kind: string; storeId: string | null } }) =>
-                list.owner.kind === 'STORE' && list.owner.storeId === storeId,
+            list => list.owner?.kind === 'STORE' && list.owner.storeId === storeId,
         );
         if (!base) {
             throw new Error('The Store has no EUR base list');

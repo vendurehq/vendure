@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ListQueryPlugin } from './fixtures/test-plugins/list-query-plugin';
 import { createTagDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
 import { sortById } from './utils/test-order-utils';
@@ -2117,7 +2118,7 @@ const GET_LIST_WITH_TAGS = gql`
     }
 `;
 
-const GET_TAGS = gql`
+const GET_TAGS = graphql(`
     query GetTags($options: TagListOptions) {
         tags(options: $options) {
             totalItems
@@ -2127,4 +2128,4 @@ const GET_TAGS = gql`
             }
         }
     }
-`;
+`);

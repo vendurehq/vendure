@@ -21,6 +21,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ResultOf } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAddressDocument,
@@ -43,7 +44,6 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
-
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
 
 const SECOND_CHANNEL_TOKEN = 'second_channel_token';
@@ -354,7 +354,7 @@ describe('Customers linked to Stores', () => {
             await adminClient.asSuperAdmin();
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { customer } = await adminClient.query(GET_STORE_NOTE, { id: firstCustomer.id });
-            expect(customer.customFields.storeNote).toBeNull();
+            expect(customer!.customFields.storeNote).toBeNull();
         });
 
         it(
@@ -711,7 +711,7 @@ const UPDATE_STORE_NOTE = gql`
     }
 `;
 
-const GET_STORE_NOTE = gql`
+const GET_STORE_NOTE = graphql(`
     query GetStoreNote($id: ID!) {
         customer(id: $id) {
             id
@@ -720,13 +720,13 @@ const GET_STORE_NOTE = gql`
             }
         }
     }
-`;
+`);
 
-const DELETE_CUSTOMER_WITH_MESSAGE = gql`
+const DELETE_CUSTOMER_WITH_MESSAGE = graphql(`
     mutation DeleteCustomerWithMessage($id: ID!) {
         deleteCustomer(id: $id) {
             result
             message
         }
     }
-`;
+`);

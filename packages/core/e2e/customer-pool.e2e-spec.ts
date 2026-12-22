@@ -19,6 +19,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     createCustomerDocument,
@@ -37,7 +38,6 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { listProductsInStores } from './utils/store-catalog-listing';
-
 /**
  * Customer accounts scoped by CustomerPool.
  *
@@ -101,16 +101,16 @@ const SOCIAL_LOGIN = gql`
     }
 `;
 
-const CREATE_CUSTOMER_POOL = gql`
+const CREATE_CUSTOMER_POOL = graphql(`
     mutation CreateCustomerPool($code: String!) {
         createCustomerPool(input: { code: $code }) {
             id
             code
         }
     }
-`;
+`);
 
-const CREATE_CUSTOMER_GROUP = gql`
+const CREATE_CUSTOMER_GROUP = graphql(`
     mutation CreateCustomerGroup($input: CreateCustomerGroupInput!) {
         createCustomerGroup(input: $input) {
             id
@@ -121,15 +121,15 @@ const CREATE_CUSTOMER_GROUP = gql`
             }
         }
     }
-`;
+`);
 
-const ADD_CUSTOMERS_TO_GROUP = gql`
+const ADD_CUSTOMERS_TO_GROUP = graphql(`
     mutation AddCustomersToGroup($groupId: ID!, $customerIds: [ID!]!) {
         addCustomersToGroup(customerGroupId: $groupId, customerIds: $customerIds) {
             id
         }
     }
-`;
+`);
 
 @VendurePlugin({ imports: [EventBusModule] })
 class CapturePasswordResetPlugin implements OnModuleInit {
@@ -568,7 +568,11 @@ describe('Customer pools', () => {
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(CREATE_CUSTOMER_GROUP, {
-                    input: { name: 'mixed', poolId: createCustomerGroup.pool.id, customerIds: [aliceA.id, aliceB.id] },
+                    input: {
+                        name: 'mixed',
+                        poolId: createCustomerGroup.pool.id,
+                        customerIds: [aliceA.id, aliceB.id],
+                    },
                 }),
             'A CustomerGroup can only hold Customers of its own CustomerPool',
         )();

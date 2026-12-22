@@ -27,6 +27,7 @@ import { DataSource, DataSourceOptions, EntitySchema, QueryRunner } from 'typeor
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { createPromotion2Document } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
@@ -42,7 +43,7 @@ const DB_NAME = 'e2e_timezone_migration_e2e_spec_ts';
 // The consistency check needs at least 3 orders in a month
 const ORDER_COUNT = 3;
 
-const GET_PROMOTION = gql`
+const GET_PROMOTION = graphql(`
     query GetPromotion($id: ID!) {
         promotion(id: $id) {
             id
@@ -55,7 +56,7 @@ const GET_PROMOTION = gql`
             }
         }
     }
-`;
+`);
 const GET_ORDER = gql`
     query GetOrderDates($id: ID!) {
         order(id: $id) {
@@ -312,7 +313,10 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
     });
 
     async function expectCorrectValues() {
-        const { promotion } = await migrated.adminClient.query(GET_PROMOTION, { id: promotionId });
+        const { promotion: nullablePromotion } = await migrated.adminClient.query(GET_PROMOTION, {
+            id: promotionId,
+        });
+        const promotion = nullablePromotion!;
         expect(
             within(promotion.createdAt, promotionCreated),
             `promotion.createdAt ${promotion.createdAt}`,
@@ -352,7 +356,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
         const { promotion } = await migrated.adminClient.query(GET_PROMOTION, {
             id: (createPromotion as { id: string }).id,
         });
-        expect(promotion.customFields.reminderAt).toBe(REMINDER_DEFAULT);
+        expect(promotion!.customFields.reminderAt).toBe(REMINDER_DEFAULT);
     });
 
     it('reverts, then migrates again, keeping the values and the session settings', async () => {

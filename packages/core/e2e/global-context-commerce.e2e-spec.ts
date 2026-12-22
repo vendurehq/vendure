@@ -11,26 +11,25 @@ import {
     StockLocationService,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
-
 const STORE_B_TOKEN = 'global-ctx-b-token';
 
-const CREATE_PAYMENT_METHOD = gql`
+const CREATE_PAYMENT_METHOD = graphql(`
     mutation ($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
             id
         }
     }
-`;
-const CREATE_PROMOTION = gql`
+`);
+const CREATE_PROMOTION = graphql(`
     mutation ($input: CreatePromotionInput!) {
         createPromotion(input: $input) {
             ... on Promotion {
@@ -38,15 +37,15 @@ const CREATE_PROMOTION = gql`
             }
         }
     }
-`;
-const CREATE_STOCK_LOCATION = gql`
+`);
+const CREATE_STOCK_LOCATION = graphql(`
     mutation ($input: CreateStockLocationInput!) {
         createStockLocation(input: $input) {
             id
         }
     }
-`;
-const SHIPPING_METHODS = gql`
+`);
+const SHIPPING_METHODS = graphql(`
     query {
         shippingMethods {
             items {
@@ -54,8 +53,8 @@ const SHIPPING_METHODS = gql`
             }
         }
     }
-`;
-const PAYMENT_METHODS = gql`
+`);
+const PAYMENT_METHODS = graphql(`
     query {
         paymentMethods {
             items {
@@ -63,8 +62,8 @@ const PAYMENT_METHODS = gql`
             }
         }
     }
-`;
-const STOCK_LOCATIONS = gql`
+`);
+const STOCK_LOCATIONS = graphql(`
     query {
         stockLocations {
             items {
@@ -72,7 +71,7 @@ const STOCK_LOCATIONS = gql`
             }
         }
     }
-`;
+`);
 
 /**
  * The commerce services in a global context which names no Store, as a job or a plugin creates with
@@ -120,7 +119,8 @@ describe('Commerce services in a global context without a Store', () => {
                 translations: [{ languageCode: LanguageCode.en, name }],
             },
         });
-        return decode(promotion.id);
+        // the input is valid, so the union resolves to Promotion
+        return decode((promotion as Extract<typeof promotion, { id: string }>).id);
     }
 
     async function placeOrder(token: string, emailAddress: string): Promise<string> {

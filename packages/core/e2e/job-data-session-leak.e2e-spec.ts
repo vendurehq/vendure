@@ -18,11 +18,11 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { reindexDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
@@ -46,7 +46,7 @@ import { globalScope } from './utils/role-scope';
  */
 const activeConfig = testConfig();
 
-const getJobDataDocument = gql`
+const getJobDataDocument = graphql(`
     query GetJobData($jobId: ID!) {
         job(jobId: $jobId) {
             id
@@ -55,9 +55,9 @@ const getJobDataDocument = gql`
             data
         }
     }
-`;
+`);
 
-const getJobsDataDocument = gql`
+const getJobsDataDocument = graphql(`
     query GetJobsData($options: JobListOptions) {
         jobs(options: $options) {
             items {
@@ -70,9 +70,9 @@ const getJobsDataDocument = gql`
             }
         }
     }
-`;
+`);
 
-const getJobsByIdDataDocument = gql`
+const getJobsByIdDataDocument = graphql(`
     query GetJobsByIdData($jobIds: [ID!]!) {
         jobsById(jobIds: $jobIds) {
             id
@@ -82,9 +82,9 @@ const getJobsByIdDataDocument = gql`
             error
         }
     }
-`;
+`);
 
-const cancelJobDataDocument = gql`
+const cancelJobDataDocument = graphql(`
     mutation CancelJobData($jobId: ID!) {
         cancelJob(jobId: $jobId) {
             id
@@ -92,7 +92,7 @@ const cancelJobDataDocument = gql`
             data
         }
     }
-`;
+`);
 
 /**
  * Enqueues `send-email` jobs the way the EmailPlugin default handlers do: the password reset
@@ -163,7 +163,7 @@ class ContextPermissionsQueuePlugin implements OnApplicationBootstrap {
 
 /** Reads one job through each of `job`, `jobs` and `jobsById`. */
 async function readJobThroughAllQueries(client: SimpleGraphQLClient, jobId: string) {
-    const { job } = await client.query(getJobDataDocument, { jobId });
+    const job = (await client.query(getJobDataDocument, { jobId })).job!;
     const { jobs } = await client.query(getJobsDataDocument, {
         options: { filter: { id: { eq: jobId } } },
     });
@@ -241,7 +241,7 @@ describe('Serialized RequestContext in job data', () => {
 
     async function waitForJobToComplete() {
         for (let i = 0; i < 100; i++) {
-            const { job } = await adminClient.query(getJobDataDocument, { jobId });
+            const job = (await adminClient.query(getJobDataDocument, { jobId })).job!;
             if (job.state === JobState.COMPLETED) {
                 return;
             }
@@ -254,7 +254,7 @@ describe('Serialized RequestContext in job data', () => {
     }
 
     it('the `job` query does not expose another administrator session token', async () => {
-        const { job } = await restrictedClient.query(getJobDataDocument, { jobId });
+        const job = (await restrictedClient.query(getJobDataDocument, { jobId })).job!;
 
         expect(job.state).toBe(JobState.COMPLETED);
         expect(job.data.ctx).toBeDefined();
@@ -294,9 +294,11 @@ describe('Serialized RequestContext in job data', () => {
             },
         });
 
-        const { job } = await restrictedClient.query(getJobDataDocument, {
-            jobId: `T_${String(legacyRecordId)}`,
-        });
+        const job = (
+            await restrictedClient.query(getJobDataDocument, {
+                jobId: `T_${String(legacyRecordId)}`,
+            })
+        ).job!;
 
         expect(job.queueName).toBe('legacy-queue');
         expect(job.data.ctx._session.token).toBeUndefined();

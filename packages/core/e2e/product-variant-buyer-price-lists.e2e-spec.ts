@@ -13,6 +13,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-shop';
 import { createListDocument } from './graphql/shared-definitions';
 import { upsertPriceListEntries } from './utils/price-list-entries';
 /** The Customers who are in the "gold" tier. */
@@ -31,7 +32,7 @@ class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
     }
 }
 
-const BUYER_PRICE = gql`
+const BUYER_PRICE = graphql(`
     query ($id: ID!) {
         buyerPrice(productVariantId: $id) {
             price
@@ -43,7 +44,7 @@ const BUYER_PRICE = gql`
             }
         }
     }
-`;
+`);
 
 describe('Buyer prices from targeted price lists', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -141,8 +142,8 @@ describe('Buyer prices from targeted price lists', () => {
     async function pricesOf(variantId: string) {
         const { buyerPrice, product } = await shopClient.query(BUYER_PRICE, { id: variantId });
         return {
-            buyer: buyerPrice.price,
-            catalog: product.variants.find((v: any) => v.id === variantId).price,
+            buyer: buyerPrice!.price,
+            catalog: product!.variants.find(v => v.id === variantId)!.price,
         };
     }
 

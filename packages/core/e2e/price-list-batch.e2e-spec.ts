@@ -18,6 +18,7 @@ import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTagDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createProductDocument,
@@ -95,7 +96,7 @@ const validateDocument = gql`
     }
 `;
 
-const entriesDocument = gql`
+const entriesDocument = graphql(`
     query BatchPriceListEntries($priceListId: ID!) {
         priceListEntries(priceListId: $priceListId) {
             items {
@@ -117,9 +118,9 @@ const entriesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const baseListsDocument = gql`
+const baseListsDocument = graphql(`
     query BatchBaseLists {
         priceLists(options: { filter: { isBase: { eq: true } } }) {
             items {
@@ -132,7 +133,7 @@ const baseListsDocument = gql`
             }
         }
     }
-`;
+`);
 
 interface Entry {
     id: string;
@@ -355,7 +356,7 @@ describe('PriceList entry changes across lists', () => {
         const { priceLists } = await adminClient.query(baseListsDocument);
         storeABaseId = priceLists.items.find(
             (l: any) => l.owner?.kind === 'STORE' && l.owner.storeId === storeAId && l.currencyCode === 'USD',
-        ).id;
+        )!.id;
 
         await asSuperAdminIn(null);
         const { createSeller } = await adminClient.query(createSellerDocument, {

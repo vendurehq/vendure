@@ -166,7 +166,7 @@ const releaseReservationDocument = graphqlAdmin(`
     }
 `);
 
-// The typed documents do not know the OrderLine custom field of this test
+// Stays untyped: the OrderLine custom field of this test is not in the generated schema
 const addItemWithCustomizationDocument = gql`
     mutation ReservationAddItemWithCustomization(
         $productVariantId: ID!

@@ -43,9 +43,9 @@ import { lastValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { searchProductsAdminDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import { getRunningJobsDocument, createProduct2Document } from './graphql/shared-definitions';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
-
 const STORE_A_TOKEN = 'global-ctx-store-a';
 const STORE_B_TOKEN = 'global-ctx-store-b';
 
@@ -83,7 +83,7 @@ const GET_VARIANT_DETAIL = gql`
     }
 `;
 
-const UPDATE_OPTION_REF = gql`
+const UPDATE_OPTION_REF = graphql(`
     mutation UpdateProductOptionRef($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -94,7 +94,7 @@ const UPDATE_OPTION_REF = gql`
             }
         }
     }
-`;
+`);
 
 const importCsv = (sku: string, facet: string, stockOnHand: number | '' = 5) =>
     [

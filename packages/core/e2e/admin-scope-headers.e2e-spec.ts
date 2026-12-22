@@ -23,6 +23,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -45,7 +46,6 @@ import {
     createSellerDocument,
 } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
 const PASSWORD = 'test-password';
 
@@ -109,7 +109,7 @@ const scopeProbeDocument = gql`
     }
 `;
 
-const createRoleWithOwnerDocument = gql`
+const createRoleWithOwnerDocument = graphql(`
     mutation CreateRoleWithOwner($input: CreateRoleInput!) {
         createRole(input: $input) {
             id
@@ -120,9 +120,9 @@ const createRoleWithOwnerDocument = gql`
             }
         }
     }
-`;
+`);
 
-const marketProbeDocument = gql`
+const marketProbeDocument = graphql(`
     query MarketsOfScopeHeaders {
         markets {
             items {
@@ -131,9 +131,9 @@ const marketProbeDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updatePromotionForReadsDocument = gql`
+const updatePromotionForReadsDocument = graphql(`
     mutation UpdatePromotionForReads($input: UpdatePromotionInput!) {
         updatePromotion(input: $input) {
             ... on Promotion {
@@ -141,18 +141,18 @@ const updatePromotionForReadsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateVariantsForReadsDocument = gql`
+const updateVariantsForReadsDocument = graphql(`
     mutation UpdateVariantsForReads($input: [UpdateProductVariantInput!]!) {
         updateProductVariants(input: $input) {
             id
             sku
         }
     }
-`;
+`);
 
-const createOptionGroupForReadsDocument = gql`
+const createOptionGroupForReadsDocument = graphql(`
     mutation CreateOptionGroupForReads($input: CreateProductOptionGroupInput!) {
         createProductOptionGroup(input: $input) {
             id
@@ -161,17 +161,17 @@ const createOptionGroupForReadsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const addOptionGroupForReadsDocument = gql`
+const addOptionGroupForReadsDocument = graphql(`
     mutation AddOptionGroupForReads($productId: ID!, $optionGroupId: ID!) {
         addOptionGroupToProduct(productId: $productId, optionGroupId: $optionGroupId) {
             id
         }
     }
-`;
+`);
 
-const optionForReadsDocument = gql`
+const optionForReadsDocument = graphql(`
     query OptionForReads($variantId: ID!) {
         productVariant(id: $variantId) {
             options {
@@ -184,9 +184,9 @@ const optionForReadsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const variantForReadsDocument = gql`
+const variantForReadsDocument = graphql(`
     query VariantForReads($id: ID!, $productId: ID!) {
         productVariant(id: $id) {
             id
@@ -211,7 +211,7 @@ const variantForReadsDocument = gql`
             }
         }
     }
-`;
+`);
 
 const collectionForReadsDocument = gql`
     query CollectionForReads($id: ID!) {
@@ -274,7 +274,7 @@ const sellerFacetReadsDocument = gql`
     }
 `;
 
-const createProductWithFacetValuesDocument = gql`
+const createProductWithFacetValuesDocument = graphql(`
     mutation CreateProductWithFacetValues($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
@@ -283,9 +283,9 @@ const createProductWithFacetValuesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateProductFacetValuesDocument = gql`
+const updateProductFacetValuesDocument = graphql(`
     mutation UpdateProductFacetValues($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -294,9 +294,9 @@ const updateProductFacetValuesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const createVariantsWithFacetValuesDocument = gql`
+const createVariantsWithFacetValuesDocument = graphql(`
     mutation CreateVariantsWithFacetValues($input: [CreateProductVariantInput!]!) {
         createProductVariants(input: $input) {
             id
@@ -305,15 +305,15 @@ const createVariantsWithFacetValuesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const deleteFacetForSellerDocument = gql`
+const deleteFacetForSellerDocument = graphql(`
     mutation DeleteFacetForSeller($id: ID!) {
         deleteFacet(id: $id, force: true) {
             result
         }
     }
-`;
+`);
 
 const sellerReadByIdDocument = gql`
     query SellerReadById(
@@ -1018,7 +1018,7 @@ describe('Admin API Store and Seller headers', () => {
                     options: [],
                 });
                 expect(read.productVariants.items).toEqual([{ id: variantId }]);
-                expect(read.product.variants).toEqual([{ id: variantId }]);
+                expect(read.product!.variants).toEqual([{ id: variantId }]);
 
                 const { updateProductVariants } = await adminClient.query(updateVariantsForReadsDocument, {
                     input: [{ id: variantId, sku: `ACME-PAN-${name}-2` }],
@@ -1079,7 +1079,7 @@ describe('Admin API Store and Seller headers', () => {
                 const read = await adminClient.query(optionForReadsDocument, {
                     variantId: createProductVariants[0]!.id,
                 });
-                expect(read.productVariant.options).toEqual([
+                expect(read.productVariant!.options).toEqual([
                     {
                         id: optionId,
                         code: `acme-large-${name}`,
@@ -1199,7 +1199,7 @@ describe('Admin API Store and Seller headers', () => {
                             ],
                         },
                     );
-                    expect(createProductVariants[0].facetValues).toEqual([{ code: 'steel' }]);
+                    expect(createProductVariants[0]!.facetValues).toEqual([{ code: 'steel' }]);
 
                     // An update replaces the values, and removes a global one
                     const { updateProduct: cleared } = await adminClient.query(

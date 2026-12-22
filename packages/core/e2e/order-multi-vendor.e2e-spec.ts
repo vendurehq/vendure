@@ -40,7 +40,6 @@ import {
 import { multivendorOrderProcess } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-process';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -78,7 +77,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     }
 }
 
-const GET_VARIANT_OFFERS = gql`
+const GET_VARIANT_OFFERS = graphql(`
     query ($id: ID!) {
         productVariant(id: $id) {
             id
@@ -89,7 +88,7 @@ const GET_VARIANT_OFFERS = gql`
             }
         }
     }
-`;
+`);
 
 const listingsDocument = graphql(`
     query MultivendorListings($options: ListingListOptions) {

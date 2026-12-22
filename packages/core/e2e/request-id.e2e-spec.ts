@@ -3,7 +3,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LogLine } from '@vendure/common/lib/log';
 import { ConfigService, DefaultJobQueuePlugin, DefaultLogger, LogLevel, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
@@ -12,14 +11,14 @@ import {
     REQUEST_ID_TEST_LOGGER_CTX,
     RequestIdTestPlugin,
 } from './fixtures/test-plugins/request-id-test-plugin';
-
-const getJobDataDocument = gql`
+import { graphql as adminGraphql } from './graphql/graphql-admin';
+const getJobDataDocument = adminGraphql(`
     query GetJobData($id: ID!) {
         job(jobId: $id) {
             data
         }
     }
-`;
+`);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -188,7 +187,7 @@ describe('Request IDs', () => {
 
         it('leaves the stored ID out of the job data', async () => {
             await adminClient.asSuperAdmin();
-            const { job } = await adminClient.query(getJobDataDocument, { id: processed.jobId });
+            const job = (await adminClient.query(getJobDataDocument, { id: processed.jobId })).job!;
 
             expect(Object.keys(job.data)).toEqual(['ctx']);
         });

@@ -453,7 +453,7 @@ describe('EntityInterceptor', () => {
             const { priceList } = await adminClient.query(priceListTargetsDocument, {
                 id: createPriceList.id,
             });
-            expect(priceList.targets).toEqual(targets);
+            expect(priceList!.targets).toEqual(targets);
         });
 
         it('rejects a translation which updateProduct adds with the message of the interceptor', async () => {
@@ -947,7 +947,7 @@ const createInterceptedNoteBeforeManualTransactionDocument = gql`
     }
 `;
 
-const priceListTargetsDocument = gql`
+const priceListTargetsDocument = graphql(`
     query PriceListTargets($id: ID!) {
         priceList(id: $id) {
             targets {
@@ -956,7 +956,7 @@ const priceListTargetsDocument = gql`
             }
         }
     }
-`;
+`);
 
 const softRemoveInterceptedNoteDocument = gql`
     mutation SoftRemoveInterceptedNote($id: ID!) {

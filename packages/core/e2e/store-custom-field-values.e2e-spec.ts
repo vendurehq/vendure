@@ -25,6 +25,7 @@ import {
     removeLegacyStoreCustomFieldValueTables,
 } from '../src/migration-utils/v4_0_store_custom_field_values';
 
+import { graphql } from './graphql/graphql-admin';
 import { updateFacet2Document } from './graphql/shared-definitions';
 const STORE_B_TOKEN = 'values-store-b-token';
 const FACET_ID = 'T_1';
@@ -44,13 +45,13 @@ const GET_FACET = gql`
     }
 `;
 
-const CREATE_FACET = gql`
+const CREATE_FACET = graphql(`
     mutation CreateFacetWithoutValues($input: CreateFacetInput!) {
         createFacet(input: $input) {
             id
         }
     }
-`;
+`);
 
 // The tables which TypeORM named after the Channel table, as it named those of every Channel table
 const LEGACY_TABLE = 'facet_channels_channel';

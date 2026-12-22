@@ -26,6 +26,8 @@ import path from 'path';
 import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     deleteSalesChannelDocument,
     deleteMarketResultDocument,
@@ -59,7 +61,7 @@ const accountHandler = new PaymentMethodHandler({
     }),
 });
 
-const CREATE_METHOD = gql`
+const CREATE_METHOD = graphql(`
     mutation CreateMethod($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
             id
@@ -71,15 +73,15 @@ const CREATE_METHOD = gql`
             }
         }
     }
-`;
-const DELETE_METHOD = gql`
+`);
+const DELETE_METHOD = graphql(`
     mutation DeleteMethod($id: ID!) {
         deletePaymentMethod(id: $id) {
             result
         }
     }
-`;
-const METHODS = gql`
+`);
+const METHODS = graphql(`
     query Methods {
         paymentMethods {
             items {
@@ -91,8 +93,8 @@ const METHODS = gql`
             }
         }
     }
-`;
-const UPDATE_METHOD = gql`
+`);
+const UPDATE_METHOD = graphql(`
     mutation UpdateMethod($input: UpdatePaymentMethodInput!) {
         updatePaymentMethod(input: $input) {
             id
@@ -104,22 +106,22 @@ const UPDATE_METHOD = gql`
             }
         }
     }
-`;
-const ACTIVE_METHODS = gql`
+`);
+const ACTIVE_METHODS = shopGraphql(`
     query ActiveMethods {
         activePaymentMethods {
             code
         }
     }
-`;
-const ELIGIBLE_METHODS = gql`
+`);
+const ELIGIBLE_METHODS = shopGraphql(`
     query EligibleMethods {
         eligiblePaymentMethods {
             code
         }
     }
-`;
-const ADD_PAYMENT = gql`
+`);
+const ADD_PAYMENT = shopGraphql(`
     mutation AddPayment($method: String!) {
         addPaymentToOrder(input: { method: $method, metadata: {} }) {
             ... on Order {
@@ -133,7 +135,7 @@ const ADD_PAYMENT = gql`
             }
         }
     }
-`;
+`);
 
 function methodInput(code: string, account: string) {
     return {
@@ -279,14 +281,14 @@ describe('PaymentMethod owners and Market restriction', () => {
         const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('b-only', 'b'),
         });
-        expect(createPaymentMethod.owner.storeId).toBe(storeBId);
+        expect(createPaymentMethod.owner!.storeId).toBe(storeBId);
 
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createPaymentMethod: own } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('shared', 'default'),
         });
         sharedId = own.id;
-        expect(own.owner.storeId).toBe(defaultStoreId);
+        expect(own.owner!.storeId).toBe(defaultStoreId);
 
         expect(await methodCodes(STORE_B_TOKEN)).toEqual(['b-only']);
         expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
@@ -498,7 +500,11 @@ describe('PaymentMethod owners and Market restriction', () => {
             );
             await proceedToArrangingPayment(shopClient, 0);
             const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, { method: 'shared' });
-            expect(addPaymentToOrder.payments[0].metadata.public.account).toBe(account);
+            // the payment is valid, so the union resolves to Order
+            expect(
+                (addPaymentToOrder as Extract<typeof addPaymentToOrder, { payments: unknown }>).payments![0]
+                    .metadata.public.account,
+            ).toBe(account);
         }
     });
 

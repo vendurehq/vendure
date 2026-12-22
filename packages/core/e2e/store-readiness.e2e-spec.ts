@@ -24,11 +24,13 @@ import {
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
 } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { createListDocument } from './graphql/shared-definitions';
 import { DEFAULT_STORE_CODE } from './utils/currency-market';
 import { upsertPriceListEntries } from './utils/price-list-entries';
@@ -72,47 +74,23 @@ class PluginCheck implements StoreReadinessCheck {
 })
 class ReadinessCheckPlugin {}
 
-interface Finding {
-    code: string;
-    severity: 'ERROR' | 'WARNING';
-    message: string;
-    storeId: string | null;
-    entityType: string | null;
-    entityId: string | null;
-    countryCode: string | null;
-    taxCategoryId: string | null;
-    fixes: Array<{ id: string; input: any; description: string }>;
-    missingPrices: {
-        storeId: string;
-        marketId: string;
-        marketCode: string;
-        currencyCode: CurrencyCode;
-        totalItems: number;
-    } | null;
-}
-
-interface Report {
-    ready: boolean;
-    findings: Finding[];
-}
-
-const UPDATE_MARKET = gql`
+const UPDATE_MARKET = graphql(`
     mutation ($input: UpdateMarketInput!) {
         updateMarket(input: $input) {
             id
         }
     }
-`;
+`);
 
-const DELETE_MARKET = gql`
+const DELETE_MARKET = graphql(`
     mutation ($id: ID!) {
         deleteMarket(id: $id) {
             result
         }
     }
-`;
+`);
 
-const STORE_READINESS = gql`
+const STORE_READINESS = graphql(`
     query StoreReadiness($storeIds: [ID!]) {
         storeReadiness(storeIds: $storeIds) {
             ready
@@ -140,9 +118,11 @@ const STORE_READINESS = gql`
             }
         }
     }
-`;
+`);
 
-const MISSING_PRICES = gql`
+type Report = ResultOf<typeof STORE_READINESS>['storeReadiness'];
+
+const MISSING_PRICES = graphql(`
     query MissingPrices($marketId: ID!, $options: ProductVariantListOptions) {
         storeReadinessMissingPrices(marketId: $marketId, options: $options) {
             items {
@@ -157,31 +137,31 @@ const MISSING_PRICES = gql`
             currencyCode
         }
     }
-`;
+`);
 
-const DELETE_PRICE_LIST = gql`
+const DELETE_PRICE_LIST = graphql(`
     mutation ($id: ID!) {
         deletePriceList(id: $id) {
             result
         }
     }
-`;
+`);
 
-const CREATE_ROLE = gql`
+const CREATE_ROLE = graphql(`
     mutation ($input: CreateRoleInput!) {
         createRole(input: $input) {
             id
         }
     }
-`;
+`);
 
-const CREATE_ADMINISTRATOR = gql`
+const CREATE_ADMINISTRATOR = graphql(`
     mutation ($input: CreateAdministratorInput!) {
         createAdministrator(input: $input) {
             id
         }
     }
-`;
+`);
 
 describe('storeReadiness', () => {
     const config = testConfig();

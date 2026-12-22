@@ -180,7 +180,7 @@ const deleteCollectionDocument = graphql(`
     }
 `);
 
-const indexJobsDocument = gql`
+const indexJobsDocument = graphql(`
     query GlobalCatalogIndexJobs {
         jobs(
             options: {
@@ -197,15 +197,15 @@ const indexJobsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateStoreNoteDocument = gql`
+const updateStoreNoteDocument = graphql(`
     mutation GlobalCatalogUpdateStoreNote($id: ID!, $storeNote: String) {
         updateProduct(input: { id: $id, customFields: { storeNote: $storeNote } }) {
             id
         }
     }
-`;
+`);
 
 const storeNoteDocument = gql`
     query GlobalCatalogStoreNote($id: ID!) {

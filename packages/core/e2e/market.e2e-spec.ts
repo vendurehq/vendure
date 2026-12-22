@@ -40,6 +40,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createCountryDocument, getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -63,7 +64,6 @@ import {
 import { findBaseList, insertPriceListEntries } from './utils/price-list-test-data';
 import { sellerScope, storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
-
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
 }
@@ -272,7 +272,7 @@ const variantPriceDocument = gql`
     }
 `;
 
-const addItemDocument = gql`
+const addItemDocument = shopGraphql(`
     mutation MarketAddItem {
         addItemToOrder(productVariantId: "T_1", quantity: 1) {
             ... on Order {
@@ -285,7 +285,7 @@ const addItemDocument = gql`
             }
         }
     }
-`;
+`);
 
 const orderScopeDocument = gql`
     query MarketOrderScope($id: ID!) {
@@ -305,15 +305,15 @@ const orderScopeDocument = gql`
     }
 `;
 
-const activeOrderIdDocument = gql`
+const activeOrderIdDocument = shopGraphql(`
     query MarketActiveOrderId {
         activeOrder {
             id
         }
     }
-`;
+`);
 
-const setShippingCountryDocument = gql`
+const setShippingCountryDocument = shopGraphql(`
     mutation MarketShippingCountry($countryCode: String!) {
         setOrderShippingAddress(input: { streetLine1: "1 Main Street", countryCode: $countryCode }) {
             ... on Order {
@@ -323,9 +323,9 @@ const setShippingCountryDocument = gql`
             }
         }
     }
-`;
+`);
 
-const setOrderMarketDocument = gql`
+const setOrderMarketDocument = shopGraphql(`
     mutation MarketSetOrderMarket($marketCode: String!) {
         setOrderMarket(marketCode: $marketCode) {
             ... on Order {
@@ -338,9 +338,9 @@ const setOrderMarketDocument = gql`
             }
         }
     }
-`;
+`);
 
-const setDraftOrderMarketDocument = gql`
+const setDraftOrderMarketDocument = graphql(`
     mutation MarketSetDraftOrderMarket($orderId: ID!, $marketId: ID!) {
         setDraftOrderMarket(orderId: $orderId, marketId: $marketId) {
             ... on Order {
@@ -351,18 +351,18 @@ const setDraftOrderMarketDocument = gql`
             }
         }
     }
-`;
+`);
 
-const createDraftOrderDocument = gql`
+const createDraftOrderDocument = graphql(`
     mutation MarketCreateDraftOrder {
         createDraftOrder {
             id
             currencyCode
         }
     }
-`;
+`);
 
-const addItemToDraftOrderDocument = gql`
+const addItemToDraftOrderDocument = graphql(`
     mutation MarketAddItemToDraftOrder($orderId: ID!) {
         addItemToDraftOrder(orderId: $orderId, input: { productVariantId: "T_1", quantity: 1 }) {
             ... on Order {
@@ -373,9 +373,9 @@ const addItemToDraftOrderDocument = gql`
             }
         }
     }
-`;
+`);
 
-const addVariantToDraftOrderDocument = gql`
+const addVariantToDraftOrderDocument = graphql(`
     mutation MarketAddVariantToDraftOrder($orderId: ID!, $productVariantId: ID!) {
         addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $productVariantId, quantity: 1 }) {
             ... on Order {
@@ -391,15 +391,15 @@ const addVariantToDraftOrderDocument = gql`
             }
         }
     }
-`;
+`);
 
-const deleteDraftOrderDocument = gql`
+const deleteDraftOrderDocument = graphql(`
     mutation MarketDeleteDraftOrder($orderId: ID!) {
         deleteDraftOrder(orderId: $orderId) {
             result
         }
     }
-`;
+`);
 
 /**
  * A Store sells into Markets: regions with one currency each. Each Store has a default Market,
@@ -1189,7 +1189,7 @@ describe('Markets', () => {
 
         it('records the Store, Market and SalesChannel of the Order', async () => {
             const { activeOrder } = await shopClient.query(activeOrderIdDocument);
-            chOrderId = activeOrder.id;
+            chOrderId = activeOrder!.id;
             const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
             expect(order).toEqual(
                 expect.objectContaining({
@@ -1243,7 +1243,15 @@ describe('Markets', () => {
             const { setOrderShippingAddress } = await shopClient.query(setShippingCountryDocument, {
                 countryCode: 'CH',
             });
-            expect(setOrderShippingAddress.shippingAddress.countryCode).toBe('CH');
+            // the country is valid, so the union resolves to Order
+            expect(
+                (
+                    setOrderShippingAddress as Extract<
+                        typeof setOrderShippingAddress,
+                        { shippingAddress: unknown }
+                    >
+                ).shippingAddress!.countryCode,
+            ).toBe('CH');
         });
 
         it("doesn't move an Order to a Market which doesn't ship to its shipping address", async () => {
@@ -1268,7 +1276,7 @@ describe('Markets', () => {
             shopClient.setMarketCode('de');
             const { addItemToOrder: added } = await shopClient.query(addItemDocument);
             expect(added).toEqual({
-                id: addItemToOrder.id,
+                id: (addItemToOrder as Extract<typeof addItemToOrder, { id: string }>).id,
                 currencyCode: CurrencyCode.CHF,
                 lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
             });
@@ -1303,7 +1311,9 @@ describe('Markets', () => {
                 orderId: createDraftOrder.id,
                 marketId: dachMarketIds.ch,
             });
-            expect(back.currencyCode).toBe(CurrencyCode.CHF);
+            expect((back as Extract<typeof back, { currencyCode: unknown }>).currencyCode).toBe(
+                CurrencyCode.CHF,
+            );
             adminClient.setSalesChannelToken(null);
         });
 

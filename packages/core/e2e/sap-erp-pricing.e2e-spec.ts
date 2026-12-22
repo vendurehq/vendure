@@ -35,6 +35,8 @@ import {
     SERVICE_FEE_KEY,
 } from './fixtures/sap/sap-pricing';
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createShippingMethod2Document,
     setProductsStoreListingProductIdDocument,
@@ -121,7 +123,7 @@ const ADD_ITEM = gql`
         }
     }
 `;
-const SET_SHIPPING = gql`
+const SET_SHIPPING = shopGraphql(`
     mutation SapSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
         setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
@@ -133,7 +135,7 @@ const SET_SHIPPING = gql`
             }
         }
     }
-`;
+`);
 const TRANSITION = gql`
     mutation SapTransition($state: String!) {
         transitionOrderToState(state: $state) {
@@ -150,7 +152,7 @@ const TRANSITION = gql`
         }
     }
 `;
-const ADD_PAYMENT = gql`
+const ADD_PAYMENT = shopGraphql(`
     mutation SapAddPayment($input: PaymentInput!) {
         addPaymentToOrder(input: $input) {
             ... on Order {
@@ -167,7 +169,7 @@ const ADD_PAYMENT = gql`
             }
         }
     }
-`;
+`);
 const ADMIN_ORDER = gql`
     query SapAdminOrder($id: ID!) { order(id: $id) { ${ORDER_FIELDS} payments { id amount refunds { total reason } } } }
 `;
@@ -209,7 +211,7 @@ const MODIFY_PART_TAX = gql`
         }
     }
 `;
-const ADMIN_SHIPPING_METHODS = gql`
+const ADMIN_SHIPPING_METHODS = graphql(`
     query SapShippingMethods {
         shippingMethods {
             items {
@@ -218,7 +220,7 @@ const ADMIN_SHIPPING_METHODS = gql`
             }
         }
     }
-`;
+`);
 /** Two freight options at the same price, to change the option of a shipping line alone. */
 const freightOptionsCalculator = new ShippingCalculator({
     code: 'sap-freight-options',
@@ -229,14 +231,14 @@ const freightOptionsCalculator = new ShippingCalculator({
         { code: 'rail', name: 'Rail', price: 500, priceIncludesTax: false, taxRate: 0 },
     ],
 });
-const DELETE_SHIPPING_METHOD = gql`
+const DELETE_SHIPPING_METHOD = graphql(`
     mutation SapDeleteShippingMethod($id: ID!) {
         deleteShippingMethod(id: $id) {
             result
         }
     }
-`;
-const APPLY_COUPON = gql`
+`);
+const APPLY_COUPON = shopGraphql(`
     mutation SapApplyCoupon($couponCode: String!) {
         applyCouponCode(couponCode: $couponCode) {
             ... on Order {
@@ -249,8 +251,8 @@ const APPLY_COUPON = gql`
             }
         }
     }
-`;
-const REFUND = gql`
+`);
+const REFUND = graphql(`
     mutation SapRefund($input: RefundOrderInput!) {
         refundOrder(input: $input) {
             ... on Refund {
@@ -269,7 +271,7 @@ const REFUND = gql`
             }
         }
     }
-`;
+`);
 const REMOVE_LINE = gql`
     mutation SapRemoveLine($orderLineId: ID!) {
         removeOrderLine(orderLineId: $orderLineId) {
@@ -302,6 +304,7 @@ const ADJUST_DRAFT_LINE = gql`
         }
     }
 `;
+// Stays untyped: the OrderLine custom field is not in the generated schema
 const ADJUST_LINE_WITH_FIELDS = gql`
     mutation SapAdjustLineWithFields(
         $orderLineId: ID!
@@ -319,7 +322,7 @@ const ADJUST_LINE_WITH_FIELDS = gql`
         }
     }
 `;
-const LINE_PERMISSIONS = gql`
+const LINE_PERMISSIONS = shopGraphql(`
     query SapLinePermissions {
         activeOrder {
             lines {
@@ -333,8 +336,8 @@ const LINE_PERMISSIONS = gql`
             }
         }
     }
-`;
-const REMOVE_LINE_RESULT = gql`
+`);
+const REMOVE_LINE_RESULT = shopGraphql(`
     mutation SapRemoveLineResult($orderLineId: ID!) {
         removeOrderLine(orderLineId: $orderLineId) {
             ... on Order {
@@ -347,8 +350,8 @@ const REMOVE_LINE_RESULT = gql`
             }
         }
     }
-`;
-const ADJUST_LINE_RESULT = gql`
+`);
+const ADJUST_LINE_RESULT = shopGraphql(`
     mutation SapAdjustLineResult($orderLineId: ID!, $quantity: Int!) {
         adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
             ... on Order {
@@ -361,7 +364,7 @@ const ADJUST_LINE_RESULT = gql`
             }
         }
     }
-`;
+`);
 const REMOVE_ALL_RESULT = gql`
     mutation SapRemoveAllResult {
         removeAllOrderLines {
@@ -502,8 +505,10 @@ describe('SAP-style ERP pricing', () => {
         const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
             input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
         });
-        expect(addPaymentToOrder.state).toBe('PaymentSettled');
-        return (await adminClient.query(ADMIN_ORDER, { id: addPaymentToOrder.id })).order;
+        // the payment is valid, so the union resolves to Order
+        const placed = addPaymentToOrder as Extract<typeof addPaymentToOrder, { state: string }>;
+        expect(placed.state).toBe('PaymentSettled');
+        return (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
     }
     const line = (order: any, sku: string) => order.lines.find((l: any) => l.productVariant.sku === sku);
     const diffPart = (price: number) => ({
@@ -658,7 +663,9 @@ describe('SAP-style ERP pricing', () => {
             await add(NUT, 20);
             // 19.19 is under the 19.20 threshold, though the list value 20.20 isn't.
             const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode: coupons.high });
-            expect(applyCouponCode.couponCodes).toEqual([coupons.high]);
+            expect(
+                (applyCouponCode as Extract<typeof applyCouponCode, { couponCodes: unknown }>).couponCodes,
+            ).toEqual([coupons.high]);
             expect(parts(await activeOrder())).toEqual([['erp', 'PROMOTION', -101]]);
         });
     });
@@ -760,7 +767,10 @@ describe('SAP-style ERP pricing', () => {
                     sap.erp.configure({ taxMode, roundingUnit: DIFF_UNIT });
                     const first = await add(JAN, 1);
                     const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode });
-                    expect(applyCouponCode.couponCodes).toEqual([couponCode]);
+                    expect(
+                        (applyCouponCode as Extract<typeof applyCouponCode, { couponCodes: unknown }>)
+                            .couponCodes,
+                    ).toEqual([couponCode]);
                     const janId = line(first, 'JAN').id;
                     sap.erp.calls = [];
                     const runs = [];
@@ -1020,8 +1030,8 @@ describe('SAP-style ERP pricing', () => {
         it('takes the new answer for a shipping line whose method changed', async () => {
             const { shippingMethods } = await adminClient.query(ADMIN_SHIPPING_METHODS);
             const express = shippingMethods.items.find((m: any) => m.name === 'Express Shipping');
-            const modified = await modify({ shippingMethods: [{ shippingMethodId: express.id }] });
-            expect(modified.shippingLines[0].shippingMethod.id).toBe(express.id);
+            const modified = await modify({ shippingMethods: [{ shippingMethodId: express!.id }] });
+            expect(modified.shippingLines[0].shippingMethod.id).toBe(express!.id);
             expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
             expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
         });
@@ -1089,8 +1099,10 @@ describe('SAP-style ERP pricing', () => {
                 const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
                     input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
                 });
-                expect(addPaymentToOrder.state).toBe('PaymentSettled');
-                const placedId = addPaymentToOrder.id;
+                // the payment is valid, so the union resolves to Order
+                const placedOrder = addPaymentToOrder as Extract<typeof addPaymentToOrder, { state: string }>;
+                expect(placedOrder.state).toBe('PaymentSettled');
+                const placedId = placedOrder.id;
                 sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 20 } });
                 await adminClient.query(ADMIN_TRANSITION, { id: placedId, state: 'Modifying' });
                 try {
@@ -1498,7 +1510,7 @@ describe('SAP-style ERP pricing', () => {
             await add(NUT, 20);
             const { activeOrder: order } = await shopClient.query(LINE_PERMISSIONS);
             expect(
-                order.lines.map((l: any) => [
+                order!.lines.map((l: any) => [
                     l.productVariant.sku,
                     l.pricingKey != null,
                     l.customerCanRemove,
@@ -1532,12 +1544,16 @@ describe('SAP-style ERP pricing', () => {
             const order = await add(NUT, 20);
             const gift = gifts(order)[0];
             const { removeOrderLine } = await shopClient.query(REMOVE_LINE_RESULT, { orderLineId: gift.id });
-            expect(removeOrderLine.errorCode).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
+            expect(
+                (removeOrderLine as Extract<typeof removeOrderLine, { errorCode: string }>).errorCode,
+            ).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
             const { adjustOrderLine } = await shopClient.query(ADJUST_LINE_RESULT, {
                 orderLineId: gift.id,
                 quantity: 0,
             });
-            expect(adjustOrderLine.errorCode).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
+            expect(
+                (adjustOrderLine as Extract<typeof adjustOrderLine, { errorCode: string }>).errorCode,
+            ).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
             expect(await activeOrder()).toEqual(order);
         });
 
@@ -1594,8 +1610,8 @@ describe('SAP-style ERP pricing', () => {
             };
             await add(JAN, 1);
             const { activeOrder: order } = await shopClient.query(LINE_PERMISSIONS);
-            const gift = order.lines.find((l: any) => l.productVariant.sku === 'GIFT');
-            expect([gift.customerCanRemove, gift.customerCanChangeQuantity]).toEqual([false, true]);
+            const gift = order!.lines.find((l: any) => l.productVariant.sku === 'GIFT');
+            expect([gift!.customerCanRemove, gift!.customerCanChangeQuantity]).toEqual([false, true]);
         });
 
         it('removeAllOrderLines keeps a line the customer may not remove, and refuses nothing', async () => {

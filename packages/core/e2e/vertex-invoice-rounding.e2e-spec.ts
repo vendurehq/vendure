@@ -2,13 +2,12 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FakeVertexTaxLineStrategy, texasAustin } from './fixtures/vertex/fake-vertex-tax';
-
-const ADD_ITEM = gql`
+import { graphql } from './graphql/graphql-shop';
+const ADD_ITEM = graphql(`
     mutation VertexAddItem($productVariantId: ID!, $quantity: Int!) {
         addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
             ... on Order {
@@ -43,7 +42,7 @@ const ADD_ITEM = gql`
             }
         }
     }
-`;
+`);
 
 /**
  * VTX-1 (OSS-1825): Vertex rounds each jurisdiction's tax once on the invoice total. The tax engine
@@ -72,10 +71,12 @@ describe('Vertex-style invoice rounding (VTX-1)', () => {
         await shopClient.asAnonymousUser();
         await shopClient.query(ADD_ITEM, { productVariantId: 'T_3', quantity: 2 }); // NUT 2.02
         await shopClient.query(ADD_ITEM, { productVariantId: 'T_2', quantity: 2 }); // SCREW 2.48
-        const { addItemToOrder: order } = await shopClient.query(ADD_ITEM, {
+        const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
             productVariantId: 'T_4', // BOTTLE 10.00
             quantity: 1,
         });
+        // the item is purchasable, so the union resolves to Order
+        const order = addItemToOrder as Extract<typeof addItemToOrder, { lines: unknown }>;
         const skus = ['NUT', 'SCREW', 'BOTTLE'];
         const lines = skus.map(sku => order.lines.find((l: any) => l.productVariant.sku === sku));
         const nets = lines.map((l: any) => l.proratedLinePrice);

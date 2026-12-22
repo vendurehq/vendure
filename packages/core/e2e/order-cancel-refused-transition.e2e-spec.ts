@@ -16,6 +16,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { variantStockDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
@@ -57,7 +58,7 @@ const guardCancelProcess: OrderProcess<never> = {
     },
 };
 
-const CANCEL_ORDER = gql`
+const CANCEL_ORDER = graphql(`
     mutation CancelOrder($input: CancelOrderInput!) {
         cancelOrder(input: $input) {
             ... on Order {
@@ -73,7 +74,7 @@ const CANCEL_ORDER = gql`
             }
         }
     }
-`;
+`);
 
 const GET_ORDER = gql`
     query GetOrder($id: ID!) {
@@ -116,13 +117,13 @@ const GET_ORDER_HISTORY_TYPES = gql`
     }
 `;
 
-const TRACK_VARIANT_INVENTORY = gql`
+const TRACK_VARIANT_INVENTORY = graphql(`
     mutation TrackVariantInventory($id: ID!) {
         updateProductVariants(input: [{ id: $id, trackInventory: TRUE }]) {
             id
         }
     }
-`;
+`);
 
 // OSS-938 — a cancel refused by an OrderProcess must not cancel lines or release stock
 describe('cancelOrder refused by an OrderProcess', () => {
@@ -237,7 +238,8 @@ describe('cancelOrder refused by an OrderProcess', () => {
         const { cancelOrder } = await adminClient.query(CANCEL_ORDER, {
             input: { orderId, lines: [{ orderLineId: lineId, quantity: 1 }] },
         });
-        expect(cancelOrder.state).toBe('PaymentSettled');
+        // a partial cancel succeeds, so the union resolves to Order
+        expect((cancelOrder as Extract<typeof cancelOrder, { state: string }>).state).toBe('PaymentSettled');
 
         const { order } = await adminClient.query(GET_ORDER, { id: orderId });
         expect(order.lines.map((l: any) => l.quantity)).toEqual([1]);
@@ -267,7 +269,9 @@ describe('cancelOrder refused by an OrderProcess', () => {
         const { cancelOrder } = await adminClient.query(CANCEL_ORDER, {
             input: { orderId, lines: [{ orderLineId: lineId, quantity: 5 }] },
         });
-        expect(cancelOrder.errorCode).toBe('QUANTITY_TOO_GREAT_ERROR');
+        expect((cancelOrder as Extract<typeof cancelOrder, { errorCode: string }>).errorCode).toBe(
+            'QUANTITY_TOO_GREAT_ERROR',
+        );
     });
 
     it('leaves the Order lines untouched when onTransitionStart returns false', async () => {

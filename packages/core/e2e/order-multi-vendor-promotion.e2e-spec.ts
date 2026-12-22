@@ -15,6 +15,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
 import { createPromotion3Document } from './graphql/shared-definitions';
 import {
@@ -84,7 +85,7 @@ const GET_ORDER_TOTALS = gql`
     }
 `;
 
-const GET_CUSTOMER_EMAILS = gql`
+const GET_CUSTOMER_EMAILS = graphql(`
     query {
         customers {
             items {
@@ -92,7 +93,7 @@ const GET_CUSTOMER_EMAILS = gql`
             }
         }
     }
-`;
+`);
 
 type OrderTotals = {
     subTotal: number;

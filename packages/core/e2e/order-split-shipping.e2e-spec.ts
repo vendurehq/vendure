@@ -16,6 +16,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
 import { createPromotion3Document } from './graphql/shared-definitions';
 import {
@@ -32,7 +33,7 @@ import {
 } from './graphql/shop-definitions';
 import { createSellerDocument } from './utils/marketplace-fixture';
 import { listSellerOffers } from './utils/seller-offers';
-const GET_SHIPPING_METHODS = gql`
+const GET_SHIPPING_METHODS = graphql(`
     query {
         shippingMethods {
             items {
@@ -41,16 +42,16 @@ const GET_SHIPPING_METHODS = gql`
             }
         }
     }
-`;
+`);
 
-const MAKE_AVAILABLE_TO_SELLERS = gql`
+const MAKE_AVAILABLE_TO_SELLERS = graphql(`
     mutation ($id: ID!) {
         updateShippingMethod(input: { id: $id, availableToSellers: true, translations: [] }) {
             id
             availableToSellers
         }
     }
-`;
+`);
 
 const GET_SELLER_ORDER_SHIPPING = gql`
     query ($id: ID!) {

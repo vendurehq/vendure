@@ -50,7 +50,6 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } f
 import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
 import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
-import gql from 'graphql-tag';
 import { createRequire } from 'node:module';
 import path from 'path';
 import { In, IsNull } from 'typeorm';
@@ -132,7 +131,7 @@ const listingsDocument = graphql(`
 `);
 
 // Untyped: the Listing custom fields exist only in this suite's config
-const listingCustomFieldsDocument = gql`
+const listingCustomFieldsDocument = graphql(`
     query MarketplaceListingCustomFields($id: ID!) {
         listing(id: $id) {
             id
@@ -141,7 +140,7 @@ const listingCustomFieldsDocument = gql`
             }
         }
     }
-`;
+`);
 
 const storeDefaultSalesChannelDocument = graphql(`
     query MarketplaceStoreDefaultSalesChannel($id: ID!) {

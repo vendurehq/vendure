@@ -31,6 +31,7 @@ import {
     User,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
@@ -594,10 +595,31 @@ describe('Import resolver', () => {
         }
 
         // Without a price, which a variant does not have in a Store that has not priced it
-        async function adminVariant(id: ID, channelToken: string, document = storeVariantDocument) {
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+        ): Promise<ResultOf<typeof storeVariantDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document: typeof storeVariantWithPriceDocument,
+        ): Promise<ResultOf<typeof storeVariantWithPriceDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document:
+                | typeof storeVariantDocument
+                | typeof storeVariantWithPriceDocument = storeVariantDocument,
+        ): Promise<
+            | ResultOf<typeof storeVariantDocument>['productVariant']
+            | ResultOf<typeof storeVariantWithPriceDocument>['productVariant']
+        > {
             adminClient.setSalesChannelToken(channelToken);
             try {
-                const { productVariant } = await adminClient.query(document, { id: apiId(id) });
+                // the overloads above give each document its own result type
+                const { productVariant } = await adminClient.query(document, {
+                    id: apiId(id),
+                });
                 return productVariant;
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
@@ -1403,8 +1425,7 @@ const getProductsDocument3 = graphql(`
     }
 `);
 
-// Custom fields are not in the generated e2e schema, so these documents are untyped
-const storeVariantDocument = gql`
+const storeVariantDocument = graphql(`
     query ImportStoreVariant($id: ID!) {
         productVariant(id: $id) {
             id
@@ -1416,9 +1437,9 @@ const storeVariantDocument = gql`
             }
         }
     }
-`;
+`);
 
-const storeVariantWithPriceDocument = gql`
+const storeVariantWithPriceDocument = graphql(`
     query ImportStoreVariantWithPrice($id: ID!) {
         productVariant(id: $id) {
             id
@@ -1430,7 +1451,7 @@ const storeVariantWithPriceDocument = gql`
             }
         }
     }
-`;
+`);
 
 const shopProductDocument = shopGraphql(`
     query ImportShopProduct($slug: String!) {

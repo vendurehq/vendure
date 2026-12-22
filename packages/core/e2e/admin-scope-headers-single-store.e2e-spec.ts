@@ -2,10 +2,10 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
@@ -15,7 +15,7 @@ import { createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope } from './utils/role-scope';
 const PASSWORD = 'test-password';
 
-const ordersDocument = gql`
+const ordersDocument = graphql(`
     query OrdersOfSingleStore {
         orders {
             items {
@@ -24,7 +24,7 @@ const ordersDocument = gql`
             totalItems
         }
     }
-`;
+`);
 
 /**
  * In an installation with a single Store, a Seller context does not get that Store: the

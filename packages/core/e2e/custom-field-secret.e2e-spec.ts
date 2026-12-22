@@ -22,10 +22,10 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope } from './utils/role-scope';
-
 const GET_PRODUCT = gql`
     query GetProductSecret($id: ID!) {
         product(id: $id) {
@@ -37,7 +37,7 @@ const GET_PRODUCT = gql`
         }
     }
 `;
-const UPDATE_PRODUCT = gql`
+const UPDATE_PRODUCT = graphql(`
     mutation UpdateProductSecret($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -47,8 +47,8 @@ const UPDATE_PRODUCT = gql`
             }
         }
     }
-`;
-const CREATE_PRODUCT = gql`
+`);
+const CREATE_PRODUCT = graphql(`
     mutation CreateProductSecret($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
@@ -58,7 +58,7 @@ const CREATE_PRODUCT = gql`
             }
         }
     }
-`;
+`);
 
 const PLAINTEXT_KEY = 'sk_live_customfield';
 

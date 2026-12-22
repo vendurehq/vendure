@@ -11,7 +11,6 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -295,7 +294,7 @@ const listOwnedOptionsDocument = graphql(`
 `);
 
 // The custom fields are only in this suite's config, so these documents are not typed.
-const updateOptionGroupCustomFieldsDocument = gql`
+const updateOptionGroupCustomFieldsDocument = graphql(`
     mutation UpdateOptionGroupCustomFields($input: UpdateProductOptionGroupInput!) {
         updateProductOptionGroup(input: $input) {
             id
@@ -304,9 +303,9 @@ const updateOptionGroupCustomFieldsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateOptionCustomFieldsDocument = gql`
+const updateOptionCustomFieldsDocument = graphql(`
     mutation UpdateOptionCustomFields($input: UpdateProductOptionInput!) {
         updateProductOption(input: $input) {
             id
@@ -315,9 +314,9 @@ const updateOptionCustomFieldsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateProductTagsDocument = gql`
+const updateProductTagsDocument = graphql(`
     mutation UpdateProductTags($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -326,7 +325,7 @@ const updateProductTagsDocument = gql`
             }
         }
     }
-`;
+`);
 
 const addOwnedItemToOrderDocument = shopGraphql(`
     mutation AddOwnedItemToOrder($productVariantId: ID!, $quantity: Int!) {

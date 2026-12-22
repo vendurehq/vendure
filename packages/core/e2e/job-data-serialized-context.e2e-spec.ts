@@ -8,11 +8,11 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { reindexDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
  *
@@ -23,14 +23,14 @@ import { reindexDocument } from './graphql/admin-definitions';
  */
 const activeConfig = testConfig();
 
-const getJobStateDocument = gql`
+const getJobStateDocument = graphql(`
     query GetJobState($jobId: ID!) {
         job(jobId: $jobId) {
             id
             state
         }
     }
-`;
+`);
 
 describe('Serialized RequestContext in persisted job data', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -67,7 +67,7 @@ describe('Serialized RequestContext in persisted job data', () => {
 
     async function waitForJobToComplete() {
         for (let i = 0; i < 100; i++) {
-            const { job } = await adminClient.query(getJobStateDocument, { jobId });
+            const job = (await adminClient.query(getJobStateDocument, { jobId })).job!;
             if (job.state === JobState.COMPLETED) {
                 return;
             }
