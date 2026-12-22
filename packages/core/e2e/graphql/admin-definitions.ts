@@ -1,9 +1,4 @@
-import {
-    assetFragment,
-    collectionFragment,
-    countryFragment,
-    orderWithModificationsFragment,
-} from './fragments-admin';
+import { assetFragment, collectionFragment, countryFragment } from './fragments-admin';
 import { graphql } from './graphql-admin';
 
 export const searchProductsAdminDocument = graphql(`
@@ -80,21 +75,6 @@ export const disableProductDocument = graphql(`
         }
     }
 `);
-
-export const modifyOrderDocument = graphql(
-    `
-        mutation ModifyOrder($input: ModifyOrderInput!) {
-            modifyOrder(input: $input) {
-                ...OrderWithModifications
-                ... on ErrorResult {
-                    errorCode
-                    message
-                }
-            }
-        }
-    `,
-    [orderWithModificationsFragment],
-);
 
 export const getTagListDocument = graphql(`
     query GetTagList($options: TagListOptions) {
@@ -469,15 +449,6 @@ export const testSetStockLevelInLocationDocument = graphql(`
                 stockAllocated
                 stockLocationId
             }
-        }
-    }
-`);
-
-export const testAssignStockLocationToChannelDocument = graphql(`
-    mutation TestAssignStockLocationToChannel($input: AssignStockLocationsToChannelInput!) {
-        assignStockLocationsToChannel(input: $input) {
-            id
-            name
         }
     }
 `);
