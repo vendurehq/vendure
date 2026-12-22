@@ -54,8 +54,8 @@ export async function requireProjectModule(filePath: string): Promise<Record<str
 }
 
 /**
- * Loads the Vendure config from a known file, without parsing the project with ts-morph, which
- * takes seconds. The config is the export named `config`, or else the only export that has
+ * Loads the Vendure config from a known file, without parsing the project with ts-morph, which can
+ * take seconds. The config is the export named `config`, or else the only export that has
  * `dbConnectionOptions`. Returns `undefined` when that does not identify one export, so the caller
  * can fall back to {@link loadVendureConfigFile}.
  */
