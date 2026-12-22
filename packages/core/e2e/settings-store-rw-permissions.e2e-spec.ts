@@ -416,12 +416,12 @@ describe('Settings Store Read/Write Permissions', () => {
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
         });
 
         it('a Store administrator with the write permission there cannot write a global field', async () => {
             await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
-            adminClient.setChannelToken(storeToken);
+            adminClient.setSalesChannelToken(storeToken);
 
             const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
                 input: { key: 'rwtest.separateReadWrite', value: 'overwritten-by-store' },
@@ -437,7 +437,7 @@ describe('Settings Store Read/Write Permissions', () => {
 
         it('a global administrator with the write permission can write it', async () => {
             await adminClient.asUserWithCredentials(admins.readWriteCatalogAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
                 input: { key: 'rwtest.separateReadWrite', value: 'written-globally' },
             });

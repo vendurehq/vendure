@@ -38,10 +38,7 @@ import {
 } from './graphql/shop-definitions';
 import { listSellerOffers } from './utils/seller-offers';
 import { listProductsInStores, updateDefaultMarket } from './utils/store-catalog-listing';
-
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
-
+import { sellerInput } from './utils/untyped-input';
 // A seller Order is priced as a split run, in the Store and Market of the aggregate Order, from the
 // paid lines of the aggregate Order
 describe('Multi-vendor split pricing', () => {

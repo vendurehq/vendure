@@ -44,11 +44,12 @@ import {
     setCustomerDocument,
     updateEmailAddressDocument,
     updatePasswordDocument,
+    logOutDocument,
 } from './graphql/shop-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { pollUntil } from './utils/poll-until';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 const SUPPORT_ADMIN = {
     emailAddress: 'sam@test.com',
@@ -129,14 +130,6 @@ const endSessionDocument = adminGraphql(`
     }
 `);
 
-const createSellerDocument = adminGraphql(`
-    mutation CreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
 const createCustomerPoolDocument = adminGraphql(`
     mutation CreateCustomerPool($code: String!) {
         createCustomerPool(input: { code: $code }) {
@@ -165,14 +158,6 @@ const activeImpersonationDocument = shopGraphql(`
         activeImpersonation {
             administratorName
             expiresAt
-        }
-    }
-`);
-
-const shopLogoutDocument = shopGraphql(`
-    mutation Logout {
-        logout {
-            success
         }
     }
 `);
@@ -703,7 +688,7 @@ describe('Customer impersonation', () => {
             events.length = 0;
 
             shopClient.setAuthToken(impersonationToken);
-            const { logout } = await shopClient.query(shopLogoutDocument);
+            const { logout } = await shopClient.query(logOutDocument);
 
             expect(logout.success).toBe(true);
             expect(await activeCustomerId(impersonationToken)).toBeUndefined();

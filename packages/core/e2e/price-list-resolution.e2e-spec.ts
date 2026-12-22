@@ -177,10 +177,12 @@ describe('Price-list resolution', () => {
         const globalProducts = await dataSource
             .getRepository(ProductVariant)
             .find({ where: { id: In(globals.map(v => variantIds[v])) }, relations: { product: true } });
-        await dataSource.getRepository(Product).update(
-            globalProducts.map(v => v.product.id),
-            { ownerStoreId: null, ownerSellerId: null },
-        );
+        await dataSource
+            .getRepository(Product)
+            .update(
+                { id: In(globalProducts.map(v => v.product.id)) },
+                { ownerStoreId: null, ownerSellerId: null },
+            );
         resolver = server.app.get(PriceResolver);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         // The Store's one Market has the Store's id; AT is a second one.

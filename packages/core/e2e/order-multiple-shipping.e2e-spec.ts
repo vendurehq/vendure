@@ -59,7 +59,7 @@ class CustomShippingLineAssignmentStrategy implements ShippingLineAssignmentStra
         shippingLine: ShippingLine,
         order: Order,
     ): OrderLine[] | Promise<OrderLine[]> {
-        const { minPrice, maxPrice } = shippingLine.shippingMethod.customFields;
+        const { minPrice, maxPrice } = shippingLine.shippingMethod!.customFields;
         return order.lines.filter(l => l.linePriceWithTax >= minPrice && l.linePriceWithTax <= maxPrice);
     }
 }
@@ -207,8 +207,8 @@ describe('Multiple shipping orders', () => {
         orderResultGuard.assertSuccess(setOrderShippingMethod);
 
         const order = await getInternalOrder(setOrderShippingMethod.id);
-        expect(order?.lines[0].shippingLine?.shippingMethod.code).toBe('greater-than-100');
-        expect(order?.lines[1].shippingLine?.shippingMethod.code).toBe('less-than-100');
+        expect(order?.lines[0].shippingLine?.shippingMethod!.code).toBe('greater-than-100');
+        expect(order?.lines[1].shippingLine?.shippingMethod!.code).toBe('less-than-100');
 
         expect(order?.shippingLines.length).toBe(2);
     });
@@ -222,8 +222,8 @@ describe('Multiple shipping orders', () => {
         orderResultGuard.assertSuccess(setOrderShippingMethod);
 
         const order = await getInternalOrder(setOrderShippingMethod.id);
-        expect(order?.shippingLines.map(line => line.shippingMethod.code)).toEqual(['less-than-100']);
-        expect(order?.lines[1].shippingLine?.shippingMethod.code).toBe('less-than-100');
+        expect(order?.shippingLines.map(line => line.shippingMethod!.code)).toEqual(['less-than-100']);
+        expect(order?.lines[1].shippingLine?.shippingMethod!.code).toBe('less-than-100');
         // The OrderLine of the removed ShippingMethod is left without a ShippingLine
         expect(order?.lines[0].shippingLine ?? null).toBeNull();
         expect(order?.lines[0].shippingLineId ?? null).toBeNull();
@@ -240,8 +240,8 @@ describe('Multiple shipping orders', () => {
         orderResultGuard.assertSuccess(restored);
         const restoredOrder = await getInternalOrder(restored.id);
         expect(restoredOrder.shippingLines.length).toBe(2);
-        expect(restoredOrder.lines[0].shippingLine?.shippingMethod.code).toBe('greater-than-100');
-        expect(restoredOrder.lines[1].shippingLine?.shippingMethod.code).toBe('less-than-100');
+        expect(restoredOrder.lines[0].shippingLine?.shippingMethod!.code).toBe('greater-than-100');
+        expect(restoredOrder.lines[1].shippingLine?.shippingMethod!.code).toBe('less-than-100');
     });
 
     it('removes shipping methods that are no longer applicable', async () => {
@@ -255,7 +255,7 @@ describe('Multiple shipping orders', () => {
         const order = await getInternalOrder(activeOrder!.id);
         expect(order?.lines.length).toBe(1);
         expect(order?.shippingLines.length).toBe(1);
-        expect(order?.shippingLines[0].shippingMethod.code).toBe('less-than-100');
+        expect(order?.shippingLines[0].shippingMethod!.code).toBe('less-than-100');
 
         const { activeOrder: activeOrder2 } = await shopClient.query(getActiveOrderDocument);
 
@@ -303,7 +303,7 @@ describe('Multiple shipping orders', () => {
         expect(order.shippingLines.length).toBe(1);
         const assigned = order.lines
             .filter(l => l.shippingLine)
-            .map(l => l.shippingLine!.shippingMethod.code);
+            .map(l => l.shippingLine!.shippingMethod!.code);
         expect(assigned).toEqual(['greater-than-100']);
     });
 
@@ -358,7 +358,7 @@ describe('Multiple shipping orders', () => {
         expect(modifyOrder.modifications[0].priceChange).toBe(-2000);
         expect(modifyOrder.modifications[0].refund?.total).toBe(2000);
         const order = await getInternalOrder(orderId);
-        expect(order.shippingLines.map(l => l.shippingMethod.code)).toEqual(['less-than-100']);
+        expect(order.shippingLines.map(l => l.shippingMethod!.code)).toEqual(['less-than-100']);
     });
 
     // v4 rejects an empty list of shipping methods (#5850), so the ShippingLines stay as they are.

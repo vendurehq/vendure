@@ -12,7 +12,7 @@ export async function createPriceTestChannel(
     code: string,
     currencies: CurrencyCode[] = [CurrencyCode.EUR],
 ): Promise<string> {
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     const { storeId } = await createStore(adminClient, {
         code,
         token: code,

@@ -522,7 +522,7 @@ describe('Duplicating entities', () => {
                     input: [
                         {
                             id: productVariant.id,
-                            price: productVariant.price + 150,
+                            price: productVariant.price! + 150,
                         },
                     ],
                 });
@@ -592,7 +592,7 @@ describe('Duplicating entities', () => {
                     v.sku.startsWith(productVariant.sku),
                 );
 
-                expect(productVariantChannel2!.price).toEqual(productVariant.price + 150);
+                expect(productVariantChannel2!.price).toEqual(productVariant.price! + 150);
             });
 
             it('tax categories are duplicated', async () => {

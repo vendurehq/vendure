@@ -19,17 +19,13 @@ import {
     addManualPaymentDocument,
     adminTransitionToStateDocument,
     getCustomerListDocument,
+    updateVariantDocument,
+    getAdminStatusDocument,
+    createDraftOrderDocument,
+    updatePriceListDocument,
 } from './graphql/shared-definitions';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 import { updateDefaultMarket, updateMarketDocument } from './utils/store-catalog-listing';
-
-const updateVariantsDocument = adminGraphql(`
-    mutation SetCurrencyPrices($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`);
 
 const priceListsDocument = adminGraphql(`
     query ConvertedPriceLists {
@@ -38,26 +34,6 @@ const priceListsDocument = adminGraphql(`
                 id
                 code
                 isBase
-            }
-        }
-    }
-`);
-
-const updatePriceListDocument = adminGraphql(`
-    mutation SetConvertedPriceListTax($input: UpdatePriceListInput!) {
-        updatePriceList(input: $input) {
-            id
-        }
-    }
-`);
-
-const getAdminStatusDocument = adminGraphql(`
-    query GetConvertedAdminStatus($id: ID!) {
-        productVariant(id: $id) {
-            price
-            purchasable {
-                isPurchasable
-                reason
             }
         }
     }
@@ -95,14 +71,6 @@ const addConvertedItemDocument = graphql(`
             ... on ErrorResult {
                 errorCode
             }
-        }
-    }
-`);
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateConvertedDraftOrder {
-        createDraftOrder {
-            id
         }
     }
 `);
@@ -193,7 +161,7 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
             });
             marketIds.set(currencyCode, market.id);
         }
-        await adminClient.query(updateVariantsDocument, {
+        await adminClient.query(updateVariantDocument, {
             input: [
                 { id: 'T_1', prices: [{ currencyCode: CurrencyCode.EUR, price: 1001 }] },
                 {
@@ -288,7 +256,7 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
             });
         }
         // With tax-inclusive prices, taking the tax out before the conversion rounds differently
-        await adminClient.query(updateVariantsDocument, {
+        await adminClient.query(updateVariantDocument, {
             input: [{ id: 'T_1', prices: [{ currencyCode: CurrencyCode.EUR, price: 1010 }] }],
         });
         const chf = inCurrencyMarket(CurrencyCode.CHF);

@@ -12,147 +12,21 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { graphql as graphqlAdmin } from './graphql/graphql-admin';
-import { graphql as graphqlShop } from './graphql/graphql-shop';
-
-const GET_STOCK = graphqlAdmin(`
-    query GranularDefaultGetStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            trackInventory
-            stockLevels {
-                stockLocationId
-                stockOnHand
-                stockAllocated
-            }
-        }
-    }
-`);
-
-const UPDATE_VARIANT = graphqlAdmin(`
-    mutation GranularDefaultUpdateVariant($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_STOCK_LOCATION = graphqlAdmin(`
-    mutation GranularDefaultCreateStockLocation($input: CreateStockLocationInput!) {
-        createStockLocation(input: $input) {
-            id
-        }
-    }
-`);
-
-const CANCEL_ORDER = graphqlAdmin(`
-    mutation GranularDefaultCancelOrder($input: CancelOrderInput!) {
-        cancelOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
-const ADD_ITEM = graphqlShop(`
-    mutation GranularDefaultAddItem($productVariantId: ID!, $quantity: Int!) {
-        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
-            ... on Order {
-                id
-                code
-                lines {
-                    id
-                    quantity
-                }
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-            ... on InsufficientStockError {
-                quantityAvailable
-            }
-        }
-    }
-`);
-
-const SET_CUSTOMER = graphqlShop(`
-    mutation GranularDefaultSetCustomer($input: CreateCustomerInput!) {
-        setCustomerForOrder(input: $input) {
-            ... on Order {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
-const SET_ADDRESS = graphqlShop(`
-    mutation GranularDefaultSetAddress($input: CreateAddressInput!) {
-        setOrderShippingAddress(input: $input) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
-const ELIGIBLE_SHIPPING = graphqlShop(`
-    query GranularDefaultEligibleShipping {
-        eligibleShippingMethods {
-            id
-        }
-    }
-`);
-
-const SET_SHIPPING = graphqlShop(`
-    mutation GranularDefaultSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
-        setOrderShippingMethod(shippingMethods: $shippingMethods) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
-const TRANSITION = graphqlShop(`
-    mutation GranularDefaultTransition($state: String!) {
-        transitionOrderToState(state: $state) {
-            ... on Order {
-                id
-                state
-            }
-            ... on OrderStateTransitionError {
-                transitionError
-            }
-        }
-    }
-`);
-
-const ADD_PAYMENT = graphqlShop(`
-    mutation GranularDefaultAddPayment($input: PaymentInput!) {
-        addPaymentToOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
+import {
+    updateVariantDocument,
+    getStockDocument,
+    createStockLocationDocument,
+    cancelOrderStateDocument,
+} from './graphql/shared-definitions';
+import {
+    setCustomerResultDocument,
+    addItemDocument,
+    setAddressDocument,
+    eligibleShippingDocument,
+    setShippingDocument,
+    transitionDocument,
+    addPaymentIdStateDocument,
+} from './graphql/shop-definitions';
 describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -179,7 +53,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
+        const { createStockLocation } = await adminClient.query(createStockLocationDocument, {
             input: { name: 'Drop-ship supplier' },
         });
         untrackedLocationId = createStockLocation.id;
@@ -190,7 +64,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
     });
 
     async function getStock(variantId: string) {
-        const { productVariant } = await adminClient.query(GET_STOCK, { id: variantId });
+        const { productVariant } = await adminClient.query(getStockDocument, { id: variantId });
         return productVariant!;
     }
 
@@ -199,12 +73,12 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
     }
 
     async function setVariant(variantId: string, input: Record<string, unknown>) {
-        await adminClient.query(UPDATE_VARIANT, { input: [{ id: variantId, ...input } as any] });
+        await adminClient.query(updateVariantDocument, { input: [{ id: variantId, ...input } as any] });
     }
 
     async function placeOrder(variantId: string, quantity: number) {
         await shopClient.asAnonymousUser();
-        const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
+        const { addItemToOrder } = await shopClient.query(addItemDocument, {
             productVariantId: variantId,
             quantity,
         });
@@ -212,20 +86,22 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
             throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
         }
         orderCounter++;
-        await shopClient.query(SET_CUSTOMER, {
+        await shopClient.query(setCustomerResultDocument, {
             input: {
                 emailAddress: `granular-default-${orderCounter}@test.com`,
                 firstName: 'Granular',
                 lastName: `Default${orderCounter}`,
             },
         });
-        await shopClient.query(SET_ADDRESS, { input: { streetLine1: '1 Test St', countryCode: 'GB' } });
-        const { eligibleShippingMethods } = await shopClient.query(ELIGIBLE_SHIPPING);
-        await shopClient.query(SET_SHIPPING, {
+        await shopClient.query(setAddressDocument, {
+            input: { streetLine1: '1 Test St', countryCode: 'GB' },
+        });
+        const { eligibleShippingMethods } = await shopClient.query(eligibleShippingDocument);
+        await shopClient.query(setShippingDocument, {
             shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
-        await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
-        const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+        await shopClient.query(transitionDocument, { state: 'ArrangingPayment' });
+        const { addPaymentToOrder } = await shopClient.query(addPaymentIdStateDocument, {
             input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
         });
         if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {
@@ -251,7 +127,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
         expect(levelAt(variant, defaultLocationId)).toMatchObject({ stockOnHand: 2, stockAllocated: 2 });
         expect(levelAt(variant, untrackedLocationId)).toMatchObject({ stockOnHand: 0, stockAllocated: 0 });
 
-        const { cancelOrder } = await adminClient.query(CANCEL_ORDER, { input: { orderId } });
+        const { cancelOrder } = await adminClient.query(cancelOrderStateDocument, { input: { orderId } });
         expect((cancelOrder as any).state).toBe('Cancelled');
         expect(levelAt(await getStock('T_1'), defaultLocationId)!.stockAllocated).toBe(0);
     });
@@ -266,7 +142,7 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
         expect(levelAt(await getStock('T_2'), defaultLocationId)!.stockAllocated).toBe(3);
 
         await setVariant('T_2', { trackInventory: 'FALSE' });
-        const { cancelOrder } = await adminClient.query(CANCEL_ORDER, { input: { orderId } });
+        const { cancelOrder } = await adminClient.query(cancelOrderStateDocument, { input: { orderId } });
         expect((cancelOrder as any).state).toBe('Cancelled');
 
         expect(levelAt(await getStock('T_2'), defaultLocationId)!.stockAllocated).toBe(0);

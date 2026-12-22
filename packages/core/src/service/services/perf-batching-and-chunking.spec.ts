@@ -224,10 +224,15 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
         const service = new BuyerVisibilityService(
             { catalogOptions: { buyerVisibilityStrategies: [] } } as any,
             connection as any,
+            {} as any,
             new RequestContextCacheService(),
             {} as any,
+            {} as any,
+            {} as any,
         );
-        vi.spyOn(service, 'getMembershipMetadata' as never).mockReturnValue({
+        // The service keeps this lookup private
+        const internals = service as unknown as { getMembershipMetadata(): unknown };
+        vi.spyOn(internals, 'getMembershipMetadata').mockReturnValue({
             entity: class {},
             keyColumn: { propertyPath: 'key' },
             variantIdColumn: { propertyPath: 'productVariantId' },

@@ -17,15 +17,18 @@ import path from 'path';
 import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createTagDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    deleteVariantDocument,
 } from './graphql/shared-definitions';
 import { createPriceListDocument, createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
+import { wait } from './utils/wait';
 /**
  * savePriceListEntryChanges saves changes to the entries of several PriceLists together, and
  * validatePriceListEntryChanges checks them without saving. Each change states the entry it is
@@ -94,7 +97,7 @@ const validateDocument = gql`
     }
 `;
 
-const entriesDocument = gql`
+const entriesDocument = graphql(`
     query BatchPriceListEntries($priceListId: ID!) {
         priceListEntries(priceListId: $priceListId) {
             items {
@@ -116,9 +119,9 @@ const entriesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const baseListsDocument = gql`
+const baseListsDocument = graphql(`
     query BatchBaseLists {
         priceLists(options: { filter: { isBase: { eq: true } } }) {
             items {
@@ -131,24 +134,7 @@ const baseListsDocument = gql`
             }
         }
     }
-`;
-
-const createTagDocument = gql`
-    mutation BatchCreateTag($input: CreateTagInput!) {
-        createTag(input: $input) {
-            id
-            value
-        }
-    }
-`;
-
-const softDeleteVariantDocument = gql`
-    mutation BatchDeleteVariant($id: ID!) {
-        deleteProductVariant(id: $id) {
-            result
-        }
-    }
-`;
+`);
 
 interface Entry {
     id: string;
@@ -186,8 +172,6 @@ const asRead = ({ id, updatedAt, type, price, percentage }: ReadEntry) => ({
 });
 /** The database id of an e2e id such as T_12. */
 const dbId = (id: string) => Number(id.replace('T_', ''));
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 describe('PriceList entry changes across lists', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -371,7 +355,7 @@ describe('PriceList entry changes across lists', () => {
         const { priceLists } = await adminClient.query(baseListsDocument);
         storeABaseId = priceLists.items.find(
             (l: any) => l.owner?.kind === 'STORE' && l.owner.storeId === storeAId && l.currencyCode === 'USD',
-        ).id;
+        )!.id;
 
         await asSuperAdminIn(null);
         const { createSeller } = await adminClient.query(createSellerDocument, {
@@ -419,7 +403,7 @@ describe('PriceList entry changes across lists', () => {
         tagId = createTag.id;
 
         await asSuperAdminIn(STORE_A_TOKEN);
-        await adminClient.query(softDeleteVariantDocument, { id: deletedVariantId });
+        await adminClient.query(deleteVariantDocument, { id: deletedVariantId });
 
         server.app.get(EventBus).registerBlockingEventHandler({
             event: PriceListEntryEvent,

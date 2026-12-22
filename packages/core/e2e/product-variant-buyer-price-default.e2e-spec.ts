@@ -10,23 +10,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-shop';
 import { deleteProductVariantDocument, getCustomerListDocument } from './graphql/shared-definitions';
-import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { addItemToOrderDocument, buyerPricesDocument } from './graphql/shop-definitions';
 import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
 import { listProductsInStores, listVariantsInStores } from './utils/store-catalog-listing';
 
 const buyerPriceDocument = graphql(`
     query GetBuyerPriceDefault($productVariantId: ID!, $quantity: Int) {
         buyerPrice(productVariantId: $productVariantId, quantity: $quantity) {
-            productVariantId
-            price
-            priceWithTax
-        }
-    }
-`);
-
-const buyerPricesDocument = graphql(`
-    query GetBuyerPricesDefault($input: [BuyerPriceInput!]!) {
-        buyerPrices(input: $input) {
             productVariantId
             price
             priceWithTax
@@ -89,7 +79,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         // Admin API writes of per-Store values name the default Store
         adminClient.setStoreHeader('T_1');
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
         customerEmailAddress = customers.items[0].emailAddress;
         customerId = customers.items[0].id;
@@ -250,13 +240,13 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
                 defaultTaxZoneId: 'T_1',
             });
             await listProductsInStores(adminClient, ['T_2'], [storeId]);
-            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             try {
                 const prices = await getBuyerPrices(['T_1', 'T_5']);
 
                 expect(prices.map(p => p?.productVariantId ?? null)).toEqual([null, 'T_5']);
             } finally {
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
 

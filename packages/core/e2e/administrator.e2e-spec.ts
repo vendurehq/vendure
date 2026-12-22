@@ -50,7 +50,7 @@ import {
     currentUserFragment as shopCurrentUserFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
+import { requireItem } from './utils/require-item';
 const activeAdministratorRoleChannelsDocument = graphql(`
     query ActiveAdministratorRoleChannels {
         activeAdministrator {
@@ -1018,10 +1018,3 @@ describe('Administrator resolver', () => {
         });
     });
 });
-
-function requireItem<T>(item: T | null | undefined): T {
-    if (item == null) {
-        throw new Error('Expected an item');
-    }
-    return item;
-}

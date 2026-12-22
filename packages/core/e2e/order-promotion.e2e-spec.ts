@@ -12,6 +12,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
+import { JsonCompatible } from '@vendure/common/lib/shared-types';
 import {
     buyXGetYFreeAction,
     buyXGetYFreeCondition,
@@ -97,11 +98,11 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 class FacetValueCacheReadCounter extends InMemoryCacheStrategy {
     reads = 0;
 
-    get(key: string) {
+    get<T extends JsonCompatible<T>>(key: string): Promise<T | undefined> {
         if (key.startsWith('FacetValueChecker.')) {
             this.reads++;
         }
-        return super.get(key);
+        return super.get<T>(key);
     }
 }
 
@@ -140,9 +141,9 @@ describe('Promotions applied to Orders', () => {
     const orderResultGuard: ErrorResultGuard<OrderSuccessResult> = createErrorResultGuard(
         input => !!input.lines,
     );
-    type CheckedOutOrder = Extract<
+    type CheckedOutOrder = Exclude<
         NonNullable<ResultOf<typeof transitionToStateDocument>['transitionOrderToState']>,
-        { lines: unknown }
+        { errorCode: string }
     >;
     const checkoutGuard: ErrorResultGuard<CheckedOutOrder> = createErrorResultGuard(input => !!input.lines);
     type ApplyCouponSuccessResult = Exclude<

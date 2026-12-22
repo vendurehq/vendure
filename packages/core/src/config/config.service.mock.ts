@@ -6,7 +6,7 @@ import { MockClass } from '../testing/testing-types';
 import { ConfigService } from './config.service';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
 import { DefaultOrderLineDiscountDistributionStrategy } from './order/default-order-line-discount-distribution-strategy';
-import { OrderOptions } from './vendure-config';
+import { OrderOptions, TaxOptions } from './vendure-config';
 
 export class MockConfigService implements MockClass<ConfigService> {
     // The mock does not set these. They are declared so that the class satisfies `MockClass<ConfigService>`.
@@ -42,7 +42,7 @@ export class MockConfigService implements MockClass<ConfigService> {
         promotionActions: [],
     };
     paymentOptions: {};
-    taxOptions: {};
+    taxOptions: Partial<TaxOptions> = {};
     emailOptions: {};
     importExportOptions: {};
     orderOptions: Partial<OrderOptions> = {

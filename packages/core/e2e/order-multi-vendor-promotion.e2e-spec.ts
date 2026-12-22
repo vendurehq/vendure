@@ -15,7 +15,9 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { createPromotionIdNameDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -30,28 +32,13 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { listSellerOffers } from './utils/seller-offers';
-
+import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
         minPrice: number;
         maxPrice: number;
     }
 }
-
-const CREATE_PROMOTION = gql`
-    mutation ($input: CreatePromotionInput!) {
-        createPromotion(input: $input) {
-            ... on Promotion {
-                id
-                name
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`;
 
 const GET_SELLER_ORDER_IDS = gql`
     query ($id: ID!) {
@@ -99,7 +86,7 @@ const GET_ORDER_TOTALS = gql`
     }
 `;
 
-const GET_CUSTOMER_EMAILS = gql`
+const GET_CUSTOMER_EMAILS = graphql(`
     query {
         customers {
             items {
@@ -107,7 +94,7 @@ const GET_CUSTOMER_EMAILS = gql`
             }
         }
     }
-`;
+`);
 
 type OrderTotals = {
     subTotal: number;
@@ -180,9 +167,6 @@ type OrderDiscounts = {
     discounts: Array<{ description: string; amount: number; amountWithTax: number }>;
 };
 
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
-
 describe('Multi-vendor order promotions', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -219,7 +203,7 @@ describe('Multi-vendor order promotions', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -261,7 +245,7 @@ describe('Multi-vendor order promotions', () => {
 
     // A Seller's own Promotion, created by a global admin with the Seller as its owner
     it("creates a Promotion owned by Bob's Seller", async () => {
-        const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
+        const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
             input: {
                 owner: { kind: 'SELLER', sellerId: bobsSellerId },
                 enabled: true,
@@ -285,8 +269,10 @@ describe('Multi-vendor order promotions', () => {
         });
         // Surface the actual error if an ErrorResult comes back, rather than an unhelpful
         // "expected undefined to be defined".
-        expect(createPromotion.errorCode, createPromotion.message).toBeUndefined();
-        expect(createPromotion.name).toBe('bobs 10% off');
+        // The typed document unions the error results, so view the result as an error and a Promotion.
+        const result = createPromotion as { errorCode?: string; message?: string; name?: string };
+        expect(result.errorCode, result.message).toBeUndefined();
+        expect(result.name).toBe('bobs 10% off');
     });
 
     it('adds items from both sellers and sets shipping methods', async () => {
@@ -391,7 +377,7 @@ describe('Multi-vendor order promotions', () => {
                 ],
                 ['store free shipping', { code: 'free_shipping', arguments: [] }],
             ] as const) {
-                const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
+                const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
                     input: {
                         enabled: true,
                         translations: [{ languageCode: 'en', name, description: '' }],
@@ -404,10 +390,12 @@ describe('Multi-vendor order promotions', () => {
                                 ],
                             },
                         ],
-                        actions: [action],
+                        // `as const` makes the arguments readonly, the input type wants a mutable array
+                        actions: [{ code: action.code, arguments: [...action.arguments] }],
                     },
                 });
-                expect(createPromotion.errorCode, createPromotion.message).toBeUndefined();
+                const result = createPromotion as { errorCode?: string; message?: string };
+                expect(result.errorCode, result.message).toBeUndefined();
             }
         });
 

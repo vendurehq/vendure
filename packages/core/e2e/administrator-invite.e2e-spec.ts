@@ -171,12 +171,12 @@ describe('Administrator invites', () => {
         }),
     );
 
-    const currentUserGuard: ErrorResultGuard<FragmentOf<typeof currentUserFragment>> = createErrorResultGuard(
-        input => !!input.identifier,
-    );
-    const invitedAdministratorGuard: ErrorResultGuard<{ emailAddress: string }> = createErrorResultGuard(
-        input => !!input.emailAddress,
-    );
+    const currentUserGuard: ErrorResultGuard<
+        Extract<ResultOf<typeof acceptInviteDocument>['acceptAdministratorInvite'], { identifier: string }>
+    > = createErrorResultGuard(input => !!input.identifier);
+    const invitedAdministratorGuard: ErrorResultGuard<
+        Extract<ResultOf<typeof administratorInviteDocument>['administratorInvite'], { emailAddress: string }>
+    > = createErrorResultGuard(input => !!input.emailAddress);
 
     beforeAll(async () => {
         await server.init({

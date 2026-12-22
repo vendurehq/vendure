@@ -404,6 +404,7 @@ describe('EntityHydrator', () => {
                             ),
                         ),
                 } as any,
+                {} as any,
             );
             const translator = { translate: (entity: any) => entity };
             const hydrator = new EntityHydrator(

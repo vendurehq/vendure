@@ -163,7 +163,7 @@ These config options are renamed:
 | `DEFAULT_CHANNEL_TOKEN_KEY` from `@vendure/common` | `DEFAULT_SALES_CHANNEL_TOKEN_KEY`, whose value is `vendure-sales-channel-token`. The channels codemod renames the import and its uses. Code that relied on the old value `vendure-token` needs the string itself. |
 | `uiConfig.api.channelTokenKey` in Dashboard code | Removed. The Dashboard sends the Store, Seller and Market headers, not a Channel token. |
 
-In `@vendure/testing`, `setChannelToken()` is deprecated in favour of `setSalesChannelToken()`, and `createStore()` creates a Store with its Market and SalesChannel.
+In `@vendure/testing`, `setChannelToken()` is removed: call `setSalesChannelToken()`, which sends the same header. `createStore()` creates a Store with its Market and SalesChannel.
 
 Other changes that come with the removal:
 

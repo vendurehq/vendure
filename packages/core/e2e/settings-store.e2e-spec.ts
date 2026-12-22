@@ -27,6 +27,9 @@ import {
 } from './graphql/shared-definitions';
 import { globalScope } from './utils/role-scope';
 
+// SettingsStoreService.set() types its value as JsonCompatible<any>, which a plain string does not satisfy
+const jsonValue = (value: string) => value as never;
+
 describe('SettingsStore system', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -160,7 +163,7 @@ describe('SettingsStore system', () => {
             const setRes = await settingsStoreService.set(
                 singleStoreGlobalCtx,
                 'test.storeSetting',
-                'single-store-global-value',
+                jsonValue('single-store-global-value'),
             );
             expect(setRes.result).toBe(true);
             expect(await settingsStoreService.get(singleStoreGlobalCtx, 'test.storeSetting')).toBe(
@@ -257,7 +260,7 @@ describe('SettingsStore system', () => {
             const setGlobalRes = await settingsStoreService.set(
                 globalNoStoreCtx,
                 'test.storeSetting',
-                'should-fail',
+                jsonValue('should-fail'),
             );
             expect(setGlobalRes.result).toBe(false);
             expect(setGlobalRes.error).toContain(
@@ -306,7 +309,11 @@ describe('SettingsStore system', () => {
             await expect(settingsStoreService.get(sellerInStoreACtx, 'test.storeSetting')).rejects.toThrow(
                 'SettingsStoreScopes.store is not available in a Seller context',
             );
-            const setRes = await settingsStoreService.set(sellerInStoreACtx, 'test.storeSetting', 'seller');
+            const setRes = await settingsStoreService.set(
+                sellerInStoreACtx,
+                'test.storeSetting',
+                jsonValue('seller'),
+            );
             expect(setRes.result).toBe(false);
 
             const storeACtx = await ctxService.create({
@@ -411,7 +418,7 @@ describe('SettingsStore system', () => {
             const setUnauthRes = await settingsStoreService.set(
                 unauthStoreCtx,
                 'test.userAndStoreSetting',
-                'should-fail',
+                jsonValue('should-fail'),
             );
             expect(setUnauthRes.result).toBe(false);
             expect(setUnauthRes.error).toContain(
@@ -433,7 +440,7 @@ describe('SettingsStore system', () => {
             const setGlobalRes = await settingsStoreService.set(
                 authGlobalNoStoreCtx,
                 'test.userAndStoreSetting',
-                'should-fail',
+                jsonValue('should-fail'),
             );
             expect(setGlobalRes.result).toBe(false);
             expect(setGlobalRes.error).toContain(

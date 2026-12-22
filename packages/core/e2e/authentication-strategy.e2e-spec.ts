@@ -1116,7 +1116,7 @@ describe('AuthenticationStrategy', () => {
 
         it('returns InvalidCredentialsError on the Shop API for a strategy with null data', async () => {
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_strategy: null },
+                input: authInput({ test_strategy: null }),
             });
 
             expect(authenticate).toEqual(invalidCredentials);

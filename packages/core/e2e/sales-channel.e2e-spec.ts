@@ -35,29 +35,20 @@ import {
     createPromotionDocument,
     createRoleDocument,
     deletePromotionDocument,
+    deleteStoreDocument,
+    deleteMarketDocument,
+    deleteSalesChannelDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     getActiveOrderDocument,
     setOrderMarketDocument,
 } from './graphql/shop-definitions';
+import { expectRejects } from './utils/expect-rejects';
 import { storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
-
 /** The code of the Store, Market and SalesChannel which Vendure creates on a new install. */
 const DEFAULT_STORE_CODE = 'default-store';
-
-const deleteStoreDocument = graphql(`
-    mutation SalesChannelDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
-        }
-    }
-`);
-
-async function expectRejects(operation: () => Promise<unknown>, message: string) {
-    await expect(operation()).rejects.toThrow(message);
-}
 
 /** Reports the Store, Market and SalesChannel of the request's context. */
 @Resolver()
@@ -176,24 +167,6 @@ const updateSalesChannelDocument = graphql(
     `,
     [salesChannelFragment],
 );
-
-const deleteSalesChannelDocument = graphql(`
-    mutation DeleteSalesChannel($id: ID!) {
-        deleteSalesChannel(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const deleteMarketDocument = graphql(`
-    mutation DeleteMarketOfSalesChannel($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-            message
-        }
-    }
-`);
 
 /**
  * A SalesChannel is where a sale happens. A Store can have several, each with its own token,

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
@@ -9,7 +11,6 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,6 +20,10 @@ import {
     createAdministratorDocument,
     createRoleDocument,
     duplicateEntityDocument,
+    deleteProductDocument,
+    setProductsStoreListingStatusDocument,
+    updateOwnedOptionDocument,
+    deleteVariantDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, storeScope } from './utils/role-scope';
@@ -112,14 +117,6 @@ const getOwnedProductDocument = graphql(
     `,
     [ownedProductFragment],
 );
-
-const deleteOwnedProductDocument = graphql(`
-    mutation DeleteOwnedProduct($id: ID!) {
-        deleteProduct(id: $id) {
-            result
-        }
-    }
-`);
 
 const createVariantsDocument = graphql(`
     mutation CreateOwnedVariants($input: [CreateProductVariantInput!]!) {
@@ -297,7 +294,7 @@ const listOwnedOptionsDocument = graphql(`
 `);
 
 // The custom fields are only in this suite's config, so these documents are not typed.
-const updateOptionGroupCustomFieldsDocument = gql`
+const updateOptionGroupCustomFieldsDocument = graphql(`
     mutation UpdateOptionGroupCustomFields($input: UpdateProductOptionGroupInput!) {
         updateProductOptionGroup(input: $input) {
             id
@@ -306,9 +303,9 @@ const updateOptionGroupCustomFieldsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateOptionCustomFieldsDocument = gql`
+const updateOptionCustomFieldsDocument = graphql(`
     mutation UpdateOptionCustomFields($input: UpdateProductOptionInput!) {
         updateProductOption(input: $input) {
             id
@@ -317,9 +314,9 @@ const updateOptionCustomFieldsDocument = gql`
             }
         }
     }
-`;
+`);
 
-const updateProductTagsDocument = gql`
+const updateProductTagsDocument = graphql(`
     mutation UpdateProductTags($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -328,7 +325,7 @@ const updateProductTagsDocument = gql`
             }
         }
     }
-`;
+`);
 
 const addOwnedItemToOrderDocument = shopGraphql(`
     mutation AddOwnedItemToOrder($productVariantId: ID!, $quantity: Int!) {
@@ -363,14 +360,6 @@ const getOrderOptionGroupsDocument = graphql(`
     }
 `);
 
-const deleteVariantDocument = graphql(`
-    mutation DeleteOwnedVariant($id: ID!) {
-        deleteProductVariant(id: $id) {
-            result
-        }
-    }
-`);
-
 const removeOwnedOptionGroupDocument = graphql(`
     mutation RemoveOwnedOptionGroup($productId: ID!, $optionGroupId: ID!) {
         removeOptionGroupFromProduct(productId: $productId, optionGroupId: $optionGroupId) {
@@ -389,29 +378,10 @@ const deleteOwnedOptionGroupDocument = graphql(`
     }
 `);
 
-const updateOwnedOptionDocument = graphql(`
-    mutation UpdateOwnedOption($input: UpdateProductOptionInput!) {
-        updateProductOption(input: $input) {
-            id
-            code
-        }
-    }
-`);
-
 const deleteOwnedOptionDocument = graphql(`
     mutation DeleteOwnedOption($id: ID!) {
         deleteProductOption(id: $id) {
             result
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation SetOwnedProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-            storeCode
-            status
         }
     }
 `);
@@ -505,7 +475,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         storeId: string,
         status: StoreListingStatus = StoreListingStatus.LISTED,
     ) {
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingStatusDocument, {
             input: { productIds: [productId], storeIds: [storeId], status },
         });
     }
@@ -648,7 +618,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            globalVariantId = createProductVariants[0].id;
+            globalVariantId = createProductVariants[0]!.id;
             await listProduct(globalProductId, SECOND_STORE_ID);
         });
 
@@ -678,7 +648,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(createProductVariants[0].sku).toBe('STORE-LAMP');
+            expect(createProductVariants[0]!.sku).toBe('STORE-LAMP');
         });
 
         it(
@@ -704,7 +674,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: [{ id: globalVariantId, price: 1500 }],
             });
             // The second Store's prices include tax.
-            expect(updateProductVariants[0].priceWithTax).toBe(1500);
+            expect(updateProductVariants[0]!.priceWithTax).toBe(1500);
         });
 
         it(
@@ -737,7 +707,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             "a Store admin can't delete a global product",
             assertThrowsWithMessage(async () => {
                 await asStoreAdmin();
-                await adminClient.query(deleteOwnedProductDocument, { id: globalProductId });
+                await adminClient.query(deleteProductDocument, { id: globalProductId });
             }, FORBIDDEN),
         );
 
@@ -787,7 +757,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     storeId: 'T_1',
                 });
                 // Clean up so later list counts stay unchanged
-                await adminClient.query(deleteOwnedProductDocument, { id: createProduct.id });
+                await adminClient.query(deleteProductDocument, { id: createProduct.id });
 
                 await assertThrowsWithMessage(async () => {
                     await adminClient.query(createOwnedProductDocument, {
@@ -990,7 +960,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                         assetIds: variant.assets.map(a => a.id),
                         facetValueIds: variant.facetValues.map(fv => fv.id),
                         taxCategoryId: variant.taxCategory.id,
-                        price: variant.priceWithTax + 100,
+                        price: variant.priceWithTax! + 100,
                         trackInventory: variant.trackInventory,
                         outOfStockThreshold: variant.outOfStockThreshold,
                         useStoreOutOfStockThreshold: variant.useStoreOutOfStockThreshold,
@@ -1006,9 +976,9 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(updateProductVariants[0].sku).toBe(variant.sku);
+            expect(updateProductVariants[0]!.sku).toBe(variant.sku);
             // The second Store's prices include tax.
-            expect(updateProductVariants[0].priceWithTax).toBe(variant.priceWithTax + 100);
+            expect(updateProductVariants[0]!.priceWithTax).toBe(variant.priceWithTax! + 100);
         });
 
         it(
@@ -1220,8 +1190,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(createProductVariants[0].sku).toBe('STORE-SHIRT-RED-S');
-            storeShirtVariantId = createProductVariants[0].id;
+            expect(createProductVariants[0]!.sku).toBe('STORE-SHIRT-RED-S');
+            storeShirtVariantId = createProductVariants[0]!.id;
             // Lists the product with its new variant and option groups in the third Store.
             await asGlobalAdmin();
             await listProduct(storeShirtId, THIRD_STORE_ID);
@@ -1451,7 +1421,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             }
 
             await asGlobalAdmin();
-            await adminClient.query(deleteOwnedProductDocument, { id: storeShirtId });
+            await adminClient.query(deleteProductDocument, { id: storeShirtId });
 
             // The third Store's catalog admin can't read orders, so a SuperAdmin reads it in that Store.
             await asGlobalAdmin(THIRD_STORE_TOKEN);

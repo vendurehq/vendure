@@ -14,17 +14,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoadedFixture, loadFixture, touchpoints, v3ChannelFixtures } from './fixtures/v3-channels';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { insertV3Rows, moveEntriesToV3Table, V3PriceRow } from './utils/prices-v3';
+import { withQueryRunner } from './utils/with-query-runner';
 
 const silentLog = { info: () => undefined, warn: () => undefined };
-
-async function withQueryRunner<T>(rawConnection: DataSource, fn: (qr: QueryRunner) => Promise<T>) {
-    const queryRunner = rawConnection.createQueryRunner();
-    try {
-        return await fn(queryRunner);
-    } finally {
-        await queryRunner.release();
-    }
-}
 
 /**
  * The phase of the v4 upgrade that moves the prices of ProductVariants from the v3

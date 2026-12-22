@@ -15,8 +15,8 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-
 // The search index findings of storeReadiness. The other checks are in store-readiness.e2e-spec.ts,
 // which runs without a search plugin.
 
@@ -28,7 +28,7 @@ interface Finding {
     entityType: string | null;
 }
 
-const STORE_READINESS = gql`
+const STORE_READINESS = graphql(`
     query StoreReadiness {
         storeReadiness {
             findings {
@@ -40,7 +40,7 @@ const STORE_READINESS = gql`
             }
         }
     }
-`;
+`);
 
 describe('storeReadiness with the DefaultSearchPlugin', () => {
     // Buffered updates wait for runPendingSearchIndexUpdates, which stands in for a paused job queue.

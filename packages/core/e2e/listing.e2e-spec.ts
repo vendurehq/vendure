@@ -34,10 +34,19 @@ import {
     getProductListDocument,
     getProductWithVariantListDocument,
     updateProductVariantsDocument,
+    setProductsStoreListingProductIdDocument,
+    updateStoreIdDocument,
+    setProductVariantsStoreListingIdDocument,
+    deleteStoreDocument,
+    storeListingsDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument, searchProductsShopDocument } from './graphql/shop-definitions';
+import {
+    addItemToOrderDocument,
+    searchProductsShopDocument,
+    shopProductsDocument,
+} from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-
+import { createSellerDocument } from './utils/marketplace-fixture';
 const adminVariantsDocument = graphql(`
     query ListingAdminVariants($options: ProductVariantListOptions) {
         productVariants(options: $options) {
@@ -47,38 +56,6 @@ const adminVariantsDocument = graphql(`
                 price
                 storeIds
             }
-        }
-    }
-`);
-
-const updateStoreDocument = graphql(`
-    mutation ListingUpdateStore($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation ListingSetProducts($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setVariantsStoreListingDocument = graphql(`
-    mutation ListingSetVariants($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-        }
-    }
-`);
-
-const deleteStoreDocument = graphql(`
-    mutation ListingDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
         }
     }
 `);
@@ -109,41 +86,12 @@ const storeListingStatusesDocument = graphql(`
     }
 `);
 
-const productStoreListingsDocument = graphql(`
-    query ListingProductStoreListings($productId: ID!) {
-        productStoreListings(productId: $productId) {
-            items {
-                storeId
-                status
-            }
-        }
-    }
-`);
-
-const createSellerDocument = graphql(`
-    mutation ListingCreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
 const collectionStoreListingStatusesDocument = graphql(`
     query ListingCollectionStoreListingStatuses($options: CollectionListOptions) {
         collections(options: $options) {
             items {
                 id
                 storeListingStatus
-            }
-        }
-    }
-`);
-
-const shopProductIdsDocument = shopGraphql(`
-    query ListingShopProductIds($options: ProductListOptions) {
-        products(options: $options) {
-            items {
-                id
             }
         }
     }
@@ -167,7 +115,7 @@ describe('Listing', () => {
     }
 
     function setVariantsListing(storeId: string, productVariantIds: string[], status: StoreListingStatus) {
-        return adminClient.query(setVariantsStoreListingDocument, {
+        return adminClient.query(setProductVariantsStoreListingIdDocument, {
             input: { productVariantIds, storeIds: [storeId], status },
         });
     }
@@ -238,7 +186,7 @@ describe('Listing', () => {
             .subscribe(event => events.push(event));
         selectedStoreId = await createListingStore('listing-selected');
         allStoreId = await createListingStore('listing-all');
-        await adminClient.query(updateStoreDocument, {
+        await adminClient.query(updateStoreIdDocument, {
             input: { id: allStoreId, globalCatalog: AssortmentMode.ALL_EXCEPT },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -392,7 +340,7 @@ describe('Listing', () => {
             const stores = server.app.get(TransactionalConnection).rawConnection.getRepository(Store);
             const defaultStore = await stores.findOneByOrFail({ id: 1 });
             const updateStore = (id: string, trackInventory: boolean, outOfStockThreshold: number) =>
-                adminClient.query(updateStoreDocument, {
+                adminClient.query(updateStoreIdDocument, {
                     input: { id, trackInventory, outOfStockThreshold },
                 });
             const updateVariant = (input: Record<string, unknown>) =>
@@ -472,7 +420,7 @@ describe('Listing', () => {
                 ],
             },
         });
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: {
                 productIds: [createProduct.id],
                 storeIds: [selectedStoreId],
@@ -607,10 +555,10 @@ describe('Listing', () => {
             T_14: StoreListingStatus.NOT_LISTED,
         };
         const ids = Object.keys(expected);
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { productIds: ['T_10'], storeIds: [storeId], status: StoreListingStatus.LISTED },
         });
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { productIds: ['T_11'], storeIds: [storeId], status: StoreListingStatus.PAUSED },
         });
         await connection.getRepository(Product).update(12, { ownerStoreId: numericId(storeId) });
@@ -630,7 +578,7 @@ describe('Listing', () => {
             // A global context reads the listings in every Store
             adminClient.setSalesChannelToken(null);
             for (const id of ids) {
-                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                const { productStoreListings } = await adminClient.query(storeListingsDocument, {
                     productId: id,
                 });
                 const status = productStoreListings.items.find(item => item.storeId === storeId)?.status;
@@ -693,7 +641,7 @@ describe('Listing', () => {
                 );
                 expect(filtered.items.map(c => c.id).sort()).toEqual(byStatus(collections.items)[status]);
             }
-            const { products: shopProducts } = await shopClient.query(shopProductIdsDocument, {
+            const { products: shopProducts } = await shopClient.query(shopProductsDocument, {
                 options: { filter: { id: { in: ids } } },
             });
             expect(shopProducts.items.map(p => p.id).sort()).toEqual(['T_10', 'T_12', 'T_14']);

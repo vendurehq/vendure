@@ -25,28 +25,13 @@ import {
     getAdministratorsDocument,
     removeRolesFromUserDocument,
     updateRoleDocument,
+    deleteStoreDocument,
+    roleOwnerDocument,
+    storesDocument,
+    administratorRoleAssignmentsDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, storeScope } from './utils/role-scope';
-
-const deleteStoreDocument = graphql(`
-    mutation DeleteStoreForRoleSpec($id: ID!) {
-        deleteStore(id: $id) {
-            result
-        }
-    }
-`);
-
-const getStoresDocument = graphql(`
-    query GetStoresForRoleSpec {
-        stores {
-            items {
-                id
-                code
-            }
-        }
-    }
-`);
 
 /** The token of a request in a global context: no Store, no SalesChannel. */
 const GLOBAL_CONTEXT = null;
@@ -76,7 +61,7 @@ describe('Role resolver', () => {
 
     /** The Administrator's assignments as `roleCode@GLOBAL` or `roleCode@STORE:id`. */
     async function getAssignmentScopes(administratorId: string): Promise<string[]> {
-        const { administrator } = await adminClient.query(administratorAssignmentScopesDocument, {
+        const { administrator } = await adminClient.query(administratorRoleAssignmentsDocument, {
             id: administratorId,
         });
         return (administrator?.user.roleAssignments ?? []).map(({ role, scope }) =>
@@ -1002,14 +987,14 @@ describe('Role resolver', () => {
         });
 
         it('a Role created in a global context is global', async () => {
-            const { role } = await adminClient.query(getRoleOwnerDocument, { id: adminManagerRole.id });
+            const { role } = await adminClient.query(roleOwnerDocument, { id: adminManagerRole.id });
             expect(role?.owner).toEqual({ kind: 'GLOBAL', storeId: null, sellerId: null });
         });
 
         it('the system roles are global', async () => {
             for (const code of [SUPER_ADMIN_ROLE_CODE, ROLE_EDITOR_ROLE_CODE]) {
                 const systemRole = defaultRoles.find(r => r.code === code)!;
-                const { role } = await adminClient.query(getRoleOwnerDocument, { id: systemRole.id });
+                const { role } = await adminClient.query(roleOwnerDocument, { id: systemRole.id });
                 expect(role?.owner).toEqual({ kind: 'GLOBAL', storeId: null, sellerId: null });
             }
         });
@@ -1020,7 +1005,7 @@ describe('Role resolver', () => {
                 input: { code: 'owned-role', description: '', permissions: [Permission.ReadOrder] },
             });
             ownedRole = createRole;
-            const { role } = await adminClient.query(getRoleOwnerDocument, { id: ownedRole.id });
+            const { role } = await adminClient.query(roleOwnerDocument, { id: ownedRole.id });
             expect(role?.owner).toEqual({ kind: 'STORE', storeId: ownedChannel.storeId, sellerId: null });
         });
 
@@ -1085,10 +1070,10 @@ describe('Role resolver', () => {
             });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
 
-            const { role } = await adminClient.query(getRoleOwnerDocument, { id: ownedRole.id });
+            const { role } = await adminClient.query(roleOwnerDocument, { id: ownedRole.id });
             expect(role).toBeNull();
             // the global Roles are untouched
-            const { role: global } = await adminClient.query(getRoleOwnerDocument, {
+            const { role: global } = await adminClient.query(roleOwnerDocument, {
                 id: adminManagerRole.id,
             });
             expect(global?.id).toBe(adminManagerRole.id);
@@ -1260,7 +1245,7 @@ describe('Role resolver', () => {
             }, 'You are not currently authorized to perform this action')();
 
             await adminClient.asSuperAdmin();
-            const { stores } = await adminClient.query(getStoresDocument);
+            const { stores } = await adminClient.query(storesDocument);
             expect(stores.items.map(c => c.code)).not.toContain('created-by-store-admin');
         });
 
@@ -1481,41 +1466,6 @@ describe('Role resolver', () => {
         });
     });
 });
-
-const getRoleOwnerDocument = graphql(`
-    query GetRoleOwner($id: ID!) {
-        role(id: $id) {
-            id
-            code
-            owner {
-                kind
-                storeId
-                sellerId
-            }
-        }
-    }
-`);
-
-const administratorAssignmentScopesDocument = graphql(`
-    query RoleSpecAdministratorAssignmentScopes($id: ID!) {
-        administrator(id: $id) {
-            id
-            user {
-                id
-                roleAssignments {
-                    role {
-                        code
-                    }
-                    scope {
-                        kind
-                        storeId
-                        sellerId
-                    }
-                }
-            }
-        }
-    }
-`);
 
 export const getRolesDocument = graphql(
     `

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import {
     ExternalLinePrice,
     Order,
@@ -23,7 +25,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
         order: Order,
         quantity: number,
     ): PriceCalculationResult | Promise<PriceCalculationResult> {
-        let price = productVariant.price;
+        let price = productVariant.price!;
         if (orderLineCustomFields.giftWrap) {
             price += 500;
         }

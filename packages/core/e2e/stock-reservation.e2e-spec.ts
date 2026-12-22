@@ -29,10 +29,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
-import { adminTransitionToStateDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
-import { transitionToStateDocument } from './graphql/shop-definitions';
+import {
+    adminTransitionToStateDocument,
+    updateProductVariantsDocument,
+    createDraftOrderDocument,
+    createProductIdDocument,
+    createVariantDocument,
+} from './graphql/shared-definitions';
+import {
+    transitionToStateDocument,
+    removeAllLinesDocument,
+    shopProductStockDocument,
+} from './graphql/shop-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 /**
  * Delegates to a CartHoldStockReservationStrategy which a test can replace, so that one server
  * can test different hold times and limits.
@@ -115,16 +125,6 @@ const removeLineDocument = graphqlShop(
     [reservationOrderFragment],
 );
 
-const removeAllLinesDocument = graphqlShop(`
-    mutation ReservationRemoveAllLines {
-        removeAllOrderLines {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
 const activeOrderDocument = graphqlShop(
     `
         query ReservationActiveOrder {
@@ -135,17 +135,6 @@ const activeOrderDocument = graphqlShop(
     `,
     [reservationOrderFragment],
 );
-
-const productStockLevelDocument = graphqlShop(`
-    query ReservationProductStockLevel($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                stockLevel
-            }
-        }
-    }
-`);
 
 const variantReservationsDocument = graphqlAdmin(`
     query ReservationVariant($id: ID!) {
@@ -177,39 +166,7 @@ const releaseReservationDocument = graphqlAdmin(`
     }
 `);
 
-const createSellerDocument = gql`
-    mutation ReservationCreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`;
-
-const createProductDocument = gql`
-    mutation ReservationCreateProduct($input: CreateProductInput!) {
-        createProduct(input: $input) {
-            id
-        }
-    }
-`;
-
-const createVariantsDocument = gql`
-    mutation ReservationCreateVariants($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-
-const createDraftOrderDocument = graphqlAdmin(`
-    mutation ReservationCreateDraftOrder {
-        createDraftOrder {
-            id
-        }
-    }
-`);
-
-// The typed documents do not know the OrderLine custom field of this test
+// Stays untyped: the OrderLine custom field of this test is not in the generated schema
 const addItemWithCustomizationDocument = gql`
     mutation ReservationAddItemWithCustomization(
         $productVariantId: ID!
@@ -294,7 +251,7 @@ describe('Stock reservations', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -340,7 +297,7 @@ describe('Stock reservations', () => {
 
     function guestClient() {
         const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
-        client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        client.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         return client;
     }
 
@@ -422,7 +379,7 @@ describe('Stock reservations', () => {
             await addItem(clientA, 'T_1', 4);
 
             const stockLevelOf = async (client: SimpleGraphQLClient) => {
-                const { product } = await client.query(productStockLevelDocument, { id: 'T_1' });
+                const { product } = await client.query(shopProductStockDocument, { id: 'T_1' });
                 return product!.variants.find(v => v.id === 'T_1')!.stockLevel;
             };
             expect(await stockLevelOf(clientA)).toBe('IN_STOCK');
@@ -685,19 +642,19 @@ describe('Stock reservations', () => {
             });
 
             // The Store is selected by its Channel token, then by the Store header, which takes its id
-            adminClient.setChannelToken('other-channel-token');
+            adminClient.setSalesChannelToken('other-channel-token');
             try {
                 const { releaseStockReservation } = await adminClient.query(releaseReservationDocument, {
                     id: reservation.id,
                 });
                 expect(releaseStockReservation.result).toBe('NOT_DELETED');
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setStoreHeader(storeId);
                 const byHeader = await adminClient.query(releaseReservationDocument, { id: reservation.id });
                 expect(byHeader.releaseStockReservation.result).toBe('NOT_DELETED');
             } finally {
                 adminClient.setStoreHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
             expect((await getVariant('T_1')).stockReserved).toBe(2);
         });
@@ -706,11 +663,11 @@ describe('Stock reservations', () => {
             const { createSeller } = await adminClient.query(createSellerDocument, {
                 input: { name: 'Reserving Seller' },
             });
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(createSeller.id);
             try {
                 // A Product created in a Seller context is the Seller's
-                const { createProduct } = await adminClient.query(createProductDocument, {
+                const { createProduct } = await adminClient.query(createProductIdDocument, {
                     input: {
                         translations: [
                             {
@@ -722,7 +679,7 @@ describe('Stock reservations', () => {
                         ],
                     },
                 });
-                const { createProductVariants } = await adminClient.query(createVariantsDocument, {
+                const { createProductVariants } = await adminClient.query(createVariantDocument, {
                     input: [
                         {
                             productId: createProduct.id,
@@ -733,7 +690,7 @@ describe('Stock reservations', () => {
                         },
                     ],
                 });
-                const variantId: string = createProductVariants[0].id;
+                const variantId: string = createProductVariants[0]!.id;
                 const repository = server.app
                     .get(TransactionalConnection)
                     .rawConnection.getRepository(StockReservation);
@@ -771,7 +728,7 @@ describe('Stock reservations', () => {
                 expect((await repository.find()).map(r => r.holder)).toEqual(['shop-hold']);
             } finally {
                 adminClient.setSellerHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
     });

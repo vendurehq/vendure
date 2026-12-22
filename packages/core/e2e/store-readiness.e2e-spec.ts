@@ -24,15 +24,17 @@ import {
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
 } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { createListDocument } from './graphql/shared-definitions';
 import { DEFAULT_STORE_CODE } from './utils/currency-market';
 import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
-
 const SECOND_STORE_TOKEN = 'second-token';
 
 /** Whether the check which the test plugin adds reports anything. */
@@ -72,47 +74,23 @@ class PluginCheck implements StoreReadinessCheck {
 })
 class ReadinessCheckPlugin {}
 
-interface Finding {
-    code: string;
-    severity: 'ERROR' | 'WARNING';
-    message: string;
-    storeId: string | null;
-    entityType: string | null;
-    entityId: string | null;
-    countryCode: string | null;
-    taxCategoryId: string | null;
-    fixes: Array<{ id: string; input: any; description: string }>;
-    missingPrices: {
-        storeId: string;
-        marketId: string;
-        marketCode: string;
-        currencyCode: CurrencyCode;
-        totalItems: number;
-    } | null;
-}
-
-interface Report {
-    ready: boolean;
-    findings: Finding[];
-}
-
-const UPDATE_MARKET = gql`
+const UPDATE_MARKET = graphql(`
     mutation ($input: UpdateMarketInput!) {
         updateMarket(input: $input) {
             id
         }
     }
-`;
+`);
 
-const DELETE_MARKET = gql`
+const DELETE_MARKET = graphql(`
     mutation ($id: ID!) {
         deleteMarket(id: $id) {
             result
         }
     }
-`;
+`);
 
-const STORE_READINESS = gql`
+const STORE_READINESS = graphql(`
     query StoreReadiness($storeIds: [ID!]) {
         storeReadiness(storeIds: $storeIds) {
             ready
@@ -140,9 +118,11 @@ const STORE_READINESS = gql`
             }
         }
     }
-`;
+`);
 
-const MISSING_PRICES = gql`
+type Report = ResultOf<typeof STORE_READINESS>['storeReadiness'];
+
+const MISSING_PRICES = graphql(`
     query MissingPrices($marketId: ID!, $options: ProductVariantListOptions) {
         storeReadinessMissingPrices(marketId: $marketId, options: $options) {
             items {
@@ -157,39 +137,31 @@ const MISSING_PRICES = gql`
             currencyCode
         }
     }
-`;
+`);
 
-const CREATE_PRICE_LIST = gql`
-    mutation ($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-
-const DELETE_PRICE_LIST = gql`
+const DELETE_PRICE_LIST = graphql(`
     mutation ($id: ID!) {
         deletePriceList(id: $id) {
             result
         }
     }
-`;
+`);
 
-const CREATE_ROLE = gql`
+const CREATE_ROLE = graphql(`
     mutation ($input: CreateRoleInput!) {
         createRole(input: $input) {
             id
         }
     }
-`;
+`);
 
-const CREATE_ADMINISTRATOR = gql`
+const CREATE_ADMINISTRATOR = graphql(`
     mutation ($input: CreateAdministratorInput!) {
         createAdministrator(input: $input) {
             id
         }
     }
-`;
+`);
 
 describe('storeReadiness', () => {
     const config = testConfig();
@@ -1340,7 +1312,7 @@ describe('storeReadiness', () => {
         `);
         const zoneId = zones.items[0].id;
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         const { createZone: emptyGlobalZone } = await adminClient.query(gql`
             mutation {
                 createZone(input: { name: "Empty Global Readiness Zone" }) {
@@ -1449,7 +1421,7 @@ describe('storeReadiness', () => {
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(null);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         try {
             // 1. Headerless call checks exactly the 2 Stores with ReadSettings and leaks no unscoped findings
             const report = await check();
@@ -1585,7 +1557,7 @@ describe('storeReadiness', () => {
                 'T_4',
             ]);
 
-            const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList } = await adminClient.query(createListDocument, {
                 input: {
                     name: 'Swiss prices',
                     code: 'readiness-chf-prices',
@@ -1622,7 +1594,7 @@ describe('storeReadiness', () => {
 
             // A price that a global list gives, which the Store inherits, is a price
             adminClient.setSalesChannelToken(null);
-            const { createPriceList: globalList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList: globalList } = await adminClient.query(createListDocument, {
                 input: {
                     owner: { kind: 'GLOBAL' },
                     name: 'Global CHF prices',

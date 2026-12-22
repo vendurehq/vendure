@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { Query, Resolver } from '@nestjs/graphql';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
@@ -40,6 +42,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createCountryDocument, getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -48,9 +51,14 @@ import {
     getCountryListDocument,
     getZonesDocument,
     updateProductVariantsDocument,
+    getStoreDocument,
+    deleteStoreResultMessageDocument,
+    deleteMarketDocument,
+    deleteZoneDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { addItemToOrderDocument, removeAllLinesDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { expectRejects } from './utils/expect-rejects';
 import {
     createListingDocument,
     createSellerDocument,
@@ -59,11 +67,6 @@ import {
 import { findBaseList, insertPriceListEntries } from './utils/price-list-test-data';
 import { sellerScope, storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
-
-async function expectRejects(operation: () => Promise<unknown>, message: string) {
-    await expect(operation()).rejects.toThrow(message);
-}
-
 /** Reports the Market and currency of the request's context. */
 @Resolver()
 class ActiveMarketResolver {
@@ -211,15 +214,6 @@ const updateMarketDocument = graphql(
     [marketFragment],
 );
 
-const getStoreDocument = graphql(`
-    query MarketStore($id: ID!) {
-        store(id: $id) {
-            id
-            code
-        }
-    }
-`);
-
 const storesDocument = graphql(`
     query MarketStores {
         stores {
@@ -243,37 +237,10 @@ async function getInitialStore(client: SimpleGraphQLClient) {
     return stores.items[0];
 }
 
-const deleteStoreDocument = graphql(`
-    mutation MarketDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const deleteMarketDocument = graphql(`
-    mutation DeleteMarket($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
 const createZoneDocument = graphql(`
     mutation CreateZoneForMarket($input: CreateZoneInput!) {
         createZone(input: $input) {
             id
-        }
-    }
-`);
-
-const deleteZoneDocument = graphql(`
-    mutation DeleteZoneOfMarket($id: ID!) {
-        deleteZone(id: $id) {
-            result
-            message
         }
     }
 `);
@@ -304,7 +271,7 @@ const variantPriceDocument = gql`
     }
 `;
 
-const addItemDocument = gql`
+const addItemDocument = shopGraphql(`
     mutation MarketAddItem {
         addItemToOrder(productVariantId: "T_1", quantity: 1) {
             ... on Order {
@@ -317,7 +284,7 @@ const addItemDocument = gql`
             }
         }
     }
-`;
+`);
 
 const orderScopeDocument = gql`
     query MarketOrderScope($id: ID!) {
@@ -337,15 +304,15 @@ const orderScopeDocument = gql`
     }
 `;
 
-const activeOrderIdDocument = gql`
+const activeOrderIdDocument = shopGraphql(`
     query MarketActiveOrderId {
         activeOrder {
             id
         }
     }
-`;
+`);
 
-const setShippingCountryDocument = gql`
+const setShippingCountryDocument = shopGraphql(`
     mutation MarketShippingCountry($countryCode: String!) {
         setOrderShippingAddress(input: { streetLine1: "1 Main Street", countryCode: $countryCode }) {
             ... on Order {
@@ -355,9 +322,9 @@ const setShippingCountryDocument = gql`
             }
         }
     }
-`;
+`);
 
-const setOrderMarketDocument = gql`
+const setOrderMarketDocument = shopGraphql(`
     mutation MarketSetOrderMarket($marketCode: String!) {
         setOrderMarket(marketCode: $marketCode) {
             ... on Order {
@@ -370,19 +337,9 @@ const setOrderMarketDocument = gql`
             }
         }
     }
-`;
+`);
 
-const removeAllOrderLinesDocument = gql`
-    mutation MarketRemoveAllOrderLines {
-        removeAllOrderLines {
-            ... on Order {
-                id
-            }
-        }
-    }
-`;
-
-const setDraftOrderMarketDocument = gql`
+const setDraftOrderMarketDocument = graphql(`
     mutation MarketSetDraftOrderMarket($orderId: ID!, $marketId: ID!) {
         setDraftOrderMarket(orderId: $orderId, marketId: $marketId) {
             ... on Order {
@@ -393,18 +350,18 @@ const setDraftOrderMarketDocument = gql`
             }
         }
     }
-`;
+`);
 
-const createDraftOrderDocument = gql`
+const createDraftOrderDocument = graphql(`
     mutation MarketCreateDraftOrder {
         createDraftOrder {
             id
             currencyCode
         }
     }
-`;
+`);
 
-const addItemToDraftOrderDocument = gql`
+const addItemToDraftOrderDocument = graphql(`
     mutation MarketAddItemToDraftOrder($orderId: ID!) {
         addItemToDraftOrder(orderId: $orderId, input: { productVariantId: "T_1", quantity: 1 }) {
             ... on Order {
@@ -415,9 +372,9 @@ const addItemToDraftOrderDocument = gql`
             }
         }
     }
-`;
+`);
 
-const addVariantToDraftOrderDocument = gql`
+const addVariantToDraftOrderDocument = graphql(`
     mutation MarketAddVariantToDraftOrder($orderId: ID!, $productVariantId: ID!) {
         addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $productVariantId, quantity: 1 }) {
             ... on Order {
@@ -433,15 +390,15 @@ const addVariantToDraftOrderDocument = gql`
             }
         }
     }
-`;
+`);
 
-const deleteDraftOrderDocument = gql`
+const deleteDraftOrderDocument = graphql(`
     mutation MarketDeleteDraftOrder($orderId: ID!) {
         deleteDraftOrder(orderId: $orderId) {
             result
         }
     }
-`;
+`);
 
 /**
  * A Store sells into Markets: regions with one currency each. Each Store has a default Market,
@@ -1231,7 +1188,7 @@ describe('Markets', () => {
 
         it('records the Store, Market and SalesChannel of the Order', async () => {
             const { activeOrder } = await shopClient.query(activeOrderIdDocument);
-            chOrderId = activeOrder.id;
+            chOrderId = activeOrder!.id;
             const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
             expect(order).toEqual(
                 expect.objectContaining({
@@ -1285,7 +1242,15 @@ describe('Markets', () => {
             const { setOrderShippingAddress } = await shopClient.query(setShippingCountryDocument, {
                 countryCode: 'CH',
             });
-            expect(setOrderShippingAddress.shippingAddress.countryCode).toBe('CH');
+            // the country is valid, so the union resolves to Order
+            expect(
+                (
+                    setOrderShippingAddress as Extract<
+                        typeof setOrderShippingAddress,
+                        { shippingAddress: unknown }
+                    >
+                ).shippingAddress!.countryCode,
+            ).toBe('CH');
         });
 
         it("doesn't move an Order to a Market which doesn't ship to its shipping address", async () => {
@@ -1305,12 +1270,12 @@ describe('Markets', () => {
             shopClient.setMarketCode('ch');
             const { addItemToOrder } = await shopClient.query(addItemDocument);
             await shopClient.query(setShippingCountryDocument, { countryCode: 'CH' });
-            await shopClient.query(removeAllOrderLinesDocument);
+            await shopClient.query(removeAllLinesDocument);
 
             shopClient.setMarketCode('de');
             const { addItemToOrder: added } = await shopClient.query(addItemDocument);
             expect(added).toEqual({
-                id: addItemToOrder.id,
+                id: (addItemToOrder as Extract<typeof addItemToOrder, { id: string }>).id,
                 currencyCode: CurrencyCode.CHF,
                 lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
             });
@@ -1345,7 +1310,9 @@ describe('Markets', () => {
                 orderId: createDraftOrder.id,
                 marketId: dachMarketIds.ch,
             });
-            expect(back.currencyCode).toBe(CurrencyCode.CHF);
+            expect((back as Extract<typeof back, { currencyCode: unknown }>).currencyCode).toBe(
+                CurrencyCode.CHF,
+            );
             adminClient.setSalesChannelToken(null);
         });
 
@@ -1731,14 +1698,16 @@ describe('Markets', () => {
             const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
             await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: new Date() });
 
-            const { deleteStore: refused } = await adminClient.query(deleteStoreDocument, {
+            const { deleteStore: refused } = await adminClient.query(deleteStoreResultMessageDocument, {
                 id: store.storeId,
             });
             expect(refused.result).toBe(DeletionResult.NOT_DELETED);
             expect(refused.message).toContain('its Store still has records in order');
 
             await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: null as any });
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: store.storeId });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: store.storeId,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             expect(await orders.countBy({ id: draft.id.replace(/^T_/, '') })).toBe(0);
         });
@@ -1912,7 +1881,9 @@ describe('Markets', () => {
         });
 
         it('deletes the further Markets of a Store with the Store', async () => {
-            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: euStore.storeId });
+            const { deleteStore } = await adminClient.query(deleteStoreResultMessageDocument, {
+                id: euStore.storeId,
+            });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const { market } = await adminClient.query(marketDocument, { id: atMarketId });
             expect(market).toBeNull();

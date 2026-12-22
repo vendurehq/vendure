@@ -24,6 +24,7 @@ import {
     createPromotionDocument,
     createShippingMethodDocument,
     deletePromotionDocument,
+    createDraftOrderDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -226,14 +227,6 @@ const orderPaymentsDocument = adminGraphql(`
             payments {
                 id
             }
-        }
-    }
-`);
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForOptions {
-        createDraftOrder {
-            id
         }
     }
 `);

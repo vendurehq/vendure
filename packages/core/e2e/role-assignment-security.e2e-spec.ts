@@ -31,7 +31,7 @@ import path from 'path';
 import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { graphql } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignRolesToUserDocument,
@@ -47,9 +47,15 @@ import {
     updateGlobalSettingsDocument,
     updateProductDocument,
     updateRoleDocument,
+    meScopesDocument,
+    roleOwnerDocument,
+    createApiKeyDocument,
+    apiKeyUserDocument,
+    deleteRoleResultMessageDocument,
+    deleteStoreResultMessageDocument,
 } from './graphql/shared-definitions';
+import { getActiveCustomerDocument } from './graphql/shop-definitions';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
-
 type Scope = typeof globalScope | ReturnType<typeof storeScope> | ReturnType<typeof sellerScope>;
 
 /** An assignment scope as the report shows it: GLOBAL, the Store id, or seller:id. */
@@ -679,7 +685,7 @@ describe('RoleAssignment security matrix', () => {
             const r1 = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: r4.id, description: 'edited' } }),
             );
-            const r2 = await attempt(() => adminClient.query(deleteRoleDocument, { id: r4.id }));
+            const r2 = await attempt(() => adminClient.query(deleteRoleResultMessageDocument, { id: r4.id }));
             record(S, 'edit global role from a Store', 'deny', r1);
             record(S, 'delete global role from a Store', 'deny', r2);
         });
@@ -693,7 +699,7 @@ describe('RoleAssignment security matrix', () => {
         });
 
         it('roleEditorG deletes R4 (assigned in A and B)', async () => {
-            const r = await attempt(() => adminClient.query(deleteRoleDocument, { id: r4.id }));
+            const r = await attempt(() => adminClient.query(deleteRoleResultMessageDocument, { id: r4.id }));
             record(S, 'delete global role with global RoleEditor', 'allow', r);
             r4Deleted = r.ok;
             expect(await assignmentsOf(admins.adminB.userId)).toEqual([`R2@${B}`]);
@@ -796,7 +802,7 @@ describe('RoleAssignment security matrix', () => {
             const r1 = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: rb.id, description: 'hijacked' } }),
             );
-            const r2 = await attempt(() => adminClient.query(deleteRoleDocument, { id: rb.id }));
+            const r2 = await attempt(() => adminClient.query(deleteRoleResultMessageDocument, { id: rb.id }));
             record(S, 'edit foreign-owned role', 'deny', r1);
             record(S, 'delete foreign-owned role', 'deny', r2);
         });
@@ -1164,7 +1170,7 @@ describe('RoleAssignment security matrix', () => {
             await shopClient.asUserWithCredentials(customer.email, PASSWORD);
             shopClient.setSalesChannelToken(B_TOKEN);
             const r = await attempt(async () => {
-                const { activeCustomer } = await shopClient.query(shopActiveCustomerDocument);
+                const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
                 if (!activeCustomer) throw new Error('activeCustomer is null');
                 return activeCustomer;
             });
@@ -1204,7 +1210,9 @@ describe('RoleAssignment security matrix', () => {
     // assignment grants every permission of its Role.
     describe('6b. permission scope tags', () => {
         const S = '6b-scope-tags';
-        let availableLanguages: LanguageCode[];
+        let availableLanguages: ResultOf<
+            typeof getGlobalSettingsDocument
+        >['globalSettings']['availableLanguages'];
         // Writes the current value back, so the update changes nothing
         const updateGlobalSettings = () =>
             adminClient.query(updateGlobalSettingsDocument, { input: { availableLanguages } });
@@ -1427,7 +1435,7 @@ describe('RoleAssignment security matrix', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(deleteStoreDocument, { id: storeId });
+            await adminClient.query(deleteStoreResultMessageDocument, { id: storeId });
             const r = await attempt(() =>
                 grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(storeId) }]),
             );
@@ -1946,24 +1954,6 @@ const getAdministratorDocument = graphql(`
     }
 `);
 
-const meScopesDocument = graphql(`
-    query SecurityMeScopes {
-        me {
-            scopes {
-                global
-                stores {
-                    storeId
-                    permissions
-                }
-                sellers {
-                    sellerId
-                    permissions
-                }
-            }
-        }
-    }
-`);
-
 const storeIdsDocument = graphql(`
     query SecStoreIds {
         stores {
@@ -1980,20 +1970,6 @@ const rolesDocument = graphql(`
             items {
                 id
                 code
-            }
-        }
-    }
-`);
-
-const roleOwnerDocument = graphql(`
-    query SecRoleOwner($id: ID!) {
-        role(id: $id) {
-            id
-            code
-            owner {
-                kind
-                storeId
-                sellerId
             }
         }
     }
@@ -2019,47 +1995,9 @@ const roleAssignmentsDocument = graphql(`
     }
 `);
 
-const createApiKeyDocument = graphql(`
-    mutation SecCreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
-
-const apiKeyUserDocument = graphql(`
-    query SecApiKeyUser($id: ID!) {
-        apiKey(id: $id) {
-            id
-            user {
-                id
-            }
-        }
-    }
-`);
-
 const deleteApiKeysDocument = graphql(`
     mutation SecDeleteApiKeys($ids: [ID!]!) {
         deleteApiKeys(ids: $ids) {
-            result
-            message
-        }
-    }
-`);
-
-const deleteRoleDocument = graphql(`
-    mutation SecDeleteRole($id: ID!) {
-        deleteRole(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const deleteStoreDocument = graphql(`
-    mutation SecDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
             result
             message
         }
@@ -2107,15 +2045,6 @@ const shopMeDocument = shopGraphql(`
         me {
             id
             identifier
-        }
-    }
-`);
-
-const shopActiveCustomerDocument = shopGraphql(`
-    query SecShopActiveCustomer {
-        activeCustomer {
-            id
-            emailAddress
         }
     }
 `);

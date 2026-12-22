@@ -31,6 +31,7 @@ import {
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import { randomUUID } from 'crypto';
+import type { ResultOf, VariablesOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import path from 'path';
 import { filter, firstValueFrom, timeout } from 'rxjs';
@@ -39,6 +40,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { TestBuyerVisibilityPlugin } from './fixtures/test-plugins/buyer-visibility-test-plugin';
 import { getTaxCategoryListDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createProductDocument,
@@ -58,8 +60,7 @@ import {
 import { removePriceListEntries, upsertPriceListEntries } from './utils/price-list-entries';
 import { findBaseList } from './utils/price-list-test-data';
 import { storeScope } from './utils/role-scope';
-
-const previewDocument = gql`
+const previewDocument = graphql(`
     query Preview($input: BuyerPricePreviewInput!) {
         previewBuyerPrices(input: $input) {
             storeId
@@ -94,7 +95,10 @@ const previewDocument = gql`
         applicableTaxRate
         estimatedPriceWithTax
     }
-`;
+`);
+
+type PreviewInput = VariablesOf<typeof previewDocument>['input'];
+type PreviewRow = ResultOf<typeof previewDocument>['previewBuyerPrices'][number];
 
 const amount = (productVariantId: string, price: number, minQuantity = 1) => ({
     productVariantId,
@@ -159,13 +163,20 @@ describe('Admin buyer price preview', () => {
         salesChannelId,
         productVariantId,
     });
-    async function preview(selections: object[], changes = {}) {
+    async function preview(
+        selections: Array<PreviewInput['selections'][number]>,
+        changes: Partial<PreviewInput> = {},
+    ) {
         const { previewBuyerPrices } = await adminClient.query(previewDocument, {
             input: { selections, ...changes },
         });
-        return previewBuyerPrices;
+        // `proposed` is nullable in the schema but always present for these previews
+        return previewBuyerPrices as Array<PreviewRow & { proposed: NonNullable<PreviewRow['proposed']> }>;
     }
-    async function measurePreview(selections: object[], changes: object) {
+    async function measurePreview(
+        selections: Array<PreviewInput['selections'][number]>,
+        changes: Partial<PreviewInput>,
+    ) {
         queries.length = 0;
         adminClient.setHeader('x-request-id', measuredRequestId);
         try {
@@ -355,9 +366,7 @@ describe('Admin buyer price preview', () => {
             { ...selection(at), buyer: { customerId } },
         ];
         const edited = await measurePreview(selectionsWithBuyer, { upserts: [edit] });
-        expect(edited.map((r: { proposed: { amount: number } }) => r.proposed.amount)).toEqual([
-            12000, 10900, 9600, 9600,
-        ]);
+        expect(edited.map(r => r.proposed.amount)).toEqual([12000, 10900, 9600, 9600]);
         expect(edited[2].proposed).toMatchObject({
             source: 'PRICE_LIST_ADJUSTMENT',
             priceListId: wholesale,
@@ -580,7 +589,7 @@ describe('Admin buyer price preview', () => {
     });
 
     it('uses the same number of SQL queries for one item and a full batch in one context', async () => {
-        const count = async (rows: object[]) => {
+        const count = async (rows: PreviewInput['selections']) => {
             const changes = { upserts: [{ priceListId: baseId, entry: amount('T_1', 42) }] };
             await preview(rows, changes);
             await measurePreview(rows, changes);

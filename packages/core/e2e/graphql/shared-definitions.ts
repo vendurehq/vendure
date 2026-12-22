@@ -2375,3 +2375,552 @@ export const getOrderLinePriceListsDocument = graphql(`
         }
     }
 `);
+
+export const createApiKeyDocument = graphql(`
+    mutation CreateApiKey($input: CreateApiKeyInput!) {
+        createApiKey(input: $input) {
+            apiKey
+            entityId
+        }
+    }
+`);
+
+export const rotateApiKeyDocument = graphql(`
+    mutation RotateApiKey($id: ID!) {
+        rotateApiKey(id: $id) {
+            apiKey
+        }
+    }
+`);
+
+export const deleteApiKeysDocument = graphql(`
+    mutation DeleteApiKeys($ids: [ID!]!) {
+        deleteApiKeys(ids: $ids) {
+            result
+        }
+    }
+`);
+
+export const createRoleIdDocument = graphql(`
+    mutation CreateRoleId($input: CreateRoleInput!) {
+        createRole(input: $input) {
+            id
+        }
+    }
+`);
+
+export const createAdministratorIdDocument = graphql(`
+    mutation CreateAdministratorId($input: CreateAdministratorInput!) {
+        createAdministrator(input: $input) {
+            id
+        }
+    }
+`);
+
+export const updateProductFacetValuesDocument = graphql(`
+    mutation UpdateProductFacetValues($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+        }
+    }
+`);
+
+export const setProductsStoreListingProductIdDocument = graphql(`
+    mutation SetProductsStoreListingProductId($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
+
+export const updateVariantDocument = graphql(`
+    mutation UpdateVariant($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
+export const setProductsStoreListingStatusDocument = graphql(`
+    mutation SetProductsStoreListingStatus($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+            storeCode
+            status
+        }
+    }
+`);
+
+export const getAdminStatusDocument = graphql(`
+    query GetAdminStatus($id: ID!) {
+        productVariant(id: $id) {
+            price
+            purchasable {
+                isPurchasable
+                reason
+            }
+        }
+    }
+`);
+
+export const createDraftOrderDocument = graphql(`
+    mutation CreateDraftOrder {
+        createDraftOrder {
+            id
+        }
+    }
+`);
+
+export const createCustomerPoolDocument = graphql(`
+    mutation CreateCustomerPool($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+export const updateStoreIdDocument = graphql(`
+    mutation UpdateStoreId($input: UpdateStoreInput!) {
+        updateStore(input: $input) {
+            id
+        }
+    }
+`);
+
+export const createCustomerPoolIdDocument = graphql(`
+    mutation CreateCustomerPoolId($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+        }
+    }
+`);
+
+export const setProductVariantsStoreListingIdDocument = graphql(`
+    mutation SetProductVariantsStoreListingId($input: SetProductVariantsStoreListingInput!) {
+        setProductVariantsStoreListing(input: $input) {
+            productVariantId
+        }
+    }
+`);
+
+export const updateMarketIdDocument = graphql(`
+    mutation UpdateMarketId($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
+        }
+    }
+`);
+
+export const deleteProductOptionDocument = graphql(`
+    mutation DeleteProductOption($id: ID!) {
+        deleteProductOption(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const setGlobalCatalogDocument = graphql(`
+    mutation SetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
+        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
+            id
+        }
+    }
+`);
+
+export const createVariantDocument = graphql(`
+    mutation CreateVariant($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
+export const deleteStoreDocument = graphql(`
+    mutation DeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
+
+export const storeListingsDocument = graphql(`
+    query StoreListings($productId: ID!) {
+        productStoreListings(productId: $productId) {
+            items {
+                storeId
+                status
+            }
+        }
+    }
+`);
+
+export const getStoreDocument = graphql(`
+    query GetStore($id: ID!) {
+        store(id: $id) {
+            id
+            code
+        }
+    }
+`);
+
+export const deleteStoreResultMessageDocument = graphql(`
+    mutation DeleteStoreResultMessage($id: ID!) {
+        deleteStore(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const deleteMarketDocument = graphql(`
+    mutation DeleteMarket($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const createStockLocationDocument = graphql(`
+    mutation CreateStockLocation($input: CreateStockLocationInput!) {
+        createStockLocation(input: $input) {
+            id
+        }
+    }
+`);
+
+export const deleteRoleResultMessageDocument = graphql(`
+    mutation DeleteRoleResultMessage($id: ID!) {
+        deleteRole(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const createPaymentMethodIdDocument = graphql(`
+    mutation CreatePaymentMethodId($input: CreatePaymentMethodInput!) {
+        createPaymentMethod(input: $input) {
+            id
+        }
+    }
+`);
+
+export const addManualPaymentStateDocument = graphql(`
+    mutation AddManualPaymentState($input: ManualPaymentInput!) {
+        addManualPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const previewRefundDocument = graphql(`
+    query PreviewRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
+        previewRefundLineTotal(orderId: $orderId, lines: $lines)
+    }
+`);
+
+export const setVariantsStoreListingDocument = graphql(`
+    mutation SetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
+        setProductVariantsStoreListing(input: $input) {
+            productVariantId
+            storeCode
+            status
+        }
+    }
+`);
+
+export const productStoreIdsDocument = graphql(`
+    query ProductStoreIds($id: ID!) {
+        product(id: $id) {
+            id
+            storeIds
+            variants {
+                id
+                storeIds
+            }
+        }
+    }
+`);
+
+export const deleteMarketResultDocument = graphql(`
+    mutation DeleteMarketResult($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+        }
+    }
+`);
+
+export const meScopesDocument = graphql(`
+    query MeScopes {
+        me {
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+                sellers {
+                    sellerId
+                    permissions
+                }
+            }
+        }
+    }
+`);
+
+export const roleOwnerDocument = graphql(`
+    query RoleOwner($id: ID!) {
+        role(id: $id) {
+            id
+            code
+            owner {
+                kind
+                storeId
+                sellerId
+            }
+        }
+    }
+`);
+
+export const apiKeyUserDocument = graphql(`
+    query ApiKeyUser($id: ID!) {
+        apiKey(id: $id) {
+            id
+            user {
+                id
+            }
+        }
+    }
+`);
+
+export const storesDocument = graphql(`
+    query Stores {
+        stores {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+export const administratorRoleAssignmentsDocument = graphql(`
+    query AdministratorRoleAssignments($id: ID!) {
+        administrator(id: $id) {
+            id
+            user {
+                id
+                roleAssignments {
+                    role {
+                        code
+                    }
+                    scope {
+                        kind
+                        storeId
+                        sellerId
+                    }
+                }
+            }
+        }
+    }
+`);
+
+export const deleteSellerDocument = graphql(`
+    mutation DeleteSeller($id: ID!) {
+        deleteSeller(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const getStockDocument = graphql(`
+    query GetStock($id: ID!) {
+        productVariant(id: $id) {
+            id
+            trackInventory
+            stockLevels {
+                stockLocationId
+                stockOnHand
+                stockAllocated
+            }
+        }
+    }
+`);
+
+export const cancelOrderStateDocument = graphql(`
+    mutation CancelOrderState($input: CancelOrderInput!) {
+        cancelOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const adminCollectionDocument = graphql(`
+    query AdminCollection($id: ID!) {
+        collection(id: $id) {
+            id
+        }
+    }
+`);
+
+export const createPromotionIdDocument = graphql(`
+    mutation CreatePromotionId($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            ... on Promotion {
+                id
+            }
+        }
+    }
+`);
+
+export const createProductIdDocument = graphql(`
+    mutation CreateProductId($input: CreateProductInput!) {
+        createProduct(input: $input) {
+            id
+        }
+    }
+`);
+
+export const updateOwnedOptionDocument = graphql(`
+    mutation UpdateOwnedOption($input: UpdateProductOptionInput!) {
+        updateProductOption(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+export const updateFacetIdDocument = graphql(`
+    mutation UpdateFacetId($input: UpdateFacetInput!) {
+        updateFacet(input: $input) {
+            id
+        }
+    }
+`);
+
+export const updateFacetValuesIdDocument = graphql(`
+    mutation UpdateFacetValuesId($input: [UpdateFacetValueInput!]!) {
+        updateFacetValues(input: $input) {
+            id
+        }
+    }
+`);
+
+export const deleteVariantDocument = graphql(`
+    mutation DeleteVariant($id: ID!) {
+        deleteProductVariant(id: $id) {
+            result
+        }
+    }
+`);
+
+export const updatePriceListDocument = graphql(`
+    mutation UpdatePriceList($input: UpdatePriceListInput!) {
+        updatePriceList(input: $input) {
+            id
+        }
+    }
+`);
+
+export const deletePoolDocument = graphql(`
+    mutation DeletePool($id: ID!) {
+        deleteCustomerPool(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const createCustomerGroupIdDocument = graphql(`
+    mutation CreateCustomerGroupId($input: CreateCustomerGroupInput!) {
+        createCustomerGroup(input: $input) {
+            id
+        }
+    }
+`);
+
+export const customersDocument = graphql(`
+    query Customers {
+        customers(options: { take: 1 }) {
+            items {
+                emailAddress
+            }
+        }
+    }
+`);
+
+export const updateLocationDocument = graphql(`
+    mutation UpdateLocation($input: UpdateStockLocationInput!) {
+        updateStockLocation(input: $input) {
+            id
+        }
+    }
+`);
+
+export const variantStockDocument = graphql(`
+    query VariantStock($id: ID!) {
+        productVariant(id: $id) {
+            id
+            stockOnHand
+            stockAllocated
+        }
+    }
+`);
+
+export const createPromotionIdNameDocument = graphql(`
+    mutation ($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            ... on Promotion {
+                id
+                name
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const deleteSalesChannelDocument = graphql(`
+    mutation DeleteSalesChannel($id: ID!) {
+        deleteSalesChannel(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+export const createShippingMethodIdDocument = graphql(`
+    mutation CreateShippingMethodId($input: CreateShippingMethodInput!) {
+        createShippingMethod(input: $input) {
+            id
+        }
+    }
+`);
+
+export const createListDocument = graphql(`
+    mutation ($input: CreatePriceListInput!) {
+        createPriceList(input: $input) {
+            id
+        }
+    }
+`);

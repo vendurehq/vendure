@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 /**
  * Store-scoped custom fields (#490).
  *
@@ -42,9 +44,11 @@ import { In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
+import { addItemIdDocument } from './graphql/shop-definitions';
 import { listProductsInStores, unlistProductsFromStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 const CHANNEL_B_TOKEN = 'cf_channel_b_token';
 const CHANNEL_C_TOKEN = 'cf_channel_c_token';
 
@@ -138,7 +142,7 @@ const UPDATE_PRODUCT_LIST_FIELDS = gql`
     }
 `;
 
-const CREATE_STOCK_LOCATION = gql`
+const CREATE_STOCK_LOCATION = graphql(`
     mutation CreateStockLocation($input: CreateStockLocationInput!) {
         createStockLocation(input: $input) {
             id
@@ -147,9 +151,9 @@ const CREATE_STOCK_LOCATION = gql`
             }
         }
     }
-`;
+`);
 
-const UPDATE_STOCK_LOCATION = gql`
+const UPDATE_STOCK_LOCATION = graphql(`
     mutation UpdateStockLocation($input: UpdateStockLocationInput!) {
         updateStockLocation(input: $input) {
             id
@@ -158,19 +162,9 @@ const UPDATE_STOCK_LOCATION = gql`
             }
         }
     }
-`;
+`);
 
-const ADD_ITEM = gql`
-    mutation AddItem($productVariantId: ID!, $quantity: Int!) {
-        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`;
-
-const SET_CUSTOMER = gql`
+const SET_CUSTOMER = shopGraphql(`
     mutation SetCustomer($input: CreateCustomerInput!) {
         setCustomerForOrder(input: $input) {
             ... on Order {
@@ -184,9 +178,9 @@ const SET_CUSTOMER = gql`
             }
         }
     }
-`;
+`);
 
-const CUSTOMER_BY_EMAIL = gql`
+const CUSTOMER_BY_EMAIL = graphql(`
     query CustomerByEmail($options: CustomerListOptions) {
         customers(options: $options) {
             items {
@@ -197,7 +191,7 @@ const CUSTOMER_BY_EMAIL = gql`
             }
         }
     }
-`;
+`);
 
 describe('Store-scoped custom fields (#490)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -1216,7 +1210,7 @@ describe('Store-scoped custom fields (#490)', () => {
     it('saves the values of a guest Customer created by setCustomerForOrder', async () => {
         asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const { setCustomerForOrder } = await shopClient.query(SET_CUSTOMER, {
             input: {
                 emailAddress: 'guest@channel-scoped.test',
@@ -1225,7 +1219,11 @@ describe('Store-scoped custom fields (#490)', () => {
                 customFields: { channelNickname: 'nick' },
             },
         });
-        expect(setCustomerForOrder.customer.emailAddress).toBe('guest@channel-scoped.test');
+        // the input is valid, so the union resolves to Order
+        expect(
+            (setCustomerForOrder as Extract<typeof setCustomerForOrder, { customer: unknown }>).customer!
+                .emailAddress,
+        ).toBe('guest@channel-scoped.test');
         const { customers } = await adminClient.query(CUSTOMER_BY_EMAIL, {
             options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
         });
@@ -1339,11 +1337,15 @@ describe('Store-scoped custom fields (#490)', () => {
         // belong to the link to each Store, so the new link to the Store of channel B has none.
         asChannel(CHANNEL_B_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const { setCustomerForOrder } = await shopClient.query(SET_CUSTOMER, {
             input: { emailAddress: 'guest@channel-scoped.test', firstName: 'Guest', lastName: 'Shopper' },
         });
-        expect(setCustomerForOrder.customer.emailAddress).toBe('guest@channel-scoped.test');
+        // the input is valid, so the union resolves to Order
+        expect(
+            (setCustomerForOrder as Extract<typeof setCustomerForOrder, { customer: unknown }>).customer!
+                .emailAddress,
+        ).toBe('guest@channel-scoped.test');
         const { customers } = await adminClient.query(CUSTOMER_BY_EMAIL, {
             options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
         });
@@ -1358,7 +1360,7 @@ describe('Store-scoped custom fields (#490)', () => {
     it('modifyOrder saves the custom fields of the Order', async () => {
         asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await shopClient.asAnonymousUser();
-        await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(SET_CUSTOMER, {
             input: { emailAddress: 'modify@channel-scoped.test', firstName: 'Mo', lastName: 'Dify' },
         });
@@ -1432,7 +1434,7 @@ describe('Store-scoped custom fields (#490)', () => {
             { input: { id: 'T_1', translations: [], customFields: { methodNote: 'method note' } } },
         );
         await shopClient.asAnonymousUser();
-        await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.query(addItemIdDocument, { productVariantId: 'T_1', quantity: 1 });
         const shop = await shopClient.query(gql`
             {
                 activeShippingMethods {

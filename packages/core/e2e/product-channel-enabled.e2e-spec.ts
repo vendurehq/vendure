@@ -44,6 +44,7 @@ import {
     addItemToOrderDocument,
     searchProductsShopDocument,
     updatedOrderFragment,
+    shopProductsDocument,
 } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import {
@@ -120,16 +121,6 @@ const shopProductDocument = shopGraphql(`
     }
 `);
 
-const shopProductsDocument = shopGraphql(`
-    query ShopProductsStoreListingStatus($options: ProductListOptions) {
-        products(options: $options) {
-            items {
-                id
-            }
-        }
-    }
-`);
-
 const shopCollectionVariantsDocument = shopGraphql(`
     query ShopCollectionVariantsStoreListingStatus($id: ID!) {
         collection(id: $id) {
@@ -154,8 +145,8 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     let channelCId: string;
 
     function asChannel(token: string) {
-        adminClient.setChannelToken(token);
-        shopClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
+        shopClient.setSalesChannelToken(token);
     }
 
     async function adminProduct(id: string) {
@@ -195,8 +186,8 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await awaitRunningJobs(adminClient, 10_000, 1000);
 
         for (const [code, token] of [

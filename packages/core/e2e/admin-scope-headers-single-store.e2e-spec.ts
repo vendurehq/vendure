@@ -2,32 +2,20 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { graphql } from './graphql/graphql-admin';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    createDraftOrderDocument,
+} from './graphql/shared-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope } from './utils/role-scope';
-
 const PASSWORD = 'test-password';
 
-const createSellerDocument = gql`
-    mutation CreateSellerForSingleStore($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`;
-
-const createDraftOrderDocument = gql`
-    mutation CreateDraftOrderForSingleStore {
-        createDraftOrder {
-            id
-        }
-    }
-`;
-
-const ordersDocument = gql`
+const ordersDocument = graphql(`
     query OrdersOfSingleStore {
         orders {
             items {
@@ -36,7 +24,7 @@ const ordersDocument = gql`
             totalItems
         }
     }
-`;
+`);
 
 /**
  * In an installation with a single Store, a Seller context does not get that Store: the
@@ -88,7 +76,7 @@ describe('Admin API Seller context with a single Store', () => {
 
     it("a Seller admin with ReadOrder cannot list the single Store's orders", async () => {
         await adminClient.asUserWithCredentials('seller-orders@single-store.test', PASSWORD);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         // A Seller context reads only the Seller's own orders, and the Seller has none
         const { orders } = await adminClient.query(ordersDocument);
         expect(orders.totalItems).toBe(0);

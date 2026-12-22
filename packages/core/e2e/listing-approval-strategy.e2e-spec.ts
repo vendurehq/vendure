@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
@@ -24,6 +26,7 @@ import {
     createAdministratorDocument,
     createProductDocument,
     createRoleDocument,
+    createVariantDocument,
 } from './graphql/shared-definitions';
 import {
     createListingDocument,
@@ -37,14 +40,6 @@ import { sellerScope } from './utils/role-scope';
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
 
 // A Seller's variant has no catalog price outside a Store, so only its id is read
-const createVariantDocument = graphql(`
-    mutation ListingApprovalCreateVariant($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
 const sellerListingsDocument = graphql(`
     query ListingApprovalSellerListings {
         listings {
@@ -202,7 +197,7 @@ describe('ListingApprovalStrategy', () => {
             ],
         });
         expect(createProductVariants).toHaveLength(1);
-        const variantId = createProductVariants[0]?.id;
+        const variantId = createProductVariants[0]!.id;
         // MegaMart then takes the slug for a Product of its own
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(m.megaMart.token);

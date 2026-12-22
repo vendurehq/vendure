@@ -99,17 +99,6 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Sets the SalesChannel token. It sends the same header as
-     * {@link SimpleGraphQLClient.setSalesChannelToken}.
-     *
-     * @deprecated Use `setSalesChannelToken()`. This alias is removed in a later major version.
-     */
-    setChannelToken(token: string | null) {
-        this.setSalesChannelToken(token);
-    }
-
-    /**
-     * @description
      * Sets the code of the Market which each subsequent request names in the Market header
      * (`apiOptions.marketCodeKey`), or stops sending the header when passed `null`.
      *

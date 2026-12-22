@@ -38,7 +38,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { fulfillmentFragment, paymentFragment, refundFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     addNoteToOrderDocument,
     cancelOrderDocument,
@@ -58,6 +58,7 @@ import {
     transitFulfillmentDocument,
     transitionPaymentToStateDocument,
     updateOrderNoteDocument,
+    createPaymentMethodIdDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -81,14 +82,6 @@ const getShippingMethodIdsDocument = graphql(`
                     storeId
                 }
             }
-        }
-    }
-`);
-
-const createPaymentMethodDocument = graphql(`
-    mutation SellerScopeCreatePaymentMethod($input: CreatePaymentMethodInput!) {
-        createPaymentMethod(input: $input) {
-            id
         }
     }
 `);
@@ -209,7 +202,7 @@ describe('Order child entity seller scoping', () => {
     const acmeAdmin = { emailAddress: 'acme-order-admin@test.com', password: 'test-password' };
 
     type PaymentFragment = FragmentOf<typeof paymentFragment>;
-    type RefundFragment = FragmentOf<typeof refundFragment>;
+    type RefundFragment = ResultOf<typeof refundFragment>;
     type FulfillmentFragment = FragmentOf<typeof fulfillmentFragment>;
 
     const paymentGuard: ErrorResultGuard<PaymentFragment> = createErrorResultGuard(input => !!input.state);
@@ -336,7 +329,7 @@ describe('Order child entity seller scoping', () => {
             adminClient.setSalesChannelToken(null);
             await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
             adminClient.setSalesChannelToken(store.token);
-            await adminClient.query(createPaymentMethodDocument, {
+            await adminClient.query(createPaymentMethodIdDocument, {
                 input: {
                     code: spiedPaymentMethod.code,
                     enabled: true,
@@ -860,6 +853,7 @@ describe('Order child entity seller scoping', () => {
             const { settleRefund } = await adminClient.query(settleRefundDocument, {
                 input: { id: refundOrder.id, transactionId: 'acme-refund-tx' },
             });
+            refundGuard.assertSuccess(settleRefund);
             expect(settleRefund.state).toBe('Settled');
         });
 

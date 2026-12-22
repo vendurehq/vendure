@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+// AggregateError is part of ES2021, which the compiler libs of the package do not include
+/// <reference lib="es2021.promise" />
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
@@ -38,7 +40,6 @@ import {
 import { multivendorOrderProcess } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-process';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -68,7 +69,7 @@ import {
 import { setListingStatusDocument } from './utils/marketplace-fixture';
 import { globalScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
-
+import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
         minPrice: number;
@@ -76,7 +77,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     }
 }
 
-const GET_VARIANT_OFFERS = gql`
+const GET_VARIANT_OFFERS = graphql(`
     query ($id: ID!) {
         productVariant(id: $id) {
             id
@@ -87,7 +88,7 @@ const GET_VARIANT_OFFERS = gql`
             }
         }
     }
-`;
+`);
 
 const listingsDocument = graphql(`
     query MultivendorListings($options: ListingListOptions) {
@@ -148,9 +149,6 @@ const customerOrderTreeDocument = graphql(`
         }
     }
 `);
-
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
 
 describe('Multi-vendor orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -382,8 +380,8 @@ describe('Multi-vendor orders', () => {
         };
         const asSuperAdmin = await customerOrders();
         const aggregate = asSuperAdmin.find(o => o.id === orderId);
-        expect(aggregate?.sellerOrders.length).toBe(2);
-        const sellerOrderIds = aggregate!.sellerOrders.map(o => o.id);
+        expect(aggregate?.sellerOrders!.length).toBe(2);
+        const sellerOrderIds = aggregate!.sellerOrders!.map(o => o.id);
         const sellerOrder = asSuperAdmin.find(o => sellerOrderIds.includes(o.id));
         expect(sellerOrder?.aggregateOrder?.id).toBe(orderId);
 
@@ -562,7 +560,7 @@ describe('Multi-vendor orders', () => {
             .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
         const stockLevelService = server.app.get(StockLevelService);
         const stockLocationService = server.app.get(StockLocationService);
-        const storeLocation = await stockLocationService.defaultStockLocation(ctx);
+        const storeLocation = (await stockLocationService.defaultStockLocation(ctx))!;
         const bobSellerId = toNumericId(bobsParts.sellerId);
         const [bobLocationId] = await stockLocationService.getSellerStockLocationIds(ctx, bobSellerId);
 

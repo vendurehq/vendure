@@ -31,6 +31,7 @@ import {
     User,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import type { ResultOf } from 'gql.tada';
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
@@ -43,7 +44,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import {
+    deleteProductVariantDocument,
+    duplicateEntityDocument,
+    setGlobalCatalogDocument,
+    updateVariantDocument,
+} from './graphql/shared-definitions';
 import { listVariantsInStores } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
@@ -589,10 +595,31 @@ describe('Import resolver', () => {
         }
 
         // Without a price, which a variant does not have in a Store that has not priced it
-        async function adminVariant(id: ID, channelToken: string, document = storeVariantDocument) {
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+        ): Promise<ResultOf<typeof storeVariantDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document: typeof storeVariantWithPriceDocument,
+        ): Promise<ResultOf<typeof storeVariantWithPriceDocument>['productVariant']>;
+        async function adminVariant(
+            id: ID,
+            channelToken: string,
+            document:
+                | typeof storeVariantDocument
+                | typeof storeVariantWithPriceDocument = storeVariantDocument,
+        ): Promise<
+            | ResultOf<typeof storeVariantDocument>['productVariant']
+            | ResultOf<typeof storeVariantWithPriceDocument>['productVariant']
+        > {
             adminClient.setSalesChannelToken(channelToken);
             try {
-                const { productVariant } = await adminClient.query(document, { id: apiId(id) });
+                // the overloads above give each document its own result type
+                const { productVariant } = await adminClient.query(document, {
+                    id: apiId(id),
+                });
                 return productVariant;
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
@@ -657,7 +684,7 @@ describe('Import resolver', () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
+                await adminClient.query(updateVariantDocument, {
                     input: [
                         {
                             id: apiId(black.id),
@@ -1398,8 +1425,7 @@ const getProductsDocument3 = graphql(`
     }
 `);
 
-// Custom fields are not in the generated e2e schema, so these documents are untyped
-const storeVariantDocument = gql`
+const storeVariantDocument = graphql(`
     query ImportStoreVariant($id: ID!) {
         productVariant(id: $id) {
             id
@@ -1411,9 +1437,9 @@ const storeVariantDocument = gql`
             }
         }
     }
-`;
+`);
 
-const storeVariantWithPriceDocument = gql`
+const storeVariantWithPriceDocument = graphql(`
     query ImportStoreVariantWithPrice($id: ID!) {
         productVariant(id: $id) {
             id
@@ -1423,22 +1449,6 @@ const storeVariantWithPriceDocument = gql`
             customFields {
                 storeNote
             }
-        }
-    }
-`;
-
-const updateStoreVariantDocument = gql`
-    mutation ImportUpdateStoreVariant($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-
-const setGlobalCatalogDocument = graphql(`
-    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
-        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
-            id
         }
     }
 `);

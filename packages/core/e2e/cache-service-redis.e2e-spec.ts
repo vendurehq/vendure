@@ -19,29 +19,7 @@ import {
     setsArrayValue,
     setsObjectValue,
 } from './fixtures/cache-service-shared-tests';
-
-/**
- * Checks if Redis is available at the specified host and port
- */
-async function isRedisAvailable(host: string, port: number): Promise<boolean> {
-    try {
-        const IORedis = await import('ioredis').then(m => m.default);
-        const testClient = new IORedis.Redis({
-            host,
-            port,
-            connectTimeout: 2000,
-            lazyConnect: true,
-            maxRetriesPerRequest: 1,
-        });
-
-        await testClient.ping();
-        await testClient.quit();
-        return true;
-    } catch (error) {
-        return false;
-    }
-}
-
+import { isRedisAvailable } from './utils/redis-available';
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
 /** The Redis server is shared by the e2e tests of all checkouts on the machine. */

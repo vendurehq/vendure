@@ -2069,7 +2069,13 @@ describe('Product resolver', () => {
 
                 it('adds a further size without creating any product options', async () => {
                     const { productOptions: before } = await adminClient.query(getProductOptionCountDocument);
-                    const extraBox = { sku: 'BOX-G', lengthMm: 600, widthMm: 500, heightMm: 400, packQty: 10 };
+                    const extraBox = {
+                        sku: 'BOX-G',
+                        lengthMm: 600,
+                        widthMm: 500,
+                        heightMm: 400,
+                        packQty: 10,
+                    };
 
                     const { createProductVariants } = await adminClient.query(createBoxVariantsDocument, {
                         input: [boxVariantInput(extraBox)],
@@ -2082,10 +2088,13 @@ describe('Product resolver', () => {
 
                 it('filters productVariants by a range of a measurement', async () => {
                     const { productVariants } = await adminClient.query(getBoxVariantsDocument, {
-                        options: {
-                            filter: { lengthMm: { between: { start: 400, end: 430 } }, widthMm: { lte: 305 } },
+                        options: customFieldListOptions({
+                            filter: {
+                                lengthMm: { between: { start: 400, end: 430 } },
+                                widthMm: { lte: 305 },
+                            },
                             sort: { lengthMm: SortOrder.ASC },
-                        },
+                        }),
                     });
 
                     expect(productVariants.items.map(v => v.sku)).toEqual(['BOX-A', 'BOX-B']);
@@ -2094,10 +2103,10 @@ describe('Product resolver', () => {
                 it('filters and sorts the Shop API variantList by measurements', async () => {
                     const { product } = await shopClient.query(getShopBoxVariantsDocument, {
                         slug: 'folding-box',
-                        options: {
+                        options: customFieldListOptions({
                             filter: { heightMm: { gte: 205 }, packQty: { eq: 25 } },
                             sort: { lengthMm: SortOrder.ASC },
-                        },
+                        }),
                     });
 
                     expect(product?.variantList.items.map(v => v.sku)).toEqual(['BOX-B', 'BOX-C', 'BOX-E']);
@@ -2106,7 +2115,7 @@ describe('Product resolver', () => {
                 it('finds the smallest variant that holds the given measurements', async () => {
                     const { product } = await shopClient.query(getShopBoxVariantsDocument, {
                         slug: 'folding-box',
-                        options: {
+                        options: customFieldListOptions({
                             filter: { lengthMm: { gte: 420 }, widthMm: { gte: 300 }, heightMm: { gte: 200 } },
                             sort: {
                                 lengthMm: SortOrder.ASC,
@@ -2114,7 +2123,7 @@ describe('Product resolver', () => {
                                 heightMm: SortOrder.ASC,
                             },
                             take: 1,
-                        },
+                        }),
                     });
 
                     expect(product?.variantList.items.map(v => v.sku)).toEqual(['BOX-C']);
@@ -2396,6 +2405,9 @@ const createBoxVariantsDocument = graphql(`
         }
     }
 `);
+
+// The filter and sort fields of custom fields are not part of the generated schema types
+const customFieldListOptions = (options: Record<string, unknown>) => options as never;
 
 const getBoxVariantsDocument = graphql(`
     query GetBoxVariants($options: ProductVariantListOptions) {
