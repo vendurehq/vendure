@@ -30,10 +30,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import {
-    createAdministratorDocument,
     createCollectionDocument,
     createProductDocument,
-    createRoleDocument,
     deleteProductVariantDocument,
     setVariantsStoreListingDocument,
     productStoreIdsDocument,
@@ -41,6 +39,7 @@ import {
     setGlobalCatalogDocument,
 } from './graphql/shared-definitions';
 import { shopCollectionDocument } from './graphql/shop-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
     createListingDocument,
@@ -226,22 +225,13 @@ describe('Store listing API', () => {
 
         // An administrator of the ONLY Store only, with a Role that Store owns
         adminClient.setSalesChannelToken('listing-selected');
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'listing-selected-editor',
-                description: 'Catalog editor of one Store',
-                permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
-            },
-        });
+        await createAdminWithRole(
+            adminClient,
+            storeAdmin,
+            [Permission.ReadCatalog, Permission.UpdateCatalog],
+            [storeScope(selectedStoreId)],
+        );
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                ...storeAdmin,
-                firstName: 'Selma',
-                lastName: 'Selected',
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(selectedStoreId) }],
-            },
-        });
         marketplace = await setUpMarketplace(adminClient);
         // The tests read in a global context unless they name a Store
         adminClient.setSalesChannelToken(null);
@@ -505,23 +495,13 @@ describe('Store listing API', () => {
                 },
             });
 
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'acme-seller-only',
-                    description: 'Acme seller only',
-                    permissions: [Permission.ReadCatalog, Permission.ReadProduct, Permission.CreateListing],
-                },
-            });
             const email = 'acme-seller-only@test.com';
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    firstName: 'Acme',
-                    lastName: 'Seller',
-                    emailAddress: email,
-                    password: 'secret',
-                    roleAssignments: [{ roleId: createRole.id, scope: sellerScope(acme.id) }],
-                },
-            });
+            await createAdminWithRole(
+                adminClient,
+                { emailAddress: email, password: 'secret' },
+                [Permission.ReadCatalog, Permission.ReadProduct, Permission.CreateListing],
+                [sellerScope(acme.id)],
+            );
 
             try {
                 await adminClient.asUserWithCredentials(email, 'secret');
@@ -1168,22 +1148,13 @@ describe('Store listing API', () => {
 
         beforeAll(async () => {
             adminClient.setSalesChannelToken('listing-selected');
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'listing-selected-product-editor',
-                    description: 'Product editor of one Store',
-                    permissions: [Permission.ReadProduct, Permission.UpdateProduct],
-                },
-            });
+            await createAdminWithRole(
+                adminClient,
+                productEditor,
+                [Permission.ReadProduct, Permission.UpdateProduct],
+                [storeScope(selectedStoreId)],
+            );
             adminClient.setSalesChannelToken(null);
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    ...productEditor,
-                    firstName: 'Pat',
-                    lastName: 'Product',
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(selectedStoreId) }],
-                },
-            });
             await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],

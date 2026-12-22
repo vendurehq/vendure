@@ -51,6 +51,24 @@ export default ({ mode }: { mode: string }) => {
                     test: {
                         name: 'dashboard',
                         environment: 'jsdom',
+                        deps: {
+                            optimizer: {
+                                // Pre-bundles the packages whose entry points load hundreds of
+                                // modules, because each spec file loads its imports again.
+                                client: {
+                                    enabled: true,
+                                    include: [
+                                        'lucide-react',
+                                        'react-day-picker',
+                                        // All subpaths, so that they share one copy of each context
+                                        '@base-ui/react/*',
+                                    ],
+                                    // Vitest already excludes `react`. The tests must share one
+                                    // copy of `react-dom` with these packages too.
+                                    exclude: ['react-dom'],
+                                },
+                            },
+                        },
                         exclude: [
                             './dist/**/*',
                             './e2e/**/*',

@@ -16,13 +16,22 @@ export class VendureConfigNotDeclaredError extends Error {
     }
 }
 
+/** Finds the first top-level variable of a file that is a `VendureConfig`. */
+export type FindConfigDeclaration = (sourceFile: SourceFile) => VariableDeclaration | undefined;
+
+/** Asks the type checker, so the project must have its dependencies resolved. */
+const findConfigDeclarationByType: FindConfigDeclaration = sourceFile =>
+    sourceFile.getVariableDeclarations().find(v => v.getType().getText(v) === 'VendureConfig');
+
 export class VendureConfigRef {
     readonly sourceFile: SourceFile;
     readonly configObject: ObjectLiteralExpression;
+    private readonly declaration: VariableDeclaration | undefined;
 
     constructor(
         private project: Project,
         configFilePath?: string,
+        findDeclaration: FindConfigDeclaration = findConfigDeclarationByType,
     ) {
         if (configFilePath) {
             const sourceFile = project.getSourceFile(sf => sf.getFilePath().endsWith(configFilePath));
@@ -31,9 +40,7 @@ export class VendureConfigRef {
             }
             this.sourceFile = sourceFile;
         } else {
-            const sourceFiles = project
-                .getSourceFiles()
-                .filter(sf => this.isVendureConfigFile(sf, { checkFileName: false }));
+            const sourceFiles = project.getSourceFiles().filter(sf => !!findDeclaration(sf));
             if (sourceFiles.length > 1) {
                 throw new Error(
                     `Multiple Vendure config files found. Please specify which one to use with the --config flag:\n` +
@@ -46,9 +53,8 @@ export class VendureConfigRef {
             this.sourceFile = sourceFiles[0];
         }
 
-        this.configObject = this.sourceFile
-            .getVariableDeclarations()
-            .find(v => this.isVendureConfigVariableDeclaration(v))
+        this.declaration = findDeclaration(this.sourceFile);
+        this.configObject = this.declaration
             ?.getChildren()
             .find(Node.isObjectLiteralExpression) as ObjectLiteralExpression;
     }
@@ -61,10 +67,7 @@ export class VendureConfigRef {
     }
 
     getConfigObjectVariableName() {
-        return this.sourceFile
-            ?.getVariableDeclarations()
-            .find(v => this.isVendureConfigVariableDeclaration(v))
-            ?.getName();
+        return this.declaration?.getName();
     }
 
     getPluginsArray() {
@@ -75,17 +78,5 @@ export class VendureConfigRef {
 
     addToPluginsArray(text: string) {
         this.getPluginsArray()?.addElement(text).formatText();
-    }
-
-    private isVendureConfigFile(sourceFile: SourceFile, options: { checkFileName?: boolean } = {}): boolean {
-        const checkFileName = options.checkFileName ?? true;
-        return (
-            (checkFileName ? sourceFile.getFilePath().endsWith('vendure-config.ts') : true) &&
-            !!sourceFile.getVariableDeclarations().find(v => this.isVendureConfigVariableDeclaration(v))
-        );
-    }
-
-    private isVendureConfigVariableDeclaration(v: VariableDeclaration) {
-        return v.getType().getText(v) === 'VendureConfig';
     }
 }

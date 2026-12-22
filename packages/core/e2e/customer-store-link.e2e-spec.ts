@@ -25,10 +25,8 @@ import { graphql } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAddressDocument,
-    createAdministratorDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
-    createRoleDocument,
     deleteCustomerDocument,
     getCustomerGroupDocument,
     getCustomerListDocument,
@@ -42,6 +40,7 @@ import {
     registerAccountDocument,
     verifyEmailDocument,
 } from './graphql/shop-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
@@ -138,25 +137,14 @@ describe('Customers linked to Stores', () => {
         });
         customerGroupId = createCustomerGroup.id;
 
-        for (const [code, admin, permissions] of [
-            ['store-customers', STORE_ADMIN, STORE_PERMISSIONS],
+        for (const [admin, permissions] of [
+            [STORE_ADMIN, STORE_PERMISSIONS],
             [
-                'pool-customers',
                 POOL_ADMIN,
                 [...STORE_PERMISSIONS, Permission.ReadPoolCustomers, Permission.UpdatePoolCustomers],
             ],
         ] as const) {
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: { code, description: code, permissions: [...permissions] },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    ...admin,
-                    firstName: code,
-                    lastName: 'Admin',
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondChannelId) }],
-                },
-            });
+            await createAdminWithRole(adminClient, admin, [...permissions], [storeScope(secondChannelId)]);
         }
     }, TEST_SETUP_TIMEOUT_MS);
 

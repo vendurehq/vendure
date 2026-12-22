@@ -37,10 +37,10 @@ describe('analyzeProject()', () => {
         fs.writeFileSync(path.join(projectDir, 'src', 'index.ts'), 'export const answer = 42;\n');
     }
 
-    async function analyzeInProjectDir() {
+    async function analyzeInProjectDir(config?: string) {
         // process.chdir() is not available in vitest worker threads.
         vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
-        return analyzeProject({});
+        return analyzeProject({ config });
     }
 
     it('loads the source files of a project', async () => {
@@ -51,6 +51,20 @@ describe('analyzeProject()', () => {
         expect(project.getSourceFiles().map(f => f.getFilePath())).toContain(
             path.join(projectDir, 'src', 'index.ts'),
         );
+    });
+
+    it('returns the config that --config names', async () => {
+        writeProject({});
+        for (const name of ['a', 'b']) {
+            fs.writeFileSync(
+                path.join(projectDir, 'src', `${name}.ts`),
+                `import { VendureConfig } from '@vendure/core';\nexport const ${name}: VendureConfig = {};\n`,
+            );
+        }
+
+        const { ref } = await analyzeInProjectDir('src/b.ts');
+
+        expect(ref?.getConfigObjectVariableName()).toBe('b');
     });
 
     // A relative rootDir made TypeScript throw "Paths must either both be absolute

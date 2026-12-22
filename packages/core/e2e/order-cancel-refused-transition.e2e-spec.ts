@@ -19,9 +19,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
-import { variantStockDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
+import { getVariantStock } from './utils/variant-stock';
+
 /**
  * OrderService.cancelOrder() cancels the lines (and writes stock movements) before it transitions the
  * Order to Cancelled. When an OrderProcess refuses that transition, nothing may be changed: not the
@@ -208,8 +209,8 @@ describe('cancelOrder refused by an OrderProcess', () => {
     }
 
     async function getStock() {
-        const { productVariant } = await adminClient.query(variantStockDocument, { id: 'T_1' });
-        return { stockOnHand: productVariant!.stockOnHand, stockAllocated: productVariant!.stockAllocated };
+        const { stockOnHand, stockAllocated } = await getVariantStock(adminClient, 'T_1');
+        return { stockOnHand, stockAllocated };
     }
 
     it('leaves the Order lines untouched when the Cancelled transition is refused', async () => {

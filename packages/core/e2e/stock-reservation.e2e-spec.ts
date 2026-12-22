@@ -20,7 +20,7 @@ import {
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
-    SimpleGraphQLClient,
+    type SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -41,6 +41,7 @@ import {
     removeAllLinesDocument,
     shopProductStockDocument,
 } from './graphql/shop-definitions';
+import { createShopClient } from './utils/clients';
 import { createSellerDocument } from './utils/marketplace-fixture';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 /**
@@ -232,8 +233,6 @@ describe('Stock reservations', () => {
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = () =>
-        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({
@@ -296,7 +295,7 @@ describe('Stock reservations', () => {
     }
 
     function guestClient() {
-        const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+        const client = createShopClient(testEnvConfig);
         client.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         return client;
     }

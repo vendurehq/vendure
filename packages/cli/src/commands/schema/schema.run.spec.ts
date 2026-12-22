@@ -19,7 +19,7 @@ function generateSchema(input: Record<string, unknown>) {
 }
 
 vi.mock('../../shared/open-project.js', () => ({
-    openProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: undefined })),
+    openConfigProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: undefined })),
 }));
 
 vi.mock('../../shared/vendure-config-ref.js', () => ({

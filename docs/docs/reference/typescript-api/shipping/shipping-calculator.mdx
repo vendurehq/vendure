@@ -4,7 +4,7 @@ generated: true
 ---
 ## ShippingCalculator
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="133" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="134" packageName="@vendure/core" />
 
 The ShippingCalculator is used by a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) to calculate the price of shipping on a given [Order](/reference/typescript-api/entities/order#order).
 
@@ -77,7 +77,8 @@ const carrierCalculator = new ShippingCalculator({
 A [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) owned by a [Seller](/reference/typescript-api/entities/seller#seller) ships that Seller's lines. Its calculator gets
 the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin) as the fifth argument: the origin from which the
 [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) taxes the Seller's order lines. For a ShippingMethod of a Store it is
-`undefined`. The built-in calculator ignores it and returns its configured `taxRate`. A
+`undefined`. The built-in calculator returns its configured `taxRate`, or with `taxByDestination`
+the rate of the default tax category in the zone and country the Seller's lines are taxed in. A custom
 calculator that taxes a Seller's shipping from the origin looks up the rate of the origin's
 country. The example below takes that rate in the Market's default tax Zone, so it matches the
 rate of the Seller's lines when the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) taxes them in that Zone and only
@@ -136,7 +137,7 @@ class ShippingCalculator<T extends ConfigArgs = ConfigArgs> extends Configurable
 </div>
 ## ShippingCalculationResult
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="165" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="166" packageName="@vendure/core" />
 
 The return value of the [CalculateShippingFn](/reference/typescript-api/shipping/shipping-calculator#calculateshippingfn).
 
@@ -199,7 +200,7 @@ ShippingLine as `shippingOptionName` when the option is chosen.
 </div>
 ## CalculateShippingFn
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="232" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="233" packageName="@vendure/core" />
 
 A function which implements the specific shipping calculation logic. It takes an [Order](/reference/typescript-api/entities/order#order) and
 an arguments object and should return the shipping price as an integer in cents.

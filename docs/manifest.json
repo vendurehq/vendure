@@ -456,7 +456,7 @@
           "title": "Importing Data",
           "slug": "importing-data",
           "file": "docs/guides/developer-guide/importing-data/index.mdx",
-          "lastModified": "2026-12-21T17:27:50+01:00"
+          "lastModified": "2026-12-22T13:41:08+01:00"
         },
         {
           "title": "Logging",
@@ -2692,7 +2692,7 @@
                   "title": "Presets",
                   "slug": "presets",
                   "file": "docs/reference/typescript-api/import-export/presets.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-22T12:42:39Z"
                 },
                 {
                   "title": "ProductVariantSkuMatch",
@@ -5058,7 +5058,7 @@
                   "title": "ShippingCalculator",
                   "slug": "shipping-calculator",
                   "file": "docs/reference/typescript-api/shipping/shipping-calculator.mdx",
-                  "lastModified": "2026-12-11T18:29:38+01:00"
+                  "lastModified": "2026-12-22T12:42:39Z"
                 },
                 {
                   "title": "ShippingEligibilityChecker",

@@ -1,8 +1,7 @@
 /**
  * E2E tests of a rolling deployment with `vendure migrate upgrade run --rolling` and `finish`, on a
  * database that a real Vendure 3.8 release wrote (tools/e2e/v3-fixtures), of the database type of
- * `DB`. The built CLI runs in a process of its own, as a user runs it. TypeScript follows the
- * imports of the project's config, which the projects of the other upgrade specs turn off.
+ * `DB`. The built CLI runs in a process of its own, as a user runs it.
  */
 import { startV3Server, V3_FIXTURE_BUILD_TIMEOUT_MS } from '@tools/e2e/v3-fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,7 +21,7 @@ describe(`vendure migrate upgrade run during a rolling deployment (${DB})`, () =
         let project: UpgradeProject;
 
         beforeAll(async () => {
-            project = await createUpgradeProject('rolling', { resolveImports: true });
+            project = await createUpgradeProject('rolling');
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {

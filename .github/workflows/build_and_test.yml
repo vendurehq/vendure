@@ -70,8 +70,8 @@ jobs:
               run: |
                   bash .github/workflows/scripts/detect-changes.sh
             # A pull request to major gets the focused plan: the build, unit tests and a few e2e specs
-            # that its changed files select, in single jobs. Every other run gets the full plan of the
-            # affected projects (plan-tests.js).
+            # that its changed files select. The unit tests run in up to three jobs, the others in single
+            # jobs. Every other run gets the full plan of the affected projects (plan-tests.js).
             - name: Plan the test jobs
               id: plan-tests
               if: steps.check.outputs.packages == 'true'
@@ -231,14 +231,21 @@ jobs:
                       .nx/cache
                       .nx/workspace-data/*.db
                   key: ${{ steps.nx-cache.outputs.cache-primary-key }}
-    # The unit tests of the focused plan, in one job.
+    # The unit tests of the focused plan. all-passed fails when the plan has no focused-unit output.
     focused-unit-tests:
-        name: unit tests
+        name: unit tests (${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-unit != ''
+        if: >-
+            needs.detect-changes.outputs.plan == 'focused'
+            && needs.detect-changes.outputs.focused-unit != '[]' && needs.detect-changes.outputs.focused-unit != ''
         runs-on: ubuntu-latest
         permissions:
             contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                # The parts of the selected projects: core, the dashboard and the other packages.
+                part: ${{ fromJSON(needs.detect-changes.outputs.focused-unit) }}
         steps:
             - uses: actions/checkout@v7.0.1
             - uses: $/.github/actions/setup
@@ -252,7 +259,7 @@ jobs:
                       nx-${{ runner.os }}-build-
             - name: Unit tests
               env:
-                  PROJECTS: ${{ needs.detect-changes.outputs.focused-unit }}
+                  PROJECTS: ${{ matrix.part.projects }}
                   VITEST_MAX_WORKERS: 2
               run: bun run nx run-many -t test --projects="$PROJECTS" --parallel=2 --output-style=stream
     dashboard-i18n:
@@ -911,7 +918,8 @@ jobs:
                               require codegen "$CODEGEN"
                               require "package schema" "$PACKAGE_SCHEMA"
                               [[ -z "$FOCUSED_BUILD" ]] || require build "$BUILD"
-                              [[ -z "$FOCUSED_UNIT" ]] || require "unit tests" "$UNIT_TESTS"
+                              # The result of a matrix is "success" only when each of its jobs passed.
+                              [[ "$FOCUSED_UNIT" == "[]" ]] || require "unit tests" "$UNIT_TESTS"
                               [[ "$FOCUSED_E2E" == "[]" ]] || require "e2e (sqljs)" "$E2E"
                               [[ -z "$FOCUSED_PLAYWRIGHT" ]] || require "dashboard e2e" "$DASHBOARD_E2E"
                               ;;
