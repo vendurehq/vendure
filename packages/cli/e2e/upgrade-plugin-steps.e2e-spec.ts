@@ -6,28 +6,22 @@
  * preview. A second test plugin package owns the fixture's `Supplier` entity, and declares its v4
  * shape in `vendure.upgrade.entities`. The built CLI runs in a process of its own, as a user runs it.
  */
-import {
-    dropV3Fixture,
-    fixtureDbOf,
-    LoadedV3Fixture,
-    loadV3Fixture,
-    V3_FIXTURE_BUILD_TIMEOUT_MS,
-    V3_FIXTURE_CUSTOM_FIELDS,
-} from '@tools/e2e/v3-fixtures';
-import { spawnSync } from 'node:child_process';
+import { LoadedV3Fixture, V3_FIXTURE_BUILD_TIMEOUT_MS } from '@tools/e2e/v3-fixtures';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
-import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const CLI_DIR = path.join(__dirname, '..');
-const PACKAGES_DIR = path.join(CLI_DIR, '..');
-const requireHere = createRequire(__filename);
-const DB = fixtureDbOf();
-const MINOR = '3.8';
-const RUN_TIMEOUT_MS = 5 * 60_000;
+import {
+    createProjectDir,
+    DB,
+    loadProjectFixture,
+    MINOR,
+    partsOf,
+    RUN_TIMEOUT_MS,
+    UPGRADE_PARTS,
+    UpgradeProject,
+} from './upgrade-project.js';
+
 const PLUGIN = 'upgrade-steps-test-plugin';
 /** The test plugin package that owns the fixture's `Supplier` entity, which was ChannelAware in v3. */
 const ENTITIES_PLUGIN = 'upgrade-entities-test-plugin';
@@ -134,46 +128,26 @@ exports.Supplier = Supplier;
 exports.SupplierPlugin = SupplierPlugin;
 `;
 
-/** The folder of an installed package, whose `exports` may not include its package.json. */
-function packageDir(name: string): string {
-    let dir = path.dirname(requireHere.resolve(name));
-    while (
-        !fs.existsSync(path.join(dir, 'package.json')) ||
-        JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).name !== name
-    ) {
-        dir = path.dirname(dir);
-    }
-    return dir;
-}
-
-interface CliRun {
-    exitCode: number | null;
-    signal: NodeJS.Signals | null;
-    envelope: {
-        status?: string;
-        output?: any;
-        error?: { code: string; message: string };
-        needs?: Array<{ kind: string; consent?: string; digest?: string; code?: string }>;
-    };
-    stderr: string;
-}
-
-/** A v4 project around a copy of the fixture, with the test plugin package installed. */
-class PluginStepsProject {
+/** An upgrade project with the test plugin package installed. */
+class PluginStepsProject extends UpgradeProject {
     private constructor(
-        readonly dir: string,
-        readonly fixture: LoadedV3Fixture,
-        readonly supplierShape: SupplierShape | undefined,
+        dir: string,
+        fixture: LoadedV3Fixture,
+        supplierShape: SupplierShape | undefined,
         /** Whether the config has the plugin of the entities test plugin package. */
-        readonly supplierPluginInConfig: boolean,
-    ) {}
-
-    get withEntitiesPlugin(): boolean {
-        return this.supplierShape !== undefined;
-    }
-
-    get supplierInConfig(): boolean {
-        return this.withEntitiesPlugin && this.supplierPluginInConfig;
+        supplierPluginInConfig: boolean,
+    ) {
+        super(dir, fixture, {
+            dependencies: { [PLUGIN]: '1.0.0', ...(supplierShape ? { [ENTITIES_PLUGIN]: '2.0.0' } : {}) },
+            plugin:
+                supplierShape && supplierPluginInConfig
+                    ? { name: 'SupplierPlugin', from: ENTITIES_PLUGIN }
+                    : undefined,
+        });
+        this.installStepsPlugin();
+        if (supplierShape) {
+            this.installEntitiesPlugin(supplierShape);
+        }
     }
 
     /**
@@ -186,36 +160,17 @@ class PluginStepsProject {
         name: string,
         { entitiesPlugin, inConfig = true }: { entitiesPlugin?: SupplierShape; inConfig?: boolean } = {},
     ): Promise<PluginStepsProject> {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-steps-${name}-`));
-        const fixture = await loadV3Fixture(MINOR, DB, {
-            name: `upgrade_steps_${name}`.replace(/-/g, '_'),
-            sqliteDir: dir,
-            sqliteDriver: 'better-sqlite3',
-        });
+        const dir = createProjectDir(`upgrade-steps-${name}`);
+        const fixture = await loadProjectFixture(dir, `upgrade_steps_${name}`);
         const project = new PluginStepsProject(dir, fixture, entitiesPlugin, inConfig);
-        project.writeFiles();
-        if (entitiesPlugin) {
-            return project;
+        if (!entitiesPlugin) {
+            await project.dropSupplierJoinTable();
         }
-        // The fixture's Supplier plugin is not part of this project
-        await project.query(async dataSource => {
-            const queryRunner = dataSource.createQueryRunner();
-            try {
-                await queryRunner.dropTable('supplier_channels_channel');
-            } finally {
-                await queryRunner.release();
-            }
-        });
         return project;
     }
 
-    private writeFiles() {
-        const modules = path.join(this.dir, 'node_modules');
-        fs.mkdirSync(path.join(modules, '@vendure'), { recursive: true });
-        fs.symlinkSync(path.join(PACKAGES_DIR, 'core'), path.join(modules, '@vendure/core'), 'dir');
-        fs.symlinkSync(path.join(PACKAGES_DIR, 'common'), path.join(modules, '@vendure/common'), 'dir');
-        fs.symlinkSync(packageDir('typeorm'), path.join(modules, 'typeorm'), 'dir');
-        const plugin = path.join(modules, PLUGIN);
+    private installStepsPlugin() {
+        const plugin = path.join(this.dir, 'node_modules', PLUGIN);
         fs.mkdirSync(plugin);
         this.write(`node_modules/${PLUGIN}/package.json`, {
             name: PLUGIN,
@@ -245,161 +200,27 @@ class PluginStepsProject {
         });
         fs.writeFileSync(path.join(plugin, 'index.js'), PLUGIN_MODULE);
         fs.writeFileSync(path.join(plugin, 'index.d.ts'), PLUGIN_TYPES);
-        if (this.withEntitiesPlugin) {
-            fs.mkdirSync(path.join(modules, ENTITIES_PLUGIN));
-            this.write(`node_modules/${ENTITIES_PLUGIN}/package.json`, {
-                name: ENTITIES_PLUGIN,
-                version: '2.0.0',
-                main: 'index.js',
-                types: 'index.d.ts',
-                vendure: { upgrade: { entities: { Supplier: this.supplierShape } } },
-            });
-            fs.writeFileSync(
-                path.join(modules, ENTITIES_PLUGIN, 'index.js'),
-                entitiesPluginModule(this.supplierShape!),
-            );
-            fs.writeFileSync(
-                path.join(modules, ENTITIES_PLUGIN, 'index.d.ts'),
-                'export declare class Supplier {}\nexport declare class SupplierPlugin {}\n',
-            );
-        }
-        this.write('package.json', {
-            name: 'v4-shop',
-            private: true,
-            dependencies: {
-                '@vendure/core': '4.0.0',
-                [PLUGIN]: '1.0.0',
-                ...(this.withEntitiesPlugin ? { [ENTITIES_PLUGIN]: '2.0.0' } : {}),
-            },
+    }
+
+    private installEntitiesPlugin(shape: SupplierShape) {
+        const plugin = path.join(this.dir, 'node_modules', ENTITIES_PLUGIN);
+        fs.mkdirSync(plugin);
+        this.write(`node_modules/${ENTITIES_PLUGIN}/package.json`, {
+            name: ENTITIES_PLUGIN,
+            version: '2.0.0',
+            main: 'index.js',
+            types: 'index.d.ts',
+            vendure: { upgrade: { entities: { Supplier: shape } } },
         });
-        this.write('tsconfig.json', {
-            compilerOptions: {
-                module: 'commonjs',
-                target: 'es2022',
-                strict: true,
-                esModuleInterop: true,
-                skipLibCheck: true,
-                experimentalDecorators: true,
-            },
-        });
-        fs.mkdirSync(path.join(this.dir, 'src'));
+        fs.writeFileSync(path.join(plugin, 'index.js'), entitiesPluginModule(shape));
         fs.writeFileSync(
-            path.join(this.dir, 'src/vendure-config.ts'),
-            `import { NoopLogger, VendureConfig } from '@vendure/core';
-import path from 'node:path';
-${this.supplierInConfig ? `import { SupplierPlugin } from '${ENTITIES_PLUGIN}';\n` : ''}
-const upgrade = JSON.parse(process.env.UPGRADE_E2E_CONFIG ?? '{}');
-
-export const config: VendureConfig = {
-    apiOptions: { port: 3000 },
-    authOptions: { tokenMethod: 'bearer' },
-    logger: new NoopLogger(),
-    dbConnectionOptions: {
-        ...upgrade.dbConnectionOptions,
-        synchronize: false,
-        logging: false,
-        migrations: [path.join(__dirname, '../migrations/*.ts')],
-    },
-    paymentOptions: { paymentMethodHandlers: [] },
-    customFields: upgrade.customFields,
-    plugins: [${this.supplierInConfig ? 'SupplierPlugin' : ''}],
-};
-`,
+            path.join(plugin, 'index.d.ts'),
+            'export declare class Supplier {}\nexport declare class SupplierPlugin {}\n',
         );
-        const migrations = path.join(this.dir, 'migrations');
-        fs.mkdirSync(migrations);
-        for (const name of this.fixture.manifest.migrations) {
-            const timestamp = /(\d+)$/.exec(name)![1];
-            fs.writeFileSync(
-                path.join(migrations, `${timestamp}-v3.ts`),
-                `export class ${name} { async up() {} async down() {} }\n`,
-            );
-        }
-        this.writeDecisions({});
-    }
-
-    writeDecisions(extra: object) {
-        this.write('vendure-v4-upgrade.json', {
-            defaultChannelAssignments: 'global',
-            sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store' },
-            customerPools: 'shared',
-            ...extra,
-        });
-    }
-
-    private write(file: string, content: object) {
-        fs.writeFileSync(path.join(this.dir, file), `${JSON.stringify(content, null, 2)}\n`);
-    }
-
-    cli(args: string[], env: Record<string, string> = {}): CliRun {
-        const child = spawnSync(process.execPath, [path.join(CLI_DIR, 'dist/cli.js'), ...args, '--json'], {
-            cwd: this.dir,
-            encoding: 'utf-8',
-            env: {
-                ...process.env,
-                UPGRADE_E2E_CONFIG: JSON.stringify({
-                    dbConnectionOptions: this.fixture.dbConnectionOptions,
-                    customFields: V3_FIXTURE_CUSTOM_FIELDS,
-                }),
-                ...env,
-            },
-            maxBuffer: 64 * 1024 * 1024,
-        });
-        const last = child.stdout.trim().split('\n').at(-1);
-        return {
-            exitCode: child.status,
-            signal: child.signal,
-            envelope: last ? JSON.parse(last) : {},
-            stderr: child.stderr,
-        };
-    }
-
-    /** Runs a command, and gives each consent it asks for, as a caller that agreed would. */
-    cliWithConsents(args: string[], env: Record<string, string> = {}): CliRun {
-        const consents: string[] = [];
-        for (let attempt = 0; attempt < 3; attempt++) {
-            const result = this.cli([...args, ...consents], env);
-            const needs = (result.envelope.needs ?? []).filter(need => need.kind === 'consent');
-            if (result.envelope.status !== 'incomplete' || !needs.length) {
-                return result;
-            }
-            for (const need of needs) {
-                consents.push(
-                    `--${need.consent!.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`,
-                    need.digest!,
-                );
-            }
-        }
-        throw new Error(`${args.join(' ')} kept asking for consents`);
-    }
-
-    files(): string[] {
-        return fs.readdirSync(path.join(this.dir, 'migrations')).sort();
-    }
-
-    async query<T>(work: (dataSource: DataSource) => Promise<T>): Promise<T> {
-        const dataSource = new DataSource({
-            ...this.fixture.dbConnectionOptions,
-            entities: [],
-            synchronize: false,
-            logging: false,
-        });
-        await dataSource.initialize();
-        try {
-            return await work(dataSource);
-        } finally {
-            await dataSource.destroy();
-        }
     }
 
     async upgradeMigrationsRan(): Promise<string[]> {
-        return this.query(async dataSource => {
-            const name = dataSource.driver.escape('name');
-            const rows: Array<{ name: string }> = await dataSource.query(
-                `SELECT ${name} AS ${name} FROM ${dataSource.driver.escape('migrations')} ORDER BY ${dataSource.driver.escape('id')}`,
-            );
-            return rows.map(row => row.name).filter(n => n.startsWith('V4Upgrade'));
-        });
+        return (await this.executedMigrations()).filter(name => name.startsWith('V4Upgrade'));
     }
 
     /** The rows that the steps of the test plugin wrote, by step. */
@@ -419,43 +240,9 @@ export const config: VendureConfig = {
             }
         });
     }
-
-    async close() {
-        try {
-            await dropV3Fixture(this.fixture);
-        } finally {
-            fs.rmSync(this.dir, { recursive: true, force: true });
-        }
-    }
 }
 
-/** The part of each upgrade migration, such as `2-schema`. */
-function partsOf(migrations: string[]): string[] {
-    return migrations.map(name =>
-        /^V4Upgrade(\w+?)\d+$/
-            .exec(name)![1]
-            .replace(/([a-z])([A-Z])/g, '$1-$2')
-            .replace(/^(\d)/, '$1-')
-            .toLowerCase(),
-    );
-}
-
-const expectedParts = [
-    '0-prepare',
-    ...(DB === 'postgres' ? ['timestamptz'] : []),
-    '1-prepare',
-    '2-schema',
-    '3-data',
-    '4-deferred-schema',
-    'order-pricing-backfill',
-    'order-pricing-constraints',
-];
-
-function expectVerified(project: PluginStepsProject, phase: 'migrated' | 'finish-pending') {
-    const verified = project.cli(['migrate', 'upgrade', 'verify']);
-    expect(verified.exitCode, JSON.stringify(verified.envelope.output?.findings)).toBe(0);
-    expect(verified.envelope.output).toMatchObject({ phase, schemaChanges: [], dataMigrations: [] });
-}
+const expectedParts = ['0-prepare', ...UPGRADE_PARTS];
 
 describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`, () => {
     describe('an upgrade that fails inside the steps, and continues', () => {
@@ -467,7 +254,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'preview runs the preview of a step, and needs the decision it asks for',
@@ -586,7 +373,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                     'utf-8',
                 );
                 expect(data).toContain('"confirmed": true');
-                expectVerified(project, 'migrated');
+                project.expectVerified('migrated');
             },
             RUN_TIMEOUT_MS,
         );
@@ -602,7 +389,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'run --rolling runs the steps up to the Channels in one run, and finish runs the finish step',
@@ -624,7 +411,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 expect(finished.exitCode, finished.envelope.error?.message).toBe(0);
                 expect(finished.envelope.output).toMatchObject({ phase: 'migrated', legacyTables: [] });
                 expect(Number((await project.stepRows()).finish)).toBeGreaterThan(0);
-                expectVerified(project, 'migrated');
+                project.expectVerified('migrated');
             },
             RUN_TIMEOUT_MS,
         );
@@ -640,7 +427,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'status and preview take the shape of the package, so the join table needs no mapping',
@@ -755,7 +542,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 expect(suppliers['bobs-sourcing'].ownerStoreId).toBeNull();
                 expect(suppliers['bobs-sourcing'].ownerSellerId).not.toBeNull();
                 expect(joinTableLeft).toBe(false);
-                expectVerified(project, 'migrated');
+                project.expectVerified('migrated');
             },
             RUN_TIMEOUT_MS,
         );
@@ -793,7 +580,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
         afterAll(async () => {
             await project?.close();
-        });
+        }, RUN_TIMEOUT_MS);
 
         it(
             'generate refuses the entity until the project skips it, and names the way out',
@@ -875,7 +662,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 });
                 expect(channelLeft).toBe(false);
                 expect(foreignKeys).not.toContain('channel');
-                expectVerified(project, 'migrated');
+                project.expectVerified('migrated');
             },
             RUN_TIMEOUT_MS,
         );
@@ -925,7 +712,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
             afterAll(async () => {
                 await project?.close();
-            });
+            }, RUN_TIMEOUT_MS);
 
             it(
                 'run gives each row its Store and makes storeId NOT NULL, so verify finds the schema in sync',
@@ -941,7 +728,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                     expect(nullable).toBe(false);
                     expect(joinTableLeft).toBe(false);
                     // Without the NOT NULL, verify finds supplier.storeId out of sync
-                    expectVerified(project, 'migrated');
+                    project.expectVerified('migrated');
                 },
                 RUN_TIMEOUT_MS,
             );
@@ -959,7 +746,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
 
             afterAll(async () => {
                 await project?.close();
-            });
+            }, RUN_TIMEOUT_MS);
 
             it(
                 'run leaves storeId nullable, and keeps the v3 join table that says where the row was',

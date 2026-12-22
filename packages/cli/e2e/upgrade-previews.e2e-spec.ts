@@ -7,22 +7,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { packageDir } from './upgrade-test-utils.js';
+
 const CLI_DIR = path.join(__dirname, '..');
 const V3_SCHEMA = path.join(CLI_DIR, '../core/src/migration-utils/__fixtures__/v3.7-sqlite-schema.sql');
 const requireHere = createRequire(__filename);
-
-/** The folder of an installed package, whose `exports` may not include its package.json. */
-function packageDir(name: string): string {
-    let dir = path.dirname(requireHere.resolve(name));
-    while (!fs.existsSync(path.join(dir, 'package.json')) || readName(dir) !== name) {
-        dir = path.dirname(dir);
-    }
-    return dir;
-}
-
-function readName(dir: string): string {
-    return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).name;
-}
 
 /**
  * A v3 project as the upgrade previews see it under npx: its `@vendure/core` is not the CLI's and
