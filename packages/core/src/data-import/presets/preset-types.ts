@@ -52,8 +52,8 @@ export interface PresetResult {
 
 /**
  * @description
- * A class of tax rate. Each class has one tax category: the default one, which is named "Standard"
- * when a preset creates it, "Reduced" and "Zero". Presets share the categories, so a product has one tax category in every Market.
+ * A class of tax rate. The tax categories of the three classes are named "Standard", "Reduced" and
+ * "Zero". The standard class uses the default tax category, if there is one, whatever its name. Presets share the categories, so a product has one tax category in every Market.
  *
  * @docsCategory import-export
  * @docsPage Presets

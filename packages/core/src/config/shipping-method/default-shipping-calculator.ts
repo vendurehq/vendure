@@ -70,13 +70,13 @@ export const defaultShippingCalculator = new ShippingCalculator({
                     languageCode: LanguageCode.en,
                     value:
                         'Uses the rate of the default tax category for the destination of the order. ' +
-                        'The tax rate above applies only when there is none',
+                        'The tax rate above applies only when that category has no rate for the destination',
                 },
             ],
         },
     },
     async init(injector) {
-        // Imported here, as these modules import the default config, and so this file
+        // Dynamic imports avoid a circular import: these modules import the default config
         const [connectionModule, cacheModule, taxCategoryModule, resolverModule, taxRateModule] =
             await Promise.all([
                 import('../../connection/transactional-connection.js'),

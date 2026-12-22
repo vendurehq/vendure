@@ -216,6 +216,9 @@ async function ensureTaxRates(run: PlanRun, zoneId: ID): Promise<void> {
                 isDefault: taxClass === 'standard',
             });
             created.taxCategories++;
+        } else if (taxClass === 'standard' && !category.isDefault) {
+            // There is no default category yet. Shipping that is taxed by destination needs one.
+            category = await services.taxCategoryService.update(ctx, { id: category.id, isDefault: true });
         }
         standardCategory ??= category;
         if (planRates) {
@@ -322,7 +325,7 @@ async function ensureShippingMethod(run: PlanRun): Promise<void> {
         translations: [],
     });
     notices.push(
-        `The "${SHIPPING_METHOD_CODE}" shipping method is now taxed at the standard rate of the destination, because one fixed rate does not suit every Market.`,
+        `The "${SHIPPING_METHOD_CODE}" shipping method is taxed at the standard rate of the destination, because one fixed rate does not suit every Market.`,
     );
 }
 

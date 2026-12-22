@@ -389,9 +389,21 @@ describe('A preset for each Market', () => {
                 };
                 expect(await findingCodes()).toEqual(['store.auth.default-superadmin-password']);
 
-                const rate = await repo(TaxRate).findOneOrFail({ where: { name: 'Standard UK' } });
-                await server.app.get(TaxRateService).delete(await superAdminContext(), rate.id);
-                expect(await findingCodes()).toContain('store.tax.no-rate');
+                // IT is not a country of either Market
+                for (const [name, found] of [
+                    ['Standard IT', false],
+                    ['Standard FR', true],
+                    ['Standard UK', true],
+                ] as const) {
+                    const rate = await repo(TaxRate).findOneOrFail({ where: { name } });
+                    const setEnabled = async (enabled: boolean) =>
+                        server.app
+                            .get(TaxRateService)
+                            .update(await superAdminContext(), { id: rate.id, enabled });
+                    await setEnabled(false);
+                    expect((await findingCodes()).includes('store.tax.no-rate'), name).toBe(found);
+                    await setEnabled(true);
+                }
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -463,7 +475,7 @@ describe('A preset for each Market', () => {
                     'Zero US 0',
                 ]);
                 expect(uk.notices).toContain(
-                    'The "flat-rate" shipping method is now taxed at the standard rate of the destination, because one fixed rate does not suit every Market.',
+                    'The "flat-rate" shipping method is taxed at the standard rate of the destination, because one fixed rate does not suit every Market.',
                 );
                 expect(au.notices).toEqual([
                     'The au preset has no reduced tax rate, so the "Reduced" tax category has the standard rate there.',
@@ -512,6 +524,23 @@ describe('A preset for each Market', () => {
                 expect((await repo(ShippingMethod).find()).map(m => m.calculator.code)).toEqual([
                     ownCalculator.code,
                 ]);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'makes an existing Standard tax category the default when there is no default',
+            async () => {
+                await resetToEmptyDatabase();
+                await server.app
+                    .get(TaxCategoryService)
+                    .create(await superAdminContext(), { name: 'Standard' });
+
+                await seedRegions(UK);
+
+                const defaults = await repo(TaxCategory).find({ where: { isDefault: true } });
+                expect(defaults.map(c => c.name)).toEqual(['Standard']);
+                expect(await repo(TaxCategory).count()).toBe(3);
             },
             TEST_SETUP_TIMEOUT_MS,
         );
