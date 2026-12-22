@@ -231,7 +231,7 @@ describe('Relations decorator', () => {
             });
             const idQuery = 'query PersistedId { activeOrder { id } }';
             const quantityQuery = 'query PersistedQuantity { activeOrder { totalQuantity } }';
-            // Register both queries without executing the second one's hash-only form
+            // Send both queries with their text first, so that the server stores their hashes
             await post({ query: idQuery, extensions: toPersistedQuery(idQuery) });
             await post({ query: quantityQuery, extensions: toPersistedQuery(quantityQuery) });
 

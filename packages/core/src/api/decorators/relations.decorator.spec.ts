@@ -40,7 +40,7 @@ function createUsage(config: FieldsDecoratorConfig<any>): (source: string) => st
     }
     const [param] = Object.values<any>(Reflect.getMetadata(ROUTE_ARGS_METADATA, TestResolver, 'order'));
     return source => {
-        const args = [undefined, {}, { req: { body: { query: source } } }, getInfo(source)];
+        const args = [undefined, {}, {}, getInfo(source)];
         return param.factory(param.data, { getArgByIndex: (index: number) => args[index] });
     };
 }
