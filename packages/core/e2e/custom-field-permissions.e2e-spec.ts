@@ -4,13 +4,12 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { Asset, mergeConfig } from '@vendure/core';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import { fail } from 'assert';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ResultOf } from './graphql/graphql-admin';
 import {
     getProductWithCustomFieldsDocument,
     getProductWithPublicCustomFieldsDocument,
