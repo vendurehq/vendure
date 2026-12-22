@@ -3,7 +3,6 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { isIsoCountryCode } from '../base-data/iso-countries';
 
 import { EU_VAT_RATES } from './eu-vat-rates';
-import { seedPreset } from './preset-plan';
 import { Preset } from './preset-types';
 
 const EU_COUNTRY_CODES = EU_VAT_RATES.map(r => r.countryCode);
@@ -11,8 +10,8 @@ const EU_COUNTRY_CODES = EU_VAT_RATES.map(r => r.countryCode);
 /**
  * EUR, prices include VAT. One `EU` zone with the 27 member states, and a standard and a reduced
  * rate for each member state, as the One-Stop Shop scheme needs. The seller's member state is the
- * store's tax country, so its rates are the ones the entered prices include, and the zone needs no
- * rate of its own.
+ * Market's tax country, so its rates are the ones the entered prices include, and the zone needs no
+ * rate of its own. The table of rates has no zero rates, so the preset has no zero class.
  */
 export const euPreset: Preset = {
     name: 'eu',
@@ -34,27 +33,21 @@ export const euPreset: Preset = {
         }
         return undefined;
     },
-    apply(ctx, services, options) {
-        // validate() has checked that the country is a member state.
-        return seedPreset(ctx, services, {
-            preset: 'eu',
-            options,
+    plan(options) {
+        return {
             currencyCode: CurrencyCode.EUR,
             pricesIncludeTax: true,
             zone: { name: 'EU', countryCodes: EU_COUNTRY_CODES },
             taxCountryCode: options.country,
-            taxCategories: [
-                {
-                    name: 'Standard',
-                    isDefault: true,
+            taxRates: {
+                standard: {
                     countryRates: Object.fromEntries(EU_VAT_RATES.map(r => [r.countryCode, r.standard])),
                 },
-                {
-                    name: 'Reduced',
+                reduced: {
                     countryRates: Object.fromEntries(EU_VAT_RATES.map(r => [r.countryCode, r.reduced])),
                 },
-            ],
-        });
+            },
+        };
     },
 };
 
@@ -62,19 +55,14 @@ export const euPreset: Preset = {
 export const ukPreset: Preset = {
     name: 'uk',
     description: 'GBP, prices include VAT. VAT at 20, 5 and 0, and a UK shipping zone.',
-    apply(ctx, services, options) {
-        return seedPreset(ctx, services, {
-            preset: 'uk',
-            options,
+    plan() {
+        return {
             currencyCode: CurrencyCode.GBP,
             pricesIncludeTax: true,
             zone: { name: 'UK', countryCodes: ['GB'] },
-            taxCategories: [
-                { name: 'Standard', isDefault: true, zoneRate: 20 },
-                { name: 'Reduced', zoneRate: 5 },
-                { name: 'Zero', zoneRate: 0 },
-            ],
-        });
+            taxCountryCode: 'GB',
+            taxRates: { standard: { zoneRate: 20 }, reduced: { zoneRate: 5 }, zero: { zoneRate: 0 } },
+        };
     },
 };
 
@@ -87,15 +75,14 @@ export const usPreset: Preset = {
     name: 'us',
     description:
         'USD, prices exclude tax. No static sales-tax rates: use a tax provider integration. A US shipping zone.',
-    apply(ctx, services, options) {
-        return seedPreset(ctx, services, {
-            preset: 'us',
-            options,
+    plan() {
+        return {
             currencyCode: CurrencyCode.USD,
             pricesIncludeTax: false,
             zone: { name: 'US', countryCodes: ['US'] },
-            taxCategories: [{ name: 'Standard', isDefault: true, zoneRate: 0 }],
-        });
+            taxCountryCode: 'US',
+            taxRates: { standard: { zoneRate: 0 } },
+        };
     },
 };
 
@@ -103,18 +90,14 @@ export const usPreset: Preset = {
 export const auPreset: Preset = {
     name: 'au',
     description: 'AUD, prices include GST. GST at 10 and a GST-free category, and an AU shipping zone.',
-    apply(ctx, services, options) {
-        return seedPreset(ctx, services, {
-            preset: 'au',
-            options,
+    plan() {
+        return {
             currencyCode: CurrencyCode.AUD,
             pricesIncludeTax: true,
             zone: { name: 'AU', countryCodes: ['AU'] },
-            taxCategories: [
-                { name: 'Standard', isDefault: true, zoneRate: 10 },
-                { name: 'Zero', zoneRate: 0 },
-            ],
-        });
+            taxCountryCode: 'AU',
+            taxRates: { standard: { zoneRate: 10 }, zero: { zoneRate: 0 } },
+        };
     },
 };
 
@@ -142,21 +125,13 @@ export const singleCountryPreset: Preset = {
         }
         return undefined;
     },
-    apply(ctx, services, options) {
-        return seedPreset(ctx, services, {
-            preset: 'single-country',
-            options,
+    plan(options) {
+        return {
             currencyCode: options.currency as CurrencyCode,
             pricesIncludeTax: true,
             zone: { name: options.country, countryCodes: [options.country] },
-            taxCategories: [
-                {
-                    name: 'Standard',
-                    isDefault: true,
-                    zoneRate: 0,
-                    zoneRateName: 'Standard rate, set the value',
-                },
-            ],
-        });
+            taxCountryCode: options.country,
+            taxRates: { standard: { zoneRate: 0, zoneRateName: 'Standard rate, set the value' } },
+        };
     },
 };

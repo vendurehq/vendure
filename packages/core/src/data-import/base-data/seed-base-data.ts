@@ -1,14 +1,8 @@
-import {
-    ConfigurableOperationInput,
-    CurrencyCode,
-    LanguageCode,
-    UpdateMarketInput,
-} from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import { ConfigurableOperationInput, LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
-import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { manualFulfillmentHandler } from '../../config/fulfillment/manual-fulfillment-handler';
 import { defaultShippingCalculator } from '../../config/shipping-method/default-shipping-calculator';
@@ -26,14 +20,8 @@ import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
 
 /**
- * @description
  * The services that base data is created with: countries, zones, tax categories and rates, shipping
- * and payment methods, stock locations and the settings of Markets. A {@link Preset} gets them in its
- * `apply()` method.
- *
- * @docsCategory import-export
- * @docsPage Presets
- * @since 4.0.0
+ * and payment methods, stock locations and the settings of Markets.
  */
 export interface BaseDataServices {
     configService: ConfigService;
@@ -75,6 +63,8 @@ export interface BaseDataShippingMethod {
     rate: number;
     /** The tax rate the price includes or excludes, in percent. */
     taxRate: number;
+    /** Taxes the method at the rate of the default tax category for the Order's destination instead. */
+    taxByDestination?: boolean;
 }
 
 /**
@@ -88,31 +78,12 @@ export interface BaseDataPaymentMethod {
 }
 
 /**
- * The Market settings of a {@link BaseDataPlan}.
- */
-export interface BaseDataMarketSettings {
-    /** The zone that becomes the default tax and shipping zone of every Market of the Store. */
-    defaultZone: string;
-    /** The currency of the Store's default Market. */
-    currencyCode?: CurrencyCode;
-    /** Whether the prices of the Store's default Market include tax. */
-    pricesIncludeTax?: boolean;
-    /**
-     * The tax country of the Store's default Market. It must be in the default zone, with a country
-     * rate in each tax category.
-     */
-    taxCountryCode?: string;
-    /** Limits the languages of the Store's default Market to its default language. */
-    defaultLanguageOnly?: boolean;
-}
-
-/**
- * The base data to create, in declarative form. {@link seedBaseData} turns it into entities. A
- * preset and {@link InitialData} are each turned into a plan, so both create the same entities from
- * the same description.
+ * The base data to create, in declarative form. {@link seedBaseData} turns it into entities.
+ * {@link InitialData} is turned into a plan. A preset creates its entities with the same functions,
+ * through {@link seedSharedBaseData} and {@link seedMarketRegion}.
  */
 export interface BaseDataPlan {
-    /** What the plan comes from, such as `the uk preset`, for error messages. */
+    /** What the plan comes from, such as `InitialData`, for error messages. */
     source: string;
     /** The language of the names in the plan. */
     languageCode: LanguageCode;
@@ -126,10 +97,11 @@ export interface BaseDataPlan {
     taxCategories: BaseDataTaxCategory[];
     shippingMethods: BaseDataShippingMethod[];
     paymentMethods: BaseDataPaymentMethod[];
-    /** Creates a stock location when none serves the Store. */
-    ensureStockLocation?: boolean;
-    /** Left out, no Market is changed. In a context without a Store, no Market is changed either. */
-    market?: BaseDataMarketSettings;
+    /**
+     * The zone that becomes the default tax and shipping zone of every Market of the Store. Left out,
+     * no Market is changed. In a context without a Store, no Market is changed either.
+     */
+    defaultZone?: string;
 }
 
 /**
@@ -172,7 +144,7 @@ export interface SeedBaseDataOptions {
  * @description
  * Creates the data of a {@link BaseDataPlan} through the services, in the transaction of `ctx` if it
  * has one. The countries, zones and tax-rate references of the plan are checked before anything is
- * written, and the Market settings before the Markets are changed.
+ * written, and the default zone before the Markets are changed.
  *
  * Without `options.onStepError` it never catches an error, so in a transaction any failure rolls the whole
  * plan back. With it, a failed step after the countries and zones is reported to it and the
@@ -199,25 +171,12 @@ export async function seedBaseData(
     for (const zone of options.existingZones ?? (await findExistingZones(ctx, services))) {
         existingZones.set(zone.name, zone);
     }
-    const zoneMembers = checkPlan(plan, existingZones);
-    const result: BaseDataResult = {
-        countries: 0,
-        zones: 0,
-        taxCategories: 0,
-        taxRates: 0,
-        shippingMethods: 0,
-        paymentMethods: 0,
-        stockLocations: 0,
-    };
+    const zoneNames = checkPlan(plan, existingZones);
+    const result = emptyBaseDataResult();
 
     const countryIds = new Map<string, ID>();
     for (const { code, name } of plan.countries) {
-        const country = await services.countryService.create(ctx, {
-            code,
-            enabled: true,
-            translations: [{ languageCode: plan.languageCode, name }],
-        });
-        countryIds.set(code, country.id);
+        countryIds.set(code, await createCountry(ctx, services, plan.languageCode, { code, name }));
         result.countries++;
     }
     // checkPlan() has checked that every code is a country of the plan
@@ -264,66 +223,117 @@ export async function seedBaseData(
 
     await runStep('shipping methods', async () => {
         for (const method of plan.shippingMethods) {
-            await services.shippingMethodService.create(ctx, {
-                code: method.code,
-                fulfillmentHandler: manualFulfillmentHandler.code,
-                checker: {
-                    code: defaultShippingEligibilityChecker.code,
-                    arguments: [{ name: 'orderMinimum', value: '0' }],
-                },
-                calculator: {
-                    code: defaultShippingCalculator.code,
-                    arguments: [
-                        { name: 'rate', value: String(method.rate) },
-                        { name: 'taxRate', value: String(method.taxRate) },
-                        { name: 'includesTax', value: 'auto' },
-                    ],
-                },
-                translations: [{ languageCode: plan.languageCode, name: method.name, description: '' }],
-            });
+            await createShippingMethod(ctx, services, plan.languageCode, method);
             result.shippingMethods++;
         }
     });
 
     await runStep('payment methods', async () => {
         for (const method of plan.paymentMethods) {
-            await services.paymentMethodService.create(ctx, {
-                code: method.code,
-                enabled: true,
-                handler: method.handler,
-                translations: [
-                    {
-                        languageCode: plan.languageCode,
-                        name: method.name,
-                        description: method.description ?? '',
-                    },
-                ],
-            });
+            await createPaymentMethod(ctx, services, plan.languageCode, method);
             result.paymentMethods++;
         }
     });
 
-    // The core bootstrap creates a default stock location for the first Store, so it normally
-    // exists already, and is reused.
-    if (plan.ensureStockLocation && !(await services.stockLocationService.defaultStockLocation(ctx))) {
-        await services.stockLocationService.create(ctx, {
-            name: 'Default Stock Location',
-            description: 'The default stock location',
-        });
-        result.stockLocations++;
-    }
-
-    const { market } = plan;
-    if (market) {
+    const { defaultZone } = plan;
+    if (defaultZone !== undefined) {
         await runStep('market', async () => {
-            checkMarketSettings(plan, market, zoneMembers);
+            checkZone(plan, zoneNames, defaultZone, 'default zone');
             if (ctx.store) {
-                await updateMarkets(ctx, services, market, zoneId(market.defaultZone));
+                await setDefaultZones(ctx, services, ctx.store.id, zoneId(defaultZone));
             }
         });
     }
 
     return result;
+}
+
+/** A {@link BaseDataResult} with every count at 0. */
+export function emptyBaseDataResult(): BaseDataResult {
+    return {
+        countries: 0,
+        zones: 0,
+        taxCategories: 0,
+        taxRates: 0,
+        shippingMethods: 0,
+        paymentMethods: 0,
+        stockLocations: 0,
+    };
+}
+
+export async function createCountry(
+    ctx: RequestContext,
+    services: BaseDataServices,
+    languageCode: LanguageCode,
+    { code, name }: { code: string; name: string },
+): Promise<ID> {
+    const country = await services.countryService.create(ctx, {
+        code,
+        enabled: true,
+        translations: [{ languageCode, name }],
+    });
+    return country.id;
+}
+
+/**
+ * Creates a flat-rate shipping method, owned by the given Store, or else the Store of the context.
+ */
+export async function createShippingMethod(
+    ctx: RequestContext,
+    services: BaseDataServices,
+    languageCode: LanguageCode,
+    method: BaseDataShippingMethod,
+    ownerStoreId?: ID,
+): Promise<void> {
+    await services.shippingMethodService.create(ctx, {
+        ...(ownerStoreId !== undefined ? { owner: { kind: OwnerKind.STORE, storeId: ownerStoreId } } : {}),
+        code: method.code,
+        fulfillmentHandler: manualFulfillmentHandler.code,
+        checker: {
+            code: defaultShippingEligibilityChecker.code,
+            arguments: [{ name: 'orderMinimum', value: '0' }],
+        },
+        calculator: {
+            code: defaultShippingCalculator.code,
+            arguments: [
+                { name: 'rate', value: String(method.rate) },
+                { name: 'taxRate', value: String(method.taxRate) },
+                { name: 'includesTax', value: 'auto' },
+                ...(method.taxByDestination ? [{ name: 'taxByDestination', value: 'true' }] : []),
+            ],
+        },
+        translations: [{ languageCode, name: method.name, description: '' }],
+    });
+}
+
+export async function createPaymentMethod(
+    ctx: RequestContext,
+    services: BaseDataServices,
+    languageCode: LanguageCode,
+    method: BaseDataPaymentMethod,
+): Promise<void> {
+    await services.paymentMethodService.create(ctx, {
+        code: method.code,
+        enabled: true,
+        handler: method.handler,
+        translations: [{ languageCode, name: method.name, description: method.description ?? '' }],
+    });
+}
+
+/**
+ * Reads every page of a list. A service's `findAll()` returns at most one page of the list query limit.
+ */
+export async function findAllPages<T>(
+    findPage: (options: { skip: number }) => Promise<PaginatedList<T>>,
+): Promise<T[]> {
+    const all: T[] = [];
+    for (;;) {
+        const { items, totalItems } = await findPage({ skip: all.length });
+        all.push(...items);
+        if (!items.length || all.length >= totalItems) {
+            return all;
+        }
+    }
 }
 
 /**
@@ -332,63 +342,31 @@ export async function seedBaseData(
  * method's cache, which keeps the zones of a rolled-back seed.
  */
 export async function findExistingZones(ctx: RequestContext, services: BaseDataServices): Promise<Zone[]> {
-    // findAll() returns at most one page of the list query limit, so every page is read
-    const zones: Zone[] = [];
-    for (;;) {
-        const { items, totalItems } = await services.zoneService.findAll(ctx, { skip: zones.length });
-        zones.push(...items);
-        if (!items.length || zones.length >= totalItems) {
-            break;
-        }
-    }
+    const zones = await findAllPages(page => services.zoneService.findAll(ctx, page));
     return zones.filter(zone => isVisibleInStore(zone, ctx.store?.id ?? null));
 }
 
-/**
- * Sets the default zones of every Market of the context's Store, and the other settings on its
- * default Market only: a currency or a tax country applies to one Market, a zone fits them all.
- */
-async function updateMarkets(
+/** Sets the default tax and shipping zone of every Market of the Store. */
+export async function setDefaultZones(
     ctx: RequestContext,
     services: BaseDataServices,
-    settings: BaseDataMarketSettings,
+    storeId: ID,
     defaultZoneId: ID,
-) {
-    const store = ctx.store;
-    if (!store) {
-        return;
-    }
-    const markets = await services.storeService.getStoreMarkets(ctx, store.id);
-    const defaultMarket = markets.find(m => idsAreEqual(m.id, store.defaultMarketId)) ?? markets[0];
-    for (const market of markets) {
-        const input: UpdateMarketInput = {
+): Promise<void> {
+    for (const market of await services.storeService.getStoreMarkets(ctx, storeId)) {
+        await services.marketService.update(ctx, {
             id: market.id,
             defaultTaxZoneId: defaultZoneId,
             defaultShippingZoneId: defaultZoneId,
-        };
-        if (market === defaultMarket) {
-            if (settings.currencyCode !== undefined) {
-                input.currencyCode = settings.currencyCode;
-            }
-            if (settings.pricesIncludeTax !== undefined) {
-                input.pricesIncludeTax = settings.pricesIncludeTax;
-            }
-            if (settings.taxCountryCode !== undefined) {
-                input.taxCountryCode = settings.taxCountryCode;
-            }
-            if (settings.defaultLanguageOnly) {
-                input.availableLanguageCodes = [market.defaultLanguageCode];
-            }
-        }
-        await services.marketService.update(ctx, input);
+        });
     }
 }
 
 /**
  * Throws on the first country or zone reference that does not resolve, before anything is written.
- * Returns the country codes of each zone, existing and planned.
+ * Returns the names of the zones, existing and planned.
  */
-function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<string, Set<string>> {
+function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Set<string> {
     const countryCodes = new Set(plan.countries.map(c => c.code));
     const checkCountry = (code: string) => {
         if (!countryCodes.has(code)) {
@@ -397,10 +375,6 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
             );
         }
     };
-    const zoneMembers = new Map<string, Set<string>>();
-    for (const [name, zone] of existingZones) {
-        zoneMembers.set(name, new Set(zone.members.map(m => m.code)));
-    }
     const planZoneNames = new Set<string>();
     for (const zone of plan.zones) {
         if (planZoneNames.has(zone.name)) {
@@ -408,53 +382,24 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
         }
         planZoneNames.add(zone.name);
         zone.countryCodes.forEach(checkCountry);
-        const members = zoneMembers.get(zone.name) ?? new Set<string>();
-        zone.countryCodes.forEach(code => members.add(code));
-        zoneMembers.set(zone.name, members);
     }
+    const zoneNames = new Set([...existingZones.keys(), ...planZoneNames]);
     for (const category of plan.taxCategories) {
         for (const rate of category.rates) {
             if (rate.zone !== undefined) {
-                checkZone(plan, zoneMembers, rate.zone, `zone of the tax rate ${rate.name}`);
+                checkZone(plan, zoneNames, rate.zone, `zone of the tax rate ${rate.name}`);
             } else {
                 checkCountry(rate.countryCode);
             }
         }
     }
-    return zoneMembers;
+    return zoneNames;
 }
 
-function checkZone(plan: BaseDataPlan, zoneMembers: Map<string, Set<string>>, name: string, use: string) {
-    if (!zoneMembers.has(name)) {
+function checkZone(plan: BaseDataPlan, zoneNames: Set<string>, name: string, use: string) {
+    if (!zoneNames.has(name)) {
         throw new InternalServerError(
             `The ${use} of ${plan.source} is ${name}, which is neither one of its zones nor an existing Zone`,
-        );
-    }
-}
-
-/**
- * Throws when the default zone does not resolve, or the tax country is not in it or lacks a rate.
- */
-function checkMarketSettings(
-    plan: BaseDataPlan,
-    { defaultZone, taxCountryCode }: BaseDataMarketSettings,
-    zoneMembers: Map<string, Set<string>>,
-) {
-    checkZone(plan, zoneMembers, defaultZone, 'default zone');
-    if (taxCountryCode === undefined) {
-        return;
-    }
-    if (!zoneMembers.get(defaultZone)?.has(taxCountryCode)) {
-        throw new InternalServerError(
-            `The tax country ${taxCountryCode} of ${plan.source} is not in its default zone ${defaultZone}`,
-        );
-    }
-    const withoutRate = plan.taxCategories.find(
-        c => !c.rates.some(rate => rate.countryCode === taxCountryCode),
-    );
-    if (withoutRate) {
-        throw new InternalServerError(
-            `The tax country ${taxCountryCode} of ${plan.source} has no rate in ${withoutRate.name}`,
         );
     }
 }

@@ -5,6 +5,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common/injector';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { marketSellsInto } from '../../../config/market/market-resolution-strategy';
 import {
     StoreReadinessCheck,
     StoreReadinessCheckInput,
@@ -184,15 +185,19 @@ function shippingCountryCodes(shippingZones: Zone[]): string[] {
 
 /**
  * The tax zone and tax country of an order with no address yet, and of an order to each country the
- * Store ships to, as the configured strategy picks them. The sample orders have an empty billing
+ * Store ships to, as the configured strategy picks them. The orders are in the default Market, so a
+ * country that only another Market sells to is left out. The sample orders have an empty billing
  * address, so that a strategy which reads it works as on a real order.
  */
 export async function resolveTaxTargets(
     ctx: RequestContext,
-    { zones, shippingZones }: StoreReadinessStoreInput,
+    { zones, shippingZones, defaultMarket }: StoreReadinessStoreInput,
     taxZoneStrategy: TaxZoneStrategy,
 ): Promise<TaxTarget[]> {
-    const countryCodes: Array<string | undefined> = [undefined, ...shippingCountryCodes(shippingZones)];
+    const countryCodes: Array<string | undefined> = [
+        undefined,
+        ...shippingCountryCodes(shippingZones).filter(code => marketSellsInto(defaultMarket, code)),
+    ];
     const targets: TaxTarget[] = [];
     for (const countryCode of countryCodes) {
         const order = countryCode

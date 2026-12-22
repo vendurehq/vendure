@@ -41,6 +41,6 @@ export function initialDataToBaseDataPlan(data: InitialData, existingZoneNames: 
             name,
             handler,
         })),
-        market: { defaultZone: data.defaultZone },
+        defaultZone: data.defaultZone,
     };
 }

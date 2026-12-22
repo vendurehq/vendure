@@ -132,7 +132,7 @@ As well as product data, other initialization data can be populated using the [`
 
 `InitialData` and the base-data presets of `vendure seed` create countries, zones, tax categories and rates, shipping methods and payment methods with the same code. Choose by use:
 
-* **A new project:** apply a preset with `vendure seed` (see [Populating base data](#populating-base-data)). A preset also sets the currency and tax settings of the default Market, and marks a default tax category.
+* **A new project:** apply a preset with `vendure seed` (see [Populating base data](#populating-base-data)). A preset also sets the currency and tax settings of the default Market, and marks a default tax category. A Store with several Markets can have [a preset for each](#a-preset-for-each-market).
 * **Test data and scripted imports:** use `InitialData` with `populate()`. It can also create roles and Collections, populate a given Store, and add to a database that already has data.
 
 ```ts
@@ -287,6 +287,65 @@ npx vendure seed --preset uk
 Run `npx vendure seed` without a preset to list the presets. A project created with `@vendure/create` records the preset you chose in `.vendure/create.json`, and `vendure seed --first-run` applies it once per database.
 
 To import products, use the CSV import described above.
+
+### A preset for each Market
+
+`vendure seed` sets up one Market. To sell in several regions from one Store, give each [Market](/reference/typescript-api/entities/market/) its own preset in a [stand-alone script](/developer-guide/stand-alone-scripts/):
+
+```ts title="src/seed-markets.ts"
+import {
+    bootstrapWorker,
+    ConfigService,
+    RequestContextService,
+    seedMarketRegion,
+    seedSharedBaseData,
+    TransactionalConnection,
+    User,
+} from '@vendure/core';
+
+import { config } from './vendure-config';
+
+async function seedMarkets() {
+    const { app } = await bootstrapWorker(config);
+    const connection = app.get(TransactionalConnection);
+    // The data is created as the SuperAdmin
+    const { identifier } = app.get(ConfigService).authOptions.superadminCredentials;
+    const user = await connection.rawConnection.getRepository(User).findOneByOrFail({ identifier });
+    const adminCtx = await app.get(RequestContextService).create({ apiType: 'admin', user });
+
+    // In one transaction, so that a failure leaves nothing behind
+    await connection.withTransaction(adminCtx, async ctx => {
+        await seedSharedBaseData(ctx, app);
+        // Without a `marketCode`, it sets up the default Market of the Store
+        await seedMarketRegion(ctx, app, {
+            preset: 'eu',
+            options: { country: 'DE' },
+            countries: ['DE', 'FR'],
+        });
+        const { notices } = await seedMarketRegion(ctx, app, { marketCode: 'uk', preset: 'uk' });
+        notices.forEach(notice => console.log(notice));
+    });
+    await app.close();
+}
+
+void seedMarkets();
+```
+
+`seedSharedBaseData()` creates what all Markets share: the countries, a stock location, and outside production a test payment method. `seedMarketRegion()` sets the currency, tax zone, shipping zone, tax country and countries of one Market. It creates the Market if the Store has none with that code.
+
+For the EU, two inputs matter:
+
+* `options.country` is the member state your business is based in. It becomes the tax country of the Market: the prices you enter include its VAT.
+* `countries` lists where the Market sells. An Order in the Market can't be shipped to any other country. Without it, the Market sells to all 27 member states.
+
+In the example, a product with a price of €11.90 includes 19% German VAT, so it costs €10.00 without tax. Shipped to France, it is taxed at 20% and costs €12.00.
+
+The Markets share their data instead of creating it twice:
+
+* **Tax categories:** there is one category each for standard, reduced and zero rates. Where a preset has no rate for one of them, the category gets the standard rate, and `notices` says so. For example, the `eu` preset has no zero rate, so products in the "Zero" category are taxed at the standard rate in the EU.
+* **Shipping:** the Store has one "Flat rate" method, which costs 5.00 in the currency of the Market. If the Markets need different tax rates, or a Market has a rate for each country, its "Tax by destination" setting is on: shipping is taxed at the standard rate of the country the Order is shipped to. To charge a different amount in each currency, use a [custom ShippingCalculator](/core-concepts/shipping/#custom-shippingcalculator).
+
+You can run both functions again. Existing countries, zones, tax categories and tax rates are kept, and the settings of the Market are set to those of the preset again.
 
 ### Custom populate scripts
 
