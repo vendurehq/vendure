@@ -64,6 +64,12 @@ type ActiveScope {
   store: Store!
   market: Market!
   salesChannel: SalesChannel!
+  """
+  The Markets which a request through the SalesChannel may name in the Market header: its allowed
+  Markets, or every Market of the Store when it has none. The default Market comes first, and the
+  others follow in the order of their ids
+  """
+  availableMarkets: [Market!]!
 }`}
 </GraphQLDoc>
 
@@ -2064,6 +2070,7 @@ type Offer {
     Int: '/reference/graphql-api/shop/object-types#int',
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    Market: '/reference/graphql-api/shop/object-types#market',
     ShippingLine: '/reference/graphql-api/shop/object-types#shippingline',
     Charge: '/reference/graphql-api/shop/object-types#charge',
     OrderPricingStatus: '/reference/graphql-api/shop/enums#orderpricingstatus',
@@ -2126,6 +2133,12 @@ type Offer {
   """Same as surchargeTotal, but inclusive of tax"""
   surchargeTotalWithTax: Money!
   currencyCode: CurrencyCode!
+  """
+  The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+  when a request names another one. Null for an Order from before v4 which got no Market in the
+  upgrade. Since 4.0.0
+  """
+  market: Market
   shippingLines: [ShippingLine!]!
   shipping: Money!
   shippingWithTax: Money!

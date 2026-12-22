@@ -3388,7 +3388,6 @@ type Offer {
     Order: '/reference/graphql-api/admin/object-types#order',
     ID: '/reference/graphql-api/admin/object-types#id',
     Store: '/reference/graphql-api/admin/object-types#store',
-    Market: '/reference/graphql-api/admin/object-types#market',
     SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
     Seller: '/reference/graphql-api/admin/object-types#seller',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
@@ -3406,6 +3405,7 @@ type Offer {
     Int: '/reference/graphql-api/admin/object-types#int',
     Money: '/reference/graphql-api/admin/object-types#money',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Market: '/reference/graphql-api/admin/object-types#market',
     ShippingLine: '/reference/graphql-api/admin/object-types#shippingline',
     Charge: '/reference/graphql-api/admin/object-types#charge',
     OrderPricingStatus: '/reference/graphql-api/admin/enums#orderpricingstatus',
@@ -3425,8 +3425,6 @@ type Offer {
   """The Store the Order belongs to. Since 4.0.0"""
   store: Store
   storeId: ID
-  """The Market whose prices, currency and taxes the Order has. Since 4.0.0"""
-  market: Market
   marketId: ID
   """
   The SalesChannel the Order was placed through. Needs ReadSettings or ReadSalesChannel in the
@@ -3489,6 +3487,12 @@ type Offer {
   """Same as surchargeTotal, but inclusive of tax"""
   surchargeTotalWithTax: Money!
   currencyCode: CurrencyCode!
+  """
+  The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+  when a request names another one. Null for an Order from before v4 which got no Market in the
+  upgrade. Since 4.0.0
+  """
+  market: Market
   shippingLines: [ShippingLine!]!
   shipping: Money!
   shippingWithTax: Money!

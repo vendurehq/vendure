@@ -2,7 +2,7 @@
 title: "SalesChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) entities.
 
@@ -22,6 +22,7 @@ class SalesChannelService {
     isDefault(ctx: RequestContext, salesChannel: SalesChannel) => Promise<boolean>;
     getDefaultMarket(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market | undefined>;
     getAllowedMarkets(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market[]>;
+    getAvailableMarkets(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market[]>;
     create(ctx: RequestContext, input: CreateSalesChannelInput) => Promise<SalesChannel>;
     update(ctx: RequestContext, input: UpdateSalesChannelInput) => Promise<SalesChannel>;
     getAssortment(ctx: RequestContext, salesChannel: SalesChannel) => Promise<{ productIds: ID[]; productVariantIds: ID[] }>;
@@ -71,6 +72,13 @@ Markets of a list of SalesChannels are loaded with one query.
 Returns the Markets which requests through the SalesChannel may be in. None means every
 Market of its Store. They are those already loaded on the SalesChannel, as findOne() and a
 list query which selects them load them, so a list does not query them one by one.
+### getAvailableMarkets
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>[]>`}  since="4.0.0"  />
+
+Returns the Markets which a Shop API request through the SalesChannel may name: its allowed
+Markets, or every Market of its Store when it has none. The default Market, which requests
+that name none are in, comes first, and the others follow in the order of their ids.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateSalesChannelInput) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}   />
