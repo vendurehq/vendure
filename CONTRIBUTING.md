@@ -448,7 +448,7 @@ When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which
 
 #### Tests in CI
 
-A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database. The CLI specs that do not use the database of the job, which are all except its upgrade specs, run on SQLite only. A push compares with the commit of the last successful push run, so it also tests the changes of the runs that later pushes cancelled. A push that changes only `docs/` starts no run, so the docs bot does not cancel the run of the merge before it.
+A push to `master`, `minor` or `major`, a manual run with the `full` scope, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database. The CLI specs that do not use the database of the job, which are all except its upgrade specs, run on SQLite only. A push compares with the commit of the last successful push run, so it also tests the changes of the runs that later pushes cancelled. A push that changes only `docs/` starts no run, so the docs bot does not cancel the run of the merge before it.
 
 A pull request to `major` runs focused tests instead. They use Node 22. The unit tests run in up to three jobs: core, the Dashboard, and the other packages. A part with no selected project gets no job. Each of the other tests is a single job. `.github/workflows/scripts/plan-tests.js` selects them from the full diff between the base and the head of the pull request:
 
@@ -460,7 +460,36 @@ A pull request to `major` runs focused tests instead. They use Node 22. The unit
 
 The job summary of `detect changes` lists the selected tests, the e2e suites that the pull request does not run in full, and the changed files that select no e2e test. To see the same plan before you push, run `node .github/workflows/scripts/plan-tests.js explain [base]` (the default base is `origin/major`). It runs no tests.
 
-A pull request to `major` does not run the other databases, Node 24, the full e2e suites, the Dashboard Playwright shards, the Dashboard bundle audit or the Publish & Install jobs. A change to the Publish & Install fixtures or the Verdaccio config is tested only by those jobs. The push to `major` after the merge runs all of them, so a failure there can come from a change that the pull request did not test. To run them before the merge, start Build & Test and Publish & Install by hand on the branch of the pull request.
+A pull request to `major` does not run the other databases, Node 24, the full e2e suites, the Dashboard Playwright shards, the Dashboard bundle audit or the Publish & Install jobs. A change to the Publish & Install fixtures or the Verdaccio config is tested only by those jobs. The push to `major` after the merge runs all of them, so a failure there can come from a change that the pull request did not test. To test one of these areas before the merge, start a manual run (see below).
+
+##### Manual runs
+
+The focused tests of the pull request are the default. Do not start a full manual run when you open a pull request or for each push. When a change needs more tests, wait until the focused tests pass and the revision is stable, then run the narrowest scope of Build & Test that covers the risk. You can run a scope earlier to investigate a specific problem.
+
+| Scope | Tests |
+| --- | --- |
+| `dashboard` | All four Dashboard Playwright shards and the Dashboard bundle audit |
+| `cross-database` | The full e2e suites on SQL.js, MariaDB, MySQL and Postgres, on Node 22 and 24 |
+| `full` (default) | The full plan for all projects. Use it only for an explicit integration check or a benchmark. |
+
+```bash
+# The branch of the pull request
+branch=$(gh pr view <number> --repo vendurehq/vendure --json headRefName --jq .headRefName)
+scope=dashboard # or cross-database
+
+gh workflow run build_and_test.yml --repo vendurehq/vendure --ref "$branch" -f scope="$scope"
+```
+
+- Always give `-f scope`. A run without it is a full run.
+- The branch must contain the `scope` input. Merge the base branch into an older branch first.
+- `--repo` is the repository that has the branch. For a pull request from a fork, use the fork, with Actions enabled there.
+- A manual run tests the head of the branch, not its merge with the base branch.
+- The name of the run shows the scope, for example `Build & Test (dashboard)`. A `dashboard` or `cross-database` run reports `manual dashboard passed` or `manual cross-database passed`, not `all-passed`, so it does not replace the required check.
+- A new run cancels an earlier run of the same scope on the same branch. Runs of different scopes do not cancel each other.
+
+To run the Publish & Install jobs before the merge, start `publish_and_install.yml` by hand on the branch. It has no scopes.
+
+##### The required check
 
 `all-passed` is the required check. For a pull request to `major` it fails when a job of the plan failed, did not run, or was cancelled, or when the plan is missing. A new push to a pull request cancels the run of its earlier head, so a series of quick pushes runs the tests once for the last head. All jobs except `detect changes` wait for the plan. Marking a draft as ready for review does not start a new run.
 

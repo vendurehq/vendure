@@ -1,6 +1,18 @@
 name: Build & Test
+# Names the scope of a manual run. Empty for the other events: GitHub then uses its default name.
+run-name: ${{ inputs.scope && format('Build & Test ({0})', inputs.scope) || '' }}
 on:
     workflow_dispatch:
+        inputs:
+            # The scopes other than full are SCOPES in plan-tests.js.
+            scope:
+                description: The tests to run
+                type: choice
+                default: full
+                options:
+                    - full
+                    - dashboard
+                    - cross-database
     push:
         branches:
             - master
@@ -21,9 +33,11 @@ env:
 
 # A push to a pull request cancels the run of its earlier head, and all-passed of a cancelled run
 # fails. Every job except detect changes waits for the plan, so a quick series of pushes starts the
-# test jobs only for the last head. Marking a draft as ready does not start a run.
+# test jobs only for the last head. Marking a draft as ready does not start a run. Each manual scope
+# other than full has its own group, so runs of different scopes on one branch do not cancel each other.
+# A ref cannot contain a colon, so such a group never equals the group of another branch.
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.scope && inputs.scope != 'full' && format(':{0}', inputs.scope) || '' }}
     cancel-in-progress: true
 
 # NOTE: The Redis service definition is duplicated across the e2e jobs
@@ -75,19 +89,21 @@ jobs:
                   bash .github/workflows/scripts/detect-changes.sh
             # A pull request to major gets the focused plan: the build, unit tests and a few e2e specs
             # that its changed files select. The unit tests run in up to three jobs, the others in single
-            # jobs. Every other run gets the full plan of the affected projects (plan-tests.js).
+            # jobs. A manual run with a scope gets only the matrices of that scope. Every other run gets
+            # the full plan of the affected projects (plan-tests.js).
             - name: Plan the test jobs
               id: plan-tests
               if: steps.check.outputs.packages == 'true'
               env:
                   NX_COMMAND: ${{ steps.check.outputs.nx }}
+                  SCOPE: ${{ inputs.scope || 'full' }}
                   FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
                   BASE_SHA: ${{ github.event.pull_request.base.sha }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: node .github/workflows/scripts/plan-tests.js "$NX_COMMAND"
     codegen:
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
         permissions:
             contents: read
         uses: ./.github/workflows/codegen.yml
@@ -95,7 +111,7 @@ jobs:
         name: build
         needs: detect-changes
         if: >-
-            needs.detect-changes.outputs.packages == 'true'
+            (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
             && (needs.detect-changes.outputs.plan != 'focused' || needs.detect-changes.outputs.focused-build != '')
         runs-on: ubuntu-latest
         permissions:
@@ -143,7 +159,7 @@ jobs:
     package-schema:
         name: package schema
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -164,7 +180,7 @@ jobs:
     spec-types:
         name: core spec types
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -269,7 +285,7 @@ jobs:
     dashboard-i18n:
         name: dashboard i18n sync
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.dashboard == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -282,7 +298,7 @@ jobs:
     dashboard-lint:
         name: dashboard lint
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.dashboard == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -435,7 +451,7 @@ jobs:
         # fixed and reopens stale ones. Only scan on dispatch when the ref is one
         # of the long-lived branches.
         if: >-
-            needs.detect-changes.outputs.packages == 'true'
+            (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
             && (github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork)
             && (github.event_name != 'workflow_dispatch' || contains(fromJSON('["master","minor","major"]'), github.ref_name))
         runs-on: ubuntu-latest
@@ -856,7 +872,9 @@ jobs:
                       .nx/workspace-data/*.db
                   key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     all-passed:
-        name: all-passed
+        # A manual run reports on the same commit as the pull request. The required check is all-passed,
+        # so a run of one scope has its own check name: it neither satisfies nor blocks the required one.
+        name: ${{ inputs.scope && inputs.scope != 'full' && format('manual {0} passed', inputs.scope) || 'all-passed' }}
         runs-on: ubuntu-latest
         permissions: {}
         if: always()
@@ -880,10 +898,12 @@ jobs:
             - e2e-postgres
         steps:
             # Fails when a job failed or was cancelled. For a pull request to major, each job that the
-            # focused plan needs must also have passed: a skipped job or a missing plan fails.
+            # focused plan needs must also have passed: a skipped job or a missing plan fails. The same
+            # applies to the jobs of a manual scope.
             - name: Check the results
               env:
                   FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+                  SCOPE: ${{ inputs.scope || 'full' }}
                   FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
                   DETECT_CHANGES: ${{ needs.detect-changes.result }}
                   PACKAGES: ${{ needs.detect-changes.outputs.packages }}
@@ -901,6 +921,11 @@ jobs:
                   DASHBOARD_E2E: ${{ needs.focused-dashboard-e2e.result }}
                   DASHBOARD_LINT: ${{ needs.dashboard-lint.result }}
                   DASHBOARD_I18N: ${{ needs.dashboard-i18n.result }}
+                  DASHBOARD_SHARDS: ${{ needs.dashboard-e2e.result }}
+                  E2E_SQLJS: ${{ needs.e2e-sqljs.result }}
+                  E2E_MARIADB: ${{ needs.e2e-mariadb.result }}
+                  E2E_MYSQL: ${{ needs.e2e-mysql.result }}
+                  E2E_POSTGRES: ${{ needs.e2e-postgres.result }}
               run: |
                   fail() {
                       local message="$1"
@@ -914,6 +939,21 @@ jobs:
                   }
                   [[ "$FAILED" == "false" ]] || fail "A job failed or was cancelled."
                   require "detect changes" "$DETECT_CHANGES"
+                  case "$SCOPE" in
+                      full) ;;
+                      dashboard)
+                          [[ "$PLAN" == "dashboard" ]] || fail "The dashboard plan is missing."
+                          require "dashboard e2e" "$DASHBOARD_SHARDS"
+                          ;;
+                      cross-database)
+                          [[ "$PLAN" == "cross-database" ]] || fail "The cross-database plan is missing."
+                          require "e2e (sqljs)" "$E2E_SQLJS"
+                          require "e2e (mariadb)" "$E2E_MARIADB"
+                          require "e2e (mysql)" "$E2E_MYSQL"
+                          require "e2e (postgres)" "$E2E_POSTGRES"
+                          ;;
+                      *) fail "Unknown scope \"$SCOPE\"." ;;
+                  esac
                   if [[ "$FOCUSED" == "true" ]]; then
                       case "$PACKAGES" in
                           false) ;;

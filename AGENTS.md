@@ -31,6 +31,13 @@ Headless e-commerce framework. Nx monorepo with fixed versioning.
 - **E2E ports**: the e2e test server listens on port 0, so the operating system gives it a free port. A new spec file needs no port configuration. The `TestServer` writes the real port into `apiOptions.port` of the config that you give to `createTestEnvironment()`, and into the `ConfigService`, when it listens. Read the port after `server.init()`, never at the top level of a `describe()` block. When a spec builds its server config from another config (for example with `mergeConfig()`), read the port from that server config or from `server.app.get(ConfigService)`. A spec that needs another server should listen on port 0 and never on a fixed port. Only the dashboard Playwright tests use fixed ports, two for each slot (`getDashboardE2ePorts()` in `tools/e2e/e2e-slot.js`). A spec that shares a Redis key prefix or another name on a shared service should wrap it in `withE2eSlot()`.
 - `@vendure/testing` resolves to its build: after pulling a change to it, run `bunx nx build testing` before e2e.
 
+### Manual CI runs
+
+- Rely on the focused CI of the pull request by default. Do not start a full Build & Test run when you create a pull request or for each push.
+- When a change needs more tests, run the narrowest sufficient scope on a stable revision, after the focused checks pass. An earlier scoped run is fine to investigate a specific problem.
+- `dashboard` runs the four Dashboard Playwright shards. `cross-database` runs the full e2e suites on SQL.js, MariaDB, MySQL and Postgres. `full` is for an explicit integration check or a benchmark only.
+- Always give the scope, because a run without it is a full run: `gh workflow run build_and_test.yml --repo vendurehq/vendure --ref <pr-branch> -f scope=dashboard`. See "Manual runs" in `CONTRIBUTING.md`.
+
 ### Dashboard E2E Tests
 
 When adding a new test, **always check existing suites first** before creating a new file:
