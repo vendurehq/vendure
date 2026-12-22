@@ -14,8 +14,9 @@
 //   when no project with an e2e target is affected.
 // - The Dashboard Playwright tests run in the shards of dashboard-e2e-plan.js.
 //
-// The focused plan is for pull requests to major (FOCUSED=true). It prints no matrices. Each of
-// its jobs is one job on Node 22, and the e2e job uses sqljs. `planFocused` explains the selection.
+// The focused plan is for pull requests to major (FOCUSED=true). Its unit tests run in the same three
+// parts, in the `focused-unit` matrix. Each of its other jobs is one job. All of them use Node 22, and
+// the e2e job uses sqljs. `planFocused` explains the selection.
 //
 // Usage: node plan-tests.js <affected | run-many>
 //        node plan-tests.js explain [base]   (prints the focused plan of the commits since base)
@@ -45,7 +46,7 @@ const CORE_SHARDS = {
 
 /**
  * Core and the dashboard have the longest unit tests. Each runs alone in a job with more Vitest
- * workers. `exclude` takes Nx project patterns.
+ * workers. `exclude` takes Nx project patterns. The focused plan uses only `id` and `includes`.
  */
 const UNIT_PARTS = [
     { id: 'core', exclude: `*,!${CORE}`, workers: 3, includes: project => project === CORE },
@@ -363,6 +364,18 @@ function planUnit(projects) {
 }
 
 /**
+ * @param {string[]} projects The projects whose unit tests the focused plan selects.
+ * @returns {Array<{ id: string, projects: string }>} The unit test jobs. `projects` is the value of
+ *   the Nx option `--projects`.
+ */
+function planFocusedUnit(projects) {
+    return UNIT_PARTS.map(({ id, includes }) => ({
+        id,
+        projects: projects.filter(includes).join(','),
+    })).filter(part => part.projects);
+}
+
+/**
  * @param {string[]} projects The projects with an e2e target that CI must test.
  * @returns {Record<string, Array<{ id: string, shard?: string, specs?: string }>>} The jobs for
  *   each database. A `cli` job without `specs` runs every spec.
@@ -607,7 +620,7 @@ function focusedOutputs(plan) {
         'dashboard-e2e=[]',
         ...Object.keys(CORE_SHARDS).map(db => `e2e-${db}=[]`),
         `focused-build=${plan.build.join(',')}`,
-        `focused-unit=${plan.unit.join(',')}`,
+        `focused-unit=${JSON.stringify(planFocusedUnit(plan.unit))}`,
         `focused-e2e=${JSON.stringify(plan.e2e)}`,
         `focused-playwright=${plan.playwright.join(' ')}`,
     ];
@@ -693,6 +706,7 @@ module.exports = {
     describeFocused,
     planE2e,
     planFocused,
+    planFocusedUnit,
     planTests,
     planUnit,
     listProjects,

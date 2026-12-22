@@ -15,6 +15,7 @@ const {
     listProjects,
     planE2e,
     planFocused,
+    planFocusedUnit,
     planTests,
     planUnit,
     SMOKE,
@@ -87,6 +88,36 @@ test('starts each unit test part of a change that affects core, the dashboard an
 
 test('starts no unit test jobs when no project with a test target is affected', () => {
     assert.deepEqual(planUnit([]), []);
+});
+
+test('the focused unit test parts have a job only for the parts with selected projects', () => {
+    const core = { id: 'core', projects: '@vendure/core' };
+    const dashboard = { id: 'dashboard', projects: '@vendure/dashboard' };
+    const other = { id: 'other', projects: '@vendure/cli,@vendure/email-plugin' };
+    const cases = [
+        [],
+        [core],
+        [dashboard],
+        [other],
+        [core, dashboard],
+        [core, other],
+        [dashboard, other],
+        [core, dashboard, other],
+    ];
+    for (const parts of cases) {
+        const projects = parts.flatMap(part => part.projects.split(',')).sort();
+        assert.deepEqual(planFocusedUnit(projects), parts, projects.join());
+    }
+});
+
+test('the focused unit test parts cover each project with a test target once', () => {
+    const projects = listProjects('run-many', 'test');
+    const parts = planFocusedUnit(projects);
+    assert.deepEqual(
+        parts.map(part => part.id),
+        ['core', 'dashboard', 'other'],
+    );
+    assert.deepEqual(parts.flatMap(part => part.projects.split(',')).sort(), [...projects].sort());
 });
 
 // A stand-in for `nx show projects --affected --withTarget <target>` after a change to core:
@@ -628,7 +659,7 @@ test('a spec path that a test runner cannot take as a filter fails the plan', ()
     }
 });
 
-test('the focused plan prints single jobs and no matrices', () => {
+test('the focused plan prints a unit test matrix and single jobs for the other tests', () => {
     const list = (nxCommand, target, files) => (files ? nx.affected(files, target) : nxProjects[target]);
     const plan = outputs(
         planTests('affected', {
@@ -646,10 +677,19 @@ test('the focused plan prints single jobs and no matrices', () => {
         'e2e-postgres': [],
         'e2e-mysql': [],
         'focused-build': '@vendure/dashboard',
-        'focused-unit': '@vendure/core,@vendure/dashboard',
+        'focused-unit': [
+            { id: 'core', projects: '@vendure/core' },
+            { id: 'dashboard', projects: '@vendure/dashboard' },
+        ],
         'focused-e2e': [{ project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' }],
         'focused-playwright': SMOKE.playwright,
     });
+});
+
+test('the focused plan prints an empty unit test matrix when no unit tests are selected', () => {
+    const list = (nxCommand, target, files) => (files ? nx.affected(files, target) : nxProjects[target]);
+    const lines = planTests('affected', { list, changes: changed('README.md'), projectName: nx.projectName });
+    assert.ok(lines.includes('focused-unit=[]'), lines.join());
 });
 
 // The smoke specs pass only when they run: Vitest and Playwright fail when the filter finds no
@@ -857,14 +897,14 @@ test('the full e2e steps of each database run the shard, the CLI specs or the pl
 
 test('the focused steps run the planned projects and specs', () => {
     const unit = stepScript('build_and_test.yml', 'focused-unit-tests', 'Unit tests');
-    assert.deepEqual(runStep(unit, { PROJECTS: '@vendure/core,@vendure/dashboard' }).calls, [
+    assert.deepEqual(runStep(unit, { PROJECTS: '@vendure/cli,@vendure/email-plugin' }).calls, [
         [
             'run',
             'nx',
             'run-many',
             '-t',
             'test',
-            '--projects=@vendure/core,@vendure/dashboard',
+            '--projects=@vendure/cli,@vendure/email-plugin',
             '--parallel=2',
             '--output-style=stream',
         ],
@@ -927,7 +967,7 @@ test('all-passed passes only when every job that the plan needs passed', () => {
         DASHBOARD: 'true',
         PLAN: 'focused',
         FOCUSED_BUILD: '@vendure/dashboard',
-        FOCUSED_UNIT: '@vendure/dashboard',
+        FOCUSED_UNIT: JSON.stringify(planFocusedUnit(['@vendure/core', '@vendure/dashboard'])),
         FOCUSED_E2E: JSON.stringify([{ project: '@vendure/core', files: SMOKE.core }]),
         FOCUSED_PLAYWRIGHT: SMOKE.playwright,
         CODEGEN: 'success',
@@ -949,6 +989,9 @@ test('all-passed passes only when every job that the plan needs passed', () => {
         'no Dashboard result': { DASHBOARD: '' },
         'a skipped build': { BUILD: 'skipped' },
         'skipped unit tests': { UNIT_TESTS: 'skipped' },
+        'a failed unit test part': { UNIT_TESTS: 'failure' },
+        'a cancelled unit test part': { UNIT_TESTS: 'cancelled' },
+        'a missing unit test plan': { FOCUSED_UNIT: '', UNIT_TESTS: 'skipped' },
         'a skipped e2e job': { E2E: 'skipped' },
         'a missing e2e plan': { FOCUSED_E2E: '', E2E: 'skipped' },
         'a skipped Dashboard e2e job': { DASHBOARD_E2E: 'skipped' },
@@ -963,7 +1006,7 @@ test('all-passed passes only when every job that the plan needs passed', () => {
     const nothingPlanned = {
         ...focusedPass,
         FOCUSED_BUILD: '',
-        FOCUSED_UNIT: '',
+        FOCUSED_UNIT: '[]',
         FOCUSED_E2E: '[]',
         FOCUSED_PLAYWRIGHT: '',
         BUILD: 'skipped',
