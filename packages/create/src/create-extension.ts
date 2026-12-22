@@ -62,8 +62,10 @@ export type ExtensionQuestion = QuestionBase &
     );
 
 export interface ExtensionInput {
-    /** From `--set` and the questions. Any of them may be missing with `--yes` or `--json`. */
-    answers: Readonly<SeedAnswers>;
+    /**
+     * Every choice create makes. `options.answers` holds the ones from `--set` and the questions.
+     * Any of those may be missing with `--yes` or `--json`.
+     */
     options: Readonly<CreateOptions>;
     /** The `@vendure/create` version, which is also the version of the Vendure packages installed. */
     createVersion: string;
@@ -73,8 +75,8 @@ export interface ExtensionInput {
 
 export interface ExtensionOutput {
     /**
-     * The content of each file, by its path in the Vendure project, which is `apps/server` in a
-     * project with a storefront. A path create writes too, such as `src/generated-plugins.ts`,
+     * The content of each file, by its path relative to the Vendure project, which is `apps/server`
+     * in a project with a storefront. A path outside it is refused. A path create writes too, such as `src/generated-plugins.ts`,
      * replaces that file.
      */
     files?: Record<string, string>;

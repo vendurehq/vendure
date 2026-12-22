@@ -36,12 +36,12 @@ export const testExtension: CreateExtension = {
         }
     },
     list: () => ({ kind: KINDS }),
-    generate({ answers, createVersion }) {
+    generate({ options: { answers }, createVersion }) {
         if (answers.kind === undefined) {
             throw new CreateError('example.kind-missing', 'The kind is missing.', 'Add --set kind=small.');
         }
         return {
-            files: { 'src/generated-plugins.ts': `// ${(answers.colours as string[]).join(', ')}\n` },
+            files: { 'src/generated-plugins.ts': `// ${[answers.colours ?? []].flat().join(', ')}\n` },
             dependencies: { '@example/plugin': createVersion },
             devDependencies: { '@example/seed': '1.0.0' },
             seed: {

@@ -135,11 +135,11 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
     // Before the first file is written, so an answer it refuses leaves nothing behind.
     const added =
         (await context.extension?.generate({
-            answers: options.answers,
             options,
             createVersion: context.createVersion,
             assetsDir: context.assetsDir,
         })) ?? {};
+    refuseFilesOutsideProject(Object.keys(added.files ?? {}));
     const project: Project = {
         options,
         context,
@@ -195,6 +195,15 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
             ],
         ),
     };
+}
+
+function refuseFilesOutsideProject(files: string[]): void {
+    const outside = files.find(
+        file => path.isAbsolute(file) || path.normalize(file).split(path.sep)[0] === '..',
+    );
+    if (outside !== undefined) {
+        throw new Error(`The extension returned a file outside the project: ${outside}`);
+    }
 }
 
 /** The commands with `inserted` before the last one. */

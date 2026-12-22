@@ -243,6 +243,20 @@ describe('create in a directory that is not empty', () => {
         expect(result.json.error.code).toBe('create.project-directory-not-empty');
     });
 
+    it('accepts a separate repository inside a Vendure project', async () => {
+        const nested = path.join(workDir, 'my-shop/nested-repository');
+        fs.mkdirSync(nested);
+        execFileSync('git', ['init', '--quiet', nested]);
+        const result = await create([
+            'my-shop/nested-repository/shop',
+            '--json',
+            '--no-install',
+            '--agents',
+            'none',
+        ]);
+        expect(result.code).toBe(0);
+    });
+
     it('recognises a project of an earlier version, also as a workspace', async () => {
         for (const [root, server] of [
             ['v3', 'v3'],
@@ -296,10 +310,28 @@ describe('create with an extension', () => {
     });
 
     it('prints the list and creates nothing', async () => {
+        const before = fs.readdirSync(workDir);
         const result = await create(['--list', '--json'], {}, testExtension);
         expect(result.code).toBe(0);
         expect(result.json).toEqual({ kind: ['small', 'large'] });
+        expect(fs.readdirSync(workDir)).toEqual(before);
         expect(result.stderr).toBe('');
+    });
+
+    it('refuses a file outside the project before writing anything', async () => {
+        for (const file of ['../outside.ts', 'src/../../outside.ts', '/outside.ts']) {
+            const result = await create(
+                ['outside', '--json', '--no-install', '--agents', 'none'],
+                {},
+                {
+                    ...testExtension,
+                    generate: () => ({ files: { [file]: '' } }),
+                },
+            );
+            expect(result.code).toBe(1);
+            expect(result.json.error.message).toContain('outside the project');
+        }
+        expect(fs.existsSync(path.join(workDir, 'outside'))).toBe(false);
     });
 
     it('reports an invalid --set or a missing answer before writing anything', async () => {
