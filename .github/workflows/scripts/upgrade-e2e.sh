@@ -8,7 +8,8 @@ set -euo pipefail
 
 project="$1"
 cd "$(dirname "$0")/../../.."
-read -ra args <<< "$(node -e '
+# An assignment of its own, so that `set -e` stops the script when node fails.
+line="$(node -e '
     const { UPGRADE_SPECS, UPGRADE_VARIANT_TESTS } = require("./.github/workflows/scripts/plan-tests.js");
     const project = process.argv[1];
     const specs = UPGRADE_SPECS[project];
@@ -24,4 +25,5 @@ read -ra args <<< "$(node -e '
         throw new Error(`Only @vendure/cli with UPGRADE_E2E_VARIANTS=true has variant tests, not ${project}`);
     }
 ' "$project")"
+read -ra args <<< "$line"
 bun run nx run "$project:e2e" --output-style=stream -- "${args[@]}"
