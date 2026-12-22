@@ -682,7 +682,8 @@ function planTests(
         return focusedOutputs(focusedPlan(changes, list, projectName));
     }
     if (scope !== 'full' && !SCOPES.includes(scope)) {
-        throw new Error(`Unknown scope "${scope}". Use "full", ${SCOPES.map(s => `"${s}"`).join(' or ')}.`);
+        const choices = SCOPES.map(s => `"${s}"`).join(' or ');
+        throw new Error(`Unknown scope "${scope}". Use "full", ${choices}.`);
     }
     const unit = scope === 'full' ? planUnit(list(nxCommand, 'test')) : [];
     const dashboardE2e = scope === 'cross-database' ? [] : planDashboardE2e();
