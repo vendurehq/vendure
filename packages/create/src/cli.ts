@@ -122,9 +122,8 @@ export async function main(argv: string[], context: MainContext): Promise<number
             outro(`Created ${pc.green(options.name)}. Happy hacking!`);
         } else if (logLevel !== 'silent') {
             const message = result.message ? `\n\n${result.message}\n\n` : ' ';
-            stderr.write(
-                `\nCreated ${options.name}.${message}Next:\n${result.next.map(l => `  ${l}`).join('\n')}\n`,
-            );
+            const next = result.next.map(line => '  ' + line).join('\n');
+            stderr.write(`\nCreated ${options.name}.${message}Next:\n${next}\n`);
         }
         return 0;
     } catch (e) {
