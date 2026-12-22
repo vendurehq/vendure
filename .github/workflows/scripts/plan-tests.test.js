@@ -43,6 +43,15 @@ test('starts no core shards when core is not affected', () => {
     }
 });
 
+test('runs every CLI spec on sqljs, and only the upgrade specs on the other databases', () => {
+    const { sqljs, ...servers } = planE2e(['@vendure/cli']);
+    assert.deepEqual(sqljs, [{ id: 'cli' }]);
+    assert.deepEqual(Object.keys(servers), ['mariadb', 'postgres', 'mysql']);
+    for (const jobs of Object.values(servers)) {
+        assert.deepEqual(jobs, [{ id: 'cli', specs: UPGRADE_SPECS['@vendure/cli'].join(' ') }]);
+    }
+});
+
 test('starts no plugins job when only core is affected', () => {
     const plan = planE2e(['@vendure/core']);
     assert.deepEqual(
@@ -84,7 +93,7 @@ test('starts no unit test jobs when no project with a test target is affected', 
 // Nx lists core and its consumers.
 const coreChange = {
     test: ['@vendure/core', '@vendure/dashboard', '@vendure/common'],
-    e2e: ['@vendure/core', '@vendure/harden-plugin', '@vendure/dashboard'],
+    e2e: ['@vendure/core', '@vendure/cli', '@vendure/harden-plugin', '@vendure/dashboard'],
 };
 
 /** @param {string[]} lines */
@@ -125,7 +134,7 @@ test('the full plan has unit and e2e jobs from the projects that Nx lists for ea
         ['core', 'dashboard', 'other'],
     );
     assert.deepEqual(plan['dashboard-e2e'], planDashboardE2e());
-    assert.equal(plan['e2e-sqljs'].length, 1 + CORE_SHARDS.sqljs);
+    assert.equal(plan['e2e-sqljs'].length, 2 + CORE_SHARDS.sqljs);
 });
 
 test('the full plan has no unit or e2e jobs when Nx lists no affected projects', () => {
@@ -467,6 +476,22 @@ test('the upgrade specs exist', () => {
     }
 });
 
+// The full plan runs the other CLI specs on sqljs only, and `upgrade_e2e.yml` runs only these
+test('the upgrade specs of the CLI are all its upgrade specs, and no other spec uses the database', () => {
+    const e2eDir = path.join(root, 'packages/cli/e2e');
+    const specs = fs.readdirSync(e2eDir).filter(file => file.endsWith('.e2e-spec.ts'));
+    const upgradeSpecs = UPGRADE_SPECS['@vendure/cli'].map(spec => path.basename(spec));
+    assert.deepEqual(specs.filter(file => file.startsWith('upgrade-')).sort(), [...upgradeSpecs].sort());
+    for (const file of specs.filter(spec => !upgradeSpecs.includes(spec))) {
+        const content = fs.readFileSync(path.join(e2eDir, file), 'utf8');
+        assert.doesNotMatch(
+            content,
+            /process\.env\.DB\b|v3-fixtures|e2e\/test-config|upgrade-project/,
+            `${file} uses the database of the job. Add it to the specs that run on every database.`,
+        );
+    }
+});
+
 test('a change to a core area runs the e2e spec of that area', () => {
     const cases = {
         'packages/core/src/service/services/order.service.ts': 'e2e/order.e2e-spec.ts',
@@ -775,12 +800,18 @@ function runStep(script, env, failBun = '\0') {
 }
 
 // The full plan runs each matrix entry through these steps.
-test('the full e2e steps of each database run the shard or the plugins of a plan entry', () => {
+test('the full e2e steps of each database run the shard, the CLI specs or the plugins of a plan entry', () => {
     const full = outputs(planTests('run-many', { list: (_, target) => coreChange[target] }));
     for (const db of Object.keys(CORE_SHARDS)) {
         const script = stepScript('build_and_test.yml', `e2e-${db}`, 'e2e tests');
-        const run = part => runStep(script, { NX_COMMAND: 'run-many', SHARD: part.shard ?? '' }).calls;
-        const [plugins, core1] = full[`e2e-${db}`];
+        const run = part =>
+            runStep(script, {
+                NX_COMMAND: 'run-many',
+                PART: part.id,
+                SHARD: part.shard ?? '',
+                SPECS: part.specs ?? '',
+            }).calls;
+        const [plugins, cli, core1] = full[`e2e-${db}`];
         assert.deepEqual(run(plugins), [
             [
                 'run',
@@ -788,9 +819,20 @@ test('the full e2e steps of each database run the shard or the plugins of a plan
                 'run-many',
                 '-t',
                 'e2e',
-                '--exclude=@vendure/core',
+                '--exclude=@vendure/core,@vendure/cli',
                 '--parallel=4',
                 '--output-style=stream',
+            ],
+        ]);
+        assert.deepEqual(run(cli), [
+            [
+                'run',
+                'nx',
+                'run',
+                '@vendure/cli:e2e',
+                '--output-style=stream',
+                '--',
+                ...(db === 'sqljs' ? [] : UPGRADE_SPECS['@vendure/cli']),
             ],
         ]);
         assert.deepEqual(run(core1), [

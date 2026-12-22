@@ -7,8 +7,11 @@
 // - Unit tests run in three parts: core, the Dashboard, and the other packages. A part gets no job
 //   when none of its projects with a `test` target is affected.
 // - Core runs its e2e tests in shards (`vitest --shard=<index>/<count>`), because it has most of
-//   the e2e specs. The other packages with an e2e target run in one `plugins` job for each
-//   database. A database gets no jobs when no project with an e2e target is affected.
+//   the e2e specs. The CLI runs in a `cli` job of its own, because it takes longer than all other
+//   packages together. On sqljs that job runs every spec. On the other databases it runs only the
+//   upgrade specs, because the other CLI specs do not use the database of the job. The other
+//   packages with an e2e target run in one `plugins` job for each database. A database gets no jobs
+//   when no project with an e2e target is affected.
 // - The Dashboard Playwright tests run in the shards of dashboard-e2e-plan.js.
 //
 // The focused plan is for pull requests to major (FOCUSED=true). It prints no matrices. Each of
@@ -175,7 +178,8 @@ const UPGRADE_INPUTS =
     /^(?:packages\/core\/src\/(?:migrate\.ts$|migration-utils\/)|packages\/cli\/src\/commands\/migrate\/|tools\/e2e\/v3-fixtures\/)/;
 /**
  * The e2e specs that upgrade the databases that real v3 releases wrote (tools/e2e/v3-fixtures),
- * for each project, from the package folder. A change to `UPGRADE_INPUTS` runs them.
+ * for each project, from the package folder. A change to `UPGRADE_INPUTS` runs them. The specs
+ * of the CLI are also those that the full plan runs on MariaDB, MySQL and Postgres.
  */
 const UPGRADE_SPECS = {
     [CORE]: ['e2e/order-pricing-upgrade.e2e-spec.ts', 'e2e/v3-upgrade-verify-finish.e2e-spec.ts'],
@@ -184,6 +188,8 @@ const UPGRADE_SPECS = {
         'e2e/upgrade-plugin-steps.e2e-spec.ts',
         'e2e/upgrade-previews.e2e-spec.ts',
         'e2e/upgrade-rehearse.e2e-spec.ts',
+        'e2e/upgrade-resume.e2e-spec.ts',
+        'e2e/upgrade-rolling.e2e-spec.ts',
     ],
 };
 /** A Dashboard Playwright spec, from the package folder. */
@@ -358,16 +364,23 @@ function planUnit(projects) {
 
 /**
  * @param {string[]} projects The projects with an e2e target that CI must test.
- * @returns {Record<string, Array<{ id: string, shard?: string }>>} The jobs for each database.
+ * @returns {Record<string, Array<{ id: string, shard?: string, specs?: string }>>} The jobs for
+ *   each database. A `cli` job without `specs` runs every spec.
  */
 function planE2e(projects) {
     const hasCore = projects.includes(CORE);
-    const hasPlugins = projects.some(project => project !== CORE);
+    const hasCli = projects.includes(CLI);
+    const hasPlugins = projects.some(project => project !== CORE && project !== CLI);
     return Object.fromEntries(
         Object.entries(CORE_SHARDS).map(([db, count]) => {
             const jobs = [];
             if (hasPlugins) {
                 jobs.push({ id: 'plugins' });
+            }
+            if (hasCli) {
+                jobs.push(
+                    db === 'sqljs' ? { id: 'cli' } : { id: 'cli', specs: UPGRADE_SPECS[CLI].join(' ') },
+                );
             }
             if (hasCore) {
                 for (let index = 1; index <= count; index++) {
