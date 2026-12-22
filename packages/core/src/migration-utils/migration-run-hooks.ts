@@ -45,7 +45,8 @@ const wrappable = (connection: DataSource) => connection.migrations as Wrappable
  *
  * TypeORM 0.3 hands out one instance of each migration class, shared by every connection of the
  * process, so a wrapper of an earlier run would still be in place and report to its callback. Each
- * call wraps the original `up()`, not the one of an earlier call.
+ * call wraps the original `up()`, not the one of an earlier call. Two runs at the same time on
+ * the same instances are not supported: the later call replaces the callback of the earlier one.
  *
  * @internal
  */
