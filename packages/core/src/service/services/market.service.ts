@@ -262,9 +262,8 @@ export class MarketService {
      * True if the Market is its Store's default Market.
      */
     async isDefault(ctx: RequestContext, market: Market): Promise<boolean> {
-        const store = await this.connection
-            .getRepository(ctx, Store)
-            .findOne({ where: { id: market.storeId }, select: { id: true, defaultMarketId: true } });
+        // Batched, so that a list of Markets does not query their Store one by one
+        const store = await this.entityLoader.byId(ctx, Store).load(market.storeId);
         return store?.defaultMarketId != null && idsAreEqual(store.defaultMarketId, market.id);
     }
 

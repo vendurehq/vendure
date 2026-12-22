@@ -7,8 +7,6 @@ type Order {
     "The Store the Order belongs to. Since 4.0.0"
     store: Store
     storeId: ID
-    "The Market whose prices, currency and taxes the Order has. Since 4.0.0"
-    market: Market
     marketId: ID
     """
     The SalesChannel the Order was placed through. Needs ReadSettings or ReadSalesChannel in the

@@ -39,6 +39,12 @@ export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationEr
  */
 export type ActiveScope = {
     __typename?: 'ActiveScope';
+    /**
+     * The Markets which a request through the SalesChannel may name in the Market header: its allowed
+     * Markets, or every Market of the Store when it has none. The default Market comes first, and the
+     * others follow in the order of their ids
+     */
+    availableMarkets: Array<Market>;
     market: Market;
     salesChannel: SalesChannel;
     store: Store;
@@ -2308,6 +2314,12 @@ export type Order = Node & {
     /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
     lineGroups: Array<OrderLineGroup>;
     lines: Array<OrderLine>;
+    /**
+     * The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+     * when a request names another one. Null for an Order from before v4 which got no Market in the
+     * upgrade. Since 4.0.0
+     */
+    market?: Maybe<Market>;
     /**
      * The date & time that the Order was placed, i.e. the Customer
      * completed the checkout and the Order is no longer "active"
