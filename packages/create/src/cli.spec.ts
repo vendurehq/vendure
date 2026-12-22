@@ -7,26 +7,9 @@ import { Writable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { main } from './cli.js';
+import type { CreateExtension } from './create-extension.js';
 import { INITIAL_COMMIT_MESSAGE } from './steps.js';
-
-// One scenario, so the preset conflict can be checked end to end. The public registry is empty.
-vi.mock('./registries.js', async importOriginal => {
-    const actual = await importOriginal<typeof import('./registries.js')>();
-    const scenarios = [
-        {
-            name: 'demo',
-            description: 'A demo',
-            package: '@example/scenario-demo',
-            version: '1.0.0',
-            preset: { name: 'uk', options: {} },
-        },
-    ];
-    return {
-        ...actual,
-        SCENARIOS: scenarios,
-        findScenario: (name: string) => actual.findScenario(name, scenarios),
-    };
-});
+import { testExtension } from './test-extension.js';
 
 const assetsDir = path.join(import.meta.dirname, '../assets');
 const NOT_INSTALLED = 'the dependencies were not installed, so `vendure mcp install` could not run';
@@ -41,18 +24,23 @@ class Capture extends Writable {
 
 let workDir: string;
 
-async function create(args: string[], env: NodeJS.ProcessEnv = {}) {
+async function create(args: string[], env: NodeJS.ProcessEnv = {}, extension?: CreateExtension) {
     const stdout = new Capture();
     const stderr = new Capture();
     const code = await main(['node', 'create', ...args], {
         version: '4.0.0-test',
         assetsDir,
+        extension,
         cwd: workDir,
         env,
         stdout,
         stderr,
     });
     return { code, stdout: stdout.text, stderr: stderr.text, json: JSON.parse(stdout.text || 'null') };
+}
+
+function readJson(...segments: string[]) {
+    return JSON.parse(fs.readFileSync(path.join(workDir, ...segments), 'utf-8'));
 }
 
 function filesIn(dir: string): string[] {
@@ -169,6 +157,7 @@ describe('create --yes --json', () => {
             'src/email/index.ts',
             'src/email/order-confirmation/definition.ts',
             'src/email/order-confirmation/template.tsx',
+            'src/generated-plugins.ts',
             'src/migrations/.gitkeep',
             'src/vendure-config.ts',
             'tsconfig.json',
@@ -231,22 +220,144 @@ describe('create --yes --json', () => {
         expect(git('status', '--porcelain')).toBe('');
     });
 
+    it('refuses the project it made, and any directory inside it, and changes nothing', async () => {
+        const before = filesIn(projectDir);
+        for (const directory of ['my-shop', 'my-shop/another', 'my-shop/src']) {
+            const again = await create([directory, '--yes', '--json', '--no-install']);
+            expect(again.code).toBe(1);
+            expect(again.json.error).toMatchObject({
+                code: 'create.existing-vendure-project',
+                message: expect.stringContaining(`${projectDir} is already a Vendure project`),
+            });
+        }
+        expect(filesIn(projectDir)).toEqual(before);
+    });
+});
+
+describe('create in a directory that is not empty', () => {
     it('refuses a directory that already has files', async () => {
-        const again = await create(['my-shop', '--yes', '--json', '--no-install']);
-        expect(again.code).toBe(1);
-        expect(again.json.error.code).toBe('create.project-directory-not-empty');
+        fs.mkdirSync(path.join(workDir, 'other-files'));
+        fs.writeFileSync(path.join(workDir, 'other-files/notes.txt'), '');
+        const result = await create(['other-files', '--yes', '--json', '--no-install']);
+        expect(result.code).toBe(1);
+        expect(result.json.error.code).toBe('create.project-directory-not-empty');
+    });
+
+    it('accepts a separate repository inside a Vendure project', async () => {
+        const nested = path.join(workDir, 'my-shop/nested-repository');
+        fs.mkdirSync(nested);
+        execFileSync('git', ['init', '--quiet', nested]);
+        const result = await create([
+            'my-shop/nested-repository/shop',
+            '--json',
+            '--no-install',
+            '--agents',
+            'none',
+        ]);
+        expect(result.code).toBe(0);
+    });
+
+    it('recognises a project of an earlier version, also as a workspace', async () => {
+        for (const [root, server] of [
+            ['v3', 'v3'],
+            ['v3-workspace', 'v3-workspace/apps/server'],
+        ]) {
+            fs.mkdirSync(path.join(workDir, server, 'src'), { recursive: true });
+            fs.writeFileSync(path.join(workDir, server, 'src/vendure-config.ts'), '');
+            fs.writeFileSync(
+                path.join(workDir, server, 'package.json'),
+                JSON.stringify({ dependencies: { '@vendure/core': '3.0.0' } }),
+            );
+            const result = await create([root, '--yes', '--json', '--no-install']);
+            expect(result.json.error.code).toBe('create.existing-vendure-project');
+        }
+    });
+});
+
+describe('create with an extension', () => {
+    const run = (...args: string[]) =>
+        create([...args, '--json', '--no-install', '--agents', 'none'], {}, testExtension);
+
+    it('adds its files, dependencies, seed, message and next steps', async () => {
+        const result = await run('extended', '--set', 'kind=small', '--set', 'colours=red,blue');
+        expect(result.code).toBe(0);
+        expect(result.json.message).toBe('Made a small project.');
+        expect(result.json.next).toEqual(['cd extended', 'npm install', 'npx example check', 'npm run dev']);
+        const generated = path.join(workDir, 'extended/src/generated-plugins.ts');
+        expect(fs.readFileSync(generated, 'utf-8')).toBe('// red, blue\n');
+        const pkg = readJson('extended', 'package.json');
+        expect(pkg.dependencies['@example/plugin']).toBe('4.0.0-test');
+        expect(pkg.devDependencies['@example/seed']).toBe('1.0.0');
+        const parsed = parseCreateRecord(readJson('extended', CREATE_RECORD_PATH));
+        expect(parsed).toMatchObject({
+            result: 'ok',
+            record: {
+                createdWith: '4.0.0-test',
+                seed: {
+                    regions: [{ preset: 'uk', options: {} }],
+                    structure: { name: 'example', answers: { kind: 'small', colours: ['red', 'blue'] } },
+                    sampleData: null,
+                },
+            },
+        });
+        // Everything is in the initial commit.
+        expect(
+            execFileSync('git', ['status', '--porcelain'], {
+                cwd: path.join(workDir, 'extended'),
+                encoding: 'utf-8',
+            }),
+        ).toBe('');
+    });
+
+    it('prints the list and creates nothing', async () => {
+        const before = fs.readdirSync(workDir);
+        const result = await create(['--list', '--json'], {}, testExtension);
+        expect(result.code).toBe(0);
+        expect(result.json).toEqual({ kind: ['small', 'large'] });
+        expect(fs.readdirSync(workDir)).toEqual(before);
+        expect(result.stderr).toBe('');
+    });
+
+    it('refuses a file outside the project before writing anything', async () => {
+        for (const file of ['../outside.ts', 'src/../../outside.ts', '/outside.ts']) {
+            const result = await create(
+                ['outside', '--json', '--no-install', '--agents', 'none'],
+                {},
+                {
+                    ...testExtension,
+                    generate: () => ({ files: { [file]: '' } }),
+                },
+            );
+            expect(result.code).toBe(1);
+            expect(result.json.error.message).toContain('outside the project');
+        }
+        expect(fs.existsSync(path.join(workDir, 'outside'))).toBe(false);
+    });
+
+    it('reports an invalid --set or a missing answer before writing anything', async () => {
+        for (const [args, code] of [
+            [['--set', 'kind=huge'], 'example.kind-unknown'],
+            [['--set', 'size=1'], 'example.answer-unknown'],
+            [['--set', 'kind'], 'create.set-invalid'],
+            [[], 'example.kind-missing'],
+        ] as const) {
+            const result = await run('refused', ...args);
+            expect(result.code).toBe(1);
+            expect(result.json.error.code).toBe(code);
+        }
+        expect(fs.existsSync(path.join(workDir, 'refused'))).toBe(false);
     });
 });
 
 describe('create choices', () => {
-    it("records a scenario's preset, and the other choices", async () => {
+    it('records the preset and the other choices', async () => {
         const result = await create([
-            'with-scenario',
+            'with-choices',
             '--json',
             '--no-install',
             '--no-git',
-            '--scenario',
-            'demo',
+            '--preset',
+            'uk',
             '--package-manager',
             'bun',
             '--agents',
@@ -254,30 +365,26 @@ describe('create choices', () => {
         ]);
         expect(result.code).toBe(0);
         expect(result.json.git).toEqual({ status: 'skipped', reason: '--no-git was given' });
-        const recordPath = path.join(workDir, 'with-scenario', CREATE_RECORD_PATH);
-        expect(JSON.parse(fs.readFileSync(recordPath, 'utf-8'))).toMatchObject({
+        expect(result.json).not.toHaveProperty('message');
+        expect(readJson('with-choices', CREATE_RECORD_PATH)).toMatchObject({
             packageManager: 'bun',
-            seed: {
-                regions: [{ preset: 'uk', options: {} }],
-                structure: null,
-                sampleData: {
-                    name: 'demo',
-                    source: { type: 'package', package: '@example/scenario-demo', version: '1.0.0' },
-                    answers: {},
-                },
-            },
+            seed: { regions: [{ preset: 'uk', options: {} }], structure: null, sampleData: null },
             agents: [],
         });
-        const pkg = JSON.parse(fs.readFileSync(path.join(workDir, 'with-scenario/package.json'), 'utf-8'));
-        expect(pkg.devDependencies['@example/scenario-demo']).toBe('1.0.0');
-        expect(pkg.trustedDependencies).toEqual(['bcrypt', 'esbuild', 'sharp']);
+        expect(readJson('with-choices', 'package.json').trustedDependencies).toEqual([
+            'bcrypt',
+            'esbuild',
+            'sharp',
+        ]);
     });
 
-    it('refuses a preset that conflicts with the scenario, before writing anything', async () => {
-        const result = await create(['conflict', '--json', '--scenario', 'demo', '--preset', 'us']);
-        expect(result.code).toBe(1);
-        expect(result.json.error).toMatchObject({ code: 'create.preset-conflicts-with-scenario' });
-        expect(fs.existsSync(path.join(workDir, 'conflict'))).toBe(false);
+    it('refuses --set and --list, which need an extension', async () => {
+        for (const args of [['--set', 'kind=small'], ['--list']]) {
+            const result = await create(['no-extension', '--json', ...args]);
+            expect(result.code).toBe(1);
+            expect(result.json.error.code).toBe('create.option-unavailable');
+        }
+        expect(fs.existsSync(path.join(workDir, 'no-extension'))).toBe(false);
     });
 
     it('reports an unknown flag as a coded error', async () => {

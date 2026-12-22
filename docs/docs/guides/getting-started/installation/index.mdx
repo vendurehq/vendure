@@ -37,9 +37,10 @@ Run `npx @vendure/create --help` to see all the options.
 
 ### What create writes
 
-The project is a Vendure Cloud app. Its configuration is one file, `src/vendure-config.ts`, which calls `defineCloudConfig()`:
+The project is a Vendure Cloud app. Its configuration is in `src/vendure-config.ts`, which calls `defineCloudConfig()`:
 
 - `src/vendure-config.ts`: your plugins and settings.
+- `src/generated-plugins.ts`: generated plugin declarations, empty at first. The configuration imports it, so a tool can add plugins without changing your configuration.
 - `src/email/`: the emails the server sends, as [`@vendure/email`](/core-concepts/email/) definitions with React templates. It holds the order confirmation as an example, and `src/email/index.ts` lists the emails.
 - `src/migrations/`: the database migrations, empty until the first `vendure dev`.
 - `.vendure/create.json`: a record of your choices, which `vendure dev` reads. Commit it.

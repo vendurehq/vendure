@@ -4,6 +4,7 @@ import { McpPlugin } from '@vendure/mcp-plugin';
 import { randomBytes } from 'node:crypto';
 
 import { emails } from './email';
+import { generatedPlugins } from './generated-plugins';
 
 // The name in the emails. It is also in the sender address of every email, which is a placeholder:
 // change `defaultFrom` to an address of your own before you deploy.
@@ -56,6 +57,7 @@ export const config = defineCloudConfig({
     },
     plugins: [
         store,
+        generatedPlugins,
         // Lets AI agents use the Admin and Shop APIs. `vendure dev` trusts the local `vendure mcp`
         // server, so no sign-in is needed while you develop.
         McpPlugin.init({

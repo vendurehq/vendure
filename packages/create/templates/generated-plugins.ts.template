@@ -1,0 +1,9 @@
+import { defineVendureExtension } from '@vendure/cloud';
+
+// Generated file. vendure-config.ts imports it, so a tool can add plugins here without changing the
+// config, and may write the whole file again. Add your own plugins to the `store` extension in
+// vendure-config.ts instead.
+export const generatedPlugins = defineVendureExtension({
+    id: 'generated',
+    plugins: [],
+});
