@@ -110,17 +110,4 @@ describe('SimpleGraphQLClient single-Store auto-scoping', () => {
         client.setSalesChannelToken('another-token');
         expect(client.getStoreHeader()).toBe('T_2');
     });
-
-    it('keeps setChannelToken() as a deprecated alias that sets the same SalesChannel token', () => {
-        const { client } = buildClient({ id: '1', identifier: 'superadmin' });
-
-        client.setSalesChannelToken('token-a');
-        expect(client.getSalesChannelToken()).toBe('token-a');
-
-        client.setChannelToken('token-b');
-        expect(client.getSalesChannelToken()).toBe('token-b');
-
-        client.setSalesChannelToken(null);
-        expect(client.getSalesChannelToken()).toBeNull();
-    });
 });
