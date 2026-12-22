@@ -1163,7 +1163,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             );
             for (const [property, expression] of expressions) {
                 if (property !== 'storeListingStatus') {
-                    sortSelects.set(property, { expression, alias: `lqb__sort_${property}` });
+                    // In lower case: TypeORM 0.3 leaves the alias of an order by unquoted on PostgreSQL,
+                    // which folds a mixed-case name to lower case, so it would not match the select.
+                    sortSelects.set(property, { expression, alias: `lqb__sort_${property.toLowerCase()}` });
                 }
             }
         }

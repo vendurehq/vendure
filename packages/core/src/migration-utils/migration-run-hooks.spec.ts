@@ -33,6 +33,23 @@ describe('wrapMigrationRun()', () => {
         vi.restoreAllMocks();
     });
 
+    it('reports to the latest callback only, when the migrations are shared by two connections', async () => {
+        // TypeORM 0.3 gives every connection of the process the same instance of a migration class
+        const { connection, queryRunner } = connectionWithMigrations(1);
+        const first: unknown[] = [];
+        const second: unknown[] = [];
+
+        wrapMigrationRun(connection, event => first.push(event));
+        wrapMigrationRun(connection, event => second.push(event));
+        await connection.migrations[0].up(queryRunner);
+        expect(first).toEqual([]);
+        expect(second).toHaveLength(2);
+
+        wrapMigrationRun(connection);
+        await connection.migrations[0].up(queryRunner);
+        expect(second).toHaveLength(2);
+    });
+
     it('reports when each migration starts and is done', async () => {
         const { connection, queryRunner } = connectionWithMigrations(1);
         const events: unknown[] = [];

@@ -137,6 +137,10 @@ function resolveBuildStages(targets, manifest) {
  * path, or undefined if it is not installed.
  */
 function resolveLocalBin(command) {
+    // `node` is not a package binary, so it is never in a `.bin` directory.
+    if (command === 'node') {
+        return process.execPath;
+    }
     const candidates =
         process.platform === 'win32' ? [`${command}.cmd`, `${command}.exe`, command] : [command];
     for (const dir of binDirs) {
