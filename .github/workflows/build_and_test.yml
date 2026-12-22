@@ -6,6 +6,10 @@ on:
             - master
             - minor
             - major
+        # A push of docs only has nothing to test here. The docs bot pushes right after most merges,
+        # and its run would cancel the one that tests the merge.
+        paths-ignore:
+            - 'docs/**'
     pull_request:
         branches:
             - master
