@@ -376,6 +376,28 @@ const testCases: TestCase[] = [
         expected: MULTIPLE,
         quick: false,
     },
+    ...['module', 'commonjs'].map(type => ({
+        name: `a linked package with other types for import and require, in a ${type} project`,
+        files: {
+            'package.json': { type, dependencies: { '@vendure/core': '4.0.0' } },
+            'tsconfig.json': {
+                ...TSCONFIG,
+                compilerOptions: { ...TSCONFIG.compilerOptions, module: 'nodenext' },
+            },
+            'src/index.ts': `import * as shared from '@shop/shared';
+                import type * as imported from '@shop/shared' with { 'resolution-mode': 'import' };
+                export const s = [shared];`,
+            'libs/shared/package.json': {
+                name: '@shop/shared',
+                exports: { import: './src/import.ts', require: './src/require.ts' },
+            },
+            'libs/shared/src/import.ts': CONFIG,
+            'libs/shared/src/require.ts': CONFIG,
+        },
+        links: { 'node_modules/@shop/shared': 'libs/shared' },
+        expected: MULTIPLE,
+        quick: false,
+    })),
     {
         name: 'JavaScript with a JSDoc type',
         files: {

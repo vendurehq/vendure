@@ -26,13 +26,17 @@ class NeedsTypesError extends Error {}
 export const localModuleResolution: ResolutionHostFactory = (host, getCompilerOptions) => {
     const isLocal = (file: string | undefined) => !!file && !file.toLowerCase().includes('/node_modules/');
     return {
-        resolveModuleNames: (names, containingFile) =>
-            names.map(name => {
+        resolveModuleNames: (names, containingFile, _reused, _redirected, _options, sourceFile) =>
+            names.map((name, index) => {
                 const module = ts.resolveModuleName(
                     name,
                     containingFile,
                     getCompilerOptions(),
                     host,
+                    undefined,
+                    undefined,
+                    // An import can ask for the types that a package has for `import` or `require`.
+                    sourceFile && ts.getModeForResolutionAtIndex(sourceFile, index),
                 ).resolvedModule;
                 if (!module || !isLocal(module.resolvedFileName)) {
                     return undefined;

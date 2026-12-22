@@ -5,18 +5,18 @@ import { getTsMorphProject } from '../utilities/ast-utils.js';
 import { findConfigDeclarationBySyntax, localModuleResolution } from './find-config-by-syntax.js';
 import { VendureConfigRef } from './vendure-config-ref.js';
 
+/** The CLI wants the source files, not only the compiled .js files. */
+function sourceCompilerOptions(cwd: string) {
+    return { rootDir: path.resolve(cwd, 'src') };
+}
+
 /**
  * Opens the project in `cwd`, the current directory by default, with ts-morph. Unlike `analyzeProject`, it prints
  * nothing, so a command's `run` can use it.
  */
 export async function openProject(cwd: string = process.cwd()) {
     const { project, tsConfigPath, vendureTsConfig } = await getTsMorphProject(
-        {
-            compilerOptions: {
-                // The CLI wants the source files, not only the compiled .js files.
-                rootDir: path.resolve(cwd, 'src'),
-            },
-        },
+        { compilerOptions: sourceCompilerOptions(cwd) },
         undefined,
         cwd,
     );
@@ -33,7 +33,7 @@ export async function openProject(cwd: string = process.cwd()) {
  * returns no `ref`, so the caller finds the config, or reports the error, by the types.
  */
 export async function openConfigProject(configFile?: string, cwd: string = process.cwd()) {
-    const compilerOptions = { rootDir: path.resolve(cwd, 'src') };
+    const compilerOptions = sourceCompilerOptions(cwd);
     try {
         const opened = await getTsMorphProject(
             { compilerOptions, resolutionHost: localModuleResolution, skipLoadingLibFiles: true },
@@ -49,7 +49,8 @@ export async function openConfigProject(configFile?: string, cwd: string = proce
             return { ...opened, ref };
         }
     } catch {
-        // The full project gives the result, or the error to report.
+        // Whatever stops the quick pass must not stop the command: the full project gives the
+        // result, or the error to report. The spec says which projects need it.
     }
     return { ...(await getTsMorphProject({ compilerOptions }, undefined, cwd)), ref: undefined };
 }
