@@ -475,9 +475,9 @@ The focused tests of the pull request are the default. Do not start a full manua
 ```bash
 # The branch of the pull request
 branch=$(gh pr view <number> --repo vendurehq/vendure --json headRefName --jq .headRefName)
+scope=dashboard # or cross-database
 
-gh workflow run build_and_test.yml --repo vendurehq/vendure --ref "$branch" -f scope=dashboard
-gh workflow run build_and_test.yml --repo vendurehq/vendure --ref "$branch" -f scope=cross-database
+gh workflow run build_and_test.yml --repo vendurehq/vendure --ref "$branch" -f scope="$scope"
 ```
 
 - Always give `-f scope`. A run without it is a full run.
