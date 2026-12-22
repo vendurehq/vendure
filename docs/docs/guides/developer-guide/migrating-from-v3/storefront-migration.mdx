@@ -90,7 +90,7 @@ For details, see [Variants that can't be bought](/developer-guide/migrating-from
 
 ## Changing the currency of an order
 
-`setCurrencyCodeForOrder` is replaced by `setOrderMarket(marketCode, removeUnpurchasable)`. A storefront which lets shoppers switch currency switches the Market: it sends the new Market's code in the `vendure-market` header, and moves an order which already has lines with `setOrderMarket`. When some lines have no price in the new Market, `setOrderMarket` returns an `OrderLinesNotPurchasableError` with the lines and the reason for each. Show them, and call it again with `removeUnpurchasable: true` to remove them. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError` with the `countryCode` and `marketCode`.
+`setCurrencyCodeForOrder` is replaced by `setOrderMarket(marketCode, removeUnpurchasable)`. A storefront which lets shoppers switch currency switches the Market: it lists `activeScope.availableMarkets`, sends the new Market's code in the `vendure-market` header, and moves an order which already has lines with `setOrderMarket`. `Order.market` is the Market the order is in. When some lines have no price in the new Market, `setOrderMarket` returns an `OrderLinesNotPurchasableError` with the lines and the reason for each. Show them, and call it again with `removeUnpurchasable: true` to remove them. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError` with the `countryCode` and `marketCode`.
 
 A shipping address must be in a country of the order's Market. Otherwise `setOrderShippingAddress` fails with `error.shipping-country-not-in-market`.
 

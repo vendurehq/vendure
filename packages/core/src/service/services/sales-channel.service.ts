@@ -17,6 +17,8 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { generatePublicId } from '../../common/generate-public-id';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { isAllowedMarket } from '../../config/market/allowed-markets';
+import { getDefaultMarket } from '../../config/market/default-market';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
@@ -171,6 +173,26 @@ export class SalesChannelService {
             .relation(SalesChannel, 'allowedMarkets')
             .of(salesChannel.id)
             .loadMany<Market>();
+    }
+
+    /**
+     * @description
+     * Returns the Markets which a Shop API request through the SalesChannel may name: its allowed
+     * Markets, or every Market of its Store when it has none. The default Market, which requests
+     * that name none are in, comes first, and the others follow in the order of their ids.
+     *
+     * @since 4.0.0
+     */
+    async getAvailableMarkets(ctx: RequestContext, salesChannel: SalesChannel): Promise<Market[]> {
+        const allowedMarkets = await this.getAllowedMarkets(ctx, salesChannel);
+        const markets = (await this.storeService.getStoreMarkets(ctx, salesChannel.storeId)).filter(market =>
+            isAllowedMarket(allowedMarkets, market),
+        );
+        const { store } = await this.storeService.getStoreScope(ctx, salesChannel.storeId);
+        const defaultMarket = store && getDefaultMarket({ store, salesChannel, markets });
+        return defaultMarket
+            ? [defaultMarket, ...markets.filter(market => market !== defaultMarket)]
+            : markets;
     }
 
     /**

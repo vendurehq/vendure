@@ -105,6 +105,12 @@ type ActiveScope {
     store: Store!
     market: Market!
     salesChannel: SalesChannel!
+    """
+    The Markets which a request through the SalesChannel may name in the Market header: its allowed
+    Markets, or every Market of the Store when it has none. The default Market comes first, and the
+    others follow in the order of their ids
+    """
+    availableMarkets: [Market!]!
 }
 
 """

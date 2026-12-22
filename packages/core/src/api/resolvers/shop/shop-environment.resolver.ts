@@ -1,4 +1,4 @@
-import { Query, Resolver } from '@nestjs/graphql';
+import { Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { BuyerVisibility as GqlBuyerVisibility } from '@vendure/common/lib/generated-shop-types';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -6,6 +6,7 @@ import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
+import { SalesChannelService } from '../../../service/services/sales-channel.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -34,5 +35,18 @@ export class ShopEnvironmentResolver {
             hash: this.buyerVisibilityService.getHash(visibility),
             restricted: !visibility.unrestricted,
         };
+    }
+}
+
+@Resolver('ActiveScope')
+export class ShopActiveScopeResolver {
+    constructor(private salesChannelService: SalesChannelService) {}
+
+    @ResolveField()
+    availableMarkets(
+        @Ctx() ctx: RequestContext,
+        @Parent() scope: { salesChannel: SalesChannel },
+    ): Promise<Market[]> {
+        return this.salesChannelService.getAvailableMarkets(ctx, scope.salesChannel);
     }
 }

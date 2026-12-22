@@ -5271,7 +5271,11 @@ export type Order = Node & {
   /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
   lineGroups: Array<OrderLineGroup>;
   lines: Array<OrderLine>;
-  /** The Market whose prices, currency and taxes the Order has. Since 4.0.0 */
+  /**
+   * The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+   * when a request names another one. Null for an Order from before v4 which got no Market in the
+   * upgrade. Since 4.0.0
+   */
   market?: Maybe<Market>;
   marketId?: Maybe<Scalars['ID']['output']>;
   modifications: Array<OrderModification>;

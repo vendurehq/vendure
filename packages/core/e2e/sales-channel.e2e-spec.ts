@@ -30,6 +30,7 @@ import { In } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createPromotionDocument,
@@ -167,6 +168,41 @@ const updateSalesChannelDocument = graphql(
     `,
     [salesChannelFragment],
 );
+
+const availableMarketsDocument = shopGraphql(`
+    query AvailableMarkets {
+        activeScope {
+            market {
+                code
+            }
+            salesChannel {
+                allowedMarkets {
+                    code
+                }
+            }
+            availableMarkets {
+                code
+            }
+        }
+    }
+`);
+
+const orderMarketDocument = shopGraphql(`
+    query OrderMarket {
+        activeScope {
+            market {
+                code
+            }
+        }
+        activeOrder {
+            currencyCode
+            market {
+                code
+                currencyCode
+            }
+        }
+    }
+`);
 
 /**
  * A SalesChannel is where a sale happens. A Store can have several, each with its own token,
@@ -418,6 +454,8 @@ describe('SalesChannels', () => {
     describe('allowed Markets', () => {
         let atMarketId: string;
         let pos: { id: string; token: string };
+        // Created by the test of the default Markets of a list
+        const batchMarketCodes = ['batch-a', 'batch-b', 'batch-c'];
 
         beforeAll(async () => {
             ({ id: atMarketId } = await createMarket(adminClient, {
@@ -442,6 +480,70 @@ describe('SalesChannels', () => {
             expect(await probe()).toMatchObject({ salesChannelCode: 'pos', marketCode: 'at' });
             shopClient.setMarketCode(DEFAULT_STORE_CODE);
             await expectRejects(() => probe(), 'has no Market with the code "default-store"');
+        });
+
+        it('list every Market of the Store as available when there are none', async () => {
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { activeScope } = await shopClient.query(availableMarketsDocument);
+            expect(activeScope.salesChannel.allowedMarkets).toEqual([]);
+            const codes = activeScope.availableMarkets.map(m => m.code);
+            expect(codes).toEqual([DEFAULT_STORE_CODE, ...batchMarketCodes, 'at']);
+            // A request may name each of them
+            for (const { code } of activeScope.availableMarkets) {
+                shopClient.setMarketCode(code);
+                expect(await probe()).toMatchObject({ marketCode: code });
+            }
+        });
+
+        it('list only themselves as available', async () => {
+            shopClient.setSalesChannelToken(pos.token);
+            const { activeScope } = await shopClient.query(availableMarketsDocument);
+            expect(activeScope.availableMarkets.map(m => m.code)).toEqual(['at']);
+        });
+
+        it("list the SalesChannel's default Market first, whichever Market the request names", async () => {
+            const { createSalesChannel } = await adminClient.query(createSalesChannelDocument, {
+                input: { code: 'at-app', token: 'at-app-token', defaultMarketId: atMarketId },
+            });
+            try {
+                shopClient.setSalesChannelToken(createSalesChannel.token);
+                for (const [allowedMarketIds, others] of [
+                    [[], [DEFAULT_STORE_CODE, ...batchMarketCodes]],
+                    [[defaultStoreId, atMarketId], [DEFAULT_STORE_CODE]],
+                ]) {
+                    await adminClient.query(updateSalesChannelDocument, {
+                        input: { id: createSalesChannel.id, allowedMarketIds },
+                    });
+                    shopClient.setMarketCode(DEFAULT_STORE_CODE);
+                    const { activeScope } = await shopClient.query(availableMarketsDocument);
+                    expect(activeScope.market.code).toBe(DEFAULT_STORE_CODE);
+                    expect(activeScope.availableMarkets.map(m => m.code)).toEqual(['at', ...others]);
+                }
+            } finally {
+                await adminClient.query(deleteSalesChannelDocument, { id: createSalesChannel.id });
+            }
+        });
+
+        // Both Markets are in USD, so the currency does not tell them apart
+        it('leave a cart in its Market while requests name another, until setOrderMarket moves it', async () => {
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+            shopClient.setMarketCode('at');
+            const before = await shopClient.query(orderMarketDocument);
+            expect(before.activeScope.market.code).toBe('at');
+            expect(before.activeOrder).toEqual({
+                currencyCode: CurrencyCode.USD,
+                market: { code: DEFAULT_STORE_CODE, currencyCode: CurrencyCode.USD },
+            });
+
+            await shopClient.query(setOrderMarketDocument, { marketCode: 'at' });
+            const after = await shopClient.query(orderMarketDocument);
+            expect(after.activeOrder).toEqual({
+                currencyCode: CurrencyCode.USD,
+                market: { code: 'at', currencyCode: CurrencyCode.USD },
+            });
         });
 
         it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets, allow allowed Markets, and leave Admin unrestricted", async () => {

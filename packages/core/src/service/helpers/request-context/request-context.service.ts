@@ -26,6 +26,7 @@ import { holdsAnyPermission, holdsSomePermissionFor } from '../../../common/perm
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { isAllowedMarket } from '../../../config/market/allowed-markets';
 import { getDefaultMarket } from '../../../config/market/default-market';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
@@ -304,11 +305,15 @@ export class RequestContextService {
             });
         }
         // As in a request: a Shop API context is in a Market its SalesChannel allows
-        const allowed = (ctx.apiType !== 'admin' && ctx.salesChannel?.allowedMarkets) || [];
-        if (ctx.salesChannel && allowed.length && !allowed.some(a => idsAreEqual(a.id, market.id))) {
+        const { salesChannel } = ctx;
+        if (
+            ctx.apiType !== 'admin' &&
+            salesChannel &&
+            !isAllowedMarket(salesChannel.allowedMarkets, market)
+        ) {
             throw new UserInputError('error.market-not-allowed-in-sales-channel', {
                 marketCode: market.code,
-                salesChannelCode: ctx.salesChannel.code,
+                salesChannelCode: salesChannel.code,
             });
         }
         if (currencyCode && market.currencyCode !== currencyCode) {
@@ -748,9 +753,8 @@ export class RequestContextService {
             return scope.market;
         }
         const storeMarkets = await this.storeService.getStoreMarkets(undefined, store.id);
-        const allowed = (apiType !== 'admin' && salesChannel?.allowedMarkets) || [];
         const isAllowed = (candidate: Market) =>
-            !allowed.length || allowed.some(a => idsAreEqual(a.id, candidate.id));
+            apiType === 'admin' || isAllowedMarket(salesChannel?.allowedMarkets, candidate);
         const markets = storeMarkets.filter(isAllowed);
         const resolved = await this.configService.apiOptions.marketResolutionStrategy.resolveMarket({
             req,

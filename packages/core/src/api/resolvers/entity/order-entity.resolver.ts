@@ -35,6 +35,7 @@ export class OrderEntityResolver {
         private historyService: HistoryService,
         private translator: TranslatorService,
         private idArgumentDecoder: IdArgumentDecoder,
+        private storeService: StoreService,
     ) {}
 
     @ResolveField()
@@ -130,6 +131,19 @@ export class OrderEntityResolver {
         }
         return this.orderService.getOrderPromotions(ctx, order.id);
     }
+
+    @ResolveField()
+    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
+        if (order.market) {
+            return order.market;
+        }
+        if (order.marketId == null || order.storeId == null) {
+            return null;
+        }
+        // Cached per process, so a list of Orders does not query them one by one
+        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
+        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
+    }
 }
 
 @Resolver('Order')
@@ -175,18 +189,6 @@ export class OrderAdminEntityResolver {
         assertCanReadSalesChannelsOfStore(ctx, order.storeId);
         const salesChannels = await this.storeService.getStoreSalesChannels(ctx, order.storeId);
         return salesChannels.find(salesChannel => idsAreEqual(salesChannel.id, order.salesChannelId));
-    }
-
-    @ResolveField()
-    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
-        if (order.market) {
-            return order.market;
-        }
-        if (order.marketId == null || order.storeId == null) {
-            return null;
-        }
-        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
-        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
     }
 
     @ResolveField()

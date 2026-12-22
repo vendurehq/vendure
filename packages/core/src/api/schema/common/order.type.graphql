@@ -56,6 +56,12 @@ type Order implements Node {
     "Same as surchargeTotal, but inclusive of tax"
     surchargeTotalWithTax: Money!
     currencyCode: CurrencyCode!
+    """
+    The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+    when a request names another one. Null for an Order from before v4 which got no Market in the
+    upgrade. Since 4.0.0
+    """
+    market: Market
     shippingLines: [ShippingLine!]!
     shipping: Money!
     shippingWithTax: Money!

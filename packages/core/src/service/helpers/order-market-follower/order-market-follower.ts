@@ -6,6 +6,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, UnpurchasableVariantError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { isAllowedMarket } from '../../../config/market/allowed-markets';
 import { marketSellsInto } from '../../../config/market/market-resolution-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
@@ -228,7 +229,7 @@ export class OrderMarketFollower {
             return;
         }
         const allowedMarkets = await this.salesChannelService.getAllowedMarkets(ctx, salesChannel);
-        if (allowedMarkets.length && !allowedMarkets.some(m => idsAreEqual(m.id, market.id))) {
+        if (!isAllowedMarket(allowedMarkets, market)) {
             throw new UserInputError('error.market-not-allowed-in-sales-channel', {
                 marketCode: market.code,
                 salesChannelCode: salesChannel.code,
