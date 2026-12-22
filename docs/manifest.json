@@ -12,7 +12,7 @@
           "title": "Installation",
           "slug": "installation",
           "file": "docs/guides/getting-started/installation/index.mdx",
-          "lastModified": "2026-12-19T08:55:35+01:00"
+          "lastModified": "2026-12-22T15:35:12+01:00"
         },
         {
           "title": "Introducing GraphQL",
@@ -841,7 +841,7 @@
           "title": "Self-hosting",
           "slug": "self-hosting",
           "file": "docs/guides/deployment/self-hosting.mdx",
-          "lastModified": "2026-11-30T14:24:10+01:00"
+          "lastModified": "2026-12-22T15:35:12+01:00"
         },
         {
           "title": "Using Docker",
