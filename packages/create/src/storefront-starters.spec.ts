@@ -21,6 +21,10 @@ const setupContext = {
 };
 
 describe('storefront starters', () => {
+    it('uses the starter branches that support Vendure 4', () => {
+        expect(STOREFRONT_STARTERS.map(({ ref }) => ref)).toEqual(['v4', 'v4']);
+    });
+
     it('uses unique ids and resolves every registered starter', () => {
         const ids = STOREFRONT_STARTERS.map(storefront => storefront.id);
 
@@ -42,7 +46,7 @@ describe('storefront starters', () => {
         expect(packageJson.scripts).toEqual({
             build: 'vite build',
             dev: 'vite dev --port 3001',
-            start: 'node .output/server/index.mjs',
+            start: 'node --env-file-if-exists=.env .output/server/index.mjs',
         });
     });
 
@@ -87,9 +91,9 @@ describe('storefront starters', () => {
                 ...setupContext,
                 projectName: 'shop#"demo"',
             });
-            const siteNameKey = storefrontId === 'nextjs' ? 'NEXT_PUBLIC_SITE_NAME' : 'SITE_NAME';
+            const siteNameKey = storefrontId === 'nextjs' ? 'NEXT_PUBLIC_SITE_NAME' : 'VITE_SITE_NAME';
 
-            expect(environment).toContain(`${siteNameKey}='shop#"demo"'`);
+            expect(environment).toContain(`\n${siteNameKey}='shop#"demo"'`);
         },
     );
 
@@ -99,7 +103,7 @@ describe('storefront starters', () => {
             projectName: `shop'"demo`,
         });
 
-        expect(environment).toContain('SITE_NAME=`shop\'"demo`');
+        expect(environment).toContain('VITE_SITE_NAME=`shop\'"demo`');
     });
 
     it('identifies an environment key whose value cannot be quoted', () => {

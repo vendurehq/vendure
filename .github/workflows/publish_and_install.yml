@@ -494,8 +494,7 @@ jobs:
                   path: ~/verdaccio-download
             - name: Setup Verdaccio with pre-built packages
               run: |
-                  npm install -g verdaccio
-                  npm install -g wait-on
+                  npm install -g --ignore-scripts verdaccio@7.2.0 wait-on@9.5.1
                   mkdir -p $HOME/.config/verdaccio
                   cp -v ./.github/workflows/verdaccio/config.yaml $HOME/.config/verdaccio/config.yaml
                   cd $HOME/.config/verdaccio
@@ -546,10 +545,6 @@ jobs:
                   cp -r $HOME/install/shop/apps/storefront $HOME/install/storefront
                   cd $HOME/install/storefront
                   npm install --ignore-scripts --loglevel error
-                  # The built TanStack server does not read the env file that create wrote.
-                  set -a
-                  for file in .env .env.local; do [ ! -f $file ] || . ./$file; done
-                  set +a
                   npm run build
                   PORT=3001 npm start &
                   wait-on http://localhost:3001 --timeout 60000
@@ -557,8 +552,8 @@ jobs:
               run: |
                   mkdir -p $HOME/playwright
                   cd $HOME/playwright
-                  npm install --no-save playwright
-                  npx playwright install --with-deps chromium
+                  npm install --no-save --ignore-scripts playwright@1.66.1
+                  ./node_modules/.bin/playwright install --with-deps chromium
                   NODE_PATH=$HOME/playwright/node_modules node $GITHUB_WORKSPACE/.github/workflows/scripts/storefront-checkout.js http://localhost:3001 http://localhost:3000/shop-api
 
     # Job 6: Run `vendure migrate upgrade preview` of the published CLI on a Vendure 3 project, as

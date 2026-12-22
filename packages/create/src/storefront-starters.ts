@@ -44,7 +44,8 @@ export const STOREFRONT_STARTERS = [
         envFile: '.env',
         packageScripts: ({ storefrontPort }) => ({
             dev: `vite dev --port ${storefrontPort}`,
-            start: 'node .output/server/index.mjs',
+            // The built server does not read the env file by itself.
+            start: 'node --env-file-if-exists=.env .output/server/index.mjs',
         }),
         environment: ({ projectName, serverPort, storefrontPort, revalidationSecret }) => ({
             VENDURE_SHOP_API_URL: `http://localhost:${serverPort}/shop-api`,
@@ -128,8 +129,8 @@ function quoteEnvironmentValue(key: string, value: string): string {
 
 /**
  * Downloads a storefront starter from GitHub and extracts it to the target directory.
- * Uses a branch of the starter intentionally, so improvements and fixes are available to newly
- * scaffolded projects without requiring a matching @vendure/create release.
+ * It downloads the latest commit of the `ref` branch, so improvements and fixes in the starter are
+ * available to newly scaffolded projects without requiring a matching @vendure/create release.
  */
 export async function downloadAndExtractStorefront(
     targetDir: string,
