@@ -362,7 +362,7 @@ describe('Payment process', () => {
 
 export const addManualPaymentDocument = graphql(
     `
-        mutation AddManualPayment2($input: ManualPaymentInput!) {
+        mutation AddManualPaymentState($input: ManualPaymentInput!) {
             addManualPaymentToOrder(input: $input) {
                 ...OrderWithLines
                 ... on ErrorResult {

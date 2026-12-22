@@ -13,8 +13,8 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createListDocument } from './graphql/shared-definitions';
 import { upsertPriceListEntries } from './utils/price-list-entries';
-
 /** The Customers who are in the "gold" tier. */
 const goldCustomerIds = new Set<string>();
 
@@ -31,13 +31,6 @@ class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
     }
 }
 
-const CREATE_LIST = gql`
-    mutation ($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
-        }
-    }
-`;
 const BUYER_PRICE = gql`
     query ($id: ID!) {
         buyerPrice(productVariantId: $id) {
@@ -112,7 +105,7 @@ describe('Buyer prices from targeted price lists', () => {
             priority: number,
             target?: { type: string; targetId: string },
         ) {
-            const { createPriceList } = await adminClient.query(CREATE_LIST, {
+            const { createPriceList } = await adminClient.query(createListDocument, {
                 input: {
                     owner: { kind: 'STORE', storeId },
                     name: code,

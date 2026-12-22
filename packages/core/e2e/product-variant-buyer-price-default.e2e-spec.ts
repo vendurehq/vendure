@@ -10,23 +10,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-shop';
 import { deleteProductVariantDocument, getCustomerListDocument } from './graphql/shared-definitions';
-import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { addItemToOrderDocument, buyerPricesDocument } from './graphql/shop-definitions';
 import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
 import { listProductsInStores, listVariantsInStores } from './utils/store-catalog-listing';
 
 const buyerPriceDocument = graphql(`
     query GetBuyerPriceDefault($productVariantId: ID!, $quantity: Int) {
         buyerPrice(productVariantId: $productVariantId, quantity: $quantity) {
-            productVariantId
-            price
-            priceWithTax
-        }
-    }
-`);
-
-const buyerPricesDocument = graphql(`
-    query GetBuyerPricesDefault($input: [BuyerPriceInput!]!) {
-        buyerPrices(input: $input) {
             productVariantId
             price
             priceWithTax

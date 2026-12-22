@@ -26,8 +26,12 @@ import {
     TestSSOStrategyShopOnlyAdmin,
 } from './fixtures/test-authentication-strategies';
 import { SessionApiTypeTestPlugin } from './fixtures/test-plugins/session-api-type-test-plugin';
+import {
+    createApiKeyDocument,
+    rotateApiKeyDocument,
+    createRoleIdDocument,
+} from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
 const SSO_ADMIN_EMAIL = 'sso-admin@test.com';
 // The SuperAdmin Role in the e2e seed data.
 
@@ -56,23 +60,6 @@ const SHOP_LOGIN = gql`
             ... on ErrorResult {
                 errorCode
             }
-        }
-    }
-`;
-
-const CREATE_API_KEY = gql`
-    mutation CreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`;
-
-const ROTATE_API_KEY = gql`
-    mutation RotateApiKey($id: ID!) {
-        rotateApiKey(id: $id) {
-            apiKey
         }
     }
 `;
@@ -133,7 +120,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
     let adminReaderRole: string | undefined;
     async function adminReaderRoleId(): Promise<string> {
         if (!adminReaderRole) {
-            const { createRole } = await adminClient.query(CREATE_KEY_ROLE, {
+            const { createRole } = await adminClient.query(createRoleIdDocument, {
                 input: {
                     code: 'key-admin-reader',
                     description: '',
@@ -273,7 +260,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         beforeAll(async () => {
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const result = await adminClient.query(CREATE_API_KEY, {
+            const result = await adminClient.query(createApiKeyDocument, {
                 input: {
                     roleAssignments: [
                         { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
@@ -552,7 +539,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const { rotateApiKey } = await adminClient.query(ROTATE_API_KEY, { id: keyEntity?.id });
+            const { rotateApiKey } = await adminClient.query(rotateApiKeyDocument, {
+                id: String(keyEntity!.id),
+            });
             const rotatedKey = rotateApiKey.apiKey as string;
             expect(rotatedKey).toBeTruthy();
             expect((await sessionOfKey(rotatedKey))?.apiType).toBe('shop');
@@ -608,7 +597,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // was presented on would take an Admin API key's access away after one Shop API call.
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
+            const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
                     roleAssignments: [
                         { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
@@ -832,11 +821,3 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         });
     });
 });
-
-const CREATE_KEY_ROLE = gql`
-    mutation CreateKeyRole($input: CreateRoleInput!) {
-        createRole(input: $input) {
-            id
-        }
-    }
-`;

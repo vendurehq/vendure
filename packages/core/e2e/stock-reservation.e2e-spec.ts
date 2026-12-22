@@ -29,10 +29,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
-import { adminTransitionToStateDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
-import { transitionToStateDocument } from './graphql/shop-definitions';
+import {
+    adminTransitionToStateDocument,
+    updateProductVariantsDocument,
+    createDraftOrderDocument,
+    createProduct2Document,
+    createVariantDocument,
+} from './graphql/shared-definitions';
+import {
+    transitionToStateDocument,
+    removeAllLinesDocument,
+    shopProductStockDocument,
+} from './graphql/shop-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 /**
  * Delegates to a CartHoldStockReservationStrategy which a test can replace, so that one server
  * can test different hold times and limits.
@@ -115,16 +125,6 @@ const removeLineDocument = graphqlShop(
     [reservationOrderFragment],
 );
 
-const removeAllLinesDocument = graphqlShop(`
-    mutation ReservationRemoveAllLines {
-        removeAllOrderLines {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
 const activeOrderDocument = graphqlShop(
     `
         query ReservationActiveOrder {
@@ -135,17 +135,6 @@ const activeOrderDocument = graphqlShop(
     `,
     [reservationOrderFragment],
 );
-
-const productStockLevelDocument = graphqlShop(`
-    query ReservationProductStockLevel($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                stockLevel
-            }
-        }
-    }
-`);
 
 const variantReservationsDocument = graphqlAdmin(`
     query ReservationVariant($id: ID!) {
@@ -173,38 +162,6 @@ const releaseReservationDocument = graphqlAdmin(`
         releaseStockReservation(id: $id) {
             result
             message
-        }
-    }
-`);
-
-const createSellerDocument = gql`
-    mutation ReservationCreateSeller($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`;
-
-const createProductDocument = gql`
-    mutation ReservationCreateProduct($input: CreateProductInput!) {
-        createProduct(input: $input) {
-            id
-        }
-    }
-`;
-
-const createVariantsDocument = gql`
-    mutation ReservationCreateVariants($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`;
-
-const createDraftOrderDocument = graphqlAdmin(`
-    mutation ReservationCreateDraftOrder {
-        createDraftOrder {
-            id
         }
     }
 `);
@@ -422,7 +379,7 @@ describe('Stock reservations', () => {
             await addItem(clientA, 'T_1', 4);
 
             const stockLevelOf = async (client: SimpleGraphQLClient) => {
-                const { product } = await client.query(productStockLevelDocument, { id: 'T_1' });
+                const { product } = await client.query(shopProductStockDocument, { id: 'T_1' });
                 return product!.variants.find(v => v.id === 'T_1')!.stockLevel;
             };
             expect(await stockLevelOf(clientA)).toBe('IN_STOCK');
@@ -710,7 +667,7 @@ describe('Stock reservations', () => {
             adminClient.setSellerHeader(createSeller.id);
             try {
                 // A Product created in a Seller context is the Seller's
-                const { createProduct } = await adminClient.query(createProductDocument, {
+                const { createProduct } = await adminClient.query(createProduct2Document, {
                     input: {
                         translations: [
                             {
@@ -722,7 +679,7 @@ describe('Stock reservations', () => {
                         ],
                     },
                 });
-                const { createProductVariants } = await adminClient.query(createVariantsDocument, {
+                const { createProductVariants } = await adminClient.query(createVariantDocument, {
                     input: [
                         {
                             productId: createProduct.id,
@@ -733,7 +690,7 @@ describe('Stock reservations', () => {
                         },
                     ],
                 });
-                const variantId: string = createProductVariants[0].id;
+                const variantId: string = createProductVariants[0]!.id;
                 const repository = server.app
                     .get(TransactionalConnection)
                     .rawConnection.getRepository(StockReservation);

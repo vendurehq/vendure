@@ -26,22 +26,17 @@ import {
     BuyerAccountStore,
     PoolScopedEntityTestPlugin,
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    deletePoolDocument,
+} from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
         buyerAccountNames
-    }
-`;
-
-const deleteCustomerPool = gql`
-    mutation DeletePoolOfBuyerAccounts($id: ID!) {
-        deleteCustomerPool(id: $id) {
-            result
-            message
-        }
     }
 `;
 
@@ -276,7 +271,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             .save(new CustomerPool({ code: 'held' }));
         const account = await createAccount('held', Number(pool.id));
 
-        const { deleteCustomerPool: held } = await adminClient.query(deleteCustomerPool, {
+        const { deleteCustomerPool: held } = await adminClient.query(deletePoolDocument, {
             id: `T_${pool.id}`,
         });
         expect(held).toEqual({
@@ -286,7 +281,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
         });
 
         await connection().getRepository(BuyerAccount).delete(account.id);
-        const { deleteCustomerPool: afterwards } = await adminClient.query(deleteCustomerPool, {
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deletePoolDocument, {
             id: `T_${pool.id}`,
         });
         expect(afterwards.result).toBe('DELETED');

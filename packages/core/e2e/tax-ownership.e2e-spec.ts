@@ -14,7 +14,12 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    setProductsStoreListingProductIdDocument,
+    updateMarketIdDocument,
+} from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
 
@@ -112,22 +117,6 @@ const variantPriceDocument = graphql(`
     }
 `);
 
-const updateMarketZonesDocument = graphql(`
-    mutation TaxOwnerUpdateMarket($input: UpdateMarketInput!) {
-        updateMarket(input: $input) {
-            id
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation TaxOwnerListProduct($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
 describe('Zone and TaxRate owners', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
     const storeIds: string[] = [];
@@ -175,7 +164,7 @@ describe('Zone and TaxRate owners', () => {
             });
             storeIds.push(storeId);
             defaultMarketIds.push(defaultMarketId);
-            await adminClient.query(setProductsStoreListingDocument, {
+            await adminClient.query(setProductsStoreListingProductIdDocument, {
                 input: { productIds: ['T_1'], storeIds: [storeId], status: StoreListingStatus.LISTED },
             });
         }
@@ -283,7 +272,7 @@ describe('Zone and TaxRate owners', () => {
         await asSuperAdminIn(null);
         await assertThrowsWithMessage(
             () =>
-                adminClient.query(updateMarketZonesDocument, {
+                adminClient.query(updateMarketIdDocument, {
                     input: { id: defaultMarketIds[1], defaultTaxZoneId: storeAZoneId },
                 }),
             'is owned by a Store',
@@ -301,11 +290,11 @@ describe('Zone and TaxRate owners', () => {
                 }),
             'is owned by a Store',
         )();
-        const { updateMarket } = await adminClient.query(updateMarketZonesDocument, {
+        const { updateMarket } = await adminClient.query(updateMarketIdDocument, {
             input: { id: defaultMarketIds[0], defaultShippingZoneId: storeAZoneId },
         });
         expect(updateMarket).toHaveProperty('id', defaultMarketIds[0]);
-        await adminClient.query(updateMarketZonesDocument, {
+        await adminClient.query(updateMarketIdDocument, {
             input: { id: defaultMarketIds[0], defaultShippingZoneId: 'T_1' },
         });
     });

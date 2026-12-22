@@ -21,9 +21,10 @@ import {
     cancelOrderDocument,
     modifyOrderDocument,
     refundOrderDocument,
+    previewRefundDocument,
 } from './graphql/shared-definitions';
+import { addItem2Document } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 /**
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
  * unit to the tax that the rate gives, so the tests can tell its amount from Vendure's own result.
@@ -72,12 +73,6 @@ class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
     }
 }
 
-const previewRefundDocument = adminGraphql(`
-    query PreviewTaxAmountRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
-        previewRefundLineTotal(orderId: $orderId, lines: $lines)
-    }
-`);
-
 const activeOrderTaxesDocument = graphql(`
     query ActiveOrderTaxes {
         activeOrder {
@@ -108,16 +103,6 @@ const activeOrderTaxesDocument = graphql(`
                     taxRate
                     amount
                 }
-            }
-        }
-    }
-`);
-
-const addItemDocument = graphql(`
-    mutation AddItemForTaxAmounts($productVariantId: ID!, $quantity: Int!) {
-        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
-            ... on Order {
-                id
             }
         }
     }
@@ -191,7 +176,7 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
 
     it('uses the amount as the tax of the line and the order', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItemDocument, { productVariantId: 'T_1', quantity: 3 });
+        await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 3 });
         const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
         if (!activeOrder) throw new Error('Expected an active order');
         const [line] = activeOrder.lines;
@@ -330,8 +315,8 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
 
         beforeAll(async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemDocument, { productVariantId: 'T_1', quantity: 1 });
-            await shopClient.query(addItemDocument, { productVariantId: 'T_2', quantity: 1 });
+            await shopClient.query(addItem2Document, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(addItem2Document, { productVariantId: 'T_2', quantity: 1 });
             const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
             if (!activeOrder) throw new Error('Expected an active order');
             [keptLineId, changedLineId] = activeOrder.lines.map(l => l.id);

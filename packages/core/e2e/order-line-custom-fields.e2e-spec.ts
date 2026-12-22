@@ -16,7 +16,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { FragmentOf as AdminFragmentOf, graphql as adminGraphql } from './graphql/graphql-admin';
 import { FragmentOf, graphql } from './graphql/graphql-shop';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    createDraftOrderDocument,
+} from './graphql/shared-definitions';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
@@ -240,14 +244,6 @@ const getDraftOrderWithCustomFieldsDocument = adminGraphql(
     `,
     [draftOrderWithCustomFieldsFragment],
 );
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForCustomFields {
-        createDraftOrder {
-            id
-        }
-    }
-`);
 
 const addItemToDraftOrderWithCustomFieldsDocument = adminGraphql(
     `

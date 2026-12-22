@@ -82,34 +82,13 @@ import {
     setShippingMethodDocument,
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
+    addItemWithFieldsDocument,
 } from './graphql/shop-definitions';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
-const addItemToOrderWithCustomFieldsDocument = graphql(`
-    mutation AddItemToOrder(
-        $productVariantId: ID!
-        $quantity: Int!
-        $customFields: OrderLineCustomFieldsInput
-    ) {
-        addItemToOrder(
-            productVariantId: $productVariantId
-            quantity: $quantity
-            customFields: $customFields
-        ) {
-            ... on Order {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
 
 const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     mutation ModifyOrderWithLineCustomFields($input: ModifyOrderInput!) {
@@ -438,7 +417,7 @@ describe('Order modification', () => {
     // Type aliases for fragment types
     type OrderWithLinesFragment = FragmentOf<typeof orderWithLinesFragment>;
     type TestOrderWithPaymentsFragment = FragmentOf<typeof testOrderWithPaymentsFragment>;
-    type AddItemInput = VariablesOf<typeof addItemToOrderWithCustomFieldsDocument> & { customFields?: any };
+    type AddItemInput = VariablesOf<typeof addItemWithFieldsDocument> & { customFields?: any };
 
     beforeAll(async () => {
         await server.init({
@@ -537,14 +516,14 @@ describe('Order modification', () => {
 
         // create an order and check out
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
             customFields: customFieldsInput({
                 color: 'green',
             }),
         });
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_4',
             quantity: 2,
         });
@@ -1861,7 +1840,7 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_5',
                 quantity: 1,
             });
@@ -2005,7 +1984,7 @@ describe('Order modification', () => {
         });
 
         await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
         });
@@ -2070,7 +2049,7 @@ describe('Order modification', () => {
 
         it('without promotion', async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -2101,7 +2080,7 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -2140,7 +2119,7 @@ describe('Order modification', () => {
             });
 
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 2,
             });
@@ -2224,7 +2203,7 @@ describe('Order modification', () => {
                 });
                 const football = productVariants.items[0];
 
-                await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+                await shopClient.query(addItemWithFieldsDocument, {
                     productVariantId: football.id,
                     quantity: 2,
                 });
@@ -2781,14 +2760,14 @@ describe('Order modification', () => {
 
             // create an order and check out
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
                 customFields: {
                     color: 'green',
                 },
             } as any);
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 2,
             });
@@ -2927,7 +2906,7 @@ describe('Order modification', () => {
         });
 
         it('correct refund for free shipping couponCode', async () => {
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -2981,11 +2960,11 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
             });
@@ -3135,7 +3114,7 @@ describe('Order modification', () => {
 
             // 1. Place an order with an order-level promotion applied
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -3278,7 +3257,7 @@ describe('Order modification', () => {
             await createItemPromotion('HALF_5127_MODIFY', '50% off T_1 (#5127 modify)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
@@ -3321,7 +3300,7 @@ describe('Order modification', () => {
             await createItemPromotion('HALF_5127_CANCEL', '50% off T_1 (#5127 cancel)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
@@ -3369,11 +3348,11 @@ describe('Order modification', () => {
             await createOrderPromotion('ORDER_5127_COMBO_MODIFY', '$5 off order (#5127 combo modify)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
             });
@@ -3428,11 +3407,11 @@ describe('Order modification', () => {
             await createOrderPromotion('ORDER_5127_COMBO_CANCEL', '$5 off order (#5127 combo cancel)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
             });
@@ -3785,7 +3764,7 @@ describe('Order modification', () => {
     async function createOrderAndCheckout(items: AddItemInput[], couponCodes: string[] = []) {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         for (const itemInput of items) {
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, itemInput);
+            await shopClient.query(addItemWithFieldsDocument, itemInput);
         }
         for (const couponCode of couponCodes) {
             await shopClient.query(applyCouponCodeDocument, { couponCode });

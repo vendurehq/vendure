@@ -7,24 +7,11 @@ import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { createCollectionDocument } from './graphql/shared-definitions';
-
-const setProductsStoreListingDocument = graphql(`
-    mutation StoreEventsSetProducts($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setCollectionsStoreListingDocument = graphql(`
-    mutation StoreEventsSetCollections($input: SetCollectionsStoreListingInput!) {
-        setCollectionsStoreListing(input: $input) {
-            id
-        }
-    }
-`);
-
+import {
+    createCollectionDocument,
+    setProductsStoreListingProductIdDocument,
+} from './graphql/shared-definitions';
+import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 // Listing a Product or Collection in a Store, or unlisting it, publishes ProductStoreEvent or
 // CollectionStoreEvent with whether the Store lists it before and after.
 describe('ProductStoreEvent and CollectionStoreEvent', () => {
@@ -80,7 +67,7 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
     }
 
     async function setProductsListing(productIds: string[], status: StoreListingStatus) {
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { productIds, storeIds: [storeId], status },
         });
     }

@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { customersDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     addPaymentDocument,
@@ -34,7 +35,6 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { listSellerOffers } from './utils/seller-offers';
-
 // The database ids of the variants of e2e-products-kits.csv
 const KIT = 'T_1';
 const A = 'T_3';
@@ -122,16 +122,6 @@ const getKitOrderWithSellerOrdersDocument = graphql(`
                         id
                     }
                 }
-            }
-        }
-    }
-`);
-
-const customersDocument = graphql(`
-    query KitCustomers {
-        customers(options: { take: 1 }) {
-            items {
-                emailAddress
             }
         }
     }

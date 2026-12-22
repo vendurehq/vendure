@@ -17,6 +17,7 @@ import {
     getZonesDocument,
     removeMembersFromZoneDocument,
     updateZoneDocument,
+    updateMarketIdDocument,
 } from './graphql/shared-definitions';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
@@ -42,14 +43,6 @@ function expectUsedAsMarketDefault(response: { result: string; message?: string 
     );
     expect(response.message).toContain('default-store');
 }
-
-const updateMarketZonesDocument = graphql(`
-    mutation ZoneUpdateMarket($input: UpdateMarketInput!) {
-        updateMarket(input: $input) {
-            id
-        }
-    }
-`);
 
 describe('Zone resolver', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -208,7 +201,7 @@ describe('Zone resolver', () => {
                 throw new Error('The default Market was not found');
             }
             defaultMarketId = defaultMarket.id;
-            await adminClient.query(updateMarketZonesDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: {
                     id: defaultMarketId,
                     defaultTaxZoneId: oceania.id,
@@ -226,7 +219,7 @@ describe('Zone resolver', () => {
         });
 
         it('does not delete Zone that is used as a Market defaultShippingZone', async () => {
-            await adminClient.query(updateMarketZonesDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: {
                     id: defaultMarketId,
                     defaultTaxZoneId: 'T_1',

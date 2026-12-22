@@ -17,15 +17,16 @@ import path from 'path';
 import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createTagDocument } from './graphql/admin-definitions';
 import {
     createAdministratorDocument,
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    deleteVariantDocument,
 } from './graphql/shared-definitions';
 import { createPriceListDocument, createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
 /**
  * savePriceListEntryChanges saves changes to the entries of several PriceLists together, and
  * validatePriceListEntryChanges checks them without saving. Each change states the entry it is
@@ -129,23 +130,6 @@ const baseListsDocument = gql`
                     storeId
                 }
             }
-        }
-    }
-`;
-
-const createTagDocument = gql`
-    mutation BatchCreateTag($input: CreateTagInput!) {
-        createTag(input: $input) {
-            id
-            value
-        }
-    }
-`;
-
-const softDeleteVariantDocument = gql`
-    mutation BatchDeleteVariant($id: ID!) {
-        deleteProductVariant(id: $id) {
-            result
         }
     }
 `;
@@ -419,7 +403,7 @@ describe('PriceList entry changes across lists', () => {
         tagId = createTag.id;
 
         await asSuperAdminIn(STORE_A_TOKEN);
-        await adminClient.query(softDeleteVariantDocument, { id: deletedVariantId });
+        await adminClient.query(deleteVariantDocument, { id: deletedVariantId });
 
         server.app.get(EventBus).registerBlockingEventHandler({
             event: PriceListEntryEvent,

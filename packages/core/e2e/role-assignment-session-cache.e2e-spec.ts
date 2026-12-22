@@ -34,6 +34,7 @@ import {
     getProductListDocument,
     removeRolesFromUserDocument,
     updateProductDocument,
+    createApiKeyDocument,
 } from './graphql/shared-definitions';
 import { globalScope, storeScope } from './utils/role-scope';
 
@@ -80,15 +81,6 @@ const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
 const PASSWORD = 'test';
 const FORBIDDEN = 'You are not currently authorized to perform this action';
-
-const createApiKeyDocument = graphql(`
-    mutation SessionCacheCreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
 
 const roleAssignmentsOfUserDocument = graphql(`
     query SessionCacheRoleAssignments($options: RoleAssignmentListOptions) {

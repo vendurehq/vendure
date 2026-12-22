@@ -29,14 +29,18 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createCollectionDocument,
     createProductDocument,
     createRoleDocument,
     deleteProductVariantDocument,
+    setVariantsStoreListingDocument,
+    productStoreIdsDocument,
+    createVariantDocument,
+    setGlobalCatalogDocument,
 } from './graphql/shared-definitions';
+import { shopCollectionDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
     createListingDocument,
@@ -45,7 +49,7 @@ import {
     setUpMarketplace,
 } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
+import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 const listingsWithVariantDocument = graphql(`
     query StoreListingWithVariant($options: ListingListOptions) {
         listings(options: $options) {
@@ -122,24 +126,6 @@ const setProductsStoreListingDocument = graphql(`
     }
 `);
 
-const setVariantsStoreListingDocument = graphql(`
-    mutation StoreListingSetVariants($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-            storeCode
-            status
-        }
-    }
-`);
-
-const setCollectionsStoreListingDocument = graphql(`
-    mutation StoreListingSetCollections($input: SetCollectionsStoreListingInput!) {
-        setCollectionsStoreListing(input: $input) {
-            id
-        }
-    }
-`);
-
 const assignStockLocationsDocument = graphql(`
     mutation StoreListingAssignStockLocations($input: StockLocationsToStoresInput!) {
         assignStockLocationsToStores(input: $input) {
@@ -156,49 +142,12 @@ const removeStockLocationsDocument = graphql(`
     }
 `);
 
-const productStoreIdsDocument = graphql(`
-    query StoreListingProductStoreIds($id: ID!) {
-        product(id: $id) {
-            id
-            storeIds
-            variants {
-                id
-                storeIds
-            }
-        }
-    }
-`);
-
-const setGlobalCatalogDocument = graphql(`
-    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
-        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
-            id
-        }
-    }
-`);
-
 // The shared document reads the currency, which a Seller or global context has none of
-const createVariantsWithoutCurrencyDocument = graphql(`
-    mutation StoreListingCreateVariantsWithoutCurrency($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
 const collectionStoreListingStatusDocument = graphql(`
     query CollectionStoreListingStatus($id: ID!) {
         collection(id: $id) {
             id
             storeListingStatus
-        }
-    }
-`);
-
-const shopCollectionDocument = shopGraphql(`
-    query ShopCollection($id: ID!) {
-        collection(id: $id) {
-            id
         }
     }
 `);
@@ -410,7 +359,7 @@ describe('Store listing API', () => {
                 },
             });
             sellerProductId = createProduct.id;
-            const { createProductVariants } = await adminClient.query(createVariantsWithoutCurrencyDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId: sellerProductId,
@@ -529,23 +478,20 @@ describe('Store listing API', () => {
                     ],
                 },
             });
-            const { createProductVariants: storeVariants } = await adminClient.query(
-                createVariantsWithoutCurrencyDocument,
-                {
-                    input: [
-                        {
-                            productId: storeProduct.id,
-                            sku: 'PRIVATE-STORE-1',
-                            translations: [{ languageCode: LanguageCode.en, name: 'Private Store Secret' }],
-                        },
-                        {
-                            productId: storeProduct.id,
-                            sku: 'PRIVATE-STORE-2',
-                            translations: [{ languageCode: LanguageCode.en, name: 'Private Store Secret 2' }],
-                        },
-                    ],
-                },
-            );
+            const { createProductVariants: storeVariants } = await adminClient.query(createVariantDocument, {
+                input: [
+                    {
+                        productId: storeProduct.id,
+                        sku: 'PRIVATE-STORE-1',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Private Store Secret' }],
+                    },
+                    {
+                        productId: storeProduct.id,
+                        sku: 'PRIVATE-STORE-2',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Private Store Secret 2' }],
+                    },
+                ],
+            });
             const privateVariantId1 = storeVariants[0]!.id;
             const privateVariantId2 = storeVariants[1]!.id;
 
@@ -657,20 +603,17 @@ describe('Store listing API', () => {
                     ],
                 },
             });
-            const { createProductVariants: storeVariants } = await adminClient.query(
-                createVariantsWithoutCurrencyDocument,
-                {
-                    input: [
-                        {
-                            productId: storeProduct.id,
-                            sku: 'PRIVATE-STORE-3',
-                            translations: [
-                                { languageCode: LanguageCode.en, name: 'Private Store Secret With Header' },
-                            ],
-                        },
-                    ],
-                },
-            );
+            const { createProductVariants: storeVariants } = await adminClient.query(createVariantDocument, {
+                input: [
+                    {
+                        productId: storeProduct.id,
+                        sku: 'PRIVATE-STORE-3',
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'Private Store Secret With Header' },
+                        ],
+                    },
+                ],
+            });
             const privateVariantId3 = storeVariants[0]!.id;
 
             // Also verify soft-deleted scoped variants resolve to null on Listing.productVariant
@@ -686,20 +629,15 @@ describe('Store listing API', () => {
                     ],
                 },
             });
-            const { createProductVariants: globalVariants } = await adminClient.query(
-                createVariantsWithoutCurrencyDocument,
-                {
-                    input: [
-                        {
-                            productId: globalProduct.id,
-                            sku: 'SOFT-DELETED-GLOBAL-1',
-                            translations: [
-                                { languageCode: LanguageCode.en, name: 'Soft Deleted Listed Global' },
-                            ],
-                        },
-                    ],
-                },
-            );
+            const { createProductVariants: globalVariants } = await adminClient.query(createVariantDocument, {
+                input: [
+                    {
+                        productId: globalProduct.id,
+                        sku: 'SOFT-DELETED-GLOBAL-1',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Soft Deleted Listed Global' }],
+                    },
+                ],
+            });
             const deletedGlobalVariantId = globalVariants[0]!.id;
             await adminClient.query(setProductsStoreListingDocument, {
                 input: {

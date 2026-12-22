@@ -44,8 +44,10 @@ import {
     createProductVariantsDocument,
     updateCollectionDocument,
     updateProductDocument,
+    adminCollectionDocument,
+    storeListingsDocument,
 } from './graphql/shared-definitions';
-import { searchProductsShopDocument } from './graphql/shop-definitions';
+import { searchProductsShopDocument, shopCollectionDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import {
     listCollectionsInStores,
@@ -80,25 +82,6 @@ const adminProductsDocument = graphql(`
     }
 `);
 
-const adminCollectionDocument = graphql(`
-    query GlobalCatalogAdminCollection($id: ID!) {
-        collection(id: $id) {
-            id
-        }
-    }
-`);
-
-const storeListingsDocument = graphql(`
-    query GlobalCatalogProductStoreListings($productId: ID!) {
-        productStoreListings(productId: $productId) {
-            items {
-                storeId
-                status
-            }
-        }
-    }
-`);
-
 const storesGlobalCatalogDocument = graphql(`
     query GlobalCatalogStores {
         stores(options: { sort: { id: ASC } }) {
@@ -127,14 +110,6 @@ const shopProductsDocument = shopGraphql(`
             items {
                 id
             }
-        }
-    }
-`);
-
-const shopCollectionDocument = shopGraphql(`
-    query GlobalCatalogShopCollection($id: ID!) {
-        collection(id: $id) {
-            id
         }
     }
 `);

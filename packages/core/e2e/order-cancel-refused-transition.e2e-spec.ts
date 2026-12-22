@@ -16,9 +16,9 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { variantStockDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
-
 /**
  * OrderService.cancelOrder() cancels the lines (and writes stock movements) before it transitions the
  * Order to Cancelled. When an OrderProcess refuses that transition, nothing may be changed: not the
@@ -124,16 +124,6 @@ const TRACK_VARIANT_INVENTORY = gql`
     }
 `;
 
-const GET_VARIANT_STOCK = gql`
-    query GetVariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            stockOnHand
-            stockAllocated
-        }
-    }
-`;
-
 // OSS-938 — a cancel refused by an OrderProcess must not cancel lines or release stock
 describe('cancelOrder refused by an OrderProcess', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -215,8 +205,8 @@ describe('cancelOrder refused by an OrderProcess', () => {
     }
 
     async function getStock() {
-        const { productVariant } = await adminClient.query(GET_VARIANT_STOCK, { id: 'T_1' });
-        return { stockOnHand: productVariant.stockOnHand, stockAllocated: productVariant.stockAllocated };
+        const { productVariant } = await adminClient.query(variantStockDocument, { id: 'T_1' });
+        return { stockOnHand: productVariant!.stockOnHand, stockAllocated: productVariant!.stockAllocated };
     }
 
     it('leaves the Order lines untouched when the Cancelled transition is refused', async () => {

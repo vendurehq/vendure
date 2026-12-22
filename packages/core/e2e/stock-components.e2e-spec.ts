@@ -20,6 +20,7 @@ import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { reindexDocument } from './graphql/admin-definitions';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
@@ -31,11 +32,12 @@ import {
     createPromotionDocument,
     deletePromotionDocument,
     updateProductVariantsDocument,
+    variantStockDocument,
 } from './graphql/shared-definitions';
+import { removeAllLinesDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 // The database ids of the variants of e2e-products-kits.csv
 const KIT = 'T_1';
 const KIT_THREE = 'T_2';
@@ -180,16 +182,6 @@ const removeLineDocument = graphqlShop(
     [kitOrderFragment],
 );
 
-const removeAllLinesDocument = graphqlShop(`
-    mutation KitRemoveAllLines {
-        removeAllOrderLines {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
 const activeOrderDocument = graphqlShop(
     `
         query KitActiveOrder {
@@ -218,24 +210,6 @@ const searchDocument = graphqlShop(`
             items {
                 productVariantId
             }
-        }
-    }
-`);
-
-const reindexDocument = graphqlAdmin(`
-    mutation KitReindex {
-        reindex {
-            id
-        }
-    }
-`);
-
-const variantStockDocument = graphqlAdmin(`
-    query KitVariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            stockOnHand
-            stockAllocated
         }
     }
 `);

@@ -33,6 +33,8 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
+    deleteMarketResultDocument,
+    createVariantDocument,
 } from './graphql/shared-definitions';
 import {
     getProductWithStockLevelDocument,
@@ -50,22 +52,6 @@ import {
 const createMarketDocument = graphql(`
     mutation CreateMarketWithStockLocations($input: CreateMarketInput!) {
         createMarket(input: $input) {
-            id
-        }
-    }
-`);
-
-const deleteMarketDocument = graphql(`
-    mutation DeleteMarketWithStockLocations($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-        }
-    }
-`);
-
-const createVariantIdDocument = graphql(`
-    mutation StockLocationCreateVariantId($input: [CreateProductVariantInput!]!) {
-        createProductVariants(input: $input) {
             id
         }
     }
@@ -381,7 +367,7 @@ describe('Stock location', () => {
 
             afterAll(async () => {
                 adminClient.setSalesChannelToken(null);
-                await adminClient.query(deleteMarketDocument, { id: marketId });
+                await adminClient.query(deleteMarketResultDocument, { id: marketId });
                 adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
@@ -655,7 +641,7 @@ describe('Stock location', () => {
 
         // Only the id: a Seller context without a Store reads no price or currency
         const createVariant = (productId: string, sku: string, stockOnHand: number) =>
-            adminClient.query(createVariantIdDocument, {
+            adminClient.query(createVariantDocument, {
                 input: [
                     {
                         productId,

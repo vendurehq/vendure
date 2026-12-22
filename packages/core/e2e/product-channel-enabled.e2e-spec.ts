@@ -44,6 +44,7 @@ import {
     addItemToOrderDocument,
     searchProductsShopDocument,
     updatedOrderFragment,
+    shopProductsDocument,
 } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import {
@@ -114,16 +115,6 @@ const shopProductDocument = shopGraphql(`
             id
             enabled
             variants {
-                id
-            }
-        }
-    }
-`);
-
-const shopProductsDocument = shopGraphql(`
-    query ShopProductsStoreListingStatus($options: ProductListOptions) {
-        products(options: $options) {
-            items {
                 id
             }
         }

@@ -31,6 +31,7 @@ import {
     getProductWithVariantsDocument,
     modifyOrderDocument,
     refundOrderDocument,
+    previewRefundDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
@@ -49,12 +50,6 @@ class ThreeDecimalMoneyStrategy extends DefaultMoneyStrategy {
         return Math.round(value) * quantity;
     }
 }
-
-const previewRefundDocument = graphql(`
-    query PreviewQuotedRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
-        previewRefundLineTotal(orderId: $orderId, lines: $lines)
-    }
-`);
 
 describe('quoted order line prices', () => {
     let variantId: string;

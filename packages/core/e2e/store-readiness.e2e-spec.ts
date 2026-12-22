@@ -29,10 +29,10 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { createListDocument } from './graphql/shared-definitions';
 import { DEFAULT_STORE_CODE } from './utils/currency-market';
 import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
-
 const SECOND_STORE_TOKEN = 'second-token';
 
 /** Whether the check which the test plugin adds reports anything. */
@@ -155,14 +155,6 @@ const MISSING_PRICES = gql`
             marketId
             marketCode
             currencyCode
-        }
-    }
-`;
-
-const CREATE_PRICE_LIST = gql`
-    mutation ($input: CreatePriceListInput!) {
-        createPriceList(input: $input) {
-            id
         }
     }
 `;
@@ -1585,7 +1577,7 @@ describe('storeReadiness', () => {
                 'T_4',
             ]);
 
-            const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList } = await adminClient.query(createListDocument, {
                 input: {
                     name: 'Swiss prices',
                     code: 'readiness-chf-prices',
@@ -1622,7 +1614,7 @@ describe('storeReadiness', () => {
 
             // A price that a global list gives, which the Store inherits, is a price
             adminClient.setSalesChannelToken(null);
-            const { createPriceList: globalList } = await adminClient.query(CREATE_PRICE_LIST, {
+            const { createPriceList: globalList } = await adminClient.query(createListDocument, {
                 input: {
                     owner: { kind: 'GLOBAL' },
                     name: 'Global CHF prices',

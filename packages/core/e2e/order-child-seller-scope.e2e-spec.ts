@@ -58,6 +58,7 @@ import {
     transitFulfillmentDocument,
     transitionPaymentToStateDocument,
     updateOrderNoteDocument,
+    createPaymentMethodIdDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -81,14 +82,6 @@ const getShippingMethodIdsDocument = graphql(`
                     storeId
                 }
             }
-        }
-    }
-`);
-
-const createPaymentMethodDocument = graphql(`
-    mutation SellerScopeCreatePaymentMethod($input: CreatePaymentMethodInput!) {
-        createPaymentMethod(input: $input) {
-            id
         }
     }
 `);
@@ -336,7 +329,7 @@ describe('Order child entity seller scoping', () => {
             adminClient.setSalesChannelToken(null);
             await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
             adminClient.setSalesChannelToken(store.token);
-            await adminClient.query(createPaymentMethodDocument, {
+            await adminClient.query(createPaymentMethodIdDocument, {
                 input: {
                     code: spiedPaymentMethod.code,
                     enabled: true,

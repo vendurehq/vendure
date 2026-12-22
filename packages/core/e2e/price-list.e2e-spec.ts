@@ -41,6 +41,11 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    setProductsStoreListingProductIdDocument,
+    deleteStoreDocument,
+    updateMarketIdDocument,
+    updateVariantDocument,
+    createCustomerPoolDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
@@ -210,38 +215,6 @@ const variantPriceListEntriesDocument = graphql(`
                 }
                 totalItems
             }
-        }
-    }
-`);
-
-const listProductsInStoreDocument = graphql(`
-    mutation ListProductsInStore($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const deleteStoreDocument = graphql(`
-    mutation PriceListDeleteStore($id: ID!) {
-        deleteStore(id: $id) {
-            result
-        }
-    }
-`);
-
-const updateMarketDocument = graphql(`
-    mutation PriceListUpdateMarket($input: UpdateMarketInput!) {
-        updateMarket(input: $input) {
-            id
-        }
-    }
-`);
-
-const updateVariantPricesDocument = graphql(`
-    mutation PriceListUpdateVariantPrices($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
         }
     }
 `);
@@ -435,7 +408,7 @@ describe('PriceList', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: await defaultMarketIdOf(storeBId), pricesIncludeTax: true },
             });
             const lists = await baseLists(STORE_B_TOKEN);
@@ -549,7 +522,7 @@ describe('PriceList', () => {
             ]);
 
             await asSuperAdminIn(null);
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: await defaultMarketIdOf(storeId), currencyCode: CurrencyCode.EUR },
             });
 
@@ -627,7 +600,7 @@ describe('PriceList', () => {
                     marketIds: [marketId],
                 },
             });
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: marketId, currencyCode: CurrencyCode.EUR },
             });
             const { priceList } = await adminClient.query(priceListDocument, { id: createPriceList.id });
@@ -899,7 +872,7 @@ describe('PriceList', () => {
                 });
 
                 // Store B's context can't read Store A's lists, so not their entries either
-                await adminClient.query(listProductsInStoreDocument, {
+                await adminClient.query(setProductsStoreListingProductIdDocument, {
                     input: { storeIds: [storeBId], productIds: [global!.product.id], status: 'LISTED' },
                 });
                 await asSuperAdminIn(STORE_B_TOKEN);
@@ -1452,7 +1425,7 @@ describe('PriceList', () => {
             // The oldest Market in CHF includes tax, so the global CHF list does
             const grossId = await createChfStore('chf-gross', true);
             const netId = await createChfStore('chf-net', false);
-            await adminClient.query(updateVariantPricesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [{ id: globalVariantId, prices: [{ currencyCode: CurrencyCode.CHF, price: 500 }] }],
             });
             const defaultChf = async () => {
@@ -1465,7 +1438,7 @@ describe('PriceList', () => {
             expect((await defaultChf()).pricesIncludeTax).toBe(true);
 
             await adminClient.query(deleteStoreDocument, { id: grossId });
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: await defaultMarketIdOf(netId), code: 'chf-net-renamed' },
             });
             expect((await defaultChf()).pricesIncludeTax).toBe(true);
@@ -1493,7 +1466,7 @@ describe('PriceList', () => {
                     })
                 ).storeId;
             const soleId = await createSekStore('sek-sole');
-            await adminClient.query(updateVariantPricesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [{ id: globalVariantId, prices: [{ currencyCode: CurrencyCode.SEK, price: 900 }] }],
             });
             const defaultSek = async () => {
@@ -1505,13 +1478,13 @@ describe('PriceList', () => {
             };
             expect((await defaultSek()).pricesIncludeTax).toBe(false);
             const soleMarketId = await defaultMarketIdOf(soleId);
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: soleMarketId, pricesIncludeTax: true },
             });
             expect((await defaultSek()).pricesIncludeTax).toBe(true);
 
             const otherId = await createSekStore('sek-other');
-            await adminClient.query(updateMarketDocument, {
+            await adminClient.query(updateMarketIdDocument, {
                 input: { id: soleMarketId, pricesIncludeTax: false },
             });
             expect((await defaultSek()).pricesIncludeTax).toBe(true);
@@ -1715,15 +1688,6 @@ describe('PriceList', () => {
         });
     });
 });
-
-const createCustomerPoolDocument = graphql(`
-    mutation PriceListCreateCustomerPool($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-            code
-        }
-    }
-`);
 
 const createCustomerGroupWithPoolDocument = graphql(`
     mutation PriceListCreateCustomerGroupWithPool($input: CreateCustomerGroupInput!) {

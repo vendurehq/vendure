@@ -37,10 +37,17 @@ import {
     deleteAdministratorDocument,
     getActiveAdministratorDocument,
     removeRolesFromUserDocument,
+    meScopesDocument,
+    createApiKeyDocument,
+    apiKeyUserDocument,
+    storesDocument,
+    administratorRoleAssignmentsDocument,
+    deleteApiKeysDocument,
+    deleteSellerDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
-
 /**
  * Coverage for the RoleAssignment (user, role, scope) permission model, over the scope kinds
  * global and Store (and Seller rows, which grant nothing yet): the Store-isolation property,
@@ -48,35 +55,6 @@ import { globalScope, sellerScope, storeScope } from './utils/role-scope';
  * holds every permission of the Role at that scope), the filtered assignment reads, global
  * assignments and the SuperAdmin row, and the event contract.
  */
-const meScopesDocument = graphql(`
-    query RoleAssignmentMeScopes {
-        me {
-            scopes {
-                global
-                stores {
-                    storeId
-                    permissions
-                }
-                sellers {
-                    sellerId
-                    permissions
-                }
-            }
-        }
-    }
-`);
-
-const storesDocument = graphql(`
-    query RoleAssignmentStores {
-        stores {
-            items {
-                id
-                code
-            }
-        }
-    }
-`);
-
 const deleteStoreDocument = graphql(`
     mutation RoleAssignmentDeleteStore($id: ID!) {
         deleteStore(id: $id) {
@@ -1918,27 +1896,6 @@ function scopeLabel(scope: Scope): string {
     return scope.kind === 'STORE' ? `STORE:${scope.storeId}` : `SELLER:${scope.sellerId}`;
 }
 
-const administratorRoleAssignmentsDocument = graphql(`
-    query AdministratorRoleAssignments($id: ID!) {
-        administrator(id: $id) {
-            id
-            user {
-                id
-                roleAssignments {
-                    role {
-                        code
-                    }
-                    scope {
-                        kind
-                        storeId
-                        sellerId
-                    }
-                }
-            }
-        }
-    }
-`);
-
 const administratorUserRolesDocument = graphql(`
     query AdministratorUserRoles($id: ID!) {
         administrator(id: $id) {
@@ -1991,55 +1948,10 @@ const allRoleAssignmentsDocument = graphql(`
     }
 `);
 
-const createApiKeyDocument = graphql(`
-    mutation CreateApiKeyForEventContract($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
-
-const apiKeyUserDocument = graphql(`
-    query ApiKeyUserForAssignmentTargets($id: ID!) {
-        apiKey(id: $id) {
-            id
-            user {
-                id
-            }
-        }
-    }
-`);
-
-const deleteApiKeysDocument = graphql(`
-    mutation DeleteApiKeysForEventContract($ids: [ID!]!) {
-        deleteApiKeys(ids: $ids) {
-            result
-        }
-    }
-`);
-
 const deleteRoleDocument = graphql(`
     mutation DeleteRoleForEvents($id: ID!) {
         deleteRole(id: $id) {
             result
-        }
-    }
-`);
-
-const createSellerDocument = graphql(`
-    mutation CreateSellerForRoleAssignments($input: CreateSellerInput!) {
-        createSeller(input: $input) {
-            id
-        }
-    }
-`);
-
-const deleteSellerDocument = graphql(`
-    mutation DeleteSellerForRoleAssignments($id: ID!) {
-        deleteSeller(id: $id) {
-            result
-            message
         }
     }
 `);

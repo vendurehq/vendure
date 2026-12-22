@@ -38,8 +38,16 @@ import {
     addManualPaymentDocument,
     adminTransitionToStateDocument,
     getCustomerListDocument,
+    createDraftOrderDocument,
+    deleteMarketResultDocument,
+    getAdminStatusDocument,
 } from './graphql/shared-definitions';
-import { setOrderMarketDocument } from './graphql/shop-definitions';
+import {
+    setOrderMarketDocument,
+    buyerPricesDocument,
+    getPurchasableDocument,
+    setCustomer2Document,
+} from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
@@ -47,14 +55,6 @@ import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
 
 // A Market has one currency: a second currency is a second Market of the Store.
-const deleteMarketDocument = adminGraphql(`
-    mutation DeleteMarketForBuyerPrice($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-        }
-    }
-`);
-
 const attemptLoginDocument = graphql(`
     mutation AttemptLoginForBuyerPrice($username: String!, $password: String!) {
         login(username: $username, password: $password) {
@@ -85,45 +85,9 @@ const getVariantsDocument = graphql(`
     }
 `);
 
-const getPurchasableDocument = graphql(`
-    query GetPurchasableForBuyerPrice($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                purchasable {
-                    isPurchasable
-                    reason
-                }
-            }
-        }
-    }
-`);
-
-const getAdminPurchasableDocument = adminGraphql(`
-    query GetAdminPurchasableForBuyerPrice($id: ID!) {
-        productVariant(id: $id) {
-            price
-            purchasable {
-                isPurchasable
-                reason
-            }
-        }
-    }
-`);
-
 const buyerPriceDocument = graphql(`
     query GetBuyerPrice($productVariantId: ID!, $quantity: Int, $customFields: OrderLineCustomFieldsInput) {
         buyerPrice(productVariantId: $productVariantId, quantity: $quantity, customFields: $customFields) {
-            productVariantId
-            price
-            priceWithTax
-        }
-    }
-`);
-
-const buyerPricesDocument = graphql(`
-    query GetBuyerPrices($input: [BuyerPriceInput!]!) {
-        buyerPrices(input: $input) {
             productVariantId
             price
             priceWithTax
@@ -209,20 +173,6 @@ const lineReasonsDocument = graphql(`
     }
 `);
 
-const setCustomerForOrderDocument = graphql(`
-    mutation SetGuestCustomerForBuyerPrice($input: CreateCustomerInput!) {
-        setCustomerForOrder(input: $input) {
-            ... on Order {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
 const adjustOrderLineDocument = graphql(
     `
         mutation AdjustOrderLineForBuyerPrice($orderLineId: ID!, $quantity: Int!) {
@@ -248,14 +198,6 @@ const setShippingAddressDocument = graphql(`
                 errorCode
                 message
             }
-        }
-    }
-`);
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForBuyerPrice {
-        createDraftOrder {
-            id
         }
     }
 `);
@@ -645,7 +587,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         const firstLine = await addToCart(shopClient, channelPrices[0].id, 1);
         expect(firstLine.unitPrice).toBe(channelPrices[0].price);
 
-        await shopClient.query(setCustomerForOrderDocument, {
+        await shopClient.query(setCustomer2Document, {
             input: { emailAddress: GUEST_EMAIL_ADDRESS, firstName: 'Guest', lastName: 'Buyer' },
         });
         const secondLine = await addToCart(shopClient, channelPrices[1].id, 1);
@@ -730,7 +672,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
 
         it('makes the variant not purchasable: price on request', async () => {
             const { product } = await shopClient.query(getPurchasableDocument, { id: 'T_1' });
-            const { productVariant } = await adminClient.query(getAdminPurchasableDocument, {
+            const { productVariant } = await adminClient.query(getAdminStatusDocument, {
                 id: channelPrices[3].id,
             });
 
@@ -771,7 +713,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         });
 
         it('keeps its price when the customer of the order changes, and the other lines get the new price', async () => {
-            const { setCustomerForOrder } = await shopClient.query(setCustomerForOrderDocument, {
+            const { setCustomerForOrder } = await shopClient.query(setCustomer2Document, {
                 input: { emailAddress: GUEST_EMAIL_ADDRESS, firstName: 'Guest', lastName: 'Buyer' },
             });
 
@@ -814,7 +756,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                     expect.objectContaining({ errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
-                await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
+                await adminClient.query(deleteMarketResultDocument, { id: gbpMarket.id });
             }
 
             expect(await getLinePrices()).toEqual(before);
@@ -1025,7 +967,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                     expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
-                await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
+                await adminClient.query(deleteMarketResultDocument, { id: gbpMarket.id });
             }
         });
     });
