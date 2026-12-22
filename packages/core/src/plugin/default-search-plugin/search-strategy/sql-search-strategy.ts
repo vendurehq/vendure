@@ -13,6 +13,7 @@ import { getDatabaseType, isPostgresDialect } from '../../../connection/database
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { escapeQueryWithParameters } from '../../../migration-utils/migration-sql';
 import { getReadScope, isReadableOwned } from '../../../service/helpers/scope/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
@@ -428,7 +429,8 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             sql = `WITH ${ctes.join(', ')} ${statsRow}`;
         }
 
-        const [query, parameters] = this.connection.rawConnection.driver.escapeQueryWithParameters(
+        const [query, parameters] = escapeQueryWithParameters(
+            this.connection.rawConnection.driver,
             sql,
             params,
         );
