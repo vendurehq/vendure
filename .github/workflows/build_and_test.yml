@@ -418,7 +418,9 @@ jobs:
         needs: detect-changes
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-e2e != '[]'
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # The focused plan runs the e2e suites of every affected package one after the other. A change to
+        # core and to the CLI upgrade path takes about 17 minutes for core and 13 for the CLI.
+        timeout-minutes: 60
         permissions:
             contents: read
         services:
