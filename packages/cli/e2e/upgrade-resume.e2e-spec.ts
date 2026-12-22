@@ -19,7 +19,7 @@ import { TableSnapshot } from './upgrade-test-utils.js';
 
 const isServer = DB !== 'sqlite';
 
-describe(`vendure migrate upgrade generate and run (${DB})`, () => {
+describe(`vendure migrate upgrade run, resumed after a failure (${DB})`, () => {
     /**
      * A kill inside each kind of upgrade migration, after some of its statements: the schema
      * migrations, the data migrations and the order pricing backfill, which runs without a

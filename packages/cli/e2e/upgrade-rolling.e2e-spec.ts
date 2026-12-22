@@ -17,7 +17,7 @@ import {
     UpgradeProject,
 } from './upgrade-project.js';
 
-describe(`vendure migrate upgrade generate and run (${DB})`, () => {
+describe(`vendure migrate upgrade run during a rolling deployment (${DB})`, () => {
     describe('a rolling deployment', () => {
         let project: UpgradeProject;
 

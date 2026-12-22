@@ -476,7 +476,9 @@ test('the upgrade specs exist', () => {
     }
 });
 
-// The full plan runs the other CLI specs on sqljs only, and `upgrade_e2e.yml` runs only these
+// The full plan runs the other CLI specs on sqljs only, and `upgrade_e2e.yml` runs only the upgrade specs
+// of the CLI. So a spec that is not an upgrade spec must not import the v3 fixtures, the shared e2e
+// test config or `upgrade-project.ts`, or read `DB`. Add any new helper that does to the pattern.
 test('the upgrade specs of the CLI are all its upgrade specs, and no other spec uses the database', () => {
     const e2eDir = path.join(root, 'packages/cli/e2e');
     const specs = fs.readdirSync(e2eDir).filter(file => file.endsWith('.e2e-spec.ts'));
