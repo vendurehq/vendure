@@ -1,0 +1,97 @@
+name: Focused unit benchmark
+on:
+    push:
+        branches: [bench/core-unit-split-20261222]
+permissions:
+    contents: read
+
+jobs:
+    plan:
+        runs-on: ubuntu-latest
+        outputs:
+            groups: ${{ steps.plan.outputs.groups }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  persist-credentials: false
+            - name: Replay the 14 projects from the focused plan
+              id: plan
+              run: |
+                  node <<'JS'
+                  const { planTests } = require('./.github/workflows/scripts/plan-tests');
+                  const projects = '@vendure/asset-server-plugin,@vendure/cli,@vendure/common,@vendure/core,@vendure/create,@vendure/dashboard,@vendure/email,@vendure/email-plugin,@vendure/graphiql-plugin,@vendure/mcp-plugin,@vendure/mcp-sdk,@vendure/telemetry-plugin,@vendure/testing,nx-plugin'.split(',');
+                  const output = planTests('affected', {
+                      changes: [{status: 'M', file: 'package.json'}],
+                      list: (_, target) => target === 'test' ? projects : [],
+                  });
+                  const parts = JSON.parse(output.find(line => line.startsWith('focused-unit=')).slice('focused-unit='.length));
+                  const assert = require('node:assert/strict');
+                  assert.deepEqual(parts.map(p => p.id).sort(), ['core', 'dashboard', 'other']);
+                  assert.deepEqual(parts.flatMap(p => p.projects.split(',')).sort(), [...projects].sort());
+                  for (const id of ['core', 'dashboard']) assert.equal(parts.find(p => p.id === id).projects, '@vendure/' + id);
+                  const groups = [{id: 'single', projects: projects.join(',')}, ...parts];
+                  console.log(groups);
+                  require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, 'groups=' + JSON.stringify(groups) + '\n');
+                  JS
+    measure:
+        name: Unit ${{ matrix.trial }} ${{ matrix.group.id }}
+        needs: plan
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                trial: [1, 2, 3]
+                group: ${{ fromJSON(needs.plan.outputs.groups) }}
+        env:
+            CI: 'true'
+            NX_DAEMON: 'false'
+            VITEST_MAX_WORKERS: '2'
+            PROJECTS: ${{ matrix.group.projects }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  ref: 4fada538c122523ab45a4a98a73f978cf2f16cc5
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - name: Record test identities in addition to the normal reports
+              run: |
+                  test "$(git rev-parse HEAD)" = "4fada538c122523ab45a4a98a73f978cf2f16cc5"
+                  node -v
+                  bun --version
+                  nproc
+                  python3 - <<'PY'
+                  from pathlib import Path
+                  report = "reporters: ['default', 'json'], outputFile: {json: process.env.RUNNER_TEMP + '/cases-' + process.pid + '.json'},"
+                  for filename, marker, extra in [
+                      ('vitest.shared.mts', 'export const sharedTestConfig = {', report),
+                      ('tools/nx-plugin/vitest.config.mts', 'test: {', report),
+                      ('packages/mcp-sdk/vitest.config.mts', 'export default defineConfig({', 'test: {' + report + '},'),
+                  ]:
+                      path = Path(filename)
+                      text = path.read_text()
+                      assert text.count(marker) == 1
+                      path.write_text(text.replace(marker, marker + extra))
+                  PY
+            - name: Unit tests
+              run: |
+                  start=$(date +%s%3N)
+                  bun run nx run-many -t test --projects="$PROJECTS" --parallel=2 --output-style=stream
+                  echo "BENCHMARK elapsed_ms=$(($(date +%s%3N)-start)) projects=$PROJECTS"
+            - name: Hash test names and results
+              if: always()
+              run: |
+                  python3 - <<'PY'
+                  from pathlib import Path
+                  import hashlib, json, os
+                  for file in Path(os.environ['RUNNER_TEMP']).glob('cases-*.json'):
+                      data = json.loads(file.read_text())
+                      cases = []
+                      for spec in data['testResults']:
+                          path = os.path.relpath(spec['name'])
+                          for test in spec['assertionResults']:
+                              cases.append([path, test['ancestorTitles'], test['title'], test['status']])
+                      digest = hashlib.sha256(json.dumps(sorted(cases)).encode()).hexdigest()
+                      print('INVENTORY', sorted(cases)[0][0] if cases else 'empty', len(data['testResults']), len(cases), data['numPassedTests'], digest)
+                  PY
+
