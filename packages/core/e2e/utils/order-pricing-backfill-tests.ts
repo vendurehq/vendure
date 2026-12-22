@@ -915,8 +915,9 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             }
         });
 
-        // Each backfill takes seconds on a database server, so this is one test for each rule. They share
-        // the order, which stays without its snapshot until the last one.
+        // Each backfill takes seconds on a database server, so this is one test for each rule. They run in
+        // order: each one can change the shared order, its cancellation or the pricing times of all
+        // orders, and the last one backfills the order.
         describe('an order partly cancelled before 3.8', () => {
             let placed: Order;
             let cancellationIds: number[];
