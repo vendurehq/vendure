@@ -121,7 +121,8 @@ export class MarketOfferResolver {
      *
      * The variants need their `taxCategory`. `products` holds the Product of each variant by its id,
      * and `listings` is the result of `getStoreListings()` for the Store of the context. The given
-     * variants are not changed.
+     * variants are not changed, so the OfferSelectionStrategy finds the prices in the offers, and
+     * not on the variant.
      */
     async resolve(
         ctx: RequestContext,
@@ -137,7 +138,12 @@ export class MarketOfferResolver {
         const { offerSelectionStrategy } = this.configService.catalogOptions;
         return Promise.all(
             variants.map(async variant => {
-                const product = products.get(String(variant.productId)) as Product;
+                const product = products.get(String(variant.productId));
+                if (!product) {
+                    throw new InternalServerError(
+                        `The Product ${String(variant.productId)} of the ProductVariant ${String(variant.id)} was not given to MarketOfferResolver.resolve()`,
+                    );
+                }
                 const productListed = listings.products.has(String(product.id));
                 const shopSells =
                     product.enabled &&

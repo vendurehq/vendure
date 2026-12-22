@@ -56,6 +56,11 @@ describe('toSearchPurchasableStatus()', () => {
 
     it('does not tell the Shop API why a variant is unavailable', () => {
         expect(toSearchPurchasableStatus(shop, ['PRICE_MISSING']).reason).toBe('UNAVAILABLE');
+        expect(toSearchPurchasableStatus(shop, ['NOT_LISTED']).reason).toBe('UNAVAILABLE');
         expect(toSearchPurchasableStatus(shop, ['OUT_OF_STOCK']).reason).toBe('OUT_OF_STOCK');
+    });
+
+    it('is not listed for a cause which an index does not record', () => {
+        expect(toSearchPurchasableStatus(admin, ['NOT_IN_SALES_CHANNEL']).reason).toBe('NOT_LISTED');
     });
 });
