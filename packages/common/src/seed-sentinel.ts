@@ -91,6 +91,21 @@ export const SEED_IN_USE_TABLES = {
 } as const;
 
 /**
+ * What in a database keeps a part without a sentinel from being seeded, or `undefined`. The first
+ * part needs an empty database (`in-use`). A later part needs a shop without products, orders and
+ * customers (`shop-data`), and can follow a structure that created Stores.
+ */
+export function findSeedBlocker(
+    data: { hasSetupData: boolean; hasShopData: boolean; hasSeveralStores: boolean },
+    hasEarlierPart: boolean,
+): 'in-use' | 'shop-data' | undefined {
+    if (hasEarlierPart) {
+        return data.hasShopData ? 'shop-data' : undefined;
+    }
+    return data.hasSetupData || data.hasShopData || data.hasSeveralStores ? 'in-use' : undefined;
+}
+
+/**
  * @description
  * What every sentinel of a seeded part holds.
  *

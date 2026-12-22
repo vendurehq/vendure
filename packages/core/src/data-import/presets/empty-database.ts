@@ -1,4 +1,4 @@
-import { SEED_PARTS, SeedPart, SeedSentinels } from '@vendure/common/lib/seed-sentinel';
+import { findSeedBlocker, SEED_PARTS, SeedPart, SeedSentinels } from '@vendure/common/lib/seed-sentinel';
 import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -57,13 +57,16 @@ export async function countSeedRows(
     };
 }
 
-/**
- * What keeps a part from being seeded, or `undefined`. The first part needs an empty database. A
- * later part needs a shop without products, orders and customers.
- */
+/** Describes the rows that keep a part from being seeded, see {@link findSeedBlocker}. */
 export function findNotEmptyReason(counts: SeedRowCounts, hasEarlierPart: boolean): string | undefined {
-    const { products, orders, customers } = counts;
-    return describeRowCounts(hasEarlierPart ? { products, orders, customers } : counts) || undefined;
+    const { products, orders, customers, stores, ...setup } = counts;
+    const shop = { products, orders, customers };
+    const hasRows = (rows: Record<string, number>) => Object.values(rows).some(count => count > 0);
+    const blocker = findSeedBlocker(
+        { hasSetupData: hasRows(setup), hasShopData: hasRows(shop), hasSeveralStores: stores > 1 },
+        hasEarlierPart,
+    );
+    return blocker && describeRowCounts(blocker === 'shop-data' ? shop : counts);
 }
 
 /**

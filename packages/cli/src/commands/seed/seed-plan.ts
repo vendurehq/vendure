@@ -5,6 +5,7 @@ import {
     SeedPackReference,
 } from '@vendure/common/lib/create-record';
 import {
+    findSeedBlocker,
     SEED_PART_LABELS,
     SEED_PARTS,
     SeededPackSentinel,
@@ -127,15 +128,16 @@ function findUse(part: SeedPart, state: SeedState, earlier: EarlierSteps): strin
     const hasEarlierPart = earlierParts(part).some(
         p => state.sentinels[p] !== undefined || earlier[p]?.status === 'applied',
     );
-    if (!hasEarlierPart) {
-        if (part === 'structure' && state.sentinels.regions) {
-            return `The database has its regions already, and the structure is seeded before them. ${NEVER_SEEDED}`;
-        }
-        return state.hasSetupData || state.hasShopData || state.hasSeveralStores
-            ? `The database has setup data and no sentinel of an earlier seed, so it was set up another way. ${NEVER_SEEDED}`
-            : undefined;
+    const blocker = findSeedBlocker(state, hasEarlierPart);
+    if (!blocker) {
+        return undefined;
     }
-    return state.hasShopData ? 'The shop already has products, orders or customers' : undefined;
+    if (blocker === 'shop-data') {
+        return 'The shop already has products, orders or customers';
+    }
+    return part === 'structure' && state.sentinels.regions
+        ? `The database has its regions already, and the structure is seeded before them. ${NEVER_SEEDED}`
+        : `The database has setup data and no sentinel of an earlier seed, so it was set up another way. ${NEVER_SEEDED}`;
 }
 
 function isRecorded(recorded: CreateRecordSeed, part: SeedPart): boolean {

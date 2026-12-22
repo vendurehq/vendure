@@ -47,7 +47,8 @@ export async function createSuperAdminContext(
     return app.get(RequestContextService).create({
         user: superAdminUser,
         apiType: 'admin',
-        // Also with a Store, as the countries and zones of a preset are global
+        // A context with a Store stays global too, so that it can write countries and zones, which
+        // belong to no Store.
         isGlobal: true,
         ...scope,
     });

@@ -89,7 +89,7 @@ function parseJson(value: unknown): unknown {
     try {
         return JSON.parse(value);
     } catch {
-        // Not a sentinel, and not absent either: parseSeedSentinel() decides.
+        // Returns the raw string. `parseSeedSentinel()` treats it as a restored sentinel.
         return value;
     }
 }

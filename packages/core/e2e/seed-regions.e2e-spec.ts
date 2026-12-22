@@ -66,6 +66,7 @@ const secondStorePack = structure(async (ctx, app) => {
     const { id } = await app.get(ZoneService).create(ctx, { name: 'Placeholder' });
     await app.get(StoreService).create(ctx, {
         code: 'uk',
+        token: 'uk-token',
         currencyCode: CurrencyCode.USD,
         defaultLanguageCode: LanguageCode.en,
         pricesIncludeTax: false,
@@ -205,7 +206,7 @@ describe('seedRegions()', () => {
             ['default-store', DEFAULT_MARKET_CODE, 'EUR'],
             ['uk', 'uk', 'GBP'],
         ]);
-        expect(markets.map(m => m.defaultTaxZone?.name)).not.toContain('Placeholder');
-        expect(await repo(PaymentMethod).count()).toBeGreaterThan(0);
+        expect(markets.map(m => m.defaultTaxZone?.name)).toEqual(['EU', 'UK']);
+        expect(await repo(PaymentMethod).count()).toBe(1);
     });
 });

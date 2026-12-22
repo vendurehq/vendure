@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseSeedSentinel, restoredSeedSentinels, SEED_PARTS } from './seed-sentinel';
+import { findSeedBlocker, parseSeedSentinel, restoredSeedSentinels, SEED_PARTS } from './seed-sentinel';
 
 const seeded = { state: 'committed', source: { type: 'cli', version: '4.0.0' }, committedAt: 'x' };
 
@@ -18,6 +18,20 @@ describe('restoredSeedSentinels()', () => {
                 name: 'nightly copy',
             });
         });
+    });
+});
+
+describe('findSeedBlocker()', () => {
+    const empty = { hasSetupData: false, hasShopData: false, hasSeveralStores: false };
+
+    it.each([
+        ['nothing', {}, undefined, undefined],
+        ['setup data', { hasSetupData: true }, 'in-use', undefined],
+        ['shop data', { hasShopData: true }, 'in-use', 'shop-data'],
+        ['several Stores', { hasSeveralStores: true }, 'in-use', undefined],
+    ])('a database with %s', (_, data, firstPart, laterPart) => {
+        expect(findSeedBlocker({ ...empty, ...data }, false)).toBe(firstPart);
+        expect(findSeedBlocker({ ...empty, ...data }, true)).toBe(laterPart);
     });
 });
 

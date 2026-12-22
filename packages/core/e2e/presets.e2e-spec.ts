@@ -998,7 +998,7 @@ describe('Base-data presets', () => {
                 );
                 expect(error.message).toContain('no images');
                 expect(await countZones('A')).toBe(1);
-                expect(await repo(Country).count()).toBeGreaterThan(200);
+                expect(await repo(Country).count()).toBe(ISO_COUNTRIES.length);
                 expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
                     ...reference,
                     state: 'committed',

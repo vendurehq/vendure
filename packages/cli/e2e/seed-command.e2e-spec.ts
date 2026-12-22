@@ -515,6 +515,11 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
             } finally {
                 delete process.env.SEED_SYNCHRONIZE;
             }
+
+            // Now the tables are checked, which must not change the config that Vendure starts with.
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+            const checked = seedInProcess(['--first-run', '--config', NEW_PLUGIN_CONFIG]);
+            expect(checked.envelope.output).toMatchObject({ scenario: { status: 'applied' } });
         });
 
         it('reads a record of version 1', async () => {
