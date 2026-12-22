@@ -2692,7 +2692,7 @@
                   "title": "Presets",
                   "slug": "presets",
                   "file": "docs/reference/typescript-api/import-export/presets.mdx",
-                  "lastModified": "2026-12-22T12:42:39Z"
+                  "lastModified": "2026-12-22T13:36:02Z"
                 },
                 {
                   "title": "ProductVariantSkuMatch",
@@ -2701,16 +2701,16 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
-                  "title": "Scenarios",
-                  "slug": "scenarios",
-                  "file": "docs/reference/typescript-api/import-export/scenarios.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "title": "Seed Packs",
+                  "slug": "seed-packs",
+                  "file": "docs/reference/typescript-api/import-export/seed-packs.mdx",
+                  "lastModified": "2026-12-22T13:36:02Z"
                 },
                 {
                   "title": "Seed Sentinels",
                   "slug": "seed-sentinels",
                   "file": "docs/reference/typescript-api/import-export/seed-sentinels.mdx",
-                  "lastModified": "2026-11-24T17:19:26Z"
+                  "lastModified": "2026-12-22T13:36:02Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -2989,6 +2989,12 @@
                   "slug": "entity-id-foreign-key-migration-result",
                   "file": "docs/reference/typescript-api/migration/entity-id-foreign-key-migration-result.mdx",
                   "lastModified": "2026-12-21T22:26:48Z"
+                },
+                {
+                  "title": "FindMissingTables",
+                  "slug": "find-missing-tables",
+                  "file": "docs/reference/typescript-api/migration/find-missing-tables.mdx",
+                  "lastModified": "2026-12-22T13:36:02Z"
                 },
                 {
                   "title": "FindSkuConflicts",
@@ -6052,7 +6058,7 @@
               "title": "vendure seed",
               "slug": "seed",
               "file": "docs/reference/cli/seed.mdx",
-              "lastModified": "2026-12-21T16:28:57+01:00"
+              "lastModified": "2026-12-22T13:36:02Z"
             },
             {
               "title": "vendure start",
