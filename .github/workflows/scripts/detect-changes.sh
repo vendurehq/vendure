@@ -16,7 +16,7 @@ else
     if [[ -z "$base" ]]; then
         base="${PUSH_BASE_SHA:-}"
     fi
-    if [[ -z "$base" || "$base" == "0000000000000000000000000000000000000000" ]]; then
+    if [[ -z "$base" ]]; then
         base="HEAD~1"
     fi
     merge_base=$(git merge-base "$base" HEAD)

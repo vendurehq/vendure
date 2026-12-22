@@ -64,7 +64,7 @@ function runClassifier(changedPath, eventName = 'pull_request') {
     );
 }
 
-function runPushClassifier(changedPath) {
+function runPushClassifier(changedPath, { withBase = true } = {}) {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-detect-changes-push-'));
     const output = path.join(repo, 'github-output');
     execFileSync('git', ['init', '-q', '-b', 'master'], { cwd: repo });
@@ -90,7 +90,7 @@ function runPushClassifier(changedPath) {
         cwd: repo,
         env: {
             ...fakeEnv,
-            PUSH_BASE_SHA: lastSuccess,
+            PUSH_BASE_SHA: withBase ? lastSuccess : '',
             GITHUB_EVENT_NAME: 'push',
             GITHUB_OUTPUT: output,
         },
@@ -204,6 +204,11 @@ test('push events diff from the base of the last successful run', () => {
         dashboard: 'true',
         nx: 'affected',
     });
+});
+
+// nx-set-shas gave no base. The last commit of the fixture changes only documentation.
+test('a push without a base diffs the last commit', () => {
+    assert.equal(runPushClassifier('packages/core/src/index.ts', { withBase: false }).packages, 'false');
 });
 
 test('a long changed-path list still detects the package change listed first', () => {
