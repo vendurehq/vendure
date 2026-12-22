@@ -1,7 +1,8 @@
 import { BooleanInput } from '@/vdb/components/data-input/boolean-input.js';
+import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
 import { DefaultRelationInput } from '@/vdb/components/data-input/default-relation-input.js';
-import { DateTimeInput, SelectWithOptions } from '@/vdb/components/data-input/index.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { SelectWithOptions } from '@/vdb/components/data-input/select-with-options.js';
 import { TextInput } from '@/vdb/components/data-input/text-input.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isStringFieldWithOptions } from '@/vdb/framework/form-engine/utils.js';

@@ -1,16 +1,14 @@
 import { CombinationModeInput } from '@/vdb/components/data-input/combination-mode-input.js';
+import { CustomerGroupInput } from '@/vdb/components/data-input/customer-group-input.js';
 import { DefaultRelationInput } from '@/vdb/components/data-input/default-relation-input.js';
-import {
-    CustomerGroupInput,
-    FacetValueInput,
-    MoneyInput,
-    NumberInput,
-    ProductMultiInput,
-    RichTextInput,
-    SelectWithOptions,
-} from '@/vdb/components/data-input/index.js';
+import { FacetValueInput } from '@/vdb/components/data-input/facet-value-input.js';
 import { MarketInput, SalesChannelInput } from '@/vdb/components/data-input/market-sales-channel-inputs.js';
+import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
+import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { PasswordFormInput } from '@/vdb/components/data-input/password-form-input.js';
+import { ProductMultiInput } from '@/vdb/components/data-input/product-multi-selector-input.js';
+import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
+import { SelectWithOptions } from '@/vdb/components/data-input/select-with-options.js';
 import { TextInput } from '@/vdb/components/data-input/text-input.js';
 import { TextareaInput } from '@/vdb/components/data-input/textarea-input.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
