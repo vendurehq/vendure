@@ -1,3 +1,4 @@
+import type { Permission } from '@vendure/common/lib/generated-types';
 import type { SimpleGraphQLClient } from '@vendure/testing';
 
 import type { VariablesOf } from '../graphql/graphql-admin';
@@ -19,7 +20,7 @@ type RolePermissions = VariablesOf<typeof createRoleDocument>['input']['permissi
 export async function createAdminWithRole(
     adminClient: SimpleGraphQLClient,
     credentials: { emailAddress: string; password: string },
-    permissions: string[],
+    permissions: Array<Permission | (string & {})>,
     scopes: TestScope[],
 ) {
     const { createRole } = await adminClient.query(createRoleDocument, {

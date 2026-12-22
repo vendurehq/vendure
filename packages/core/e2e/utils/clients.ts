@@ -19,10 +19,7 @@ export async function asSuperAdminIn(adminClient: SimpleGraphQLClient, token: st
 export function createShopClient(config: Required<VendureConfig>) {
     const { shopApiPath } = config.apiOptions;
     // The port is known only after the server listens, so it is read for each request
-    return new SimpleGraphQLClient(
-        config,
-        () => `http://localhost:${config.apiOptions.port}/${String(shopApiPath)}`,
-    );
+    return new SimpleGraphQLClient(config, () => `http://localhost:${config.apiOptions.port}/${shopApiPath}`);
 }
 
 /**

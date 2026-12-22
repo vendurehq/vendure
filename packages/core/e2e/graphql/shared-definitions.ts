@@ -2765,16 +2765,6 @@ export const updateLocationDocument = graphql(`
     }
 `);
 
-export const variantStockDocument = graphql(`
-    query VariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            stockOnHand
-            stockAllocated
-        }
-    }
-`);
-
 export const createPromotionIdNameDocument = graphql(`
     mutation ($input: CreatePromotionInput!) {
         createPromotion(input: $input) {

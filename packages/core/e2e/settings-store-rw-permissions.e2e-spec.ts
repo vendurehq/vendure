@@ -438,7 +438,7 @@ describe('Settings Store Read/Write Permissions', () => {
 });
 
 async function setupTestAdmins(adminClient: SimpleGraphQLClient) {
-    const createGlobalAdmin = (name: string, permissions: string[]) =>
+    const createGlobalAdmin = (name: string, permissions: Parameters<typeof createAdminWithRole>[2]) =>
         createAdminWithRole(
             adminClient,
             { emailAddress: `${name}@test.com`, password: 'test' },
