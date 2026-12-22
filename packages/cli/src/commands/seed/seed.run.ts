@@ -12,12 +12,11 @@ import {
 import {
     CREATE_RECORD_PATH,
     CreateRecord,
-    CreateRecordRegion,
     parseCreateRecord,
     SeedPackReference,
 } from '@vendure/common/lib/create-record';
 import { SEED_PART_LABELS, SEED_PARTS, SeedPackPart, SeedPart } from '@vendure/common/lib/seed-sentinel';
-import type { SeedPack, VendureConfig } from '@vendure/core';
+import type { SeedPack, SeedPackResult, VendureConfig } from '@vendure/core';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -59,9 +58,10 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
         }
         return runFirstRun(input, ctx);
     }
-    if (input.skipSampleData) {
+    if (input.sampleData !== undefined) {
         return fail(seedConflictingOptions, {
-            message: '--skip-sample-data works only with --first-run. A preset has no sample data.',
+            message:
+                '--sample-data and --no-sample-data work only with --first-run. A preset has no sample data.',
         });
     }
     const core = requireProjectCore(ctx.cwd);
@@ -129,10 +129,10 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
         return fail(seedDatabaseUnreadable, { message: errorMessage(e) });
     }
 
-    const plan = (part: SeedPart, earlier: EarlierSteps): PartPlan =>
-        part === 'sampleData' && seed.sampleData && input.skipSampleData
-            ? skippedSampleData(seed.sampleData)
-            : planPart(part, seed, state, earlier);
+    const plan = (part: SeedPart, earlier: EarlierSteps): PartPlan => {
+        const planned = planPart(part, seed, state, earlier);
+        return part === 'sampleData' ? leaveOutSampleData(planned, input.sampleData) : planned;
+    };
 
     // The parts before the first one with work are decided without starting Vendure.
     const steps: EarlierSteps = {};
@@ -170,11 +170,24 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
     return Object.values(steps).some(step => step.status === 'failed') ? failed(output) : output;
 }
 
-function skippedSampleData({ name }: SeedPackReference): PartPlan {
-    return {
+/**
+ * Skips the sample data with `--no-sample-data`, and in production unless `--sample-data` asks for it.
+ * Data that is already committed was asked for, so in production its unfinished work is finished.
+ */
+function leaveOutSampleData(planned: PartPlan, sampleData: boolean | undefined): PartPlan {
+    if (planned.action === 'done' || sampleData) {
+        return planned;
+    }
+    const skip = (reason: string): PartPlan => ({
         action: 'done',
-        step: { status: 'skipped', name, reason: '--skip-sample-data was given' },
-    };
+        step: { status: 'skipped', name: planned.name, reason },
+    });
+    if (sampleData === false) {
+        return skip('--no-sample-data was given');
+    }
+    return planned.action === 'seed' && process.env.NODE_ENV === 'production'
+        ? skip('NODE_ENV is production. Pass --sample-data to seed it anyway')
+        : planned;
 }
 
 /**
@@ -231,34 +244,26 @@ async function runPart(options: RunPartOptions): Promise<SeedStep> {
     }
     try {
         if (part === 'regions') {
-            const result = await seedRegions(core, app, record.seed.regions);
+            const result = await core.seedRegions(app, record.seed.regions);
             result.notices.forEach(notice => ctx.notice('info', notice));
             return { status: 'applied', name, created: { ...result.created } };
         }
-        await seedPackPart(core, app, part, record.seed[part] as SeedPackReference, projectRoot);
+        const { notices } = await seedPackPart(
+            core,
+            app,
+            part,
+            record.seed[part] as SeedPackReference,
+            projectRoot,
+        );
+        notices.forEach(notice => ctx.notice('info', notice));
         return { status: 'applied', name };
     } catch (e) {
-        // The database filled up since its state was read.
-        if (core.isSeedError(e)) {
-            const filledUp =
-                e.vendureCode === 'core.seed-shop-not-empty' ||
-                (e.vendureCode === 'core.preset-database-not-empty' && !e.details.appliedPreset);
-            if (filledUp) {
-                return { status: 'skipped', name, reason: e.message };
-            }
+        if (core.isSeedError(e) && e.vendureCode === 'core.seed-shop-not-empty') {
+            // The database filled up since its state was read.
+            return { status: 'skipped', name, reason: e.message };
         }
         return failedStep(name, e, core);
     }
-}
-
-function seedRegions(core: ProjectCore, app: App, regions: CreateRecordRegion[]) {
-    const [region, ...others] = regions;
-    if (others.length || region.marketCode || region.countries) {
-        throw new Error(
-            'This version of @vendure/cli sets up one region, for the default Market and every country of its preset',
-        );
-    }
-    return core.applyPreset(app, region.preset, region.options);
 }
 
 async function seedPackPart(
@@ -267,7 +272,7 @@ async function seedPackPart(
     part: SeedPackPart,
     reference: SeedPackReference,
     projectRoot: string,
-): Promise<void> {
+): Promise<SeedPackResult> {
     let pack: SeedPack;
     if (reference.source.type === 'cli') {
         const cliPack = CLI_SEED_PACKS.find(p => p.name === reference.name);
@@ -280,7 +285,7 @@ async function seedPackPart(
     } else {
         pack = core.loadSeedPack(reference, projectRoot);
     }
-    await core.seedPack(app, part, reference, pack);
+    return core.seedPack(app, part, reference, pack);
 }
 
 /**
@@ -443,6 +448,7 @@ function checkCoreSupportsSeeding(core: ProjectCore): ErrorResult | undefined {
     const api = core as Partial<ProjectCore>;
     if (
         typeof api.applyPreset !== 'function' ||
+        typeof api.seedRegions !== 'function' ||
         typeof api.seedPack !== 'function' ||
         typeof api.findMissingTables !== 'function' ||
         typeof api.isSeedError !== 'function'

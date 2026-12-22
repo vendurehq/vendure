@@ -9,7 +9,7 @@ const listPresetsFix: CommandFix = {
 };
 
 /**
- * The errors `applyPreset()` and `seedPack()` of `@vendure/core` throw, by code. Core builds the
+ * The errors `applyPreset()`, `seedRegions()` and `seedPack()` of `@vendure/core` throw, by code. Core builds the
  * message, so the details carry it.
  */
 export const presetUnknown = defineError<{ message: string; name: string; available: string[] }>({
@@ -54,6 +54,12 @@ export const seedAnswerInvalid = defineError<{
     message: ({ message }) => message,
 });
 
+export const seedRegionsInvalid = defineError<{ message: string; reason: string }>({
+    code: 'core.seed-regions-invalid',
+    exit: 1,
+    message: ({ message }) => message,
+});
+
 export const seedAlreadySeeded = defineError<{ message: string; part: string; name: string }>({
     code: 'core.seed-already-seeded',
     exit: 1,
@@ -84,6 +90,7 @@ export const seedErrorsByCode = {
     [presetDatabaseNotEmpty.code]: presetDatabaseNotEmpty,
     [seedPackInvalid.code]: seedPackInvalid,
     [seedAnswerInvalid.code]: seedAnswerInvalid,
+    [seedRegionsInvalid.code]: seedRegionsInvalid,
     [seedAlreadySeeded.code]: seedAlreadySeeded,
     [seedPartUnfinished.code]: seedPartUnfinished,
     [seedShopNotEmpty.code]: seedShopNotEmpty,

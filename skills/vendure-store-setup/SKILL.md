@@ -51,10 +51,12 @@ channel's tax country, so its rates are the ones entered prices include.
 
 ### Applying a preset
 
-- Recorded: `vendure seed --first-run` seeds the regions, structure and sample
+- Recorded: `vendure seed --first-run` seeds the structure, regions and sample
   data that `.vendure/create.json` records, each once per database. It is safe
-  to run on every start: an already seeded database returns at once. For a
-  deployed database, add `--skip-sample-data`.
+  to run on every start: an already seeded database returns at once. The record
+  can hold a preset for each of several Markets, and the default Market needs
+  one. When `NODE_ENV` is `production`, the sample data is skipped, unless
+  `--sample-data` is given. `--no-sample-data` skips it anywhere.
 - On demand: `vendure seed --preset <name> [--country XX] [--currency XXX]`.
 
 Known issue in the 4.0 previews, up to `@vendure/cli` 4.0.0-preview.3: in a
@@ -72,7 +74,7 @@ Rules that matter when something looks wrong:
   second Store, it fails with `core.preset-database-not-empty`. Never empty a database
   to make a preset run; change the store with the tools below.
 - Each database records what it was seeded with in the settings store
-  (`vendure.seed.regions`, `vendure.seed.structure`, `vendure.seed.sampleData`,
+  (`vendure.seed.structure`, `vendure.seed.regions`, `vendure.seed.sampleData`,
   SuperAdmin only; read them with `admin_get_setting`). So each database is
   seeded once, and checkouts that share a database share the record.
 - `vendure seed --first-run --json` reports each step as `applied`,

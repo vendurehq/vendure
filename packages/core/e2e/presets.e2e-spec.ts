@@ -24,6 +24,7 @@ import {
     SEED_SENTINEL_KEYS,
     SeedPack,
     seedPack,
+    seedRegions,
     SeedPackReference,
     SettingsStoreEntry,
     ShippingMethod,
@@ -969,7 +970,6 @@ describe('Base-data presets', () => {
             it(
                 'a failed seed leaves no data and no sentinel',
                 async () => {
-                    await applyPreset(server.app, 'uk');
                     const failing = createPack({
                         seed: async (ctx, app) => {
                             await app.get(ZoneService).create(ctx, { name: 'A' });
@@ -981,6 +981,8 @@ describe('Base-data presets', () => {
                         'seed failed',
                     );
                     expect(await countZones('A')).toBe(0);
+                    // Nor the shared base data that comes before the structure
+                    expect(await repo(Country).count()).toBe(0);
                     expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toBeUndefined();
                     expect(afterCommit).not.toHaveBeenCalled();
                 },
@@ -996,13 +998,18 @@ describe('Base-data presets', () => {
                 );
                 expect(error.message).toContain('no images');
                 expect(await countZones('A')).toBe(1);
+                expect(await repo(Country).count()).toBeGreaterThan(200);
                 expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
                     ...reference,
                     state: 'committed',
                     committedAt: expect.any(String),
                 });
 
-                // The later part waits until the earlier one is complete.
+                // The later parts wait until the earlier one is complete.
+                await expectSeedError(
+                    seedRegions(server.app, [{ preset: 'uk', options: {} }]),
+                    'core.seed-part-unfinished',
+                );
                 await expectSeedError(
                     seedPack(server.app, 'sampleData', reference, pack),
                     'core.seed-part-unfinished',
@@ -1023,6 +1030,7 @@ describe('Base-data presets', () => {
                 expect(await seedPack(server.app, 'structure', changed, pack)).toEqual({
                     status: 'finished',
                     result: undefined,
+                    notices: [],
                 });
                 expect(await countZones('A')).toBe(1);
                 expect(await countZones('C')).toBe(0);
@@ -1031,9 +1039,7 @@ describe('Base-data presets', () => {
                 expect(afterCommit.mock.calls[0][2]).toEqual({
                     part: 'structure',
                     answers: { zones: ['A', 'B'], size: 'small' },
-                    earlier: {
-                        regions: expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
-                    },
+                    earlier: {},
                 });
                 expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
                     ...reference,
@@ -1048,10 +1054,12 @@ describe('Base-data presets', () => {
             });
 
             it('seeds the sample data into the shop, and gives the pack the earlier parts', async () => {
+                await seedRegions(server.app, [{ preset: 'uk', options: {} }]);
                 const seed = vi.fn(() => Promise.resolve({ products: 0 }));
                 expect(await seedPack(server.app, 'sampleData', reference, createPack({ seed }))).toEqual({
                     status: 'seeded',
                     result: { products: 0 },
+                    notices: [],
                 });
                 expect(seed).toHaveBeenCalledWith(
                     expect.anything(),

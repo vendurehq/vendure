@@ -81,7 +81,8 @@ export interface SeedPackReference {
 
 /**
  * @description
- * A region a project sells in: a preset for one Market.
+ * A region a project sells in: a preset for one Market. It has the fields of
+ * {@link MarketRegionInput}.
  *
  * @docsCategory import-export
  * @docsPage Seed packs
@@ -92,7 +93,10 @@ export interface CreateRecordRegion {
     preset: string;
     /** Option names mapped to string values. `{}` for a preset without options. */
     options: Record<string, string>;
-    /** The code of the Market. Without it, the region sets up the default Market. */
+    /**
+     * The code of the Market. Without it, the region sets up the default Market. See
+     * {@link seedRegions} for how it is found.
+     */
     marketCode?: string;
     /** ISO 3166-1 alpha-2 codes of the countries the Market sells to. Without it, all of the preset. */
     countries?: string[];
@@ -111,7 +115,7 @@ export function isSameSeedPack(
 
 /** What a project seeds into an empty database, one field for each part. */
 export interface CreateRecordSeed {
-    /** `[]` when no preset applies. The first region is the default Market. */
+    /** `[]` when no preset applies. The default Market needs a region too. */
     regions: CreateRecordRegion[];
     /** The seed pack that sets up the shop. `null` for none. */
     structure: SeedPackReference | null;

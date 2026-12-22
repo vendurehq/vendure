@@ -5,12 +5,7 @@ import {
     SeedAnswerValue,
     SeedPackReference,
 } from '@vendure/common/lib/create-record';
-import {
-    SEED_PARTS,
-    SeededPackSentinel,
-    SeedPackPart,
-    SeedSentinels,
-} from '@vendure/common/lib/seed-sentinel';
+import { SeededPackSentinel, SeedPackPart, SeedSentinels } from '@vendure/common/lib/seed-sentinel';
 import { isRecord } from '@vendure/common/lib/shared-utils';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -19,15 +14,14 @@ import { RequestContext } from '../../api/common/request-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
 
-import { countSeedRows, findNotEmptyReason } from './empty-database';
+import { assertPartCanBeSeeded } from './empty-database';
+import { seedSharedBaseData } from './market-region';
 import { createSuperAdminContext } from './preset-context';
 import {
     seedAfterCommitFailedError,
     seedAlreadySeededError,
     seedAnswerInvalidError,
     seedPackInvalidError,
-    seedPartUnfinishedError,
-    seedShopNotEmptyError,
 } from './seed-errors';
 
 /**
@@ -63,7 +57,8 @@ export interface SeedPackInput<TAnswers extends object = SeedAnswers> {
     answers: TAnswers;
     /**
      * The sentinels of the parts seeded before this one, with their regions, names and answers. A
-     * pack of sample data can use them to fit the shop it is loaded into.
+     * pack of sample data can use them to fit the shop it is loaded into. For the structure, which
+     * is the first part, it is empty.
      */
     earlier: Pick<SeedSentinels, 'regions' | 'structure'>;
 }
@@ -92,8 +87,11 @@ export interface SeedPackInput<TAnswers extends object = SeedAnswers> {
  * The `ctx` acts as the SuperAdmin. In a database with one Store it has that Store. With several
  * Stores it is global and has no Store.
  *
- * A pack of the `structure` part must not create products, orders or customers. Those are sample
- * data, and sample data is only added to a shop without them.
+ * A pack of the `structure` part runs on an empty database, after {@link seedSharedBaseData} and
+ * before the presets of the regions. The Markets it creates get their currency, tax and shipping
+ * from the region with their code, see {@link seedRegions}. For a Market without a region, the
+ * pack can call {@link seedMarketRegion} itself. It must not create products, orders or customers.
+ * Those are sample data, and later parts are only added to a shop without them.
  *
  * @example
  * ```ts
@@ -156,6 +154,8 @@ export interface SeedPackResult<TResult = unknown> {
     status: 'seeded' | 'finished';
     /** What `seed` returned, with the status `seeded`. */
     result: TResult | undefined;
+    /** Things that were left out of the shared base data, and why. Only the `structure` part has it. */
+    notices: string[];
 }
 
 /**
@@ -301,8 +301,8 @@ export function validateSeedAnswers<TAnswers extends object = SeedAnswers>(
  * - `core.seed-part-unfinished` when the work after the commit of an earlier part is not done;
  * - `core.seed-shop-not-empty` when the database already holds data. Without the sentinel of an
  *   earlier part, that is any country, zone, tax category, tax rate, shipping method, product, order
- *   or customer, or more than one Store. With one, it is any product, order or customer, and for the
- *   `structure` part also more than one Store. Deleted ones count too.
+ *   or customer, or more than one Store. With one, it is any product, order or customer. Deleted
+ *   ones count too.
  *
  * It throws `core.seed-after-commit-failed` when `afterCommit` failed.
  *
@@ -329,7 +329,7 @@ export async function seedPack<TAnswers extends object = SeedAnswers, TResult = 
             throw seedAlreadySeededError(part, existing.name);
         }
         await finish(app, part, existing, pack);
-        return { status: 'finished', result: undefined };
+        return { status: 'finished', result: undefined, notices: [] };
     }
 
     const answers = validateSeedAnswers(pack, reference.answers);
@@ -341,18 +341,21 @@ export async function seedPack<TAnswers extends object = SeedAnswers, TResult = 
         answers: reference.answers,
         committedAt: '',
     };
-    await app
-        .get(TransactionalConnection)
-        .withTransaction(await createSuperAdminContext(app), async txCtx => {
-            const seeded = await sentinels.getAll(txCtx);
-            await assertPartCanBeSeeded(app, txCtx, part, seeded);
-            const input = { part, answers, earlier: earlierSentinels(part, seeded) };
-            result = (await pack.seed(txCtx, app, input)) ?? undefined;
-            sentinel.committedAt = new Date().toISOString();
-            await sentinels.set(txCtx, part, sentinel);
-        });
+    const connection = app.get(TransactionalConnection);
+    const notices: string[] = [];
+    await connection.withTransaction(await createSuperAdminContext(app), async txCtx => {
+        const seeded = await sentinels.getAll(txCtx);
+        await assertPartCanBeSeeded(connection, txCtx, part, seeded);
+        if (part === 'structure') {
+            notices.push(...(await seedSharedBaseData(txCtx, app)).notices);
+        }
+        const input = { part, answers, earlier: earlierSentinels(part, seeded) };
+        result = (await pack.seed(txCtx, app, input)) ?? undefined;
+        sentinel.committedAt = new Date().toISOString();
+        await sentinels.set(txCtx, part, sentinel);
+    });
     await finish(app, part, sentinel, pack);
-    return { status: 'seeded', result };
+    return { status: 'seeded', result, notices };
 }
 
 /** Runs `afterCommit`, and marks the part as complete. */
@@ -382,36 +385,8 @@ async function finish<TAnswers extends object, TResult>(
     });
 }
 
-async function assertPartCanBeSeeded(
-    app: INestApplicationContext,
-    ctx: RequestContext,
-    part: SeedPackPart,
-    seeded: SeedSentinels,
-): Promise<void> {
-    const current = seeded[part];
-    if (current) {
-        // Another process seeded the part since it was read outside the transaction.
-        throw seedAlreadySeededError(part, current.name);
-    }
-    const earlierParts = SEED_PARTS.slice(0, SEED_PARTS.indexOf(part));
-    const unfinished = earlierParts.find(earlier => seeded[earlier]?.state === 'committed');
-    if (unfinished) {
-        throw seedPartUnfinishedError(part, unfinished);
-    }
-    const reason = findNotEmptyReason(
-        await countSeedRows(app.get(TransactionalConnection), ctx),
-        part,
-        earlierParts.some(earlier => seeded[earlier]),
-    );
-    if (reason) {
-        throw seedShopNotEmptyError(part, reason);
-    }
-}
-
 function earlierSentinels(part: SeedPackPart, seeded: SeedSentinels): SeedPackInput['earlier'] {
-    return part === 'structure'
-        ? { regions: seeded.regions }
-        : { regions: seeded.regions, structure: seeded.structure };
+    return part === 'structure' ? {} : { structure: seeded.structure, regions: seeded.regions };
 }
 
 function describeSource({ source }: SeedPackReference): string {

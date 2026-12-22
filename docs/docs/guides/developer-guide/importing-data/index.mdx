@@ -290,7 +290,7 @@ To import products, use the CSV import described above.
 
 ### A preset for each Market
 
-`vendure seed` sets up one Market. To sell in several regions from one Store, give each [Market](/reference/typescript-api/entities/market/) its own preset in a [stand-alone script](/developer-guide/stand-alone-scripts/):
+`vendure seed --preset` sets up one Market. To sell in several regions, give each [Market](/reference/typescript-api/entities/market/) its own preset. For a new database, list the regions in the project's `create.json`, as [described below](#seeding-a-new-database-from-the-project). For a database that is in use, write a [stand-alone script](/developer-guide/stand-alone-scripts/):
 
 ```ts title="src/seed-markets.ts"
 import {
@@ -362,7 +362,10 @@ A project can record what an empty database starts with, so every developer and 
     "createdWith": "4.0.0",
     "packageManager": "npm",
     "seed": {
-        "regions": [{ "preset": "uk", "options": {} }],
+        "regions": [
+            { "preset": "eu", "options": { "country": "DE" }, "countries": ["DE", "FR"] },
+            { "preset": "uk", "options": {}, "marketCode": "uk" }
+        ],
         "structure": {
             "name": "warehouses",
             "source": { "type": "package", "package": "@acme/seed-packs", "version": "1.0.0" },
@@ -377,11 +380,19 @@ A project can record what an empty database starts with, so every developer and 
 
 The `seed` field has three parts. They are seeded in this order:
 
-1. `regions`: base-data presets, with their options. One region is supported, for the default Market and every country of the preset.
-2. `structure`: a [seed pack](/reference/typescript-api/import-export/seed-packs/) that sets up the shop, for example its stock locations, Markets or Stores.
+1. `structure`: a [seed pack](/reference/typescript-api/import-export/seed-packs/) that sets up the shop, for example its stock locations, Markets or Stores. The countries, a stock location and, outside production, a test payment method are created before it.
+2. `regions`: a base-data preset for each Market. They are seeded in one transaction.
 3. `sampleData`: a seed pack that adds sample products, customers or orders.
 
-Each part is optional. A `source` of the type `package` names an npm package of the project, and one of the type `cli` names a pack that is part of `@vendure/cli`. The CLI has no packs of its own yet, so use a package. `version` is kept for reference: installing another version of the package does not seed a database again.
+Each part is optional. The fields of a region are:
+
+* `preset` and `options`: the preset, as for `vendure seed --preset`.
+* `marketCode`: the code of the Market. If a Store has a Market with this code, for example one that the structure created, the region sets it up. Otherwise the Market is created in the first Store. Without `marketCode`, the region sets up the default Market of the first Store.
+* `countries`: the countries the Market sells to. Without it, the Market sells to every country of the preset, and to no other.
+
+The default Market needs a region too, because no product can be created in a Market without a tax zone. If it has none, the regions fail with `core.seed-regions-invalid`.
+
+A `source` of the type `package` names an npm package of the project, and one of the type `cli` names a pack that is part of `@vendure/cli`. The CLI has no packs of its own yet, so use a package. `version` is kept for reference: installing another version of the package does not seed a database again.
 
 #### When a part is seeded
 
@@ -396,24 +407,24 @@ The database records each part it was seeded with, in the settings store. `vendu
 | A seed | Committed or complete, with another seed or other answers | Skipped |
 | A seed | No record, and an earlier part of `create.json` is not complete | Skipped until that part is complete |
 | A seed | No record, and the database is in use | Skipped |
-| A seed | No record, and the database is empty | Seeded |
+| A seed | No record, and the database is empty | Seeded. In production, `sampleData` is [skipped](#the-first-deployment) |
 
 What counts as "in use" depends on the part:
 
 * **The first part to be seeded** needs a database without countries, zones, tax categories, tax rates, shipping methods, products, orders and customers, and with no more than one Store.
-* **A later part** needs a shop without products, orders and customers. The `structure` also needs a shop with no more than one Store.
+* **A later part** needs a shop without products, orders and customers.
 
-Deleted products, orders and customers count too. So you can add `sampleData` to `create.json` later, and it is seeded into a shop that has no catalog yet.
+Deleted products, orders and customers count too. So you can add `sampleData` to `create.json` later, and it is seeded into a shop that has no catalog yet. A `structure` can't be added later: it comes before the regions, so it needs an empty database.
 
 #### The first deployment
 
-A deployed shop needs its regions and structure, and not the sample data. Run this once, after the migrations:
+A deployed shop needs its structure and regions, and not the sample data. Run this after the migrations:
 
 ```bash
-npx vendure seed --first-run --skip-sample-data
+npx vendure seed --first-run
 ```
 
-The option leaves no record of the skipped part. A later run without it adds the sample data, if the shop has no products, orders and customers yet. So keep the option in every command that runs against a deployed database.
+When `NODE_ENV` is `production`, the sample data is skipped, on every run. To seed it anyway, for example into a demo shop, add `--sample-data`. To leave it out in another environment, add `--no-sample-data`. Neither option is recorded: a later run without `--no-sample-data`, outside production, adds the sample data if the shop has no products, orders and customers yet.
 
 If a plugin was added and no migration creates its tables, `vendure seed` stops with the error `seed.tables-missing`, which names the tables. With the `synchronize` option of the database connection, Vendure creates them instead. Otherwise run `vendure migrate generate` and `vendure migrate run` first.
 
@@ -444,8 +455,9 @@ export const seedPacks = [warehouses];
 ```
 
 * `seed` runs in one transaction with the record of the part. If it fails, nothing is written, and the next run seeds the part again. Pass the `ctx` you are given to every service and repository call.
+* A pack for the `structure` does not need to set up tax and shipping. A Market it creates gets them from the region with its `marketCode`.
 * `afterCommit` is for work that needs the committed data or cannot be rolled back, such as importing images or building the search index. Until it succeeds, every run repeats it. So it must be safe to repeat: check what is there before you add something.
-* `earlier`, beside `answers`, has the regions and the structure that were seeded before. A pack of sample data can use it to fit the shop.
+* `earlier`, beside `answers`, has the structure and the regions that were seeded before. A pack of sample data can use it to fit the shop.
 
 #### Restoring a database from a copy
 

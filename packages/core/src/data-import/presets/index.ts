@@ -6,6 +6,7 @@ export * from './preset-types';
 export { SeedError, isSeedError } from './seed-errors';
 export type { PresetDatabaseNotEmptyDetails, SeedErrorCode, SeedErrorFix } from './seed-errors';
 export * from './seed-pack';
+export * from './seed-regions';
 export type {
     CreateRecordRegion,
     SeedAnswers,

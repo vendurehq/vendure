@@ -14,6 +14,8 @@ import { SEED_PART_LABELS, SeedPart } from '@vendure/common/lib/seed-sentinel';
  *   `{source, reason}`.
  * - `core.seed-answer-invalid`: an answer for a seed pack is missing, unknown or invalid. Details:
  *   `{pack, answer, reason}`.
+ * - `core.seed-regions-invalid`: the regions do not fit together, or do not fit the Markets of the
+ *   database. Details: `{reason}`.
  * - `core.seed-already-seeded`: the part was already seeded, or came with a restored database.
  *   Details: `{part, name}`.
  * - `core.seed-part-unfinished`: the work after the commit of an earlier part is not done. Details:
@@ -33,6 +35,7 @@ export type SeedErrorCode =
     | 'core.preset-database-not-empty'
     | 'core.seed-pack-invalid'
     | 'core.seed-answer-invalid'
+    | 'core.seed-regions-invalid'
     | 'core.seed-already-seeded'
     | 'core.seed-part-unfinished'
     | 'core.seed-shop-not-empty'
@@ -78,7 +81,7 @@ export type SeedRowCounts = Omit<PresetDatabaseNotEmptyDetails, 'appliedPreset' 
 
 /**
  * @description
- * An error thrown by {@link applyPreset} or {@link seedPack}. It carries a namespaced
+ * An error thrown by {@link applyPreset}, {@link seedRegions} or {@link seedPack}. It carries a namespaced
  * {@link SeedErrorCode}, the details the message was built from, and fixes.
  *
  * @docsCategory import-export
@@ -177,6 +180,14 @@ export function seedAnswerInvalidError(pack: string, answer: string, reason: str
         code: 'core.seed-answer-invalid',
         message: `The "${answer}" answer for the "${pack}" seed pack ${reason}.`,
         details: { pack, answer, reason },
+    });
+}
+
+export function seedRegionsInvalidError(reason: string) {
+    return new SeedError({
+        code: 'core.seed-regions-invalid',
+        message: `The regions cannot be seeded: ${reason}.`,
+        details: { reason },
     });
 }
 

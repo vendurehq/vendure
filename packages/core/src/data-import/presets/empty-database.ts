@@ -1,4 +1,4 @@
-import { SeedPart } from '@vendure/common/lib/seed-sentinel';
+import { SEED_PARTS, SeedPart, SeedSentinels } from '@vendure/common/lib/seed-sentinel';
 import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -15,7 +15,13 @@ import {
     Zone,
 } from '../../entity';
 
-import { describeRowCounts, SeedRowCounts } from './seed-errors';
+import {
+    describeRowCounts,
+    seedAlreadySeededError,
+    seedPartUnfinishedError,
+    SeedRowCounts,
+    seedShopNotEmptyError,
+} from './seed-errors';
 
 /** The entities of `SEED_IN_USE_TABLES`, whose tables the CLI reads without starting Vendure. */
 export const SEED_IN_USE_ENTITIES = {
@@ -53,17 +59,39 @@ export async function countSeedRows(
 
 /**
  * What keeps a part from being seeded, or `undefined`. The first part needs an empty database. A
- * later part needs a shop without products, orders and customers, and the structure also needs a
- * single Store, because it is what creates others.
+ * later part needs a shop without products, orders and customers.
  */
-export function findNotEmptyReason(
-    counts: SeedRowCounts,
+export function findNotEmptyReason(counts: SeedRowCounts, hasEarlierPart: boolean): string | undefined {
+    const { products, orders, customers } = counts;
+    return describeRowCounts(hasEarlierPart ? { products, orders, customers } : counts) || undefined;
+}
+
+/**
+ * Throws a `SeedError` when a part cannot be seeded: it was seeded before, an earlier part is
+ * unfinished, or the database is not empty enough. Call it in the transaction that seeds the part.
+ */
+export async function assertPartCanBeSeeded(
+    connection: TransactionalConnection,
+    ctx: RequestContext,
     part: SeedPart,
-    hasEarlierPart: boolean,
-): string | undefined {
-    const { products, orders, customers, stores } = counts;
-    const reason = describeRowCounts(
-        hasEarlierPart ? { products, orders, customers, stores: part === 'structure' ? stores : 1 } : counts,
+    seeded: SeedSentinels,
+): Promise<void> {
+    const current = seeded[part];
+    if (current) {
+        const name =
+            'regions' in current ? current.regions.map(region => region.preset).join(', ') : current.name;
+        throw seedAlreadySeededError(part, name);
+    }
+    const earlierParts = SEED_PARTS.slice(0, SEED_PARTS.indexOf(part));
+    const unfinished = earlierParts.find(earlier => seeded[earlier]?.state === 'committed');
+    if (unfinished) {
+        throw seedPartUnfinishedError(part, unfinished);
+    }
+    const reason = findNotEmptyReason(
+        await countSeedRows(connection, ctx),
+        earlierParts.some(earlier => seeded[earlier]),
     );
-    return reason || undefined;
+    if (reason) {
+        throw seedShopNotEmptyError(part, reason);
+    }
 }

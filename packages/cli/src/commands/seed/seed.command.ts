@@ -24,7 +24,7 @@ export const seedDefinition = defineCommand({
         'vendure seed --preset uk',
         'vendure seed --preset single-country --country NZ --currency NZD',
         'vendure seed --first-run --json',
-        'vendure seed --first-run --skip-sample-data',
+        'vendure seed --first-run --sample-data',
     ],
     run: () => import('./seed.run.js'),
     render: () => import('./seed.render.js'),

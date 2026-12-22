@@ -16,6 +16,8 @@ export const config: VendureConfig = {
     },
     authOptions: {
         tokenMethod: 'bearer',
+        // Vendure does not start in production with the default password.
+        superadminCredentials: { identifier: 'superadmin', password: 'seed-project' },
     },
     paymentOptions: {
         paymentMethodHandlers: [dummyPaymentHandler],

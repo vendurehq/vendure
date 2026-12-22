@@ -261,6 +261,15 @@ export function emptyBaseDataResult(): BaseDataResult {
     };
 }
 
+/** The sum of two results, per entity. */
+export function addCounts(a: BaseDataResult, b: BaseDataResult): BaseDataResult {
+    const sum = { ...a };
+    for (const key of Object.keys(b) as Array<keyof BaseDataResult>) {
+        sum[key] += b[key];
+    }
+    return sum;
+}
+
 export async function createCountry(
     ctx: RequestContext,
     services: BaseDataServices,

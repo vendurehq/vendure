@@ -1,15 +1,24 @@
 // A package with two seed packs, for seed-command.e2e-spec.ts. SEED_PACK_FAIL makes the sample data
 // fail: in its transaction ("seed"), or in the work after the commit ("afterCommit").
-const { ProductService, StockLocationService, ZoneService } = require('@vendure/core');
+const { MarketService, ProductService, StockLocationService, ZoneService } = require('@vendure/core');
 
 const shop = {
     name: 'shop',
     answers: {
         locations: { type: 'string-list', description: 'Stock locations to create', required: true },
+        market: { type: 'string', description: 'The code of a Market to create' },
     },
     async seed(ctx, app, { answers }) {
         for (const name of answers.locations) {
             await app.get(StockLocationService).create(ctx, { name });
+        }
+        if (answers.market) {
+            await app.get(MarketService).create(ctx, {
+                code: answers.market,
+                currencyCode: 'USD',
+                defaultLanguageCode: 'en',
+                pricesIncludeTax: false,
+            });
         }
     },
 };

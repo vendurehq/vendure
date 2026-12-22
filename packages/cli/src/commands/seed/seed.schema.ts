@@ -20,15 +20,15 @@ export const input = z.object({
         .boolean()
         .optional()
         .describe(
-            'Seed the parts recorded in .vendure/create.json, each once per database: regions, ' +
-                'structure and sample data. Returns at once when the database is already seeded',
+            'Seed the parts recorded in .vendure/create.json, each once per database: structure, ' +
+                'regions and sample data. Returns at once when the database is already seeded',
         ),
-    skipSampleData: z
+    sampleData: z
         .boolean()
         .optional()
         .describe(
-            'With --first-run: leave the sample data out, for example for the first deployment. ' +
-                'A later run without this option adds it to a shop without products, orders and customers',
+            'With --first-run: whether to seed the sample data. By default it is seeded, except when ' +
+                'NODE_ENV is production',
         ),
     config: z.string().optional().describe('The path to a custom Vendure config file'),
 });

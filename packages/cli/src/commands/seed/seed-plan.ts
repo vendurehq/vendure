@@ -46,7 +46,7 @@ const NEVER_SEEDED = 'It is never seeded.';
  * | a seed | committed, the same pack and source | repeat the work after the commit |
  * | a seed | committed or complete, another seed | skip |
  * | a seed | no sentinel, an earlier recorded part is not complete | skip, it waits |
- * | a seed | no sentinel, in use | skip |
+ * | a seed | no sentinel, in use, see {@link findUse} | skip |
  * | a seed | no sentinel, empty | seed |
  *
  * The same seed has the same name, source and answers. The version does not matter.
@@ -128,14 +128,14 @@ function findUse(part: SeedPart, state: SeedState, earlier: EarlierSteps): strin
         p => state.sentinels[p] !== undefined || earlier[p]?.status === 'applied',
     );
     if (!hasEarlierPart) {
+        if (part === 'structure' && state.sentinels.regions) {
+            return `The database has its regions already, and the structure is seeded before them. ${NEVER_SEEDED}`;
+        }
         return state.hasSetupData || state.hasShopData || state.hasSeveralStores
-            ? `The database has setup data and no vendure.seed.regions sentinel, so it was set up another way. ${NEVER_SEEDED}`
+            ? `The database has setup data and no sentinel of an earlier seed, so it was set up another way. ${NEVER_SEEDED}`
             : undefined;
     }
-    if (state.hasShopData) {
-        return 'The shop already has products, orders or customers';
-    }
-    return part === 'structure' && state.hasSeveralStores ? 'The shop already has several Stores' : undefined;
+    return state.hasShopData ? 'The shop already has products, orders or customers' : undefined;
 }
 
 function isRecorded(recorded: CreateRecordSeed, part: SeedPart): boolean {

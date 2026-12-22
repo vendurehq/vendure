@@ -55,7 +55,7 @@ function skipped(reason: string) {
 }
 
 describe('planPart()', () => {
-    it.each(['regions', 'structure', 'sampleData'] as const)(
+    it.each(['structure', 'regions', 'sampleData'] as const)(
         'create.json records no %s: skips it, also when the database has it',
         part => {
             const nothing: CreateRecordSeed = { regions: [], structure: null, sampleData: null };
@@ -122,15 +122,17 @@ describe('planPart()', () => {
     });
 
     it('an earlier recorded part is not complete: waits for it', () => {
-        const waiting = state({ sentinels: { regions: regionsSentinel } });
         for (const status of ['failed', 'skipped'] as const) {
+            expect(planPart('regions', recorded, state(), { structure: { status } })).toEqual(
+                skipped('also records structure'),
+            );
             expect(
-                planPart('sampleData', recorded, waiting, { ...appliedBefore, structure: { status } }),
-            ).toEqual(skipped('also records structure'));
+                planPart('sampleData', recorded, state(), {
+                    structure: { status: 'applied' },
+                    regions: { status },
+                }),
+            ).toEqual(skipped('also records regions'));
         }
-        expect(planPart('structure', recorded, waiting, { regions: { status: 'failed' } })).toEqual(
-            skipped('also records regions'),
-        );
     });
 
     it('does not wait for a part that create.json does not record', () => {
@@ -145,32 +147,40 @@ describe('planPart()', () => {
     it.each(['hasSetupData', 'hasShopData', 'hasSeveralStores'] as const)(
         'the first part, with %s: skips it',
         field => {
-            expect(planPart('regions', recorded, state({ [field]: true }), {})).toEqual(
-                skipped('set up another way'),
-            );
+            const inUse = state({ [field]: true });
+            const withoutStructure = { ...recorded, structure: null };
+            expect(planPart('structure', recorded, inUse, {})).toEqual(skipped('set up another way'));
+            expect(planPart('regions', withoutStructure, inUse, {})).toEqual(skipped('set up another way'));
         },
     );
 
-    it('a later part: needs a shop without products, orders and customers', () => {
-        const later = (changes: Partial<SeedState>) =>
-            state({ sentinels: { regions: regionsSentinel }, hasSetupData: true, ...changes });
-        const plan = (part: 'structure' | 'sampleData', changes: Partial<SeedState>) =>
-            planPart(part, recorded, later(changes), appliedBefore);
-
-        expect(plan('structure', {})).toEqual({ action: 'seed', name: 'shop' });
-        expect(plan('sampleData', {})).toEqual({ action: 'seed', name: 'demo' });
-        expect(plan('structure', { hasShopData: true })).toEqual(skipped('already has products'));
-        expect(plan('sampleData', { hasShopData: true })).toEqual(skipped('already has products'));
-        // The structure can create Stores, so only the structure needs a single one.
-        expect(plan('structure', { hasSeveralStores: true })).toEqual(skipped('several Stores'));
-        expect(plan('sampleData', { hasSeveralStores: true })).toEqual({ action: 'seed', name: 'demo' });
+    it('the structure, after the regions were seeded: skips it', () => {
+        const seeded = state({ sentinels: { regions: regionsSentinel }, hasSetupData: true });
+        expect(planPart('structure', recorded, seeded, {})).toEqual(skipped('has its regions already'));
     });
 
-    it('an empty database: seeds the regions, then the later parts in the same run', () => {
-        expect(planPart('regions', recorded, state(), {})).toEqual({ action: 'seed', name: 'uk' });
-        expect(planPart('structure', recorded, state(), { regions: { status: 'applied' } })).toEqual({
+    it('a later part: needs a shop without products, orders and customers', () => {
+        const plan = (part: 'regions' | 'sampleData', changes: Partial<SeedState>) =>
+            planPart(
+                part,
+                recorded,
+                state({ sentinels: { structure: packSentinel }, hasSetupData: true, ...changes }),
+                appliedBefore,
+            );
+
+        for (const part of ['regions', 'sampleData'] as const) {
+            expect(plan(part, {})).toMatchObject({ action: 'seed' });
+            // The structure can create Stores.
+            expect(plan(part, { hasSeveralStores: true })).toMatchObject({ action: 'seed' });
+            expect(plan(part, { hasShopData: true })).toEqual(skipped('already has products'));
+        }
+    });
+
+    it('an empty database: seeds the structure, then the later parts in the same run', () => {
+        expect(planPart('structure', recorded, state(), {})).toEqual({ action: 'seed', name: 'shop' });
+        expect(planPart('regions', recorded, state(), { structure: { status: 'applied' } })).toEqual({
             action: 'seed',
-            name: 'shop',
+            name: 'uk',
         });
     });
 });

@@ -8,8 +8,8 @@ describe('restoredSeedSentinels()', () => {
     it('has an entry for every part, which reads back as restored', () => {
         const entries = restoredSeedSentinels('nightly copy');
         expect(entries.map(e => e.key)).toEqual([
-            'vendure.seed.regions',
             'vendure.seed.structure',
+            'vendure.seed.regions',
             'vendure.seed.sampleData',
         ]);
         SEED_PARTS.forEach((part, i) => {

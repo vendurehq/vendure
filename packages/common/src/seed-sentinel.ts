@@ -12,15 +12,15 @@ import { isRecord } from './shared-utils';
  * @description
  * The parts a database is seeded in, in this order:
  *
- * - `regions`: the presets, which set currency, tax, zones and shipping;
  * - `structure`: a {@link SeedPack} that sets up the shop, for example its Stores and Markets;
+ * - `regions`: the presets, which set the currency, tax, zones and shipping of the Markets;
  * - `sampleData`: a {@link SeedPack} that adds sample products, customers or orders.
  *
  * @docsCategory import-export
  * @docsPage Seed sentinels
  * @since 4.0.0
  */
-export const SEED_PARTS = ['regions', 'structure', 'sampleData'] as const;
+export const SEED_PARTS = ['structure', 'regions', 'sampleData'] as const;
 
 /**
  * @description
@@ -75,7 +75,7 @@ export const SEED_PART_LABELS: Readonly<Record<SeedPart, string>> = {
 
 /**
  * The tables whose rows show that a database is in use, without the configured prefix. `setup` is
- * what the regions create, and `shop` is what must be absent before a later part is seeded.
+ * what the presets create, and `shop` is what must be absent before a later part is seeded.
  * `@vendure/core` counts the same entities before it seeds. Payment methods and stock locations are
  * not among them, as Vendure or a payment plugin can create them on the first start.
  */

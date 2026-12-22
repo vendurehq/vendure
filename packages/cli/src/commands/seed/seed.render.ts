@@ -13,11 +13,11 @@ export function render(output: SeedOutput): void {
         log.info(`Presets:\n${lines.join('\n')}`);
         return;
     }
-    if (output.preset) {
-        renderStep('Regions', output.preset);
-    }
     if (output.structure) {
         renderStep('Structure', output.structure);
+    }
+    if (output.preset) {
+        renderStep('Regions', output.preset);
     }
     if (output.scenario) {
         renderStep('Sample data', output.scenario);

@@ -6,7 +6,7 @@ import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
 import { VENDURE_VERSION } from '../../version';
-import { BaseDataResult, setDefaultZones } from '../base-data/seed-base-data';
+import { addCounts, setDefaultZones } from '../base-data/seed-base-data';
 
 import { countSeedRows, findNotEmptyReason } from './empty-database';
 import { getBaseDataServices, marketInput, marketSettings } from './market-region';
@@ -22,8 +22,8 @@ import { presetDatabaseNotEmptyError } from './seed-errors';
  * `vendure.seed.regions` sentinel commit together, or nothing is written.
  *
  * The preset sets up the default Market of the Store, which may sell to every country. The other
- * Markets of the Store, if there are any, get the zone of the preset. For a Store with a preset for
- * each Market, use {@link seedMarketRegion}.
+ * Markets of the Store, if there are any, get the zone of the preset. For a preset for each Market,
+ * use {@link seedRegions}.
  *
  * It refuses with a {@link SeedError}:
  *
@@ -61,7 +61,7 @@ export async function applyPreset(
     return connection.withTransaction(ctx, async txCtx => {
         const sentinel = await sentinels.get(txCtx, 'regions');
         const counts = await countSeedRows(connection, txCtx);
-        if (sentinel || findNotEmptyReason(counts, 'regions', false)) {
+        if (sentinel || findNotEmptyReason(counts, false)) {
             throw presetDatabaseNotEmptyError({
                 ...counts,
                 ...(sentinel?.state === 'restored'
@@ -115,12 +115,4 @@ async function seedOnlyStore(
         notices: [...shared.notices, ...seeded.notices],
         market: marketSettings(plan),
     };
-}
-
-function addCounts(a: BaseDataResult, b: BaseDataResult): BaseDataResult {
-    const sum = { ...a };
-    for (const key of Object.keys(b) as Array<keyof BaseDataResult>) {
-        sum[key] += b[key];
-    }
-    return sum;
 }
