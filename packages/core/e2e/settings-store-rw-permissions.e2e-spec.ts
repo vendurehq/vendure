@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DefaultLogger, LogLevel, mergeConfig, Permission } from '@vendure/core';
 import { createStore, createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
 import { graphql } from 'gql.tada';
@@ -11,8 +11,8 @@ import {
     dashboardSavedViewsPermission,
     SettingsStoreRwPermissionsPlugin,
 } from './fixtures/test-plugins/settings-store-rw-permissions-plugin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
-import { storeScope } from './utils/role-scope';
+import { createAdminWithRole } from './utils/admin-with-role';
+import { globalScope, storeScope } from './utils/role-scope';
 
 const getSettingsStoreValueDocument = graphql(`
     query GetSettingsStoreValue($key: String!) {
@@ -395,21 +395,12 @@ describe('Settings Store Read/Write Permissions', () => {
                 defaultTaxZoneId: 'T_1',
             });
             storeToken = token;
-            const { createRole } = await adminClient.query(createRoleDocument, {
-                input: {
-                    code: 'store-catalog',
-                    description: 'store-catalog',
-                    permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
-                },
-            });
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    firstName: 'Store',
-                    lastName: 'Catalog',
-                    ...storeAdmin,
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeId) }],
-                },
-            });
+            await createAdminWithRole(
+                adminClient,
+                storeAdmin,
+                [Permission.ReadCatalog, Permission.UpdateCatalog],
+                [storeScope(storeId)],
+            );
             await adminClient.query(setSettingsStoreValueDocument, {
                 input: { key: 'rwtest.separateReadWrite', value: 'global-value' },
             });
@@ -446,98 +437,30 @@ describe('Settings Store Read/Write Permissions', () => {
     });
 });
 
-async function createAdminWithPermissions(input: {
-    adminClient: SimpleGraphQLClient;
-    name: string;
-    permissions: Array<Permission | string>;
-}) {
-    const { adminClient, name, permissions } = input;
-
-    // All permissions are standard - use the typed mutation
-    const { createRole } = await adminClient.query(createRoleDocument, {
-        input: {
-            code: name,
-            description: name,
-            permissions: permissions as Permission[],
-        },
-    });
-
-    const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-        input: {
-            firstName: name,
-            lastName: 'LastName',
-            emailAddress: `${name}@test.com`,
-            roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
-            password: 'test',
-        },
-    });
-    return createAdministrator;
-}
-
 async function setupTestAdmins(adminClient: SimpleGraphQLClient) {
-    const readCatalogAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'ReadCatalog',
-        permissions: [Permission.ReadCatalog],
-    });
-
-    const updateCatalogAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'UpdateCatalog',
-        permissions: [Permission.UpdateCatalog],
-    });
-
-    const readWriteCatalogAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'ReadWriteCatalog',
-        permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
-    });
-
-    const customReadAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'CustomRead',
-        permissions: ['ReadDashboardSavedViews'],
-    });
-
-    const customWriteAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'CustomWrite',
-        permissions: ['WriteDashboardSavedViews'],
-    });
-
-    const customReadWriteAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'CustomReadWrite',
-        permissions: ['ReadDashboardSavedViews', 'WriteDashboardSavedViews'],
-    });
-
-    const readSettingsAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'ReadSettings',
-        permissions: [Permission.ReadSettings],
-    });
-
-    const updateSettingsAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'UpdateSettings',
-        permissions: [Permission.UpdateSettings],
-    });
-
-    const authenticatedOnlyAdmin = await createAdminWithPermissions({
-        adminClient,
-        name: 'AuthenticatedOnly',
-        permissions: [Permission.Authenticated],
-    });
+    const createGlobalAdmin = (name: string, permissions: string[]) =>
+        createAdminWithRole(
+            adminClient,
+            { emailAddress: `${name}@test.com`, password: 'test' },
+            permissions,
+            [globalScope],
+        );
 
     return {
-        readCatalogAdmin,
-        updateCatalogAdmin,
-        readWriteCatalogAdmin,
-        customReadAdmin,
-        customWriteAdmin,
-        customReadWriteAdmin,
-        readSettingsAdmin,
-        updateSettingsAdmin,
-        authenticatedOnlyAdmin,
+        readCatalogAdmin: await createGlobalAdmin('ReadCatalog', [Permission.ReadCatalog]),
+        updateCatalogAdmin: await createGlobalAdmin('UpdateCatalog', [Permission.UpdateCatalog]),
+        readWriteCatalogAdmin: await createGlobalAdmin('ReadWriteCatalog', [
+            Permission.ReadCatalog,
+            Permission.UpdateCatalog,
+        ]),
+        customReadAdmin: await createGlobalAdmin('CustomRead', ['ReadDashboardSavedViews']),
+        customWriteAdmin: await createGlobalAdmin('CustomWrite', ['WriteDashboardSavedViews']),
+        customReadWriteAdmin: await createGlobalAdmin('CustomReadWrite', [
+            'ReadDashboardSavedViews',
+            'WriteDashboardSavedViews',
+        ]),
+        readSettingsAdmin: await createGlobalAdmin('ReadSettings', [Permission.ReadSettings]),
+        updateSettingsAdmin: await createGlobalAdmin('UpdateSettings', [Permission.UpdateSettings]),
+        authenticatedOnlyAdmin: await createGlobalAdmin('AuthenticatedOnly', [Permission.Authenticated]),
     };
 }

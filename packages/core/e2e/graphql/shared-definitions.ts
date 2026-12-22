@@ -2637,6 +2637,8 @@ export const getStockDocument = graphql(`
         productVariant(id: $id) {
             id
             trackInventory
+            stockOnHand
+            stockAllocated
             stockLevels {
                 stockLocationId
                 stockOnHand
