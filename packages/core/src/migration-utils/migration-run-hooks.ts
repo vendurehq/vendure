@@ -1,4 +1,4 @@
-import type { DataSource, QueryRunner } from 'typeorm';
+import type { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * The environment variable of the fault hook: `<migration>:<n>` kills the process once the
@@ -31,20 +31,38 @@ function readFault(): { migration: string; statements: number } | undefined {
     return { migration: normalize(match[1]), statements: Number(match[2]) };
 }
 
+/** Holds the `up()` a migration had before {@link wrapMigrationRun} wrapped it. */
+const ORIGINAL_UP = Symbol('vendure.originalMigrationUp');
+
+type WrappableMigration = MigrationInterface & { [ORIGINAL_UP]?: MigrationInterface['up'] };
+
+const wrappable = (connection: DataSource) => connection.migrations as WrappableMigration[];
+
 /**
  * Wraps the `up()` of each migration of the connection: it reports when the migration starts and
  * when it is done, and applies the fault of {@link UPGRADE_FAULT_ENV}. It changes nothing when
  * neither is used.
  *
+ * TypeORM 0.3 hands out one instance of each migration class, shared by every connection of the
+ * process, so a wrapper of an earlier run would still be in place and report to its callback. Each
+ * call wraps the original `up()`, not the one of an earlier call.
+ *
  * @internal
  */
 export function wrapMigrationRun(connection: DataSource, onMigration?: (event: MigrationRunEvent) => void) {
     const fault = readFault();
+    for (const migration of wrappable(connection)) {
+        const original = migration[ORIGINAL_UP];
+        if (original) {
+            migration.up = original;
+        }
+    }
     if (!onMigration && !fault) {
         return;
     }
-    for (const migration of connection.migrations) {
+    for (const migration of wrappable(connection)) {
         const name = migration.name ?? migration.constructor.name;
+        migration[ORIGINAL_UP] = migration.up;
         const up = migration.up.bind(migration);
         const faulty = fault && normalize(name).includes(fault.migration) ? fault : undefined;
         migration.up = async (queryRunner: QueryRunner) => {
