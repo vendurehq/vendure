@@ -39,14 +39,13 @@ function urlOf(options: DataSourceOptions): string {
 }
 
 /**
- * An upgrade project whose config names a fixture database, with a second fixture database that is
- * the copy the rehearsal runs on.
+ * An upgrade project with a second fixture database, the copy that the rehearsal runs on.
+ * `fixture` is the database of the config.
  */
 class RehearseProject extends UpgradeProject {
     private constructor(
         dir: string,
-        /** The database of the config. */
-        readonly configured: LoadedV3Fixture,
+        configured: LoadedV3Fixture,
         /** The copy. */
         readonly copy: LoadedV3Fixture,
     ) {
@@ -94,7 +93,7 @@ class RehearseProject extends UpgradeProject {
         if (DB !== 'sqlite') {
             return undefined;
         }
-        const file = (this.configured.dbConnectionOptions as unknown as { database: string }).database;
+        const file = (this.fixture.dbConnectionOptions as unknown as { database: string }).database;
         return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     }
 
@@ -115,7 +114,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
 
         beforeAll(async () => {
             project = await RehearseProject.create('full');
-            configuredBefore = await project.fingerprint(project.configured);
+            configuredBefore = await project.fingerprint(project.fixture);
             configuredFileBefore = project.configuredFileHash();
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
@@ -131,14 +130,14 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     'upgrade',
                     'rehearse',
                     '--db-url',
-                    urlOf(project.configured.dbConnectionOptions),
+                    urlOf(project.fixture.dbConnectionOptions),
                 ]);
 
                 expect(refused.exitCode).toBe(1);
                 expect(refused.envelope.error?.code).toBe('migrate.upgrade-rehearse-same-database');
                 expect(refused.envelope.needs).toBeUndefined();
                 expect(project.files()).not.toContainEqual(expect.stringContaining('v4-upgrade'));
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
                 expect(project.configuredFileHash()).toBe(configuredFileBefore);
             },
             RUN_TIMEOUT_MS,
@@ -224,10 +223,10 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
             async () => {
                 const executed = await project.executedMigrations(project.copy);
                 expect(partsOf(executed.filter(name => name.startsWith('V4')))).toEqual(UPGRADE_PARTS);
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
                 expect(project.configuredFileHash()).toBe(configuredFileBefore);
-                expect(await project.executedMigrations(project.configured)).toEqual(
-                    project.configured.manifest.migrations,
+                expect(await project.executedMigrations(project.fixture)).toEqual(
+                    project.fixture.manifest.migrations,
                 );
             },
             RUN_TIMEOUT_MS,
@@ -254,7 +253,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     migrationsRan: [],
                     orderPricing: null,
                 });
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
             },
             RUN_TIMEOUT_MS,
         );
@@ -266,7 +265,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
 
         beforeAll(async () => {
             project = await RehearseProject.create('rolling');
-            configuredBefore = await project.fingerprint(project.configured);
+            configuredBefore = await project.fingerprint(project.fixture);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -292,7 +291,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                     migrationsRan: [expect.stringMatching(/^V4UpgradeFinish\d+$/)],
                 });
                 expect(output.verify).toMatchObject({ phase: 'migrated', legacyTables: [] });
-                expect(await project.fingerprint(project.configured)).toBe(configuredBefore);
+                expect(await project.fingerprint(project.fixture)).toBe(configuredBefore);
             },
             RUN_TIMEOUT_MS,
         );

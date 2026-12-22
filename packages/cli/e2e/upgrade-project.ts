@@ -95,7 +95,7 @@ interface ProjectFiles {
     /**
      * Whether TypeScript follows the imports of the config, as in a project of a user. The CLI
      * then parses the types of `@vendure/core` and its dependencies each time it starts, which
-     * is more than half of the CPU time of a short command. Only the rolling deployment does it.
+     * is more than half of the CPU time of a short command, so it is off by default.
      */
     resolveImports?: boolean;
 }
