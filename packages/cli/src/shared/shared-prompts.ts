@@ -1,10 +1,11 @@
 import { spinner } from '@clack/prompts';
-import path from 'node:path';
 import { Project } from 'ts-morph';
 
-import { getTsMorphProject, selectTsConfigFile } from '../utilities/ast-utils.js';
+import { selectTsConfigFile } from '../utilities/ast-utils.js';
 import { pauseForPromptDisplay } from '../utilities/utils.js';
 
+import { openConfigProject } from './open-project.js';
+import { VendureConfigRef } from './vendure-config-ref.js';
 import { VendurePluginRef } from './vendure-plugin-ref.js';
 
 /**
@@ -13,8 +14,8 @@ import { VendurePluginRef } from './vendure-plugin-ref.js';
  */
 export function openAnalyzedProject(options: Parameters<typeof analyzeProject>[0]) {
     return async () => {
-        const { project, vendureTsConfig } = await analyzeProject(options);
-        return { project, tsConfigPath: vendureTsConfig };
+        const { project, vendureTsConfig, ref } = await analyzeProject(options);
+        return { project, tsConfigPath: vendureTsConfig, ref };
     };
 }
 
@@ -29,27 +30,21 @@ export async function analyzeProject(options: {
     let vendureTsConfig: string | undefined;
     let rootTsConfig: string | undefined;
     let isMonorepo: boolean | undefined;
+    let ref: VendureConfigRef | undefined;
 
     if (!providedVendurePlugin) {
         const projectSpinner = spinner();
-        const tsConfigFile = selectTsConfigFile();
+        // Throws before the spinner starts when there is no tsconfig.
+        selectTsConfigFile();
         projectSpinner.start('Analyzing project...');
         await pauseForPromptDisplay();
-        const result = await getTsMorphProject(
-            {
-                compilerOptions: {
-                    // When running via the CLI, we want to find all source files,
-                    // not just the compiled .js files.
-                    rootDir: path.resolve('./src'),
-                },
-            },
-            tsConfigFile,
-        );
+        const result = await openConfigProject(options.config);
         project = result.project;
         tsConfigPath = result.tsConfigPath;
         vendureTsConfig = result.vendureTsConfig;
         rootTsConfig = result.rootTsConfig;
         isMonorepo = result.isMonorepo;
+        ref = result.ref;
         projectSpinner.stop('Project analyzed');
     }
     return {
@@ -59,5 +54,7 @@ export async function analyzeProject(options: {
         rootTsConfig,
         isMonorepo,
         config: options.config,
+        /** Only when the config was found without its types. See {@link openConfigProject}. */
+        ref,
     };
 }

@@ -18,7 +18,7 @@ import {
     prepareToRequireProjectFiles,
     requireProjectModule,
 } from './load-vendure-config-file.js';
-import { openProject } from './open-project.js';
+import { openConfigProject } from './open-project.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
 import {
     CliPluginLoadFailure,
@@ -29,7 +29,7 @@ import {
 } from './resolve-cli-plugins.js';
 import { VendureConfigRef } from './vendure-config-ref.js';
 
-type Project = Awaited<ReturnType<typeof openProject>>['project'];
+type Project = Awaited<ReturnType<typeof openConfigProject>>['project'];
 
 /** Thrown by {@link loadProjectConfig} when a config resolver fails. */
 export class ConfigResolverFailedError extends Error {
@@ -54,9 +54,10 @@ export interface LoadProjectConfigOptions {
     signal?: AbortSignal;
     /**
      * Opens the project with ts-morph to find a config in the source, and names the tsconfig to
-     * compile it with. Defaults to {@link openProject}, which prints nothing.
+     * compile it with. It returns the `ref` too when it has found the config already. Defaults to
+     * {@link openConfigProject}, which prints nothing.
      */
-    openProject?: () => Promise<{ project: Project; tsConfigPath?: string }>;
+    openProject?: () => Promise<{ project: Project; tsConfigPath?: string; ref?: VendureConfigRef }>;
     /** The enabled packages' manifests, when the caller has resolved them already, such as a test. */
     plugins?: ResolvedCommandManifest[];
 }
@@ -319,8 +320,11 @@ export async function resolveProjectConfig(
 export async function loadSourceConfig(
     options: Pick<LoadProjectConfigOptions, 'configFile' | 'openProject' | 'cwd'> = {},
 ): Promise<SourceProjectConfig> {
-    const { project, tsConfigPath } = await (options.openProject ?? (() => openProject(options.cwd)))();
-    const ref = new VendureConfigRef(project, options.configFile);
+    const {
+        project,
+        tsConfigPath,
+        ref = new VendureConfigRef(project, options.configFile),
+    } = await (options.openProject ?? (() => openConfigProject(options.configFile, options.cwd)))();
     const config = await loadVendureConfigFile(ref, tsConfigPath);
     return { config, configPath: ref.sourceFile.getFilePath(), ref };
 }
