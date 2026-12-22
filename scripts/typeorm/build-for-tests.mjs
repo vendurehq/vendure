@@ -37,10 +37,17 @@ const binDirs = [
 
 const notBuilt = [];
 
+// Packages without a `ci` target whose e2e suite reads their build output. Their `build` target
+// runs here, as the `ci` target of the others does.
+const buildWithoutCi = new Set(['@vendure/email']);
+
 for (const { name, location } of order) {
     const manifest = JSON.parse(fs.readFileSync(path.join(location, 'package.json'), 'utf8'));
     const targets = targetsByRoot.get(path.relative(repoRoot, location).split(path.sep).join('/')) ?? {};
-    const stages = resolveBuildStages(targets, manifest);
+    const stages = resolveBuildStages(
+        buildWithoutCi.has(name) ? { ...targets, ci: targets.build } : targets,
+        manifest,
+    );
     if (stages.length === 0) {
         notBuilt.push({ name, hasE2e: Boolean(targets.e2e) });
         continue;
