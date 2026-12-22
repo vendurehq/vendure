@@ -193,6 +193,16 @@ const UPGRADE_SPECS = {
         'e2e/upgrade-rolling.e2e-spec.ts',
     ],
 };
+/**
+ * The tests of the variants of the fixture shop, which run with `UPGRADE_E2E_VARIANTS=true`: their
+ * spec, from packages/cli, and a Vitest test name pattern. A push to major runs only these tests in
+ * upgrade_e2e.yml, except on MariaDB 10.11. The pattern has no space or quote, so that it passes
+ * through `nx run` as one argument.
+ */
+const UPGRADE_VARIANT_TESTS = {
+    spec: 'e2e/upgrade-generate-run.e2e-spec.ts',
+    testNamePattern: 'full.upgrade.of.the..+.variant',
+};
 /** A Dashboard Playwright spec, from the package folder. */
 const PLAYWRIGHT_SPEC = /^e2e\/(?:tests|layout-stability)\/.+\.spec\.ts$/;
 /** The key of the Dashboard Playwright specs in the selections of `planFocused`. */
@@ -716,4 +726,5 @@ module.exports = {
     SMOKE,
     TEST_ACTIONS,
     UPGRADE_SPECS,
+    UPGRADE_VARIANT_TESTS,
 };

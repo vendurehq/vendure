@@ -21,6 +21,7 @@ const {
     SMOKE,
     TEST_ACTIONS,
     UPGRADE_SPECS,
+    UPGRADE_VARIANT_TESTS,
 } = require('./plan-tests');
 
 const root = path.join(__dirname, '../../..');
@@ -522,6 +523,56 @@ test('the upgrade specs of the CLI are all its upgrade specs, and no other spec 
             /process\.env\.DB\b|v3-fixtures|e2e\/test-config|upgrade-project/,
             `${file} uses the database of the job. Add it to the specs that run on every database.`,
         );
+    }
+});
+
+// A push to major runs the variant tests through this pattern. Vitest passes a run whose pattern
+// matches no test, so a renamed test would silently drop them.
+test('the variant test pattern matches the variant tests, and only the CLI has them', () => {
+    const { spec, testNamePattern } = UPGRADE_VARIANT_TESTS;
+    assert.ok(UPGRADE_SPECS['@vendure/cli'].includes(spec));
+    assert.doesNotMatch(testNamePattern, /[\s'"]/);
+    const content = fs.readFileSync(path.join(root, 'packages/cli', spec), 'utf8');
+    const [, title] = /describe\.each\(VARIANTS\)\('([^']+)'/.exec(content) ?? [];
+    assert.ok(title, `${spec} has no describe.each(VARIANTS)`);
+    assert.match(title.replace('%s', 'uuid'), new RegExp(testNamePattern));
+    const [, otherTitle] = /describe\.each\(FULL_UPGRADE_MINORS\)\('([^']+)'/.exec(content) ?? [];
+    assert.ok(otherTitle, `${spec} has no describe.each(FULL_UPGRADE_MINORS)`);
+    assert.doesNotMatch(otherTitle.replace('%s', '3.8'), new RegExp(testNamePattern));
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        for (const other of specs.filter(file => project !== '@vendure/cli' || file !== spec)) {
+            const file = path.join(root, 'packages', project.replace('@vendure/', ''), other);
+            assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /UPGRADE_E2E_VARIANTS|v3FixtureVariantsOf/);
+        }
+    }
+});
+
+test('upgrade-e2e.sh runs every upgrade spec, or only the variant tests, and fails otherwise', () => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-e2e-bin-'));
+    fs.writeFileSync(path.join(bin, 'bun'), '#!/usr/bin/env bash\necho "$@"\n', { mode: 0o755 });
+    const run = (project, variantsOnly) =>
+        spawnSync('bash', [path.join(__dirname, 'upgrade-e2e.sh'), project], {
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+                UPGRADE_E2E_VARIANTS: 'true',
+                UPGRADE_E2E_VARIANTS_ONLY: variantsOnly,
+            },
+        });
+    const command = project => `run nx run ${project}:e2e --output-style=stream --`;
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        assert.equal(run(project, 'false').stdout.trim(), `${command(project)} ${specs.join(' ')}`);
+    }
+    const { spec, testNamePattern } = UPGRADE_VARIANT_TESTS;
+    assert.equal(
+        run('@vendure/cli', 'true').stdout.trim(),
+        `${command('@vendure/cli')} ${spec} --testNamePattern=${testNamePattern}`,
+    );
+    // Without specs, Nx would run the whole e2e target of the project.
+    for (const result of [run('@vendure/core', 'true'), run('@vendure/testing', 'false')]) {
+        assert.notEqual(result.status, 0);
+        assert.equal(result.stdout, '');
     }
 });
 
