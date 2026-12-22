@@ -23,7 +23,14 @@ export type FieldsDecoratorConfig<T extends VendureEntity> =
 
 const DEFAULT_DEPTH = 3;
 
-const cache = new TtlCache({ cacheSize: 500, ttl: 5 * 60 * 1000 });
+const cache = new TtlCache<string, string[]>({ cacheSize: 500, ttl: 5 * 60 * 1000 });
+
+/**
+ * Identifies the argument of each `@Relations()` usage in cache keys. Usages which pass the same
+ * entity class share an id, because they also share their results.
+ */
+const configIds = new WeakMap<FieldsDecoratorConfig<any>, number>();
+let nextConfigId = 0;
 
 /**
  * @description
@@ -140,24 +147,37 @@ export const Relations: <T extends VendureEntity>(data: FieldsDecoratorConfig<T>
         if (!isGraphQLResolveInfo(info)) {
             return [];
         }
-        const cacheKey = info.fieldName + '__' + (ctx.getArgByIndex(2).req.body.query as string);
+        const fields = graphqlFields(info);
+        const targetFields = isPaginatedListQuery(info) ? (fields.items ?? {}) : fields;
+        // The result depends only on the selected fields and the decorator's argument. The selected
+        // fields already account for aliases, fragments, `@include`/`@skip` and the operation being
+        // executed, none of which can be told apart by the text of the query.
+        const cacheKey = `${getConfigId(data)}__${JSON.stringify(targetFields)}`;
         const cachedResult = cache.get(cacheKey);
         if (cachedResult) {
-            return cachedResult;
+            return [...cachedResult];
         }
-        const fields = graphqlFields(info);
-        const targetFields = isPaginatedListQuery(info) ? fields.items ?? {} : fields;
         const entity = typeof data === 'function' ? data : data.entity;
-        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : data.depth ?? DEFAULT_DEPTH;
-        const omit = typeof data === 'function' ? [] : data.omit ?? [];
+        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : (data.depth ?? DEFAULT_DEPTH);
+        const omit = typeof data === 'function' ? [] : (data.omit ?? []);
         const relationFields = getRelationPaths(targetFields, entity, maxDepth);
         let result = unique(relationFields);
         for (const omitPath of omit) {
             result = result.filter(resultPath => !resultPath.startsWith(omitPath as string));
         }
         cache.set(cacheKey, result);
-        return result;
+        // Services add their own relations to the array they are given, so never hand out the cached one.
+        return [...result];
     });
+
+function getConfigId(config: FieldsDecoratorConfig<any>): number {
+    let id = configIds.get(config);
+    if (id === undefined) {
+        id = nextConfigId++;
+        configIds.set(config, id);
+    }
+    return id;
+}
 
 function getRelationPaths(
     fields: Record<string, Record<string, any>>,
