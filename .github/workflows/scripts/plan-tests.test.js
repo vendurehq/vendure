@@ -18,6 +18,7 @@ const {
     planFocusedUnit,
     planTests,
     planUnit,
+    SCOPES,
     SMOKE,
     TEST_ACTIONS,
     UPGRADE_SPECS,
@@ -175,6 +176,32 @@ test('the full plan has no unit or e2e jobs when Nx lists no affected projects',
     for (const db of Object.keys(CORE_SHARDS)) {
         assert.deepEqual(plan[`e2e-${db}`], []);
     }
+});
+
+test('each manual scope plans only its own matrices, with the same jobs as the full plan', () => {
+    const list = (_, target) => coreChange[target];
+    const full = outputs(planTests('run-many', { list }));
+    assert.deepEqual(outputs(planTests('run-many', { list, scope: 'full' })), full);
+    assert.equal(full['dashboard-e2e'].length, 4);
+    const databases = Object.keys(CORE_SHARDS).map(db => `e2e-${db}`);
+    assert.deepEqual(databases.sort(), ['e2e-mariadb', 'e2e-mysql', 'e2e-postgres', 'e2e-sqljs']);
+    const selected = { dashboard: ['dashboard-e2e'], 'cross-database': databases };
+    assert.deepEqual(Object.keys(selected), SCOPES);
+    for (const [scope, matrices] of Object.entries(selected)) {
+        const plan = outputs(planTests('run-many', { list, scope }));
+        const expected = Object.keys(full).map(key => [key, matrices.includes(key) ? full[key] : []]);
+        assert.deepEqual(plan, { ...Object.fromEntries(expected), plan: scope });
+    }
+});
+
+test('an unknown manual scope fails the plan', () => {
+    for (const scope of ['', 'dashbord', 'Dashboard', 'dashboard,full', 'constructor', 'focused']) {
+        assert.throws(() => planTests('run-many', { list: () => [], scope }), /Unknown scope/, scope);
+    }
+    const result = runScript(['run-many'], { SCOPE: 'dashbord' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Unknown scope "dashbord"/);
+    assert.equal(result.wroteOutput, false);
 });
 
 test('fails when Nx cannot list the projects', () => {
@@ -892,6 +919,50 @@ function runStep(script, env, failBun = '\0') {
     };
 }
 
+const workflow = fs.readFileSync(path.join(__dirname, '../build_and_test.yml'), 'utf8');
+
+/** @returns {string} The text of a job of build_and_test.yml. */
+function jobText(job) {
+    return workflow.split(/^ {4}(?=[\w-]+:$)/m).find(text => text.startsWith(`${job}:\n`));
+}
+
+test('the scope input has the scopes of the planner, and a missing scope is full', () => {
+    const options = ['full', ...SCOPES].map(scope => `                    - ${scope}\n`).join('');
+    assert.ok(
+        workflow.includes(`                default: full\n                options:\n${options}    push:\n`),
+    );
+    for (const job of ['detect-changes', 'all-passed']) {
+        assert.ok(jobText(job).includes(" SCOPE: ${{ inputs.scope || 'full' }}\n"), job);
+    }
+});
+
+// The matrices of an unselected scope are empty. These jobs have no matrix, so they check the scope.
+test('the jobs that belong to no scope run only in the full scope', () => {
+    for (const job of [
+        'codegen',
+        'build',
+        'package-schema',
+        'spec-types',
+        'dashboard-i18n',
+        'dashboard-lint',
+        'sonarqube',
+    ]) {
+        assert.match(jobText(job), /^ {8}if: (?:>-\s+)?\(inputs\.scope \|\| 'full'\) == 'full' && /m, job);
+    }
+});
+
+// GitHub matches a required check by its name on the head commit, and a manual run reports on the
+// same commit as the pull request.
+test('a scoped run has its own check name and concurrency group', () => {
+    const scoped = "inputs.scope && inputs.scope != 'full' &&";
+    assert.ok(
+        jobText('all-passed').includes(
+            ` name: \${{ ${scoped} format('manual {0} passed', inputs.scope) || 'all-passed' }}\n`,
+        ),
+    );
+    assert.ok(workflow.includes(`github.ref }}\${{ ${scoped} format(':{0}', inputs.scope) || '' }}\n`));
+});
+
 // The full plan runs each matrix entry through these steps.
 test('the full e2e steps of each database run the shard, the CLI specs or the plugins of a plan entry', () => {
     const full = outputs(planTests('run-many', { list: (_, target) => coreChange[target] }));
@@ -1012,6 +1083,7 @@ test('all-passed passes only when every job that the plan needs passed', () => {
     const script = stepScript('build_and_test.yml', 'all-passed', 'Check the results');
     const focusedPass = {
         FAILED: 'false',
+        SCOPE: 'full',
         FOCUSED: 'true',
         DETECT_CHANGES: 'success',
         PACKAGES: 'true',
@@ -1071,9 +1143,67 @@ test('all-passed passes only when every job that the plan needs passed', () => {
         0,
     );
     // The full plan keeps its rule: no job failed or was cancelled.
-    const full = { FAILED: 'false', FOCUSED: 'false', DETECT_CHANGES: 'success', PACKAGES: 'true' };
+    const full = {
+        FAILED: 'false',
+        SCOPE: 'full',
+        FOCUSED: 'false',
+        DETECT_CHANGES: 'success',
+        PACKAGES: 'true',
+    };
     assert.equal(check(full), 0);
     assert.notEqual(check({ ...full, FAILED: 'true' }), 0);
+});
+
+test('the check of a scoped run passes only when every job of the scope passed', () => {
+    const script = stepScript('build_and_test.yml', 'all-passed', 'Check the results');
+    const check = env => runStep(script, env).status;
+    const scopes = {
+        dashboard: ['DASHBOARD_SHARDS'],
+        'cross-database': ['E2E_SQLJS', 'E2E_MARIADB', 'E2E_MYSQL', 'E2E_POSTGRES'],
+    };
+    assert.deepEqual(Object.keys(scopes), SCOPES);
+    const skipped = Object.fromEntries(
+        Object.values(scopes)
+            .flat()
+            .map(job => [job, 'skipped']),
+    );
+    for (const [scope, jobs] of Object.entries(scopes)) {
+        const passed = {
+            FAILED: 'false',
+            SCOPE: scope,
+            FOCUSED: 'false',
+            DETECT_CHANGES: 'success',
+            PACKAGES: 'true',
+            DASHBOARD: 'true',
+            PLAN: scope,
+            ...skipped,
+            ...Object.fromEntries(jobs.map(job => [job, 'success'])),
+        };
+        assert.equal(check(passed), 0, scope);
+        for (const change of [
+            { FAILED: 'true' },
+            { DETECT_CHANGES: 'failure' },
+            { PLAN: '' },
+            { PLAN: 'full' },
+            { SCOPE: '' },
+            { SCOPE: 'unknown', PLAN: 'unknown' },
+            ...jobs.flatMap(job =>
+                ['skipped', 'cancelled', 'failure', ''].map(result => ({ [job]: result })),
+            ),
+        ]) {
+            assert.notEqual(check({ ...passed, ...change }), 0, `${scope} ${JSON.stringify(change)}`);
+        }
+    }
+    // Each result comes from the job that the scope runs.
+    for (const [name, job] of [
+        ['DASHBOARD_SHARDS', 'dashboard-e2e'],
+        ['E2E_SQLJS', 'e2e-sqljs'],
+        ['E2E_MARIADB', 'e2e-mariadb'],
+        ['E2E_MYSQL', 'e2e-mysql'],
+        ['E2E_POSTGRES', 'e2e-postgres'],
+    ]) {
+        assert.ok(jobText('all-passed').includes(` ${name}: \${{ needs.${job}.result }}\n`), name);
+    }
 });
 
 // The commit IDs that git gets from the workflow and from git itself.

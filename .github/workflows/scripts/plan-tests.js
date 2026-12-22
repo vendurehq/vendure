@@ -14,6 +14,9 @@
 //   when no project with an e2e target is affected.
 // - The Dashboard Playwright tests run in the shards of dashboard-e2e-plan.js.
 //
+// A manual run can select one scope of the full plan (SCOPE): `dashboard` prints only the
+// `dashboard-e2e` matrix, and `cross-database` prints only the `e2e-<db>` matrices.
+//
 // The focused plan is for pull requests to major (FOCUSED=true). Its unit tests run in the same three
 // parts, in the `focused-unit` matrix. Each of its other jobs is one job. All of them use Node 22, and
 // the e2e job uses sqljs. `planFocused` explains the selection.
@@ -658,26 +661,37 @@ function focusedPlan(changes, list, projectName) {
     });
 }
 
+/** The scopes of a manual run other than `full`. Each one is also the name of its plan. */
+const SCOPES = ['dashboard', 'cross-database'];
+
 /**
  * @param {string} nxCommand
  * @param {{
  *   list?: (nxCommand: string, target: string, files?: string[]) => string[],
  *   changes?: Array<{ status: string, file: string }>,
  *   projectName?: (packageDir: string) => string,
- * }} options `changes` selects the focused plan.
+ *   scope?: string,
+ * }} options `changes` selects the focused plan. `scope` selects a part of the full plan.
  * @returns {string[]} The lines for GITHUB_OUTPUT.
  */
-function planTests(nxCommand, { list = listProjects, changes, projectName = readProjectName } = {}) {
+function planTests(
+    nxCommand,
+    { list = listProjects, changes, projectName = readProjectName, scope = 'full' } = {},
+) {
     if (changes) {
         return focusedOutputs(focusedPlan(changes, list, projectName));
     }
+    if (scope !== 'full' && !SCOPES.includes(scope)) {
+        throw new Error(`Unknown scope "${scope}". Use "full", ${SCOPES.map(s => `"${s}"`).join(' or ')}.`);
+    }
+    const unit = scope === 'full' ? planUnit(list(nxCommand, 'test')) : [];
+    const dashboardE2e = scope === 'cross-database' ? [] : planDashboardE2e();
+    const e2eProjects = scope === 'dashboard' ? [] : list(nxCommand, 'e2e');
     return [
-        'plan=full',
-        `unit=${JSON.stringify(planUnit(list(nxCommand, 'test')))}`,
-        `dashboard-e2e=${JSON.stringify(planDashboardE2e())}`,
-        ...Object.entries(planE2e(list(nxCommand, 'e2e'))).map(
-            ([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`,
-        ),
+        `plan=${scope}`,
+        `unit=${JSON.stringify(unit)}`,
+        `dashboard-e2e=${JSON.stringify(dashboardE2e)}`,
+        ...Object.entries(planE2e(e2eProjects)).map(([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`),
     ];
 }
 
@@ -704,7 +718,7 @@ if (require.main === module) {
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, describeFocused(plan));
         }
     } else {
-        lines = planTests(process.argv[2]);
+        lines = planTests(process.argv[2], { scope: process.env.SCOPE });
     }
     if (process.env.GITHUB_OUTPUT) {
         fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
@@ -723,6 +737,7 @@ module.exports = {
     CORE_AREAS,
     CORE_SHARDS,
     DASHBOARD_AREAS,
+    SCOPES,
     SMOKE,
     TEST_ACTIONS,
     UPGRADE_SPECS,
