@@ -1866,7 +1866,7 @@
                   "title": "MapToSearchResult",
                   "slug": "map-to-search-result",
                   "file": "docs/reference/typescript-api/default-search-plugin/map-to-search-result.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-22T23:33:15+01:00"
                 },
                 {
                   "title": "MysqlSearchStrategy",
@@ -1963,6 +1963,12 @@
                   "slug": "sql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
                   "lastModified": "2026-12-22T00:12:25Z"
+                },
+                {
+                  "title": "ToSearchPurchasableStatus",
+                  "slug": "to-search-purchasable-status",
+                  "file": "docs/reference/typescript-api/default-search-plugin/to-search-purchasable-status.mdx",
+                  "lastModified": "2026-12-22T23:33:15+01:00"
                 }
               ],
               "lastModified": "2026-12-21T22:26:48Z"
@@ -4459,6 +4465,12 @@
                   "slug": "kit-component",
                   "file": "docs/reference/typescript-api/service-helpers/kit-component.mdx",
                   "lastModified": "2026-12-21T22:26:48Z"
+                },
+                {
+                  "title": "MarketOfferResolver",
+                  "slug": "market-offer-resolver",
+                  "file": "docs/reference/typescript-api/service-helpers/market-offer-resolver.mdx",
+                  "lastModified": "2026-12-22T23:33:15+01:00"
                 },
                 {
                   "title": "OrderModifier",
