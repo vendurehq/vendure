@@ -1,4 +1,5 @@
 import type { Fix } from '@vendure/common/lib/command';
+import { SEED_PART_LABELS, SeedPart } from '@vendure/common/lib/seed-sentinel';
 
 /**
  * @description
@@ -9,12 +10,20 @@ import type { Fix } from '@vendure/common/lib/command';
  *   `{preset, option, reason}`.
  * - `core.preset-database-not-empty`: the database already has setup data or a preset sentinel.
  *   Details: {@link PresetDatabaseNotEmptyDetails}.
- * - `core.scenario-invalid`: a scenario pack could not be loaded, or its manifest is invalid.
- *   Details: `{package, reason}`.
- * - `core.scenario-preset-mismatch`: the database was not seeded with the scenario's preset.
- *   Details: `{scenario, preset, appliedPreset?}`.
- * - `core.scenario-already-seeded`: the database was already seeded with a scenario. Details:
- *   `{appliedScenario}`.
+ * - `core.seed-pack-invalid`: a seed pack could not be loaded, or is not valid. Details:
+ *   `{source, reason}`.
+ * - `core.seed-answer-invalid`: an answer for a seed pack is missing, unknown or invalid. Details:
+ *   `{pack, answer, reason}`.
+ * - `core.seed-regions-invalid`: the regions do not fit together, or do not fit the Markets of the
+ *   database. Details: `{reason}`.
+ * - `core.seed-already-seeded`: the part was already seeded, or came with a restored database.
+ *   Details: `{part, name}`.
+ * - `core.seed-part-unfinished`: the work after the commit of an earlier part is not done. Details:
+ *   `{part, unfinished}`.
+ * - `core.seed-shop-not-empty`: the database already holds data the part cannot be added to.
+ *   Details: `{part, reason}`.
+ * - `core.seed-after-commit-failed`: the data was committed, and the work after it failed. The next
+ *   run repeats that work. Details: `{part, pack, reason}`.
  *
  * @docsCategory import-export
  * @docsPage Presets
@@ -24,9 +33,13 @@ export type SeedErrorCode =
     | 'core.preset-unknown'
     | 'core.preset-invalid-option'
     | 'core.preset-database-not-empty'
-    | 'core.scenario-invalid'
-    | 'core.scenario-preset-mismatch'
-    | 'core.scenario-already-seeded';
+    | 'core.seed-pack-invalid'
+    | 'core.seed-answer-invalid'
+    | 'core.seed-regions-invalid'
+    | 'core.seed-already-seeded'
+    | 'core.seed-part-unfinished'
+    | 'core.seed-shop-not-empty'
+    | 'core.seed-after-commit-failed';
 
 /**
  * @description
@@ -54,14 +67,21 @@ export interface PresetDatabaseNotEmptyDetails {
     taxCategories: number;
     shippingMethods: number;
     products: number;
+    orders: number;
+    customers: number;
     stores: number;
-    /** The preset recorded in the `vendure.seed.preset` sentinel, if one was applied. */
+    /** The preset recorded in the `vendure.seed.regions` sentinel, if one was applied. */
     appliedPreset?: string;
+    /** The name of the copy the database was restored from, if its sentinel says so. */
+    restoredFrom?: string;
 }
+
+/** The numbers of {@link PresetDatabaseNotEmptyDetails}. */
+export type SeedRowCounts = Omit<PresetDatabaseNotEmptyDetails, 'appliedPreset' | 'restoredFrom'>;
 
 /**
  * @description
- * An error thrown by {@link applyPreset} or {@link seedScenario}. It carries a namespaced
+ * An error thrown by {@link applyPreset}, {@link seedRegions} or {@link seedPack}. It carries a namespaced
  * {@link SeedErrorCode}, the details the message was built from, and fixes.
  *
  * @docsCategory import-export
@@ -72,13 +92,22 @@ export class SeedError<Details = any> extends Error {
     readonly vendureCode: SeedErrorCode;
     readonly details: Details;
     readonly fix: SeedErrorFix[];
+    /** The error behind this one, if there is one. */
+    readonly cause?: unknown;
 
-    constructor(options: { code: SeedErrorCode; message: string; details: Details; fix?: SeedErrorFix[] }) {
+    constructor(options: {
+        code: SeedErrorCode;
+        message: string;
+        details: Details;
+        fix?: SeedErrorFix[];
+        cause?: unknown;
+    }) {
         super(options.message);
         this.name = 'SeedError';
         this.vendureCode = options.code;
         this.details = options.details;
         this.fix = options.fix ?? [];
+        this.cause = options.cause;
     }
 }
 
@@ -96,16 +125,20 @@ export function isSeedError(error: unknown): error is SeedError {
     return (
         error instanceof Error &&
         typeof code === 'string' &&
-        (code.startsWith('core.preset-') || code.startsWith('core.scenario-'))
+        (code.startsWith('core.preset-') || code.startsWith('core.seed-'))
     );
 }
 
 export function presetDatabaseNotEmptyError(details: PresetDatabaseNotEmptyDetails) {
+    let problem = `already has setup data (${describeRowCounts(details)})`;
+    if (details.appliedPreset) {
+        problem = `was already seeded with the "${details.appliedPreset}" preset`;
+    } else if (details.restoredFrom) {
+        problem = `was restored from "${details.restoredFrom}"`;
+    }
     return new SeedError({
         code: 'core.preset-database-not-empty',
-        message: details.appliedPreset
-            ? `The database was already seeded with the "${details.appliedPreset}" preset. A preset runs once, on an empty database.`
-            : `The database already has setup data (${describeExisting(details)}). A preset runs once, on an empty database.`,
+        message: `The database ${problem}. A preset runs once, on an empty database.`,
         details,
         fix: [
             {
@@ -134,59 +167,82 @@ export function presetInvalidOptionError(preset: string, option: string, reason:
     });
 }
 
-export function scenarioInvalidError(pkg: string, reason: string) {
+export function seedPackInvalidError(source: string, reason: string) {
     return new SeedError({
-        code: 'core.scenario-invalid',
-        message: `The scenario package "${pkg}" ${reason}.`,
-        details: { package: pkg, reason },
+        code: 'core.seed-pack-invalid',
+        message: `"${source}" ${reason}.`,
+        details: { source, reason },
     });
 }
 
-export function scenarioPresetMismatchError(details: {
-    scenario: string;
-    preset: string;
-    appliedPreset?: string;
-}) {
-    const { scenario, preset, appliedPreset } = details;
+export function seedAnswerInvalidError(pack: string, answer: string, reason: string) {
     return new SeedError({
-        code: 'core.scenario-preset-mismatch',
-        message: appliedPreset
-            ? `The "${scenario}" scenario builds on the "${preset}" preset, but the database was seeded with the "${appliedPreset}" preset.`
-            : `The "${scenario}" scenario builds on the "${preset}" preset, which has not been applied to the database.`,
-        details,
-        fix: [
-            {
-                description: appliedPreset
-                    ? 'Seed this scenario into a new, empty database.'
-                    : `Apply the "${preset}" preset first.`,
-            },
-        ],
+        code: 'core.seed-answer-invalid',
+        message: `The "${answer}" answer for the "${pack}" seed pack ${reason}.`,
+        details: { pack, answer, reason },
     });
 }
 
-export function scenarioAlreadySeededError(appliedScenario: string) {
+export function seedRegionsInvalidError(reason: string) {
     return new SeedError({
-        code: 'core.scenario-already-seeded',
-        message: `The database was already seeded with the "${appliedScenario}" scenario. A scenario is seeded once.`,
-        details: { appliedScenario },
+        code: 'core.seed-regions-invalid',
+        message: `The regions cannot be seeded: ${reason}.`,
+        details: { reason },
     });
 }
 
-function describeExisting(details: PresetDatabaseNotEmptyDetails): string {
+export function seedAlreadySeededError(part: SeedPart, name: string) {
+    return new SeedError({
+        code: 'core.seed-already-seeded',
+        message: `The database already has its ${SEED_PART_LABELS[part]}, from "${name}". Each part is seeded once.`,
+        details: { part, name },
+    });
+}
+
+export function seedPartUnfinishedError(part: SeedPart, unfinished: SeedPart) {
+    return new SeedError({
+        code: 'core.seed-part-unfinished',
+        message: `The work for the ${SEED_PART_LABELS[unfinished]} must finish before the ${SEED_PART_LABELS[part]} can be seeded.`,
+        details: { part, unfinished },
+    });
+}
+
+export function seedShopNotEmptyError(part: SeedPart, reason: string) {
+    return new SeedError({
+        code: 'core.seed-shop-not-empty',
+        message: `The ${SEED_PART_LABELS[part]} cannot be seeded, because the database already has data (${reason}).`,
+        details: { part, reason },
+    });
+}
+
+export function seedAfterCommitFailedError(part: SeedPart, pack: string, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    return new SeedError({
+        code: 'core.seed-after-commit-failed',
+        message: `The data of the "${pack}" seed pack is in the database, but the work after it failed: ${reason}. The next run repeats that work.`,
+        details: { part, pack, reason },
+        cause,
+    });
+}
+
+/** For example "3 countries, 1 zone", or an empty string when there is nothing. */
+export function describeRowCounts(counts: Partial<SeedRowCounts>): string {
     const parts: string[] = [];
-    const add = (count: number, one: string, many: string) => {
+    const add = (count: number | undefined, one: string, many: string) => {
         if (count) {
             parts.push(`${count} ${count === 1 ? one : many}`);
         }
     };
-    add(details.countries, 'country', 'countries');
-    add(details.zones, 'zone', 'zones');
-    add(details.taxCategories, 'tax category', 'tax categories');
-    add(details.taxRates, 'tax rate', 'tax rates');
-    add(details.shippingMethods, 'shipping method', 'shipping methods');
-    add(details.products, 'product', 'products');
-    if (details.stores > 1) {
-        parts.push(`${details.stores} stores`);
+    add(counts.countries, 'country', 'countries');
+    add(counts.zones, 'zone', 'zones');
+    add(counts.taxCategories, 'tax category', 'tax categories');
+    add(counts.taxRates, 'tax rate', 'tax rates');
+    add(counts.shippingMethods, 'shipping method', 'shipping methods');
+    add(counts.products, 'product', 'products');
+    add(counts.orders, 'order', 'orders');
+    add(counts.customers, 'customer', 'customers');
+    if ((counts.stores ?? 0) > 1) {
+        parts.push(`${String(counts.stores)} stores`);
     }
     return parts.join(', ');
 }

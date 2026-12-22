@@ -1,5 +1,13 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Permission } from '@vendure/common/lib/generated-types';
+import {
+    parseSeedSentinel,
+    SEED_PARTS,
+    SEED_SENTINEL_KEYS,
+    SEED_SETTINGS_NAMESPACE,
+    SeedPart,
+    SeedSentinels,
+} from '@vendure/common/lib/seed-sentinel';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { SettingsStoreScopes } from '../../../config/settings-store/settings-store-types';
@@ -7,70 +15,10 @@ import { SettingsStoreService } from '../settings-store/settings-store.service';
 
 /**
  * @description
- * The settings-store namespace of the seed sentinels.
- *
- * @docsCategory import-export
- * @docsPage Seed sentinels
- * @since 4.0.0
- */
-export const SEED_SETTINGS_NAMESPACE = 'vendure.seed';
-
-/**
- * @description
- * The settings-store key that records the base-data preset a database was seeded with.
- *
- * @docsCategory import-export
- * @docsPage Seed sentinels
- * @since 4.0.0
- */
-export const SEED_PRESET_KEY = `${SEED_SETTINGS_NAMESPACE}.preset`;
-
-/**
- * @description
- * The settings-store key that records the scenario a database was seeded with.
- *
- * @docsCategory import-export
- * @docsPage Seed sentinels
- * @since 4.0.0
- */
-export const SEED_SCENARIO_KEY = `${SEED_SETTINGS_NAMESPACE}.scenario`;
-
-/**
- * @description
- * The value of the `vendure.seed.preset` sentinel.
- *
- * @docsCategory import-export
- * @docsPage Seed sentinels
- * @since 4.0.0
- */
-export interface SeedPresetSentinel {
-    name: string;
-    options: Record<string, string>;
-    /** An ISO 8601 date-time string. */
-    appliedAt: string;
-}
-
-/**
- * @description
- * The value of the `vendure.seed.scenario` sentinel.
- *
- * @docsCategory import-export
- * @docsPage Seed sentinels
- * @since 4.0.0
- */
-export interface SeedScenarioSentinel {
-    name: string;
-    package: string;
-    version: string;
-    /** An ISO 8601 date-time string. */
-    appliedAt: string;
-}
-
-/**
- * @description
- * Reads and writes the seed sentinels. A sentinel records that a seed ran against this database. It
- * is written in the same transaction as the seeded data, so the data and the sentinel commit
- * together or not at all.
+ * Reads and writes the seed sentinels. A sentinel records that one {@link SeedPart} was seeded into
+ * this database, with the source of the seed code, its version and the answers. It is first written
+ * in the same transaction as the seeded data, so the data and the sentinel commit together or not
+ * at all.
  *
  * The keys are global, read-only over the GraphQL API, and readable by the SuperAdmin only.
  *
@@ -85,46 +33,46 @@ export class SeedSentinelService implements OnModuleInit {
     onModuleInit() {
         this.settingsStoreService.register({
             namespace: SEED_SETTINGS_NAMESPACE,
-            fields: [
-                {
-                    name: 'preset',
-                    scope: SettingsStoreScopes.global,
-                    readonly: true,
-                    requiresPermission: Permission.SuperAdmin,
-                },
-                {
-                    name: 'scenario',
-                    scope: SettingsStoreScopes.global,
-                    readonly: true,
-                    requiresPermission: Permission.SuperAdmin,
-                },
-            ],
+            fields: SEED_PARTS.map(name => ({
+                name,
+                scope: SettingsStoreScopes.global,
+                readonly: true,
+                requiresPermission: Permission.SuperAdmin,
+            })),
         });
     }
 
-    getPresetSentinel(ctx: RequestContext): Promise<SeedPresetSentinel | undefined> {
-        return this.settingsStoreService.get<SeedPresetSentinel>(ctx, SEED_PRESET_KEY);
-    }
-
-    getScenarioSentinel(ctx: RequestContext): Promise<SeedScenarioSentinel | undefined> {
-        return this.settingsStoreService.get<SeedScenarioSentinel>(ctx, SEED_SCENARIO_KEY);
+    /**
+     * @description
+     * The sentinel of a part, or `undefined` when the part has not been seeded.
+     */
+    async get<P extends SeedPart>(ctx: RequestContext, part: P): Promise<SeedSentinels[P]> {
+        return parseSeedSentinel(part, await this.settingsStoreService.get(ctx, SEED_SENTINEL_KEYS[part]));
     }
 
     /**
-     * Writes the preset sentinel. Call it inside the transaction that seeds the data.
+     * @description
+     * The sentinels of every part.
      */
-    async setPresetSentinel(ctx: RequestContext, value: SeedPresetSentinel): Promise<void> {
-        await this.write(ctx, SEED_PRESET_KEY, value);
+    async getAll(ctx: RequestContext): Promise<SeedSentinels> {
+        return {
+            regions: await this.get(ctx, 'regions'),
+            structure: await this.get(ctx, 'structure'),
+            sampleData: await this.get(ctx, 'sampleData'),
+        };
     }
 
     /**
-     * Writes the scenario sentinel. Call it inside the transaction that seeds the data.
+     * @description
+     * Writes the sentinel of a part. The first time, call it inside the transaction that seeds the
+     * data.
      */
-    async setScenarioSentinel(ctx: RequestContext, value: SeedScenarioSentinel): Promise<void> {
-        await this.write(ctx, SEED_SCENARIO_KEY, value);
-    }
-
-    private async write(ctx: RequestContext, key: string, value: object): Promise<void> {
+    async set<P extends SeedPart>(
+        ctx: RequestContext,
+        part: P,
+        value: NonNullable<SeedSentinels[P]>,
+    ): Promise<void> {
+        const key = SEED_SENTINEL_KEYS[part];
         // `set()` reports a failure in its result instead of throwing. A sentinel that is not
         // written must roll the seed back, so the failure is thrown here.
         const result = await this.settingsStoreService.set(ctx, key, value as any);

@@ -138,7 +138,7 @@ describe('runCreate() when the install fails', () => {
         expect(error?.fix).toContain('Your choices are kept in .vendure/create.json.');
         expect(error?.fix).not.toContain('agent files');
         expect(readJson(path.join(options.projectDir, CREATE_RECORD_PATH))).toMatchObject({
-            preset: { name: 'uk', options: {} },
+            seed: { regions: [{ preset: 'uk', options: {} }] },
         });
         expect(events.slice(0, 3)).toEqual([
             'start: Writing the project in ' + options.projectDir,

@@ -1,26 +1,26 @@
+import {
+    parseSeedSentinel,
+    SEED_IN_USE_TABLES,
+    SEED_SENTINEL_KEYS,
+    SeedPart,
+    SeedSentinels,
+} from '@vendure/common/lib/seed-sentinel';
 import type { VendureConfig } from '@vendure/core';
 
 import { requireFromProjectCore } from '../../shared/project-core.js';
 
-/** The settings-store keys of the seed sentinels, as `@vendure/core` registers them. */
-export const SEED_PRESET_KEY = 'vendure.seed.preset';
-export const SEED_SCENARIO_KEY = 'vendure.seed.scenario';
-
+/** What the database says about earlier seeds, and whether it can still be seeded. */
 export interface SeedState {
-    preset?: { name: string; options?: Record<string, string> };
-    scenario?: { name: string; package?: string; version?: string };
-    /** Whether the database has none of the setup data a preset creates. */
-    empty: boolean;
+    sentinels: SeedSentinels;
+    /** Any country, zone, tax category, tax rate or shipping method. */
+    hasSetupData: boolean;
+    /** Any product, order or customer. */
+    hasShopData: boolean;
+    hasSeveralStores: boolean;
 }
 
 /**
- * The tables whose rows show that a database was set up. Payment methods are not among them: a
- * payment plugin can create its method when it starts.
- */
-const SETUP_TABLES = ['region', 'zone', 'tax_category', 'tax_rate', 'shipping_method', 'product'] as const;
-
-/**
- * Reads the seed sentinels and whether the database is empty, over a plain database connection.
+ * Reads the seed sentinels and whether the database is in use, over a plain database connection.
  * It loads no entities and does not bootstrap Vendure, so it stays fast enough to run on every
  * `vendure dev` start.
  */
@@ -48,31 +48,34 @@ export async function readSeedState(config: VendureConfig, cwd?: string): Promis
             .select('t.key', 'key')
             .addSelect('t.value', 'value')
             .from(table('settings_store_entry'), 't')
-            .where('t.key IN (:...keys)', { keys: [SEED_PRESET_KEY, SEED_SCENARIO_KEY] })
+            .where('t.key IN (:...keys)', { keys: Object.values(SEED_SENTINEL_KEYS) })
             // Global settings have an empty scope.
             .andWhere("(t.scope = '' OR t.scope IS NULL)")
             .getRawMany<{ key: string; value: unknown }>();
-        const valueOf = (key: string) => parseJson(rows.find(r => r.key === key)?.value);
+        const sentinel = <P extends SeedPart>(part: P) =>
+            parseSeedSentinel(part, parseJson(rows.find(r => r.key === SEED_SENTINEL_KEYS[part])?.value));
 
-        let empty = true;
-        for (const name of SETUP_TABLES) {
-            const row = await query().select('1', 'found').from(table(name), 't').limit(1).getRawOne();
-            if (row) {
-                empty = false;
-                break;
+        const hasRows = async (tables: string[]) => {
+            for (const name of tables) {
+                if (await query().select('1', 'found').from(table(name), 't').limit(1).getRawOne()) {
+                    return true;
+                }
             }
-        }
-        if (empty) {
-            const stores = await query()
-                .select('COUNT(*)', 'count')
-                .from(table('store'), 't')
-                .getRawOne<{ count: string | number }>();
-            empty = Number(stores?.count ?? 0) <= 1;
-        }
+            return false;
+        };
+        const stores = await query()
+            .select('COUNT(*)', 'count')
+            .from(table('store'), 't')
+            .getRawOne<{ count: string | number }>();
         return {
-            preset: asNamed(valueOf(SEED_PRESET_KEY)),
-            scenario: asNamed(valueOf(SEED_SCENARIO_KEY)),
-            empty,
+            sentinels: {
+                regions: sentinel('regions'),
+                structure: sentinel('structure'),
+                sampleData: sentinel('sampleData'),
+            },
+            hasSetupData: await hasRows(Object.values(SEED_IN_USE_TABLES.setup)),
+            hasShopData: await hasRows(Object.values(SEED_IN_USE_TABLES.shop)),
+            hasSeveralStores: Number(stores?.count ?? 0) > 1,
         };
     } finally {
         await dataSource.destroy();
@@ -86,12 +89,7 @@ function parseJson(value: unknown): unknown {
     try {
         return JSON.parse(value);
     } catch {
-        return undefined;
+        // Returns the raw string. `parseSeedSentinel()` treats it as a restored sentinel.
+        return value;
     }
-}
-
-function asNamed<T extends { name: string }>(value: unknown): T | undefined {
-    return typeof value === 'object' && value !== null && typeof (value as T).name === 'string'
-        ? (value as T)
-        : undefined;
 }

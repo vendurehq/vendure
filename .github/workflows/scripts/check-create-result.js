@@ -76,7 +76,7 @@ assert(pkg.scripts.dev === 'vendure dev', `Unexpected dev script: ${pkg.scripts.
 assert(pkg.vendure.cli.plugins.includes('@vendure/cloud'), 'Expected @vendure/cloud as a CLI plugin');
 
 const record = JSON.parse(fs.readFileSync(path.join(serverDir, '.vendure/create.json'), 'utf-8'));
-assert(record.version === 1, `Unexpected record version ${record.version}`);
+assert(record.version === 2, `Unexpected record version ${record.version}`);
 assert(record.packageManager === packageManager, `Unexpected record packageManager ${record.packageManager}`);
 assert(record.storefront === storefront, `Unexpected record storefront ${record.storefront}`);
 

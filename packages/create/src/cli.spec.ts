@@ -212,12 +212,10 @@ describe('create --yes --json', () => {
         expect(parsed).toEqual({
             result: 'ok',
             record: {
-                version: 1,
+                version: 2,
                 createdWith: '4.0.0-test',
                 packageManager: 'pnpm',
-                preset: null,
-                scenario: null,
-                features: [],
+                seed: { regions: [], structure: null, sampleData: null },
                 storefront: null,
                 // The clients create wrote files for. `agentFiles.failed` says which are incomplete.
                 agents: ['claude', 'cursor', 'vscode', 'codex'],
@@ -259,8 +257,15 @@ describe('create choices', () => {
         const recordPath = path.join(workDir, 'with-scenario', CREATE_RECORD_PATH);
         expect(JSON.parse(fs.readFileSync(recordPath, 'utf-8'))).toMatchObject({
             packageManager: 'bun',
-            preset: { name: 'uk', options: {} },
-            scenario: { name: 'demo', package: '@example/scenario-demo', version: '1.0.0' },
+            seed: {
+                regions: [{ preset: 'uk', options: {} }],
+                structure: null,
+                sampleData: {
+                    name: 'demo',
+                    source: { type: 'package', package: '@example/scenario-demo', version: '1.0.0' },
+                    answers: {},
+                },
+            },
             agents: [],
         });
         const pkg = JSON.parse(fs.readFileSync(path.join(workDir, 'with-scenario/package.json'), 'utf-8'));

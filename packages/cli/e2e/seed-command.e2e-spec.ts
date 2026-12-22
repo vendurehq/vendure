@@ -4,12 +4,14 @@
  */
 import type { CommandEnvelope } from '@vendure/common/lib/command';
 import { CREATE_RECORD_PATH } from '@vendure/common/lib/create-record';
+import { restoredSeedSentinels } from '@vendure/common/lib/seed-sentinel';
 import * as fs from 'fs-extra';
 import { spawnSync } from 'node:child_process';
 import * as path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../src/command-host/__tests__/command-harness.js';
+import { CLI_SEED_PACKS } from '../src/commands/seed/cli-seed-packs.js';
 import { seedDefinition } from '../src/commands/seed/seed.command.js';
 
 import { config } from './fixtures/seed-project/src/vendure-config.js';
@@ -19,6 +21,12 @@ const DB_PATH = path.join(PROJECT_DIR, 'seed.db');
 const PRISTINE_DB_PATH = path.join(PROJECT_DIR, 'seed.pristine.db');
 const RECORD_PATH = path.join(PROJECT_DIR, CREATE_RECORD_PATH);
 const BROKEN_CONFIG = './src/vendure-config-broken.ts';
+const NEW_PLUGIN_CONFIG = './src/vendure-config-new-plugin.ts';
+
+const UK = { preset: 'uk', options: {} };
+const SOURCE = { type: 'package', package: './seed-pack', version: '1.0.0' };
+const SHOP = { name: 'shop', source: SOURCE, answers: { locations: ['Berlin'] } };
+const DEMO = { name: 'demo', source: SOURCE, answers: {} };
 
 /**
  * Runs `vendure seed --json` with the built CLI in a new process. Vendure keeps the plugins of its
@@ -45,16 +53,30 @@ function seed(input: Record<string, unknown>) {
     return runCommandInHarness(seedDefinition, input, { projectRoot: PROJECT_DIR });
 }
 
-async function writeRecord(fields: { preset: unknown; scenario: unknown }) {
+async function writeRecord(parts: { regions?: unknown[]; structure?: unknown; sampleData?: unknown }) {
     await fs.outputJson(RECORD_PATH, {
-        version: 1,
+        version: 2,
         createdWith: '4.0.0',
         packageManager: 'npm',
-        features: [],
+        seed: { regions: [], structure: null, sampleData: null, ...parts },
         storefront: null,
         agents: [],
-        ...fields,
     });
+}
+
+async function execute(sql: string, ...params: unknown[]): Promise<void> {
+    const Database: any = (await import('better-sqlite3')).default;
+    const db = new Database(DB_PATH);
+    try {
+        db.prepare(sql).run(...params);
+    } finally {
+        db.close();
+    }
+}
+
+async function sentinels(): Promise<Record<string, any>> {
+    const rows = await query("SELECT key, value FROM settings_store_entry WHERE key LIKE 'vendure.seed.%'");
+    return Object.fromEntries(rows.map(row => [row.key.replace('vendure.seed.', ''), JSON.parse(row.value)]));
 }
 
 /** Opens the seeded database read-only, to check what a run wrote. */
@@ -89,7 +111,7 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
         process.chdir(PROJECT_DIR);
         await fs.copy(PRISTINE_DB_PATH, DB_PATH);
         await fs.remove(path.join(PROJECT_DIR, '.vendure'));
-        delete process.env.SEED_SCENARIO_FAIL;
+        delete process.env.SEED_PACK_FAIL;
     });
 
     afterAll(async () => {
@@ -115,10 +137,7 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
             expect(result.envelope.output).toMatchObject({
                 preset: { status: 'applied', name: 'uk', created: { zones: 1, taxRates: 3 } },
             });
-            const rows = await query(
-                "SELECT value FROM settings_store_entry WHERE key = 'vendure.seed.preset'",
-            );
-            expect(JSON.parse(rows[0].value)).toMatchObject({ name: 'uk', options: {} });
+            expect((await sentinels()).regions).toMatchObject({ state: 'complete', regions: [UK] });
         });
 
         it('asks for a missing required option', async () => {
@@ -154,6 +173,12 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
 
             expect(result.envelope.error?.code).toBe('seed.conflicting-options');
         });
+
+        it.each([true, false])('rejects sampleData: %s without --first-run', async sampleData => {
+            const result = await seed({ preset: 'uk', sampleData });
+
+            expect(result.envelope.error?.code).toBe('seed.conflicting-options');
+        });
     });
 
     describe('seed --first-run', () => {
@@ -163,14 +188,14 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
             expect(result.envelope.status).toBe('ok');
             expect(result.envelope.output).toMatchObject({
                 preset: { status: 'skipped' },
+                structure: { status: 'skipped' },
                 scenario: { status: 'skipped' },
             });
         });
 
         it('applies the recorded preset once, then returns at once', async () => {
             await writeRecord({
-                preset: { name: 'single-country', options: { country: 'NZ', currency: 'NZD' } },
-                scenario: null,
+                regions: [{ preset: 'single-country', options: { country: 'NZ', currency: 'NZD' } }],
             });
 
             const first = await seed({ firstRun: true });
@@ -191,45 +216,338 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
             expect(zones).toEqual([{ name: 'NZ' }]);
         });
 
-        it('applies the preset and the scenario, and retries only a failed scenario', async () => {
-            await writeRecord({
-                preset: { name: 'uk', options: {} },
-                scenario: { name: 'demo', package: './scenario-pack', version: '1.0.0' },
+        it('seeds the regions, the structure and the sample data, each once', async () => {
+            await writeRecord({ regions: [UK], structure: SHOP, sampleData: DEMO });
+
+            const first = await seed({ firstRun: true });
+            expect(first.envelope.status).toBe('ok');
+            expect(first.envelope.output).toMatchObject({
+                preset: { status: 'applied', name: 'uk', created: { zones: 1 } },
+                structure: { status: 'applied', name: 'shop' },
+                scenario: { status: 'applied', name: 'demo' },
+            });
+            expect(await query("SELECT id FROM stock_location WHERE name = 'Berlin'")).toHaveLength(1);
+            expect(await sentinels()).toEqual({
+                regions: expect.objectContaining({ state: 'complete', regions: [UK] }),
+                structure: expect.objectContaining({ state: 'complete', ...SHOP }),
+                sampleData: expect.objectContaining({ state: 'complete', ...DEMO }),
             });
 
-            process.env.SEED_SCENARIO_FAIL = 'true';
+            const again = await seed({ firstRun: true });
+            expect(again.envelope.output).toEqual({
+                preset: { status: 'already-applied', name: 'uk' },
+                structure: { status: 'already-applied', name: 'shop' },
+                scenario: { status: 'already-applied', name: 'demo' },
+            });
+        });
+
+        it('rolls back a part that fails, and seeds only that part on the next run', async () => {
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+
+            process.env.SEED_PACK_FAIL = 'seed';
             const failedRun = await seed({ firstRun: true });
             expect(failedRun.envelope.status).toBe('failed');
             expect(failedRun.envelope.output).toMatchObject({
                 preset: { status: 'applied', name: 'uk' },
                 scenario: { status: 'failed', name: 'demo', error: { code: 'seed.failed' } },
             });
-            expect(await query("SELECT name FROM zone WHERE name = 'Scenario zone'")).toEqual([]);
+            expect(await query('SELECT id FROM product')).toEqual([]);
 
-            delete process.env.SEED_SCENARIO_FAIL;
+            delete process.env.SEED_PACK_FAIL;
             const retry = await seed({ firstRun: true });
-            expect(retry.envelope.status).toBe('ok');
             expect(retry.envelope.output).toMatchObject({
                 preset: { status: 'already-applied', name: 'uk' },
                 scenario: { status: 'applied', name: 'demo' },
             });
-            expect(await query("SELECT name FROM zone WHERE name = 'Scenario zone'")).toHaveLength(1);
+            expect(await query('SELECT id FROM product')).toHaveLength(1);
+        });
 
-            const again = await seed({ firstRun: true });
-            expect(again.envelope.output).toMatchObject({
+        it('repeats the work after the commit until it is done', async () => {
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+
+            process.env.SEED_PACK_FAIL = 'afterCommit';
+            for (let run = 0; run < 2; run++) {
+                const failedRun = await seed({ firstRun: true });
+                expect(failedRun.envelope.output).toMatchObject({
+                    scenario: {
+                        status: 'failed',
+                        name: 'demo',
+                        reason: expect.stringContaining('The images failed'),
+                        error: { code: 'core.seed-after-commit-failed' },
+                    },
+                });
+                expect((await sentinels()).sampleData.state).toBe('committed');
+            }
+
+            delete process.env.SEED_PACK_FAIL;
+            const retry = await seed({ firstRun: true });
+            expect(retry.envelope.status).toBe('ok');
+            expect(retry.envelope.output).toMatchObject({ scenario: { status: 'applied', name: 'demo' } });
+            expect(await query('SELECT id FROM product')).toHaveLength(1);
+            expect(await query("SELECT id FROM zone WHERE name = 'Images'")).toHaveLength(1);
+            expect((await sentinels()).sampleData.state).toBe('complete');
+        });
+
+        it('seeds a Market for each region, after the structure that creates one of them', async () => {
+            const eu = { preset: 'eu', options: { country: 'DE' }, countries: ['DE', 'FR'] };
+            const uk = { ...UK, marketCode: 'uk' };
+            const structure = { ...SHOP, answers: { locations: ['Berlin'], market: 'uk' } };
+            await writeRecord({ regions: [eu, uk], structure });
+
+            const first = await seed({ firstRun: true });
+            expect(first.envelope.status).toBe('ok');
+            expect(first.envelope.output).toMatchObject({
+                structure: { status: 'applied', name: 'shop' },
+                preset: { status: 'applied', name: 'eu, uk', created: { zones: 2 } },
+            });
+            expect(await query('SELECT code, currencyCode FROM market ORDER BY id')).toEqual([
+                { code: 'default-store', currencyCode: 'EUR' },
+                { code: 'uk', currencyCode: 'GBP' },
+            ]);
+            expect((await sentinels()).regions).toMatchObject({ regions: [eu, uk] });
+
+            const second = await seed({ firstRun: true });
+            expect(second.envelope.output).toMatchObject({
+                preset: { status: 'already-applied', name: 'eu, uk' },
+            });
+        });
+
+        it('retries only the regions when they fail after the structure', async () => {
+            const uk = { ...UK, marketCode: 'uk' };
+            await writeRecord({ regions: [uk], structure: SHOP, sampleData: DEMO });
+
+            const failedRun = await seed({ firstRun: true });
+            expect(failedRun.envelope.status).toBe('failed');
+            expect(failedRun.envelope.output).toMatchObject({
+                structure: { status: 'applied' },
+                preset: {
+                    status: 'failed',
+                    reason: expect.stringContaining('default Market'),
+                    error: { code: 'core.seed-regions-invalid' },
+                },
+                scenario: { status: 'skipped', reason: expect.stringContaining('also records regions') },
+            });
+
+            await writeRecord({ regions: [UK, { ...uk, preset: 'us' }], structure: SHOP, sampleData: DEMO });
+            const retry = await seed({ firstRun: true });
+            expect(retry.envelope.output).toMatchObject({
+                structure: { status: 'already-applied' },
+                preset: { status: 'applied', name: 'uk, us' },
+                scenario: { status: 'applied' },
+            });
+            expect(await query("SELECT id FROM stock_location WHERE name = 'Berlin'")).toHaveLength(1);
+        });
+
+        it('leaves the sample data out in production, on every run, until it is asked for', async () => {
+            await writeRecord({ regions: [UK], structure: SHOP, sampleData: DEMO });
+            const nodeEnv = process.env.NODE_ENV;
+            process.env.NODE_ENV = 'production';
+            try {
+                for (const status of ['applied', 'already-applied']) {
+                    const run = await seed({ firstRun: true });
+                    expect(run.envelope.status).toBe('ok');
+                    expect(run.envelope.output).toMatchObject({
+                        structure: { status },
+                        preset: { status },
+                        scenario: {
+                            status: 'skipped',
+                            name: 'demo',
+                            reason: expect.stringContaining('NODE_ENV is production'),
+                        },
+                    });
+                    expect(await query('SELECT id FROM product')).toEqual([]);
+                }
+                // The second run has nothing to do, so it does not start Vendure.
+                const idle = seedInProcess(['--first-run', '--config', BROKEN_CONFIG]);
+                expect(idle.exitCode).toBe(0);
+                expect(idle.envelope.output).toMatchObject({ scenario: { status: 'skipped' } });
+
+                // Data that was asked for once is finished, and then reported, without the option.
+                process.env.SEED_PACK_FAIL = 'afterCommit';
+                const asked = await seed({ firstRun: true, sampleData: true });
+                expect(asked.envelope.output).toMatchObject({ scenario: { status: 'failed' } });
+                expect(await query('SELECT id FROM product')).toHaveLength(1);
+                delete process.env.SEED_PACK_FAIL;
+                for (const status of ['applied', 'already-applied']) {
+                    const run = await seed({ firstRun: true });
+                    expect(run.envelope.output).toMatchObject({ scenario: { status } });
+                }
+                expect(await query('SELECT id FROM product')).toHaveLength(1);
+            } finally {
+                process.env.NODE_ENV = nodeEnv;
+            }
+        });
+
+        it('seeds the shop without its sample data, which a later run adds', async () => {
+            await writeRecord({ regions: [UK], structure: SHOP, sampleData: DEMO });
+
+            const deployed = await seed({ firstRun: true, sampleData: false });
+            expect(deployed.envelope.status).toBe('ok');
+            expect(deployed.envelope.output).toMatchObject({
+                preset: { status: 'applied' },
+                structure: { status: 'applied' },
+                scenario: { status: 'skipped', reason: '--no-sample-data was given' },
+            });
+            expect(await query('SELECT id FROM product')).toEqual([]);
+            expect(Object.keys(await sentinels()).sort()).toEqual(['regions', 'structure']);
+
+            const later = await seed({ firstRun: true });
+            expect(later.envelope.output).toMatchObject({
+                structure: { status: 'already-applied' },
+                scenario: { status: 'applied', name: 'demo' },
+            });
+            expect(await query('SELECT id FROM product')).toHaveLength(1);
+        });
+
+        it('seeds sample data that was added to create.json later', async () => {
+            await writeRecord({ regions: [UK] });
+            await seed({ firstRun: true });
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+
+            const result = await seed({ firstRun: true });
+
+            expect(result.envelope.output).toMatchObject({
                 preset: { status: 'already-applied' },
-                scenario: { status: 'already-applied' },
+                scenario: { status: 'applied', name: 'demo' },
+            });
+        });
+
+        it('does not add sample data to a shop that has a customer', async () => {
+            await writeRecord({ regions: [UK] });
+            await seed({ firstRun: true });
+            const [pool] = await query('SELECT id FROM customer_pool');
+            await execute(
+                "INSERT INTO customer (firstName, lastName, emailAddress, poolId) VALUES ('A', 'B', 'a@b.c', ?)",
+                pool.id,
+            );
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+
+            const result = await seed({ firstRun: true });
+
+            expect(result.envelope.status).toBe('ok');
+            expect(result.envelope.output).toMatchObject({
+                scenario: {
+                    status: 'skipped',
+                    reason: expect.stringContaining('products, orders or customers'),
+                },
+            });
+        });
+
+        it('seeds nothing into a database that was restored from a copy', async () => {
+            for (const { key, value } of restoredSeedSentinels('nightly')) {
+                await execute(
+                    "INSERT INTO settings_store_entry (key, value, scope) VALUES (?, ?, '')",
+                    key,
+                    JSON.stringify(value),
+                );
+            }
+            await writeRecord({ regions: [UK], structure: SHOP, sampleData: DEMO });
+
+            const result = await seed({ firstRun: true });
+
+            const skipped = { status: 'skipped', reason: expect.stringContaining('restored from "nightly"') };
+            expect(result.envelope.output).toMatchObject({
+                preset: skipped,
+                structure: skipped,
+                scenario: skipped,
+            });
+            expect(await query('SELECT id FROM zone')).toEqual([]);
+        });
+
+        it('reports an answer that the pack refuses, and seeds nothing after it', async () => {
+            await writeRecord({ regions: [UK], structure: { ...SHOP, answers: {} }, sampleData: DEMO });
+
+            const result = await seed({ firstRun: true });
+
+            expect(result.envelope.status).toBe('failed');
+            expect(result.envelope.output).toMatchObject({
+                structure: { status: 'failed', error: { code: 'core.seed-answer-invalid' } },
+                preset: { status: 'skipped', reason: expect.stringContaining('also records structure') },
+                scenario: { status: 'skipped' },
+            });
+        });
+
+        it('seeds a pack of the CLI itself', async () => {
+            const load = vi.fn(() => ({ name: 'built-in', seed: () => Promise.resolve() }));
+            CLI_SEED_PACKS.push({ name: 'built-in', load });
+            try {
+                const source = { type: 'cli', version: '4.0.0' };
+                await writeRecord({ structure: { name: 'built-in', source, answers: {} } });
+
+                const result = await seed({ firstRun: true });
+
+                expect(result.envelope.output).toMatchObject({
+                    preset: { status: 'skipped' },
+                    structure: { status: 'applied', name: 'built-in' },
+                });
+                expect(load).toHaveBeenCalledTimes(1);
+                expect((await sentinels()).structure).toMatchObject({ source });
+            } finally {
+                CLI_SEED_PACKS.pop();
+            }
+        });
+
+        it('names the missing tables of a plugin, and seeds nothing', async () => {
+            await writeRecord({ regions: [UK] });
+
+            const result = seedInProcess(['--first-run', '--config', NEW_PLUGIN_CONFIG]);
+
+            expect(result.exitCode).toBe(1);
+            expect(result.envelope.error).toMatchObject({
+                code: 'seed.tables-missing',
+                message: expect.stringContaining('new_plugin_review'),
+                fixes: [
+                    expect.objectContaining({ path: ['migrate', 'generate'] }),
+                    expect.objectContaining({ path: ['migrate', 'run'] }),
+                ],
+            });
+            expect(await query('SELECT id FROM zone')).toEqual([]);
+        });
+
+        it('seeds with `synchronize`, which creates the tables of a new plugin', async () => {
+            await writeRecord({ regions: [UK] });
+            process.env.SEED_SYNCHRONIZE = 'true';
+            try {
+                const result = seedInProcess(['--first-run', '--config', NEW_PLUGIN_CONFIG]);
+
+                expect(result.envelope.output).toMatchObject({ preset: { status: 'applied', name: 'uk' } });
+                expect(await query('SELECT id FROM new_plugin_review')).toEqual([]);
+            } finally {
+                delete process.env.SEED_SYNCHRONIZE;
+            }
+
+            // Now the tables are checked, which must not change the config that Vendure starts with.
+            await writeRecord({ regions: [UK], sampleData: DEMO });
+            const checked = seedInProcess(['--first-run', '--config', NEW_PLUGIN_CONFIG]);
+            expect(checked.envelope.output).toMatchObject({ scenario: { status: 'applied' } });
+        });
+
+        it('reads a record of version 1', async () => {
+            await fs.outputJson(RECORD_PATH, {
+                version: 1,
+                createdWith: '4.0.0',
+                packageManager: 'npm',
+                preset: { name: 'uk', options: {} },
+                scenario: { name: 'demo', package: './seed-pack', version: '1.0.0' },
+                features: [],
+                storefront: null,
+                agents: [],
+            });
+
+            const result = await seed({ firstRun: true });
+
+            expect(result.envelope.output).toMatchObject({
+                preset: { status: 'applied', name: 'uk' },
+                structure: { status: 'skipped' },
+                scenario: { status: 'applied', name: 'demo' },
             });
         });
 
         it('skips a database that is not empty and has no sentinel, and writes nothing', async () => {
-            const Database: any = (await import('better-sqlite3')).default;
-            const db = new Database(DB_PATH);
-            db.prepare(
+            await execute(
                 "INSERT INTO zone (name, createdAt, updatedAt) VALUES ('Hand-made', datetime('now'), datetime('now'))",
-            ).run();
-            db.close();
-            await writeRecord({ preset: { name: 'uk', options: {} }, scenario: null });
+            );
+            await writeRecord({ regions: [UK] });
 
             const result = await seed({ firstRun: true });
 
@@ -242,10 +560,7 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
         });
 
         it('fails the pending steps when Vendure cannot start', async () => {
-            await writeRecord({
-                preset: { name: 'uk', options: {} },
-                scenario: { name: 'demo', package: './scenario-pack', version: '1.0.0' },
-            });
+            await writeRecord({ regions: [UK], sampleData: DEMO });
 
             const result = seedInProcess(['--first-run', '--config', BROKEN_CONFIG]);
 
@@ -263,13 +578,13 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
         });
 
         it('ignores a record with a newer version, with a notice', async () => {
-            await fs.outputJson(RECORD_PATH, { version: 2 });
+            await fs.outputJson(RECORD_PATH, { version: 3 });
 
             const result = await seed({ firstRun: true });
 
             expect(result.envelope.status).toBe('ok');
             expect(result.envelope.notices).toEqual([
-                expect.objectContaining({ level: 'warning', message: expect.stringContaining('version 2') }),
+                expect.objectContaining({ level: 'warning', message: expect.stringContaining('version 3') }),
             ]);
         });
 

@@ -2716,3 +2716,38 @@ function log(message: string) {
 function isRunningFromVendureCli(): boolean {
     return process.env.VENDURE_RUNNING_IN_CLI != null;
 }
+
+/**
+ * @description
+ * Opens the database of the config and returns the tables of the core and plugin entities that it
+ * does not have, sorted by name. A table is missing when a plugin was added and no migration has
+ * been generated and run for it. It only reads, and looks at tables only, not at columns.
+ *
+ * @docsCategory migration
+ * @docsPage findMissingTables
+ * @since 4.0.0
+ */
+export async function findMissingTables(userConfig: Partial<VendureConfig>): Promise<string[]> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            const queryRunner = connection.createQueryRunner();
+            try {
+                const missing: string[] = [];
+                for (const metadata of connection.entityMetadatas) {
+                    if (metadata.tableType !== 'view' && !(await queryRunner.hasTable(metadata.tablePath))) {
+                        missing.push(metadata.tableName);
+                    }
+                }
+                return [...new Set(missing)].sort((a, b) => a.localeCompare(b));
+            } finally {
+                await queryRunner.release();
+            }
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}

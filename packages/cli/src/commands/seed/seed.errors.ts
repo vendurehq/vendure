@@ -9,7 +9,7 @@ const listPresetsFix: CommandFix = {
 };
 
 /**
- * The errors `applyPreset()` and `seedScenario()` of `@vendure/core` throw, by code. Core builds the
+ * The errors `applyPreset()`, `seedRegions()` and `seedPack()` of `@vendure/core` throw, by code. Core builds the
  * message, so the details carry it.
  */
 export const presetUnknown = defineError<{ message: string; name: string; available: string[] }>({
@@ -37,20 +37,49 @@ export const presetDatabaseNotEmpty = defineError<{ message: string; appliedPres
     message: ({ message }) => message,
 });
 
-export const scenarioInvalid = defineError<{ message: string; package: string; reason: string }>({
-    code: 'core.scenario-invalid',
+export const seedPackInvalid = defineError<{ message: string; source: string; reason: string }>({
+    code: 'core.seed-pack-invalid',
     exit: 1,
     message: ({ message }) => message,
 });
 
-export const scenarioPresetMismatch = defineError<{ message: string }>({
-    code: 'core.scenario-preset-mismatch',
+export const seedAnswerInvalid = defineError<{
+    message: string;
+    pack: string;
+    answer: string;
+    reason: string;
+}>({
+    code: 'core.seed-answer-invalid',
     exit: 1,
     message: ({ message }) => message,
 });
 
-export const scenarioAlreadySeeded = defineError<{ message: string }>({
-    code: 'core.scenario-already-seeded',
+export const seedRegionsInvalid = defineError<{ message: string; reason: string }>({
+    code: 'core.seed-regions-invalid',
+    exit: 1,
+    message: ({ message }) => message,
+});
+
+export const seedAlreadySeeded = defineError<{ message: string; part: string; name: string }>({
+    code: 'core.seed-already-seeded',
+    exit: 1,
+    message: ({ message }) => message,
+});
+
+export const seedPartUnfinished = defineError<{ message: string; part: string; unfinished: string }>({
+    code: 'core.seed-part-unfinished',
+    exit: 1,
+    message: ({ message }) => message,
+});
+
+export const seedShopNotEmpty = defineError<{ message: string; part: string; reason: string }>({
+    code: 'core.seed-shop-not-empty',
+    exit: 1,
+    message: ({ message }) => message,
+});
+
+export const seedAfterCommitFailed = defineError<{ message: string; part: string; pack: string }>({
+    code: 'core.seed-after-commit-failed',
     exit: 1,
     message: ({ message }) => message,
 });
@@ -59,9 +88,13 @@ export const seedErrorsByCode = {
     [presetUnknown.code]: presetUnknown,
     [presetInvalidOption.code]: presetInvalidOption,
     [presetDatabaseNotEmpty.code]: presetDatabaseNotEmpty,
-    [scenarioInvalid.code]: scenarioInvalid,
-    [scenarioPresetMismatch.code]: scenarioPresetMismatch,
-    [scenarioAlreadySeeded.code]: scenarioAlreadySeeded,
+    [seedPackInvalid.code]: seedPackInvalid,
+    [seedAnswerInvalid.code]: seedAnswerInvalid,
+    [seedRegionsInvalid.code]: seedRegionsInvalid,
+    [seedAlreadySeeded.code]: seedAlreadySeeded,
+    [seedPartUnfinished.code]: seedPartUnfinished,
+    [seedShopNotEmpty.code]: seedShopNotEmpty,
+    [seedAfterCommitFailed.code]: seedAfterCommitFailed,
 };
 
 export const seedConflictingOptions = defineError<{ message: string }>({
@@ -96,6 +129,22 @@ export const seedDatabaseUnreadable = defineError<{ message: string }>({
     ],
 });
 
+export const seedTablesMissing = defineError<{ tables: string[] }>({
+    code: 'seed.tables-missing',
+    exit: 1,
+    message: ({ tables }) =>
+        `The database has no table for ${tables.length === 1 ? 'an entity' : 'some entities'} of the config: ${tables.join(', ')}. ` +
+        'A plugin was probably added without a migration. Nothing was seeded.',
+    fix: () => [
+        {
+            path: ['migrate', 'generate'],
+            input: { name: 'add-plugin-tables' },
+            description: 'Generate a migration for the missing tables, unless the project already has one',
+        },
+        { path: ['migrate', 'run'], input: {}, description: 'Run the migrations, then seed again' },
+    ],
+});
+
 export const seedCreateRecordInvalid = defineError<{ field?: string; message: string }>({
     code: 'seed.create-record-invalid',
     exit: 1,
@@ -115,6 +164,7 @@ export const allSeedErrors = [
     seedConfigUnreadable,
     configResolverFailed,
     seedDatabaseUnreadable,
+    seedTablesMissing,
     seedCreateRecordInvalid,
     seedFailed,
 ];

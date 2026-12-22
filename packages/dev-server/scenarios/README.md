@@ -19,7 +19,7 @@ DB=sqlite VENDURE_SCENARIO=marketplace bun run dev
 
 ### Database & Config Behavior
 
-- **`VENDURE_SCENARIO=<id>`**: Loads scenario-specific plugins, strategies, or custom fields from the config customizer of the scenario in [`index.ts`](./index.ts) (applied in [`dev-config.ts`](../dev-config.ts)). A `ScenarioPack` carries no configuration, so the config sits beside it. `dev-config.ts` also configures `authOptions.customerImpersonation`.
+- **`VENDURE_SCENARIO=<id>`**: Loads scenario-specific plugins, strategies, or custom fields from the config customizer of the scenario in [`index.ts`](./index.ts) (applied in [`dev-config.ts`](../dev-config.ts)). A `SeedPack` carries no configuration, so the config sits beside it. `dev-config.ts` also configures `authOptions.customerImpersonation`.
 - **SQLite isolation**: With `DB=sqlite`, each scenario uses `vendure-<id>.sqlite` so scenarios do not overwrite each other. Override the file path with `VENDURE_SQLITE_DB=<path>`.
 - **Postgres / MySQL**: Pass `DB=postgres` or `DB=mysql` as usual; `populate:scenario` resets all tables in the target database before seeding.
 
@@ -87,7 +87,7 @@ Pass the SalesChannel token and (optionally) Market code when querying the Shop 
 
 ## Adding a Scenario
 
-1. Create `packages/dev-server/scenarios/<nn>-<name>.ts` that exports `defineScenarioPack('<name>', async scenario => { ... })` ([`helpers/seed-base.ts`](./helpers/seed-base.ts)). It returns a core `ScenarioPack` that builds on the `single-country` preset. Before the scenario's own seed runs, the pack adds the countries, a zone and standard tax rate for each continent, a small catalog and three collections.
+1. Create `packages/dev-server/scenarios/<nn>-<name>.ts` that exports `defineScenarioPack('<name>', async scenario => { ... })` ([`helpers/seed-base.ts`](./helpers/seed-base.ts)). It returns a core `SeedPack`, which is seeded after the `single-country` preset. Before the scenario's own seed runs, the pack adds the countries, a zone and standard tax rate for each continent, a small catalog and three collections.
 2. Register the pack in [`index.ts`](./index.ts).
 3. If the scenario needs custom plugins, strategies, or custom fields, export a `ScenarioConfigCustomizer` from the scenario file and list it in `SCENARIO_CONFIG` in [`index.ts`](./index.ts).
 
