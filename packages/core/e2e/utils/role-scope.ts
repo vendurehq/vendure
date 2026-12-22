@@ -11,3 +11,5 @@ export function storeScope(storeId: string) {
 export function sellerScope(sellerId: string) {
     return { kind: 'SELLER', storeId: null, sellerId } as const;
 }
+
+export type TestScope = typeof globalScope | ReturnType<typeof storeScope> | ReturnType<typeof sellerScope>;

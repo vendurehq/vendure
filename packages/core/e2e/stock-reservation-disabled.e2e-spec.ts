@@ -4,7 +4,7 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { mergeConfig, NoStockReservationStrategy } from '@vendure/core';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -12,7 +12,8 @@ import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import { updateProductVariantsDocument } from './graphql/shared-definitions';
-import { removeAllOrderLinesDocument, transitionToStateDocument } from './graphql/shop-definitions';
+import { transitionToStateDocument } from './graphql/shop-definitions';
+import { createCustomerClient } from './utils/clients';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const addItemDocument = graphqlShop(`
@@ -58,8 +59,6 @@ describe('Stock reservations with the NoStockReservationStrategy', () => {
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = () =>
-        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({
@@ -82,13 +81,6 @@ describe('Stock reservations with the NoStockReservationStrategy', () => {
         await server.destroy();
     });
 
-    async function customerClient(emailAddress: string) {
-        const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
-        await client.asUserWithCredentials(emailAddress, 'test');
-        await client.query(removeAllOrderLinesDocument);
-        return client;
-    }
-
     it('two carts both take the last unit, and the stock is checked at checkout as before', async () => {
         await adminClient.query(updateProductVariantsDocument, {
             input: [
@@ -101,8 +93,8 @@ describe('Stock reservations with the NoStockReservationStrategy', () => {
                 },
             ],
         });
-        const clientA = await customerClient('hayden.zieme12@hotmail.com');
-        const clientB = await customerClient('trevor_donnelly96@hotmail.com');
+        const clientA = await createCustomerClient(testEnvConfig, 'hayden.zieme12@hotmail.com');
+        const clientB = await createCustomerClient(testEnvConfig, 'trevor_donnelly96@hotmail.com');
 
         const { addItemToOrder: orderA } = await clientA.query(addItemDocument, {
             productVariantId: 'T_1',

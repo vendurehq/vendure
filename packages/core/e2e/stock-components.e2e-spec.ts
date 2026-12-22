@@ -15,7 +15,7 @@ import {
     type VariantComponent,
     type VariantComponentStrategy,
 } from '@vendure/core';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import { createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,12 +32,13 @@ import {
     createPromotionDocument,
     deletePromotionDocument,
     updateProductVariantsDocument,
-    variantStockDocument,
 } from './graphql/shared-definitions';
-import { removeAllLinesDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { createCustomerClient, createShopClient } from './utils/clients';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+import { getVariantStock } from './utils/variant-stock';
+
 // The database ids of the variants of e2e-products-kits.csv
 const KIT = 'T_1';
 const KIT_THREE = 'T_2';
@@ -378,8 +379,6 @@ describe('Kits as order line groups', () => {
         plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = () =>
-        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({
@@ -409,10 +408,7 @@ describe('Kits as order line groups', () => {
         await setFreeStock(C, 10);
     });
 
-    async function getStock(variantId: string): Promise<Stock> {
-        const { productVariant } = await adminClient.query(variantStockDocument, { id: variantId });
-        return productVariant!;
-    }
+    const getStock = (variantId: string): Promise<Stock> => getVariantStock(adminClient, variantId);
 
     /** Sets the stockOnHand so that `free` units are not allocated. */
     async function setFreeStock(variantId: string, free: number) {
@@ -453,13 +449,7 @@ describe('Kits as order line groups', () => {
         return changes;
     }
 
-    /** A shop client with its own session, and an empty cart. */
-    async function customerClient(emailAddress: string) {
-        const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
-        await client.asUserWithCredentials(emailAddress, 'test');
-        await client.query(removeAllLinesDocument);
-        return client;
-    }
+    const customerClient = (emailAddress: string) => createCustomerClient(testEnvConfig, emailAddress);
 
     async function addItem(client: SimpleGraphQLClient, productVariantId: string, quantity: number) {
         const { addItemToOrder } = await client.query(addItemDocument, { productVariantId, quantity });
@@ -1062,7 +1052,7 @@ describe('Kits as order line groups', () => {
         it('updates the stock of a kit when a component sells out and is restocked', async () => {
             const inStockVariantIds = async () => {
                 await awaitRunningJobs(adminClient, 60_000);
-                const shop = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+                const shop = createShopClient(testEnvConfig);
                 const { search } = await shop.query(searchDocument, {
                     input: { inStock: true, groupByProduct: false, take: 100 },
                 });

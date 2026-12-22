@@ -2637,6 +2637,8 @@ export const getStockDocument = graphql(`
         productVariant(id: $id) {
             id
             trackInventory
+            stockOnHand
+            stockAllocated
             stockLevels {
                 stockLocationId
                 stockOnHand
@@ -2759,16 +2761,6 @@ export const updateLocationDocument = graphql(`
     mutation UpdateLocation($input: UpdateStockLocationInput!) {
         updateStockLocation(input: $input) {
             id
-        }
-    }
-`);
-
-export const variantStockDocument = graphql(`
-    query VariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            stockOnHand
-            stockAllocated
         }
     }
 `);

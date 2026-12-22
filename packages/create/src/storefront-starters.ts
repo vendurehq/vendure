@@ -29,6 +29,9 @@ interface StorefrontPackageJson extends Record<string, unknown> {
     scripts?: Record<string, string>;
 }
 
+/** The branch of the starter repositories that supports Vendure 4. Their `main` supports Vendure 3. */
+const STARTER_REF = 'v4';
+
 export const STOREFRONT_STARTERS = [
     {
         id: 'tanstack',
@@ -37,17 +40,17 @@ export const STOREFRONT_STARTERS = [
         frameworkName: 'TanStack Start',
         documentationUrl: 'https://tanstack.com/start/latest/docs/framework/react/overview',
         repository: 'vendurehq/tanstack-starter-vendure',
-        ref: 'main',
+        ref: STARTER_REF,
         envFile: '.env',
         packageScripts: ({ storefrontPort }) => ({
             dev: `vite dev --port ${storefrontPort}`,
-            start: 'node .output/server/index.mjs',
+            // The built server does not read the env file by itself.
+            start: 'node --env-file-if-exists=.env .output/server/index.mjs',
         }),
         environment: ({ projectName, serverPort, storefrontPort, revalidationSecret }) => ({
             VENDURE_SHOP_API_URL: `http://localhost:${serverPort}/shop-api`,
-            VENDURE_CHANNEL_TOKEN: '__default_channel__',
-            SITE_URL: `http://localhost:${storefrontPort}`,
-            SITE_NAME: projectName,
+            VITE_SITE_URL: `http://localhost:${storefrontPort}`,
+            VITE_SITE_NAME: projectName,
             REVALIDATION_SECRET: revalidationSecret,
         }),
     },
@@ -58,14 +61,13 @@ export const STOREFRONT_STARTERS = [
         frameworkName: 'Next.js',
         documentationUrl: 'https://nextjs.org/docs',
         repository: 'vendurehq/nextjs-starter-vendure',
-        ref: 'main',
+        ref: STARTER_REF,
         envFile: '.env.local',
         packageScripts: ({ storefrontPort }) => ({
             dev: `next dev --port ${storefrontPort}`,
         }),
         environment: ({ projectName, serverPort, storefrontPort, revalidationSecret }) => ({
             VENDURE_SHOP_API_URL: `http://localhost:${serverPort}/shop-api`,
-            VENDURE_CHANNEL_TOKEN: '__default_channel__',
             NEXT_PUBLIC_SITE_URL: `http://localhost:${storefrontPort}`,
             NEXT_PUBLIC_SITE_NAME: projectName,
             REVALIDATION_SECRET: revalidationSecret,
@@ -127,8 +129,8 @@ function quoteEnvironmentValue(key: string, value: string): string {
 
 /**
  * Downloads a storefront starter from GitHub and extracts it to the target directory.
- * Uses the starter's main branch intentionally, so improvements and fixes are available to newly
- * scaffolded projects without requiring a matching @vendure/create release.
+ * It downloads the latest commit of the `ref` branch, so improvements and fixes in the starter are
+ * available to newly scaffolded projects without requiring a matching @vendure/create release.
  */
 export async function downloadAndExtractStorefront(
     targetDir: string,

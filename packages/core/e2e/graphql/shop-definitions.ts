@@ -1672,45 +1672,6 @@ export const eligibleShippingDocument = graphql(`
     }
 `);
 
-export const setShippingDocument = graphql(`
-    mutation SetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
-        setOrderShippingMethod(shippingMethods: $shippingMethods) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
-export const transitionDocument = graphql(`
-    mutation Transition($state: String!) {
-        transitionOrderToState(state: $state) {
-            ... on Order {
-                id
-                state
-            }
-            ... on OrderStateTransitionError {
-                transitionError
-            }
-        }
-    }
-`);
-
-export const addPaymentIdStateDocument = graphql(`
-    mutation AddPaymentIdState($input: PaymentInput!) {
-        addPaymentToOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
 export const shopProductStockDocument = graphql(`
     query ShopProductStock($id: ID!) {
         product(id: $id) {

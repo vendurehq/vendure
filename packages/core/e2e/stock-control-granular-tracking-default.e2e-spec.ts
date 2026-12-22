@@ -14,19 +14,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import {
     updateVariantDocument,
-    getStockDocument,
     createStockLocationDocument,
     cancelOrderStateDocument,
 } from './graphql/shared-definitions';
-import {
-    setCustomerResultDocument,
-    addItemDocument,
-    setAddressDocument,
-    eligibleShippingDocument,
-    setShippingDocument,
-    transitionDocument,
-    addPaymentIdStateDocument,
-} from './graphql/shop-definitions';
+import { placeGuestOrder } from './utils/test-order-utils';
+import { getVariantStock, levelAt } from './utils/variant-stock';
+
 describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -36,7 +29,6 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
     );
     const defaultLocationId = 'T_1';
     let untrackedLocationId: string;
-    let orderCounter = 0;
 
     beforeAll(async () => {
         await server.init({
@@ -63,52 +55,14 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
         await server.destroy();
     });
 
-    async function getStock(variantId: string) {
-        const { productVariant } = await adminClient.query(getStockDocument, { id: variantId });
-        return productVariant!;
-    }
-
-    function levelAt(variant: Awaited<ReturnType<typeof getStock>>, locationId: string) {
-        return variant.stockLevels.find(l => l.stockLocationId === locationId);
-    }
+    const getStock = (variantId: string) => getVariantStock(adminClient, variantId);
 
     async function setVariant(variantId: string, input: Record<string, unknown>) {
         await adminClient.query(updateVariantDocument, { input: [{ id: variantId, ...input } as any] });
     }
 
-    async function placeOrder(variantId: string, quantity: number) {
-        await shopClient.asAnonymousUser();
-        const { addItemToOrder } = await shopClient.query(addItemDocument, {
-            productVariantId: variantId,
-            quantity,
-        });
-        if (!('lines' in addItemToOrder)) {
-            throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
-        }
-        orderCounter++;
-        await shopClient.query(setCustomerResultDocument, {
-            input: {
-                emailAddress: `granular-default-${orderCounter}@test.com`,
-                firstName: 'Granular',
-                lastName: `Default${orderCounter}`,
-            },
-        });
-        await shopClient.query(setAddressDocument, {
-            input: { streetLine1: '1 Test St', countryCode: 'GB' },
-        });
-        const { eligibleShippingMethods } = await shopClient.query(eligibleShippingDocument);
-        await shopClient.query(setShippingDocument, {
-            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
-        });
-        await shopClient.query(transitionDocument, { state: 'ArrangingPayment' });
-        const { addPaymentToOrder } = await shopClient.query(addPaymentIdStateDocument, {
-            input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
-        });
-        if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {
-            throw new Error(`addPaymentToOrder failed: ${JSON.stringify(addPaymentToOrder)}`);
-        }
-        return addPaymentToOrder.id;
-    }
+    const placeOrder = (variantId: string, quantity: number) =>
+        placeGuestOrder(shopClient, testSuccessfulPaymentMethod, variantId, quantity);
 
     // #2908 — tracked stock is used first; an untracked StockLevel only takes the overflow, so
     // the warehouse stock is still counted down
