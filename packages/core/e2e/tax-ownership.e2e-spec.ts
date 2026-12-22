@@ -15,11 +15,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import {
-    createAdministratorDocument,
-    createRoleDocument,
     setProductsStoreListingProductIdDocument,
     updateMarketIdDocument,
 } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { asSuperAdminIn } from './utils/clients';
 import { storeScope } from './utils/role-scope';
@@ -165,28 +164,18 @@ describe('Zone and TaxRate owners', () => {
             });
         }
         adminClient.setSalesChannelToken(STORE_A_TOKEN);
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'tax-store-a',
-                description: 'Store A settings admin',
-                permissions: [
-                    Permission.CreateSettings,
-                    Permission.ReadSettings,
-                    Permission.UpdateSettings,
-                    Permission.DeleteSettings,
-                    Permission.ReadCatalog,
-                ],
-            },
-        });
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                firstName: 'Tax',
-                lastName: 'A',
-                emailAddress: 'tax-a-admin@test.com',
-                password: 'test',
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeIds[0]) }],
-            },
-        });
+        await createAdminWithRole(
+            adminClient,
+            { emailAddress: 'tax-a-admin@test.com', password: 'test' },
+            [
+                Permission.CreateSettings,
+                Permission.ReadSettings,
+                Permission.UpdateSettings,
+                Permission.DeleteSettings,
+                Permission.ReadCatalog,
+            ],
+            [storeScope(storeIds[0])],
+        );
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { taxRates } = await adminClient.query(
             graphql(`

@@ -10,12 +10,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getCollectionWithAssetsDocument } from './graphql/admin-definitions';
 import {
-    createAdministratorDocument,
     createAssetsDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
-    createRoleDocument,
     deleteAssetDocument,
     getAssetDocument,
     getProductWithVariantsDocument,
@@ -24,6 +22,7 @@ import {
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
 import { listCollectionsInStores, listProductsInStores } from './utils/store-catalog-listing';
@@ -68,27 +67,17 @@ beforeAll(async () => {
     });
     channel2Id = store.storeId;
     adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
-    const { createRole } = await adminClient.query(createRoleDocument, {
-        input: {
-            code: 'channel2-catalog',
-            description: 'Catalog admin of channel2',
-            permissions: [
-                Permission.CreateCatalog,
-                Permission.ReadCatalog,
-                Permission.UpdateCatalog,
-                Permission.DeleteCatalog,
-            ],
-        },
-    });
-    await adminClient.query(createAdministratorDocument, {
-        input: {
-            firstName: 'Channel',
-            lastName: 'Two',
-            emailAddress: 'channel2-admin@test.com',
-            password: 'test',
-            roleAssignments: [{ roleId: createRole.id, scope: storeScope(channel2Id) }],
-        },
-    });
+    await createAdminWithRole(
+        adminClient,
+        { emailAddress: 'channel2-admin@test.com', password: 'test' },
+        [
+            Permission.CreateCatalog,
+            Permission.ReadCatalog,
+            Permission.UpdateCatalog,
+            Permission.DeleteCatalog,
+        ],
+        [storeScope(channel2Id)],
+    );
     adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 }, TEST_SETUP_TIMEOUT_MS);
 

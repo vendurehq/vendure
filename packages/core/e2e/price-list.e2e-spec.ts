@@ -35,18 +35,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { graphql, VariablesOf } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
-    createAdministratorDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
     createProductDocument,
     createProductVariantsDocument,
-    createRoleDocument,
     setProductsStoreListingProductIdDocument,
     deleteStoreDocument,
     updateMarketIdDocument,
     updateVariantDocument,
     createCustomerPoolDocument,
 } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { asSuperAdminIn } from './utils/clients';
 import {
@@ -307,28 +306,18 @@ describe('PriceList', () => {
         globalVariantId = 'T_1';
 
         adminClient.setSalesChannelToken(STORE_A_TOKEN);
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'store-a-prices',
-                description: 'Store A price admin',
-                permissions: [
-                    Permission.ReadCatalog,
-                    Permission.CreatePriceList,
-                    Permission.ReadPriceList,
-                    Permission.UpdatePriceList,
-                    Permission.DeletePriceList,
-                ],
-            },
-        });
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                firstName: 'Price',
-                lastName: 'Admin',
-                emailAddress: 'price-admin-a@test.com',
-                password: 'test',
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeAId) }],
-            },
-        });
+        await createAdminWithRole(
+            adminClient,
+            { emailAddress: 'price-admin-a@test.com', password: 'test' },
+            [
+                Permission.ReadCatalog,
+                Permission.CreatePriceList,
+                Permission.ReadPriceList,
+                Permission.UpdatePriceList,
+                Permission.DeletePriceList,
+            ],
+            [storeScope(storeAId)],
+        );
         // A Product created in Store A's context is owned by Store A.
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
