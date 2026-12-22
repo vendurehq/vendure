@@ -74,7 +74,7 @@ function runPushClassifier(changedPath) {
     fs.writeFileSync(path.join(repo, 'docs/README.md'), 'base\n');
     execFileSync('git', ['add', 'docs/README.md'], { cwd: repo });
     execFileSync('git', ['commit', '-qm', 'base'], { cwd: repo });
-    const eventBefore = execFileSync('git', ['rev-parse', 'HEAD'], {
+    const lastSuccess = execFileSync('git', ['rev-parse', 'HEAD'], {
         cwd: repo,
         encoding: 'utf8',
     }).trim();
@@ -90,7 +90,7 @@ function runPushClassifier(changedPath) {
         cwd: repo,
         env: {
             ...fakeEnv,
-            GITHUB_EVENT_BEFORE: eventBefore,
+            PUSH_BASE_SHA: lastSuccess,
             GITHUB_EVENT_NAME: 'push',
             GITHUB_OUTPUT: output,
         },
@@ -191,7 +191,9 @@ test('workflow dispatch enables both classifiers for all projects without a diff
     });
 });
 
-test('push events use event.before across multiple commits', () => {
+// The commits since the last successful run include those of the runs that a later push cancelled.
+// So a documentation push still runs the tests of the package change before it.
+test('push events diff from the base of the last successful run', () => {
     assert.deepEqual(runPushClassifier('packages/core/src/index.ts'), {
         packages: 'true',
         dashboard: 'false',

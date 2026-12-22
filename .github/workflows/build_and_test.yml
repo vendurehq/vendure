@@ -57,17 +57,18 @@ jobs:
             - uses: $/.github/actions/setup
             - name: Test the workflow scripts
               run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js
+            # On a push, the base is the commit of the last successful push run, so that the changes of
+            # a run which a later push cancelled are still tested.
+            - uses: nrwl/nx-set-shas@v5.1.0
+              with:
+                  main-branch-name: ${{ github.base_ref || github.ref_name }}
             - name: Detect changed paths
               id: check
               env:
                   GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-                  GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+                  PUSH_BASE_SHA: ${{ github.event_name == 'push' && env.NX_BASE || '' }}
               run: |
                   bash .github/workflows/scripts/detect-changes.sh
-            - uses: nrwl/nx-set-shas@v5.1.0
-              if: steps.check.outputs.packages == 'true'
-              with:
-                  main-branch-name: ${{ github.base_ref || github.ref_name }}
             # A pull request to major gets the focused plan: the build, unit tests and a few e2e specs
             # that its changed files select, in single jobs. Every other run gets the full plan of the
             # affected projects (plan-tests.js).

@@ -1,24 +1,26 @@
 name: v3 upgrade e2e
 
 # The e2e specs that upgrade databases which real Vendure 3 releases wrote (tools/e2e/v3-fixtures)
-# to v4, with the generator in core and the `vendure migrate upgrade` commands, on every database:
-# SQLite, Postgres, MySQL 8, and MariaDB 10.11 and 11.8. The specs are `UPGRADE_SPECS` in
-# scripts/plan-tests.js.
+# to v4, with the generator in core and the `vendure migrate upgrade` commands. The specs are
+# `UPGRADE_SPECS` in scripts/plan-tests.js.
 #
-# A pull request to major runs them on SQLite only, in the focused e2e job of Build & Test, when it
-# changes the upgrade code (`UPGRADE_INPUTS` in scripts/plan-tests.js). This workflow is the full
-# run on every database. It runs on each push to major that changes core, the CLI or the fixtures:
-# a change to an entity changes the upgrade as much as a change to the generator. It has its own
-# paths, so the push of an unrelated commit right after does not cancel it, as it cancels the
-# push run of Build & Test.
+# Build & Test runs those specs on SQLite, Postgres, MySQL 8 and MariaDB 11.8: a pull request to
+# major on SQLite only, when it changes the upgrade code (`UPGRADE_INPUTS` in plan-tests.js), and
+# the push to major on every database. So a push to major runs here only what Build & Test does
+# not run:
+# - The full upgrade of the variants of the fixture shop (`UPGRADE_E2E_VARIANTS`): UUID ids and an
+#   `entityPrefix` on every database, and a schema other than `public` on Postgres.
+# - Every upgrade spec, with the variants, on MariaDB 10.11.
 #
-# It also runs the full upgrade of the variants of the fixture shop (`UPGRADE_E2E_VARIANTS`): UUID
-# ids and an `entityPrefix` on every database, and a schema other than `public` on Postgres. The
-# pull request run of Build & Test leaves them out.
+# A manual run, and a pull request that changes this workflow or its script, run every upgrade spec
+# with the variants on every database.
+#
+# It runs on each push to major that changes core, the CLI or the fixtures: a change to an entity
+# changes the upgrade as much as a change to the generator. It has its own paths, so the push of an
+# unrelated commit right after does not cancel it.
 #
 # There is no `schedule` trigger: the fixtures pin the v3 releases and their dependencies, so a
-# run with no repository change can only repeat the previous result. A pull request runs this
-# workflow when it changes the workflow or its script.
+# run with no repository change can only repeat the previous result.
 
 on:
     workflow_dispatch:
@@ -50,6 +52,8 @@ on:
 env:
     CI: true
     UPGRADE_E2E_VARIANTS: true
+    # On a push, upgrade-e2e.sh runs only the tests of the variants, except on MariaDB 10.11.
+    UPGRADE_E2E_VARIANTS_ONLY: ${{ github.event_name == 'push' }}
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -81,6 +85,7 @@ jobs:
                   path: tools/e2e/v3-fixtures/__cache__
                   key: v3-fixtures-variants-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
+              if: github.event_name != 'push'
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: sqljs
@@ -119,6 +124,7 @@ jobs:
                   path: tools/e2e/v3-fixtures/__cache__
                   key: v3-fixtures-variants-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
+              if: github.event_name != 'push'
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -163,6 +169,7 @@ jobs:
                   path: tools/e2e/v3-fixtures/__cache__
                   key: v3-fixtures-variants-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
+              if: github.event_name != 'push'
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -209,6 +216,7 @@ jobs:
                   path: tools/e2e/v3-fixtures/__cache__
                   key: v3-fixtures-variants-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
+              if: github.event_name != 'push' || matrix.version == '10.11'
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -217,6 +225,7 @@ jobs:
             - name: Upgrade e2e tests of the CLI
               if: ${{ !cancelled() }}
               env:
+                  UPGRADE_E2E_VARIANTS_ONLY: ${{ github.event_name == 'push' && matrix.version != '10.11' }}
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mariadb

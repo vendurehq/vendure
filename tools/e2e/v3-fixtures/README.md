@@ -52,7 +52,7 @@ A build takes about a minute per release and database: 10 s for the npm install 
 
 ## Where the upgrade specs run
 
-The specs that upgrade a fixture are `UPGRADE_SPECS` in `.github/workflows/scripts/plan-tests.js`. A pull request to `major` that changes the upgrade code runs them on SQLite. The `v3 upgrade e2e` workflow (`.github/workflows/upgrade_e2e.yml`) runs them on every database after the push to `major`. To run them locally on one database:
+The specs that upgrade a fixture are `UPGRADE_SPECS` in `.github/workflows/scripts/plan-tests.js`. A pull request to `major` that changes the upgrade code runs them on SQLite. After the push to `major`, Build & Test runs them on SQLite, Postgres, MySQL 8 and MariaDB 11.8, and the `v3 upgrade e2e` workflow (`.github/workflows/upgrade_e2e.yml`) runs them on MariaDB 10.11 and runs the fixture variants on every database. A manual run of that workflow runs everything on every database. To run them locally on one database:
 
 ```bash
 DB=mariadb bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli

@@ -20,6 +20,7 @@ const {
     SMOKE,
     TEST_ACTIONS,
     UPGRADE_SPECS,
+    UPGRADE_VARIANT_TESTS,
 } = require('./plan-tests');
 
 const root = path.join(__dirname, '../../..');
@@ -491,6 +492,24 @@ test('the upgrade specs of the CLI are all its upgrade specs, and no other spec 
             /process\.env\.DB\b|v3-fixtures|e2e\/test-config|upgrade-project/,
             `${file} uses the database of the job. Add it to the specs that run on every database.`,
         );
+    }
+});
+
+// A push to major runs the variant tests through this pattern. Vitest passes a run whose pattern
+// matches no test, so a renamed test would silently drop them.
+test('the variant test pattern matches the variant tests, and only the CLI has them', () => {
+    const { spec, testNamePattern } = UPGRADE_VARIANT_TESTS;
+    assert.ok(UPGRADE_SPECS['@vendure/cli'].includes(spec));
+    assert.doesNotMatch(testNamePattern, /[\s'"]/);
+    const content = fs.readFileSync(path.join(root, 'packages/cli', spec), 'utf8');
+    const [, title] = /describe\.each\(VARIANTS\)\('([^']+)'/.exec(content) ?? [];
+    assert.ok(title, `${spec} has no describe.each(VARIANTS)`);
+    assert.match(title.replace('%s', 'uuid'), new RegExp(testNamePattern));
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        for (const other of specs.filter(file => project !== '@vendure/cli' || file !== spec)) {
+            const file = path.join(root, 'packages', project.replace('@vendure/', ''), other);
+            assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /UPGRADE_E2E_VARIANTS|v3FixtureVariantsOf/);
+        }
     }
 });
 
