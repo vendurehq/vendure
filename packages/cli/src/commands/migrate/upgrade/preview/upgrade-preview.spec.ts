@@ -9,7 +9,7 @@ import { runCommandInHarness } from '../../../../command-host/__tests__/command-
 
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
 import { compareCounts, PREVIEW_CODES, previewCounts } from './upgrade-preview.findings.js';
-import { formatRoleAssignments } from './upgrade-preview.render.js';
+import { formatOtherPreviews, formatRoleAssignments } from './upgrade-preview.render.js';
 import { output, PREVIEW_SECTIONS, UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
 const V3_SCHEMA = path.join(
@@ -128,6 +128,7 @@ describe('vendure migrate upgrade preview', () => {
         expect(result.previews.channels?.after.stores).toBe(2);
         expect(result.previews.roleAssignments?.defaultChannelGrants.assignmentCount).toBe(1);
         expect(result.previews.orderPricing?.orders).toBe(0);
+        expect(result.previews.orderPricing?.detachedShippingLines).toBe(0);
         expect(result.previews.stockSettings?.trackInventory.globalValue).toBe(true);
         expect(result.counts).toMatchObject({
             'channels.before.channels': 2,
@@ -571,6 +572,7 @@ describe('the counts of a preview', () => {
         const counts = previewCounts({
             orderPricing: {
                 orders: 3,
+                detachedShippingLines: 2,
                 v38: { ran: true, rescaledLines: 1 },
                 v39QuoteColumns: false,
                 upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -579,9 +581,30 @@ describe('the counts of a preview', () => {
         });
         expect(counts).toEqual({
             'orderPricing.orders': 3,
+            'orderPricing.detachedShippingLines': 2,
             'orderPricing.v38RescaledLines': 1,
             slugConflicts: 0,
         });
+    });
+});
+
+describe('the order pricing section', () => {
+    const orderPricing = (detachedShippingLines: number) => ({
+        orders: 3,
+        detachedShippingLines,
+        v38: { ran: true, rescaledLines: 0 },
+        v39QuoteColumns: false,
+        upgradePlugin: { missing: [], stagedOrders: 0 },
+    });
+
+    it('names the shipping lines of no Order, when there are any', () => {
+        expect(formatOtherPreviews({ orderPricing: orderPricing(2) }).slice(0, 2)).toEqual([
+            'Order pricing: 3 Orders to convert',
+            '  shipping lines of no Order, also converted: 2',
+        ]);
+        expect(formatOtherPreviews({ orderPricing: orderPricing(0) }).join('\n')).not.toContain(
+            'shipping lines of no Order',
+        );
     });
 });
 

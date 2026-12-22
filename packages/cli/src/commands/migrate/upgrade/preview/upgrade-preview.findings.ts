@@ -325,6 +325,7 @@ export function previewCounts(previews: Previews): Record<string, number> {
     }
     if (orderPricing) {
         put('orderPricing.orders', orderPricing.orders);
+        put('orderPricing.detachedShippingLines', orderPricing.detachedShippingLines);
         put('orderPricing.v38RescaledLines', orderPricing.v38.rescaledLines);
     }
     if (stockSettings) {

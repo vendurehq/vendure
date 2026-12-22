@@ -12,13 +12,14 @@ import {
     detectSellerChannels,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
+    previewOrderPricingBackfill,
     previewOrderPricingUpgrade,
     revertOrderPricingSnapshotColumns,
 } from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import path from 'path';
 import { MigrationInterface } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
@@ -145,9 +146,35 @@ describe('Order pricing upgrade from v3', () => {
             `INSERT INTO ${table} (${copied.join(', ')}, ${orderColumn})
              SELECT ${copied.join(', ')}, NULL FROM ${table} WHERE ${orderColumn} = ${orderId}`,
         );
+        const [{ n }] = await ds().query(
+            `SELECT COUNT(*) AS ${esc('n')} FROM ${table} WHERE ${orderColumn} IS NULL`,
+        );
+        const inserted = Number(n);
+        expect(inserted).toBeGreaterThan(0);
+        // The v3 preview counts them
+        await withQueryRunner(async qr => {
+            expect((await previewOrderPricingUpgrade(qr)).detachedShippingLines).toBe(inserted);
+        });
 
         const files = await generate('v4-upgrade-detached-shipping');
-        expect((await runMigrations(files)).length).toBe(3);
+        const [schemaFile, ...pricingFiles] = files;
+        // The preview of the backfill counts them, after the schema migration
+        await withQueryRunner(async qr => {
+            const SchemaMigration = Object.values(
+                await import(schemaFile),
+            )[0] as new () => MigrationInterface;
+            await new SchemaMigration().up(qr);
+            const preview = await previewOrderPricingBackfill(qr, { sampleOrders: 0 });
+            expect(preview.result.detachedShippingLines).toBe(inserted);
+        });
+        // The generated backfill migration prices them, and says how many
+        const log = vi.spyOn(console, 'log');
+        try {
+            expect((await runMigrations(pricingFiles)).length).toBe(2);
+            expect(log.mock.calls.flat().join('\n')).toContain(`and ${inserted} shipping lines of no order`);
+        } finally {
+            log.mockRestore();
+        }
 
         const prices = ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax'];
         const rows: Array<Record<string, unknown>> = await ds().query(

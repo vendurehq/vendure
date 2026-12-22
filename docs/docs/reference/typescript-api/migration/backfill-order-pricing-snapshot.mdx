@@ -2,7 +2,7 @@
 title: "BackfillOrderPricingSnapshot"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1576" packageName="@vendure/core/upgrade" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1589" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Fills the order pricing snapshot of every order whose `total` is null: the orders placed before
 Vendure 4.0. It uses v3's arithmetic on the stored values and no [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy),
@@ -25,6 +25,9 @@ so every value it writes is what v3 showed for the order:
   `{ source: 'v3-import' }` for an imported order
 - an order whose stored values break an invariant of the snapshot is written as it is, and
   counted in the result
+- a shipping line that belongs to no order (its `orderId` is NULL, which v3 can leave behind)
+  gets its snapshot values from its own stored list price, adjustments and tax lines, and is
+  counted in `detachedShippingLines`
 
 When `@vendure/v4-upgrade-plugin` backfilled the orders on 3.x, its `v4_upgrade_state` table
 holds a high-water mark, and the orders that changed at or after it are backfilled again. Their

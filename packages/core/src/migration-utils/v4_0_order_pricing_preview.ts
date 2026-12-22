@@ -126,6 +126,11 @@ export interface OrderPricingUpgradePreview {
     /** The Orders, which the order pricing backfill converts. */
     orders: number;
     /**
+     * The shipping lines that belong to no Order (their `orderId` is NULL, which v3 can leave
+     * behind). The backfill fills their price columns too, from their own stored values.
+     */
+    detachedShippingLines: number;
+    /**
      * Whether the database ran Vendure 3.8 (its `order` table has `pricingUpdatedAt`), and the
      * order lines which were partly cancelled before 3.8 with an item promotion. For those, the
      * generated migration needs to know whether the 3.8 migration
@@ -146,7 +151,7 @@ export interface OrderPricingUpgradePreview {
 /**
  * @description
  * Reads what the v4 order pricing migration depends on, without the entity metadata: the number
- * of Orders, whether the database ran 3.8 and which lines need the `v38RescaleRan` decision, the
+ * of Orders and of shipping lines that belong to no Order, whether the database ran 3.8 and which lines need the `v38RescaleRan` decision, the
  * quote columns of 3.9, and the staging columns of `@vendure/v4-upgrade-plugin`. It changes
  * nothing. It assumes the default naming strategy. How long the backfill takes is only known by
  * running it on a copy, with {@link previewOrderPricingBackfill}.
@@ -163,8 +168,15 @@ export async function previewOrderPricingUpgrade(
         Number((await sql.rows<{ n: unknown }>(query, parameters))[0]?.n ?? 0);
     const orderColumns = await sql.columns('order');
     const ran = orderColumns.includes('pricingUpdatedAt');
+    // A shipping line the backfill already priced (it has the v4 `price`) is left out
+    const unpriced = (await sql.columns('shipping_line')).includes('price')
+        ? ` AND ${esc('price')} IS NULL`
+        : '';
     return {
         orders: await count(`SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('order')}`),
+        detachedShippingLines: await count(
+            `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('shipping_line')} WHERE ${esc('orderId')} IS NULL${unpriced}`,
+        ),
         v38: { ran, rescaledLines: ran ? await countRescaledLines(sql) : 0 },
         v39QuoteColumns: (await sql.columns('order_line')).includes(V39_QUOTE_COLUMNS[0].name),
         upgradePlugin: await readUpgradePluginLayout(sql, orderColumns),

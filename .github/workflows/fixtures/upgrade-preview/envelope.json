@@ -108,6 +108,7 @@
             },
             "orderPricing": {
                 "orders": 0,
+                "detachedShippingLines": 0,
                 "v38": {
                     "ran": true,
                     "rescaledLines": 0
@@ -157,6 +158,7 @@
             "slugConflicts": 0,
             "timestamptz.columns": 0,
             "orderPricing.orders": 0,
+            "orderPricing.detachedShippingLines": 0,
             "orderPricing.v38RescaledLines": 0,
             "stockSettings.channelsToOverwrite": 0
         },

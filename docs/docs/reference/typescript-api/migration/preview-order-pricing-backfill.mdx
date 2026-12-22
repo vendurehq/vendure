@@ -4,7 +4,7 @@ generated: true
 ---
 ## previewOrderPricingBackfillOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="532" packageName="@vendure/core/upgrade" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="533" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Opens the database of the config and runs [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill) on it: how many
 orders the order pricing backfill converts, whether their stored values break an invariant of
@@ -28,11 +28,12 @@ Parameters
 
 ## previewOrderPricingBackfill
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1654" packageName="@vendure/core/upgrade" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1684" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Reports what [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) would do, and writes nothing: the orders, the
-imported orders, the orders that would get a difference surcharge and the orders whose stored
-values break an invariant of the snapshot. It also writes a sample of `sampleOrders` orders,
+imported orders, the orders that would get a difference surcharge, the orders whose stored
+values break an invariant of the snapshot and the shipping lines that belong to no order
+(`detachedShippingLines`). It also writes a sample of `sampleOrders` orders,
 rolls it back, and estimates from it how long the backfill takes. Run it on a copy of the
 production database, with the options the migration will use.
 
