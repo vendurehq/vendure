@@ -2,7 +2,6 @@ import {
     administratorFragment,
     assetFragment,
     canceledOrderFragment,
-    channelFragment,
     collectionFragment,
     countryFragment,
     currentUserFragment,
@@ -736,22 +735,6 @@ export const MeDocument = graphql(
     [currentUserFragment],
 );
 
-export const createChannelDocument = graphql(
-    `
-        mutation CreateChannel($input: CreateChannelInput!) {
-            createChannel(input: $input) {
-                ...Channel
-                ... on LanguageNotAvailableError {
-                    errorCode
-                    message
-                    languageCode
-                }
-            }
-        }
-    `,
-    [channelFragment],
-);
-
 export const deleteProductVariantDocument = graphql(`
     mutation DeleteProductVariant($id: ID!) {
         deleteProductVariant(id: $id) {
@@ -770,38 +753,9 @@ export const deleteProductVariantsDocument = graphql(`
     }
 `);
 
-export const assignProductToChannelDocument = graphql(
-    `
-        mutation AssignProductsToChannel($input: AssignProductsToChannelInput!) {
-            assignProductsToChannel(input: $input) {
-                ...ProductWithVariants
-            }
-        }
-    `,
-    [productWithVariantsFragment],
-);
-
-export const assignFacetsToChannelDocument = graphql(`
-    mutation AssignFacetsToChannel($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
 export const deleteProductOptionGroupDocument = graphql(`
     mutation DeleteProductOptionGroup($id: ID!, $force: Boolean) {
         deleteProductOptionGroup(id: $id, force: $force) {
-            result
-            message
-        }
-    }
-`);
-
-export const deleteProductOptionGroupsDocument = graphql(`
-    mutation DeleteProductOptionGroups($ids: [ID!]!, $force: Boolean) {
-        deleteProductOptionGroups(ids: $ids, force: $force) {
             result
             message
         }
@@ -865,40 +819,6 @@ export const deleteAssetDocument = graphql(`
         deleteAsset(input: $input) {
             result
             message
-        }
-    }
-`);
-
-export const updateChannelDocument = graphql(
-    `
-        mutation UpdateChannel($input: UpdateChannelInput!) {
-            updateChannel(input: $input) {
-                ...Channel
-                ... on LanguageNotAvailableError {
-                    errorCode
-                    message
-                    languageCode
-                }
-            }
-        }
-    `,
-    [channelFragment],
-);
-
-export const deleteChannelDocument = graphql(`
-    mutation DeleteChannel($id: ID!) {
-        deleteChannel(id: $id) {
-            message
-            result
-        }
-    }
-`);
-
-export const deleteChannelsDocument = graphql(`
-    mutation DeleteChannels($ids: [ID!]!) {
-        deleteChannels(ids: $ids) {
-            message
-            result
         }
     }
 `);
@@ -1493,15 +1413,6 @@ export const deleteShippingMethodDocument = graphql(`
     }
 `);
 
-export const assignPromotionsToChannelDocument = graphql(`
-    mutation AssignPromotionToChannel($input: AssignPromotionsToChannelInput!) {
-        assignPromotionsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
 export const getTaxRateDocument = graphql(
     `
         query GetTaxRate($id: ID!) {
@@ -1621,29 +1532,6 @@ export const deletePromotionDocument = graphql(`
         }
     }
 `);
-
-export const getChannelsDocument = graphql(`
-    query GetChannels {
-        channels {
-            items {
-                id
-                code
-                token
-            }
-        }
-    }
-`);
-
-export const assignCollectionsToChannelDocument = graphql(
-    `
-        mutation AssignCollectionsToChannel($input: AssignCollectionsToChannelInput!) {
-            assignCollectionsToChannel(input: $input) {
-                ...Collection
-            }
-        }
-    `,
-    [collectionFragment],
-);
 
 export const getCollectionDocument = graphql(
     `

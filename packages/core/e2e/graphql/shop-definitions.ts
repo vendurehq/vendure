@@ -924,32 +924,6 @@ export const getOrderByCodeWithPaymentsDocument = graphql(
     [testOrderWithPaymentsFragment],
 );
 
-export const getActiveOrderCustomerWithItemFulfillmentsDocument = graphql(`
-    query GetActiveCustomerOrderWithItemFulfillments {
-        activeCustomer {
-            orders(
-                options: { skip: 0, take: 5, sort: { createdAt: DESC }, filter: { active: { eq: false } } }
-            ) {
-                totalItems
-                items {
-                    id
-                    code
-                    state
-                    lines {
-                        id
-                    }
-                    fulfillments {
-                        id
-                        state
-                        method
-                        trackingCode
-                    }
-                }
-            }
-        }
-    }
-`);
-
 export const getNextStatesDocument = graphql(`
     query GetNextOrderStates {
         nextOrderStates

@@ -291,15 +291,6 @@ export const customerFragment = graphql(
     [addressFragment],
 );
 
-export const adjustmentFragment = graphql(`
-    fragment Adjustment on Adjustment {
-        adjustmentSource
-        amount
-        description
-        type
-    }
-`);
-
 export const shippingAddressFragment = graphql(`
     fragment ShippingAddress on OrderAddress {
         fullName
@@ -665,24 +656,6 @@ export const fulfillmentFragment = graphql(`
             orderLineId
             quantity
         }
-    }
-`);
-
-export const channelFragment = graphql(`
-    fragment Channel on Channel {
-        id
-        code
-        token
-        availableCurrencyCodes
-        defaultCurrencyCode
-        defaultLanguageCode
-        defaultShippingZone {
-            id
-        }
-        defaultTaxZone {
-            id
-        }
-        pricesIncludeTax
     }
 `);
 
