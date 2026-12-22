@@ -53,9 +53,8 @@ describe('storefront starters', () => {
         expect(renderStorefrontEnvironment(storefront, setupContext)).toBe(
             [
                 "VENDURE_SHOP_API_URL='http://localhost:3000/shop-api'",
-                "VENDURE_CHANNEL_TOKEN='__default_channel__'",
-                "SITE_URL='http://localhost:3001'",
-                "SITE_NAME='my-shop'",
+                "VITE_SITE_URL='http://localhost:3001'",
+                "VITE_SITE_NAME='my-shop'",
                 "REVALIDATION_SECRET='secret'",
                 '',
             ].join('\n'),
