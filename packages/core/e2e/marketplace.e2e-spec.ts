@@ -60,10 +60,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    createAdministratorDocument,
     createCustomerDocument,
     createProductVariantsDocument,
-    createRoleDocument,
     createTaxRateDocument,
     deleteShippingMethodDocument,
     getCountryListDocument,
@@ -78,6 +76,7 @@ import {
     updateLocationDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
     createListingDocument,
@@ -704,18 +703,9 @@ describe('Marketplace', () => {
     async function asStoreAdmin(email: string, permissions: Permission[], storeId: string) {
         asGlobal();
         await adminClient.asSuperAdmin();
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: { code: `role-${email}`, description: email, permissions },
-        });
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                firstName: 'Store',
-                lastName: 'Admin',
-                emailAddress: email,
-                password: 'test',
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeId) }],
-            },
-        });
+        await createAdminWithRole(adminClient, { emailAddress: email, password: 'test' }, permissions, [
+            storeScope(storeId),
+        ]);
         await adminClient.asUserWithCredentials(email, 'test');
     }
 

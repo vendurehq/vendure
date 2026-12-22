@@ -31,15 +31,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { promotionFragment } from './graphql/fragments-admin';
 import type { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import {
-    createAdministratorDocument,
     createPromotionDocument,
-    createRoleDocument,
     deletePromotionDocument,
     getAdjustmentOperationsDocument,
     getPromotionDocument,
     getPromotionListDocument,
     updatePromotionDocument,
 } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
 
@@ -423,22 +422,12 @@ describe('Promotion resolver', () => {
                 adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
 
-                const { createRole } = await adminClient.query(createRoleDocument, {
-                    input: {
-                        code: 'promotion-store-permission-test-role',
-                        description: '',
-                        permissions: [Permission.CreatePromotion],
-                    },
-                });
-                await adminClient.query(createAdministratorDocument, {
-                    input: {
-                        firstName: 'Restricted',
-                        lastName: 'Admin',
-                        emailAddress: RESTRICTED_ADMIN_EMAIL,
-                        password: RESTRICTED_ADMIN_PASSWORD,
-                        roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondStore.storeId) }],
-                    },
-                });
+                await createAdminWithRole(
+                    adminClient,
+                    { emailAddress: RESTRICTED_ADMIN_EMAIL, password: RESTRICTED_ADMIN_PASSWORD },
+                    [Permission.CreatePromotion],
+                    [storeScope(secondStore.storeId)],
+                );
                 adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                 await adminClient.asUserWithCredentials(RESTRICTED_ADMIN_EMAIL, RESTRICTED_ADMIN_PASSWORD);
             });

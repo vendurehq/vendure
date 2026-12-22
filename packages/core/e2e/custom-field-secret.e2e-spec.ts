@@ -23,7 +23,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope } from './utils/role-scope';
 const GET_PRODUCT = gql`
@@ -146,25 +146,15 @@ describe('secret custom fields', () => {
         });
         await adminClient.asSuperAdmin();
         // A catalog manager who can read/update products but does NOT hold ReadSecret.
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'cf-secret-manager',
-                description: 'Catalog manager',
-                permissions: [Permission.ReadCatalog, Permission.CreateCatalog, Permission.UpdateCatalog],
-            },
-        });
-        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-            input: {
-                emailAddress: manager.emailAddress,
-                firstName: 'CF',
-                lastName: 'Manager',
-                password: manager.password,
-                // Global: the Products of the default Channel are global, and editing them needs a
-                // global assignment
-                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
-            },
-        });
-        managerAdminId = createAdministrator.id;
+        // Global: the Products of the default Channel are global, and editing them needs a global
+        // assignment
+        const createdManager = await createAdminWithRole(
+            adminClient,
+            manager,
+            [Permission.ReadCatalog, Permission.CreateCatalog, Permission.UpdateCatalog],
+            [globalScope],
+        );
+        managerAdminId = createdManager.id;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

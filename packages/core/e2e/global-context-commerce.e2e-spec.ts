@@ -16,10 +16,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
-import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
-import { proceedToArrangingPayment } from './utils/test-order-utils';
+import { startGuestOrder } from './utils/test-order-utils';
 const STORE_B_TOKEN = 'global-ctx-b-token';
 
 const CREATE_PAYMENT_METHOD = graphql(`
@@ -123,14 +122,9 @@ describe('Commerce services in a global context without a Store', () => {
         return decode((promotion as Extract<typeof promotion, { id: string }>).id);
     }
 
-    async function placeOrder(token: string, emailAddress: string): Promise<string> {
+    async function placeOrder(token: string): Promise<string> {
         shopClient.setSalesChannelToken(token);
-        await shopClient.asAnonymousUser();
-        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-        await shopClient.query(setCustomerDocument, {
-            input: { firstName: 'Glo', lastName: 'Bal', emailAddress },
-        });
-        return decode(String(await proceedToArrangingPayment(shopClient, 0)));
+        return decode(await startGuestOrder(shopClient, 'T_1', 1));
     }
 
     beforeAll(async () => {
@@ -189,8 +183,8 @@ describe('Commerce services in a global context without a Store', () => {
         ids.storeBLocation = decode(createStockLocation.id);
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-        ids.defaultOrder = await placeOrder(E2E_DEFAULT_CHANNEL_TOKEN, 'global-default@test.com');
-        ids.storeBOrder = await placeOrder(STORE_B_TOKEN, 'global-b@test.com');
+        ids.defaultOrder = await placeOrder(E2E_DEFAULT_CHANNEL_TOKEN);
+        ids.storeBOrder = await placeOrder(STORE_B_TOKEN);
 
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', isGlobal: true });
     }, TEST_SETUP_TIMEOUT_MS);
