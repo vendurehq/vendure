@@ -1,0 +1,147 @@
+name: SQLite upgrade fixture benchmark
+on:
+    push:
+        branches: [bench/sqlite-fixtures-20261222]
+permissions:
+    contents: read
+env:
+    CI: 'true'
+    NX_DAEMON: 'false'
+    DB: sqljs
+jobs:
+    seed:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - name: Shared SQLite cache
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: bench-${{ github.run_id }}-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Per-release SQLite cache
+              uses: ./.github/actions/cache-sqlite-fixtures
+            - name: Populate only the 3.8 fixture
+              run: node tools/e2e/v3-fixtures/v3-fixtures.js --db sqlite --versions 3.8
+    first:
+        name: First ${{ matrix.cache }} ${{ matrix.trial }}
+        needs: seed
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                cache: [shared, individual]
+                trial: [1]
+        services:
+            redis:
+                image: redis:7.4.1
+                ports: [6379]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - name: Build CLI and testing
+              run: bun run nx run-many -t build --projects=@vendure/cli,@vendure/testing --output-style=stream
+            - name: Shared SQLite cache
+              if: matrix.cache == 'shared'
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: bench-${{ github.run_id }}-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Per-release SQLite cache
+              if: matrix.cache == 'individual'
+              uses: ./.github/actions/cache-sqlite-fixtures
+            - name: Verify the restored databases
+              env:
+                  EXPECTED: '3.8'
+              run: |
+                  node <<'JS'
+                  const fs = require('node:fs');
+                  const { V3_FIXTURE_RELEASES, fixtureFiles } = require('./tools/e2e/v3-fixtures/v3-fixtures.js');
+                  const present = Object.keys(V3_FIXTURE_RELEASES).filter(minor => {
+                      const {dump,manifest} = fixtureFiles(minor,'sqlite');
+                      return fs.existsSync(dump) && fs.existsSync(manifest);
+                  });
+                  console.log('RESTORED', present.join(','));
+                  require('node:assert/strict').equal(present.join(','),process.env.EXPECTED);
+                  JS
+            - name: Run all three upgrade paths
+              env:
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+              working-directory: packages/cli
+              run: |
+                  start=$(date +%s%3N)
+                  bun run e2e e2e/upgrade-generate-run.e2e-spec.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/cases.json"
+                  echo "BENCHMARK elapsed_ms=$(($(date +%s%3N)-start))"
+                  python3 - <<'PY'
+                  import hashlib, json, os
+                  data = json.load(open(os.environ['RUNNER_TEMP'] + '/cases.json'))
+                  cases = sorted((t['ancestorTitles'], t['title'], t['status']) for s in data['testResults'] for t in s['assertionResults'])
+                  print('INVENTORY',len(cases),data['numPassedTests'],hashlib.sha256(json.dumps(cases).encode()).hexdigest())
+                  assert len(cases) == data['numPassedTests'] == 36
+                  PY
+    repeat:
+        name: Repeat ${{ matrix.cache }} ${{ matrix.trial }}
+        needs: first
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                cache: [shared, individual]
+                trial: [1, 2, 3]
+        services:
+            redis:
+                image: redis:7.4.1
+                ports: [6379]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - name: Build CLI and testing
+              run: bun run nx run-many -t build --projects=@vendure/cli,@vendure/testing --output-style=stream
+            - name: Shared SQLite cache
+              if: matrix.cache == 'shared'
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: bench-${{ github.run_id }}-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Per-release SQLite cache
+              if: matrix.cache == 'individual'
+              uses: ./.github/actions/cache-sqlite-fixtures
+            - name: Verify the restored databases
+              env:
+                  EXPECTED: ${{ matrix.cache == 'individual' && '3.7,3.8,3.9' || '3.8' }}
+              run: |
+                  node <<'JS'
+                  const fs = require('node:fs');
+                  const { V3_FIXTURE_RELEASES, fixtureFiles } = require('./tools/e2e/v3-fixtures/v3-fixtures.js');
+                  const present = Object.keys(V3_FIXTURE_RELEASES).filter(minor => {
+                      const {dump,manifest} = fixtureFiles(minor,'sqlite');
+                      return fs.existsSync(dump) && fs.existsSync(manifest);
+                  });
+                  console.log('RESTORED', present.join(','));
+                  require('node:assert/strict').equal(present.join(','),process.env.EXPECTED);
+                  JS
+            - name: Run all three upgrade paths
+              env:
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+              working-directory: packages/cli
+              run: |
+                  start=$(date +%s%3N)
+                  bun run e2e e2e/upgrade-generate-run.e2e-spec.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/cases.json"
+                  echo "BENCHMARK elapsed_ms=$(($(date +%s%3N)-start))"
+                  python3 - <<'PY'
+                  import hashlib, json, os
+                  data = json.load(open(os.environ['RUNNER_TEMP'] + '/cases.json'))
+                  cases = sorted((t['ancestorTitles'], t['title'], t['status']) for s in data['testResults'] for t in s['assertionResults'])
+                  print('INVENTORY',len(cases),data['numPassedTests'],hashlib.sha256(json.dumps(cases).encode()).hexdigest())
+                  assert len(cases) == data['numPassedTests'] == 36
+                  PY
+
