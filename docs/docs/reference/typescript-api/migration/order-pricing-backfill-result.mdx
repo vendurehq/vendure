@@ -25,6 +25,7 @@ interface OrderPricingBackfillResult {
     v38UpgradedAt: Date | null;
     importedOrders: number;
     importedShippingLines: number;
+    detachedShippingLines: number;
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     repricedCarts: number;
     differenceBySize: Record<string, number>;
@@ -141,6 +142,13 @@ shop never ran 3.8, or no order was priced on it.
 <MemberInfo kind="property" type={`number`}   />
 
 
+### detachedShippingLines
+
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
+
+The shipping lines that belong to no order (their `orderId` is NULL, which v3 can leave
+behind), whose snapshot columns were filled, so that the constraints migration can make
+them NOT NULL. They are not counted in `shippingLines`.
 ### differenceSurcharges
 
 <MemberInfo kind="property" type={`Record<<a href='/reference/typescript-api/migration/v3backfill-difference-kind#v3backfilldifferencekind'>V3BackfillDifferenceKind</a>, number>`}   />
