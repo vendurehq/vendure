@@ -1,0 +1,148 @@
+---
+title: "MarketOfferResolver"
+generated: true
+---
+## MarketOfferResolver
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/market-offer-resolver/market-offer-resolver.ts" sourceLine="84" packageName="@vendure/core" since="4.0.0" />
+
+Decides what a Market sells of a batch of ProductVariants, for a search index: the buy box, and
+whether it can be bought there. A search plugin calls it with a context for each Market and
+stores the result, so that its `SearchResult.purchasable` means the same as that of the
+[DefaultSearchPlugin](/reference/typescript-api/default-search-plugin/#defaultsearchplugin).
+
+The result holds for every buyer. It does not use the buyer price strategy, buyer visibility or
+the assortment of the SalesChannel, which a search checks when it runs. For the status of one
+variant in a request, use `ProductVariantService.getPurchasableStatus()`.
+
+```ts title="Signature"
+class MarketOfferResolver {
+    constructor(connection: TransactionalConnection, configService: ConfigService, productPriceApplicator: ProductPriceApplicator, productVariantService: ProductVariantService, storeAssignmentService: StoreAssignmentService)
+    getStoreListings(ctx: RequestContext, storeId: ID, productIds: ID[], variantIds: ID[]) => Promise<StoreListings>;
+    resolve(ctx: RequestContext, variants: ProductVariant[], products: ReadonlyMap<string, Product>, listings: StoreListings) => Promise<ResolvedMarketOffer[]>;
+}
+```
+
+<div className="members-wrapper">
+
+### getStoreListings
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, productIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], variantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/service-helpers/market-offer-resolver#storelistings'>StoreListings</a>>`}   />
+
+Which of the Products and ProductVariants the Store lists. A Product is listed when it is
+offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `LISTED` Listing
+of one of its variants, so that the Sellers' offers are on sale where the shop does not sell
+the Product. The shop's own offer still needs its variant's Listing.
+### resolve
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variants: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[], products: ReadonlyMap<string, <a href='/reference/typescript-api/entities/product#product'>Product</a>>, listings: <a href='/reference/typescript-api/service-helpers/market-offer-resolver#storelistings'>StoreListings</a>) => Promise<<a href='/reference/typescript-api/service-helpers/market-offer-resolver#resolvedmarketoffer'>ResolvedMarketOffer</a>[]>`}   />
+
+What the Market of the context sells of the variants, in their order. The price is the buy
+box: the default offer, which the configured [OfferSelectionStrategy](/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy) selects with no
+buyer among the shop's offer, if the Store sells the variant itself, and the offers of the
+Sellers with a `LISTED` Listing. Tax is that of the Market's default tax zone, as for any
+price without an Order.
+
+The variants need their `taxCategory`. `products` holds the Product of each variant by its id,
+and `listings` is the result of `getStoreListings()` for the Store of the context. The given
+variants are not changed, so the OfferSelectionStrategy finds the prices in the offers, and
+not on the variant.
+
+
+</div>
+## StoreListings
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/market-offer-resolver/market-offer-resolver.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+The ids of the Products and ProductVariants which a Store lists.
+
+```ts title="Signature"
+interface StoreListings {
+    products: Set<string>;
+    variants: Set<string>;
+}
+```
+
+<div className="members-wrapper">
+
+### products
+
+<MemberInfo kind="property" type={`Set<string>`}   />
+
+
+### variants
+
+<MemberInfo kind="property" type={`Set<string>`}   />
+
+
+
+
+</div>
+## ResolvedMarketOffer
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/market-offer-resolver/market-offer-resolver.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+What a Market sells of a ProductVariant.
+
+```ts title="Signature"
+interface ResolvedMarketOffer {
+    variant: ProductVariant;
+    enabled: boolean;
+    shown: ProductVariantOffer | undefined;
+    priced: ProductVariantOffer[];
+    inStock: boolean;
+    notPurchasableReason: NotPurchasableCause | null;
+}
+```
+
+<div className="members-wrapper">
+
+### variant
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### shown
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a> | undefined`}   />
+
+
+### priced
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a>[]`}   />
+
+
+### inStock
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### notPurchasableReason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablecause'>NotPurchasableCause</a> | null`}   />
+
+
+
+
+</div>
+## isNoActiveTaxZoneError
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/market-offer-resolver/market-offer-resolver.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+
+Whether the error of [MarketOfferResolver](/reference/typescript-api/service-helpers/market-offer-resolver#marketofferresolver) means that the Market has no active tax zone, so
+that its prices cannot be calculated. An indexer skips such a Market, and goes on with the others.
+
+```ts title="Signature"
+function isNoActiveTaxZoneError(error: unknown): boolean
+```
+Parameters
+
+### error
+
+<MemberInfo kind="parameter" type={`unknown`} />
+
