@@ -126,10 +126,10 @@ describe('planPart()', () => {
         for (const status of ['failed', 'skipped'] as const) {
             expect(
                 planPart('sampleData', recorded, waiting, { ...appliedBefore, structure: { status } }),
-            ).toEqual(skipped('only after the recorded structure'));
+            ).toEqual(skipped('also records structure'));
         }
         expect(planPart('structure', recorded, waiting, { regions: { status: 'failed' } })).toEqual(
-            skipped('only after the recorded preset'),
+            skipped('also records regions'),
         );
     });
 

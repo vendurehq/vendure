@@ -914,6 +914,13 @@ describe('Base-data presets', () => {
                 expect(validateSeedPack(createPack(), 'pkg').name).toBe('fixture');
             });
 
+            it('blames the pack for an answer definition that is not valid', () => {
+                const withAnswer = (definition: unknown) => () =>
+                    validateSeedPack({ ...createPack(), answers: { count: definition } }, 'pkg');
+                expect(withAnswer({ type: 'integer' })).toThrow('an answer "count" whose type is not one of');
+                expect(withAnswer({ type: 'string', choices: 'a' })).toThrow('choices are not a list');
+            });
+
             it('fills in the defaults of the answers', () => {
                 expect(validateSeedAnswers(createPack(), { zones: ['A'] })).toEqual({
                     zones: ['A'],

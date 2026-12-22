@@ -16,7 +16,7 @@ import {
     parseCreateRecord,
     SeedPackReference,
 } from '@vendure/common/lib/create-record';
-import { SEED_PARTS, SeedPackPart, SeedPart } from '@vendure/common/lib/seed-sentinel';
+import { SEED_PART_LABELS, SEED_PARTS, SeedPackPart, SeedPart } from '@vendure/common/lib/seed-sentinel';
 import type { SeedPack, VendureConfig } from '@vendure/core';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -32,7 +32,7 @@ import { requireProjectCore, withCoreRunningInCli } from '../../shared/project-c
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../shared/project-root.js';
 
 import { CLI_SEED_PACKS } from './cli-seed-packs.js';
-import { EarlierSteps, PART_NAMES, PartPlan, planPart } from './seed-plan.js';
+import { EarlierSteps, PartPlan, planPart } from './seed-plan.js';
 import { readSeedState, SeedState } from './seed-state.js';
 import {
     seedConfigUnreadable,
@@ -131,14 +131,7 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
 
     const plan = (part: SeedPart, earlier: EarlierSteps): PartPlan =>
         part === 'sampleData' && seed.sampleData && input.skipSampleData
-            ? {
-                  action: 'done',
-                  step: {
-                      status: 'skipped',
-                      name: seed.sampleData.name,
-                      reason: '--skip-sample-data was given',
-                  },
-              }
+            ? skippedSampleData(seed.sampleData)
             : planPart(part, seed, state, earlier);
 
     // The parts before the first one with work are decided without starting Vendure.
@@ -171,24 +164,39 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
         return {};
     });
     if (isErrorResult(outcome)) {
-        // Vendure did not start, or failed outside a seed: every part that was still to run failed.
-        // The callback catches every seed error, so the outcome is never incomplete here.
-        const { code } = outcome;
-        const message =
-            (outcome.details as { message?: string } | undefined)?.message ??
-            'Vendure could not be started to seed the database';
-        for (const part of remaining) {
-            if (!steps[part]) {
-                const planned = plan(part, steps);
-                steps[part] =
-                    planned.action === 'done'
-                        ? planned.step
-                        : { status: 'failed', name: planned.name, reason: message, error: { code, message } };
-            }
-        }
+        failRemaining(outcome, remaining, steps, plan);
     }
     const output = toOutput(steps);
     return Object.values(steps).some(step => step.status === 'failed') ? failed(output) : output;
+}
+
+function skippedSampleData({ name }: SeedPackReference): PartPlan {
+    return {
+        action: 'done',
+        step: { status: 'skipped', name, reason: '--skip-sample-data was given' },
+    };
+}
+
+/**
+ * Vendure did not start, or failed outside a seed, so every part that was still to run failed.
+ * `runPart` catches every seed error, so the outcome is never incomplete here.
+ */
+function failRemaining(
+    { code, details }: ErrorResult,
+    remaining: SeedPart[],
+    steps: EarlierSteps,
+    plan: (part: SeedPart, earlier: EarlierSteps) => PartPlan,
+): void {
+    const message =
+        (details as { message?: string } | undefined)?.message ??
+        'Vendure could not be started to seed the database';
+    for (const part of remaining.filter(p => !steps[p])) {
+        const planned = plan(part, steps);
+        steps[part] =
+            planned.action === 'done'
+                ? planned.step
+                : { status: 'failed', name: planned.name, reason: message, error: { code, message } };
+    }
 }
 
 function toOutput(steps: EarlierSteps): SeedOutput {
@@ -212,13 +220,13 @@ async function runPart(options: RunPartOptions): Promise<SeedStep> {
     const { name } = planned;
     ctx.progress(
         planned.action === 'finish'
-            ? `Finishing the ${PART_NAMES[part]} "${name}"`
-            : `Seeding the ${PART_NAMES[part]} "${name}"`,
+            ? `Finishing the ${SEED_PART_LABELS[part]}: ${name}`
+            : `Seeding the ${SEED_PART_LABELS[part]}: ${name}`,
     );
     if (planned.action === 'finish' && planned.otherAnswers) {
         ctx.notice(
             'info',
-            `The ${PART_NAMES[part]} "${name}" was seeded with other answers than ${CREATE_RECORD_PATH} has now. It is finished with the answers it was seeded with.`,
+            `"${name}" was seeded with other answers than ${CREATE_RECORD_PATH} has now. It is finished with the answers it was seeded with.`,
         );
     }
     try {
@@ -277,9 +285,13 @@ async function seedPackPart(
 
 /**
  * Checks that the database has a table for every entity, before Vendure starts. A plugin that reads
- * its table on start would otherwise fail with an error of the database driver.
+ * its table on start would otherwise fail with an error of the database driver. With `synchronize`,
+ * Vendure creates the missing tables when it starts, so there is nothing to check.
  */
 async function checkTables(core: ProjectCore, config: VendureConfig): Promise<ErrorResult | undefined> {
+    if (config.dbConnectionOptions.synchronize) {
+        return undefined;
+    }
     let tables: string[];
     try {
         tables = await withCoreRunningInCli(() => core.findMissingTables(config));

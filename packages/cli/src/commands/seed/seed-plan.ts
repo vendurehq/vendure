@@ -1,9 +1,11 @@
-import type {
+import {
     CreateRecordRegion,
     CreateRecordSeed,
+    isSameSeedPack,
     SeedPackReference,
 } from '@vendure/common/lib/create-record';
 import {
+    SEED_PART_LABELS,
     SEED_PARTS,
     SeededPackSentinel,
     SeededRegionsSentinel,
@@ -57,7 +59,7 @@ export function planPart(
 ): PartPlan {
     const seed = part === 'regions' ? recorded.regions : recorded[part];
     if (!seed || (Array.isArray(seed) && !seed.length)) {
-        return skip(undefined, `create.json records no ${PART_NAMES[part]}`);
+        return skip(undefined, `create.json records no ${SEED_PART_LABELS[part]}`);
     }
     const name = seedName(seed);
     const sentinel = state.sentinels[part];
@@ -70,7 +72,7 @@ export function planPart(
     if (waitsFor) {
         return skip(
             name,
-            `It is seeded only after the recorded ${PART_NAMES[waitsFor]} was applied to this database`,
+            `create.json also records ${SEED_PART_LABELS[waitsFor]}, which must be seeded into this database first`,
         );
     }
     const inUse = findUse(part, state, earlier);
@@ -97,8 +99,8 @@ function planSeededPart(
     return skip(
         name,
         sameSource
-            ? `The ${PART_NAMES[part]} of this database was seeded with other answers. A part is seeded once`
-            : `The ${PART_NAMES[part]} of this database was seeded with "${seededName}". A part is seeded once`,
+            ? `This database was seeded with other answers for its ${SEED_PART_LABELS[part]}. A part is seeded once`
+            : `This database was seeded with "${seededName}" for its ${SEED_PART_LABELS[part]}. A part is seeded once`,
     );
 }
 
@@ -114,13 +116,8 @@ function compare(
             sameAnswers: isDeepStrictEqual(seeded, wanted),
         };
     }
-    const packageOf = ({ source }: Pick<SeededPackSentinel, 'source'>) =>
-        source.type === 'package' ? source.package : undefined;
     return {
-        sameSource:
-            seed.name === sentinel.name &&
-            seed.source.type === sentinel.source.type &&
-            packageOf(seed) === packageOf(sentinel),
+        sameSource: isSameSeedPack(seed, sentinel),
         sameAnswers: isDeepStrictEqual(seed.answers, sentinel.answers),
     };
 }
@@ -160,9 +157,3 @@ function regionNames(regions: CreateRecordRegion[]): string {
 function skip(name: string | undefined, reason: string): PartPlan {
     return { action: 'done', step: { status: 'skipped', ...(name ? { name } : {}), reason } };
 }
-
-export const PART_NAMES: Record<SeedPart, string> = {
-    regions: 'preset',
-    structure: 'structure',
-    sampleData: 'sample data',
-};

@@ -66,6 +66,30 @@ export const SEED_SENTINEL_KEYS: Readonly<Record<SeedPart, string>> = {
     sampleData: `${SEED_SETTINGS_NAMESPACE}.sampleData`,
 };
 
+/** The name of each part in messages. */
+export const SEED_PART_LABELS: Readonly<Record<SeedPart, string>> = {
+    regions: 'regions',
+    structure: 'structure',
+    sampleData: 'sample data',
+};
+
+/**
+ * The tables whose rows show that a database is in use, without the configured prefix. `setup` is
+ * what the regions create, and `shop` is what must be absent before a later part is seeded.
+ * `@vendure/core` counts the same entities before it seeds. Payment methods and stock locations are
+ * not among them, as Vendure or a payment plugin can create them on the first start.
+ */
+export const SEED_IN_USE_TABLES = {
+    setup: {
+        countries: 'region',
+        zones: 'zone',
+        taxCategories: 'tax_category',
+        taxRates: 'tax_rate',
+        shippingMethods: 'shipping_method',
+    },
+    shop: { products: 'product', orders: 'order', customers: 'customer' },
+} as const;
+
 /**
  * @description
  * What every sentinel of a seeded part holds.

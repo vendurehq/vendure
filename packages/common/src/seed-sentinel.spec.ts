@@ -28,7 +28,7 @@ describe('parseSeedSentinel()', () => {
     });
 
     it('returns the sentinel of a seeded part', () => {
-        const regions = { ...seeded, regions: [{ preset: 'uk', options: {} }] };
+        const regions = { ...seeded, state: 'complete', regions: [{ preset: 'uk', options: {} }] };
         expect(parseSeedSentinel('regions', regions)).toEqual(regions);
         const pack = { ...seeded, name: 'demo', answers: {} };
         expect(parseSeedSentinel('structure', pack)).toEqual(pack);
@@ -39,6 +39,8 @@ describe('parseSeedSentinel()', () => {
             state: 'restored',
             name: 'uk',
         });
+        // The regions have no work after the commit, so they are never only committed.
+        expect(parseSeedSentinel('regions', { ...seeded, regions: [] })).toMatchObject({ state: 'restored' });
         expect(parseSeedSentinel('sampleData', { ...seeded, name: 'demo' })).toEqual({
             state: 'restored',
             name: 'demo',

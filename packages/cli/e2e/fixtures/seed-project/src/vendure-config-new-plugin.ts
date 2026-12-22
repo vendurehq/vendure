@@ -17,4 +17,12 @@ class NewPluginReview extends VendureEntity {
 @VendurePlugin({ entities: [NewPluginReview] })
 class NewPlugin {}
 
-export const config = { ...workingConfig, plugins: [NewPlugin] };
+export const config = {
+    ...workingConfig,
+    // With SEED_SYNCHRONIZE, Vendure creates the table when it starts.
+    dbConnectionOptions: {
+        ...workingConfig.dbConnectionOptions,
+        synchronize: process.env.SEED_SYNCHRONIZE === 'true',
+    },
+    plugins: [NewPlugin],
+};

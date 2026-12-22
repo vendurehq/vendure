@@ -1,13 +1,19 @@
 import { INestApplicationContext } from '@nestjs/common';
-import type { SeedAnswers, SeedAnswerValue, SeedPackReference } from '@vendure/common/lib/create-record';
+import {
+    isSameSeedPack,
+    SeedAnswers,
+    SeedAnswerValue,
+    SeedPackReference,
+} from '@vendure/common/lib/create-record';
 import {
     SEED_PARTS,
     SeededPackSentinel,
     SeedPackPart,
     SeedSentinels,
 } from '@vendure/common/lib/seed-sentinel';
-import { createRequire } from 'module';
-import path from 'path';
+import { isRecord } from '@vendure/common/lib/shared-utils';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
 import { RequestContext } from '../../api/common/request-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -176,11 +182,11 @@ export function validateSeedPack(value: unknown, sourceName: string): SeedPack {
             `exports the seed pack "${pack.name}" without a seed function`,
         );
     }
-    if (pack.answers !== undefined && (typeof pack.answers !== 'object' || pack.answers === null)) {
-        throw seedPackInvalidError(
-            sourceName,
-            `exports the seed pack "${pack.name}" with answers that are not an object`,
-        );
+    if (pack.answers !== undefined) {
+        const problem = findDefinitionProblem(pack.answers);
+        if (problem) {
+            throw seedPackInvalidError(sourceName, `exports the seed pack "${pack.name}" with ${problem}`);
+        }
     }
     for (const optional of ['afterCommit', 'validate'] as const) {
         if (pack[optional] !== undefined && typeof pack[optional] !== 'function') {
@@ -247,11 +253,11 @@ export function validateSeedAnswers<TAnswers extends object = SeedAnswers>(
     const definitions = pack.answers ?? {};
     for (const name of Object.keys(answers)) {
         if (!Object.keys(definitions).includes(name)) {
-            const known = Object.keys(definitions);
+            const known = Object.keys(definitions).join(', ');
             throw seedAnswerInvalidError(
                 pack.name,
                 name,
-                `is not known; ${known.length ? `the answers are ${known.join(', ')}` : 'the pack takes no answers'}`,
+                known ? `is not known; the answers are ${known}` : 'is not known; the pack takes no answers',
             );
         }
     }
@@ -319,7 +325,7 @@ export async function seedPack<TAnswers extends object = SeedAnswers, TResult = 
     const sentinels = app.get(SeedSentinelService);
     const existing = await sentinels.get(await createSuperAdminContext(app), part);
     if (existing) {
-        if (existing.state !== 'committed' || !isSamePack(existing, reference)) {
+        if (existing.state !== 'committed' || !isSameSeedPack(existing, reference)) {
             throw seedAlreadySeededError(part, existing.name);
         }
         await finish(app, part, existing, pack);
@@ -408,21 +414,31 @@ function earlierSentinels(part: SeedPackPart, seeded: SeedSentinels): SeedPackIn
         : { regions: seeded.regions, structure: seeded.structure };
 }
 
-/** The same pack of the same source. The version may differ. */
-function isSamePack(sentinel: SeededPackSentinel, reference: SeedPackReference): boolean {
-    return (
-        sentinel.name === reference.name &&
-        sentinel.source.type === reference.source.type &&
-        packageOf(sentinel.source) === packageOf(reference.source)
-    );
-}
-
-function packageOf(source: SeededPackSentinel['source']): string | undefined {
-    return source.type === 'package' ? source.package : undefined;
-}
-
 function describeSource({ source }: SeedPackReference): string {
     return source.type === 'package' ? source.package : '@vendure/cli';
+}
+
+const ANSWER_TYPES: ReadonlyArray<SeedAnswerDefinition['type']> = [
+    'string',
+    'number',
+    'boolean',
+    'string-list',
+];
+
+/** What is wrong with the `answers` of a pack, which can come from untyped code. */
+function findDefinitionProblem(definitions: unknown): string | undefined {
+    if (!isRecord(definitions)) {
+        return 'answers that are not an object';
+    }
+    for (const [name, definition] of Object.entries(definitions)) {
+        if (!isRecord(definition) || !ANSWER_TYPES.includes(definition.type as any)) {
+            return `an answer "${name}" whose type is not one of ${ANSWER_TYPES.join(', ')}`;
+        }
+        if (definition.choices !== undefined && !Array.isArray(definition.choices)) {
+            return `an answer "${name}" whose choices are not a list`;
+        }
+    }
+    return undefined;
 }
 
 function findAnswerProblem(value: unknown, definition: SeedAnswerDefinition): string | undefined {

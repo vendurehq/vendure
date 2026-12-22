@@ -1,5 +1,6 @@
 import {
     parseSeedSentinel,
+    SEED_IN_USE_TABLES,
     SEED_SENTINEL_KEYS,
     SeedPart,
     SeedSentinels,
@@ -17,14 +18,6 @@ export interface SeedState {
     hasShopData: boolean;
     hasSeveralStores: boolean;
 }
-
-/**
- * The tables whose rows show that a database is in use. They are the ones `@vendure/core` counts
- * before it seeds, which makes the final decision. Payment methods are not among them: a payment
- * plugin can create its method when it starts.
- */
-const SETUP_TABLES = ['region', 'zone', 'tax_category', 'tax_rate', 'shipping_method'];
-const SHOP_TABLES = ['product', 'order', 'customer'];
 
 /**
  * Reads the seed sentinels and whether the database is in use, over a plain database connection.
@@ -80,8 +73,8 @@ export async function readSeedState(config: VendureConfig, cwd?: string): Promis
                 structure: sentinel('structure'),
                 sampleData: sentinel('sampleData'),
             },
-            hasSetupData: await hasRows(SETUP_TABLES),
-            hasShopData: await hasRows(SHOP_TABLES),
+            hasSetupData: await hasRows(Object.values(SEED_IN_USE_TABLES.setup)),
+            hasShopData: await hasRows(Object.values(SEED_IN_USE_TABLES.shop)),
             hasSeveralStores: Number(stores?.count ?? 0) > 1,
         };
     } finally {

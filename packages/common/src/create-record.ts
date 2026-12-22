@@ -98,6 +98,17 @@ export interface CreateRecordRegion {
     countries?: string[];
 }
 
+/**
+ * Whether two seeds come from the same pack: the same name from the CLI, or from the same package.
+ * The version may differ.
+ */
+export function isSameSeedPack(
+    a: Pick<SeedPackReference, 'name'> & { source: { type: string; package?: string } },
+    b: Pick<SeedPackReference, 'name'> & { source: { type: string; package?: string } },
+): boolean {
+    return a.name === b.name && a.source.type === b.source.type && a.source.package === b.source.package;
+}
+
 /** What a project seeds into an empty database, one field for each part. */
 export interface CreateRecordSeed {
     /** `[]` when no preset applies. The first region is the default Market. */
@@ -199,7 +210,7 @@ function parseSeed(value: unknown): CreateRecordSeed | InvalidRecord {
         return invalid('seed', 'seed must be {regions, structure, sampleData}');
     }
     const regions = Array.isArray(value.regions) ? value.regions.map(parseRegion) : undefined;
-    if (!regions || !regions.every(region => region !== INVALID)) {
+    if (!regions?.every(region => region !== INVALID)) {
         return invalid(
             'seed.regions',
             'seed.regions must be an array of {preset: string, options: {[name]: string}, marketCode?: string, countries?: string[]}',
@@ -219,25 +230,34 @@ function parseSeed(value: unknown): CreateRecordSeed | InvalidRecord {
 
 function parseSeedV1(json: Record<string, unknown>): CreateRecordSeed | InvalidRecord {
     const { preset, scenario } = json;
-    const region =
-        preset === null ? null : isRecord(preset) ? parseRegion({ ...preset, preset: preset.name }) : INVALID;
+    const region = parseNullable(preset, value =>
+        parseRegion({ preset: value.name, options: value.options }),
+    );
     if (region === INVALID) {
         return invalid('preset', 'preset must be null or {name: string, options: {[name]: string}}');
     }
-    const sampleData =
-        scenario === null
-            ? null
-            : isRecord(scenario)
-              ? parsePack({
-                    name: scenario.name,
-                    source: { type: 'package', package: scenario.package, version: scenario.version },
-                    answers: {},
-                })
-              : INVALID;
+    const sampleData = parseNullable(scenario, value =>
+        parsePack({
+            name: value.name,
+            source: { type: 'package', package: value.package, version: value.version },
+            answers: {},
+        }),
+    );
     if (sampleData === INVALID) {
         return invalid('scenario', 'scenario must be null or {name, package, version}, all strings');
     }
     return { regions: region ? [region] : [], structure: null, sampleData };
+}
+
+/** `null` stays `null`, an object is parsed, and anything else is invalid. */
+function parseNullable<T>(
+    value: unknown,
+    parse: (value: Record<string, unknown>) => T,
+): T | null | typeof INVALID {
+    if (value === null) {
+        return null;
+    }
+    return isRecord(value) ? parse(value) : INVALID;
 }
 
 function parseRegion(value: unknown): CreateRecordRegion | typeof INVALID {

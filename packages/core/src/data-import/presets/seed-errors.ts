@@ -1,5 +1,5 @@
 import type { Fix } from '@vendure/common/lib/command';
-import type { SeedPart } from '@vendure/common/lib/seed-sentinel';
+import { SEED_PART_LABELS, SeedPart } from '@vendure/common/lib/seed-sentinel';
 
 /**
  * @description
@@ -127,11 +127,12 @@ export function isSeedError(error: unknown): error is SeedError {
 }
 
 export function presetDatabaseNotEmptyError(details: PresetDatabaseNotEmptyDetails) {
-    const problem = details.appliedPreset
-        ? `was already seeded with the "${details.appliedPreset}" preset`
-        : details.restoredFrom
-          ? `was restored from "${details.restoredFrom}"`
-          : `already has setup data (${describeRowCounts(details)})`;
+    let problem = `already has setup data (${describeRowCounts(details)})`;
+    if (details.appliedPreset) {
+        problem = `was already seeded with the "${details.appliedPreset}" preset`;
+    } else if (details.restoredFrom) {
+        problem = `was restored from "${details.restoredFrom}"`;
+    }
     return new SeedError({
         code: 'core.preset-database-not-empty',
         message: `The database ${problem}. A preset runs once, on an empty database.`,
@@ -182,7 +183,7 @@ export function seedAnswerInvalidError(pack: string, answer: string, reason: str
 export function seedAlreadySeededError(part: SeedPart, name: string) {
     return new SeedError({
         code: 'core.seed-already-seeded',
-        message: `The ${PART_LABELS[part]} of the database came from "${name}". Each part is seeded once.`,
+        message: `The database already has its ${SEED_PART_LABELS[part]}, from "${name}". Each part is seeded once.`,
         details: { part, name },
     });
 }
@@ -190,7 +191,7 @@ export function seedAlreadySeededError(part: SeedPart, name: string) {
 export function seedPartUnfinishedError(part: SeedPart, unfinished: SeedPart) {
     return new SeedError({
         code: 'core.seed-part-unfinished',
-        message: `The ${PART_LABELS[part]} cannot be seeded before the ${PART_LABELS[unfinished]} is finished.`,
+        message: `The work for the ${SEED_PART_LABELS[unfinished]} must finish before the ${SEED_PART_LABELS[part]} can be seeded.`,
         details: { part, unfinished },
     });
 }
@@ -198,7 +199,7 @@ export function seedPartUnfinishedError(part: SeedPart, unfinished: SeedPart) {
 export function seedShopNotEmptyError(part: SeedPart, reason: string) {
     return new SeedError({
         code: 'core.seed-shop-not-empty',
-        message: `The database already has data (${reason}), so the ${PART_LABELS[part]} was not seeded.`,
+        message: `The ${SEED_PART_LABELS[part]} cannot be seeded, because the database already has data (${reason}).`,
         details: { part, reason },
     });
 }
@@ -212,12 +213,6 @@ export function seedAfterCommitFailedError(part: SeedPart, pack: string, cause: 
         cause,
     });
 }
-
-const PART_LABELS: Record<SeedPart, string> = {
-    regions: 'region setup',
-    structure: 'structure',
-    sampleData: 'sample data',
-};
 
 /** For example "3 countries, 1 zone", or an empty string when there is nothing. */
 export function describeRowCounts(counts: Partial<SeedRowCounts>): string {

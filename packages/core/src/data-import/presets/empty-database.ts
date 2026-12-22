@@ -1,4 +1,5 @@
 import { SeedPart } from '@vendure/common/lib/seed-sentinel';
+import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -16,25 +17,36 @@ import {
 
 import { describeRowCounts, SeedRowCounts } from './seed-errors';
 
+/** The entities of `SEED_IN_USE_TABLES`, whose tables the CLI reads without starting Vendure. */
+export const SEED_IN_USE_ENTITIES = {
+    countries: Country,
+    zones: Zone,
+    taxCategories: TaxCategory,
+    taxRates: TaxRate,
+    shippingMethods: ShippingMethod,
+    products: Product,
+    orders: Order,
+    customers: Customer,
+} satisfies Record<Exclude<keyof SeedRowCounts, 'stores'>, Type<any>>;
+
 /**
- * Counts what shows that a database is in use. Deleted rows count too. Payment methods and stock
- * locations do not count, as Vendure or a payment plugin can create them on the first start.
+ * Counts what shows that a database is in use. Deleted rows count too.
  */
 export async function countSeedRows(
     connection: TransactionalConnection,
     ctx: RequestContext,
 ): Promise<SeedRowCounts> {
-    const count = (entity: new (...args: any[]) => object) => connection.getRepository(ctx, entity).count();
+    const count = (entity: Type<any>) => connection.getRepository(ctx, entity).count();
     // Sequential, not Promise.all: the queries share the transaction's query runner.
     return {
-        countries: await count(Country),
-        zones: await count(Zone),
-        taxRates: await count(TaxRate),
-        taxCategories: await count(TaxCategory),
-        shippingMethods: await count(ShippingMethod),
-        products: await count(Product),
-        orders: await count(Order),
-        customers: await count(Customer),
+        countries: await count(SEED_IN_USE_ENTITIES.countries),
+        zones: await count(SEED_IN_USE_ENTITIES.zones),
+        taxRates: await count(SEED_IN_USE_ENTITIES.taxRates),
+        taxCategories: await count(SEED_IN_USE_ENTITIES.taxCategories),
+        shippingMethods: await count(SEED_IN_USE_ENTITIES.shippingMethods),
+        products: await count(SEED_IN_USE_ENTITIES.products),
+        orders: await count(SEED_IN_USE_ENTITIES.orders),
+        customers: await count(SEED_IN_USE_ENTITIES.customers),
         stores: await count(Store),
     };
 }

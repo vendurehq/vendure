@@ -14,7 +14,7 @@ export function render(output: SeedOutput): void {
         return;
     }
     if (output.preset) {
-        renderStep('Preset', output.preset);
+        renderStep('Regions', output.preset);
     }
     if (output.structure) {
         renderStep('Structure', output.structure);

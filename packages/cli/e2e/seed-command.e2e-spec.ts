@@ -414,6 +414,19 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
             expect(await query('SELECT id FROM zone')).toEqual([]);
         });
 
+        it('seeds with `synchronize`, which creates the tables of a new plugin', async () => {
+            await writeRecord({ regions: [UK] });
+            process.env.SEED_SYNCHRONIZE = 'true';
+            try {
+                const result = seedInProcess(['--first-run', '--config', NEW_PLUGIN_CONFIG]);
+
+                expect(result.envelope.output).toMatchObject({ preset: { status: 'applied', name: 'uk' } });
+                expect(await query('SELECT id FROM new_plugin_review')).toEqual([]);
+            } finally {
+                delete process.env.SEED_SYNCHRONIZE;
+            }
+        });
+
         it('reads a record of version 1', async () => {
             await fs.outputJson(RECORD_PATH, {
                 version: 1,

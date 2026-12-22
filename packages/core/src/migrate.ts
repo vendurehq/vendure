@@ -2740,7 +2740,7 @@ export async function findMissingTables(userConfig: Partial<VendureConfig>): Pro
                         missing.push(metadata.tableName);
                     }
                 }
-                return [...new Set(missing)].sort();
+                return [...new Set(missing)].sort((a, b) => a.localeCompare(b));
             } finally {
                 await queryRunner.release();
             }

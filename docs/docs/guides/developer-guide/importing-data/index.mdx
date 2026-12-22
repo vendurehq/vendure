@@ -381,7 +381,7 @@ The `seed` field has three parts. They are seeded in this order:
 2. `structure`: a [seed pack](/reference/typescript-api/import-export/seed-packs/) that sets up the shop, for example its stock locations, Markets or Stores.
 3. `sampleData`: a seed pack that adds sample products, customers or orders.
 
-Each part is optional. A `source` of the type `package` names an npm package of the project, and one of the type `cli` names a pack that is part of `@vendure/cli`. `version` is kept for reference: installing another version of the package does not seed a database again.
+Each part is optional. A `source` of the type `package` names an npm package of the project, and one of the type `cli` names a pack that is part of `@vendure/cli`. The CLI has no packs of its own yet, so use a package. `version` is kept for reference: installing another version of the package does not seed a database again.
 
 #### When a part is seeded
 
@@ -415,7 +415,7 @@ npx vendure seed --first-run --skip-sample-data
 
 The option leaves no record of the skipped part. A later run without it adds the sample data, if the shop has no products, orders and customers yet. So keep the option in every command that runs against a deployed database.
 
-If a plugin was added and no migration creates its tables, `vendure seed` stops with the error `seed.tables-missing`, which names the tables. Run `vendure migrate generate` and `vendure migrate run` first.
+If a plugin was added and no migration creates its tables, `vendure seed` stops with the error `seed.tables-missing`, which names the tables. With the `synchronize` option of the database connection, Vendure creates them instead. Otherwise run `vendure migrate generate` and `vendure migrate run` first.
 
 #### Writing a seed pack
 
