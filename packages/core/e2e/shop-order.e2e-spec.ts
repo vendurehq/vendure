@@ -181,6 +181,10 @@ describe('Shop orders', () => {
     const testOrderGuard: ErrorResultGuard<TestOrderFragmentType> = createErrorResultGuard(
         input => !!input.lines,
     );
+    type TransitionError = Extract<
+        NonNullable<ResultOf<typeof transitionToStateDocument>['transitionOrderToState']>,
+        { transitionError: string }
+    >;
 
     const addPaymentGuard: ErrorResultGuard<
         Exclude<ResultOf<typeof addPaymentDocument>['addPaymentToOrder'], { errorCode: string }>
@@ -993,7 +997,7 @@ describe('Shop orders', () => {
                 fail('Expected transitionOrderToState to exist');
             }
 
-            expect(transitionOrderToState.transitionError).toBe(
+            expect((transitionOrderToState as TransitionError).transitionError).toBe(
                 'Cannot transition Order to the "ArrangingPayment" state without Customer details',
             );
             expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
@@ -1186,7 +1190,7 @@ describe('Shop orders', () => {
                 fail('Expected transitionOrderToState to exist');
             }
 
-            expect(transitionOrderToState.transitionError).toBe(
+            expect((transitionOrderToState as TransitionError).transitionError).toBe(
                 'Cannot transition Order to the "ArrangingPayment" state without a ShippingMethod',
             );
             expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
@@ -2226,7 +2230,7 @@ describe('Shop orders', () => {
             });
             if (transitionOrderToState) {
                 testOrderGuard.assertErrorResult(transitionOrderToState);
-                expect(transitionOrderToState.transitionError).toBe(
+                expect((transitionOrderToState as TransitionError).transitionError).toBe(
                     'Cannot transition to "ArrangingPayment" because the Order contains ProductVariants which are no longer available',
                 );
             } else {

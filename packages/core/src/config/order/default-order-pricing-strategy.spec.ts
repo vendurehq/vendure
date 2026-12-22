@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { ModuleRef } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -109,7 +112,7 @@ describe('DefaultOrderPricingStrategy', () => {
         }).compile();
         runner = module.get(OrderPricingRunner);
         config = module.get<ConfigService, MockConfigService>(ConfigService);
-        injector = new Injector(module);
+        injector = new Injector(module.get(ModuleRef));
         const strategy = new DefaultOrderPricingStrategy();
         await strategy.init(injector);
         (config.orderOptions as any).orderPricingStrategy = strategy;
@@ -231,7 +234,7 @@ describe('DefaultOrderPricingStrategy', () => {
      * layer over an external system does.
      */
     const erpLayer = (linePrices: ExternalLinePrice[] | undefined): OrderPricingStrategy => {
-        const inner = config.orderOptions.orderPricingStrategy;
+        const inner = config.orderOptions.orderPricingStrategy!;
         return Object.assign(Object.create(inner), {
             priceOrder: (ctx: RequestContext, input: OrderPricingInput) =>
                 inner.priceOrder(ctx, { ...input, linePrices }),
@@ -362,14 +365,14 @@ describe('DefaultOrderPricingStrategy', () => {
             const shopChange = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [3],
-                reason: 'split',
+                reason: 'split' as const,
             });
             expect(lineRates(shopChange.snapshot)).toEqual([[19], [19], [20]]);
             // A changed line of the Seller takes the Seller's current target; its other line keeps its rate
             const sellerChange = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [1],
-                reason: 'split',
+                reason: 'split' as const,
             });
             expect(lineRates(sellerChange.snapshot)).toEqual([[20], [19], [20]]);
         });
@@ -925,7 +928,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const modification = (options: OrderPricingOptions = {}) => ({
                 ...run([], options),
                 changedLineIds: [2],
-                reason: 'split',
+                reason: 'split' as const,
             });
 
             it('keeps the paid tax of an unchanged shipping line and surcharge', async () => {
@@ -1094,7 +1097,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [2],
-                reason: 'split',
+                reason: 'split' as const,
             });
             expect(snapshot.lines[0].taxLines).toEqual(vat(605));
             expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3605);
@@ -1485,7 +1488,9 @@ describe('DefaultOrderPricingStrategy', () => {
                         expect(order.lines[0].charges?.[0]).toMatchObject({ keep: true });
                         expect(order.lines[0].charges?.[0].source).toBeUndefined();
                         expect(order.lines[0].adjustments[0]).toMatchObject({ keep: true });
-                        expect(order.lines[0].adjustments[0].source).toBeUndefined();
+                        expect(
+                            (order.lines[0].adjustments[0] as { source?: unknown }).source,
+                        ).toBeUndefined();
                     });
                 });
 

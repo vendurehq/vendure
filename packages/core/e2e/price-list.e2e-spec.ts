@@ -32,7 +32,7 @@ import { createRequire } from 'module';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { graphql } from './graphql/graphql-admin';
+import { graphql, VariablesOf } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAdministratorDocument,
@@ -58,7 +58,7 @@ import { storeScope } from './utils/role-scope';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is the
 // same class which the server registered.
-const { PriceListValidityService } = createRequire(import.meta.url)(
+const { PriceListValidityService } = createRequire(__filename)(
     '@vendure/core/dist/service/helpers/price-list/price-list-validity.service',
 );
 
@@ -139,6 +139,9 @@ const updatePriceListDocument = graphql(
     `,
     [priceListFragment],
 );
+
+/** The changes of an update, without the ID of the price list */
+type PriceListUpdate = Omit<VariablesOf<typeof updatePriceListDocument>['input'], 'id'>;
 
 const deletePriceListDocument = graphql(`
     mutation DeletePriceList($id: ID!) {
@@ -465,7 +468,7 @@ describe('PriceList', () => {
                     { pricesIncludeTax: true },
                     'A base price list takes pricesIncludeTax from the Markets of its Store',
                 ],
-            ] as const) {
+            ] as Array<[PriceListUpdate, string]>) {
                 await assertThrowsWithMessage(
                     () => adminClient.query(updatePriceListDocument, { input: { id: base.id, ...input } }),
                     message,
@@ -1329,7 +1332,7 @@ describe('PriceList', () => {
                     { marketIds: [storeAMarketId] },
                     'A global default price list applies in every Market of its currency and names no Markets',
                 ],
-            ] as const) {
+            ] as Array<[PriceListUpdate, string]>) {
                 await assertThrowsWithMessage(
                     () =>
                         adminClient.query(updatePriceListDocument, { input: { id: defaultUsdId, ...input } }),
@@ -1352,7 +1355,7 @@ describe('PriceList', () => {
                     'A global price list must target the public',
                 ],
                 [{ percentageAdjustment: 10 }, 'A global price list has no percentage adjustment'],
-            ] as const) {
+            ] as Array<[PriceListUpdate, string]>) {
                 await assertThrowsWithMessage(
                     () =>
                         adminClient.query(updatePriceListDocument, { input: { id: globalListId, ...input } }),
@@ -1547,8 +1550,8 @@ describe('PriceList', () => {
                         currencyCode: CurrencyCode.USD,
                         pricesIncludeTax: false,
                         enabled,
-                        validFrom,
-                        validUntil,
+                        validFrom: validFrom.toISOString(),
+                        validUntil: validUntil.toISOString(),
                     },
                 });
                 return createPriceList.id.replace('T_', '');

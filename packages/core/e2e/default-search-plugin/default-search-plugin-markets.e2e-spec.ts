@@ -39,7 +39,7 @@ import { upsertPriceListEntries } from '../utils/price-list-entries';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that they are
 // the same classes which the server registered.
-const requireCore = createRequire(import.meta.url);
+const requireCore = createRequire(__filename);
 const { PriceListValidityService } = requireCore(
     '@vendure/core/dist/service/helpers/price-list/price-list-validity.service',
 );

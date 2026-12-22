@@ -1,4 +1,5 @@
 import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import { describe, expect, it } from 'vitest';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -351,7 +352,7 @@ describe('storeOrderPriceSnapshot()', () => {
             calculateUnitPrice: () => ({ price: 1235, priceIncludesTax: false }),
         };
         // A layer that passes a line price records its rule on the line of the working copy
-        copy.lines[0].customFields.appliedPriceRule = 'erp';
+        (copy.lines[0].customFields as Record<string, unknown>).appliedPriceRule = 'erp';
         await setOrderLinePrices(
             createRequestContext({ pricesIncludeTax: false }),
             strategy,
@@ -385,7 +386,8 @@ describe('storeOrderPriceSnapshot()', () => {
             lines: [line({ orderLineId: undefined })],
             shippingLines: [
                 {
-                    shippingLineId: undefined,
+                    // A mock Order has no ID to match on
+                    shippingLineId: undefined as unknown as ID,
                     price: 500,
                     priceWithTax: 595,
                     discounts: [],

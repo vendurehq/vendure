@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -171,7 +173,7 @@ describe('ProductPriceApplicator', () => {
         );
 
         expect(determineTaxZone).toHaveBeenCalledTimes(1);
-        expect(variant.taxRateApplied.zone.id).toBe(zone.id);
+        expect(variant.taxRateApplied.zone!.id).toBe(zone.id);
     });
 
     // Only a Seller context and a global context may have no Store, and so no Market

@@ -329,7 +329,7 @@ describe('Sessions are revoked when a password changes', () => {
                         [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
                     },
                     body: JSON.stringify({ query: '{ me { identifier } }' }),
-                }).then(res => res.json());
+                }).then(res => res.json() as Promise<{ data?: { me?: { identifier?: string } } }>);
             expect((await queryWithApiKey()).data?.me?.identifier).toBe(emailAddress);
 
             await currentDevice.query(UPDATE_ACTIVE_ADMINISTRATOR, { input: { password: 'new-password' } });

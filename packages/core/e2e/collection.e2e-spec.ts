@@ -88,6 +88,11 @@ describe('Collection resolver', () => {
         input => !!input,
     );
 
+    // Guard for the collection query which also selects the product IDs of its variants
+    const collectionProductVariantsGuard: ErrorResultGuard<
+        NonNullable<ResultOf<typeof getCollectionProductVariantsDocument>['collection']>
+    > = createErrorResultGuard(input => !!input);
+
     // Guard for product query results
     type ProductResult = NonNullable<ResultOf<typeof getProductCollectionsDocument>['product']>;
     const productResultGuard: ErrorResultGuard<ProductResult> = createErrorResultGuard(input => !!input);
@@ -958,7 +963,7 @@ describe('Collection resolver', () => {
             const { collection } = await adminClient.query(getCollectionProductVariantsDocument, {
                 id: collectionToDeleteParent.id,
             });
-            collectionResultGuard.assertSuccess(collection);
+            collectionProductVariantsGuard.assertSuccess(collection);
             expect(collection.productVariants.items.map(pick(['name']))).toEqual([
                 { name: 'Laptop 13 inch 8GB' },
                 { name: 'Laptop 15 inch 8GB' },

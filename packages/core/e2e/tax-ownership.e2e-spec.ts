@@ -150,7 +150,7 @@ describe('Zone and TaxRate owners', () => {
     async function effectiveRate(token: string) {
         await asSuperAdminIn(token);
         const { productVariant } = await adminClient.query(variantPriceDocument);
-        return Math.round((productVariant!.priceWithTax / productVariant!.price - 1) * 100);
+        return Math.round((productVariant!.priceWithTax! / productVariant!.price! - 1) * 100);
     }
 
     beforeAll(async () => {

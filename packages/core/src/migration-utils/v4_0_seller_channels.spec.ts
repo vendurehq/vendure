@@ -361,15 +361,17 @@ describe('convertSellerChannels() edge cases', () => {
 
         const entryInsertBatchSizes: number[] = [];
         const origQuery = queryRunner.query.bind(queryRunner);
-        vi.spyOn(queryRunner, 'query').mockImplementation(
-            (statement: string, params?: any[], structured?: boolean) => {
-                if (/INSERT INTO "price_list_entry"[\s\S]*e\."productVariantId" IN/i.test(statement)) {
-                    const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
-                    entryInsertBatchSizes.push(inClause ? inClause.split(',').length : 0);
-                }
-                return origQuery(statement, params, structured as any);
-            },
-        );
+        vi.spyOn(queryRunner, 'query').mockImplementation(((
+            statement: string,
+            params?: any[],
+            structured?: boolean,
+        ) => {
+            if (/INSERT INTO "price_list_entry"[\s\S]*e\."productVariantId" IN/i.test(statement)) {
+                const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
+                entryInsertBatchSizes.push(inClause ? inClause.split(',').length : 0);
+            }
+            return origQuery(statement, params, structured as any);
+        }) as typeof queryRunner.query);
 
         const result = await convertSellerChannels(queryRunner, [
             {

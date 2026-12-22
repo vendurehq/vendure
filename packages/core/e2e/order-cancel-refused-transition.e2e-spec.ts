@@ -1,7 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
-    CustomOrderProcess,
+    OrderProcess,
     defaultOrderProcess,
     EventBus,
     HistoryEntryEvent,
@@ -33,7 +33,7 @@ let cancelGuard:
     | 'setCustomField' = 'refuse';
 let cancelGuardCalls = 0;
 
-const guardCancelProcess: CustomOrderProcess<never> = {
+const guardCancelProcess: OrderProcess<never> = {
     onTransitionStart(fromState, toState, { order }) {
         if (toState !== 'Cancelled') {
             return;

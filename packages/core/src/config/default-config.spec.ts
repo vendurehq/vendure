@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 /** The default config is built when the module loads, so each case loads it again. */
 async function loadDefaultConfig() {
     vi.resetModules();
-    return (await import('./default-config')).defaultConfig;
+    return (await import('./default-config.js')).defaultConfig;
 }
 
 describe('defaultConfig.apiOptions.includeStackInErrors', () => {

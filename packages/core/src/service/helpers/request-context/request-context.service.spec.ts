@@ -6,6 +6,7 @@ import { TRANSACTION_MANAGER_KEY } from '../../../common/constants';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { DefaultMarketResolutionStrategy } from '../../../config/market/default-market-resolution-strategy';
+import { MarketResolutionStrategy } from '../../../config/market/market-resolution-strategy';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
@@ -110,7 +111,7 @@ function createService(
             marketCodeKey: 'vm',
             storeHeaderKey: 'vs',
             sellerHeaderKey: 'vsl',
-            marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
+            marketResolutionStrategy: new DefaultMarketResolutionStrategy() as MarketResolutionStrategy,
         },
     };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };

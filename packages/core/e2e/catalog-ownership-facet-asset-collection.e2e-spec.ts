@@ -909,7 +909,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             const { collection: parentInA } = await adminClient.query(collectionDocument, {
                 id: globalCollectionId,
             });
-            expect(parentInA?.children.map(c => c.id)).toEqual([storeACollectionId]);
+            expect(parentInA?.children!.map(c => c.id)).toEqual([storeACollectionId]);
         });
 
         it('lets a Store admin edit its own Collection', async () => {
@@ -981,11 +981,11 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             const { collection: oldParent } = await adminClient.query(collectionDocument, {
                 id: globalCollectionId,
             });
-            expect(oldParent?.children.map(c => c.id)).not.toContain(storeACollectionId);
+            expect(oldParent?.children!.map(c => c.id)).not.toContain(storeACollectionId);
             const { collection: newParent } = await adminClient.query(collectionDocument, {
                 id: otherGlobalCollectionId,
             });
-            expect(newParent?.children.map(c => c.id)).toContain(storeACollectionId);
+            expect(newParent?.children!.map(c => c.id)).toContain(storeACollectionId);
         });
 
         it(

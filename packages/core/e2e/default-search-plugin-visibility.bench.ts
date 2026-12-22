@@ -1,3 +1,4 @@
+import { ModuleRef } from '@nestjs/core';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { testConfig } from '@tools/e2e/test-config';
 import {
@@ -108,7 +109,7 @@ describe.skipIf(!run)('Default search plugin: buyer visibility on Postgres', () 
         table = entity => e(connection.getMetadata(entity).tableName);
         query = sql => connection.query(sql);
         strategy = new PostgresSearchStrategy();
-        await strategy.init(new Injector(server.app));
+        await strategy.init(new Injector(server.app.get(ModuleRef)));
 
         const v = 'v';
         const p = `(${v} / ${VARIANTS_PER_PRODUCT})`;

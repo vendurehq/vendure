@@ -96,7 +96,7 @@ describe('The buyerPrice and buyerPrices queries with an OrderLine custom field 
         await adminClient.asSuperAdmin();
         const { product } = await shopClient.query(getVariantsDocument, { id: 'T_1' });
         variantIds = product!.variants.map(v => v.id);
-        listPrice = product!.variants[0].price;
+        listPrice = product!.variants[0].price!;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

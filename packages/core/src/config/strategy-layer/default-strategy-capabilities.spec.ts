@@ -63,17 +63,25 @@ describe('capabilities of the default strategies', () => {
     });
 
     it('buyer price and price calculation strategies: previewsPriceListChanges', () => {
-        for (const bare of [
-            new DefaultProductVariantBuyerPriceStrategy(),
-            new DefaultProductVariantPriceCalculationStrategy(),
-        ]) {
-            const PassThrough = class extends StrategyLayer.passThrough<typeof bare>() {
+        const buyerPrice = new DefaultProductVariantBuyerPriceStrategy();
+        const layeredBuyerPrice = composeStrategy(
+            class extends StrategyLayer.passThrough<DefaultProductVariantBuyerPriceStrategy>() {
                 static priority = 100;
-            };
-            const layered = composeStrategy(PassThrough, bare);
-            expect(bare.previewsPriceListChanges).toBe(true);
-            expect(layered.previewsPriceListChanges).toBe(true);
-        }
+            },
+            buyerPrice,
+        );
+        expect(buyerPrice.previewsPriceListChanges).toBe(true);
+        expect(layeredBuyerPrice.previewsPriceListChanges).toBe(true);
+
+        const priceCalculation = new DefaultProductVariantPriceCalculationStrategy();
+        const layeredPriceCalculation = composeStrategy(
+            class extends StrategyLayer.passThrough<DefaultProductVariantPriceCalculationStrategy>() {
+                static priority = 100;
+            },
+            priceCalculation,
+        );
+        expect(priceCalculation.previewsPriceListChanges).toBe(true);
+        expect(layeredPriceCalculation.previewsPriceListChanges).toBe(true);
     });
 
     it.each([

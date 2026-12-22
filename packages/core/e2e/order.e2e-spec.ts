@@ -2046,7 +2046,7 @@ describe('Orders resolver', () => {
                 id: orderId,
             });
             const payment2Id = await getSecondPaymentId();
-            const refundAmount = productInOrder!.variants[0].priceWithTax;
+            const refundAmount = productInOrder!.variants[0].priceWithTax!;
             // A refund larger than one Payment is split over several with explicit targets.
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
@@ -2073,7 +2073,7 @@ describe('Orders resolver', () => {
 
             expect(orderWithPayments?.payments!.sort(sortById)[1].refunds.length).toBe(1);
             expect(orderWithPayments?.payments!.sort(sortById)[1].refunds[0].total).toBe(
-                productInOrder!.variants[0].priceWithTax - PARTIAL_PAYMENT_AMOUNT,
+                productInOrder!.variants[0].priceWithTax! - PARTIAL_PAYMENT_AMOUNT,
             );
         });
 
@@ -2104,10 +2104,10 @@ describe('Orders resolver', () => {
 
             expect(orderWithPayments?.payments!.sort(sortById)[1].refunds.length).toBe(2);
             expect(orderWithPayments?.payments!.sort(sortById)[1].refunds[0].total).toBe(
-                productInOrder!.variants[0].priceWithTax - PARTIAL_PAYMENT_AMOUNT,
+                productInOrder!.variants[0].priceWithTax! - PARTIAL_PAYMENT_AMOUNT,
             );
             expect(orderWithPayments?.payments!.sort(sortById)[1].refunds[1].total).toBe(
-                productInOrder!.variants[0].priceWithTax + order!.shippingWithTax,
+                productInOrder!.variants[0].priceWithTax! + order!.shippingWithTax,
             );
         });
 

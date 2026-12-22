@@ -1,6 +1,6 @@
 import { Subject } from 'rxjs';
 import { TransactionCommitEvent, TransactionRollbackEvent } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
@@ -37,7 +37,7 @@ describe('SessionService active order caching', () => {
         delete: ReturnType<typeof vi.fn>;
         clear: ReturnType<typeof vi.fn>;
     };
-    let primaryRead: ReturnType<typeof vi.fn>;
+    let primaryRead: Mock<() => Promise<AnonymousSession>>;
     let createQueryRunner: ReturnType<typeof vi.fn>;
     let release: ReturnType<typeof vi.fn>;
 

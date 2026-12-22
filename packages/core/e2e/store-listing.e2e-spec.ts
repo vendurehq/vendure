@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
@@ -417,7 +419,7 @@ describe('Store listing API', () => {
                     },
                 ],
             });
-            const productVariantId = createProductVariants[0].id;
+            const productVariantId = createProductVariants[0]!.id;
             sellerVariantId = productVariantId;
             adminClient.setSellerHeader(undefined);
             for (const store of [megaMart, outlet]) {
@@ -544,8 +546,8 @@ describe('Store listing API', () => {
                     ],
                 },
             );
-            const privateVariantId1 = storeVariants[0].id;
-            const privateVariantId2 = storeVariants[1].id;
+            const privateVariantId1 = storeVariants[0]!.id;
+            const privateVariantId2 = storeVariants[1]!.id;
 
             // Even if a Listing for the Store-owned variant already exists (e.g. created by the Store),
             // the Seller-only admin must not be able to read the private Store-owned variant through it.
@@ -669,7 +671,7 @@ describe('Store listing API', () => {
                     ],
                 },
             );
-            const privateVariantId3 = storeVariants[0].id;
+            const privateVariantId3 = storeVariants[0]!.id;
 
             // Also verify soft-deleted scoped variants resolve to null on Listing.productVariant
             const { createProduct: globalProduct } = await adminClient.query(createProductDocument, {
@@ -698,7 +700,7 @@ describe('Store listing API', () => {
                     ],
                 },
             );
-            const deletedGlobalVariantId = globalVariants[0].id;
+            const deletedGlobalVariantId = globalVariants[0]!.id;
             await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [globalProduct.id],

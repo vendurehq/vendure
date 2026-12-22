@@ -247,9 +247,9 @@ describe('DefaultLogger', () => {
             // modules, and the other tests keep an unset one.
             async function loadFreshModules() {
                 vi.resetModules();
-                const processContext = await import('../../process-context/process-context');
-                const defaultLogger = await import('./default-logger');
-                const vendureLogger = await import('./vendure-logger');
+                const processContext = await import('../../process-context/process-context.js');
+                const defaultLogger = await import('./default-logger.js');
+                const vendureLogger = await import('./vendure-logger.js');
                 return {
                     setProcessContext: processContext.setProcessContext,
                     FreshDefaultLogger: defaultLogger.DefaultLogger,

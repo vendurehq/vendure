@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
@@ -202,7 +204,7 @@ describe('ListingApprovalStrategy', () => {
             ],
         });
         expect(createProductVariants).toHaveLength(1);
-        const variantId = createProductVariants[0]?.id;
+        const variantId = createProductVariants[0]!.id;
         // MegaMart then takes the slug for a Product of its own
         adminClient.setSellerHeader(undefined);
         adminClient.setSalesChannelToken(m.megaMart.token);

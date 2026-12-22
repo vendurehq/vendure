@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+// AggregateError is part of ES2021, which the compiler libs of the package do not include
+/// <reference lib="es2021.promise" />
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
@@ -382,8 +384,8 @@ describe('Multi-vendor orders', () => {
         };
         const asSuperAdmin = await customerOrders();
         const aggregate = asSuperAdmin.find(o => o.id === orderId);
-        expect(aggregate?.sellerOrders.length).toBe(2);
-        const sellerOrderIds = aggregate!.sellerOrders.map(o => o.id);
+        expect(aggregate?.sellerOrders!.length).toBe(2);
+        const sellerOrderIds = aggregate!.sellerOrders!.map(o => o.id);
         const sellerOrder = asSuperAdmin.find(o => sellerOrderIds.includes(o.id));
         expect(sellerOrder?.aggregateOrder?.id).toBe(orderId);
 
@@ -562,7 +564,7 @@ describe('Multi-vendor orders', () => {
             .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
         const stockLevelService = server.app.get(StockLevelService);
         const stockLocationService = server.app.get(StockLocationService);
-        const storeLocation = await stockLocationService.defaultStockLocation(ctx);
+        const storeLocation = (await stockLocationService.defaultStockLocation(ctx))!;
         const bobSellerId = toNumericId(bobsParts.sellerId);
         const [bobLocationId] = await stockLocationService.getSellerStockLocationIds(ctx, bobSellerId);
 

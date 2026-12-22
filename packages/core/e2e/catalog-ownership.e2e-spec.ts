@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
@@ -648,7 +650,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            globalVariantId = createProductVariants[0].id;
+            globalVariantId = createProductVariants[0]!.id;
             await listProduct(globalProductId, SECOND_STORE_ID);
         });
 
@@ -678,7 +680,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(createProductVariants[0].sku).toBe('STORE-LAMP');
+            expect(createProductVariants[0]!.sku).toBe('STORE-LAMP');
         });
 
         it(
@@ -704,7 +706,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: [{ id: globalVariantId, price: 1500 }],
             });
             // The second Store's prices include tax.
-            expect(updateProductVariants[0].priceWithTax).toBe(1500);
+            expect(updateProductVariants[0]!.priceWithTax).toBe(1500);
         });
 
         it(
@@ -990,7 +992,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                         assetIds: variant.assets.map(a => a.id),
                         facetValueIds: variant.facetValues.map(fv => fv.id),
                         taxCategoryId: variant.taxCategory.id,
-                        price: variant.priceWithTax + 100,
+                        price: variant.priceWithTax! + 100,
                         trackInventory: variant.trackInventory,
                         outOfStockThreshold: variant.outOfStockThreshold,
                         useStoreOutOfStockThreshold: variant.useStoreOutOfStockThreshold,
@@ -1006,9 +1008,9 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(updateProductVariants[0].sku).toBe(variant.sku);
+            expect(updateProductVariants[0]!.sku).toBe(variant.sku);
             // The second Store's prices include tax.
-            expect(updateProductVariants[0].priceWithTax).toBe(variant.priceWithTax + 100);
+            expect(updateProductVariants[0]!.priceWithTax).toBe(variant.priceWithTax! + 100);
         });
 
         it(
@@ -1220,8 +1222,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(createProductVariants[0].sku).toBe('STORE-SHIRT-RED-S');
-            storeShirtVariantId = createProductVariants[0].id;
+            expect(createProductVariants[0]!.sku).toBe('STORE-SHIRT-RED-S');
+            storeShirtVariantId = createProductVariants[0]!.id;
             // Lists the product with its new variant and option groups in the third Store.
             await asGlobalAdmin();
             await listProduct(storeShirtId, THIRD_STORE_ID);

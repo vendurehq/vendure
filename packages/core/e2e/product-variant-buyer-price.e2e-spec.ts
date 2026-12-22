@@ -515,7 +515,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         await shopClient.asUserWithCredentials(fixedPriceCustomer.emailAddress, 'test');
 
         expect(buyerPrices.map(p => p!.price)).toEqual(
-            channelPrices.flatMap(v => [Math.round(v.price * 0.8), Math.round(v.price * 0.8)]),
+            channelPrices.flatMap(v => [Math.round(v.price! * 0.8), Math.round(v.price! * 0.8)]),
         );
     });
 

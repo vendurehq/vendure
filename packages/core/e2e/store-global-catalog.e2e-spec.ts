@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
-    CreateCollectionInput,
     CurrencyCode,
     LanguageCode,
     AssortmentMode,
@@ -34,7 +35,7 @@ import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { reindexDocument } from './graphql/admin-definitions';
-import { graphql } from './graphql/graphql-admin';
+import { graphql, VariablesOf } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createCollectionDocument,
@@ -266,7 +267,7 @@ describe('Store globalCatalog', () => {
     }
 
     /** A global Collection is created in a global context: the default Store's token would make it the Store's own. */
-    async function createGlobalCollection(input: CreateCollectionInput) {
+    async function createGlobalCollection(input: VariablesOf<typeof createCollectionDocument>['input']) {
         adminClient.setSalesChannelToken(null);
         try {
             return await adminClient.query(createCollectionDocument, { input });
@@ -760,7 +761,7 @@ describe('Store globalCatalog', () => {
             const { collection: listed } = await shopClient.query(shopCollectionTreeDocument, {
                 id: collectionId,
             });
-            expect(listed?.children.map(c => c.id)).toContain(childId);
+            expect(listed?.children!.map(c => c.id)).toContain(childId);
 
             await listCollectionsInStores(
                 adminClient,
@@ -782,14 +783,14 @@ describe('Store globalCatalog', () => {
             const { collection: parent } = await shopClient.query(shopCollectionTreeDocument, {
                 id: collectionId,
             });
-            expect(parent?.children.map(c => c.id)).not.toContain(childId);
+            expect(parent?.children!.map(c => c.id)).not.toContain(childId);
             const { product } = await shopClient.query(shopProductCollectionsDocument, { id: 'T_11' });
             expect(product?.collections.map(c => c.id)).not.toContain(childId);
             // The Admin API of the Store still lists it, as a member of the Store
             const { collection: adminParent } = await adminClient.query(adminCollectionTreeDocument, {
                 id: collectionId,
             });
-            expect(adminParent?.children.map(c => c.id)).toContain(childId);
+            expect(adminParent?.children!.map(c => c.id)).toContain(childId);
 
             await listCollectionsInStores(adminClient, [childId], [allChannelId]);
         });
@@ -921,7 +922,7 @@ describe('Store globalCatalog', () => {
 
         // The default Store's token creates a global Collection, in a global context
         async function createCollection(token: string, slug: string, ...productIds: string[]) {
-            const input: CreateCollectionInput = {
+            const input: VariablesOf<typeof createCollectionDocument>['input'] = {
                 filters: [productIdFilter(...productIds)],
                 translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
             };

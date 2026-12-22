@@ -114,8 +114,10 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             await server.destroy();
         });
 
-        const repo = <T extends object>(entity: new (...args: any[]) => T) =>
-            connection.rawConnection.getRepository(entity);
+        // A class with a protected constructor, such as HistoryEntry, is not `new (...args) => T`
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+        const repo = <T extends object>(entity: Function & { prototype: T }) =>
+            connection.rawConnection.getRepository<T>(entity);
         // CancellationLine is not exported from @vendure/core.
         const cancellationRepo = () =>
             connection.rawConnection.getRepository<CancellationLine>('CancellationLine');

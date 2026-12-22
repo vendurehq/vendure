@@ -38,7 +38,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { fulfillmentFragment, paymentFragment, refundFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     addNoteToOrderDocument,
     cancelOrderDocument,
@@ -209,7 +209,7 @@ describe('Order child entity seller scoping', () => {
     const acmeAdmin = { emailAddress: 'acme-order-admin@test.com', password: 'test-password' };
 
     type PaymentFragment = FragmentOf<typeof paymentFragment>;
-    type RefundFragment = FragmentOf<typeof refundFragment>;
+    type RefundFragment = ResultOf<typeof refundFragment>;
     type FulfillmentFragment = FragmentOf<typeof fulfillmentFragment>;
 
     const paymentGuard: ErrorResultGuard<PaymentFragment> = createErrorResultGuard(input => !!input.state);
@@ -860,6 +860,7 @@ describe('Order child entity seller scoping', () => {
             const { settleRefund } = await adminClient.query(settleRefundDocument, {
                 input: { id: refundOrder.id, transactionId: 'acme-refund-tx' },
             });
+            refundGuard.assertSuccess(settleRefund);
             expect(settleRefund.state).toBe('Settled');
         });
 

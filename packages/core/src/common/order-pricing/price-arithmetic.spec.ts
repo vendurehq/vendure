@@ -39,6 +39,9 @@ const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`)
     data: {},
 });
 
+// Stored tax lines can carry rates only, so the input does not require the amount of a TaxLine
+type LineInput = Omit<Partial<OrderLine>, 'taxLines'> & { taxLines?: StoredTaxLine[] };
+
 const rateLines = (rate: number): StoredTaxLine[] => [{ description: 'VAT', taxRate: rate }];
 const splitRateLines = (rate: number): StoredTaxLine[] => [
     { description: 'state', taxRate: rate / 2 },
@@ -232,9 +235,9 @@ describe('price-arithmetic', () => {
     // OSS-1839
     describe('lineQuoteOf', () => {
         const none = { quotedLinePrice: null, quotedQuantity: null };
-        const line = (input: Partial<OrderLine>) =>
+        const line = (input: LineInput) =>
             new OrderLine({ listPrice: 333, listPriceIncludesTax: false, quantity: 3, ...input });
-        const stored = (input: Partial<OrderLine>) => {
+        const stored = (input: LineInput) => {
             const l = line({ linePriceWithTax: 0, ...input });
             recordLoadedLinePrice(l);
             return l;
@@ -360,7 +363,9 @@ describe('price-arithmetic', () => {
             const line = new OrderLine(input);
             const v3 = new V3OrderLine(input);
             const values = orderLinePriceValues(line);
-            const fromGetters = Object.fromEntries(Object.keys(values).map(key => [key, v3[key]]));
+            const fromGetters = Object.fromEntries(
+                Object.keys(values).map(key => [key, v3[key as keyof typeof v3]]),
+            );
             expect(values, name).toEqual(fromGetters);
             expect(orderLineDiscounts(line), name).toEqual(v3.discounts);
             expect(orderLineTaxableTotal(line), name).toBe(v3.getTaxableLineTotal());

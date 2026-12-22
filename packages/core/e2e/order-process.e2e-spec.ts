@@ -111,8 +111,10 @@ describe('Order process', () => {
         ResultOfShop<typeof transitionToStateDocument>['transitionOrderToState']
     >;
     type UpdatedOrderFragmentType = FragmentOfShop<typeof updatedOrderFragment>;
-    type AdminOrderFragmentType = SuccessOf<
-        ResultOf<typeof adminTransitionToStateDocument>['transitionOrderToState']
+    // The union also has members which select no field, so the Order is picked by its `id`
+    type AdminOrderFragmentType = Extract<
+        NonNullable<ResultOf<typeof adminTransitionToStateDocument>['transitionOrderToState']>,
+        { id: string }
     >;
 
     const testOrderGuard: ErrorResultGuard<TestOrderFragmentType> = createErrorResultGuard(
@@ -122,6 +124,11 @@ describe('Order process', () => {
     const updatedOrderGuard: ErrorResultGuard<UpdatedOrderFragmentType> = createErrorResultGuard(
         input => !!input.lines,
     );
+
+    type AdminTransitionError = Extract<
+        NonNullable<ResultOf<typeof adminTransitionToStateDocument>['transitionOrderToState']>,
+        { transitionError: string }
+    >;
 
     const adminOrderGuard: ErrorResultGuard<AdminOrderFragmentType> = createErrorResultGuard(
         input => !!input.id,
@@ -233,14 +240,18 @@ describe('Order process', () => {
                 state: 'ValidatingCustomer',
             });
             testOrderGuard.assertErrorResult(transitionOrderToState!);
+            const transitionError = transitionOrderToState as Extract<
+                typeof transitionOrderToState,
+                { transitionError: string }
+            >;
 
-            expect(transitionOrderToState.message).toBe(
+            expect(transitionError.message).toBe(
                 'Cannot transition Order from "AddingItems" to "ValidatingCustomer"',
             );
-            expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
-            expect(transitionOrderToState.transitionError).toBe(VALIDATION_ERROR_MESSAGE);
-            expect(transitionOrderToState.fromState).toBe('AddingItems');
-            expect(transitionOrderToState.toState).toBe('ValidatingCustomer');
+            expect(transitionError.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
+            expect(transitionError.transitionError).toBe(VALIDATION_ERROR_MESSAGE);
+            expect(transitionError.fromState).toBe('AddingItems');
+            expect(transitionError.toState).toBe('ValidatingCustomer');
 
             expect(transitionStartSpy).toHaveBeenCalledTimes(1);
             expect(transitionErrorSpy).toHaveBeenCalledTimes(1);
@@ -370,10 +381,10 @@ describe('Order process', () => {
             });
             adminOrderGuard.assertErrorResult(transitionOrderToState!);
 
-            expect(transitionOrderToState.message).toBe(
+            expect((transitionOrderToState as AdminTransitionError).message).toBe(
                 'Cannot transition Order from "ArrangingPayment" to "PaymentAuthorized"',
             );
-            expect(transitionOrderToState.transitionError).toBe(
+            expect((transitionOrderToState as AdminTransitionError).transitionError).toBe(
                 'Cannot transition Order to the "PaymentAuthorized" state when the total is not covered by authorized Payments',
             );
 
@@ -390,10 +401,10 @@ describe('Order process', () => {
             });
             adminOrderGuard.assertErrorResult(transitionOrderToState!);
 
-            expect(transitionOrderToState.message).toBe(
+            expect((transitionOrderToState as AdminTransitionError).message).toBe(
                 'Cannot transition Order from "ArrangingPayment" to "PaymentSettled"',
             );
-            expect(transitionOrderToState.transitionError).toContain(
+            expect((transitionOrderToState as AdminTransitionError).transitionError).toContain(
                 'Cannot transition Order to the "PaymentSettled" state when the total is not covered by settled Payments',
             );
 
@@ -420,10 +431,10 @@ describe('Order process', () => {
             });
             adminOrderGuard.assertErrorResult(transitionOrderToState!);
 
-            expect(transitionOrderToState.message).toBe(
+            expect((transitionOrderToState as AdminTransitionError).message).toBe(
                 'Cannot transition Order from "PaymentSettled" to "Cancelled"',
             );
-            expect(transitionOrderToState.transitionError).toContain(
+            expect((transitionOrderToState as AdminTransitionError).transitionError).toContain(
                 'Cannot transition Order to the "Cancelled" state unless all OrderItems are cancelled',
             );
 
@@ -440,10 +451,10 @@ describe('Order process', () => {
             });
             adminOrderGuard.assertErrorResult(transitionOrderToState!);
 
-            expect(transitionOrderToState.message).toBe(
+            expect((transitionOrderToState as AdminTransitionError).message).toBe(
                 'Cannot transition Order from "PaymentSettled" to "PartiallyDelivered"',
             );
-            expect(transitionOrderToState.transitionError).toContain(
+            expect((transitionOrderToState as AdminTransitionError).transitionError).toContain(
                 'Cannot transition Order to the "PartiallyDelivered" state unless some OrderItems are delivered',
             );
 
@@ -460,10 +471,10 @@ describe('Order process', () => {
             });
             adminOrderGuard.assertErrorResult(transitionOrderToState!);
 
-            expect(transitionOrderToState.message).toBe(
+            expect((transitionOrderToState as AdminTransitionError).message).toBe(
                 'Cannot transition Order from "PaymentSettled" to "Delivered"',
             );
-            expect(transitionOrderToState.transitionError).toContain(
+            expect((transitionOrderToState as AdminTransitionError).transitionError).toContain(
                 'Cannot transition Order to the "Delivered" state unless all OrderItems are delivered',
             );
 

@@ -127,7 +127,7 @@ describe('Request IDs', () => {
         const response = await adminClient.fetch(`${baseUrl()}/request-id-test/failing-job`, {
             headers: { 'x-request-id': 'e2e-failing-job' },
         });
-        const { jobId } = await response.json();
+        const { jobId } = (await response.json()) as { jobId: string };
 
         let line: LogLine | undefined;
         for (let i = 0; i < 100 && !line; i++) {
@@ -150,7 +150,7 @@ describe('Request IDs', () => {
             const response = await adminClient.fetch(`${baseUrl()}/request-id-test`, {
                 headers: { 'x-request-id': 'e2e-with-job' },
             });
-            const body = await response.json();
+            const body = (await response.json()) as { ctxRequestId: string; jobId: string };
             ctxRequestId = body.ctxRequestId;
             processed = await waitForProcessedJob(body.jobId);
             lines = logLines();

@@ -901,7 +901,11 @@ describe('OrderLine Custom Fields', () => {
         }
 
         it('merges into the existing line when the input has custom fields', async () => {
-            const input = { productVariantId: 'T_1', quantity: 1, customFields: { stringField: 'merge' } };
+            const input = {
+                productVariantId: 'T_1',
+                quantity: 1,
+                customFields: customFieldsInput({ stringField: 'merge' }),
+            };
             const { addItemToOrder: first } = await shopClient.query(
                 addItemToOrderWithCustomFieldsDocument,
                 input,
@@ -943,7 +947,7 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-                customFields: { stringField: 'service' },
+                customFields: customFieldsInput({ stringField: 'service' }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             await setServerSideFields(addItemToOrder.lines[0].id);

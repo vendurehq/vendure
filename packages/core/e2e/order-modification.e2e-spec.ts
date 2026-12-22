@@ -344,7 +344,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
             };
         }
         return {
-            price: productVariant.listPrice,
+            price: productVariant.listPrice!,
             priceIncludesTax: productVariant.listPriceIncludesTax,
         };
     }
@@ -2236,7 +2236,7 @@ describe('Order modification', () => {
                 expect(order.discounts.length).toBe(1);
                 expect(order.discounts[0].amountWithTax).toBe(-promoDiscount);
                 const shippingPrice = order.shippingWithTax;
-                const expectedTotal = football.priceWithTax * 2 + shippingPrice - promoDiscount;
+                const expectedTotal = football.priceWithTax! * 2 + shippingPrice - promoDiscount;
                 expect(order.totalWithTax).toBe(expectedTotal);
 
                 const originalTotalWithTax = order.totalWithTax;

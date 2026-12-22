@@ -31,7 +31,7 @@ import path from 'path';
 import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { graphql } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignRolesToUserDocument,
@@ -1204,7 +1204,9 @@ describe('RoleAssignment security matrix', () => {
     // assignment grants every permission of its Role.
     describe('6b. permission scope tags', () => {
         const S = '6b-scope-tags';
-        let availableLanguages: LanguageCode[];
+        let availableLanguages: ResultOf<
+            typeof getGlobalSettingsDocument
+        >['globalSettings']['availableLanguages'];
         // Writes the current value back, so the update changes nothing
         const updateGlobalSettings = () =>
             adminClient.query(updateGlobalSettingsDocument, { input: { availableLanguages } });
