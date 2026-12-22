@@ -22,7 +22,9 @@ import {
     ShippingMethodService,
     Store,
     TaxCategory,
+    TaxCategoryService,
     TaxRate,
+    TaxRateService,
     TransactionalConnection,
     User,
     Zone,
@@ -226,9 +228,14 @@ describe('A preset for each Market', () => {
 
     describe('an EU and a UK Market in one Store', () => {
         let results: Awaited<ReturnType<typeof seedRegions>>;
+        let variantId: string;
 
         beforeAll(async () => {
             results = await seedRegions(EU, UK);
+            variantId = await createVariant([
+                { currencyCode: CurrencyCode.EUR, price: 1190 },
+                { currencyCode: CurrencyCode.GBP, price: 1200 },
+            ]);
         }, TEST_SETUP_TIMEOUT_MS);
 
         it('gives each Market its own currency, zones, tax country and countries', async () => {
@@ -304,11 +311,6 @@ describe('A preset for each Market', () => {
         it(
             'charges the VAT of the delivery country on the products and the shipping',
             async () => {
-                const variantId = await createVariant([
-                    { currencyCode: CurrencyCode.EUR, price: 1190 },
-                    { currencyCode: CurrencyCode.GBP, price: 1200 },
-                ]);
-
                 await startOrder(DEFAULT_MARKET_CODE, variantId);
                 await shipTo('DE');
                 expect(await placeOrder()).toEqual({
@@ -353,7 +355,7 @@ describe('A preset for each Market', () => {
         );
 
         it('taxes the shipping again when the delivery country changes', async () => {
-            await startOrder(DEFAULT_MARKET_CODE, 'T_1');
+            await startOrder(DEFAULT_MARKET_CODE, variantId);
             await shipTo('DE');
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             await shopClient.query(setShippingMethodDocument, {
@@ -370,7 +372,7 @@ describe('A preset for each Market', () => {
                 [DEFAULT_MARKET_CODE, 'GB'],
                 ['uk', 'DE'],
             ]) {
-                await startOrder(marketCode, 'T_1');
+                await startOrder(marketCode, variantId);
                 await assertThrowsWithMessage(
                     () => shipTo(countryCode),
                     `The Order can't be shipped to "${countryCode}": it is not a country of its Market "${marketCode}"`,
@@ -378,10 +380,21 @@ describe('A preset for each Market', () => {
             }
         });
 
-        it('leaves the store check with nothing to fix in either Market', async () => {
-            const { storeReadiness } = await adminClient.query(storeReadinessDocument);
-            expect(storeReadiness.findings).toEqual([{ code: 'store.auth.default-superadmin-password' }]);
-        });
+        it(
+            'has a clean store check, which finds a missing rate in either Market',
+            async () => {
+                const findingCodes = async () => {
+                    const { storeReadiness } = await adminClient.query(storeReadinessDocument);
+                    return storeReadiness.findings.map(finding => finding.code);
+                };
+                expect(await findingCodes()).toEqual(['store.auth.default-superadmin-password']);
+
+                const rate = await repo(TaxRate).findOneOrFail({ where: { name: 'Standard UK' } });
+                await server.app.get(TaxRateService).delete(await superAdminContext(), rate.id);
+                expect(await findingCodes()).toContain('store.tax.no-rate');
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
     });
 
     describe('input', () => {
@@ -499,6 +512,21 @@ describe('A preset for each Market', () => {
                 expect((await repo(ShippingMethod).find()).map(m => m.calculator.code)).toEqual([
                     ownCalculator.code,
                 ]);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'puts the standard rates in the default tax category, whatever its name',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                await server.app.get(TaxCategoryService).create(ctx, { name: 'Standard' });
+                await server.app.get(TaxCategoryService).create(ctx, { name: 'Goods', isDefault: true });
+
+                await seedRegions(UK);
+
+                expect(await rateTable(['UK'])).toEqual(['Goods UK 20', 'Reduced UK 5', 'Zero UK 0']);
             },
             TEST_SETUP_TIMEOUT_MS,
         );

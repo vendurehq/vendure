@@ -3,11 +3,10 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
-import { EntityNotFoundError, InternalServerError } from '../../common/error/errors';
+import { InternalServerError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Store } from '../../entity/store/store.entity';
 import { CountryService } from '../../service/services/country.service';
 import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
@@ -48,13 +47,11 @@ export interface SharedBaseDataResult {
  */
 export interface MarketRegionInput {
     /**
-     * The code of the Market in its Store. A Market with the code is updated. Otherwise it is
+     * The code of the Market in the Store of the context. A Market with the code is updated. Otherwise it is
      * created, with the default language of the Store. Left out, it is the default Market of the
      * Store.
      */
     marketCode?: string;
-    /** The Store of the Market. Defaults to the Store of the context. */
-    storeId?: ID;
     /** The name of the preset, see {@link listPresets}. */
     preset: string;
     /**
@@ -113,7 +110,7 @@ export async function seedSharedBaseData(
 
 /**
  * @description
- * Sets up one Market with a {@link Preset}: its currency, whether its prices include tax, its tax
+ * Sets up one Market of the context's Store with a {@link Preset}: its currency, whether its prices include tax, its tax
  * country, its default tax and shipping zone, and the countries it sells to. A Store can have
  * several such Markets, for example one for the EU and one for the UK. {@link seedSharedBaseData} must
  * have run before.
@@ -132,7 +129,7 @@ export async function seedSharedBaseData(
  * An existing zone, tax category or tax rate is kept as it is, also if its rate was edited. The
  * settings of the Market are overwritten. The currency of a Market with Orders can't change.
  *
- * It joins the transaction of `ctx`, or starts one. A wrong preset, option or country throws a
+ * It joins the transaction of `ctx`, or starts one. With several Stores, `ctx` must name one. A wrong preset, option or country throws a
  * {@link SeedError} before anything is written.
  *
  * @example
@@ -162,12 +159,11 @@ export async function seedMarketRegion(
     const services = getBaseDataServices(app);
     const connection = app.get(TransactionalConnection);
     return connection.withTransaction(ctx, async txCtx => {
-        const storeId = input.storeId ?? txCtx.storeId;
-        const store = await connection.getRepository(txCtx, Store).findOne({ where: { id: storeId } });
+        const { store } = txCtx;
         if (!store) {
-            throw new EntityNotFoundError('Store', storeId);
+            throw new InternalServerError('seedMarketRegion() needs a context in a Store');
         }
-        const markets = await services.storeService.getStoreMarkets(txCtx, storeId);
+        const markets = await services.storeService.getStoreMarkets(txCtx, store.id);
         const { marketCode } = input;
         const existing = markets.find(m =>
             marketCode === undefined ? idsAreEqual(m.id, store.defaultMarketId) : m.code === marketCode,
@@ -181,7 +177,7 @@ export async function seedMarketRegion(
             services,
             preset,
             plan,
-            storeId,
+            store.id,
         );
         const settings = {
             ...marketInput(plan, zoneId),
@@ -190,7 +186,6 @@ export async function seedMarketRegion(
         const market = existing
             ? await services.marketService.update(txCtx, { id: existing.id, ...settings })
             : await services.marketService.create(txCtx, {
-                  storeId,
                   code,
                   defaultLanguageCode: store.defaultLanguageCode,
                   ...settings,

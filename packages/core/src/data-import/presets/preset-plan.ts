@@ -241,11 +241,14 @@ async function ensureTaxRates(run: PlanRun, zoneId: ID): Promise<void> {
     }
 }
 
-/** The tax category of a class: the one with its name, and for the standard class else the default. */
+/**
+ * The tax category of a class: the one with its name. For the standard class it is the default category
+ * if there is one, as shipping that is taxed by destination uses the rates of the default category.
+ */
 function findCategory(categories: TaxCategory[], taxClass: PresetTaxClass): TaxCategory | undefined {
     return (
-        categories.find(category => category.name === TAX_CATEGORY_NAMES[taxClass]) ??
-        (taxClass === 'standard' ? categories.find(category => category.isDefault) : undefined)
+        (taxClass === 'standard' ? categories.find(category => category.isDefault) : undefined) ??
+        categories.find(category => category.name === TAX_CATEGORY_NAMES[taxClass])
     );
 }
 

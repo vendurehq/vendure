@@ -47,9 +47,9 @@ export interface TaxTarget {
 }
 
 /**
- * For each tax category the Store's variants use, an order to each country the Store ships to,
- * and an order with no address yet, get a configured tax rate. The tax zone and the tax country of
- * each order come from the configured {@link TaxZoneStrategy}, and the rate from
+ * For each tax category the Store's variants use, an order in each Market to each country the Market
+ * ships to, and an order with no address yet, get a configured tax rate. The tax zone and the tax
+ * country of each order come from the configured {@link TaxZoneStrategy}, and the rate from
  * {@link TaxRateService}, as at checkout.
  */
 export class TaxRatesCheck implements StoreReadinessCheck {
@@ -73,7 +73,11 @@ export class TaxRatesCheck implements StoreReadinessCheck {
         if (categoryIds.length === 0) {
             return [];
         }
-        const taxTargets = await resolveTaxTargets(ctx, input, this.configService.taxOptions.taxZoneStrategy);
+        const { taxZoneStrategy } = this.configService.taxOptions;
+        const taxTargets: TaxTarget[] = [];
+        for (const market of input.markets) {
+            taxTargets.push(...(await resolveTaxTargets(ctx, input, market, taxZoneStrategy)));
+        }
         const categories = await this.connection
             .getRepository(ctx, TaxCategory)
             .find({ where: { id: In(categoryIds) } });
@@ -148,7 +152,10 @@ export class TaxRatesCheck implements StoreReadinessCheck {
                 withoutAddress: false,
             };
             if (countryCode) {
-                details.countryCodes.push(countryCode);
+                // Two Markets can sell to the same country from the same tax zone
+                if (!details.countryCodes.includes(countryCode)) {
+                    details.countryCodes.push(countryCode);
+                }
             } else {
                 details.withoutAddress = true;
             }
@@ -184,27 +191,26 @@ function shippingCountryCodes(shippingZones: Zone[]): string[] {
 }
 
 /**
- * The tax zone and tax country of an order with no address yet, and of an order to each country the
- * Store ships to, as the configured strategy picks them. The orders are in the default Market, so a
- * country that only another Market sells to is left out. The sample orders have an empty billing
- * address, so that a strategy which reads it works as on a real order.
+ * The tax zone and tax country of orders in the Market, as the configured strategy picks them: one
+ * with no address yet, and one to each country the Store ships to and the Market sells to. The
+ * sample orders have an empty billing address, so that a strategy which reads it works as on a real
+ * order.
  */
 export async function resolveTaxTargets(
     ctx: RequestContext,
-    { zones, shippingZones, defaultMarket }: StoreReadinessStoreInput,
+    { zones, shippingZones }: StoreReadinessStoreInput,
+    market: Market,
     taxZoneStrategy: TaxZoneStrategy,
 ): Promise<TaxTarget[]> {
     const countryCodes: Array<string | undefined> = [
         undefined,
-        ...shippingCountryCodes(shippingZones).filter(code => marketSellsInto(defaultMarket, code)),
+        ...shippingCountryCodes(shippingZones).filter(code => marketSellsInto(market, code)),
     ];
     const targets: TaxTarget[] = [];
     for (const countryCode of countryCodes) {
         const order = countryCode
             ? new Order({ shippingAddress: { countryCode }, billingAddress: {}, lines: [] })
             : undefined;
-        // The default Market of the Store, which the context of the check is in
-        const market = ctx.requireMarket();
         const zone = await taxZoneStrategy.determineTaxZone(ctx, zones, market, order);
         // With no tax zone, no rate applies to anything. The default-zones check reports that.
         if (zone) {

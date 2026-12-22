@@ -296,6 +296,7 @@ To import products, use the CSV import described above.
 import {
     bootstrapWorker,
     ConfigService,
+    Logger,
     RequestContextService,
     seedMarketRegion,
     seedSharedBaseData,
@@ -314,21 +315,25 @@ async function seedMarkets() {
     const adminCtx = await app.get(RequestContextService).create({ apiType: 'admin', user });
 
     // In one transaction, so that a failure leaves nothing behind
-    await connection.withTransaction(adminCtx, async ctx => {
-        await seedSharedBaseData(ctx, app);
+    const results = await connection.withTransaction(adminCtx, async ctx => [
+        await seedSharedBaseData(ctx, app),
         // Without a `marketCode`, it sets up the default Market of the Store
         await seedMarketRegion(ctx, app, {
             preset: 'eu',
             options: { country: 'DE' },
             countries: ['DE', 'FR'],
-        });
-        const { notices } = await seedMarketRegion(ctx, app, { marketCode: 'uk', preset: 'uk' });
-        notices.forEach(notice => console.log(notice));
-    });
-    await app.close();
+        }),
+        await seedMarketRegion(ctx, app, { marketCode: 'uk', preset: 'uk' }),
+    ]);
+    results.flatMap(result => result.notices).forEach(notice => Logger.info(notice));
 }
 
-void seedMarkets();
+seedMarkets()
+    .then(() => process.exit(0))
+    .catch(err => {
+        Logger.error(err);
+        process.exit(1);
+    });
 ```
 
 `seedSharedBaseData()` creates what all Markets share: the countries, a stock location, and outside production a test payment method. `seedMarketRegion()` sets the currency, tax zone, shipping zone, tax country and countries of one Market. It creates the Market if the Store has none with that code.
@@ -342,7 +347,7 @@ In the example, a product with a price of €11.90 includes 19% German VAT, so i
 
 The Markets share their data instead of creating it twice:
 
-* **Tax categories:** there is one category each for standard, reduced and zero rates. Where a preset has no rate for one of them, the category gets the standard rate, and `notices` says so. For example, the `eu` preset has no zero rate, so products in the "Zero" category are taxed at the standard rate in the EU.
+* **Tax categories:** there is one category each for standard, reduced and zero rates. The standard one is the default category. Where a preset has no rate for one of them, the category gets the standard rate, and `notices` says so. For example, the `eu` preset has no zero rate, so products in the "Zero" category are taxed at the standard rate in the EU.
 * **Shipping:** the Store has one "Flat rate" method, which costs 5.00 in the currency of the Market. If the Markets need different tax rates, or a Market has a rate for each country, its "Tax by destination" setting is on: shipping is taxed at the standard rate of the country the Order is shipped to. To charge a different amount in each currency, use a [custom ShippingCalculator](/core-concepts/shipping/#custom-shippingcalculator).
 
 You can run both functions again. Existing countries, zones, tax categories and tax rates are kept, and the settings of the Market are set to those of the preset again.
