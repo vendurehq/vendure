@@ -10,9 +10,10 @@ import {
 } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
+import { TextEdit } from '../shared/text-edits.js';
 
 import { EntityShape } from './mapping-file.js';
-import { isRequestContextType, TextEdit, UNINFERRED_SCOPE, unwrap } from './rules.js';
+import { isRequestContextType, UNINFERRED_SCOPE, unwrap } from './rules.js';
 
 export interface PlannedFlag {
     position: number;

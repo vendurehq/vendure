@@ -2,6 +2,7 @@ import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
 import { findGraphqlTemplates } from '../shared/graphql-templates.js';
+import { TextEdit } from '../shared/text-edits.js';
 
 import { PlannedFlag } from './entity-shapes.js';
 import {
@@ -10,7 +11,6 @@ import {
     isRequestContextType,
     rewriteRoleServiceCheck,
     storeTarget,
-    TextEdit,
 } from './rules.js';
 
 export const ApiMessages = {

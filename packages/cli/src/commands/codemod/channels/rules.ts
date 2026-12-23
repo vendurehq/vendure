@@ -1,6 +1,7 @@
 import { CallExpression, Node, PropertyAccessExpression, SyntaxKind, Type } from 'ts-morph';
 
 import { isCoreSymbol, isDeclaredInCore } from '../shared/core-symbols.js';
+import { TextEdit } from '../shared/text-edits.js';
 
 /**
  * What a read of `ctx.channel` or `ctx.channelId` needs in the v4 model, where a Channel is split
@@ -8,12 +9,6 @@ import { isCoreSymbol, isDeclaredInCore } from '../shared/core-symbols.js';
  * a SalesChannel (storefront token) and a CustomerPool (customer identity).
  */
 export type ChannelReadIntent = 'store' | 'market' | 'salesChannel' | 'pool' | 'global' | 'unknown';
-
-export interface TextEdit {
-    start: number;
-    end: number;
-    text: string;
-}
 
 export type ChannelReadDecision =
     | {
