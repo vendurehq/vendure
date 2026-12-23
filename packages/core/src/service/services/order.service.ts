@@ -84,6 +84,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
+import { defaultFulfillmentProcess } from '../../config/fulfillment/default-fulfillment-process';
 import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -150,6 +151,7 @@ import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
+import { StockMovementService } from './stock-movement.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -204,6 +206,7 @@ export class OrderService implements OnApplicationBootstrap {
         private requestCache: RequestContextCacheService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
+        private stockMovementService: StockMovementService,
     ) {}
 
     /** @internal */
@@ -1815,6 +1818,15 @@ export class OrderService implements OnApplicationBootstrap {
             return stockCheckResult;
         }
 
+        // Creating a shipment can contact a carrier. Validate the exact allocation
+        // first, and use those same locations if the transition is accepted.
+        const { process, customFulfillmentProcess } = this.configService.shippingOptions;
+        const usesDefaultProcess = [...(customFulfillmentProcess ?? []), ...(process ?? [])].some(
+            p => p.onTransitionEnd === defaultFulfillmentProcess.onTransitionEnd,
+        );
+        const applySales = usesDefaultProcess
+            ? await this.stockMovementService.prepareSalesForOrder(ctx, input.lines)
+            : undefined;
         const fulfillment = await this.fulfillmentService.create(ctx, orders, input.lines, input.handler);
         if (isGraphQlErrorResult(fulfillment)) {
             return fulfillment;
@@ -1837,7 +1849,12 @@ export class OrderService implements OnApplicationBootstrap {
                 },
             });
         }
-        const result = await this.fulfillmentService.transitionToState(ctx, fulfillment.id, 'Pending');
+        const result = await this.fulfillmentService.transitionToState(
+            ctx,
+            fulfillment.id,
+            'Pending',
+            applySales,
+        );
         if (isGraphQlErrorResult(result)) {
             return result;
         }

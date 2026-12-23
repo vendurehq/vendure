@@ -25,8 +25,12 @@ import { Order } from '../../entity/order/order.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { FulfillmentEvent } from '../../event-bus/events/fulfillment-event';
 import { FulfillmentStateTransitionEvent } from '../../event-bus/events/fulfillment-state-transition-event';
+import { I18nError } from '../../i18n/i18n-error';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
-import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
+import {
+    FulfillmentState,
+    FulfillmentTransitionData,
+} from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { FulfillmentStateMachine } from '../helpers/fulfillment-state-machine/fulfillment-state-machine';
 /**
  * @description
@@ -171,6 +175,7 @@ export class FulfillmentService {
         ctx: RequestContext,
         fulfillmentId: ID,
         state: FulfillmentState,
+        applySales?: FulfillmentTransitionData['applySales'],
     ): Promise<
         | {
               fulfillment: Fulfillment;
@@ -218,11 +223,16 @@ export class FulfillmentService {
                     fulfillment,
                     orders,
                     state,
+                    applySales,
                 );
                 finalize = result.finalize;
                 cancelled = result.cancelled;
             } catch (e: any) {
-                const transitionError = txCtx.translate(e.message, { fromState, toState: state });
+                const transitionError = txCtx.translate(e.message, {
+                    ...(e instanceof I18nError ? e.variables : {}),
+                    fromState,
+                    toState: state,
+                });
                 return new FulfillmentStateTransitionError({ transitionError, fromState, toState: state });
             }
             if (cancelled) {

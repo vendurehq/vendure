@@ -309,6 +309,12 @@ export class StockMovementService {
      * that the stock is no longer allocated, but is actually sold and no longer available.
      */
     async createSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]): Promise<Sale[]> {
+        const apply = await this.prepareSalesForOrder(ctx, lines);
+        return apply(ctx);
+    }
+
+    /** @internal Select and validate all locations before the handler contacts the carrier. */
+    async prepareSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]) {
         const sales: Sale[] = [];
         const globalTrackInventory = (await this.globalSettingsService.getSettings(ctx)).trackInventory;
         const orderLines = await this.connection
@@ -349,28 +355,31 @@ export class StockMovementService {
                     stockLocation: saleLocation.location,
                 });
                 sales.push(sale);
-
-                if (trackInventory) {
+            }
+        }
+        return async (txCtx: RequestContext) => {
+            for (const sale of sales) {
+                if (this.trackInventoryForVariant(sale.productVariant, globalTrackInventory)) {
                     await this.stockLevelService.updateStockAllocatedForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        saleLocation.location.id,
-                        -saleLocation.quantity,
+                        txCtx,
+                        sale.orderLine.productVariantId,
+                        sale.stockLocation.id,
+                        sale.quantity,
                     );
                     await this.stockLevelService.updateStockOnHandForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        saleLocation.location.id,
-                        -saleLocation.quantity,
+                        txCtx,
+                        sale.orderLine.productVariantId,
+                        sale.stockLocation.id,
+                        sale.quantity,
                     );
                 }
             }
-        }
-        const savedSales = await this.connection.getRepository(ctx, Sale).save(sales);
-        if (savedSales.length) {
-            await this.eventBus.publish(new StockMovementEvent(ctx, savedSales));
-        }
-        return savedSales;
+            const savedSales = await this.connection.getRepository(txCtx, Sale).save(sales);
+            if (savedSales.length) {
+                await this.eventBus.publish(new StockMovementEvent(txCtx, savedSales));
+            }
+            return savedSales;
+        };
     }
 
     /**
@@ -384,6 +393,16 @@ export class StockMovementService {
         lineInputs: OrderLineInput[],
         fulfillmentId?: ID,
     ): Promise<Cancellation[]> {
+        const apply = await this.prepareCancellationsForOrderLines(ctx, lineInputs, fulfillmentId);
+        return apply(ctx);
+    }
+
+    /** @internal Resolve the sale references before the handler cancels the shipment. */
+    async prepareCancellationsForOrderLines(
+        ctx: RequestContext,
+        lineInputs: OrderLineInput[],
+        fulfillmentId?: ID,
+    ) {
         const orderLines = await this.connection.getRepository(ctx, OrderLine).find({
             where: {
                 id: In(lineInputs.map(l => l.orderLineId)),
@@ -418,22 +437,27 @@ export class StockMovementService {
                     stockLocation: cancellationLocation.location,
                 });
                 cancellations.push(cancellation);
-
-                if (this.trackInventoryForVariant(orderLine.productVariant, globalTrackInventory)) {
+            }
+        }
+        return async (txCtx: RequestContext) => {
+            for (const cancellation of cancellations) {
+                if (this.trackInventoryForVariant(cancellation.productVariant, globalTrackInventory)) {
                     await this.stockLevelService.updateStockOnHandForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        cancellationLocation.location.id,
-                        cancellationLocation.quantity,
+                        txCtx,
+                        cancellation.orderLine.productVariantId,
+                        cancellation.stockLocation.id,
+                        cancellation.quantity,
                     );
                 }
             }
-        }
-        const savedCancellations = await this.connection.getRepository(ctx, Cancellation).save(cancellations);
-        if (savedCancellations.length) {
-            await this.eventBus.publish(new StockMovementEvent(ctx, savedCancellations));
-        }
-        return savedCancellations;
+            const savedCancellations = await this.connection
+                .getRepository(txCtx, Cancellation)
+                .save(cancellations);
+            if (savedCancellations.length) {
+                await this.eventBus.publish(new StockMovementEvent(txCtx, savedCancellations));
+            }
+            return savedCancellations;
+        };
     }
 
     /**

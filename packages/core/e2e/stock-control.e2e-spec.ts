@@ -5,6 +5,7 @@ import {
     type CreateAddressInput,
     ErrorCode,
     GlobalFlag,
+    HistoryEntryType,
     LanguageCode,
     StockMovementType,
 } from '@vendure/common/lib/generated-types';
@@ -13,9 +14,11 @@ import {
     DefaultOrderPlacedStrategy,
     EventBus,
     FulfillmentLine,
+    HistoryService,
     manualFulfillmentHandler,
     mergeConfig,
     type Order,
+    OrderHistoryEntry,
     type OrderState,
     PaymentMethodHandler,
     Release,
@@ -2145,7 +2148,92 @@ describe('Stock control', () => {
             expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(1);
         });
 
-        it('rolls back a fulfillment when the line has too little allocated stock', async () => {
+        it('protects the sale references from history updates and deletion', async () => {
+            const { lineId, orderId } = await placeOrderAllocatedAtTwoLocations();
+            const id = await fulfill(lineId, 1);
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const service = server.app.get(HistoryService);
+            const type = HistoryEntryType.ORDER_FULFILLMENT_TRANSITION;
+            const entry = await server.app
+                .get(TransactionalConnection)
+                .getRepository(ctx, OrderHistoryEntry)
+                .findOneByOrFail({ type, order: { id: orderId.replace(/^T_/, '') } });
+            await expect(
+                service
+                    .updateOrderHistoryEntry(ctx, {
+                        ctx,
+                        entryId: entry.id,
+                        type,
+                        data: { ...entry.data, saleIdsByLine: {} },
+                    })
+                    .then(() => undefined),
+            ).rejects.toThrow(/fulfillment-stock-history/);
+            await expect(service.deleteOrderHistoryEntry(ctx, entry.id)).rejects.toThrow(
+                /fulfillment-stock-history/,
+            );
+            await service.updateOrderHistoryEntry(ctx, { ctx, entryId: entry.id, type, isPublic: false });
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+        });
+
+        it('checks a missing sale before the carrier can cancel a shipment', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const id = await fulfill(lineId, 1);
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            const sales = db.getRepository(Sale);
+            const sale = await sales.findOneByOrFail({ orderLine: { id: lineId.replace(/^T_/, '') } });
+            await sales.remove(sale);
+            const before = await onHandByLocation();
+            const carrier = vi.spyOn(manualFulfillmentHandler, 'onFulfillmentTransition');
+            try {
+                const { transitionFulfillmentToState } = await adminClient.query(
+                    transitionFulfillmentToStateDocument,
+                    { id, state: 'Cancelled' },
+                );
+                expect(transitionFulfillmentToState).toMatchObject({
+                    errorCode: ErrorCode.FULFILLMENT_STATE_TRANSITION_ERROR,
+                    transitionError: expect.stringContaining(
+                        `Cannot reconcile stock movements for OrderLine ${lineId.replace(/^T_/, '')}.`,
+                    ),
+                });
+                expect(carrier.mock.calls.length).toBe(0);
+                expect(await onHandByLocation()).toEqual(before);
+            } finally {
+                carrier.mockRestore();
+            }
+        });
+
+        it('allows a partial sale to be cancelled while inventory is untracked', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            await connection.withTransaction(ctx, txCtx =>
+                server.app
+                    .get(StockMovementService)
+                    .createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 1 }]),
+            );
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: variantId, trackInventory: GlobalFlag.FALSE }],
+            });
+            const before = await onHandByLocation();
+            const id = await fulfill(lineId, 2);
+            const sales = await connection
+                .getRepository(ctx, Sale)
+                .findBy({ orderLine: { id: orderLineId } });
+            expect(sales.map(sale => sale.quantity)).toEqual([-1]);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+        });
+
+        it('checks the allocated quantity before asking the carrier to create a shipment', async () => {
             const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
             const orderLineId = lineId.replace(/^T_/, '');
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
@@ -2156,7 +2244,13 @@ describe('Stock control', () => {
                     .createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 1 }]),
             );
             const before = await onHandByLocation();
-            await expect(fulfill(lineId, 3)).rejects.toThrow(/allocated stock/i);
+            const carrier = vi.spyOn(manualFulfillmentHandler, 'createFulfillment');
+            try {
+                await expect(fulfill(lineId, 3)).rejects.toThrow(/allocated stock/i);
+                expect(carrier.mock.calls.length).toBe(0);
+            } finally {
+                carrier.mockRestore();
+            }
             expect(await onHandByLocation()).toEqual(before);
             await expectAllocatedDelta(0, 2);
             const db = connection.rawConnection;

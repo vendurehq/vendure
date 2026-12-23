@@ -159,6 +159,24 @@ describe('DefaultStockLocationStrategy', () => {
             );
         });
 
+        it.each([true, false])(
+            'checks a partial linked sale when inherited tracking is %s',
+            async tracked => {
+                setUpAllocation({ trackInventory: GlobalFlag.INHERIT, globalTrackInventory: tracked });
+                setUpSales([{ ...first, saleIdsByLine: { 1: ['a'] } }], [saleA]);
+                const line = new OrderLine({
+                    id: 1,
+                    productVariant: new ProductVariant({ id: 1, trackInventory: GlobalFlag.INHERIT }),
+                });
+                const result = strategy.forCancellation(ctx, locations, line, 2, 'first');
+                if (tracked) {
+                    await expect(result).rejects.toThrow('error.inconsistent-stock-movements');
+                } else {
+                    await expect(result).resolves.toEqual([{ location: stockLocation, quantity: 1 }]);
+                }
+            },
+        );
+
         it('does not borrow a sale from another line in the same fulfillment', async () => {
             setUpSales([{ ...first, saleIdsByLine: { 1: [], 2: ['a'] } }], [saleA]);
             expect(await strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).toEqual([]);

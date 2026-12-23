@@ -1,6 +1,8 @@
 import { RequestContext } from '../../../api/common/request-context';
 import { Fulfillment } from '../../../entity/fulfillment/fulfillment.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { Cancellation } from '../../../entity/stock-movement/cancellation.entity';
+import { Sale } from '../../../entity/stock-movement/sale.entity';
 
 /**
  * @description
@@ -43,4 +45,8 @@ export interface FulfillmentTransitionData {
     ctx: RequestContext;
     orders: Order[];
     fulfillment: Fulfillment;
+    /** @internal Prepared under the stock locks for this transition only. */
+    applySales?: (ctx: RequestContext) => Promise<Sale[]>;
+    /** @internal */
+    applyCancellations?: (ctx: RequestContext) => Promise<Cancellation[]>;
 }

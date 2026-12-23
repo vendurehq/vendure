@@ -121,6 +121,16 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         if (total === quantity) {
             return result;
         }
+        // An allocation can fall short before inventory tracking is switched off.
+        // Reverse just the linked sale rows in that case. No physical stock changes.
+        if (
+            saleIds &&
+            total < quantity &&
+            orderLine.productVariant &&
+            (await this.getVariantStockSettings(ctx, orderLine.productVariant)).inventoryNotTracked
+        ) {
+            return result;
+        }
         // Older entries have no sale ids. A partial reversal is only unambiguous
         // when all candidate movements are from the same location.
         if (!saleIds && total > quantity && result.every(item => item.location === result[0].location)) {

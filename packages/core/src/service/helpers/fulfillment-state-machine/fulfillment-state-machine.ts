@@ -41,9 +41,10 @@ export class FulfillmentStateMachine {
         fulfillment: Fulfillment,
         orders: Order[],
         state: FulfillmentState,
+        applySales?: FulfillmentTransitionData['applySales'],
     ) {
         const fsm = new FSM(this.config, fulfillment.state);
-        const result = await fsm.transitionTo(state, { ctx, orders, fulfillment });
+        const result = await fsm.transitionTo(state, { ctx, orders, fulfillment, applySales });
         fulfillment.state = fsm.currentState;
         return result;
     }

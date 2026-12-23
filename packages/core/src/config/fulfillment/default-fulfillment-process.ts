@@ -79,6 +79,20 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
         stockLevelService = injector.get(StockLevelService);
     },
     async onTransitionStart(fromState, toState, data) {
+        // A veto discards the prepared writes. A retry rechecks current stock.
+        if (fromState === 'Created' && toState === 'Pending') {
+            data.applySales ??= await stockMovementService.prepareSalesForOrder(
+                data.ctx,
+                data.fulfillment.lines,
+            );
+        }
+        if (toState === 'Cancelled') {
+            data.applyCancellations = await stockMovementService.prepareCancellationsForOrderLines(
+                data.ctx,
+                data.fulfillment.lines,
+                data.fulfillment.id,
+            );
+        }
         const { fulfillmentHandlers } = configService.shippingOptions;
         const fulfillmentHandler = fulfillmentHandlers.find(h => h.code === data.fulfillment.handlerCode);
         if (fulfillmentHandler) {
@@ -90,18 +104,29 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
             }
         }
     },
-    async onTransitionEnd(fromState, toState, { ctx, fulfillment, orders }) {
+    async onTransitionEnd(fromState, toState, { ctx, fulfillment, orders, applyCancellations, applySales }) {
         if (toState === 'Cancelled') {
             const orderLineInput = fulfillment.lines.map(l => ({
                 orderLineId: l.orderLineId,
                 quantity: l.quantity,
             }));
-            await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput, fulfillment.id);
+            // A custom process can reuse this end hook without the default start hook.
+            if (applyCancellations) {
+                await applyCancellations(ctx);
+            } else {
+                await stockMovementService.createCancellationsForOrderLines(
+                    ctx,
+                    orderLineInput,
+                    fulfillment.id,
+                );
+            }
             await stockMovementService.createAllocationsForOrderLines(ctx, orderLineInput);
         }
         const sales =
             fromState === 'Created' && toState === 'Pending'
-                ? await stockMovementService.createSalesForOrder(ctx, fulfillment.lines)
+                ? await (applySales
+                      ? applySales(ctx)
+                      : stockMovementService.createSalesForOrder(ctx, fulfillment.lines))
                 : undefined;
         const historyEntryPromises = orders.map(order =>
             historyService.createHistoryEntryForOrder({

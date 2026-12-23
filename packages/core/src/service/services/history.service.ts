@@ -11,7 +11,7 @@ import {
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { EntityNotFoundError } from '../../common/error/errors';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Administrator } from '../../entity/administrator/administrator.entity';
@@ -359,6 +359,7 @@ export class HistoryService {
         await assertOrderIsInChannel(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', args.entryId);
 
         if (args.data) {
+            this.assertFulfillmentSalesPreserved(entry);
             entry.data = args.data;
         }
         if (typeof args.isPublic === 'boolean') {
@@ -388,9 +389,21 @@ export class HistoryService {
             relations: ['order'],
         });
         await assertOrderIsInChannel(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', id);
+        this.assertFulfillmentSalesPreserved(entry);
         const deletedEntry = new OrderHistoryEntry(entry);
         await this.connection.getRepository(ctx, OrderHistoryEntry).remove(entry);
         await this.eventBus.publish(new HistoryEntryEvent(ctx, deletedEntry, 'deleted', 'order', id));
+    }
+
+    private assertFulfillmentSalesPreserved(entry: OrderHistoryEntry) {
+        // Older pending transitions also identify the fulfillment for legacy sales.
+        if (
+            entry.type === HistoryEntryType.ORDER_FULFILLMENT_TRANSITION &&
+            entry.data.from === 'Created' &&
+            entry.data.to === 'Pending'
+        ) {
+            throw new UserInputError('error.fulfillment-stock-history');
+        }
     }
 
     async updateCustomerHistoryEntry<T extends keyof CustomerHistoryEntryData>(
