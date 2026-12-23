@@ -42,10 +42,12 @@ import {
     RegisteredConsoleLinkHook,
 } from './console-link-hook.js';
 import {
+    assertTrustedConsoleUrl,
     ConsoleOrigins,
     DEFAULT_CONSOLE_API_URL,
     DEFAULT_CONSOLE_URL,
     officialConsoleEnvironment,
+    officialConsoleUrlForApi,
     trustedConsoleOrigins,
 } from './console-origins.js';
 import { ConsoleReporter } from './console-reporter.js';
@@ -610,11 +612,20 @@ export function resolveConsoleEndpoints(
     env: NodeJS.ProcessEnv,
     manifestConsole?: ConsoleOrigins,
 ): ConsoleEndpoints {
-    const consoleOverride = env.VENDURE_CONSOLE_APP_URL?.trim() || undefined;
     const apiOverride = env.VENDURE_CONSOLE_API_URL?.trim() || undefined;
+    const appOverride = env.VENDURE_CONSOLE_APP_URL?.trim() || undefined;
+    const consoleOverride = appOverride || (apiOverride && officialConsoleUrlForApi(apiOverride));
     if (Boolean(consoleOverride) !== Boolean(apiOverride)) {
+        const [present, missing] = apiOverride
+            ? ['VENDURE_CONSOLE_API_URL', 'VENDURE_CONSOLE_APP_URL']
+            : ['VENDURE_CONSOLE_APP_URL', 'VENDURE_CONSOLE_API_URL'];
+        if (apiOverride) {
+            assertTrustedConsoleUrl(apiOverride, present, 'apiUrl');
+        } else if (appOverride) {
+            assertTrustedConsoleUrl(appOverride, present, 'consoleUrl');
+        }
         throw new ConsoleCliError(
-            'Set both VENDURE_CONSOLE_APP_URL and VENDURE_CONSOLE_API_URL, or unset both to use the linked Console or production default.',
+            `${present} is set, but ${missing} is not set. Set ${missing} too, or unset ${present} to use the linked Console or production default.`,
         );
     }
     const configured =
@@ -630,12 +641,16 @@ export function resolveConsoleEndpoints(
         (configured.appOrigin !== manifestConsole.appOrigin ||
             configured.apiOrigin !== manifestConsole.apiOrigin)
     ) {
+        const setVariables = [
+            appOverride && 'VENDURE_CONSOLE_APP_URL',
+            apiOverride && 'VENDURE_CONSOLE_API_URL',
+        ].filter(Boolean);
         throw new ConsoleCliError(
             [
                 'The configured Console conflicts with the Project Link Manifest.',
                 `Manifest Console: ${manifestConsole.appOrigin} (API: ${manifestConsole.apiOrigin})`,
                 `Environment Console: ${configured.appOrigin} (API: ${configured.apiOrigin})`,
-                'Unset VENDURE_CONSOLE_APP_URL and VENDURE_CONSOLE_API_URL to use the linked Console.',
+                `Unset ${setVariables.join(' and ')} to use the linked Console.`,
             ].join('\n'),
         );
     }

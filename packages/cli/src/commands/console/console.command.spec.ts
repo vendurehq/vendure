@@ -476,7 +476,7 @@ describe('vendure console link', () => {
 
         expect(result.envelope).toMatchObject({ status: 'error', error: { code: 'console.link-failed' } });
         expect(result.envelope.error?.message).toContain(
-            'Set both VENDURE_CONSOLE_APP_URL and VENDURE_CONSOLE_API_URL',
+            'VENDURE_CONSOLE_APP_URL is set, but VENDURE_CONSOLE_API_URL is not set',
         );
         // The reason is the coded error's message, so it is not a notice as well.
         expect(result.envelope.notices.map(notice => notice.message).join('\n')).not.toContain('Set both');
