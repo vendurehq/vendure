@@ -18,6 +18,7 @@ import { SalesChannelService } from '../../services/sales-channel.service';
 import { StoreService } from '../../services/store.service';
 import { OrderPurchasabilityChecker } from '../order-purchasability/order-purchasability-checker';
 import { RequestContextService } from '../request-context/request-context.service';
+import { StoreEnabledChecker } from '../store-enabled-checker/store-enabled-checker';
 
 /**
  * @description
@@ -38,6 +39,7 @@ export class OrderMarketFollower {
         private orderPurchasabilityChecker: OrderPurchasabilityChecker,
         private requestContextService: RequestContextService,
         private salesChannelService: SalesChannelService,
+        private storeEnabledChecker: StoreEnabledChecker,
         private storeService: StoreService,
     ) {}
 
@@ -82,8 +84,11 @@ export class OrderMarketFollower {
     }
 
     /**
-     * The lines of the Order that can't be bought in `market`, checked as the Order would be in it.
-     * A line of a kit is checked as its kit.
+     * The lines of the Order that can't be bought in `market`, checked as the Order would be in it:
+     * the lines that its assortment leaves out, and those with no price there. A line of a kit is
+     * checked as its kit. What does not depend on the Market is left to
+     * `OrderService.checkOrderLines()`: the listing in the Store, the stock, and the assortment of
+     * the SalesChannel, which the Order keeps when it moves.
      */
     async findLinesUnpurchasableIn(
         ctx: RequestContext,
@@ -91,23 +96,40 @@ export class OrderMarketFollower {
         market: Market,
     ): Promise<Array<{ line: OrderLine; error: UnpurchasableVariantError }>> {
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
-        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        const targetCtx = await this.requestContextService.forOrderMarket(ctx, target);
         const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
-        for (const line of order.lines.filter(l => l.quantity > 0)) {
-            const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
-            const error = await this.orderPurchasabilityChecker.findUnpurchasableLine(
-                ctx,
-                order,
-                [
-                    {
-                        variant: group?.productVariant ?? line.productVariant,
-                        quantity: group?.quantity ?? line.quantity,
-                        customFields: line.customFields,
-                        sellerId: line.sellerId ?? null,
-                    },
-                ],
-                target,
-            );
+        // Started together, because the StoreEnabledChecker batches the checks of one tick
+        const lines = await Promise.all(
+            order.lines
+                .filter(line => line.quantity > 0)
+                .map(async line => {
+                    const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
+                    const variant = group?.productVariant ?? line.productVariant;
+                    const gateReason = await this.storeEnabledChecker.getCatalogGateReason(
+                        targetCtx,
+                        variant,
+                    );
+                    return { line, variant, quantity: group?.quantity ?? line.quantity, gateReason };
+                }),
+        );
+        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        for (const { line, variant, quantity, gateReason } of lines) {
+            const error =
+                gateReason === 'NOT_IN_MARKET'
+                    ? new UnpurchasableVariantError(variant.id, gateReason)
+                    : await this.orderPurchasabilityChecker.findUnpurchasableLine(
+                          targetCtx,
+                          order,
+                          [
+                              {
+                                  variant,
+                                  quantity,
+                                  customFields: line.customFields,
+                                  sellerId: line.sellerId ?? null,
+                              },
+                          ],
+                          target,
+                      );
             if (error) {
                 unpurchasable.push({ line, error });
             }
