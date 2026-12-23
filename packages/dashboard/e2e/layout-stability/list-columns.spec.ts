@@ -91,12 +91,12 @@ for (const { name, open, query, header } of [
     },
 ]) {
     test(`${name}: the table keeps its columns and its height when the rows arrive`, async ({ page }) => {
-        // The list page before it can have a table with the same header, so wait for the query of this table
+        // The list page can also have a table with this header. Wait for the query of the detail table, so
+        // that the reload below does not happen on the list page.
         const firstLoad = page.waitForResponse(response =>
             (response.request().postData() ?? '').includes(`query ${query}`),
         );
-        await open(page);
-        await firstLoad;
+        await Promise.all([firstLoad, open(page)]);
         await page.getByTestId('page-heading').waitFor();
         // The page skeleton draws a table without header text, so this is the page's own table
         const table = page.locator(TABLE).filter({ has: page.getByRole('columnheader', { name: header }) });
