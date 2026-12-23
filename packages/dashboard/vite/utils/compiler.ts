@@ -601,9 +601,22 @@ async function registerTsConfigPaths(options: {
             : outputPath;
         const params: RegisterParams = {
             baseUrl: emittedBaseUrl,
-            paths: tsConfigInfo.paths,
+            paths: toEmittedPaths(tsConfigInfo.paths),
         };
         logger.debug(`Registering tsconfig paths: ${JSON.stringify(params, null, 2)}`);
         tsConfigPaths.register(params);
     }
+}
+
+/**
+ * Renames `.ts` and `.tsx` targets to the `.js` files which `compileTypeScript` emits for them.
+ * Declaration files have no emitted file.
+ */
+function toEmittedPaths(paths: Record<string, string[]>): Record<string, string[]> {
+    return Object.fromEntries(
+        Object.entries(paths).map(([alias, targets]) => [
+            alias,
+            targets.map(target => target.replace(/(?<!\.d)\.tsx?$/, '.js')),
+        ]),
+    );
 }
