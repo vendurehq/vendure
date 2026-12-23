@@ -211,6 +211,18 @@ describe('GraphqlValueTransformer', () => {
             });
         });
 
+        it('keeps the parent type of a field that only an earlier union branch selects', () => {
+            const result = markIdsWithParentType(
+                `{ order {
+                    ... on OrderError { result: job { id } }
+                    ... on Order { result: products { job { id } } }
+                } }`,
+                { order: { result: { id: '1' } } },
+            );
+
+            expect(result).toEqual({ order: { result: { id: 'Job:1' } } });
+        });
+
         // The tree has one node for each key, so it cannot hold a type for each branch of the union.
         // The last selection wins.
         it('uses the last type when union branches select different types with the same key', () => {

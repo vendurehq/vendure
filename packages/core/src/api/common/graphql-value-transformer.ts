@@ -60,7 +60,10 @@ export class GraphqlValueTransformer {
             const type = (node && node.type) as GraphQLNamedType;
             // A field in a fragment on an interface has the interface as its `parentType`. The object
             // type of the enclosing field is more exact.
-            const parentType = isObjectType(enclosingNode?.type) ? enclosingNode.type : node?.parentType;
+            const parentType =
+                !isObjectType(node?.parentType) && isObjectType(enclosingNode?.type)
+                    ? enclosingNode.type
+                    : node?.parentType;
             return visitorFn(value, type, parentType);
         });
     }
