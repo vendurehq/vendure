@@ -9,6 +9,8 @@ import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market, Store } from '../../entity';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
+import { MarketService } from '../../service/services/market.service';
+import { FIRST_STORE_CODE } from '../../service/services/store.service';
 import { VENDURE_VERSION } from '../../version';
 import { addCounts, BaseDataResult, emptyBaseDataResult } from '../base-data/seed-base-data';
 
@@ -42,7 +44,8 @@ export interface SeedRegionsResult {
  *
  * A region with a `marketCode` sets up the Market with that code, in whichever Store has it. When there
  * is none, the Market is created in the first Store. A region without a `marketCode` sets up the
- * default Market of the first Store.
+ * default Market of the first Store. While that Market still has the code that a new install gives
+ * it, it gets the code of its region, such as `eu` or `uk`, unless another region names that code.
  *
  * It refuses with a {@link SeedError}:
  *
@@ -100,6 +103,7 @@ export async function seedRegions(
             results.push(result);
         }
         await assertDefaultMarketsHaveTaxZone(connection, txCtx);
+        await renameNewDefaultMarket(app, txCtx, regions, results);
 
         const now = new Date().toISOString();
         // A preset has no work after the commit, so the part is complete at once.
@@ -117,6 +121,33 @@ export async function seedRegions(
             regions: results,
         };
     });
+}
+
+/**
+ * Gives the default Market that a new install made the code of its region, which is the code that the
+ * other regions of a project have. A customer of a storefront can see the code.
+ */
+async function renameNewDefaultMarket(
+    app: INestApplicationContext,
+    ctx: RequestContext,
+    regions: CreateRecordRegion[],
+    results: MarketRegionResult[],
+): Promise<void> {
+    const index = regions.findIndex(
+        ({ marketCode }, i) => marketCode === undefined && results[i].marketCode === FIRST_STORE_CODE,
+    );
+    if (index === -1) {
+        return;
+    }
+    const { preset, options } = regions[index];
+    const code = preset === 'single-country' && options.country ? options.country.toLowerCase() : preset;
+    const isTaken = [...regions, ...results].some(({ marketCode }) => marketCode === code);
+    if (isTaken) {
+        return;
+    }
+    const marketService = app.get(MarketService);
+    await marketService.update(ctx, { id: results[index].marketId, code });
+    results[index] = { ...results[index], marketCode: code };
 }
 
 /** The Store of each region: the one with a Market of its code, and otherwise the first Store. */

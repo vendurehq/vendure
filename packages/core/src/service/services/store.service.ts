@@ -90,7 +90,7 @@ const MISS_CACHE_SIZE = 1_000;
  * The code of the Store, Market and SalesChannel which Vendure creates on a new install. Nothing
  * treats them differently from the ones created later.
  */
-const FIRST_STORE_CODE = 'default-store';
+export const FIRST_STORE_CODE = 'default-store';
 
 /** The PriceList target types of the core BuyerTargetStrategies whose ids are accounts of a CustomerPool. */
 function poolBuyerTargetTypes(): string[] {
