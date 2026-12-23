@@ -274,7 +274,7 @@
           "title": "Migrations",
           "slug": "migrations",
           "file": "docs/guides/developer-guide/migrations/index.mdx",
-          "lastModified": "2026-12-11T21:01:59+01:00"
+          "lastModified": "2026-12-23T15:40:29+01:00"
         },
         {
           "title": "Plugins",
@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-23T13:23:58+01:00"
+              "lastModified": "2026-12-23T15:40:29+01:00"
             },
             {
               "title": "Breaking API Changes",
