@@ -2928,13 +2928,13 @@
                   "title": "CatalogAssignmentsMigrationOptions",
                   "slug": "catalog-assignments-migration-options",
                   "file": "docs/reference/typescript-api/migration/catalog-assignments-migration-options.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "CatalogAssignmentsMigrationResult",
                   "slug": "catalog-assignments-migration-result",
                   "file": "docs/reference/typescript-api/migration/catalog-assignments-migration-result.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "ChannelsToStoresMigrationOptions",
@@ -3066,7 +3066,7 @@
                   "title": "LegacyCatalogAssignmentRemovalResult",
                   "slug": "legacy-catalog-assignment-removal-result",
                   "file": "docs/reference/typescript-api/migration/legacy-catalog-assignment-removal-result.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "LegacyCustomerChannelTableRemovalResult",
@@ -3096,13 +3096,13 @@
                   "title": "MigrateCatalogAssignmentsToStores",
                   "slug": "migrate-catalog-assignments-to-stores",
                   "file": "docs/reference/typescript-api/migration/migrate-catalog-assignments-to-stores.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "MigrateChannelsFromV3",
                   "slug": "migrate-channels-from-v3",
                   "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
-                  "lastModified": "2026-12-23T12:25:50Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3150,7 +3150,7 @@
                   "title": "MigratePoolScopedEntity",
                   "slug": "migrate-pool-scoped-entity",
                   "file": "docs/reference/typescript-api/migration/migrate-pool-scoped-entity.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "MigrateProductOptionGroupData",
@@ -3192,7 +3192,7 @@
                   "title": "MigrateStockLocationOwners",
                   "slug": "migrate-stock-location-owners",
                   "file": "docs/reference/typescript-api/migration/migrate-stock-location-owners.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "MigrateStockLocationsToStores",
@@ -3204,7 +3204,7 @@
                   "title": "MigrateStoreCatalog",
                   "slug": "migrate-store-catalog",
                   "file": "docs/reference/typescript-api/migration/migrate-store-catalog.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "MigrateTimestampColumnsToTimestamptz",
@@ -3414,7 +3414,7 @@
                   "title": "RemoveLegacyCatalogAssignmentTables",
                   "slug": "remove-legacy-catalog-assignment-tables",
                   "file": "docs/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "RemoveLegacyCustomerChannelTable",
@@ -3498,7 +3498,7 @@
                   "title": "SharedStockLocation",
                   "slug": "shared-stock-location",
                   "file": "docs/reference/typescript-api/migration/shared-stock-location.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "SkuConflict",
@@ -3516,7 +3516,7 @@
                   "title": "StockLocationOwnersMigrationResult",
                   "slug": "stock-location-owners-migration-result",
                   "file": "docs/reference/typescript-api/migration/stock-location-owners-migration-result.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "StockLocationStoresMigrationResult",
@@ -3528,13 +3528,13 @@
                   "title": "StoreCatalogMigrationOptions",
                   "slug": "store-catalog-migration-options",
                   "file": "docs/reference/typescript-api/migration/store-catalog-migration-options.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "StoreCatalogMigrationResult",
                   "slug": "store-catalog-migration-result",
                   "file": "docs/reference/typescript-api/migration/store-catalog-migration-result.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-23T14:42:13Z"
                 },
                 {
                   "title": "StoreMirrorDrift",
