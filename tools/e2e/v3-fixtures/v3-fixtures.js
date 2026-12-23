@@ -51,7 +51,7 @@ function installRoot() {
 /**
  * The hash of everything that decides what a fixture holds: the seed, the pinned releases, and this
  * file, which sets up the databases and dumps them. A change to any of them gives new file names,
- * so a stale dump is never loaded. The CI cache key of `build_and_test.yml` hashes the same files.
+ * so a stale dump is never loaded. The CI cache keys hash the same files.
  */
 let harnessHash;
 function getHarnessHash() {
