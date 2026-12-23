@@ -475,3 +475,31 @@ describe('ConfigurableOperationDef', () => {
         });
     });
 });
+
+// OSS-2096: a unit test of a handler has no I18nService to provide the translator
+describe('ConfigurableOperationDef.init() without a translator', () => {
+    const injector = {
+        get: () => {
+            throw new Error('Nest could not find Symbol(CONFIGURABLE_OPERATION_TRANSLATOR)');
+        },
+    } as unknown as Injector;
+
+    it('runs the init function of the operation and uses the inline strings', async () => {
+        let initialized = false;
+        const operation = new ConfigurableOperationDef({
+            code: 'test-calculator',
+            description: inlineDescription,
+            args: {},
+            init: () => {
+                initialized = true;
+            },
+        });
+
+        await operation.init(injector);
+
+        expect(initialized).toBe(true);
+        expect(operation.toGraphQlType(createRequestContext(LanguageCode.de)).description).toBe(
+            'Inline German',
+        );
+    });
+});
