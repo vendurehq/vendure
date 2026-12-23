@@ -70,6 +70,17 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
+## Plugin compatibility
+
+A plugin whose `compatibility` range does not include Vendure 4, such as `^3.0.0`, stops the server and the worker from starting. The error lists every such plugin. Set the range of each of your own plugins:
+
+```ts
+@VendurePlugin({
+    compatibility: '^4.0.0',
+})
+export class MyPlugin {}
+```
+
 ## Role assignments
 
 `User.roles` and `Role.channels` are removed, and Roles are granted per Channel through `RoleAssignment` rows. The main breaks:
