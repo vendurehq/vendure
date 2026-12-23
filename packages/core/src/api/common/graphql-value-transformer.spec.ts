@@ -45,7 +45,10 @@ describe('GraphqlValueTransformer', () => {
         // whose type already appears earlier on the path. IDs are decoded until the depth exceeds 3.
         it('handles mutually recursive input types', () => {
             const result = markIds('recursive', {
-                input: { id: '1', b: { id: '2', a: { id: '3', b: { a: { id: '5', b: { id: '6' } } } } } },
+                input: {
+                    id: '1',
+                    b: { id: '2', a: { id: '3', b: { a: { id: '5', b: { id: '6' } } } } },
+                },
             });
 
             expect(result).toEqual({
@@ -82,9 +85,17 @@ describe('GraphqlValueTransformer', () => {
                     id: ID!
                     job: Job
                 }
+                type Order {
+                    products: [Product!]!
+                }
+                type OrderError {
+                    products: [Product!]!
+                }
+                union OrderResult = Order | OrderError
                 type Query {
                     product: Product
                     jobs: [Job!]!
+                    order: OrderResult!
                 }
             `);
             transformer = new GraphqlValueTransformer(schema);
@@ -127,6 +138,34 @@ describe('GraphqlValueTransformer', () => {
             expect(result).toEqual({
                 product: { id: 'Product:1', job: { id: 'Job:2' } },
                 jobs: [{ id: 'Job:3' }],
+            });
+        });
+
+        it('keeps the sub-fields of each branch when union branches select the same field', () => {
+            const result = markIdsWithParentType(
+                `{ order {
+                    ... on Order { products { id job { id } } }
+                    ... on OrderError { products { id } }
+                } }`,
+                { order: { products: [{ id: '1', job: { id: '2' } }] } },
+            );
+
+            expect(result).toEqual({
+                order: { products: [{ id: 'Product:1', job: { id: 'Job:2' } }] },
+            });
+        });
+
+        it('keeps the sub-fields of each selection when a field is selected more than once', () => {
+            const result = markIdsWithParentType(
+                `
+                    query { product { ...ProductFields } product { id } product { job { id } } }
+                    fragment ProductFields on Product { otherJob: job { id } }
+                `,
+                { product: { id: '1', job: { id: '2' }, otherJob: { id: '3' } } },
+            );
+
+            expect(result).toEqual({
+                product: { id: 'Product:1', job: { id: 'Job:2' }, otherJob: { id: 'Job:3' } },
             });
         });
     });

@@ -94,7 +94,16 @@ export class GraphqlValueTransformer {
                         parent: currentNode,
                         children: {},
                     };
-                    currentNode.children[node.alias?.value ?? node.name.value] = newNode;
+                    // A selection can contain the same field more than once, for example in several
+                    // inline fragments of a union. GraphQL merges these, so the sub-fields of the
+                    // earlier selection stay in the tree.
+                    const key = node.alias?.value ?? node.name.value;
+                    const existingNode = currentNode.children[key];
+                    if (existingNode) {
+                        newNode.children = existingNode.children;
+                        newNode.fragmentRefs = existingNode.fragmentRefs;
+                    }
+                    currentNode.children[key] = newNode;
                     currentNode = newNode;
                 }
                 if (node.kind === 'FragmentSpread') {
