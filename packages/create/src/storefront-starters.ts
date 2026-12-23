@@ -21,6 +21,8 @@ export interface StorefrontStarter {
     repository: string;
     ref: string;
     envFile: string;
+    /** Whether the production build reads the Shop API, so the server must run during the build. */
+    buildNeedsServer: boolean;
     packageScripts: (context: StorefrontSetupContext) => Record<string, string>;
     environment: (context: StorefrontSetupContext) => Record<string, string>;
 }
@@ -42,6 +44,7 @@ export const STOREFRONT_STARTERS = [
         repository: 'vendurehq/tanstack-starter-vendure',
         ref: STARTER_REF,
         envFile: '.env',
+        buildNeedsServer: false,
         packageScripts: ({ storefrontPort }) => ({
             dev: `vite dev --port ${storefrontPort}`,
             // The built server does not read the env file by itself.
@@ -63,6 +66,7 @@ export const STOREFRONT_STARTERS = [
         repository: 'vendurehq/nextjs-starter-vendure',
         ref: STARTER_REF,
         envFile: '.env.local',
+        buildNeedsServer: true,
         packageScripts: ({ storefrontPort }) => ({
             dev: `next dev --port ${storefrontPort}`,
         }),

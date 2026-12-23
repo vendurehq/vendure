@@ -293,6 +293,18 @@ describe('renderReadme()', () => {
         );
         expect(readme).toContain('- Storefront: http://localhost:3001');
     });
+
+    it.each([
+        ['nextjs', true],
+        ['tanstack', false],
+        [undefined, false],
+    ])('says whether the build needs the server, for the storefront %s', (id, needsServer) => {
+        const storefront = STOREFRONT_STARTERS.find(s => s.id === id);
+        const readme = renderReadme(template, { name: 'my-shop', pmInfo, storefront });
+        expect(readme.includes('keep `pnpm run dev:server` running')).toBe(needsServer);
+        expect(readme).toContain('- `pnpm run build`: compile the project.');
+        expect(readme).toContain('\n- `pnpm run typecheck`');
+    });
 });
 
 describe('buildCreateRecord()', () => {

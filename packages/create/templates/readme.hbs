@@ -43,7 +43,7 @@ Locally, sign in as `superadmin` with the password `superadmin`, the default of 
 ## Scripts
 
 - `{{ dev }}`: start the local development environment.
-- `{{ build }}`: compile the project.
+- `{{ build }}`: compile the project.{{#if storefront.buildNeedsServer}} The storefront build reads the catalog from the Shop API, so keep `{{ dev }}:server` running in another terminal.{{/if}}
 - `{{ typecheck }}`: check the types.
 
 ## Deploy
