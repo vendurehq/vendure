@@ -243,6 +243,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `customer-role-permissions-dropped` | warning | The Customer role has permissions besides `Authenticated`, which Customers lose. |
 | `store-roles-global-only-permissions` | warning | Roles that a Store will own hold permissions that apply only globally. |
 | `slug-conflicts` | warning | Products or Collections of one Store share a slug. |
+| `plugin-rows-in-no-channel` | warning | Rows of `StoreRecord` plugin entities are in no Channel, so the migration gives them no Store. See [Rows in no Channel](/developer-guide/migrating-from-v3/channels#rows-in-no-channel). |
 | `timestamptz-offset` | warning | The process and the database session wrote timestamps in different timezones. |
 | `timestamptz-process-timezone` | warning | Your orders were not written in the timezone of this process, so the timestamptz migration would refuse to convert the dates. Pass `processTimezone`. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
 | `timestamptz-partition-key` | warning | A table is partitioned by a date column, which the timestamptz migration cannot convert. See [Partitioned tables](/developer-guide/migrating-from-v3/date-time-columns#partitioned-tables). |

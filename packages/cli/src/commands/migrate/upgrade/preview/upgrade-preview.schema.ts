@@ -226,6 +226,19 @@ export const channelsSection = z.object({
                         .describe(
                             'Null without poolForChannel, which the command cannot pass: every Store is then on the default pool',
                         ),
+                    entityRowsInNoChannel: z
+                        .array(
+                            z.object({
+                                entity: z.string(),
+                                shape: z.enum(['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped']),
+                                rows: z
+                                    .number()
+                                    .nullable()
+                                    .describe('Null when the table of the entity could not be found'),
+                                sampleIds: z.array(z.string()),
+                            }),
+                        )
+                        .describe('The plugin entities with rows that are in no v3 Channel'),
                 })
                 .describe('What to check before and after the migration'),
         })

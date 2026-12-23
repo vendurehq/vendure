@@ -8,6 +8,7 @@ import {
 
 import type { Finding } from '../preflight.js';
 
+import { formatSampleIds } from './upgrade-preview.render.js';
 import type { UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
 type Previews = UpgradePreviewOutput['previews'];
@@ -33,6 +34,8 @@ export const PREVIEW_CODES = {
     storeRolesWithGlobalOnlyPermissions: 'store-roles-global-only-permissions',
     /** Products or Collections share a slug. */
     slugConflicts: 'slug-conflicts',
+    /** Rows of StoreRecord plugin entities are in no Channel, so the migration gives them no Store. */
+    pluginRowsInNoChannel: 'plugin-rows-in-no-channel',
     /** The timestamps were written in two timezones, so the timestamptz conversion needs a timezone. */
     timestamptzOffset: 'timestamptz-offset',
     /** The orders contradict the timezone of this process, so the timestamptz conversion refuses them. */
@@ -83,6 +86,7 @@ export function previewFindings(previews: Previews, answered: PreviewDecisions):
         customerRolePermissionsFinding(previews),
         globalOnlyPermissionsFinding(previews),
         slugConflictsFinding(previews),
+        pluginRowsInNoChannelFinding(previews),
         timestamptzOffsetFinding(previews),
         timestamptzProcessTimezoneFinding(previews),
         timestamptzPartitionKeyFinding(previews),
@@ -209,6 +213,32 @@ function slugConflictsFinding(previews: Previews): Finding | undefined {
             `${plural(conflicts.length, 'slug')} shared by several Products or Collections of one Store. v4 ` +
             'keeps them, but a lookup by slug finds only one.',
         docs: DOCS_DATABASE_MIGRATION,
+    };
+}
+
+function pluginRowsInNoChannelFinding(previews: Previews): Finding | undefined {
+    const entities = (previews.channels?.report.review.entityRowsInNoChannel ?? []).filter(
+        e => e.shape === 'StoreRecord' && e.rows !== null,
+    );
+    if (!entities.length) {
+        return undefined;
+    }
+    const counts = entities.map(({ entity, rows, sampleIds }) => {
+        const n = rows ?? 0;
+        return `${entity}: ${plural(n, 'row')} (ids ${formatSampleIds(sampleIds, n)})`;
+    });
+    return {
+        code: PREVIEW_CODES.pluginRowsInNoChannel,
+        severity: 'warning',
+        message:
+            `These StoreRecord plugin entities have rows in no Channel: ${counts.join('; ')}. The migration ` +
+            'cannot tell their Store, so it leaves "storeId" empty, and the column stays nullable.',
+        fix: {
+            description:
+                'On v3, assign each row to a Channel in the join table of the entity, or delete the rows you do ' +
+                'not need. After the migration, set the "storeId" of each row instead',
+        },
+        docs: `${DOCS}/channels#choosing-a-shape`,
     };
 }
 

@@ -215,6 +215,43 @@ describe('vendure migrate upgrade preview', () => {
         expect(result.previews.roleAssignments?.defaultChannelGrants.defaultChannelAssignments).toBe('store');
     });
 
+    // OSS-2097 — migrateStoreRecordEntity() leaves such a row without a Store
+    it('lists the rows of plugin entities that are in no Channel', async () => {
+        const withChannels = (table: string, column: string) => [
+            `CREATE TABLE "${table}" ("id" integer PRIMARY KEY)`,
+            `CREATE TABLE "${table}_channels_channel" (
+                "${column}" integer NOT NULL REFERENCES "${table}" ("id"),
+                "channelId" integer NOT NULL REFERENCES "channel" ("id"),
+                PRIMARY KEY ("${column}", "channelId"))`,
+            `INSERT INTO "${table}" ("id") VALUES (1), (2), (3)`,
+            `INSERT INTO "${table}_channels_channel" SELECT 1, MIN("id") FROM "channel"`,
+        ];
+        await createV3Database(file, [
+            ...withChannels('quote', 'quoteId'),
+            ...withChannels('brand', 'brandId'),
+            ...withChannels('address_note', 'addressNoteId'),
+        ]);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            customerPools: 'shared',
+            sellerChannels: { uk: 'store' },
+            // The rows of a Child follow their parent, so it does not matter that they have no Channel
+            entities: { Quote: 'StoreRecord', Brand: 'StoreAware', AddressNote: 'Child' },
+        });
+
+        const { envelope } = await preview({ only: ['channels'] });
+
+        const result = envelope.output as UpgradePreviewOutput;
+        expect(result.previews.channels?.report.review.entityRowsInNoChannel).toEqual([
+            { entity: 'Brand', shape: 'StoreAware', rows: 2, sampleIds: ['2', '3'] },
+            { entity: 'Quote', shape: 'StoreRecord', rows: 2, sampleIds: ['2', '3'] },
+        ]);
+        const finding = result.findings.find(f => f.code === 'plugin-rows-in-no-channel');
+        expect(finding?.severity).toBe('warning');
+        expect(finding?.message).toContain('Quote: 2 rows (ids 2, 3)');
+        expect(finding?.message).not.toContain('Brand');
+    });
+
     describe('the upgrade steps of the plugins', () => {
         /** A project with an installed plugin package that declares the steps. */
         function installPlugin(steps: unknown[]) {

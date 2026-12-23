@@ -10,6 +10,7 @@ import { channelsMigrationSuite } from './utils/channels-migration-suite';
 const patternsOf = (report: ChannelsMigrationReport) =>
     report.patterns.map(p => `${p.kind}: ${p.channelCodes.join(', ')} -> ${p.mergeInto ?? 'no merge'}`);
 // The v3 join table of a PoolScoped plugin entity, which the tenants report reads
+const POOL_THING_TABLE = 'test_pool_thing';
 const POOL_THING_JOIN_TABLE = 'test_pool_thing_channels_channel';
 
 const defaultChannelAdminsOf = (report: ChannelsMigrationReport) =>
@@ -46,7 +47,11 @@ describe('migrateChannelsFromV3()', () => {
                 expect(report.review.poolConflicts).toEqual([
                     { entity: 'TestPoolThing', id: '1', pools: ['acme', 'globex'] },
                 ]);
+                expect(report.review.entityRowsInNoChannel).toEqual([
+                    { entity: 'TestPoolThing', shape: 'PoolScoped', rows: 2, sampleIds: ['4', '5'] },
+                ]);
                 await queryRunner.dropTable(POOL_THING_JOIN_TABLE, true);
+                await queryRunner.dropTable(POOL_THING_TABLE, true);
             },
             // A single-channel installation lists every product without a row
             single_shop: async (result, queryRunner, loaded, report) => {
@@ -82,10 +87,28 @@ describe('migrateChannelsFromV3()', () => {
                 beforeMigrate: async queryRunner => {
                     await queryRunner.createTable(
                         new Table({
+                            name: POOL_THING_TABLE,
+                            columns: [{ name: 'id', type: 'int', isPrimary: true }],
+                        }),
+                        true,
+                    );
+                    await queryRunner.query(
+                        `INSERT INTO ${queryRunner.connection.driver.escape(POOL_THING_TABLE)} VALUES (1), (2), (3), (4), (5)`,
+                    );
+                    await queryRunner.createTable(
+                        new Table({
                             name: POOL_THING_JOIN_TABLE,
                             columns: [
                                 { name: 'testPoolThingId', type: 'int', isPrimary: true },
                                 { name: 'channelId', type: 'int', isPrimary: true },
+                            ],
+                            // The report finds the table of the entity by this foreign key
+                            foreignKeys: [
+                                {
+                                    columnNames: ['testPoolThingId'],
+                                    referencedTableName: POOL_THING_TABLE,
+                                    referencedColumnNames: ['id'],
+                                },
                             ],
                         }),
                         true,

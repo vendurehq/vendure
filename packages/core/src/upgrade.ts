@@ -59,6 +59,7 @@ export {
     ChannelsMigrationReport,
     ChannelsMigrationReportOptions,
     buildChannelsMigrationReport,
+    EntityRowsInNoChannel,
 } from './migration-utils/v4_0_channels_report';
 export {
     CustomerPoolsMigrationOptions,

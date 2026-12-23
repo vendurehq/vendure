@@ -5,7 +5,7 @@ import type { QueryRunner } from 'typeorm';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
-import { MigrationSql } from './migration-sql';
+import { escTable, MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName, readChannelJoinTable } from './plugin-entity-channels';
 import { chooseStockLocationOwner, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import type { ChannelsMigrationOptions, PluginEntityMapping } from './v4_0_channels';
@@ -151,7 +151,31 @@ export interface ChannelsMigrationReport {
          * pools: without it, every Store is on the default pool.
          */
         poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;
+        /**
+         * The plugin entities of the mapping with rows in no Channel. What the migration does with
+         * such a row depends on the shape: a `StoreRecord` row gets no Store, so its `storeId`
+         * column stays nullable until you give the row one, a `StoreAware` row is assigned to no
+         * Store, an `Owned` row is global, and a `PoolScoped` row gets the pool of the default Store.
+         */
+        entityRowsInNoChannel: EntityRowsInNoChannel[];
     };
+}
+
+/**
+ * @description
+ * The rows of a v3 `ChannelAware` plugin entity which are in no Channel.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export interface EntityRowsInNoChannel {
+    entity: string;
+    shape: 'StoreAware' | 'StoreRecord' | 'Owned' | 'PoolScoped';
+    /** How many rows, or `null` when the report can't tell which table holds the rows of the entity. */
+    rows: number | null;
+    /** The ids of the first of these rows. */
+    sampleIds: string[];
 }
 
 /**
@@ -192,8 +216,8 @@ export interface ReportChannel {
  *   says.
  * - **Review items:** the Administrators with grants on the default Channel, Store Roles with
  *   global-only permissions, shared StockLocations and their owners, the Promotions, ShippingMethods
- *   and PaymentMethods which are copied, slug and SKU conflicts, and `PoolScoped` plugin entity rows
- *   whose Channels span two pools.
+ *   and PaymentMethods which are copied, slug and SKU conflicts, `PoolScoped` plugin entity rows
+ *   whose Channels span two pools, and plugin entity rows which are in no Channel.
  *
  * Pass the options you will migrate with. Without `poolForChannel` every Store is on the default
  * pool, so `poolConflicts` is null. Seller Channels are left out of the patterns other than
@@ -274,6 +298,7 @@ export async function buildChannelsMigrationReport(
             poolConflicts: options.poolForChannel
                 ? await findPoolConflicts(sql, queryRunner, options.entities, channels, defaultChannel)
                 : null,
+            entityRowsInNoChannel: await findEntityRowsInNoChannel(queryRunner, options.entities),
         },
     };
 }
@@ -1038,14 +1063,7 @@ async function findPoolConflicts(
         if (entry?.shape !== 'PoolScoped') {
             continue;
         }
-        const metadata = queryRunner.connection.entityMetadatas.find(m => m.name === name);
-        const joinTableName =
-            'channelJoinTable' in entry && entry.channelJoinTable
-                ? entry.channelJoinTable
-                : metadata && defaultChannelJoinTableName(queryRunner, metadata);
-        const join = joinTableName
-            ? await readChannelJoinTable(sql, 'buildChannelsMigrationReport', joinTableName)
-            : undefined;
+        const join = await readEntityJoinTable(sql, queryRunner, name, entry);
         if (!join) {
             continue;
         }
@@ -1067,4 +1085,88 @@ async function findPoolConflicts(
         }
     }
     return result.sort((a, b) => compareStrings(a.entity, b.entity) || compareIdsForLockOrder(a.id, b.id));
+}
+
+/** The v3 join table of an entity of the mapping, or `undefined` when the database has none. */
+async function readEntityJoinTable(
+    sql: MigrationSql,
+    queryRunner: QueryRunner,
+    entity: string,
+    entry: { channelJoinTable?: string },
+) {
+    const metadata = queryRunner.connection.entityMetadatas.find(m => m.name === entity);
+    const name = entry.channelJoinTable ?? (metadata && defaultChannelJoinTableName(queryRunner, metadata));
+    const join = name ? await readChannelJoinTable(sql, 'buildChannelsMigrationReport', name) : undefined;
+    return name && join ? { ...join, name } : undefined;
+}
+
+/** The shapes whose migration reads the Channels of a row. A `Child` follows its parent. */
+const SHAPES_PLACED_BY_CHANNEL = ['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped'] as const;
+
+const MAX_SAMPLE_IDS = 5;
+
+/**
+ * The entities of the mapping with rows which their v3 join table does not name.
+ *
+ * @internal
+ */
+export async function findEntityRowsInNoChannel(
+    queryRunner: QueryRunner,
+    entities: PluginEntityMapping | undefined,
+): Promise<EntityRowsInNoChannel[]> {
+    const sql = new MigrationSql(queryRunner);
+    const { esc } = sql;
+    const result: EntityRowsInNoChannel[] = [];
+    for (const [entity, value] of Object.entries(entities ?? {})) {
+        const entry = typeof value === 'string' ? { shape: value } : value;
+        const shape = SHAPES_PLACED_BY_CHANNEL.find(s => s === entry?.shape);
+        const join = entry && shape ? await readEntityJoinTable(sql, queryRunner, entity, entry) : undefined;
+        if (!shape || !join) {
+            continue;
+        }
+        const root = await findRootTable(sql, queryRunner, entity, join.name);
+        if (!root) {
+            result.push({ entity, shape, rows: null, sampleIds: [] });
+            continue;
+        }
+        const inNoChannel = `FROM ${root.table} r WHERE NOT EXISTS (
+            SELECT 1 FROM ${join.table} m WHERE m.${join.rootColumn} = r.${root.idColumn})`;
+        const [{ n }] = await sql.rows<{ n: unknown }>(`SELECT COUNT(*) AS ${esc('n')} ${inNoChannel}`);
+        if (Number(n)) {
+            const sample = await sql.rows<{ id: ID }>(
+                `SELECT r.${root.idColumn} AS ${esc('id')} ${inNoChannel} ORDER BY r.${root.idColumn} LIMIT ${MAX_SAMPLE_IDS}`,
+            );
+            result.push({ entity, shape, rows: Number(n), sampleIds: sample.map(row => String(row.id)) });
+        }
+    }
+    return result.sort((a, b) => compareStrings(a.entity, b.entity));
+}
+
+/**
+ * The table which holds the rows of an entity, and its id column, both escaped. The preview runs
+ * without the v4 entities, so it takes the table that the foreign key of the join table names.
+ */
+async function findRootTable(
+    sql: MigrationSql,
+    queryRunner: QueryRunner,
+    entity: string,
+    joinTable: string,
+): Promise<{ table: string; idColumn: string } | undefined> {
+    const qualifiedJoinTable = sql.qualified(joinTable);
+    const foreignKey = (await queryRunner.getTable(qualifiedJoinTable))?.foreignKeys.find(
+        key => key.columnNames.length === 1 && key.columnNames[0] !== 'channelId',
+    );
+    if (foreignKey) {
+        // The name has the entityPrefix already, and on some databases the schema too
+        const name = foreignKey.referencedTableName.split('.').at(-1) ?? '';
+        const schema = qualifiedJoinTable.includes('.') ? `${qualifiedJoinTable.split('.')[0]}.` : '';
+        return {
+            table: escTable(queryRunner, `${schema}${name}`),
+            idColumn: sql.esc(foreignKey.referencedColumnNames[0]),
+        };
+    }
+    const metadata = queryRunner.connection.entityMetadatas.find(m => m.name === entity);
+    return metadata
+        ? { table: escTable(queryRunner, metadata.tablePath), idColumn: sql.esc('id') }
+        : undefined;
 }

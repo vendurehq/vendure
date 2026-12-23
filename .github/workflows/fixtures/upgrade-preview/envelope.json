@@ -69,7 +69,8 @@
                                 ]
                             }
                         ],
-                        "poolConflicts": null
+                        "poolConflicts": null,
+                        "entityRowsInNoChannel": []
                     }
                 }
             },
