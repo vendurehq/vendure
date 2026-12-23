@@ -180,7 +180,7 @@ Change what the customer asked for instead, and let Vendure price the Order:
 | Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or pass the discount as an adjustment of the line's entry in `linePrices`. |
 | Adds a fee or a deposit to a line | Pass it as a charge of the line's entry in `linePrices`, or add it from an `OrderPricingStrategy` layer. |
 | Adds a fee to the Order | `OrderService.addSurchargeToOrder()`, before the Order moves to `ArrangingPayment`. |
-| Changes an input and saves the Order | Change the input, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves it. |
+| Changes an input and saves the Order | Change the input and save it, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves the prices. It does not save the Order's custom fields, addresses or Customer, and returns the Order as loaded from the database, so an unsaved change to one of these is lost without an error. |
 
 ## Line prices from an external system
 

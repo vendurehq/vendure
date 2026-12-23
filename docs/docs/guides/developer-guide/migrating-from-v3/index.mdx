@@ -32,16 +32,17 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 | A ProductVariant can be a kit of other variants. A kit in an Order is an `OrderLineGroup` with one OrderLine for each component. A new `order_line_group` table and the `order_line.groupId` and `groupQuantity` columns are added. | Database, plugins which read the lines of an Order, Admin API and Shop API clients | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#kits-in-orders) |
 | Vendure migrates no data on startup, also not with `dbConnectionOptions.synchronize` enabled. With `synchronize: true`, it refuses to start on a v3 database and links to the database migration guide. `catalogOptions.storeCatalogMigration` is removed. | Projects that upgrade with `synchronize: true` | [Database migration](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true) |
 | APIs deprecated during v3 or earlier are removed, including the built-in health check strategies and the API playground options. | VendureConfig, plugins | [Removed deprecated APIs](/developer-guide/migrating-from-v3/breaking-api-changes#removed-deprecated-apis) |
+| The Angular Admin UI is removed. There is no v4 version of `@vendure/admin-ui-plugin` and `@vendure/ui-devkit`. | Projects which use the Admin UI or have Angular UI extensions | [Migrating from Admin UI](/extending-the-dashboard/migration/) |
 
 ## Migration steps
 
 ### 1. Upgrade to the latest v3 release
 
-Upgrade to the latest v3 release first, following [Updating Vendure](/developer-guide/updating), and run any migrations it needs.
+Upgrade to the latest v3 release first, following [Updating Vendure](/developer-guide/updating), and run any migrations it needs. This is recommended, not required: the v4 upgrade also accepts databases of Vendure 3.7 and 3.8. An older version than 3.7 is refused.
 
 Then check that the database still matches the v3 entities, as described in [Compare the database with v3](/developer-guide/migrating-from-v3/database-migration#before-the-upgrade-compare-the-database-with-v3). This only works while the project is on v3 packages.
 
-**Done when:** your project runs on the latest v3 release, and v3 generates no migration for your database.
+**Done when:** your project runs on 3.7 or later, ideally the latest v3 release, and v3 generates no migration for your database.
 
 ### 2. Back up your database
 
@@ -53,7 +54,11 @@ On MySQL or MariaDB, also check the binary log format of the server, as describe
 
 ### 3. Update your Vendure dependencies
 
-Set every `@vendure/*` package in your `package.json` to the same v4 version, including `@vendure/cli` and `@vendure/dashboard`, then install:
+First run the [codemods](/developer-guide/migrating-from-v3/breaking-api-changes#codemods), while the project is still on v3: they find the most then. The v3 CLI doesn't have the v4 codemods, so run them with the v4 CLI, for example `npx @vendure/cli@4 codemod channels`.
+
+`@vendure/cli@4` finds only stable releases. For a preview or nightly version, write the exact version in every `npx` command on these pages, for example `npx @vendure/cli@4.0.0-preview.9 codemod channels`.
+
+Then set every `@vendure/*` package in your `package.json` to the same v4 version, including `@vendure/cli` and `@vendure/dashboard`, and install:
 
 ```diff
 {
@@ -67,21 +72,34 @@ Set every `@vendure/*` package in your `package.json` to the same v4 version, in
 }
 ```
 
+Check these too:
+
+- **`@vendure/common`:** if your code imports from it, list it in your dependencies. Otherwise the import can resolve to another copy, such as an older one which a third-party package installed, and TypeScript then reports that a type like `Permission` is not assignable to `Permission`.
+- **Build tooling:** the Dashboard needs Vite 8, and v4 needs Node.js 22.12 or newer. See [Upgrading to v4: Node.js and build tooling](/developer-guide/updating/#upgrading-to-v4-nodejs-and-build-tooling).
+- **`min-release-age`:** if your npm config sets it, npm refuses a version which was published more recently than that. To allow new Vendure releases, exclude both Vendure scopes in your `.npmrc`. `@vendure-io/*` holds the UI packages of the Dashboard.
+
+  ```ini title=".npmrc"
+  min-release-age-exclude[]=@vendure/*
+  min-release-age-exclude[]=@vendure-io/*
+  ```
+
+  `npx` does not read `min-release-age-exclude` (npm 11.19). If an `npx` command on these pages fails with `ETARGET`, add `--min-release-age=0` after `npx`. This turns the age check off for everything which that command installs.
+
 **Done when:** the install succeeds and every `@vendure/*` package has the same v4 version.
 
 ### 4. Update your custom code
 
 Do this before the database migration: generating the migration loads your Vendure config and plugins, so they must compile against v4.
 
-1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods). `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
+1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods), if you did not run them in step 3. `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
 2. Fix each `// TODO(vendure-v4):` comment the codemods leave.
 3. Search for the code the codemods do not change, using the [search list](/developer-guide/migrating-from-v3/breaking-api-changes#finding-code-to-update), and update it.
 
-**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, and `npx tsc --noEmit` passes.
+**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, `npx tsc --noEmit` passes, and your project's own tests pass. Some breaks compile and fail only at runtime, such as a query builder join on the removed `channels` relation.
 
 ### 5. Preview the database upgrade
 
-Run the read-only checks and previews against your production data. `status` and `preview` also work while the project is on v3 packages, so you can run them before step 3.
+Run the read-only checks and previews against your production data. `status` and `preview` also work while the project is on v3 packages, so you can run them before step 3. The v3 CLI doesn't have them, so then use `npx @vendure/cli@4` in place of `npx vendure`.
 
 ```bash
 npx vendure migrate upgrade status

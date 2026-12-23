@@ -77,6 +77,14 @@ npm install --save-dev vitest@^4 unplugin-swc@^2
 
 Older `unplugin-swc` versions only turn off esbuild, which Vite 8 no longer uses. Vite's own Oxc transform then compiles your TypeScript before SWC does, so SWC options such as `useDefineForClassFields: false` are no longer reliably applied. See the [Testing guide](/developer-guide/testing/) for a complete configuration.
 
+### Testing with Jest
+
+Vendure v4 uses NestJS 12, which ships as ES modules. A Jest test which imports `@vendure/core` then fails with `Cannot use import statement outside a module` or `Must use import to load ES Module`. Move the tests to Vitest (see the [Testing guide](/developer-guide/testing/)), or use Jest 30 on Node.js 24.9 or newer with its ES module support turned on:
+
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest
+```
+
 ### TypeScript 7
 
 Vendure v4 recommends TypeScript 7, the native TypeScript compiler, which compiles projects many times faster.

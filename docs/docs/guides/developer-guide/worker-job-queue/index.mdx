@@ -388,14 +388,16 @@ export class ProductVideoPlugin {}
 Sometimes you need to pass the [RequestContext object](/reference/typescript-api/request/request-context) to the `process` function of a job, since `ctx` is required by many Vendure
 service methods that you may be using inside your `process` function. However, the `RequestContext` object itself is not serializable,
 so it cannot be passed directly to the `JobQueue.add()` method. Instead, you can serialize the `RequestContext` using the [`ctx.serialize()` method](/reference/typescript-api/request/request-context/#serialize),
- and then deserialize it in the `process` function using the static `deserialize` method.
+ and then deserialize it in the `process` function with the `deserialize()` method of the injected `RequestContextService`.
+
+The static `RequestContext.deserialize()` method also exists, but its Store, Market and SalesChannel have only the serialized columns, without custom fields or relations. `RequestContextService.deserialize()` loads the full rows from the database.
 
 A deserialized `RequestContext` has no `req`, and its `session` has no `token`: the raw request and the session token are never serialized, so neither is available on the worker. A worker has no session credential by design. Code which calls another system from a job should use a service-level credential.
 
 ```ts
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { JobQueue, JobQueueService, Product, TransactionalConnection,
-    SerializedRequestContext, RequestContext } from '@vendure/core';
+    SerializedRequestContext, RequestContext, RequestContextService } from '@vendure/core';
 
 @Injectable()
 class ProductExportService implements OnModuleInit {
@@ -403,14 +405,15 @@ class ProductExportService implements OnModuleInit {
     private jobQueue: JobQueue<{ ctx: SerializedRequestContext; }>; // [!code highlight]
 
     constructor(private jobQueueService: JobQueueService,
-                private connection: TransactionalConnection) {
+                private connection: TransactionalConnection,
+                private requestContextService: RequestContextService) {
     }
 
     async onModuleInit() {
         this.jobQueue = await this.jobQueueService.createQueue({
             name: 'export-products',
             process: async job => {
-                const ctx = RequestContext.deserialize(job.data.ctx); // [!code highlight]
+                const ctx = await this.requestContextService.deserialize(job.data.ctx); // [!code highlight]
                 const allProducts = await this.connection.getRepository(ctx, Product).find();
                 // ... logic to export the product omitted for brevity
             },
@@ -496,7 +499,7 @@ by early cancellation:
 ```ts
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { JobQueue, JobQueueService, Product, TransactionalConnection,
-    SerializedRequestContext, RequestContext } from '@vendure/core';
+    SerializedRequestContext, RequestContext, RequestContextService } from '@vendure/core';
 import { JobState } from '@vendure/common/lib/generated-types';
 import { IsNull } from 'typeorm';
 
@@ -506,14 +509,15 @@ class ProductExportService implements OnModuleInit {
     private jobQueue: JobQueue<{ ctx: SerializedRequestContext; }>;
 
     constructor(private jobQueueService: JobQueueService,
-                private connection: TransactionalConnection) {
+                private connection: TransactionalConnection,
+                private requestContextService: RequestContextService) {
     }
 
     async onModuleInit() {
         this.jobQueue = await this.jobQueueService.createQueue({
             name: 'export-products',
             process: async job => {
-                const ctx = RequestContext.deserialize(job.data.ctx);
+                const ctx = await this.requestContextService.deserialize(job.data.ctx);
                 const allProducts = await this.connection.getRepository(ctx, Product).find({
                     where: { deletedAt: IsNull() }
                 });

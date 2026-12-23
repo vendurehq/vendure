@@ -15,7 +15,7 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
 | `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` and of `getEntityOrThrow()`, `findOneInChannel()`, `findInChannel()` and `findByIdsInChannel()` of entities scoped to Stores, the static `RequestContext.deserialize()` in an async method of a class with the `RequestContextService`, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again, and the TODOs of the first run give way to the ones of the shape. A name imported from `@vendure/core` that no longer resolves, as in a project whose packages are already upgraded, is read as the core one. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
-The codemods find the most when they run before the `@vendure/*` packages are upgraded, while core still resolves. After the upgrade, the checks that need the type of an expression are skipped.
+The codemods find the most when they run before the `@vendure/*` packages are upgraded, while core still resolves. The v3 CLI doesn't have them, so run them there with `npx @vendure/cli@4 codemod <name>`. After the upgrade, the checks that need the type of an expression are skipped.
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
@@ -245,6 +245,20 @@ The Admin API keeps the `price` and `prices` inputs and fields of a variant, and
 
 To create, update and remove the entries of any PriceList, use the `savePriceListEntryChanges` mutation. One call takes at most 50 changes, counting upserts and removals together, and saves all of them or none. A script that imports or deletes more prices sends them in batches of 50.
 
+Plugin code which wrote prices with `ProductVariantService.createOrUpdateProductVariantPrice()` or `deleteProductVariantPrice()` no longer compiles. Set the base prices of the context's Store with `ProductVariantService.update()`:
+
+```ts
+await this.productVariantService.update(ctx, [
+    {
+        id: variantId,
+        // Add `delete: true` to an entry to remove the price in that currency
+        prices: [{ currencyCode: CurrencyCode.EUR, price: 1299 }],
+    },
+]);
+```
+
+To write many entries of any PriceList, use `PriceListService.saveEntryChanges()`.
+
 Removed:
 
 | v3                                                                                                                                                                 | v4                                                                                                                                                                                                      |
@@ -423,6 +437,7 @@ The move to `ArrangingPayment` now prices the Order once, and the customer pays 
 - **In `ArrangingPayment`, `applyCouponCode`, `removeCouponCode`, `setOrderShippingAddress`, `setOrderBillingAddress`, `unsetOrderShippingAddress`, `unsetOrderBillingAddress` and `setCustomerForOrder` with a different customer return an `OrderModificationError`.** To change the Order, move it back to `AddingItems` first, which prices it again with the reason `cart`. `ApplyCouponCodeResult`, `ActiveOrderResult` and `SetCustomerForOrderResult` include `OrderModificationError`, and `removeCouponCode` returns the new `RemoveCouponCodeResult` union instead of a nullable `Order`. Generated TypeScript types change accordingly. The matching `OrderService` methods return the error too. `applyCouponCodeToDraftOrder` returns it as part of `ApplyCouponCodeResult`, the other draft order mutations of the Admin API throw it, and so does the Admin API `setOrderCustomer` for an Order in `ArrangingPayment`.
 - **`OrderService.addSurchargeToOrder()` and `removeSurchargeFromOrder()` return an `OrderModificationError` in `ArrangingPayment`.** A plugin that adds a fee, such as a payment fee, adds it before the move to `ArrangingPayment`, or moves the Order back to `AddingItems` first.
 - **`addPaymentToOrder` and `addManualPaymentToOrder` don't check the coupon codes or price the Order.** `CouponRemovedDuringCheckoutError` is removed from the Shop API and from `AddPaymentToOrderResult`. A payment added after a coupon reached its usage limit keeps the agreed price.
+- **`OrderService.revalidateCouponCodes(ctx, order)` checks the coupon codes of an Order.** It removes the codes which are no longer valid from the given Order and returns them. It does not price or save the Order, and it needs a transaction. The default `OrderProcess` calls it on the move to `ArrangingPayment`. Code which calls it itself then calls `OrderService.repriceOrder()` with the same Order, which prices it and saves the remaining codes.
 - **Unassigning a ShippingMethod from a Channel leaves the Orders in `ArrangingPayment` alone.** They keep their shipping line and price.
 
 ## Job workers and RequestContext
@@ -467,6 +482,17 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 
 - **A row created in a global context is global.** A row created in a Store's context belongs to that Store. Existing rows are global until the migration helper gives them owners.
 - **Only the owner, or a global admin, may edit or delete a row.** An admin who has permissions only in a Store gets a `FORBIDDEN` error for a global Facet, FacetValue, Asset or Collection. Deleting an Asset needs edit rights on its owner (`DeleteCatalog` or `DeleteAsset`). A Store admin who deletes a global Asset gets `FORBIDDEN`. A global admin's delete removes the Asset everywhere. The `deleteFromAllChannels` flag of `deleteAsset` and `deleteAssets` has no effect.
+- **Assets which your code treats as a Customer's own, for example through a custom field, can't be edited by that Customer.** After the upgrade of a project with one Channel, its existing Assets are global. In a context with a user, `AssetService.update()` and `delete()` refuse a Customer for a global Asset, but accept an Asset uploaded on v4, which belongs to the Store. So a test with new uploads passes while existing Customers fail. Check in your code that the Customer owns the Asset, then call the service in a context without a user, which is trusted:
+
+  ```ts
+  const trustedCtx = await this.requestContextService.create({
+      apiType: 'admin',
+      store: ctx.store,
+      // Keeps the transaction of the request
+      ctx,
+  });
+  await this.assetService.delete(trustedCtx, [assetId]);
+  ```
 - **A Store-owned Facet, FacetValue or Asset is visible only in its Store**, even on a global Product. A Store can add its own values to a global Facet. Only a global context in the Admin API sees every owner. A Shop API request is in one Store, so it does not see the rows of other Stores. A Store lists Collections by their Store assignment, as it lists Products.
 - **Facet codes are unique per owner.** A Store can have a Facet with the same code as a global Facet. `FacetService.findByCode()` returns the Store's own Facet first, then the global one. A global context finds only the global one.
 - **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Store is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
@@ -923,6 +949,8 @@ These APIs were deprecated during v3 or earlier and are removed in v4. Each has 
 
 `FacetValueChecker` must be obtained from the injector (`injector.get(FacetValueChecker)`). Creating it with `new` no longer works without an `EventBus`.
 
+`CacheService` is not a drop-in replacement for `TtlCache`. Its methods are async, its values must be serializable, and with a database or Redis cache strategy all servers and workers share it. Where you need a synchronous cache in one process, keep a small class of your own.
+
 ### Plugins and Dashboard
 
 | Removed                                                              | Use instead                                                                                                                  |
@@ -949,7 +977,7 @@ These APIs were deprecated during v3 or earlier and are removed in v4. Each has 
 
 `refundOrder` no longer works out the amount from `lines`, `shipping` and `adjustment`. Give the amount with `amount` or `targets`; without either, it returns a `NothingToRefundError`. `lines` is still accepted and records which OrderLines the refund relates to. An `amount` must fit within the selected Payment: to refund more than one Payment holds, use `targets`. Before v4 a line-based refund was split over the Order's Payments automatically.
 
-`Refund.items`, `Refund.shipping` and `Refund.adjustment` are kept for Refunds created before v4.0, and are 0 for Refunds created since. In `modifyOrder`, a refund without an `amount` still refunds the whole difference in the order total, and still draws on the Order's other Payments if the selected one does not cover it.
+`Refund.items`, `Refund.shipping` and `Refund.adjustment` are kept for Refunds created before v4.0, and are 0 for Refunds created since. Plugin code which computes from them, such as `refund.items`, gets 0 and no error: use `refund.total`, and `refund.lines` for the OrderLines and quantities. In `modifyOrder`, a refund without an `amount` still refunds the whole difference in the order total, and still draws on the Order's other Payments if the selected one does not cover it.
 
 ## Next steps
 
