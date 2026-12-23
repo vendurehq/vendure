@@ -36,6 +36,10 @@ vi.mock('../../../shared/load-project-config.js', async importOriginal => ({
     configResolverOwners: vi.fn(() => []),
 }));
 
+const NOT_DECLARED =
+    'Could not find the VendureConfig declaration in your project. ' +
+    'Annotate the exported config: "export const config: VendureConfig = { ... }".';
+
 describe('vendure add plugin without a VendureConfig in the source', () => {
     afterEach(() => {
         vi.clearAllMocks();
@@ -50,7 +54,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             code: 'add.vendure-config-not-found',
             details: {
                 message:
-                    "Could not find the VendureConfig declaration in your project. This project's config may come " +
+                    `${NOT_DECLARED} This project's config may come ` +
                     'from the config resolver of @acme/cloud. This command can add a plugin only to a ' +
                     'VendureConfig declared in the source.',
             },
@@ -76,7 +80,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             code: 'add.vendure-config-not-found',
             details: {
                 message:
-                    'Could not find the VendureConfig declaration in your project. The manifest of these enabled ' +
+                    `${NOT_DECLARED} The manifest of these enabled ` +
                     'packages could not be read, so whether they provide the config is not known: ' +
                     '@acme/cloud (vendure-commands.json is missing)',
             },
@@ -156,7 +160,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
         });
         // Found, then handed to VendureConfigRef, which the test makes find no VendureConfig.
         await expect(runWith(files, 'src\\vendure-config.ts')).resolves.toMatchObject({
-            details: { message: 'Could not find the VendureConfig declaration in your project.' },
+            details: { message: NOT_DECLARED },
         });
         expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1]).toBe('/app/src/vendure-config.ts');
     });
@@ -187,7 +191,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
-            details: { message: 'Could not find the VendureConfig declaration in your project.' },
+            details: { message: NOT_DECLARED },
         });
     });
 });

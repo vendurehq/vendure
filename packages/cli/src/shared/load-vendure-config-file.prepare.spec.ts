@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Project } from 'ts-morph';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { registerPaths } = vi.hoisted(() => ({
@@ -8,7 +9,8 @@ const { registerPaths } = vi.hoisted(() => ({
 }));
 vi.mock('tsconfig-paths', () => ({ register: registerPaths }));
 
-import { requireProjectModule } from './load-vendure-config-file.js';
+import { loadVendureConfigFile, requireProjectModule } from './load-vendure-config-file.js';
+import { VendureConfigRef } from './vendure-config-ref.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-cli-prepare-'));
 
@@ -77,5 +79,38 @@ describe('requireProjectModule', () => {
         fs.writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { paths: { '@d/*': ['./d/*'] } } }));
         await requireProjectModule(file);
         expect(registerPaths).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('loadVendureConfigFile', () => {
+    afterAll(() => {
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    /** Loads the config of a file that is named with `--config`. */
+    function load(file: string, content: string) {
+        write('config/tsconfig.json', '{}');
+        const full = write(`config/${file}`, content);
+        const project = new Project({ skipLoadingLibFiles: true });
+        project.addSourceFileAtPath(full);
+        return loadVendureConfigFile(new VendureConfigRef(project, file));
+    }
+
+    // OSS-2097 — the message has to say what to change in the file
+    it('names the file and the annotation when the config has no VendureConfig type', async () => {
+        const error = await load('untyped.ts', 'export const config = { dbConnectionOptions: {} };').catch(
+            e => e as Error,
+        );
+
+        expect((error as Error).message).toContain(path.join(root, 'config/untyped.ts'));
+        expect((error as Error).message).toContain('export const config: VendureConfig = ');
+    });
+
+    it('names the variable when the config is not exported', async () => {
+        const source = 'interface VendureConfig {}\nconst shopConfig: VendureConfig = {};';
+
+        await expect(load('private.ts', source)).rejects.toThrow(
+            /private\.ts declares the VendureConfig "shopConfig", but does not export it under that name/,
+        );
     });
 });
