@@ -1016,6 +1016,42 @@ export function A() {
         expect(transformUseChannel(sf)).toEqual({ changes: 0, flagged: 0 });
     });
 
+    it('keeps the names of the other references valid, and flags them', () => {
+        const sf = createSourceFile(`import { useChannel } from '@vendure/dashboard';
+type Context = ReturnType<typeof useChannel>;
+export const hooks = { useChannel };
+export const named = { hook: useChannel, useChannel: 1 };
+export { useChannel };
+export { useChannel as useOld };
+export const call = (useChannel: () => { channels: string[] }) => useChannel().channels;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 1, flagged: 5 });
+        const flag = `// TODO(vendure-v4): ${ChannelHookMessages.wholeContext}\n`;
+        expect(sf.getFullText()).toBe(`import { useScope } from '@vendure/dashboard';
+${flag}type Context = ReturnType<typeof useScope>;
+${flag}export const hooks = { useChannel: useScope };
+${flag}export const named = { hook: useScope, useChannel: 1 };
+${flag}export { useScope as useChannel };
+${flag}export { useScope as useOld };
+export const call = (useChannel: () => { channels: string[] }) => useChannel().channels;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    // Vendure 3.3.0 to 3.4.1 had these fields
+    it('flags the fields of the first releases of the hook', () => {
+        const sf = createSourceFile(`import { useChannel } from '@vendure/dashboard';
+const { selectedChannelId } = useChannel();
+const { selectedChannel } = useChannel();
+const select = useChannel().setSelectedChannel;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 4, flagged: 3 });
+        const text = sf.getFullText();
+        expect(text).toContain(`${ChannelHookMessages.selectedChannelId}\nconst { selectedChannelId }`);
+        expect(text).toContain(`${ChannelHookMessages.selectedChannel}\nconst { selectedChannel }`);
+        expect(text).toContain(`${ChannelHookMessages.setSelectedChannel}\nconst select`);
+    });
+
     it('keeps an alias and an existing useScope import, and leaves other packages alone', () => {
         const aliased = createSourceFile(`import { useChannel as useC, useScope } from '@vendure/dashboard';
 const { isLoading } = useC();
@@ -1085,6 +1121,20 @@ const Alias = PageActionBarRight;
         expect(text.split('// TODO(vendure-v4): PageActionBarLeft and PageActionBarRight').length).toBe(5);
         expect(text.replace(/\/\/ TODO.*\n/g, '')).toBe(before);
         expect(transformPageActionBar(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    it('leaves properties and variables with the name of a removed component alone', () => {
+        const sf = createSourceFile(`import { PageActionBar, PageActionBarRight } from '@vendure/dashboard';
+const slots = { PageActionBarRight: 1 };
+const render = (PageActionBarRight: () => void) => PageActionBarRight();
+console.log(slots.PageActionBarRight);
+const el = <PageActionBar><PageActionBarRight><Save /></PageActionBarRight></PageActionBar>;
+`);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 1, flagged: 0 });
+        const text = sf.getFullText();
+        expect(text).toContain("import { PageActionBar } from '@vendure/dashboard'");
+        expect(text).toContain('<PageActionBar><Save /></PageActionBar>');
+        expect(text).toContain('(PageActionBarRight: () => void) => PageActionBarRight();');
     });
 
     it('leaves components of the same name from another module alone', () => {

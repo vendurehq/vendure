@@ -3,6 +3,7 @@ import { BindingElement, Node, SourceFile, SyntaxKind } from 'ts-morph';
 import { TextEdit } from '../../shared/text-edits.js';
 
 import { applyEditsAndFlags, PositionedFlag, TransformResult } from './apply-edits-and-flags.js';
+import { isReferenceTo } from './is-reference-to.js';
 
 /** The fields of the v3 `useChannel()` which `useScope()` has under another name or shape. */
 export const ChannelHookMessages = {
@@ -14,6 +15,13 @@ export const ChannelHookMessages = {
     setActiveChannel:
         "setActiveChannel(id) was removed in v4: use setScope({ kind: 'STORE', storeId: id }) of useScope(). " +
         'The Store of a Channel has its id.',
+    selectedChannelId:
+        'selectedChannelId was removed in v4: use store?.id of useScope(). The Store of a Channel has its id.',
+    selectedChannel:
+        'selectedChannel was removed in v4: useScope() returns store and market instead. Both can be undefined.',
+    setSelectedChannel:
+        "setSelectedChannel(id) was removed in v4: use setScope({ kind: 'STORE', storeId: id }) of useScope(). " +
+        'The Store of a Channel has its id.',
     wholeContext:
         'useScope() returns other fields than the v3 useChannel(): store and market instead of activeChannel, ' +
         'stores.items instead of channels, setScope() instead of setActiveChannel(), and refresh() instead of refreshChannels().',
@@ -23,6 +31,10 @@ const FLAGGED_FIELDS = new Map<string, string>([
     ['activeChannel', ChannelHookMessages.activeChannel],
     ['channels', ChannelHookMessages.channels],
     ['setActiveChannel', ChannelHookMessages.setActiveChannel],
+    // The names before Vendure 3.4.2
+    ['selectedChannelId', ChannelHookMessages.selectedChannelId],
+    ['selectedChannel', ChannelHookMessages.selectedChannel],
+    ['setSelectedChannel', ChannelHookMessages.setSelectedChannel],
 ]);
 
 /**
@@ -116,19 +128,18 @@ export function transformUseChannel(sourceFile: SourceFile): TransformResult {
         }
         for (const identifier of sourceFile.getDescendantsOfKind(SyntaxKind.Identifier)) {
             const parent = identifier.getParent();
-            if (
-                identifier.getText() !== localName ||
-                Node.isImportSpecifier(parent) ||
-                (Node.isPropertyAccessExpression(parent) && parent.getNameNode() === identifier)
-            ) {
+            if (identifier.getText() !== localName || !isReferenceTo(identifier, specifier)) {
                 continue;
             }
             const isCall = Node.isCallExpression(parent) && parent.getExpression() === identifier;
-            if (!isCall && !Node.isExpression(parent) && !Node.isVariableDeclaration(parent)) {
-                continue;
-            }
             if (!alias) {
-                edits.push({ start: identifier.getStart(), end: identifier.getEnd(), text: 'useScope' });
+                // The name of a property or an export stays, since other files may use it
+                const text = Node.isShorthandPropertyAssignment(parent)
+                    ? 'useChannel: useScope'
+                    : Node.isExportSpecifier(parent) && !parent.getAliasNode()
+                      ? 'useScope as useChannel'
+                      : 'useScope';
+                edits.push({ start: identifier.getStart(), end: identifier.getEnd(), text });
             }
             if (isCall) {
                 changes++;

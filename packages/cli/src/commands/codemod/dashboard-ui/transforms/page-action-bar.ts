@@ -3,6 +3,7 @@ import { JsxAttribute, JsxElement, JsxSelfClosingElement, Node, SourceFile, Synt
 import { TextEdit } from '../../shared/text-edits.js';
 
 import { applyEditsAndFlags, PositionedFlag, TransformResult } from './apply-edits-and-flags.js';
+import { isReferenceTo } from './is-reference-to.js';
 
 const REMOVED_COMPONENTS = new Set(['PageActionBarLeft', 'PageActionBarRight']);
 
@@ -39,7 +40,11 @@ export function transformPageActionBar(sourceFile: SourceFile): TransformResult 
     for (const identifier of sourceFile.getDescendantsOfKind(SyntaxKind.Identifier)) {
         const name = identifier.getText();
         const tag = identifier.getParent();
-        if (!isRemoved(name) || Node.isImportSpecifier(tag) || Node.isJsxClosingElement(tag)) {
+        if (
+            !isRemoved(name) ||
+            Node.isJsxClosingElement(tag) ||
+            !specifiers.some(specifier => isReferenceTo(identifier, specifier))
+        ) {
             continue;
         }
         const element = Node.isJsxOpeningElement(tag) ? tag.getParent() : tag;
