@@ -34,8 +34,10 @@ const RELATION_TARGETS: Record<string, Record<string, string>> = {
 export const Messages = {
     UserRoles:
         'User.roles was removed in v4. Read the Roles of a User with ' +
-        'RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per scope with ' +
-        'RoleAssignmentService.assign() / remove() and { roleId, scope: { storeId, sellerId } } pairs.',
+        'RoleAssignmentService.resolveUserRoles(ctx, userId). Grant or revoke them per scope with ' +
+        '{ roleId, scope: { storeId, sellerId } } pairs and the RoleAssignmentService: ' +
+        'assign() / remove() for an Administrator or an API key, which check what the active user may grant, or ' +
+        'createAssignments() / deleteAssignments() for the User of a Customer, which check no permission.',
     RoleChannels:
         'Role.channels was removed in v4: a Role is global or owned by one Store or Seller ' +
         '(Role.ownerStoreId / ownerSellerId) and granted per scope. Find where a Role is assigned ' +
