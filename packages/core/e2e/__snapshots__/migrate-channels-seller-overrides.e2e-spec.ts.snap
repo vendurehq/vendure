@@ -305,6 +305,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
         },
       ],
     },
+    "entityRowsInNoChannel": [],
     "methodCopies": [
       {
         "copyChannelCodes": [
@@ -683,6 +684,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
         },
       ],
     },
+    "entityRowsInNoChannel": [],
     "methodCopies": [
       {
         "copyChannelCodes": [
