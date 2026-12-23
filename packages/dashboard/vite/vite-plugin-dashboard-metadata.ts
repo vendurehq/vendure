@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'path';
 import { normalizePath, Plugin } from 'vite';
@@ -91,10 +92,26 @@ function getExtensionEntryPaths({ pluginInfo, vendureConfig }: CompileResult): s
                 }
                 // For local plugins, use the sourcePluginPath to resolve the dashboard extension
                 const basePath = sourcePluginPath ? path.dirname(sourcePluginPath) : path.dirname(pluginPath);
-                return path.resolve(basePath, dashboardEntryPath);
+                return resolveSymlinks(path.resolve(basePath, dashboardEntryPath));
             })
             .filter(x => x != null) ?? []
     );
+}
+
+/**
+ * Returns the real path of an extension entry file.
+ *
+ * pnpm links a package into the project's `node_modules`, but puts the package's own dependencies
+ * next to its real location. Vite resolves relative imports to real paths, but keeps the entry
+ * path as given, so without this the entry file cannot find even the packages its plugin declares.
+ */
+function resolveSymlinks(file: string): string {
+    try {
+        return fs.realpathSync(file);
+    } catch {
+        // The entry file does not exist (yet). Vite reports that when it loads the path.
+        return file;
+    }
 }
 
 /**

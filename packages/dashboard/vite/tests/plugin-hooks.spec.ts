@@ -665,6 +665,38 @@ describe('dashboardMetadataPlugin', () => {
         expect(result).toContain(pathToFileURL(expectedPath).toString());
     });
 
+    // pnpm links a package into node_modules, and puts its dependencies next to the real location
+    it.skipIf(process.platform === 'win32')(
+        'load imports the real path of an extension in a symlinked package',
+        async () => {
+            const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vdb-symlinked-extension-')));
+            try {
+                const packageDir = path.join(dir, 'store/my-plugin');
+                fs.mkdirSync(path.join(packageDir, 'dashboard'), { recursive: true });
+                fs.writeFileSync(path.join(packageDir, 'dashboard/index.tsx'), '');
+                fs.mkdirSync(path.join(dir, 'node_modules'));
+                fs.symlinkSync(packageDir, path.join(dir, 'node_modules/my-plugin'));
+                const plugin = setupPlugin([
+                    {
+                        name: 'MyPlugin',
+                        pluginPath: path.join(dir, 'node_modules/my-plugin/plugin.js'),
+                        dashboardEntryPath: './dashboard/index.tsx',
+                    },
+                ]);
+                const result = await callLoad(
+                    plugin,
+                    { debug: noop, info: noop },
+                    '\0virtual:dashboard-extensions',
+                );
+                expect(result).toContain(
+                    pathToFileURL(path.join(packageDir, 'dashboard/index.tsx')).toString(),
+                );
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        },
+    );
+
     it('load handles multiple extensions', async () => {
         const plugin = setupPlugin([
             {
