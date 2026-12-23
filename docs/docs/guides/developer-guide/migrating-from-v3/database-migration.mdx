@@ -29,7 +29,7 @@ For what each v3 Channel becomes, and the order of the Channel upgrade from the 
 | `finish` | After a rolling deployment, removes the v3 tables. | A migration file and the database | Yes |
 | `rehearse` | Upgrades a copy of the database as `run`, `finish` and `verify` do, and reports how long the order pricing backfill takes. See [Rehearsing on a copy](#rehearsing-on-a-copy). | Migration files and the copy, never the database of the config | Yes |
 
-A command that needs v4 packages stops with the error `migrate.upgrade-needs-v4-packages` when the `@vendure/core` of the project is not v4. `status` and `preview` work with v3 packages, because the CLI carries the code of the previews. Both load your Vendure config, except `status` with `--db-url`.
+A command that needs v4 packages stops with the error `migrate.upgrade-needs-v4-packages` when the `@vendure/core` of the project is not v4. `status` and `preview` work with v3 packages, because the CLI carries the code of the previews. The v3 CLI has no `upgrade` command, so on v3 packages run them with `npx @vendure/cli@4 migrate upgrade ...`. Both load your Vendure config, except `status` with `--db-url`.
 
 Every command takes these flags:
 
