@@ -5,6 +5,7 @@ import {
     DEFAULT_CONSOLE_API_URL,
     DEFAULT_CONSOLE_URL,
     officialConsoleEnvironment,
+    officialConsoleUrlForApi,
 } from './console-origins.js';
 
 /**
@@ -74,6 +75,29 @@ describe('officialConsoleEnvironment()', () => {
         ['localhost', 'http://localhost:3000', 'http://localhost:3001'],
     ])('does not treat %s as official', (_label, consoleUrl, apiUrl) => {
         expect(officialConsoleEnvironment({ consoleUrl, apiUrl })).toBeUndefined();
+    });
+});
+
+describe('officialConsoleUrlForApi', () => {
+    it.each([
+        ['production', OFFICIAL_ORIGINS.productionApi, OFFICIAL_ORIGINS.productionApp],
+        ['staging', OFFICIAL_ORIGINS.stagingApi, OFFICIAL_ORIGINS.stagingApp],
+        ['a trailing slash', 'https://api.vendure.io/', OFFICIAL_ORIGINS.productionApp],
+        ['a mixed-case host', 'https://API.Vendure.io', OFFICIAL_ORIGINS.productionApp],
+    ])('gives the Console app for %s', (_label, apiUrl, consoleUrl) => {
+        expect(officialConsoleUrlForApi(apiUrl)).toBe(consoleUrl);
+        expect(consoleUrlForApi(apiUrl, {})).toBe(consoleUrl);
+    });
+
+    it.each([
+        'http://localhost:3001',
+        'http://api.vendure.io',
+        'https://api.vendure.io/v1',
+        'https://api.vendure.io:8443',
+        'https://api.vendure.io.evil.test',
+        'not a url',
+    ])('gives nothing for %s', apiUrl => {
+        expect(officialConsoleUrlForApi(apiUrl)).toBeUndefined();
     });
 });
 

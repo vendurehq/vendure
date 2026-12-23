@@ -133,6 +133,22 @@ export function officialConsoleUrlForApi(apiUrl: string): string | undefined {
 }
 
 /**
+ * Refuses a Console app or API URL that no trusted pair can contain, so a URL that is set on its own
+ * gets the reason that applies to it.
+ */
+export function assertTrustedConsoleUrl(value: string, label: string, side: 'consoleUrl' | 'apiUrl'): void {
+    const official = OFFICIAL_CONSOLE_ORIGINS.map(pair => pair[side]);
+    const origin = trustedOrigin(
+        value,
+        label,
+        official.map(url => new URL(url).hostname),
+    );
+    if (!isLoopbackHostname(new URL(origin).hostname) && !official.includes(origin)) {
+        throw new ConsoleCliError(`${label} is not trusted.`);
+    }
+}
+
+/**
  * Which Console a Console API origin belongs to: an official environment, or
  * `'loopback'` for local development. `undefined` for anything else, including a
  * URL with a path, query, fragment or credentials.

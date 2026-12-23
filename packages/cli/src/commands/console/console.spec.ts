@@ -166,6 +166,41 @@ describe('console command', () => {
         ).toThrow('conflicts with the Project Link Manifest');
     });
 
+    it('uses the production Console for the production API set on its own', () => {
+        expect(resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL: 'https://api.vendure.io' })).toEqual({
+            consoleUrl: 'https://console.vendure.io',
+            apiUrl: 'https://api.vendure.io',
+        });
+    });
+
+    it.each([
+        [
+            { VENDURE_CONSOLE_API_URL: 'https://api.vendure.io/v1' },
+            'VENDURE_CONSOLE_API_URL must contain only',
+        ],
+        [{ VENDURE_CONSOLE_API_URL: 'https://evil.example' }, 'VENDURE_CONSOLE_API_URL is not trusted'],
+        [
+            { VENDURE_CONSOLE_API_URL: 'https://api.vendure.io:8443' },
+            'VENDURE_CONSOLE_API_URL is not trusted',
+        ],
+        [{ VENDURE_CONSOLE_APP_URL: 'https://evil.example' }, 'VENDURE_CONSOLE_APP_URL is not trusted'],
+    ])('says what is wrong with a single variable before it asks for the other one (%j)', (env, message) => {
+        expect(() => resolveConsoleEndpoints(env)).toThrow(message);
+    });
+
+    it('names only the variables that are set when they conflict with the manifest', () => {
+        const api = { VENDURE_CONSOLE_API_URL: 'https://api.vendure.io' };
+        expect(() => resolveConsoleEndpoints(api, STAGING_CONSOLE)).toThrow(
+            'Unset VENDURE_CONSOLE_API_URL to use the linked Console.',
+        );
+        expect(() =>
+            resolveConsoleEndpoints(
+                { ...api, VENDURE_CONSOLE_APP_URL: 'https://console.vendure.io' },
+                STAGING_CONSOLE,
+            ),
+        ).toThrow('Unset VENDURE_CONSOLE_APP_URL and VENDURE_CONSOLE_API_URL to use the linked Console.');
+    });
+
     it('names the missing variable when the other one does not say which Console to use', () => {
         expect(() => resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL: 'http://localhost:3001' })).toThrow(
             'VENDURE_CONSOLE_APP_URL is not set',
@@ -1282,9 +1317,7 @@ describe('console command', () => {
 
         expect(await runExitCode('link', {}, test.dependencies)).toBe(1);
         expect(prompt).not.toHaveBeenCalled();
-        expect(test.messages.join('\n')).toContain(
-            'VENDURE_CONSOLE_APP_URL is set, but VENDURE_CONSOLE_API_URL is not set',
-        );
+        expect(test.messages.join('\n')).toContain('VENDURE_CONSOLE_APP_URL is not trusted');
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(manifest);
     });
 

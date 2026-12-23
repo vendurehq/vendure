@@ -976,8 +976,9 @@ VENDURE_CONSOLE_API_URL=http://localhost:3001 \
 npx vendure console link
 ```
 
-An explicit pair takes precedence when no manifest exists or when it matches the manifest. If it names a different
-Console, the command refuses to continue and prints both pairs. Unset the variables to use the linked Console.
+The Console that the variables name takes precedence when no manifest exists or when it matches the manifest. This also
+applies when only `VENDURE_CONSOLE_API_URL` is set. If the variables name a different Console, the command refuses to
+continue and prints both Consoles. Unset the variables to use the linked Console.
 
 The prerelease variables `VENDURE_CONSOLE_LINK_URL` and `VENDURE_CONSOLE_LINK_API_URL` are not supported. Use
 `VENDURE_CONSOLE_APP_URL` and `VENDURE_CONSOLE_API_URL` instead. The CLI stops with a migration message when either
@@ -988,8 +989,8 @@ only the production pair, the staging pair, or loopback origins on `localhost`, 
 Console host is not supported.
 
 When only `VENDURE_CONSOLE_API_URL` is set and it names the production or staging API, the CLI uses the Console app that
-belongs to it. A loopback API also needs `VENDURE_CONSOLE_APP_URL`. The CLI rejects `VENDURE_CONSOLE_APP_URL` on its own,
-and it names the variable that is missing.
+belongs to it. A loopback API also needs `VENDURE_CONSOLE_APP_URL`. The CLI rejects `VENDURE_CONSOLE_APP_URL` on its own.
+The error names the missing variable.
 
 The CLI rejects URLs that contain credentials, paths, queries, or fragments. It
 requires HTTPS except for `localhost`, `127.0.0.1`, and `::1`. It accepts the matching production pair, the matching
