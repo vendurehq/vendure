@@ -812,9 +812,10 @@ export class TransactionalConnection {
         if (!scope) {
             if (isOwnedEntity(metadata)) {
                 throw new InternalServerError(
-                    `${entity.name} is an Owned entity, so it cannot be read with findInStore() or ` +
-                        'findOneInStore(). Use findOwnedBy() or findOneOwnedBy(). In your own query ' +
-                        'builder use applyOwnerFilter(), and with ListQueryBuilder the `owners` option',
+                    `${entity.name} is an Owned entity, so it cannot be read with the *InStore() methods. ` +
+                        'Use findOwnedBy() or findOneOwnedBy(). To read by ids, pass `where: { id: In(ids) }` ' +
+                        'to findOwnedBy(). In your own query builder use applyOwnerFilter(), and with ' +
+                        'ListQueryBuilder the `owners` option',
                 );
             }
             throw new InternalServerError(

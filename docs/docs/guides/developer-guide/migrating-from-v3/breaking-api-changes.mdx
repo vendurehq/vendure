@@ -471,7 +471,7 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 - **Facets, FacetValues, Assets, ProductOptionGroups and ProductOptions are read by owner**, whatever Stores they are assigned to. Every Store reads the global ones and its own. A Seller context reads the global ones and the Seller's own; for option groups, only the Seller's own groups. A Store also reads an option group which a Product in its catalog uses.
 - **The v3 mutations which assigned these rows to a Channel are removed**, such as `assignFacetsToChannel`, `assignAssetsToChannel` and `assignProductOptionGroupsToChannel`. What a Store reads follows the owner of the row, not an assignment.
 - **`AssetChannelEvent` is removed.** Subscribe to `AssetEvent`.
-- **Read Assets by owner, not with `findInChannel()`.** `findInStore()` and `findOneInStore()` do not accept an `Asset`, `Facet` or `FacetValue`. Use `TransactionalConnection.findOwnedBy()` or `findOneOwnedBy()`, `applyOwnerFilter()` in your own query builder, or the `owners` option of the `ListQueryBuilder`. To read what a Store may use, pass `[{ kind: 'global' }, { kind: 'store', storeId }]` as the owners.
+- **Read Assets by owner, not with `findInChannel()`.** `findInStore()`, `findOneInStore()` and `findByIdsInStore()` throw for an `Asset`, `Facet` or `FacetValue`. Use `TransactionalConnection.findOwnedBy()` or `findOneOwnedBy()`. To read by ids, pass `where: { id: In(ids) }` to `findOwnedBy()`. You can also use `applyOwnerFilter()` in your own query builder, or the `owners` option of the `ListQueryBuilder`. To read what a Store may use, pass `[{ kind: 'global' }, { kind: 'store', storeId }]` as the owners.
 
 ## Settings store scopes
 

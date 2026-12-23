@@ -3,6 +3,7 @@ import {
     Entity,
     Column,
     FindOptionsWhere,
+    In,
     Logger,
     ManyToOne,
     OneToMany,
@@ -41,8 +42,20 @@ registerScopedEntity('storeRecord', TestNode);
 class TestDocument {
     @PrimaryGeneratedColumn()
     id: number;
+
+    @Column({ type: 'integer', nullable: true })
+    ownerStoreId: number | null;
+
+    @Column({ type: 'integer', nullable: true })
+    ownerSellerId: number | null;
 }
 registerScopedEntity('owned', TestDocument as any);
+
+@Entity()
+class TestUnscoped {
+    @PrimaryGeneratedColumn()
+    id: number;
+}
 
 describe('TransactionalConnection', () => {
     let executedQueries: string[] = [];
@@ -62,7 +75,7 @@ describe('TransactionalConnection', () => {
     beforeAll(async () => {
         dataSource = new DataSource({
             type: 'sqljs',
-            entities: [TestNode, TestDocument],
+            entities: [TestNode, TestDocument, TestUnscoped],
             synchronize: true,
             logger: queryLogger,
         });
@@ -231,16 +244,33 @@ describe('TransactionalConnection', () => {
     });
 
     // OSS-2096: an Owned entity such as Asset was scoped to Channels in v3
-    describe('Store-scoped reads of an Owned entity', () => {
-        it.each(['findInStore', 'findOneInStore'] as const)('%s() names the methods to use', async method => {
-            const read =
-                method === 'findInStore'
-                    ? () => connection.findInStore(ctx, TestDocument as any, 1)
-                    : () => connection.findOneInStore(ctx, TestDocument as any, 1, 1);
-
-            await expect((async () => read())()).rejects.toThrow(
-                /TestDocument is an Owned entity.*findOwnedBy\(\).*findOneOwnedBy\(\).*applyOwnerFilter\(\).*`owners`/,
+    describe('Store-scoped reads of an entity which is not scoped to Stores', () => {
+        it.each([
+            ['findInStore', () => connection.findInStore(ctx, TestDocument as any, 1)],
+            ['findOneInStore', () => connection.findOneInStore(ctx, TestDocument as any, 1, 1)],
+            ['findByIdsInStore', () => connection.findByIdsInStore(ctx, TestDocument as any, [1], 1)],
+        ])('%s() of an Owned entity names the methods to use', async (name, read) => {
+            await expect(read()).rejects.toThrow(
+                /TestDocument is an Owned entity.*\*InStore\(\).*findOwnedBy\(\).*findOneOwnedBy\(\).*`where: \{ id: In\(ids\) \}`.*applyOwnerFilter\(\).*`owners`/,
             );
+        });
+
+        it('says that an entity which is not Owned is not scoped', async () => {
+            await expect(connection.findInStore(ctx, TestUnscoped as any, 1)).rejects.toThrow(
+                'TestUnscoped is not scoped to Stores: it is neither StoreAware nor a StoreRecord',
+            );
+        });
+
+        // What the error says to use instead of findByIdsInStore()
+        it('findOwnedBy() reads by ids with a `where` option', async () => {
+            const repository = dataSource.getRepository(TestDocument);
+            const [first, , third] = await repository.save([{}, {}, {}]);
+
+            const found = await connection.findOwnedBy(ctx, TestDocument as any, [{ kind: 'global' }], {
+                where: { id: In([first.id, third.id]) },
+            });
+
+            expect(found.map(document => document.id)).toEqual([first.id, third.id]);
         });
     });
 });
