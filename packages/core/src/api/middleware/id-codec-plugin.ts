@@ -1,6 +1,6 @@
 import { ApolloServerPlugin, GraphQLRequestListener, GraphQLServerContext } from '@apollo/server';
 import { isObject } from '@vendure/common/lib/shared-utils';
-import { DocumentNode } from 'graphql';
+import { DocumentNode, OperationDefinitionNode } from 'graphql';
 
 import { ApiType } from '../common/get-api-type';
 import { GraphqlValueTransformer } from '../common/graphql-value-transformer';
@@ -30,22 +30,26 @@ export class IdCodecPlugin implements ApolloServerPlugin {
     async requestDidStart(): Promise<GraphQLRequestListener<any>> {
         return {
             willSendResponse: async requestContext => {
-                const { document } = requestContext;
-                if (document) {
+                const { document, operation } = requestContext;
+                if (document && operation) {
                     const { body } = requestContext.response;
                     if (body.kind === 'single') {
-                        this.encodeIdFields(document, body.singleResult.data);
+                        this.encodeIdFields(document, operation, body.singleResult.data);
                     }
                 }
             },
         };
     }
 
-    private encodeIdFields(document: DocumentNode, data?: Record<string, unknown> | null) {
+    private encodeIdFields(
+        document: DocumentNode,
+        operation: OperationDefinitionNode,
+        data?: Record<string, unknown> | null,
+    ) {
         if (!data) {
             return;
         }
-        const typeTree = this.graphqlValueTransformer.getOutputTypeTree(document);
+        const typeTree = this.graphqlValueTransformer.getOutputTypeTree(document, operation);
         this.graphqlValueTransformer.transformValues(typeTree, data, (value, type, parentType) => {
             const isIdType = type && type.name === 'ID';
             if (isIdType && parentType?.name === 'Job' && !this.transformJobIds) {
