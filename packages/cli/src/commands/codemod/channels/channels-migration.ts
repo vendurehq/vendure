@@ -49,6 +49,7 @@ export const LEGACY_FLAG_PREFIXES = [
     '// TODO(v4-channels P1-6):',
 ];
 
+/** The comments of all v4 codemods: they share a prefix, so the summary does not claim them as its own. */
 const TODO_COMMENT = /^[ \t]*(?:\/\/|#) TODO\((?:vendure-v4|v4-channels)[^)]*\):/gm;
 
 /**
@@ -240,7 +241,7 @@ export async function channelsMigration(targetPath?: string) {
     if (rewritten + comments === 0) {
         report.info(
             todoComments > 0
-                ? `Nothing to change. ${todoComments} TODO comments in ${filesWithTodo} files are left from an earlier run. ${SEARCH_HINT}`
+                ? `Nothing to change. ${filesWithTodo} files still have ${todoComments} TODO comments of the v4 codemods. ${SEARCH_HINT}`
                 : 'Nothing to change: no channel reads, ChannelAware entities or changed APIs found.',
         );
         return;
@@ -250,7 +251,7 @@ export async function channelsMigration(targetPath?: string) {
     report.info(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
     if (todoComments > 0) {
         report.warn(
-            `${todoComments} TODO comments in ${filesWithTodo} files need a manual update, ${comments} of them new. ${SEARCH_HINT}`,
+            `${todoComments} TODO comments of the v4 codemods in ${filesWithTodo} files need a manual update, ${comments} of them new. ${SEARCH_HINT}`,
         );
     }
 }

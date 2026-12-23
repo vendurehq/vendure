@@ -138,8 +138,21 @@ export const STORE_SCOPED_ENTITIES = new Set([
 ]);
 /** The entities of {@link STORE_ENTITIES} with no scope of their own */
 export const CHILD_ENTITIES = new Set(['ProductOption', 'StockLevel', 'OrderLine']);
+/** The core entities with owners which v4 does not scope to Stores, and which can be read by owner only */
+export const OWNER_READ_ENTITIES = new Set([
+    'ProductOptionGroup',
+    'Facet',
+    'FacetValue',
+    'Asset',
+    'Promotion',
+    'ShippingMethod',
+    'PaymentMethod',
+    'Role',
+]);
+/** The core entities with a `poolId` */
+export const POOL_SCOPED_ENTITIES = new Set(['Customer', 'CustomerGroup']);
 /** The methods whose options had a `channelId` in v3, and have a `storeId` in v4 */
-const CHANNEL_ID_OPTION_METHODS = new Set(['getEntityOrThrow', 'build']);
+export const CHANNEL_ID_OPTION_METHODS = new Set(['getEntityOrThrow', 'build']);
 
 const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
@@ -473,6 +486,15 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
     );
 }
 
+/** The flag of a `channelId` option on a core entity of {@link STORE_ENTITIES} not scoped to Stores. */
+export function channelIdOptionMessage(entityName: string): string {
+    return CHILD_ENTITIES.has(entityName)
+        ? `${entityName} has no scope of its own in v4, which has no channelId option: drop the option, ` +
+              'and check the scope of its parent'
+        : `${entityName} has owners in v4, which has no channelId option: pass ` +
+              "owners: [{ kind: 'global' }, { kind: 'store', storeId: ctx.storeId }] instead";
+}
+
 function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     const lineText = read.statementText.split('\n')[0];
     const entity = read.entity;
@@ -513,14 +535,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     if (entity && entity.isCore && STORE_ENTITIES.has(entity.name)) {
         const option = findChannelIdOption(read.access);
         if (option && !STORE_SCOPED_ENTITIES.has(entity.name)) {
-            return flag(
-                'store',
-                CHILD_ENTITIES.has(entity.name)
-                    ? `${entity.name} has no scope of its own in v4, which has no channelId option: drop the option, ` +
-                          'and check the scope of its parent'
-                    : `${entity.name} has owners in v4, which has no channelId option: pass ` +
-                          "owners: [{ kind: 'global' }, { kind: 'store', storeId: ctx.storeId }] instead",
-            );
+            return flag('store', channelIdOptionMessage(entity.name));
         }
         return {
             action: 'rewrite',
@@ -675,7 +690,7 @@ interface QueriedEntity {
  * True if the called function or method is declared in `@vendure/core`, such as
  * `TaxZoneStrategy.determineTaxZone`. A project's own function with the same name is not matched.
  */
-function isCoreCallee(callee: Node | undefined): boolean {
+export function isCoreCallee(callee: Node | undefined): boolean {
     if (!callee) {
         return false;
     }
@@ -729,6 +744,16 @@ function entityArg(arg: Node | undefined): Pick<QueriedEntity, 'name' | 'isCore'
         return { name: arg.getText(), isCore: isCoreSymbol(arg) };
     }
     return undefined;
+}
+
+/** The reads of `channel` and `channelId` of a RequestContext in the node, itself included. */
+export function findContextChannelReads(node: Node): PropertyAccessExpression[] {
+    return [node, ...node.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].filter(
+        (access): access is PropertyAccessExpression =>
+            Node.isPropertyAccessExpression(access) &&
+            (access.getName() === 'channel' || access.getName() === 'channelId') &&
+            isRequestContextType(access.getExpression().getType()),
+    );
 }
 
 /** Strips `!` and parentheses. */

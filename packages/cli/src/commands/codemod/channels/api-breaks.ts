@@ -11,14 +11,23 @@ import { TextEdit } from '../shared/text-edits.js';
 
 import { PlannedFlag } from './entity-shapes.js';
 import {
+    CHANNEL_ID_OPTION_METHODS,
     CHANNEL_PERMISSION_CHECKS,
+    channelIdOptionMessage,
     CONTEXT_PERMISSION_CHECKS,
+    findContextChannelReads,
+    isCoreCallee,
     isRequestContextType,
     rewriteRoleServiceCheck,
+    STORE_ENTITIES,
+    STORE_SCOPED_ENTITIES,
     storeTarget,
 } from './rules.js';
 
 export const ApiMessages = {
+    channelIdOption:
+        'The channelId option was removed in v4: pass storeId for an entity scoped to Stores, or owners for ' +
+        'an Owned one. For any other, drop the option and check the scope of the read.',
     permissionTarget: (text: string) =>
         `${text} was a Channel id. It is now the id of a Store, since the Store of a Channel has its id. ` +
         "For a Seller, pass { kind: 'seller', sellerId } instead.",
@@ -66,15 +75,18 @@ export interface ApiBreakPlan {
  *   flagged unless the id is clearly a Store's;
  * - `CurrentUser.channels`, `SplitOrderContents.channelId`, `setOrderLineSellerChannel()`, the
  *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged;
+ * - the `channelId` option of `getEntityOrThrow()` and `ListQueryBuilder.build()` becomes `storeId`, or
+ *   is flagged for an entity which is not scoped to Stores;
  * - the static `RequestContext.deserialize()` becomes `RequestContextService.deserialize()` where the
  *   service and `await` are available, and is flagged elsewhere.
  *
- * A target that reads `ctx.channel` or `ctx.channelId` is left to the read rules.
+ * A target or an option that reads `ctx.channel` or `ctx.channelId` is left to the read rules.
  */
 export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
     const plan: ApiBreakPlan = { edits: [], flags: [], rewritten: 0 };
     for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
         planPermissionCheck(call, plan);
+        planChannelIdOption(call, plan);
         flagExternalAuthRoles(call, plan);
         planRequestContextCreate(call, plan);
     }
@@ -211,7 +223,7 @@ function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {
         CHANNEL_PERMISSION_CHECKS.test(method) && getCoreSymbolName(receiverType) === 'RoleService';
     const isContextCheck = CONTEXT_PERMISSION_CHECKS.has(method) && isRequestContextType(receiverType);
     const target = call.getArguments()[1];
-    if ((!isRoleServiceCheck && !isContextCheck) || !target || readsContextChannel(target)) {
+    if ((!isRoleServiceCheck && !isContextCheck) || !target || findContextChannelReads(target).length) {
         return;
     }
     const kind = isRoleServiceCheck ? 'id' : getTargetKind(target.getType());
@@ -255,12 +267,38 @@ function getTargetKind(type: Type): 'id' | 'other' | 'unknown' {
     return plain.some(isId) ? 'unknown' : 'other';
 }
 
-function readsContextChannel(node: Node): boolean {
-    return [node, ...node.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].some(
-        access =>
-            Node.isPropertyAccessExpression(access) &&
-            (access.getName() === 'channel' || access.getName() === 'channelId') &&
-            isRequestContextType(access.getExpression().getType()),
+/**
+ * The `channelId` option of `getEntityOrThrow()` and `ListQueryBuilder.build()`, which v4 names
+ * `storeId`. The Store of a Channel has its id, so the value stays. The option is flagged for an
+ * entity which v4 does not scope to Stores. One which reads the context is left to the read rules.
+ */
+function planChannelIdOption(call: CallExpression, plan: ApiBreakPlan) {
+    const callee = call.getExpression();
+    const method = Node.isPropertyAccessExpression(callee) ? callee.getName() : '';
+    if (!CHANNEL_ID_OPTION_METHODS.has(method)) {
+        return;
+    }
+    const option = call
+        .getArguments()
+        .map(arg => (Node.isObjectLiteralExpression(arg) ? arg.getProperty('channelId') : undefined))
+        .find(property => !!property);
+    if (!option || !isCoreCallee(callee) || findContextChannelReads(option).length) {
+        return;
+    }
+    const entity = call.getArguments()[method === 'build' ? 0 : 1];
+    const name = entity && coreSymbolName(entity);
+    if (!name || !STORE_SCOPED_ENTITIES.has(name)) {
+        const message =
+            name && STORE_ENTITIES.has(name) ? channelIdOptionMessage(name) : ApiMessages.channelIdOption;
+        plan.flags.push({ position: option.getStart(), message });
+        return;
+    }
+    plan.rewritten++;
+    const start = option.getStart();
+    plan.edits.push(
+        Node.isPropertyAssignment(option)
+            ? { start, end: option.getNameNode().getEnd(), text: 'storeId' }
+            : { start, end: start, text: 'storeId: ' },
     );
 }
 

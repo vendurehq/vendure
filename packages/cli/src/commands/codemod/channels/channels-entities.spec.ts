@@ -699,17 +699,21 @@ const text = 'about // TODO(vendure-v4): in a string';
         fs.outputJsonSync(path.join(dir, 'vendure-v4-entities.json'), { Brand: 'StoreRecord' });
 
         await channelsMigration(dir);
-        expect(lastWarning()).toContain('4 TODO comments in 3 files need a manual update, 3 of them new.');
+        expect(lastWarning()).toContain(
+            '4 TODO comments of the v4 codemods in 3 files need a manual update, 3 of them new.',
+        );
 
         // The rewritten entity is no longer found, but its comment is still in the file
         fs.outputFileSync(path.join(dir, 'src/late.ts'), brandEntity().replace('class Brand', 'class Late'));
         await channelsMigration(dir);
-        expect(lastWarning()).toContain('5 TODO comments in 4 files need a manual update, 1 of them new.');
+        expect(lastWarning()).toContain(
+            '5 TODO comments of the v4 codemods in 4 files need a manual update, 1 of them new.',
+        );
 
         vi.mocked(report.info).mockClear();
         await channelsMigration(dir);
         expect(vi.mocked(report.info).mock.calls.at(-1)?.[0]).toContain(
-            'Nothing to change. 5 TODO comments in 4 files are left from an earlier run.',
+            'Nothing to change. 4 files still have 5 TODO comments of the v4 codemods.',
         );
     });
 });

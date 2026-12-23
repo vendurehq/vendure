@@ -17,8 +17,10 @@ import { TextEdit } from '../shared/text-edits.js';
 import { EntityShape } from './mapping-file.js';
 import {
     CHILD_ENTITIES,
+    findContextChannelReads,
     isRequestContextType,
-    OWNED_ENTITIES,
+    OWNER_READ_ENTITIES,
+    POOL_SCOPED_ENTITIES,
     STORE_SCOPED_ENTITIES,
     UNINFERRED_SCOPE,
     unwrap,
@@ -511,31 +513,21 @@ function planCoreRead(call: CallExpression, method: string, read: ChannelReadMet
 }
 
 function coreReadMessage(name: string | undefined, method: string, storeMethod: string): string {
-    if (name && !STORE_SCOPED_ENTITIES.has(name)) {
-        if (name === 'Customer') {
-            return EntityMessages.coreCustomer;
-        }
-        if (name === 'CustomerGroup') {
-            return EntityMessages.query.PoolScoped(name);
-        }
-        if (CHILD_ENTITIES.has(name)) {
-            return EntityMessages.query.Child(name);
-        }
-        if (OWNED_ENTITIES.has(name) || name === 'PaymentMethod' || name === 'Role') {
-            return EntityMessages.query.Owned(name);
-        }
+    if (name && POOL_SCOPED_ENTITIES.has(name)) {
+        return name === 'Customer' ? EntityMessages.coreCustomer : EntityMessages.query.PoolScoped(name);
+    }
+    if (name && CHILD_ENTITIES.has(name)) {
+        return EntityMessages.query.Child(name);
+    }
+    if (name && OWNER_READ_ENTITIES.has(name)) {
+        return EntityMessages.query.Owned(name);
     }
     return EntityMessages.unclearRead(method, storeMethod);
 }
 
 /** Keeps the read rules from the channel reads in the argument. Returns true if there are any. */
 function markReadsHandled(argument: Node, plan: EntityShapePlan): boolean {
-    const reads = [argument, ...argument.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].filter(
-        node =>
-            Node.isPropertyAccessExpression(node) &&
-            (node.getName() === 'channel' || node.getName() === 'channelId') &&
-            isRequestContextType(node.getExpression().getType()),
-    );
+    const reads = findContextChannelReads(argument);
     reads.forEach(node => plan.handledReads.add(node.getStart()));
     return reads.length > 0;
 }

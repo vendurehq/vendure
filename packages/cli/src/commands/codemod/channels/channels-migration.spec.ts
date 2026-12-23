@@ -55,6 +55,7 @@ export declare class TransactionalConnection {
     getRepository<T>(ctx: RequestContext, entity: new (...args: any[]) => T): Repository<T>;
     getEntityOrThrow<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, options?: { channelId?: ID }): Promise<T>;
     findOneInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
+    findInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, channelId: ID, options?: any): Promise<T[]>;
     findByIdsInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, ids: ID[], channelId: ID, options?: any): Promise<T[]>;
 }
 export declare class ListQueryBuilder {
@@ -671,7 +672,50 @@ listQueryBuilder.build(ProductOption, {}, { ctx, channelId: ctx.channelId });
         expect(transformSourceFile(sourceFile).comments).toBe(0);
     });
 
+    it('renames or flags the channelId option whose value is not a read of the context', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+declare const channelId: number;
+declare const args: { channelId: number };
+declare const own: { build(e: unknown, o: unknown): void };
+class Review { id: number }
+connection.getEntityOrThrow(ctx, Product, 1, { channelId });
+listQueryBuilder.build(Order, {}, { ctx, channelId: args.channelId });
+connection.getEntityOrThrow(ctx, Facet, 1, { channelId });
+listQueryBuilder.build(ProductOption, {}, { ctx, channelId: args.channelId });
+connection.getEntityOrThrow(ctx, Customer, 1, { channelId });
+connection.getEntityOrThrow(ctx, Review, 1, { channelId });
+own.build(Product, { channelId });
+`);
+        expect(rewritten).toBe(2);
+        expect(flagged).toBe(4);
+        expect(text).toContain('getEntityOrThrow(ctx, Product, 1, { storeId: channelId });');
+        expect(text).toContain('build(Order, {}, { ctx, storeId: args.channelId });');
+        expect(text).toMatch(
+            /TODO\(vendure-v4\): Facet .*owners.*\nconnection\.getEntityOrThrow\(ctx, Facet/,
+        );
+        expect(text).toMatch(/TODO\(vendure-v4\): ProductOption .*parent.*\nlistQueryBuilder\.build/);
+        const unclear = todo(ApiMessages.channelIdOption);
+        expect(text).toContain(`${unclear}\nconnection.getEntityOrThrow(ctx, Customer, 1, { channelId });`);
+        expect(text).toContain(`${unclear}\nconnection.getEntityOrThrow(ctx, Review, 1, { channelId });`);
+        expect(text).toContain(';\nown.build(Product, { channelId });');
+        expect(transformSourceFile(sourceFile)).toMatchObject({ rewritten: 0, comments: 0 });
+    });
+
     // OSS-2095: v4 removed findOneInChannel() and findByIdsInChannel()
+    it('renames or flags findInChannel() on a core entity', () => {
+        const { text, rewritten, flagged } = transform(`
+connection.findInChannel(ctx, Product, ctx.channelId, { take: 1 });
+connection.findInChannel(ctx, Facet, ctx.channelId);
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(1);
+        expect(text).toContain('connection.findInStore(ctx, Product, ctx.storeId, { take: 1 });');
+        expect(text).toContain(
+            todo(EntityMessages.query.Owned('Facet')) +
+                '\nconnection.findInChannel(ctx, Facet, ctx.channelId);',
+        );
+    });
+
     it('renames the channel reads of core entities which v4 scopes to Stores', () => {
         const { text, rewritten, flagged, sourceFile } = transform(`
 import { Product as CoreProduct } from '@vendure/core';
