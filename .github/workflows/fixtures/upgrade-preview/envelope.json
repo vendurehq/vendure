@@ -12,7 +12,8 @@
             "slug-conflicts",
             "timestamptz",
             "order-pricing",
-            "stock-settings"
+            "stock-settings",
+            "plugin-steps"
         ],
         "previews": {
             "channels": {
