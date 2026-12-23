@@ -42,6 +42,31 @@ Every command takes these flags:
 
 `generate`, `run`, `finish` and `rehearse` also take `--out <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
 
+## Before the upgrade: compare the database with v3
+
+Do this while the project is still on its v3 packages, before step 3 of [Migrating from v3](/developer-guide/migrating-from-v3#3-update-your-vendure-dependencies). With v4 packages, the command compares the database with the v4 entities instead. The `2-schema` migration is generated from every difference between your database and the v4 entities. If your database already differs from the v3 entities, the migration also applies those old differences. For example, it adds a foreign key that a v3 entity declares but that was never created in the database. That statement fails when rows break it.
+
+1. Generate a migration on v3 against a copy of the production database, or against production, as it only reads the schema:
+
+   ```bash
+   npx vendure migrate --generate v3-drift
+   ```
+
+   It should report that no changes were found and write no file. If it writes a migration, the database has drifted. Fix the cause or run that migration on v3, and repeat until nothing is generated.
+
+2. Before a foreign key is added, on v3 or by the `2-schema` migration, look for rows that point to a row that does not exist. For each `FOREIGN KEY` in the migration on a column that v3 already had, count them, here for a `productId` column of a `review` table:
+
+   ```sql
+   SELECT COUNT(*)
+   FROM "review" r
+   LEFT JOIN "product" p ON p."id" = r."productId"
+   WHERE r."productId" IS NOT NULL AND p."id" IS NULL;
+   ```
+
+   On MySQL and MariaDB, write the names in backticks. When the count is not 0, decide whether to delete those rows, set the column to `NULL` when it is nullable, or restore the missing rows. The upgrade does not do this for you.
+
+**Done when:** v3 generates no migration, and no foreign key that will be added has rows that break it.
+
 ## Running the migration
 
 Complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3) first: your project must be on v4 packages and compile. Set `dbConnectionOptions.synchronize` to `false`. The preflight stops the upgrade while it is `true`.
@@ -139,6 +164,12 @@ To read or change the migrations before they run, use `generate` first, edit the
 
 If you change the decisions file after you generated the migrations, delete the migrations that have not run and generate them again, or change the calls in the files.
 
+`run` loads your project and its types once. In a very large project, that can need more memory than Node.js uses by default. If it stops with `JavaScript heap out of memory`, set a larger heap, here 8 GB, and run it again:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vendure migrate upgrade run
+```
+
 If `run` fails, see [Resuming after a failure](#resuming-after-a-failure).
 
 **Done when:** `run` exits with 0, and lists the migrations it ran.
@@ -184,8 +215,8 @@ npx vendure migrate upgrade finish
 | `channels` | The counts before and after the migration, what each Channel becomes (see [Seller channels](#seller-channels)), the CustomerPools, the role assignments and the Orders of each Store. After the counts it prints the [migration report](#the-migration-report). |
 | `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
 | `slug-conflicts` | The Products and Collections of one Store that share a slug. |
-| `timestamptz` | On PostgreSQL, the date columns to convert, and the offset between the process timezone and the database timezone for each month. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
-| `order-pricing` | The number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
+| `timestamptz` | On PostgreSQL, the date columns to convert, the offset between the process timezone and the database timezone for each month, and whether the timezone of this process and the tables fit the migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `order-pricing` | The number of Orders to convert, the order lines, shipping lines and surcharges of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
 | `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
 
@@ -243,7 +274,10 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `customer-role-permissions-dropped` | warning | The Customer role has permissions besides `Authenticated`, which Customers lose. |
 | `store-roles-global-only-permissions` | warning | Roles that a Store will own hold permissions that apply only globally. |
 | `slug-conflicts` | warning | Products or Collections of one Store share a slug. |
+| `plugin-rows-in-no-channel` | warning | Rows of `StoreRecord` plugin entities are in no Channel, so the migration gives them no Store. See [Rows in no Channel](/developer-guide/migrating-from-v3/channels#rows-in-no-channel). |
 | `timestamptz-offset` | warning | The process and the database session wrote timestamps in different timezones. |
+| `timestamptz-process-timezone` | warning | Your orders were not written in the timezone of this process, so the timestamptz migration would refuse to convert the dates. Pass `processTimezone`. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `timestamptz-partition-key` | warning | A table is partitioned by a date column, which the timestamptz migration cannot convert. See [Partitioned tables](/developer-guide/migrating-from-v3/date-time-columns#partitioned-tables). |
 | `upgrade-plugin-layout-incomplete` | blocker | The staging columns of the v4 upgrade plugin are only partly there. |
 | `stock-settings-overwritten` | warning | The migration overwrites stock settings that Channels have. |
 
@@ -260,6 +294,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `id-column-recreated` | warning | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column. The statement is marked with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run it until the comment is deleted. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
+| `timestamp-columns-left` | warning | The timestamptz migration leaves date columns whose entity declares them as `timestamp`, such as those of a copied plugin. See [Columns of a copied plugin](/developer-guide/migrating-from-v3/date-time-columns#columns-of-a-copied-plugin). |
 
 **Verify findings**, from `verify` and `finish`:
 
@@ -507,7 +542,7 @@ It does these in order:
 
 The migrations stay in the folder, so the upgrade of the real database runs the same files.
 
-The output gives the time of each migration, and, for the order pricing backfill, the number of Orders and of shipping lines of no Order that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
+The output gives the time of each migration, and, for the order pricing backfill, the number of Orders, and of order lines, shipping lines and surcharges of no Order, that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
 
 **Done when:** `rehearse` exits with 0, you have read each warning, and you know how long the backfill takes.
 

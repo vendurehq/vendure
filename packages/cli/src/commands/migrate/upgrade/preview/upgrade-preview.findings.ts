@@ -8,6 +8,7 @@ import {
 
 import type { Finding } from '../preflight.js';
 
+import { formatSampleIds } from './upgrade-preview.render.js';
 import type { UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
 type Previews = UpgradePreviewOutput['previews'];
@@ -33,8 +34,14 @@ export const PREVIEW_CODES = {
     storeRolesWithGlobalOnlyPermissions: 'store-roles-global-only-permissions',
     /** Products or Collections share a slug. */
     slugConflicts: 'slug-conflicts',
+    /** Rows of StoreRecord plugin entities are in no Channel, so the migration gives them no Store. */
+    pluginRowsInNoChannel: 'plugin-rows-in-no-channel',
     /** The timestamps were written in two timezones, so the timestamptz conversion needs a timezone. */
     timestamptzOffset: 'timestamptz-offset',
+    /** The orders contradict the timezone of this process, so the timestamptz conversion refuses them. */
+    timestamptzProcessTimezone: 'timestamptz-process-timezone',
+    /** A table is partitioned by a date column, which the timestamptz conversion cannot convert. */
+    timestamptzPartitionKey: 'timestamptz-partition-key',
     /** The staging columns of the v4 upgrade plugin are only partly there. */
     upgradePluginLayoutIncomplete: 'upgrade-plugin-layout-incomplete',
     /** Channels have their own stock settings, which the global ones overwrite. */
@@ -79,7 +86,10 @@ export function previewFindings(previews: Previews, answered: PreviewDecisions):
         customerRolePermissionsFinding(previews),
         globalOnlyPermissionsFinding(previews),
         slugConflictsFinding(previews),
+        pluginRowsInNoChannelFinding(previews),
         timestamptzOffsetFinding(previews),
+        timestamptzProcessTimezoneFinding(previews),
+        timestamptzPartitionKeyFinding(previews),
         upgradePluginLayoutFinding(previews),
         v38RescaleRanFinding(previews, answered),
         stockSettingsFinding(previews),
@@ -206,6 +216,32 @@ function slugConflictsFinding(previews: Previews): Finding | undefined {
     };
 }
 
+function pluginRowsInNoChannelFinding(previews: Previews): Finding | undefined {
+    const entities = (previews.channels?.report.review.entityRowsInNoChannel ?? []).filter(
+        e => e.shape === 'StoreRecord' && e.rows !== null,
+    );
+    if (!entities.length) {
+        return undefined;
+    }
+    const counts = entities.map(({ entity, rows, sampleIds }) => {
+        const n = rows ?? 0;
+        return `${entity}: ${plural(n, 'row')} (ids ${formatSampleIds(sampleIds, n)})`;
+    });
+    return {
+        code: PREVIEW_CODES.pluginRowsInNoChannel,
+        severity: 'warning',
+        message:
+            `These StoreRecord plugin entities have rows in no Channel: ${counts.join('; ')}. The migration ` +
+            'cannot tell their Store, so it leaves "storeId" empty, and the column stays nullable.',
+        fix: {
+            description:
+                'On v3, assign each row to a Channel in the join table of the entity, or delete the rows you do ' +
+                'not need. After the migration, set the "storeId" of each row instead',
+        },
+        docs: `${DOCS}/channels#rows-in-no-channel`,
+    };
+}
+
 function timestamptzOffsetFinding(previews: Previews): Finding | undefined {
     const offsets = previews.timestamptz?.offsetByMonth.filter(m => m.conclusive && m.hours !== 0) ?? [];
     if (!offsets.length) {
@@ -219,6 +255,53 @@ function timestamptzOffsetFinding(previews: Previews): Finding | undefined {
             'The Node.js process and the database session wrote timestamps in different timezones ' +
             `(${months.join(', ')}). The timestamptz conversion needs the timezone of the process.`,
         docs: `${DOCS}/date-time-columns`,
+    };
+}
+
+function timestamptzProcessTimezoneFinding(previews: Previews): Finding | undefined {
+    const t = previews.timestamptz;
+    if (!t || (!t.mismatches.length && !t.timezoneError)) {
+        return undefined;
+    }
+    const months = t.mismatches.map(m => `${m.month}: ${m.hours}h, expected ${m.expectedHours}h`);
+    // No offset in any month means that the process wrote in the timezone of the session
+    const sameZone = t.mismatches.length > 0 && t.mismatches.every(m => m.hours === 0);
+    const option = sameZone ? `processTimezone: '${t.sessionTimezone}'` : 'processTimezone';
+    return {
+        code: PREVIEW_CODES.timestamptzProcessTimezone,
+        severity: 'warning',
+        message:
+            t.timezoneError ??
+            'The timestamptz migration takes the timezone of the process that runs it, which is ' +
+                `${t.processTimezone} here, but the orders were not written in it. The offset from the ` +
+                `database session (${t.sessionTimezone}) that the orders show: ${months.join('; ')}. The ` +
+                'migration refuses to convert the dates with this timezone.',
+        fix: {
+            description:
+                'Write the migrations with "vendure migrate upgrade generate", and pass the timezone the v3 ' +
+                `server ran in to migrateTimestampColumnsToTimestamptz() as ${option}`,
+        },
+        docs: `${DOCS}/date-time-columns#checking-which-timezones-your-data-was-written-in`,
+    };
+}
+
+function timestamptzPartitionKeyFinding(previews: Previews): Finding | undefined {
+    const columns = previews.timestamptz?.partitionKeyColumns ?? [];
+    if (!columns.length) {
+        return undefined;
+    }
+    return {
+        code: PREVIEW_CODES.timestamptzPartitionKey,
+        severity: 'warning',
+        message:
+            'Postgres cannot change the type of a column in a partition key, so the timestamptz migration ' +
+            `refuses these tables: ${columns.map(c => `${c.table} (${c.column})`).join(', ')}.`,
+        fix: {
+            description:
+                'Write the migrations with "vendure migrate upgrade generate", and convert each table in the ' +
+                'timestamptz migration before the helper runs, or pass it in skipTables',
+        },
+        docs: `${DOCS}/date-time-columns#partitioned-tables`,
     };
 }
 
@@ -326,6 +409,8 @@ export function previewCounts(previews: Previews): Record<string, number> {
     if (orderPricing) {
         put('orderPricing.orders', orderPricing.orders);
         put('orderPricing.detachedShippingLines', orderPricing.detachedShippingLines);
+        put('orderPricing.detachedOrderLines', orderPricing.detachedOrderLines);
+        put('orderPricing.detachedSurcharges', orderPricing.detachedSurcharges);
         put('orderPricing.v38RescaledLines', orderPricing.v38.rescaledLines);
     }
     if (stockSettings) {

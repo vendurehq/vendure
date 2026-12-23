@@ -226,6 +226,19 @@ export const channelsSection = z.object({
                         .describe(
                             'Null without poolForChannel, which the command cannot pass: every Store is then on the default pool',
                         ),
+                    entityRowsInNoChannel: z
+                        .array(
+                            z.object({
+                                entity: z.string(),
+                                shape: z.enum(['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped']),
+                                rows: z
+                                    .number()
+                                    .nullable()
+                                    .describe('Null when the table of the entity could not be found'),
+                                sampleIds: z.array(z.string()),
+                            }),
+                        )
+                        .describe('The plugin entities with rows that are in no v3 Channel'),
                 })
                 .describe('What to check before and after the migration'),
         })
@@ -288,6 +301,9 @@ const slugConflict = z.object({
 
 export const timestamptzSection = z.object({
     sessionTimezone: z.string(),
+    processTimezone: z
+        .string()
+        .describe('The timezone of this process, which the migration takes unless it is given another'),
     columns: z.array(
         z.object({
             schema: z.string(),
@@ -300,6 +316,20 @@ export const timestamptzSection = z.object({
     offsetByMonth: z.array(
         z.object({ month: z.string(), hours: z.number(), orders: z.number(), conclusive: z.boolean() }),
     ),
+    mismatches: z
+        .array(
+            z.object({
+                month: z.string(),
+                hours: z.number(),
+                expectedHours: z.number(),
+                orders: z.number(),
+            }),
+        )
+        .describe('The months whose orders contradict the two timezones, for which the migration throws'),
+    timezoneError: z.string().optional(),
+    partitionKeyColumns: z
+        .array(z.object({ schema: z.string(), table: z.string(), column: z.string() }))
+        .describe('The date columns in a partition key, whose type the migration cannot change'),
 });
 
 export const orderPricingSection = z.object({
@@ -307,6 +337,12 @@ export const orderPricingSection = z.object({
     detachedShippingLines: z
         .number()
         .describe('The shipping lines that belong to no Order, which the backfill also fills'),
+    detachedOrderLines: z
+        .number()
+        .describe('The order lines that belong to no Order, which the backfill also fills'),
+    detachedSurcharges: z
+        .number()
+        .describe('The surcharges that belong to no Order, which the backfill also fills'),
     v38: z.object({ ran: z.boolean(), rescaledLines: z.number() }),
     v39QuoteColumns: z.boolean(),
     upgradePlugin: z.object({

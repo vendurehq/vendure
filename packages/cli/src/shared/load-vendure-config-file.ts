@@ -22,10 +22,19 @@ export async function loadVendureConfigFile(
     await prepareToRequireConfig(configFilePath, providedTsConfigPath);
     const exportedVarName = vendureConfig.getConfigObjectVariableName();
     if (!exportedVarName) {
-        throw new Error('Could not find the exported variable name in the VendureConfig file');
+        throw new Error(
+            `${configFilePath} declares no variable of the type VendureConfig. ` +
+                `Annotate the exported config: "export const config: VendureConfig = { ... }".`,
+        );
     }
     // The TypeScript hook registered above applies to `require` only, not to `import()`.
     const configModule = createRequire(import.meta.url)(configFilePath);
+    if (configModule[exportedVarName] === undefined) {
+        throw new Error(
+            `${configFilePath} declares the VendureConfig "${exportedVarName}", but does not export it ` +
+                `under that name. Change the declaration to "export const ${exportedVarName}: VendureConfig = ...".`,
+        );
+    }
     return configModule[exportedVarName];
 }
 

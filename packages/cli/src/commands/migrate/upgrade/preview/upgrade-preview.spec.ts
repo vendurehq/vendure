@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../../../command-host/__tests__/command-harness.js';
 
+import { PLUGIN_STEPS_SECTION } from './plugin-step-previews.js';
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
-import { compareCounts, PREVIEW_CODES, previewCounts } from './upgrade-preview.findings.js';
+import { compareCounts, PREVIEW_CODES, previewCounts, previewFindings } from './upgrade-preview.findings.js';
 import { formatOtherPreviews, formatRoleAssignments } from './upgrade-preview.render.js';
 import { output, PREVIEW_SECTIONS, UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
@@ -28,8 +29,10 @@ const bundle = vi.hoisted(() => ({
     customerPoolPreset: vi.fn(),
 }));
 
-vi.mock('../../migration-project.js', () => ({
-    openMigrationProject: () => Promise.resolve({ config: project.config }),
+vi.mock('../../migration-project.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../migration-project.js')>()),
+    openMigrationProject: () =>
+        Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' }),
 }));
 
 vi.mock('../../../../shared/project-core.js', () => ({
@@ -211,6 +214,43 @@ describe('vendure migrate upgrade preview', () => {
             },
         ]);
         expect(result.previews.roleAssignments?.defaultChannelGrants.defaultChannelAssignments).toBe('store');
+    });
+
+    // OSS-2097 — migrateStoreRecordEntity() leaves such a row without a Store
+    it('lists the rows of plugin entities that are in no Channel', async () => {
+        const withChannels = (table: string, column: string) => [
+            `CREATE TABLE "${table}" ("id" integer PRIMARY KEY)`,
+            `CREATE TABLE "${table}_channels_channel" (
+                "${column}" integer NOT NULL REFERENCES "${table}" ("id"),
+                "channelId" integer NOT NULL REFERENCES "channel" ("id"),
+                PRIMARY KEY ("${column}", "channelId"))`,
+            `INSERT INTO "${table}" ("id") VALUES (1), (2), (3)`,
+            `INSERT INTO "${table}_channels_channel" SELECT 1, MIN("id") FROM "channel"`,
+        ];
+        await createV3Database(file, [
+            ...withChannels('quote', 'quoteId'),
+            ...withChannels('brand', 'brandId'),
+            ...withChannels('address_note', 'addressNoteId'),
+        ]);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            customerPools: 'shared',
+            sellerChannels: { uk: 'store' },
+            // The rows of a Child follow their parent, so it does not matter that they have no Channel
+            entities: { Quote: 'StoreRecord', Brand: 'StoreAware', AddressNote: 'Child' },
+        });
+
+        const { envelope } = await preview({ only: ['channels'] });
+
+        const result = envelope.output as UpgradePreviewOutput;
+        expect(result.previews.channels?.report.review.entityRowsInNoChannel).toEqual([
+            { entity: 'Brand', shape: 'StoreAware', rows: 2, sampleIds: ['2', '3'] },
+            { entity: 'Quote', shape: 'StoreRecord', rows: 2, sampleIds: ['2', '3'] },
+        ]);
+        const finding = result.findings.find(f => f.code === 'plugin-rows-in-no-channel');
+        expect(finding?.severity).toBe('warning');
+        expect(finding?.message).toContain('Quote: 2 rows (ids 2, 3)');
+        expect(finding?.message).not.toContain('Brand');
     });
 
     describe('the upgrade steps of the plugins', () => {
@@ -573,6 +613,8 @@ describe('the counts of a preview', () => {
             orderPricing: {
                 orders: 3,
                 detachedShippingLines: 2,
+                detachedOrderLines: 4,
+                detachedSurcharges: 0,
                 v38: { ran: true, rescaledLines: 1 },
                 v39QuoteColumns: false,
                 upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -582,6 +624,8 @@ describe('the counts of a preview', () => {
         expect(counts).toEqual({
             'orderPricing.orders': 3,
             'orderPricing.detachedShippingLines': 2,
+            'orderPricing.detachedOrderLines': 4,
+            'orderPricing.detachedSurcharges': 0,
             'orderPricing.v38RescaledLines': 1,
             slugConflicts: 0,
         });
@@ -589,21 +633,91 @@ describe('the counts of a preview', () => {
 });
 
 describe('the order pricing section', () => {
-    const orderPricing = (detachedShippingLines: number) => ({
+    const orderPricing = (detachedShippingLines: number, detachedOrderLines = 0) => ({
         orders: 3,
         detachedShippingLines,
+        detachedOrderLines,
+        detachedSurcharges: 0,
         v38: { ran: true, rescaledLines: 0 },
         v39QuoteColumns: false,
         upgradePlugin: { missing: [], stagedOrders: 0 },
     });
 
-    it('names the shipping lines of no Order, when there are any', () => {
-        expect(formatOtherPreviews({ orderPricing: orderPricing(2) }).slice(0, 2)).toEqual([
+    it('names the rows of no Order, when there are any', () => {
+        expect(formatOtherPreviews({ orderPricing: orderPricing(2, 1) }).slice(0, 2)).toEqual([
             'Order pricing: 3 Orders to convert',
-            '  shipping lines of no Order, also converted: 2',
+            '  rows of no Order, kept and also converted: 1 order line, 2 shipping lines',
         ]);
         expect(formatOtherPreviews({ orderPricing: orderPricing(0) }).join('\n')).not.toContain(
-            'shipping lines of no Order',
+            'rows of no Order',
+        );
+    });
+});
+
+describe('the timestamptz section', () => {
+    const timestamptz = (
+        overrides: Partial<NonNullable<UpgradePreviewOutput['previews']['timestamptz']>> = {},
+    ) => ({
+        sessionTimezone: 'UTC',
+        processTimezone: 'Europe/Vienna',
+        columns: [{ schema: 'public', table: 'order', column: 'createdAt', filledByDatabase: true }],
+        offsetByMonth: [{ month: '2026-01', hours: 0, orders: 40, conclusive: true }],
+        mismatches: [],
+        partitionKeyColumns: [],
+        ...overrides,
+    });
+    const findings = (overrides: Parameters<typeof timestamptz>[0]) =>
+        previewFindings({ timestamptz: timestamptz(overrides) }, { decisions: {} });
+
+    it('has no finding when the migration takes the timezones and the tables', () => {
+        expect(findings({})).toEqual([]);
+    });
+
+    it('names processTimezone when the data was not written in the timezone of this process', () => {
+        const [finding, ...others] = findings({
+            mismatches: [
+                { month: '2026-01', hours: 0, expectedHours: 1, orders: 40 },
+                { month: '2026-07', hours: 0, expectedHours: 2, orders: 41 },
+            ],
+        });
+        expect(others).toEqual([]);
+        expect(finding).toMatchObject({ code: 'timestamptz-process-timezone', severity: 'warning' });
+        expect(finding.message).toContain('Europe/Vienna');
+        expect(finding.message).toContain('2026-01: 0h, expected 1h; 2026-07: 0h, expected 2h');
+        // No offset in any month: the process ran in the timezone of the session
+        expect(finding.fix?.description).toContain("processTimezone: 'UTC'");
+    });
+
+    it('does not guess the timezone when the orders show an offset', () => {
+        const finding = findings({
+            offsetByMonth: [{ month: '2026-01', hours: 9, orders: 40, conclusive: true }],
+            mismatches: [{ month: '2026-01', hours: 9, expectedHours: 1, orders: 40 }],
+        }).find(f => f.code === 'timestamptz-process-timezone');
+        expect(finding?.fix?.description).toContain('processTimezone');
+        expect(finding?.fix?.description).not.toContain("processTimezone: '");
+    });
+
+    it('names a timezone that cannot be checked, and the tables partitioned by a date', () => {
+        const result = findings({
+            timezoneError: 'Cannot check the timezone "Factory"',
+            partitionKeyColumns: [{ schema: 'public', table: 'event', column: 'createdAt' }],
+        });
+        expect(result).toEqual([
+            expect.objectContaining({
+                code: 'timestamptz-process-timezone',
+                message: expect.stringContaining('Cannot check the timezone "Factory"'),
+            }),
+            expect.objectContaining({
+                code: 'timestamptz-partition-key',
+                severity: 'warning',
+                message: expect.stringContaining('event (createdAt)'),
+            }),
+        ]);
+    });
+
+    it('prints the timezone of this process', () => {
+        expect(formatOtherPreviews({ timestamptz: timestamptz() })[0]).toBe(
+            'timestamp columns to convert to timestamptz: 1 (session timezone UTC, timezone of this process Europe/Vienna)',
         );
     });
 });
@@ -661,6 +775,6 @@ describe('the output that the publish smoke test checks', () => {
         expect(envelope.status).toBe('ok');
         expect(output.parse(envelope.output)).toEqual(envelope.output);
         // The schema accepts a fixture without a section that was added later
-        expect(envelope.output.sections).toEqual(Object.keys(PREVIEW_SECTIONS));
+        expect(envelope.output.sections).toEqual([...Object.keys(PREVIEW_SECTIONS), PLUGIN_STEPS_SECTION]);
     });
 });

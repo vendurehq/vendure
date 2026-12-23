@@ -39,7 +39,9 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 
 Upgrade to the latest v3 release first, following [Updating Vendure](/developer-guide/updating), and run any migrations it needs.
 
-**Done when:** your project runs on the latest v3 release.
+Then check that the database still matches the v3 entities, as described in [Compare the database with v3](/developer-guide/migrating-from-v3/database-migration#before-the-upgrade-compare-the-database-with-v3). This only works while the project is on v3 packages.
+
+**Done when:** your project runs on the latest v3 release, and v3 generates no migration for your database.
 
 ### 2. Back up your database
 

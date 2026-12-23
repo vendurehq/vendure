@@ -1,6 +1,7 @@
 import { CommandContext, fail, failed, isErrorResult } from '@vendure/common/lib/command';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { readSavedCounts } from '../preview/upgrade-preview.run.js';
 import { loadV4ProjectCore } from '../upgrade-core.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
@@ -29,7 +30,7 @@ export async function run(input: UpgradeVerifyInput, ctx: CommandContext) {
         ctx.progress('Reading the database');
         database = await readUpgradedDatabase(target);
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

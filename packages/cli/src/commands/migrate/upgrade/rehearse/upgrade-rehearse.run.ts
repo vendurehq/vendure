@@ -10,6 +10,7 @@ import {
 } from '@vendure/common/lib/command';
 import type { OrderPricingBackfillPreview } from '@vendure/core/upgrade';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { run as runFinish } from '../finish/upgrade-finish.run.js';
 import type { UpgradeFinishOutput } from '../finish/upgrade-finish.schema.js';
@@ -21,7 +22,7 @@ import type { UpgradePreviewOutput } from '../preview/upgrade-preview.schema.js'
 import { runUpgrade, RunUpgradeHooks, RunUpgradeOutput } from '../run/upgrade-run.run.js';
 import { configOfTarget, loadV4RehearseCore, V4ProjectCore } from '../upgrade-core.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
-import { databaseUnreadable, errorMessage } from '../upgrade.errors.js';
+import { databaseUnreadable } from '../upgrade.errors.js';
 import { hasBlocker, readUpgradedDatabase, verifyUpgradedDatabase } from '../verify/verify-upgrade.js';
 
 import { openRehearsalTarget, RehearsalTarget } from './rehearse-target.js';
@@ -121,7 +122,7 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
                 }),
             );
         } catch (e) {
-            rehearsal.findings.push(estimateUnavailable(errorMessage(e)));
+            rehearsal.findings.push(estimateUnavailable(describeError(e)));
         }
         const second = settle(await runUpgrade(input, ctx, hooks), rehearsal);
         if ('final' in second) {
@@ -192,7 +193,7 @@ async function readCopy(
         );
         return isErrorResult(previews) ? previews : { previews };
     } catch (e) {
-        return fail(previewFailed, { message: errorMessage(e) });
+        return fail(previewFailed, { message: describeError(e) });
     } finally {
         // Closed before the migrations run: on SQLite, an open read would block their writes
         await target.connection.close();
@@ -243,7 +244,7 @@ async function verifyCopy(
     try {
         database = await readUpgradedDatabase(target);
     } catch (e) {
-        return fail(databaseUnreadable, { message: errorMessage(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }
@@ -268,9 +269,9 @@ function outputOf(
     const backfill = rehearsal.migrationSeconds.find(m => BACKFILL_CLASS.test(m.migration));
     const { estimate } = rehearsal;
     const orders = estimate?.ordersToBackfill ?? previews?.previews.orderPricing?.orders ?? 0;
-    // A project's core from before this count has no `detachedShippingLines` in the estimate
-    const detachedShippingLines =
-        estimate?.result.detachedShippingLines ?? previews?.previews.orderPricing?.detachedShippingLines ?? 0;
+    // A project's core from before these counts does not have them in the estimate
+    const detached = (key: 'detachedOrderLines' | 'detachedShippingLines' | 'detachedSurcharges') =>
+        estimate?.result[key] ?? previews?.previews.orderPricing?.[key] ?? 0;
     return {
         database: rehearsal.database,
         nothingToDo: rehearsal.nothingToDo,
@@ -283,7 +284,9 @@ function outputOf(
             estimate || backfill
                 ? {
                       orders,
-                      detachedShippingLines,
+                      detachedShippingLines: detached('detachedShippingLines'),
+                      detachedOrderLines: detached('detachedOrderLines'),
+                      detachedSurcharges: detached('detachedSurcharges'),
                       estimate: estimate
                           ? {
                                 ...timed(estimate.estimatedSeconds, orders),

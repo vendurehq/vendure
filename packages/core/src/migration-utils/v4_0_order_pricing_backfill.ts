@@ -4,6 +4,7 @@ import { compareIds } from '@vendure/common/lib/shared-utils';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
+import { Logger } from '../config/logger/vendure-logger';
 import { isPostgresDatabase } from '../connection/database-type';
 
 import {
@@ -19,7 +20,9 @@ import {
     V3OrderLineRow,
     V3OrderRows,
     v4ColumnValues,
+    v4DetachedOrderLineValues,
     v4DetachedShippingLineValues,
+    v4DetachedSurchargeValues,
     V4OrderBackfill,
 } from './v4_0_order_pricing_backfill_order';
 import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables';
@@ -197,6 +200,23 @@ export interface OrderPricingBackfillResult {
      * @since 4.0.0
      */
     detachedShippingLines: number;
+    /**
+     * @description
+     * The order lines that belong to no order (their `orderId` is NULL, which v3 can leave behind
+     * when a line is removed from an order). Their snapshot columns are filled from their own stored
+     * values, as those of `detachedShippingLines`. They are not counted in `lines`.
+     *
+     * @since 4.0.0
+     */
+    detachedOrderLines: number;
+    /**
+     * @description
+     * The surcharges that belong to no order, filled as `detachedOrderLines`. They are not counted
+     * in `surcharges`.
+     *
+     * @since 4.0.0
+     */
+    detachedSurcharges: number;
     /** The orders that got a difference surcharge, by kind. */
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     /**
@@ -307,6 +327,8 @@ function emptyResult(): OrderPricingBackfillResult {
         importedOrders: 0,
         importedShippingLines: 0,
         detachedShippingLines: 0,
+        detachedOrderLines: 0,
+        detachedSurcharges: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
         repricedCarts: 0,
         differenceBySize: {},
@@ -926,9 +948,7 @@ class ChunkRunner {
         if (out.violations.length) {
             r.violationOrders.push({ orderId: input.rows.order.id, violations: out.violations });
             for (const v of out.violations) {
-                // `I7 OrderLine:12` and `C2 CancellationLine new of OrderLine 3` count as
-                // `I7 OrderLine` and `C2 CancellationLine`.
-                increment(r.violations, v.split(/[: ]/).slice(0, 2).join(' '));
+                increment(r.violations, violationKey(v));
             }
         }
     }
@@ -1556,10 +1576,11 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  * - the orders are `final`, with `pricingMeta` `{ source: 'v3-backfill' }`, or
  *   `{ source: 'v3-import' }` for an imported order
  * - an order whose stored values break an invariant of the snapshot is written as it is, and
- *   counted in the result
- * - a shipping line that belongs to no order (its `orderId` is NULL, which v3 can leave behind)
- *   gets its snapshot values from its own stored list price, adjustments and tax lines, and is
- *   counted in `detachedShippingLines`
+ *   counted in the result. A warning lists the rules that are broken, with some of the orders
+ * - an order line, a shipping line or a surcharge that belongs to no order (its `orderId` is NULL,
+ *   which v3 can leave behind) gets its snapshot values from its own stored list price, adjustments
+ *   and tax lines, and is counted in `detachedOrderLines`, `detachedShippingLines` or
+ *   `detachedSurcharges`. No row is deleted
  *
  * When `@vendure/v4-upgrade-plugin` backfilled the orders on 3.x, its `v4_upgrade_state` table
  * holds a high-water mark, and the orders that changed at or after it are backfilled again. Their
@@ -1598,7 +1619,7 @@ export async function backfillOrderPricingSnapshot(
     const state = await readUpgradeState(queryRunner, t);
     const changed = state ? await markChangedOrders(queryRunner, t, state) : 0;
     const result = await runWorkers(queryRunner, options, v38);
-    result.detachedShippingLines = await backfillDetachedShippingLines(queryRunner, t);
+    Object.assign(result, await backfillDetachedRows(queryRunner, t));
     result.ordersChangedSinceMark = changed;
     const since = v38.since;
     result.v38UpgradedAt = since ?? null;
@@ -1615,66 +1636,202 @@ export async function backfillOrderPricingSnapshot(
             `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
             `${result.violationOrders.length} order(s) with an invariant violation. ` +
             `v3.8 taken as from ${since ? since.toISOString() : v38.ran ? 'now: no order priced on 3.8' : 'never'}.` +
-            (result.detachedShippingLines
-                ? ` Priced ${result.detachedShippingLines} shipping line(s) that belong to no order.`
+            (result.detachedOrderLines + result.detachedShippingLines + result.detachedSurcharges
+                ? ` Priced ${result.detachedOrderLines} order line(s), ${result.detachedShippingLines} ` +
+                  `shipping line(s) and ${result.detachedSurcharges} surcharge(s) that belong to no order.`
                 : ''),
     );
+    const violations = describeViolations(result);
+    if (violations) {
+        Logger.warn(violations);
+    }
     return result;
 }
 
+/** The rows that belong to no order, per kind. */
+type DetachedRows = Pick<
+    OrderPricingBackfillResult,
+    'detachedOrderLines' | 'detachedShippingLines' | 'detachedSurcharges'
+>;
+
+/** How the rows of one table that belong to no order are found and priced. */
+interface DetachedKind {
+    metadata: EntityMetadata;
+    /** A snapshot column, which has no value until the row is priced. */
+    pricedBy: string;
+    properties: string[];
+    values: (row: any) => Record<string, unknown> & { id: ID };
+}
+
+function detachedKinds(t: BackfillTables): Record<keyof DetachedRows, DetachedKind> {
+    const listPrice = (row: any) => ({
+        id: row.id as ID,
+        listPrice: Number(row.listPrice),
+        listPriceIncludesTax: !!row.listPriceIncludesTax,
+        taxLines: json<StoredTaxLine[]>(row.taxLines),
+    });
+    const properties = ['id', 'listPrice', 'listPriceIncludesTax', 'taxLines'];
+    return {
+        detachedOrderLines: {
+            metadata: t.line,
+            pricedBy: 'linePrice',
+            properties: [...properties, 'adjustments', 'initialListPrice', 'quantity', 'orderPlacedQuantity'],
+            values: row =>
+                v4DetachedOrderLineValues({
+                    ...listPrice(row),
+                    adjustments: json<Adjustment[]>(row.adjustments),
+                    initialListPrice: num(row.initialListPrice) ?? Number(row.listPrice),
+                    quantity: Number(row.quantity),
+                    orderPlacedQuantity: Number(row.orderPlacedQuantity ?? 0),
+                    cancellations: [],
+                }),
+        },
+        detachedShippingLines: {
+            metadata: t.shipping,
+            pricedBy: 'price',
+            properties: [...properties, 'adjustments'],
+            values: row =>
+                v4DetachedShippingLineValues({
+                    ...listPrice(row),
+                    adjustments: json<Adjustment[]>(row.adjustments),
+                }),
+        },
+        detachedSurcharges: {
+            metadata: t.surcharge,
+            pricedBy: 'price',
+            properties: [...properties, 'description', 'sku'],
+            values: row =>
+                v4DetachedSurchargeValues({ ...listPrice(row), description: row.description, sku: row.sku }),
+        },
+    };
+}
+
+/** The condition of the rows of `kind` that belong to no order and have no v4 prices yet. */
+function detachedWhere(t: BackfillTables, { metadata, pricedBy }: DetachedKind): string {
+    return `${t.col(metadata, 'order')} IS NULL AND ${t.col(metadata, pricedBy)} IS NULL`;
+}
+
+/** How many rows of no order are read and written at a time. */
+const DETACHED_PAGE_SIZE = 500;
+
 /**
- * Fills the snapshot columns of the shipping lines that belong to no order, which the backfill of
- * the orders does not read, so that `finishOrderPricingSnapshotColumns()` can make them NOT
- * NULL. See `v4DetachedShippingLineValues()`. Only lines without a `price` are read, so a run
- * after an interrupted one continues. Returns the number of lines filled.
+ * Fills the snapshot columns of the order lines, shipping lines and surcharges that belong to no
+ * order, which the backfill of the orders never reads. The constraints migration makes these
+ * columns NOT NULL, so it would fail on them. Only rows without a price are read, so a run that
+ * stopped continues, and a second run changes nothing. No row is deleted.
  */
-async function backfillDetachedShippingLines(queryRunner: QueryRunner, t: BackfillTables): Promise<number> {
-    const s = t.shipping;
-    const properties = ['id', 'listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines'];
-    const rows: any[] = await queryRunner.query(
-        `SELECT ${properties.map(p => `${t.col(s, p)} AS ${t.esc(p)}`).join(', ')} FROM ${t.table(s)}
-         WHERE ${detachedShippingLinesWhere(t)}`,
-    );
-    if (!rows.length) {
-        return 0;
+async function backfillDetachedRows(queryRunner: QueryRunner, t: BackfillTables): Promise<DetachedRows> {
+    const filled: DetachedRows = { detachedOrderLines: 0, detachedShippingLines: 0, detachedSurcharges: 0 };
+    for (const [key, kind] of Object.entries(detachedKinds(t)) as Array<[keyof DetachedRows, DetachedKind]>) {
+        const { metadata } = kind;
+        const hasColumn = (property: string) => !!metadata.findColumnWithPropertyName(property);
+        const columns = kind.properties
+            .filter(hasColumn)
+            .map(p => `${t.col(metadata, p)} AS ${t.esc(p)}`)
+            .join(', ');
+        for (;;) {
+            const rows: any[] = await queryRunner.query(
+                `SELECT ${columns} FROM ${t.table(metadata)} WHERE ${detachedWhere(t, kind)}
+                 ORDER BY ${t.col(metadata, 'id')} LIMIT ${DETACHED_PAGE_SIZE}`,
+            );
+            if (!rows.length) {
+                break;
+            }
+            const values = rows.map(kind.values);
+            await t.update(
+                metadata,
+                Object.keys(values[0]).filter(k => k !== 'id'),
+                values.map(({ id, ...rest }) => ({ id, values: rest })),
+            );
+            filled[key] += rows.length;
+        }
     }
-    const values = rows.map(row =>
-        v4DetachedShippingLineValues({
-            id: row.id,
-            listPrice: Number(row.listPrice),
-            listPriceIncludesTax: !!row.listPriceIncludesTax,
-            adjustments: json<Adjustment[]>(row.adjustments),
-            taxLines: json<StoredTaxLine[]>(row.taxLines),
-        }),
-    );
-    await t.update(
-        s,
-        Object.keys(values[0]).filter(k => k !== 'id'),
-        values.map(({ id, ...rest }) => ({ id, values: rest })),
-    );
-    return values.length;
+    return filled;
 }
 
-/** The shipping lines that {@link backfillDetachedShippingLines} fills. */
-function detachedShippingLinesWhere(t: BackfillTables): string {
-    const s = t.shipping;
-    return `${t.col(s, 'order')} IS NULL AND ${t.col(s, 'price')} IS NULL`;
+/** The number of rows that {@link backfillDetachedRows} fills. Reads only. */
+async function countDetachedRows(queryRunner: QueryRunner, t: BackfillTables): Promise<DetachedRows> {
+    const count = async (kind: DetachedKind) => {
+        const [row] = await queryRunner.query(
+            `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(kind.metadata)} WHERE ${detachedWhere(t, kind)}`,
+        );
+        return Number(row?.count ?? 0);
+    };
+    const kinds = detachedKinds(t);
+    return {
+        detachedOrderLines: await count(kinds.detachedOrderLines),
+        detachedShippingLines: await count(kinds.detachedShippingLines),
+        detachedSurcharges: await count(kinds.detachedSurcharges),
+    };
 }
 
-/** The number of shipping lines that {@link backfillDetachedShippingLines} fills. Reads only. */
-async function countDetachedShippingLines(queryRunner: QueryRunner, t: BackfillTables): Promise<number> {
-    const [row] = await queryRunner.query(
-        `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.shipping)} WHERE ${detachedShippingLinesWhere(t)}`,
+/** What breaking each rule of the price snapshot means, by the code in `violations`. */
+const VIOLATION_MEANINGS: Record<string, string> = {
+    I1: 'An amount is not a whole number of minor units.',
+    I2: 'The tax lines do not add up to the difference between the net and the gross price.',
+    I3:
+        'A promotion raises the price: its action returned a positive amount. v4 refuses to price an Order ' +
+        'with such an action, so every change of a cart it applies to fails. Change the action before you ' +
+        'start v4, for example into a surcharge.',
+    I4: 'The total is not the sum of its parts.',
+    I5: 'The tax summary does not add up to the tax of the Order.',
+    I7: 'A line or the Order is worth less than 0. v4 refuses a price calculation with this result.',
+    C1: 'A cancellation is worth less than 0.',
+    C2: 'The parts of a cancellation do not add up to its value.',
+};
+const VIOLATION_SAMPLE = 5;
+
+/**
+ * The breakdown of the orders whose stored values break a rule of the price snapshot: for each rule
+ * and part, how often it is broken, some of the orders, and what it means in v4. `undefined` when
+ * there are none.
+ *
+ * @internal
+ */
+export function describeViolations(
+    result: Pick<OrderPricingBackfillResult, 'violationOrders' | 'violations'>,
+): string | undefined {
+    if (!result.violationOrders.length) {
+        return undefined;
+    }
+    const samples = new Map<string, ID[]>();
+    for (const { orderId, violations } of result.violationOrders) {
+        for (const key of new Set(violations.map(violationKey))) {
+            const sample = samples.get(key) ?? [];
+            if (sample.length <= VIOLATION_SAMPLE) {
+                samples.set(key, [...sample, orderId]);
+            }
+        }
+    }
+    const lines = Object.entries(result.violations)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, times]) => {
+            const ids = samples.get(key) ?? [];
+            const more = ids.length > VIOLATION_SAMPLE ? ' and others' : '';
+            const orders = `${ids.slice(0, VIOLATION_SAMPLE).join(', ')}${more}`;
+            return `  ${key}: ${times}, in the orders ${orders}. ${VIOLATION_MEANINGS[key.split(' ')[0]] ?? ''}`.trimEnd();
+        });
+    return (
+        `${result.violationOrders.length} order(s) break a rule of the v4 price snapshot. They are stored ` +
+        `as v3 priced them, and v4 reads them. v4 checks the rules again when it prices an Order, such as ` +
+        `an open cart or an Order that is modified:\n${lines.join('\n')}`
     );
-    return Number(row?.count ?? 0);
+}
+
+/**
+ * `I7 OrderLine:12` and `C2 CancellationLine new of OrderLine 3` count as `I7 OrderLine` and
+ * `C2 CancellationLine`.
+ */
+function violationKey(violation: string): string {
+    return violation.split(/[: ]/).slice(0, 2).join(' ');
 }
 
 /**
  * @description
  * Reports what {@link backfillOrderPricingSnapshot} would do, and writes nothing: the orders, the
  * imported orders, the orders that would get a difference surcharge, the orders whose stored
- * values break an invariant of the snapshot and the shipping lines that belong to no order
- * (`detachedShippingLines`). It also writes a sample of `sampleOrders` orders,
+ * values break an invariant of the snapshot, and the order lines, shipping lines and surcharges
+ * that belong to no order (`detachedOrderLines` and so on). It also writes a sample of `sampleOrders` orders,
  * rolls it back, and estimates from it how long the backfill takes. Run it on a copy of the
  * production database, with the options the migration will use.
  *
@@ -1704,7 +1861,7 @@ export async function previewOrderPricingBackfill(
     const ordersToBackfill = Number(row?.count ?? 0);
     const result = await runWorkers(queryRunner, { ...options, redoSince, readOnly: true }, v38);
     result.v38UpgradedAt = v38.since ?? null;
-    result.detachedShippingLines = await countDetachedShippingLines(queryRunner, t);
+    Object.assign(result, await countDetachedRows(queryRunner, t));
     const sampleOrders = Math.min(options.sampleOrders ?? 20000, ordersToBackfill);
     const sample = sampleOrders
         ? await runWorkers(queryRunner, { ...options, redoSince, rollback: true, limit: sampleOrders }, v38)

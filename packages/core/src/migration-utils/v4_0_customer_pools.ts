@@ -410,20 +410,17 @@ async function runDefaultPoolFastPath(
     const unpooledFilter = customerCol?.oldColumn
         ? ` AND ${sql.c(customerCol.column.databaseName)} IS NULL`
         : '';
-    const unpooledFilterC = customerCol?.oldColumn
-        ? ` AND c.${sql.c(customerCol.column.databaseName)} IS NULL`
-        : '';
+    // A window function reads the table once. A join of the table with its shared addresses is
+    // quadratic on PostgreSQL when the table has no statistics, as after a restore: it plans a nested loop.
     const duplicateRows: Array<{ id: any; emailAddress: string }> = await sql.query(
-        `SELECT c.${sql.c('id')} AS ${sql.c('id')}, LOWER(c.${sql.c('emailAddress')}) AS ${sql.c('emailAddress')}
-         FROM ${customerTable} c
-         INNER JOIN (
-             SELECT LOWER(${sql.c('emailAddress')}) AS ${sql.c('email')}
+        `SELECT c.${sql.c('id')} AS ${sql.c('id')}, c.${sql.c('email')} AS ${sql.c('emailAddress')}
+         FROM (
+             SELECT ${sql.c('id')}, LOWER(${sql.c('emailAddress')}) AS ${sql.c('email')},
+                 COUNT(*) OVER (PARTITION BY LOWER(${sql.c('emailAddress')})) AS ${sql.c('customers')}
              FROM ${customerTable}
              WHERE ${sql.c('deletedAt')} IS NULL${unpooledFilter}
-             GROUP BY LOWER(${sql.c('emailAddress')})
-             HAVING COUNT(*) > 1
-         ) d ON LOWER(c.${sql.c('emailAddress')}) = d.${sql.c('email')}
-         WHERE c.${sql.c('deletedAt')} IS NULL${unpooledFilterC}
+         ) c
+         WHERE c.${sql.c('customers')} > 1
          ORDER BY c.${sql.c('id')}`,
     );
     const byEmail = new Map<string, string[]>();

@@ -76,6 +76,8 @@ export const output = z.object({
                     'The shipping lines that belong to no order, which the backfill also fills, as the ' +
                         'estimate counted them before the backfill',
                 ),
+            detachedOrderLines: z.number().describe('The same, for the order lines that belong to no order'),
+            detachedSurcharges: z.number().describe('The same, for the surcharges that belong to no order'),
             estimate: duration
                 .extend({
                     sampleOrders: z.number().describe('The orders of the sample the estimate is measured on'),

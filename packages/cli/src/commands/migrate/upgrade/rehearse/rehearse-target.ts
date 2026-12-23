@@ -33,7 +33,7 @@ export async function openRehearsalTarget(
             if (!configured || !loaded) {
                 return fail(databaseUnreadable, { message: 'the config of the project has no database' });
             }
-            const used = configOfTarget({ config: loaded, connectionOptions: options }).dbConnectionOptions;
+            const used = configOfTarget({ ...loaded, connectionOptions: options }).dbConnectionOptions;
             return used === configured || isSameDatabase(configured, used, ctx.cwd)
                 ? fail(rehearseSameDatabase, { database: describe(configured) })
                 : undefined;

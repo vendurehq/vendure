@@ -154,7 +154,33 @@ export function formatChannelsMigrationReport(report: ChannelsMigrationReport): 
                 : '  none: without customerPools, every Store is on the shared pool. A poolForChannel of your ' +
                       'own in the migration makes other pools, which the preview cannot show',
         ),
+        ...section(
+            '  Plugin entity rows in no Channel:',
+            review.entityRowsInNoChannel.map(formatRowsInNoChannel),
+            '  none',
+        ),
     ];
+}
+
+/** What the migration does with a row in no Channel, by the v4 shape of its entity. */
+const IN_NO_CHANNEL = {
+    StoreRecord: 'they get no Store',
+    StoreAware: 'they are assigned to no Store',
+    Owned: 'they are global',
+    PoolScoped: 'they get the CustomerPool of the default Store',
+};
+
+type RowsInNoChannel = NonNullable<Previews['channels']>['report']['review']['entityRowsInNoChannel'][number];
+
+function formatRowsInNoChannel({ entity, shape, rows, sampleIds }: RowsInNoChannel): string {
+    return rows === null
+        ? `    ${entity} (${shape}): not counted, as the join table has no foreign key to the table of the entity`
+        : `    ${entity} (${shape}): ${plural(rows, 'row')}, ${IN_NO_CHANNEL[shape]} (ids ${formatSampleIds(sampleIds, rows)})`;
+}
+
+/** The ids of a sample of the rows, and whether there are more. */
+export function formatSampleIds(sampleIds: string[], rows: number): string {
+    return `${sampleIds.join(', ')}${rows > sampleIds.length ? ', …' : ''}`;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -240,12 +266,27 @@ function formatSlugConflicts(conflicts: NonNullable<Previews['slugConflicts']>):
 
 function formatTimestamptz(t: NonNullable<Previews['timestamptz']>): string[] {
     return [
-        `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone})`,
+        `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone}, timezone of this process ${t.processTimezone})`,
         ...t.offsetByMonth.map(m => {
             const offset = m.conclusive ? `${m.hours}h` : 'inconclusive';
             return `  ${m.month}: ${offset} between the process and the session timezone (${plural(m.orders, 'Order')})`;
         }),
     ];
+}
+
+/** The rows that belong to no Order, such as `2 order lines, 1 shipping line`, or an empty string. */
+export function formatDetachedRows(rows: {
+    detachedOrderLines: number;
+    detachedShippingLines: number;
+    detachedSurcharges: number;
+}): string {
+    return [
+        rows.detachedOrderLines ? plural(rows.detachedOrderLines, 'order line') : '',
+        rows.detachedShippingLines ? plural(rows.detachedShippingLines, 'shipping line') : '',
+        rows.detachedSurcharges ? plural(rows.detachedSurcharges, 'surcharge') : '',
+    ]
+        .filter(Boolean)
+        .join(', ');
 }
 
 function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] {
@@ -256,11 +297,10 @@ function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] 
     } else if (p.upgradePlugin.missing.length) {
         plugin = `incomplete, missing ${p.upgradePlugin.missing.join(', ')}`;
     }
+    const detached = formatDetachedRows(p);
     return [
         `Order pricing: ${plural(p.orders, 'Order')} to convert`,
-        ...(p.detachedShippingLines
-            ? [`  shipping lines of no Order, also converted: ${p.detachedShippingLines}`]
-            : []),
+        ...(detached ? [`  rows of no Order, kept and also converted: ${detached}`] : []),
         `  3.8 migration: ${p.v38.ran ? 'ran' : 'not run'}, order lines rescaled before 3.8: ${p.v38.rescaledLines}`,
         `  3.9 quote columns: ${p.v39QuoteColumns ? 'yes' : 'no'}`,
         `  v4 upgrade plugin: ${plugin}`,

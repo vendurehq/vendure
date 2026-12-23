@@ -38,14 +38,21 @@ Run the preview on PostgreSQL. It only reads, so it is safe to run against produ
 npx vendure migrate upgrade preview --only timestamptz
 ```
 
-It prints the number of date columns to convert, the session timezone of the database, and for each month the offset between the process timezone and the database timezone. A month with a non-zero offset is reported as the finding `timestamptz-offset`. `--json` returns the same in `previews.timestamptz`. In code, call [`previewTimestamptzMigration`](/reference/typescript-api/migration/preview-timestamptz-migration):
+It prints the number of date columns to convert, the session timezone of the database, the timezone of the process that runs the preview, and for each month the offset between the process timezone and the database timezone. `--json` returns the same in `previews.timestamptz`. It reports these findings:
+
+- `timestamptz-offset`: a month has a non-zero offset, so the server and the database wrote in different timezones.
+- `timestamptz-process-timezone`: your orders contradict the timezone of the process that runs the preview. The migration uses the timezone of its own process unless you pass `processTimezone`, so run from this environment it would refuse to convert the dates. This happens when you upgrade from a machine in another timezone than your server, for example a laptop in Europe/Vienna for a server on UTC. An offset of `0` in every month does not rule it out: it only says that the server and the database wrote in the same timezone.
+- `timestamptz-partition-key`: a table is partitioned by a date column. See [Partitioned tables](#partitioned-tables).
+
+In code, call [`previewTimestamptzMigration`](/reference/typescript-api/migration/preview-timestamptz-migration):
 
 ```ts
 import { previewTimestamptzMigration } from '@vendure/core/upgrade';
 
 const queryRunner = dataSource.createQueryRunner();
 const preview = await previewTimestamptzMigration(queryRunner);
-console.log(preview.sessionTimezone, preview.columns.length, preview.offsetByMonth);
+console.log(preview.sessionTimezone, preview.processTimezone, preview.columns.length);
+console.log(preview.offsetByMonth, preview.mismatches, preview.partitionKeyColumns);
 await queryRunner.release();
 ```
 
@@ -92,9 +99,57 @@ await migrateTimestampColumnsToTimestamptz(queryRunner, {
 
 The helper converts every column which the v4 entity metadata declares as `timestamptz` and which is still `timestamp` in the database, including plugin and custom field columns, in the schema of each entity. Before it changes anything, it checks the timezones against your orders the same way as the preview does, and throws if any month with at least 3 orders disagrees. Months in which payments were not created as the order was placed, for example with an `OrderPlacedStrategy` which places orders before payment, show `conclusive: false` in the preview and are not checked. A second run does nothing, and when several processes run it at once, only the first converts the columns.
 
+It leaves a column whose entity declares `type: 'timestamp'` itself. See [Columns of a copied plugin](#columns-of-a-copied-plugin).
+
 It must run inside a transaction, which is the default for migrations. It changes the session's `timezone` and `lock_timeout` while it runs, and restores them afterwards.
 
 **Done when:** the migration succeeds, and Vendure v4 starts without the warning about `timestamp` columns.
+
+### Partitioned tables
+
+PostgreSQL cannot change the type of a column that is part of a partition key. When a table is partitioned by a date column, for example by the month of `createdAt`, the preview reports the finding `timestamptz-partition-key`, and the helper throws before it converts any table.
+
+Write the migrations with `npx vendure migrate upgrade generate`. In the timestamptz migration, convert the table before the call of the helper: detach its partitions, convert them, create the partitioned table again with the new type, and attach them. The rows stay in the partitions. This example has a table `event_log` with two partitions, whose data was written in UTC:
+
+```ts
+public async up(queryRunner: QueryRunner): Promise<any> {
+    await queryRunner.query(`ALTER TABLE "event_log" RENAME TO "event_log_v3"`);
+    for (const partition of ['event_log_2025', 'event_log_rest']) {
+        await queryRunner.query(`ALTER TABLE "event_log_v3" DETACH PARTITION "${partition}"`);
+        // Every date column of the table, with the timezone that wrote it
+        await queryRunner.query(`
+            ALTER TABLE "${partition}"
+                ALTER COLUMN "createdAt" TYPE timestamptz USING "createdAt" AT TIME ZONE 'UTC',
+                ALTER COLUMN "updatedAt" TYPE timestamptz USING "updatedAt" AT TIME ZONE 'UTC'`);
+    }
+    await queryRunner.query(`
+        CREATE TABLE "event_log" (LIKE "event_log_2025" INCLUDING ALL) PARTITION BY RANGE ("createdAt")`);
+    // The bounds of each partition, with an explicit offset: they are instants now
+    await queryRunner.query(`
+        ALTER TABLE "event_log" ATTACH PARTITION "event_log_2025"
+        FOR VALUES FROM ('2025-01-01 00:00+00') TO ('2026-01-01 00:00+00')`);
+    await queryRunner.query(`ALTER TABLE "event_log" ATTACH PARTITION "event_log_rest" DEFAULT`);
+    // Only when the id is an integer
+    await queryRunner.query(`ALTER SEQUENCE "event_log_id_seq" OWNED BY "event_log"."id"`);
+    await queryRunner.query(`DROP TABLE "event_log_v3"`);
+
+    await migrateTimestampColumnsToTimestamptz(queryRunner);
+}
+```
+
+List the partitions and their bounds first with `\d+ event_log` in `psql`. `LIKE` does not copy foreign keys and triggers, so add those of the old table again. `down()` cannot revert this part: restore the backup.
+
+To convert such a table later, pass it in `skipTables`. Its dates keep the v3 behaviour until then. Vendure logs a warning on startup, `verify` reports the blocker `timestamptz-pending`, and `synchronize: true` is refused.
+
+```ts
+await migrateTimestampColumnsToTimestamptz(queryRunner, { skipTables: ['event_log'] });
+```
+
+### Columns of a copied plugin
+
+The helper converts what your entities declare as a date, and leaves a column with an explicit `type: 'timestamp'`. When a project has a copy of a published plugin in its own source, and the copy declares its dates that way, those columns stay `timestamp`. Once you replace the copy with the published plugin, the schema no longer matches.
+
+`generate` lists such columns in the finding `timestamp-columns-left` and in a comment of the timestamptz migration, and the helper logs them. To convert them with the others, use the published plugin, or change the columns of the copy to `type: Date`, before you generate the migrations. If you replace the copy after the upgrade, run `npx vendure migrate generate`: it writes a migration that converts the columns and keeps their dates. The orders are converted by then, so that migration cannot check the timezones. Pass `processTimezone` and `databaseTimezone` if they differ from those of the process and the session that run it.
 
 ### With `synchronize: true`
 

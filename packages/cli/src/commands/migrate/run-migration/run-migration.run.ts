@@ -1,6 +1,7 @@
 import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command';
 import type { MigrationDiagnostic } from '@vendure/core';
 
+import { describeError } from '../../../shared/describe-error.js';
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
 import { openMigrationProject } from '../migration-project.js';
 
@@ -26,7 +27,7 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
             }),
         );
     } catch (e) {
-        return fail(runFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(runFailed, { message: describeError(e) });
     }
     // Pending migrations would be invisible, so "nothing ran" must not read as "up to date". The
     // message keeps the other diagnostics, such as schema drift, found in the same run.

@@ -152,6 +152,25 @@ export function upStatements(content: string): string[] {
  */
 export const UNMATCHED_ID_COLUMN_MARKER = 'VENDURE_UPGRADE_CHECK';
 
+/**
+ * The start of the comment of the timestamptz migration that lists the date columns it leaves, as a
+ * JSON array. Keep it equal to `DECLARED_AS_TIMESTAMP_MARKER` of `@vendure/core` (`migrate.ts`).
+ */
+const DECLARED_AS_TIMESTAMP_MARKER = 'VENDURE_UPGRADE_LEFT_TIMESTAMP';
+
+/** The date columns that the timestamptz migration in `file` leaves as `timestamp`, as `table.column`. */
+export function columnsLeftAsTimestamp(file: string): string[] {
+    try {
+        const list = new RegExp(`^// ${DECLARED_AS_TIMESTAMP_MARKER}: (.*)$`, 'm').exec(
+            fs.readFileSync(file, 'utf-8'),
+        );
+        return list ? (JSON.parse(list[1]) as string[]) : [];
+    } catch {
+        // The file is the user's to edit, so the comment may no longer be there or be JSON
+        return [];
+    }
+}
+
 /** A statement of an upgrade migration that the generator marked for a check before it runs. */
 export interface MarkedStatement {
     file: string;

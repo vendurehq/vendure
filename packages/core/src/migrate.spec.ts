@@ -1704,6 +1704,17 @@ describe('getTimestamptzMigrationTemplate()', () => {
         expect(template).toContain('// Converts the 138 date columns which are still `timestamp`');
         // The helper needs a transaction, which is the default for migrations.
         expect(template).not.toContain('transaction = false');
+        expect(template).not.toContain('VENDURE_UPGRADE_LEFT_TIMESTAMP');
+    });
+
+    it('lists the columns it leaves in a comment', () => {
+        const template = getTimestamptzMigrationTemplate('v4-upgrade-timestamptz', 1700000000000, 138, [
+            'review.createdAt',
+            'review.updatedAt',
+        ]);
+        expect(template).toContain(
+            '\n// VENDURE_UPGRADE_LEFT_TIMESTAMP: ["review.createdAt","review.updatedAt"]\nexport class',
+        );
     });
 });
 

@@ -31,13 +31,17 @@ const project = vi.hoisted(() => {
     const core: Record<string, unknown> = {};
     // The findings of the preflight and the previews that generate checks
     const previewFindings: Finding[] = [];
-    return { config, core, previewFindings };
+    // How often a command loaded the project
+    const loads = { count: 0 };
+    return { config, core, previewFindings, loads };
 });
 
 vi.mock('../migration-project.js', async importOriginal => ({
     ...(await importOriginal<typeof import('../migration-project.js')>()),
-    openMigrationProject: () =>
-        Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' }),
+    openMigrationProject: () => {
+        project.loads.count++;
+        return Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' });
+    },
 }));
 
 vi.mock('../../../shared/project-core.js', () => ({
@@ -162,9 +166,10 @@ function generateMigration(
 
 /**
  * `runMigrations()`: runs the upgrade migrations of the folder that have not run, in order, and
- * records each. `failIn` makes the migration of that part fail, as a failed statement would.
+ * records each. `failIn` makes the migration of that part fail, as a failed statement would, or with
+ * the error `failWith`.
  */
-function runMigrations(state: { failIn?: string; rolling?: boolean } = {}) {
+function runMigrations(state: { failIn?: string; failWith?: Error; rolling?: boolean } = {}) {
     return vi.fn(
         (
             _config: unknown,
@@ -176,7 +181,9 @@ function runMigrations(state: { failIn?: string; rolling?: boolean } = {}) {
                 const name = className(file.part, file.timestamp);
                 options?.onMigration?.({ migration: name, state: 'started' });
                 if (file.part === state.failIn) {
-                    return Promise.reject(new Error('Deadlock found when trying to get lock'));
+                    return Promise.reject(
+                        state.failWith ?? new Error('Deadlock found when trying to get lock'),
+                    );
                 }
                 recordMigration(name);
                 options?.onMigration?.({ migration: name, state: 'done' });
@@ -372,6 +379,35 @@ describe('vendure migrate upgrade generate', () => {
     });
 });
 
+describe('the date columns that the timestamptz migration leaves', () => {
+    it('generate reports them, as the generator of @vendure/core lists them', async () => {
+        const core = await import('@vendure/core/dist/migrate.js');
+        createV3Database();
+        await generate();
+        const name = 'v4-upgrade-timestamptz';
+        const write = (left: string[]) =>
+            fs.writeFileSync(
+                path.join(migrationsDir, `1700000000000-${name}.ts`),
+                core.getTimestamptzMigrationTemplate(name, 1700000000000, 138, left),
+            );
+        const findings = async () =>
+            ((await generate()).envelope.output as UpgradeGenerateOutput).findings.filter(
+                f => f.code === 'timestamp-columns-left',
+            );
+
+        write([]);
+        expect(await findings()).toEqual([]);
+
+        write(['review.createdAt', 'review.updatedAt']);
+        expect(await findings()).toEqual([
+            expect.objectContaining({
+                severity: 'warning',
+                message: expect.stringContaining('review.createdAt, review.updatedAt'),
+            }),
+        ]);
+    });
+});
+
 describe('a statement that drops and re-adds an id column', () => {
     it('is found in a migration that the generator of @vendure/core marked', async () => {
         const core = await import('@vendure/core/dist/migrate.js');
@@ -478,6 +514,24 @@ describe('vendure migrate upgrade run', () => {
         );
     });
 
+    // Loading the project type-checks its source, which takes gigabytes on a large one
+    it('loads the project once, also to read the database after the migrations', async () => {
+        createV3Database();
+        const { envelope } = await runCommandInHarness(upgradeRunDefinition, baseInput());
+        const consents = (envelope.needs ?? []).flatMap(need =>
+            need.kind === 'consent' ? [[need.consent, need.digest] as const] : [],
+        );
+        project.loads.count = 0;
+
+        const { exitCode } = await runCommandInHarness(upgradeRunDefinition, {
+            ...baseInput(),
+            ...Object.fromEntries(consents),
+        });
+
+        expect(exitCode).toBe(0);
+        expect(project.loads.count).toBe(1);
+    });
+
     it('does nothing, and asks no consent, once the upgrade has run', async () => {
         createV3Database();
         await runUpgrade();
@@ -490,6 +544,28 @@ describe('vendure migrate upgrade run', () => {
         expect(project.core.runMigrations).not.toHaveBeenCalled();
     });
 
+    // OSS-2097 — only "Cannot convert undefined or null to object" was printed
+    it('prints where a bug of the code is, and that it is one', async () => {
+        createV3Database();
+        let bug: Error | undefined;
+        try {
+            Object.keys(undefined as any);
+        } catch (e) {
+            bug = e as Error;
+        }
+        // Core names the step that failed, and has the error itself as the cause.
+        const failWith = Object.assign(new Error(`The step "moveRows" failed. ${bug?.message ?? ''}`), {
+            cause: bug,
+        });
+        project.core.runMigrations = runMigrations({ failIn: '3-data', failWith });
+
+        const { envelope } = await runUpgrade();
+
+        expect(envelope.error?.message).toContain('The step "moveRows" failed. Cannot convert undefined');
+        expect(envelope.error?.message).toMatch(/at .*upgrade-generate-run\.spec\.ts:\d+/);
+        expect(envelope.error?.message).toContain('probably a bug');
+    });
+
     it('names the failed migration, and continues with it when run again', async () => {
         createV3Database();
         project.core.runMigrations = runMigrations({ failIn: '3-data' });
@@ -500,6 +576,7 @@ describe('vendure migrate upgrade run', () => {
         expect(failed.envelope.error?.code).toBe('migrate.upgrade-run-failed');
         expect(failed.envelope.error?.message).toContain('V4Upgrade3Data1700000000003');
         expect(failed.envelope.error?.message).toContain('skips the data it migrated');
+        expect(failed.envelope.error?.message).not.toContain('probably a bug');
         expect(executedMigrations()).toEqual([
             'V4Upgrade1Prepare1700000000001',
             'V4Upgrade2Schema1700000000002',
@@ -684,7 +761,7 @@ describe('resumeSchemaMigration()', () => {
             database: { type, database: 'shop' },
             decisions: { decisions: {} },
             project: {
-                config: { config: project.config },
+                config: project.config,
                 connectionOptions: project.config.dbConnectionOptions,
             },
         }) as unknown as Parameters<typeof resumeSchemaMigration>[1];

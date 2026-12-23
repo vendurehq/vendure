@@ -1,5 +1,6 @@
 import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../shared/describe-error.js';
 import { describeConfigSource } from '../../../shared/load-project-config.js';
 import { describeDatabase, lastAppliedMigration, openMigrationProject } from '../migration-project.js';
 
@@ -24,7 +25,7 @@ export async function plan(
         migration = await lastAppliedMigration(config);
     } catch (e) {
         // A preview that cannot name the migration would let one consent cover any migration.
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     }
     return {
         preview: {

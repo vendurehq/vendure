@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import {
     checkBeforeGenerate,
@@ -281,7 +282,7 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
             findings: findings.filter(f => f.code !== PREFLIGHT_CODES.backupConsent),
         };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         // Closed before the migrations run: on SQLite, an open read would block their writes
         await target.connection.close();
@@ -290,7 +291,7 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
 
 /** The phase of the database after the run. */
 async function readState(input: UpgradeInput, ctx: CommandContext): Promise<UpgradeState | ErrorResult> {
-    const target = await openUpgradeTarget(input, ctx);
+    const target = await openUpgradeTarget(input, ctx, { configWithDbUrl: true });
     if (isErrorResult(target)) {
         return target;
     }
@@ -299,7 +300,7 @@ async function readState(input: UpgradeInput, ctx: CommandContext): Promise<Upgr
             beforeSchemaSteps: hasBeforeSchemaSteps(target),
         });
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }
@@ -344,7 +345,7 @@ export async function resumeSchemaMigration(
     } catch (e) {
         return fail(runFailed, {
             migration: path.basename(first.file),
-            message: e instanceof Error ? e.message : String(e),
+            message: describeError(e),
             resume: 'The schema migration could not be generated again from the database. Restore the backup.',
         });
     }
@@ -440,7 +441,7 @@ async function runUpgradeMigrations(
         const file = failedMigration ? pending.find(f => isClassOfFile(failedMigration, f)) : undefined;
         return fail(runFailed, {
             migration: failedMigration,
-            message: e instanceof Error ? e.message : String(e),
+            message: describeError(e),
             resume: resumeHint(target.database.type, file),
         });
     }

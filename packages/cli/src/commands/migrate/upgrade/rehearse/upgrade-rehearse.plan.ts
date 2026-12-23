@@ -1,6 +1,7 @@
 import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { upgradeOutputDir, upgradeRolling } from '../generate/generate-upgrade.js';
 import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { databaseIdentity } from '../upgrade-database.js';
@@ -43,7 +44,7 @@ export async function plan(
             preview: {
                 action: 'Rehearse the upgrade on a copy of the database, which the rehearsal upgrades',
                 copy: target.database,
-                notTheDatabaseOf: databaseIdentity(target.project.config.config.dbConnectionOptions),
+                notTheDatabaseOf: databaseIdentity(target.project.config.dbConnectionOptions),
                 generateInto: generate ? outputDir : null,
                 rolling,
                 migrations: pending.map(file => path.basename(file.file)),
@@ -51,7 +52,7 @@ export async function plan(
             requiredConsents: work ? [REHEARSE_CONSENT] : [],
         };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

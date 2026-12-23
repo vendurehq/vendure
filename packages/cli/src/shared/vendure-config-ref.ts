@@ -11,7 +11,10 @@ import {
 /** Thrown by {@link VendureConfigRef} when no file of the project declares a `VendureConfig`. */
 export class VendureConfigNotDeclaredError extends Error {
     constructor() {
-        super('Could not find the VendureConfig declaration in your project.');
+        super(
+            'Could not find the VendureConfig declaration in your project. ' +
+                'Annotate the exported config: "export const config: VendureConfig = { ... }".',
+        );
         this.name = 'VendureConfigNotDeclaredError';
     }
 }

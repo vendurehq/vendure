@@ -1,5 +1,6 @@
 import { CommandContext, fail, failed, incomplete, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import type { Finding } from '../preflight.js';
 import { loadV4ProjectCore } from '../upgrade-core.js';
@@ -10,6 +11,7 @@ import { databaseUnreadable } from '../upgrade.errors.js';
 import {
     checkBeforeGenerate,
     generateRefusal,
+    leftTimestampFindings,
     markedStatementFindings,
     upgradeOutputDir,
     upgradeRolling,
@@ -71,7 +73,7 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
             findings = checked;
         }
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         // Closed before the migrations are generated: on SQLite, an open read would block them
         await target.connection.close();
@@ -88,7 +90,7 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         outputDir,
         files: listed.map(f => f.file),
         rolling,
-        findings: [...findings, ...markedStatementFindings(listed)],
+        findings: [...findings, ...leftTimestampFindings(listed), ...markedStatementFindings(listed)],
         next: !listed.length
             ? null
             : listed.every(f => f.part === BEFORE_SCHEMA_PART)

@@ -106,6 +106,33 @@ async function hasOrderWithoutSnapshot(queryRunner: QueryRunner, t: BackfillTabl
     return rows.length > 0;
 }
 
+/**
+ * Refuses while a row of the orders has no v4 price, such as one that a v3 server added after the
+ * backfill, or left without an order. The database would only say that a column has a NULL.
+ */
+async function assertNoRowWithoutPrices(queryRunner: QueryRunner, t: BackfillTables): Promise<void> {
+    for (const [metadata, price] of [
+        [t.line, 'linePrice'],
+        [t.shipping, 'price'],
+        [t.surcharge, 'price'],
+    ] as const) {
+        const rows: Array<{ id: unknown }> = await queryRunner.query(
+            `SELECT ${t.col(metadata, 'id')} AS ${t.esc('id')} FROM ${t.table(metadata)}
+             WHERE ${t.col(metadata, price)} IS NULL ORDER BY ${t.col(metadata, 'id')} LIMIT 6`,
+        );
+        if (rows.length) {
+            const ids = rows.slice(0, 5).map(row => String(row.id));
+            throw new Error(
+                `Some rows of ${metadata.tablePath} have no v4 prices, so the columns cannot be made NOT NULL ` +
+                    `(ids ${ids.join(', ')}${rows.length > 5 ? ' and others' : ''}). When they belong to no order, run ` +
+                    `backfillOrderPricingSnapshot() again in a migration before this one: it fills them. A row ` +
+                    `with an order was written by a v3 server after the backfill converted its order: restore ` +
+                    `the backup, stop every v3 server and run the upgrade again.`,
+            );
+        }
+    }
+}
+
 const BACKFILL_HELP =
     'Generate the v4 migration with `vendure migrate generate <name>` against this database and run ' +
     'it: it adds the order pricing columns, fills them with backfillOrderPricingSnapshot(), then ' +
@@ -151,6 +178,7 @@ export async function finishOrderPricingSnapshotColumns(queryRunner: QueryRunner
                 'Run backfillOrderPricingSnapshot() first, in a migration before this one.',
         );
     }
+    await assertNoRowWithoutPrices(queryRunner, t);
     await changeColumns(queryRunner, t, column => column);
     await dropV39QuoteColumns(queryRunner);
 }

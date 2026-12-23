@@ -248,6 +248,17 @@ A recipe leaves a row it can't place as it is, and lists it in its result. `migr
 
 `migratePoolScopedEntity` returns `{ assigned, linked, conflicts }`, where a conflict is a row whose Channels are on several pools. It is not split.
 
+#### Rows in no Channel
+
+A v3 row can be in no Channel, for example when the plugin saved the entity without `ChannelService.assignToCurrentChannel()`. `vendure migrate upgrade preview` counts these rows for each plugin entity, with the ids of the first ones. What the migration does with them depends on the shape:
+
+- `StoreRecord`: `migrateStoreRecordEntity` does not guess a Store. It leaves `storeId` empty and lists the row as a `noChannel` conflict. The column stays nullable, and `removeLegacyChannelTables` keeps the v3 join table, until every row has a Store. The preview reports these rows as `plugin-rows-in-no-channel`.
+- `StoreAware`: the row is assigned to no Store.
+- `Owned`: the row is global.
+- `PoolScoped`: the row gets the CustomerPool of the default Store.
+
+If a `StoreRecord` row should have a Store, assign it to a Channel in v3 before the upgrade, or set its `storeId` after the migration. If you don't need the row, delete it.
+
 The code of each shape, and its decorators, are in [Plugin entities scoped to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#plugin-entities-scoped-to-stores).
 
 ### Custom tables and foreign keys pointing at `Channel`
