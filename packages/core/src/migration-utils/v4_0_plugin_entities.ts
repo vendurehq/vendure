@@ -8,10 +8,10 @@ import { Logger } from '../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { getScopedEntities } from '../entity/scoped-entity-registry';
 
+import { findDefaultStore } from './default-store';
 import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
     defaultChannelJoinTableName,
-    findDefaultStore,
     readChannelJoinTable,
     readSellerChannels,
 } from './plugin-entity-channels';
@@ -525,7 +525,10 @@ async function readPluginEntity(
         );
         return undefined;
     }
-    const defaultStore = await findDefaultStore(sql, helper);
+    const defaultStore = await findDefaultStore(sql, helper, metadata.tablePath);
+    if (!defaultStore) {
+        return undefined;
+    }
     const memberships = await sql.rows<{ rootId: RawId; channelId: RawId; storeId: RawId | null }>(
         `SELECT m.${join.rootColumn} AS ${e('rootId')}, m.${e('channelId')} AS ${e('channelId')},
                 s.${e('id')} AS ${e('storeId')}

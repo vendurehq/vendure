@@ -15,6 +15,7 @@ import { getStoreAssignmentEntities } from '../entity/store-assignment/store-ass
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
+import { assertDefaultChannelOrEmpty } from './v3-empty-database';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
 import {
     type ChannelsMigrationCounts,
@@ -456,7 +457,8 @@ async function hasAnyTable(queryRunner: QueryRunner, tables: string[]): Promise<
  * @description
  * The first part of the v4.0 data migration of Channels, which runs **before** the generated
  * statements of the v4 migration: {@link prepareEntityIdForeignKeys}, then
- * {@link prepareOrderLineSellers}. `vendure migrate generate` writes the call.
+ * {@link prepareOrderLineSellers}. `vendure migrate generate` writes the call. It throws, before it
+ * changes anything, on a database with data and no default Channel.
  *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
@@ -465,6 +467,8 @@ async function hasAnyTable(queryRunner: QueryRunner, tables: string[]): Promise<
 export async function prepareChannelsMigration(
     queryRunner: QueryRunner,
 ): Promise<ChannelsMigrationPreparationResult> {
+    // Before the generated statements, which MySQL and MariaDB commit one by one
+    await assertDefaultChannelOrEmpty(new MigrationSql(queryRunner), 'prepareChannelsMigration');
     const entityIdForeignKeys = await prepareEntityIdForeignKeys(queryRunner);
     const orderLineSellers = await prepareOrderLineSellers(queryRunner);
     return { entityIdForeignKeys, orderLineSellers };
@@ -496,6 +500,11 @@ export async function prepareChannelsMigration(
  * Before the first step it predicts the counts of the result with {@link previewChannelsMigration},
  * and after the last step it compares them with the database. It throws when they differ, so that
  * the migration fails rather than passing with wrong data.
+ *
+ * On a database with the v3 schema and no data, such as a new database on which the baseline
+ * migration of the project ran, there is nothing to migrate: it only makes the schema changes of
+ * its steps, and the server creates the default Store when it starts. It refuses a database which
+ * has data but no default Channel.
  *
  * Each helper skips work which is already done, so it can be run again. On MySQL and MariaDB a
  * DDL statement commits on its own, so a migration which stops partway leaves the steps before it
@@ -533,6 +542,11 @@ export async function migrateChannelsFromV3(
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
     const skippedEntities = skippedPluginEntities(queryRunner, options.entities ?? {});
     await assertPluginJoinTablesExist(queryRunner, pluginEntities);
+    await assertDefaultChannelOrEmpty(
+        new MigrationSql(queryRunner),
+        'migrateChannelsFromV3',
+        pluginEntities.map(e => e.tablePath),
+    );
     const preview = await previewChannelsMigration(queryRunner, options);
     const result: ChannelsMigrationResult = {
         preview,
@@ -790,6 +804,8 @@ interface ResolvedPluginEntity {
     name: string;
     shape: PluginEntityShape;
     target: Type<any>;
+    /** The path of its table, as TypeORM's metadata has it. */
+    tablePath: string;
     /** The name TypeORM gave the join table of the v3 `channels` relation, without the prefix. */
     channelJoinTable: string;
 }
@@ -832,6 +848,7 @@ function resolvePluginEntities(
             name,
             shape,
             target: metadata.target as Type<any>,
+            tablePath: metadata.tablePath,
             channelJoinTable: entry?.channelJoinTable ?? defaultChannelJoinTableName(queryRunner, metadata),
         };
     });

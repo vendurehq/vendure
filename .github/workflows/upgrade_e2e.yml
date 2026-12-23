@@ -31,6 +31,7 @@ on:
             - 'packages/common/src/**'
             - 'packages/core/src/**'
             - 'packages/core/e2e/order-pricing-upgrade.e2e-spec.ts'
+            - 'packages/core/e2e/v3-upgrade-empty-database.e2e-spec.ts'
             - 'packages/core/e2e/v3-upgrade-verify-finish.e2e-spec.ts'
             - 'packages/core/e2e/utils/**'
             - 'packages/cli/src/**'
