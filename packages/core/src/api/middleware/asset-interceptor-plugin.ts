@@ -1,5 +1,5 @@
 import { ApolloServerPlugin, GraphQLRequestListener, GraphQLServerContext } from '@apollo/server';
-import { DocumentNode, GraphQLNamedType, isUnionType } from 'graphql';
+import { DocumentNode, GraphQLNamedType, isUnionType, OperationDefinitionNode } from 'graphql';
 
 import { Instrument } from '../../common/instrument-decorator';
 import { AssetStorageStrategy } from '../../config/asset-storage-strategy/asset-storage-strategy';
@@ -31,20 +31,25 @@ export class AssetInterceptorPlugin implements ApolloServerPlugin {
     async requestDidStart(): Promise<GraphQLRequestListener<any>> {
         return {
             willSendResponse: async requestContext => {
-                const { document } = requestContext;
-                if (document) {
+                const { document, operation } = requestContext;
+                if (document && operation) {
                     const { body } = requestContext.response;
                     const req = requestContext.contextValue.req;
                     if (body.kind === 'single') {
-                        this.prefixAssetUrls(req, document, body.singleResult.data);
+                        this.prefixAssetUrls(req, document, operation, body.singleResult.data);
                     }
                 }
             },
         };
     }
 
-    private prefixAssetUrls(request: any, document: DocumentNode, data?: Record<string, unknown> | null) {
-        const typeTree = this.graphqlValueTransformer.getOutputTypeTree(document);
+    private prefixAssetUrls(
+        request: any,
+        document: DocumentNode,
+        operation: OperationDefinitionNode,
+        data?: Record<string, unknown> | null,
+    ) {
+        const typeTree = this.graphqlValueTransformer.getOutputTypeTree(document, operation);
         const toAbsoluteUrl = this.toAbsoluteUrl;
         if (!toAbsoluteUrl || !data) {
             return;
