@@ -37,6 +37,13 @@ class TestNode {
 }
 registerScopedEntity('storeRecord', TestNode);
 
+@Entity()
+class TestDocument {
+    @PrimaryGeneratedColumn()
+    id: number;
+}
+registerScopedEntity('owned', TestDocument as any);
+
 describe('TransactionalConnection', () => {
     let executedQueries: string[] = [];
     const noop = () => undefined;
@@ -55,7 +62,7 @@ describe('TransactionalConnection', () => {
     beforeAll(async () => {
         dataSource = new DataSource({
             type: 'sqljs',
-            entities: [TestNode],
+            entities: [TestNode, TestDocument],
             synchronize: true,
             logger: queryLogger,
         });
@@ -220,6 +227,20 @@ describe('TransactionalConnection', () => {
 
             expect(await connection.lockRows(ctx, TestNode, [])).toEqual([]);
             expect(executedQueries).toEqual([]);
+        });
+    });
+
+    // OSS-2096: an Owned entity such as Asset was scoped to Channels in v3
+    describe('Store-scoped reads of an Owned entity', () => {
+        it.each(['findInStore', 'findOneInStore'] as const)('%s() names the methods to use', async method => {
+            const read =
+                method === 'findInStore'
+                    ? () => connection.findInStore(ctx, TestDocument as any, 1)
+                    : () => connection.findOneInStore(ctx, TestDocument as any, 1, 1);
+
+            await expect((async () => read())()).rejects.toThrow(
+                /TestDocument is an Owned entity.*findOwnedBy\(\).*findOneOwnedBy\(\).*applyOwnerFilter\(\).*`owners`/,
+            );
         });
     });
 });
