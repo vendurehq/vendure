@@ -202,5 +202,40 @@ describe('register-typescript', () => {
                 paths: { '@local/*': ['./src/*'] },
             });
         });
+
+        // TypeScript 5 and 6 resolve paths against the baseUrl, wherever it is declared.
+        // TypeScript 7 rejects the option.
+        describe('with a baseUrl', () => {
+            const paths = { '@libs/*': ['libs/*'] };
+
+            it('uses the baseUrl declared next to the paths', () => {
+                const tsconfigPath = path.join(tempDir, 'tsconfig.json');
+                writeJson(tsconfigPath, { compilerOptions: { baseUrl: './src', paths } });
+
+                expect(getTsConfigPathMappings(tsconfigPath)).toEqual({
+                    baseUrl: path.join(tempDir, 'src'),
+                    paths,
+                });
+            });
+
+            it('uses the baseUrl of the config which the config with the paths extends', () => {
+                writeJson(path.join(tempDir, 'tsconfig.base.json'), { compilerOptions: { baseUrl: '.' } });
+                const tsconfigPath = path.join(tempDir, 'apps', 'server', 'tsconfig.json');
+                writeJson(tsconfigPath, { extends: '../../tsconfig.base.json', compilerOptions: { paths } });
+
+                expect(getTsConfigPathMappings(tsconfigPath)).toEqual({ baseUrl: tempDir, paths });
+            });
+
+            it('uses the baseUrl of the extending config for inherited paths', () => {
+                writeJson(path.join(tempDir, 'config', 'tsconfig.base.json'), { compilerOptions: { paths } });
+                const tsconfigPath = path.join(tempDir, 'apps', 'server', 'tsconfig.json');
+                writeJson(tsconfigPath, {
+                    extends: '../../config/tsconfig.base.json',
+                    compilerOptions: { baseUrl: '../..' },
+                });
+
+                expect(getTsConfigPathMappings(tsconfigPath)).toEqual({ baseUrl: tempDir, paths });
+            });
+        });
     });
 });

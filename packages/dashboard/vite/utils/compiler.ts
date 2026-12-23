@@ -443,7 +443,7 @@ async function compileTypeScript({
 
         // Compute output path preserving directory structure relative to source root
         const relativePath = path.relative(sourceRoot, filePath);
-        const outputFilePath = path.join(outputPath, relativePath).replace(/\.tsx?$/, '.js');
+        const outputFilePath = toEmittedFileName(path.join(outputPath, relativePath));
 
         pendingEmits.push({ sourceFile: filePath, outputFilePath, outputText });
     }
@@ -601,9 +601,24 @@ async function registerTsConfigPaths(options: {
             : outputPath;
         const params: RegisterParams = {
             baseUrl: emittedBaseUrl,
-            paths: tsConfigInfo.paths,
+            paths: toEmittedPaths(tsConfigInfo.paths),
         };
         logger.debug(`Registering tsconfig paths: ${JSON.stringify(params, null, 2)}`);
         tsConfigPaths.register(params);
     }
+}
+
+/**
+ * The name of the file which `compileTypeScript` emits for a source file. Declaration files have no
+ * emitted file and keep their name.
+ */
+function toEmittedFileName(fileName: string): string {
+    return fileName.replace(/(?<!\.d)\.tsx?$/, '.js');
+}
+
+/** Points the targets of tsconfig `paths` at the emitted files. */
+function toEmittedPaths(paths: Record<string, string[]>): Record<string, string[]> {
+    return Object.fromEntries(
+        Object.entries(paths).map(([alias, targets]) => [alias, targets.map(toEmittedFileName)]),
+    );
 }

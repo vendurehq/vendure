@@ -128,8 +128,9 @@ export function registerTypeScript(options: RegisterTypeScriptOptions = {}): voi
 
 /**
  * Returns the `paths` of a tsconfig and the directory they are resolved from, in the form
- * expected by tsconfig-paths. Like TypeScript 7, `paths` are resolved relative to the
- * tsconfig file that declares them, which may be a config that this one `extends`.
+ * expected by tsconfig-paths. Like TypeScript 5 and 6, a `baseUrl` is used if there is one.
+ * Otherwise `paths` are resolved relative to the tsconfig file that declares them. Both
+ * options may come from a config that this one `extends`.
  */
 export function getTsConfigPathMappings(
     tsconfigPath: string,
@@ -138,9 +139,12 @@ export function getTsConfigPathMappings(
     if (!parsedOptions.paths) {
         return undefined;
     }
-    const pathsBasePath = (parsedOptions as Record<string, unknown>).pathsBasePath as string | undefined;
+    const { baseUrl, pathsBasePath } = parsedOptions as Record<string, unknown> as {
+        baseUrl?: string;
+        pathsBasePath?: string;
+    };
     return {
-        baseUrl: pathsBasePath ?? path.dirname(path.resolve(tsconfigPath)),
+        baseUrl: baseUrl ?? pathsBasePath ?? path.dirname(path.resolve(tsconfigPath)),
         paths: parsedOptions.paths,
     };
 }
