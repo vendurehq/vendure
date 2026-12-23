@@ -1,5 +1,6 @@
 import { CommandContext, fail, failed, incomplete, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import type { Finding } from '../preflight.js';
 import { loadV4ProjectCore } from '../upgrade-core.js';
@@ -72,7 +73,7 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
             findings = checked;
         }
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         // Closed before the migrations are generated: on SQLite, an open read would block them
         await target.connection.close();

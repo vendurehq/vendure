@@ -1,5 +1,6 @@
 import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { detectUpgradeState } from '../phase.js';
 import { BACKUP_CONSENT, backupConsentPreview } from '../preflight.js';
 import type { UpgradeInput } from '../upgrade-input.js';
@@ -30,7 +31,7 @@ export async function plan(input: UpgradeInput, ctx: CommandContext): Promise<Co
             requiredConsents: phase === 'finish-pending' ? [BACKUP_CONSENT] : [],
         };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

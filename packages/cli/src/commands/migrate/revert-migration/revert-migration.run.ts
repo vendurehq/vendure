@@ -1,5 +1,6 @@
 import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../shared/describe-error.js';
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
 import { lastAppliedMigration, openMigrationProject } from '../migration-project.js';
 
@@ -16,7 +17,7 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
     try {
         migration = await lastAppliedMigration(config);
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     }
     if (migration === null) {
         return { reverted: false, migration: null };
@@ -25,7 +26,7 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
     try {
         await withCoreRunningInCli(() => requireProjectCore(ctx.cwd).revertLastMigration(config));
     } catch (e) {
-        return fail(revertFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(revertFailed, { message: describeError(e) });
     }
     return { reverted: true, migration };
 }

@@ -2,6 +2,7 @@ import { CommandContext, CommandNeed, ErrorResult, fail, isErrorResult } from '@
 import type { V4UpgradeDecisions } from '@vendure/common/lib/upgrade-steps';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import type { Finding } from '../preflight.js';
 import { decisionNeed } from '../preview/upgrade-preview.findings.js';
@@ -97,7 +98,7 @@ export async function checkBeforeGenerate(
         );
         return isErrorResult(previews) ? previews : previews.findings;
     } catch (e) {
-        return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(generateFailed, { message: describeError(e) });
     }
 }
 
@@ -141,7 +142,7 @@ export async function writeUpgradeMigrations(
             }),
         );
     } catch (e) {
-        return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(generateFailed, { message: describeError(e) });
     }
     return pendingUpgradeFiles(outputDir, executed);
 }

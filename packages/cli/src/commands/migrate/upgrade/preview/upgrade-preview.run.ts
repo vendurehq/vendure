@@ -15,6 +15,7 @@ import type { UpgradePreviewOptions } from '@vendure/core/upgrade';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import {
     loadUpgradePreviews,
     UpgradePreviewModule,
@@ -53,7 +54,7 @@ export async function run(input: UpgradePreviewInput, ctx: CommandContext) {
     try {
         sellerChannels = sellerChannelOverrides(input);
     } catch (e) {
-        return fail(previewFailed, { message: errorMessage(e) });
+        return fail(previewFailed, { message: describeError(e) });
     }
     const compareFile = input.compare ? path.resolve(ctx.cwd, input.compare) : undefined;
     const saved = compareFile ? readSavedCounts(compareFile) : undefined;
@@ -78,7 +79,7 @@ export async function run(input: UpgradePreviewInput, ctx: CommandContext) {
         }
         output = result;
     } catch (e) {
-        return fail(previewFailed, { message: errorMessage(e) });
+        return fail(previewFailed, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

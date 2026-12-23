@@ -1,5 +1,6 @@
 import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../shared/describe-error.js';
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
 import { defaultMigrationDir, openMigrationProject } from '../migration-project.js';
 
@@ -30,7 +31,7 @@ export async function run(
             }),
         );
     } catch (e) {
-        return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(generateFailed, { message: describeError(e) });
     }
     return { file: file ?? null, outputDir };
 }

@@ -1,6 +1,7 @@
 import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { upgradeOutputDir, upgradeRolling } from '../generate/generate-upgrade.js';
 import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { databaseIdentity } from '../upgrade-database.js';
@@ -51,7 +52,7 @@ export async function plan(
             requiredConsents: work ? [REHEARSE_CONSENT] : [],
         };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

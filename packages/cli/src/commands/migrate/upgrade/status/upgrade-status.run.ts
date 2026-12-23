@@ -1,5 +1,6 @@
 import { CommandContext, fail, failed, isErrorResult } from '@vendure/common/lib/command';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { upgradeEntityMapping } from '../decisions-file.js';
 import { detectUpgradeState } from '../phase.js';
 import { runPreflight } from '../preflight.js';
@@ -45,7 +46,7 @@ export async function run(input: UpgradeInput, ctx: CommandContext) {
             },
         };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         await target.connection.close();
     }

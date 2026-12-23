@@ -166,9 +166,10 @@ function generateMigration(
 
 /**
  * `runMigrations()`: runs the upgrade migrations of the folder that have not run, in order, and
- * records each. `failIn` makes the migration of that part fail, as a failed statement would.
+ * records each. `failIn` makes the migration of that part fail, as a failed statement would, or with
+ * the error `failWith`.
  */
-function runMigrations(state: { failIn?: string; rolling?: boolean } = {}) {
+function runMigrations(state: { failIn?: string; failWith?: Error; rolling?: boolean } = {}) {
     return vi.fn(
         (
             _config: unknown,
@@ -180,7 +181,9 @@ function runMigrations(state: { failIn?: string; rolling?: boolean } = {}) {
                 const name = className(file.part, file.timestamp);
                 options?.onMigration?.({ migration: name, state: 'started' });
                 if (file.part === state.failIn) {
-                    return Promise.reject(new Error('Deadlock found when trying to get lock'));
+                    return Promise.reject(
+                        state.failWith ?? new Error('Deadlock found when trying to get lock'),
+                    );
                 }
                 recordMigration(name);
                 options?.onMigration?.({ migration: name, state: 'done' });
@@ -541,6 +544,28 @@ describe('vendure migrate upgrade run', () => {
         expect(project.core.runMigrations).not.toHaveBeenCalled();
     });
 
+    // OSS-2097 — only "Cannot convert undefined or null to object" was printed
+    it('prints where a bug of the code is, and that it is one', async () => {
+        createV3Database();
+        let bug: Error | undefined;
+        try {
+            Object.keys(undefined as any);
+        } catch (e) {
+            bug = e as Error;
+        }
+        // Core names the step that failed, and has the error itself as the cause.
+        const failWith = Object.assign(new Error(`The step "moveRows" failed. ${bug?.message ?? ''}`), {
+            cause: bug,
+        });
+        project.core.runMigrations = runMigrations({ failIn: '3-data', failWith });
+
+        const { envelope } = await runUpgrade();
+
+        expect(envelope.error?.message).toContain('The step "moveRows" failed. Cannot convert undefined');
+        expect(envelope.error?.message).toMatch(/at .*upgrade-generate-run\.spec\.ts:\d+/);
+        expect(envelope.error?.message).toContain('probably a bug');
+    });
+
     it('names the failed migration, and continues with it when run again', async () => {
         createV3Database();
         project.core.runMigrations = runMigrations({ failIn: '3-data' });
@@ -551,6 +576,7 @@ describe('vendure migrate upgrade run', () => {
         expect(failed.envelope.error?.code).toBe('migrate.upgrade-run-failed');
         expect(failed.envelope.error?.message).toContain('V4Upgrade3Data1700000000003');
         expect(failed.envelope.error?.message).toContain('skips the data it migrated');
+        expect(failed.envelope.error?.message).not.toContain('probably a bug');
         expect(executedMigrations()).toEqual([
             'V4Upgrade1Prepare1700000000001',
             'V4Upgrade2Schema1700000000002',

@@ -548,10 +548,12 @@ export async function migrateChannelsFromV3(
             stepResult = await step.run();
         } catch (e: unknown) {
             const ran = result.stepsRun.length ? result.stepsRun.join(', ') : 'none';
-            throw new Error(
+            const error = new Error(
                 `migrateChannelsFromV3: the step "${step.name}" failed. Steps which ran before it: ${ran}. ` +
                     `${e instanceof Error ? e.message : String(e)}`,
             );
+            // The CLI prints the stack of the cause when it is a bug, such as a TypeError.
+            throw Object.assign(error, { cause: e });
         }
         if (stepResult === undefined) {
             result.stepsSkipped.push(step.name);

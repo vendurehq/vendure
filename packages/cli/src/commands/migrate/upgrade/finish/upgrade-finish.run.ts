@@ -3,6 +3,7 @@ import type { VendureLogger } from '@vendure/core';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { configOfTarget, loadV4ProjectCore, V4ProjectCore } from '../upgrade-core.js';
 import type { UpgradeInput } from '../upgrade-input.js';
@@ -93,7 +94,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
         ctx.progress('Running the finish migration');
         migrationsRan = await withCoreRunningInCli(() => core.runMigrations({ ...config, logger }));
     } catch (e) {
-        return fail(finishFailed, { message: e instanceof Error ? e.message : String(e) });
+        return fail(finishFailed, { message: describeError(e) });
     }
     if (!migrationsRan.some(name => FINISH_CLASS.test(name))) {
         return fail(finishMigrationNotLoaded, { file: migrationFile ?? outputDir });
@@ -123,7 +124,7 @@ async function readTarget(
         }
         return { target, database, executed: await target.connection.reader.executedMigrations() };
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     } finally {
         // Closed before the migration runs: on SQLite, an open read would block its writes
         await target.connection.close();

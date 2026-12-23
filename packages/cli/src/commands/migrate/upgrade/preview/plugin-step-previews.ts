@@ -9,9 +9,9 @@ import {
 } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { requireFromProject } from '../../../../shared/project-core.js';
 import type { Finding } from '../preflight.js';
-import { errorMessage } from '../upgrade.errors.js';
 
 import type { UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
@@ -79,7 +79,7 @@ export async function previewPluginSteps(
         try {
             module = requireFromProject<Record<string, unknown>>(step.import, cwd);
         } catch (e) {
-            findings.push(stepMissing(step, `${step.import} cannot be loaded: ${errorMessage(e)}`));
+            findings.push(stepMissing(step, `${step.import} cannot be loaded: ${describeError(e)}`));
             continue;
         }
         if (typeof module[step.export] !== 'function') {
@@ -98,7 +98,7 @@ export async function previewPluginSteps(
         try {
             result = await preview(queryRunner, upgradeStepOptions(step, decisions));
         } catch (e) {
-            findings.push(previewFailed(step, `The preview of ${name} failed: ${errorMessage(e)}`));
+            findings.push(previewFailed(step, `The preview of ${name} failed: ${describeError(e)}`));
             continue;
         }
         if (!isStepPreview(result)) {

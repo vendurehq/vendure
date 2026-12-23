@@ -1,6 +1,7 @@
 import { ErrorResult, fail } from '@vendure/common/lib/command';
 import type { V4UpgradeVerification } from '@vendure/core/upgrade';
 
+import { describeError } from '../../../../shared/describe-error.js';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import { Finding, PREFLIGHT_CODES, runPreflight } from '../preflight.js';
@@ -74,7 +75,7 @@ export async function verifyUpgradedDatabase(
                 }),
             );
         } catch (e) {
-            return fail(verifyFailed, { message: e instanceof Error ? e.message : String(e) });
+            return fail(verifyFailed, { message: describeError(e) });
         }
     }
     const counts = verification?.counts ? verifyCounts(verification.counts) : null;

@@ -8,6 +8,7 @@ import {
 import type { VendureConfig } from '@vendure/core';
 import type { DataSourceOptions } from 'typeorm';
 
+import { describeError } from '../../../shared/describe-error.js';
 import { requireFromProject } from '../../../shared/project-core.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../../shared/project-root.js';
 import { defaultMigrationDir, openMigrationProject } from '../migration-project.js';
@@ -127,7 +128,7 @@ export async function openUpgradeTarget(
     try {
         connection = await openUpgradeConnection(options, ctx.cwd, configured !== undefined);
     } catch (e) {
-        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+        return fail(databaseUnreadable, { message: describeError(e) });
     }
     return {
         connection,
