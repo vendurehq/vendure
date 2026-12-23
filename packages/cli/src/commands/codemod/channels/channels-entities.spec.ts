@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { report } from '../shared/report.js';
 
 import { ApiMessages } from './api-breaks.js';
-import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+import { channelsMigration, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 import { findCurrentUserChannels, flagCurrentUserChannelsInFile } from './current-user-documents.js';
 import { EntityMessages, updateCoreImports } from './entity-shapes.js';
 import { EntityShape, readMappingFile, writeStarterMapping } from './mapping-file.js';
@@ -615,5 +615,54 @@ describe('the mapping file', () => {
         expect(() => readMappingFile(dir)).toThrow(/must be a JSON object/);
         fs.writeFileSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), '{');
         expect(() => readMappingFile(dir)).toThrow(/not valid JSON/);
+    });
+});
+
+describe('the summary of a run', () => {
+    let dir: string;
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-channels-'));
+        const core = path.join(dir, 'node_modules/@vendure/core');
+        fs.outputFileSync(path.join(core, 'index.d.ts'), VENDURE_CORE);
+        fs.outputJsonSync(path.join(core, 'package.json'), { name: '@vendure/core', types: 'index.d.ts' });
+        fs.outputFileSync(path.join(dir, 'node_modules/typeorm/index.d.ts'), TYPEORM);
+        fs.outputJsonSync(path.join(dir, 'tsconfig.json'), {
+            compilerOptions: { strict: true, moduleResolution: 'node', experimentalDecorators: true },
+            include: ['src'],
+        });
+        vi.mocked(report.info).mockClear();
+    });
+    afterEach(() => fs.removeSync(dir));
+
+    const lastWarning = () => vi.mocked(report.warn).mock.calls.at(-1)?.[0];
+
+    // OSS-2095: the second run repeated the counts of the first
+    it('counts the comments which are in the files, and those the run added', async () => {
+        fs.outputFileSync(path.join(dir, 'src/brand.ts'), brandEntity());
+        fs.outputFileSync(
+            path.join(dir, 'src/service.ts'),
+            `import { RequestContext } from '@vendure/core';
+declare const ctx: RequestContext;
+// TODO(v4-channels): an earlier version of the codemod wrote this
+console.log(ctx.channelId);
+const text = 'about // TODO(vendure-v4): in a string';
+`,
+        );
+        fs.outputFileSync(path.join(dir, 'src/me.graphql'), 'query { me { channels { id } } }\n');
+        fs.outputJsonSync(path.join(dir, 'vendure-v4-entities.json'), { Brand: 'StoreRecord' });
+
+        await channelsMigration(dir);
+        expect(lastWarning()).toContain('4 TODO comments in 3 files need a manual update, 3 of them new.');
+
+        // The rewritten entity is no longer found, but its comment is still in the file
+        fs.outputFileSync(path.join(dir, 'src/late.ts'), brandEntity().replace('class Brand', 'class Late'));
+        await channelsMigration(dir);
+        expect(lastWarning()).toContain('5 TODO comments in 4 files need a manual update, 1 of them new.');
+
+        vi.mocked(report.info).mockClear();
+        await channelsMigration(dir);
+        expect(vi.mocked(report.info).mock.calls.at(-1)?.[0]).toContain(
+            'Nothing to change. 5 TODO comments in 4 files are left from an earlier run.',
+        );
     });
 });

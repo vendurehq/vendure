@@ -48,6 +48,8 @@ export const LEGACY_FLAG_PREFIXES = [
     '// TODO(v4-channels P1-6):',
 ];
 
+const TODO_COMMENT = /^[ \t]*(?:\/\/|#) TODO\((?:vendure-v4|v4-channels)[^)]*\):/gm;
+
 /**
  * Matches a file which may hold something for the rules: each name they look for contains one of
  * these. A file without a match is skipped, since walking and type checking every file of a large
@@ -163,10 +165,15 @@ export async function channelsMigration(targetPath?: string) {
     }
 
     let rewritten = 0;
-    let flagged = 0;
     let comments = 0;
+    let todoComments = 0;
+    let filesWithTodo = 0;
+    const countTodoComments = (text: string) => {
+        const count = text.match(TODO_COMMENT)?.length ?? 0;
+        todoComments += count;
+        filesWithTodo += count ? 1 : 0;
+    };
     let filesRewritten = 0;
-    let filesFlagged = 0;
     const unmapped: string[] = [];
     const transform = (sourceFile: SourceFile) => {
         const result = transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
@@ -182,20 +189,20 @@ export async function channelsMigration(targetPath?: string) {
             continue;
         }
         rewritten += result.rewritten;
-        flagged += result.flagged;
         unmapped.push(...result.unmapped);
         comments += result.comments;
         if (result.rewritten > 0) {
             filesRewritten++;
-        }
-        if (result.flagged > 0) {
-            filesFlagged++;
         }
         if (result.rewritten + result.comments > 0) {
             report.info(
                 `Updated: ${filePath} (${result.rewritten} places rewritten, ${result.flagged} flagged)`,
             );
         }
+    }
+
+    for (const sourceFile of sourceFiles) {
+        countTodoComments(sourceFile.getFullText());
     }
 
     for (const filePath of graphqlFiles) {
@@ -213,10 +220,9 @@ export async function channelsMigration(targetPath?: string) {
         });
         if (added) {
             comments += added;
-            flagged += added;
-            filesFlagged++;
             report.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
         }
+        countTodoComments(await fs.readFile(filePath, 'utf-8'));
     }
     const addedToMapping = writeStarterMapping(projectDir, mapping, unmapped);
     if (addedToMapping.length) {
@@ -229,9 +235,8 @@ export async function channelsMigration(targetPath?: string) {
 
     if (rewritten + comments === 0) {
         report.info(
-            flagged > 0
-                ? `Nothing to change. ${flagged} places flagged on an earlier run are marked "TODO(vendure-v4)", ` +
-                      'or "TODO(v4-channels)" by an earlier version, until updated by hand.'
+            todoComments > 0
+                ? `Nothing to change. ${todoComments} TODO comments in ${filesWithTodo} files are left from an earlier run. ${SEARCH_HINT}`
                 : 'Nothing to change: no channel reads, ChannelAware entities or changed APIs found.',
         );
         return;
@@ -239,13 +244,15 @@ export async function channelsMigration(targetPath?: string) {
     report.progress('Saving changes...');
     await project.save();
     report.info(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
-    if (flagged > 0) {
+    if (todoComments > 0) {
         report.warn(
-            `${flagged} places in ${filesFlagged} files need a manual update. ` +
-                'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.',
+            `${todoComments} TODO comments in ${filesWithTodo} files need a manual update, ${comments} of them new. ${SEARCH_HINT}`,
         );
     }
 }
+
+const SEARCH_HINT =
+    'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.';
 
 export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
 
