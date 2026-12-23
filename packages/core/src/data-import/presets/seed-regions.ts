@@ -103,7 +103,7 @@ export async function seedRegions(
             results.push(result);
         }
         await assertDefaultMarketsHaveTaxZone(connection, txCtx);
-        await renameNewDefaultMarket(app, txCtx, regions, results);
+        await renameNewDefaultMarket(app, contexts, storeIds, regions, results);
 
         const now = new Date().toISOString();
         // A preset has no work after the commit, so the part is complete at once.
@@ -125,11 +125,13 @@ export async function seedRegions(
 
 /**
  * Gives the default Market that a new install made the code of its region, which is the code that the
- * other regions of a project have. A customer of a storefront can see the code.
+ * other regions of a project have. A customer of a storefront can see the code. The Market keeps its
+ * code when another region, or another Market of its Store, has the new one.
  */
 async function renameNewDefaultMarket(
     app: INestApplicationContext,
-    ctx: RequestContext,
+    contexts: Map<string, RequestContext>,
+    storeIds: ID[],
     regions: CreateRecordRegion[],
     results: MarketRegionResult[],
 ): Promise<void> {
@@ -141,7 +143,15 @@ async function renameNewDefaultMarket(
     }
     const { preset, options } = regions[index];
     const code = preset === 'single-country' && options.country ? options.country.toLowerCase() : preset;
-    const isTaken = [...regions, ...results].some(({ marketCode }) => marketCode === code);
+    const storeId = storeIds[index];
+    const ctx = contexts.get(String(storeId));
+    if (!ctx || regions.some(({ marketCode }) => marketCode === code)) {
+        return;
+    }
+    const isTaken = await app
+        .get(TransactionalConnection)
+        .getRepository(ctx, Market)
+        .exists({ where: { storeId, code } });
     if (isTaken) {
         return;
     }

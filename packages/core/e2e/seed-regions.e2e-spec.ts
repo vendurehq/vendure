@@ -190,6 +190,14 @@ describe('seedRegions()', () => {
         );
     });
 
+    it('keeps the code of the first Market when the structure created a Market with the new code', async () => {
+        await seedPack(server.app, 'structure', ...ukMarketPack);
+
+        await seedRegions(server.app, [{ preset: 'uk', options: {} }]);
+
+        expect((await findMarkets()).map(m => m.code)).toEqual([DEFAULT_MARKET_CODE, 'uk']);
+    });
+
     it('sets up the Market that the structure created', async () => {
         await seedPack(server.app, 'structure', ...ukMarketPack);
 
