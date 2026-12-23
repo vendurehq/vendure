@@ -31,6 +31,8 @@ export declare class Product extends VendureEntity { channels: Channel[] }
 export declare class Facet extends VendureEntity { channels: Channel[] }
 export declare class ProductVariant extends VendureEntity { channels: Channel[] }
 export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
+export declare class StockLocation extends VendureEntity { channels: Channel[] }
+export declare class ProductOption extends VendureEntity { channels: Channel[] }
 export declare class Order extends VendureEntity { channels: Channel[] }
 export declare class Customer extends VendureEntity { channels: Channel[] }
 export declare class Role extends VendureEntity { channels: Channel[] }
@@ -94,9 +96,9 @@ project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE)
 
 const PREAMBLE = `import {
     CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, Facet, DEFAULT_LANGUAGE_CODE, idsAreEqual,
-    ListQueryBuilder, MutableRequestContext, Order, Product, ProductVariant, ProductVariantPrice,
+    ListQueryBuilder, MutableRequestContext, Order, Product, ProductOption, ProductVariant, ProductVariantPrice,
     RequestContext, RequestContextCacheService, resolveOutOfStockThreshold, Role, RoleService,
-    TaxZoneStrategy, TransactionalConnection,
+    StockLocation, TaxZoneStrategy, TransactionalConnection,
 } from '@vendure/core';
 declare const ctx: RequestContext;
 declare const connection: TransactionalConnection;
@@ -582,8 +584,8 @@ async function load() {
         expect(rewritten).toBe(4);
         expect(flagged).toBe(0);
         expect(text).toContain('findOneInChannel(ctx, Product, 1, ctx.storeId)');
-        expect(text).toContain('{ channelId: ctx.storeId }');
-        expect(text).toContain('{ ctx, channelId: ctx.storeId }');
+        expect(text).toContain('getEntityOrThrow(ctx, Order, 1, { storeId: ctx.storeId })');
+        expect(text).toContain('{ ctx, storeId: ctx.storeId }');
         expect(text).toContain('channels: { id: ctx.storeId }');
     });
 
@@ -602,7 +604,7 @@ async function load() {
             note + '\n    await connection.findOneInChannel(ctx, Facet, 1, ctx.storeId);',
         );
         expect(first.text).toContain(
-            ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
+            ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { storeId: ctx.storeId });',
         );
         expect(first.text.split(note).length).toBe(2);
         expect(first.reads.map(r => r.notes)).toEqual([
@@ -631,8 +633,36 @@ connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId! });
 connection.findOneInChannel(ctx, Order, 1, ctx.channel!.id);
 `);
         expect(rewritten).toBe(2);
-        expect(text).toContain('{ channelId: ctx.storeId! }');
+        expect(text).toContain('{ storeId: ctx.storeId! }');
         expect(text).toContain('findOneInChannel(ctx, Order, 1, ctx.storeId)');
+    });
+
+    // OSS-2095: v4 has no channelId option, only storeId
+    it('renames the channelId option around a condition, a cast and ctx.channel.id', () => {
+        const { text, rewritten } = transform(`
+declare const isShop: boolean;
+connection.getEntityOrThrow(ctx, Product, 1, { channelId: isShop ? ctx.channelId : undefined });
+connection.getEntityOrThrow(ctx, StockLocation, 1, { channelId: ctx.channelId as string });
+listQueryBuilder.build(Order, {}, { ctx, channelId: ctx.channel.id });
+`);
+        expect(rewritten).toBe(3);
+        expect(text).toContain('Product, 1, { storeId: isShop ? ctx.storeId : undefined }');
+        expect(text).toContain('StockLocation, 1, { storeId: ctx.storeId as string }');
+        expect(text).toContain('build(Order, {}, { ctx, storeId: ctx.storeId }');
+        expect(text).not.toContain('Product, 1, { channelId');
+    });
+
+    it('flags the channelId option for a core entity which v4 does not scope to Stores', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+connection.getEntityOrThrow(ctx, Facet, 1, { channelId: ctx.channelId });
+listQueryBuilder.build(ProductOption, {}, { ctx, channelId: ctx.channelId });
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(2);
+        expect(text).toMatch(/TODO\(vendure-v4\): Facet .*owners.*\nconnection\.getEntityOrThrow/);
+        expect(text).toMatch(/TODO\(vendure-v4\): ProductOption .*parent.*\nlistQueryBuilder\.build/);
+        expect(text).toContain('Facet, 1, { channelId: ctx.channelId }');
+        expect(transformSourceFile(sourceFile).comments).toBe(0);
     });
 
     it('only treats the core channel query methods as queries', () => {
