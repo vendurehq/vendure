@@ -8,27 +8,88 @@ import { Plugin } from 'vite';
  * `lucide-react`, from the `@vendure/dashboard` package. It covers only the packages that
  * `@vendure/dashboard` declares in its `dependencies`.
  *
- * npm puts the dashboard's dependencies at the top of `node_modules`, where every extension finds
- * them. A strict `node_modules` layout (pnpm) hides them from any package that does not declare them.
+ * Without this, such an import gets whichever version `node_modules` has within reach. With npm, that
+ * can be the version of another app in the same workspace, such as a storefront. In a strict
+ * `node_modules` layout (pnpm), it can also be none.
  *
- * The plugin has no `enforce`, so its `resolveId` runs after Vite's own resolver, and only for an
- * import which that resolver could not find. A version that the plugin or the project declares is
- * therefore used. The packages that must have one instance (see `sharedPackageNames`) do not go
- * through this fallback: `viteConfigPlugin` lists them in `resolve.dedupe`.
+ * A version that the extension's own package or the project declares is used, unless it is not
+ * installed. The packages that must have one instance (see `sharedPackageNames`) always come from
+ * the dashboard: `viteConfigPlugin` lists them in `resolve.dedupe`.
  */
 export function dependencyFallbackPlugin({ packageRoot }: { packageRoot: string }): Plugin {
     const packageJsonPath = path.join(packageRoot, 'package.json');
-    const { dependencies = {} } = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+    const { dependencies = {} } = readPackageJson(packageJsonPath) ?? {};
     const dashboardDependencies = new Set(Object.keys(dependencies));
+    const declaredPackages = createDeclaredPackagesReader();
     return {
         name: 'vendure:dependency-fallback',
-        resolveId(source, importer, options) {
-            if (!importer || !dashboardDependencies.has(getPackageName(source))) {
+        // Before Vite's own resolver, which would accept an undeclared package of any version
+        enforce: 'pre',
+        async resolveId(source, importer, options) {
+            const packageName = getPackageName(source);
+            if (!importer || !dashboardDependencies.has(packageName)) {
                 return;
             }
-            return this.resolve(source, packageJsonPath, { ...options, skipSelf: true });
+            const importerFile = importer.split('?')[0];
+            if (!path.isAbsolute(importerFile)) {
+                return;
+            }
+            const resolveOptions = { ...options, skipSelf: true };
+            if (declaredPackages(path.dirname(importerFile)).has(packageName)) {
+                const declared = await this.resolve(source, importer, resolveOptions);
+                if (declared) {
+                    return declared;
+                }
+            }
+            return this.resolve(source, packageJsonPath, resolveOptions);
         },
     };
+}
+
+/**
+ * Returns a function that gives the packages which the code in a directory may import: those that
+ * the package.json files above it declare, and the packages of these files themselves. The search
+ * ends at `node_modules`, so that an installed package does not get the packages of the project.
+ */
+function createDeclaredPackagesReader(): (dir: string) => Set<string> {
+    const cache = new Map<string, Set<string>>();
+    return function read(dir: string): Set<string> {
+        const cached = cache.get(dir);
+        if (cached) {
+            return cached;
+        }
+        const parent = path.dirname(dir);
+        const isTop = parent === dir || path.basename(dir) === 'node_modules';
+        const declared = new Set(isTop ? [] : read(parent));
+        const packageJson = isTop ? undefined : readPackageJson(path.join(dir, 'package.json'));
+        if (packageJson) {
+            for (const name of [
+                packageJson.name,
+                ...Object.keys(packageJson.dependencies ?? {}),
+                ...Object.keys(packageJson.devDependencies ?? {}),
+                ...Object.keys(packageJson.peerDependencies ?? {}),
+                ...Object.keys(packageJson.optionalDependencies ?? {}),
+            ]) {
+                if (name) {
+                    declared.add(name);
+                }
+            }
+        }
+        cache.set(dir, declared);
+        return declared;
+    };
+}
+
+interface PackageJson {
+    name?: string;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+}
+
+function readPackageJson(file: string): PackageJson | undefined {
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : undefined;
 }
 
 /** `@scope/name/sub/path` -> `@scope/name` */
