@@ -6,6 +6,7 @@ import {
     ComponentRef,
     ElementRef,
     HostListener,
+    inject,
     Input,
     ViewChild,
 } from '@angular/core';
@@ -43,6 +44,7 @@ export class DataTableFiltersComponent implements AfterViewInit {
     protected selectedFilter: DataTableFilter | undefined;
     protected customComponent?: ComponentRef<FormInputComponent>;
     protected hotkeyEnabled = true;
+    private elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
     @HostListener('window:keydown.f', ['$event'])
     onFKeyPress(event: KeyboardEvent) {
@@ -67,7 +69,6 @@ export class DataTableFiltersComponent implements AfterViewInit {
     constructor(
         private i18nService: I18nService,
         private changeDetectorRef: ChangeDetectorRef,
-        private elementRef: ElementRef<HTMLElement>,
     ) {}
 
     ngAfterViewInit() {
