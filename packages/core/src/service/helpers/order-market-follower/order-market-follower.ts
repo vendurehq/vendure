@@ -86,8 +86,9 @@ export class OrderMarketFollower {
     /**
      * The lines of the Order that can't be bought in `market`, checked as the Order would be in it:
      * the lines that its assortment leaves out, and those with no price there. A line of a kit is
-     * checked as its kit. What does not depend on the Market, such as the listing in the Store and
-     * the stock, is left to `OrderService.checkOrderLines()`.
+     * checked as its kit. What does not depend on the Market is left to
+     * `OrderService.checkOrderLines()`: the listing in the Store, the stock, and the assortment of
+     * the SalesChannel, which the Order keeps when it moves.
      */
     async findLinesUnpurchasableIn(
         ctx: RequestContext,
@@ -97,7 +98,7 @@ export class OrderMarketFollower {
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
         const targetCtx = await this.requestContextService.forOrderMarket(ctx, target);
         const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
-        // The checks of the assortment are batched into one query
+        // Started together, because the StoreEnabledChecker batches the checks of one tick
         const lines = await Promise.all(
             order.lines
                 .filter(line => line.quantity > 0)

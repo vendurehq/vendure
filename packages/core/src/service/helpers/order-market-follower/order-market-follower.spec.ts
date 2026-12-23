@@ -11,7 +11,11 @@ describe('OrderMarketFollower.findLinesUnpurchasableIn()', () => {
     const market = { id: 2, storeId: 1 } as Market;
     const targetCtx = { name: 'in the new Market' };
 
-    function setup(idsNotInMarket: number[], idsWithoutPrice: number[] = []) {
+    function setup(
+        gatedIds: number[],
+        idsWithoutPrice: number[] = [],
+        gateReason: 'NOT_IN_MARKET' | 'NOT_IN_SALES_CHANNEL' = 'NOT_IN_MARKET',
+    ) {
         const forOrderMarket = vi.fn().mockResolvedValue(targetCtx);
         const findUnpurchasableLine = vi.fn((_ctx, _order, [{ variant }]) =>
             Promise.resolve(
@@ -21,7 +25,7 @@ describe('OrderMarketFollower.findLinesUnpurchasableIn()', () => {
             ),
         );
         const getCatalogGateReason = vi.fn((_ctx, variant: { id: number }) =>
-            Promise.resolve(idsNotInMarket.includes(variant.id) ? 'NOT_IN_MARKET' : undefined),
+            Promise.resolve(gatedIds.includes(variant.id) ? gateReason : undefined),
         );
         const follower = new OrderMarketFollower(
             {} as any,
@@ -49,11 +53,11 @@ describe('OrderMarketFollower.findLinesUnpurchasableIn()', () => {
             const found = await follower.findLinesUnpurchasableIn({} as RequestContext, order, market);
             return found.map(({ line, error }) => [line.id, error.productVariantId, error.reason]);
         };
-        return { find, forOrderMarket, getCatalogGateReason };
+        return { find, forOrderMarket, getCatalogGateReason, findUnpurchasableLine };
     }
 
     it('finds the lines that the assortment leaves out and those without a price', async () => {
-        const { find, forOrderMarket, getCatalogGateReason } = setup([10], [20]);
+        const { find, forOrderMarket, getCatalogGateReason, findUnpurchasableLine } = setup([10], [20]);
         const lines = [
             { id: 1, variantId: 10 },
             { id: 2, variantId: 20 },
@@ -65,6 +69,16 @@ describe('OrderMarketFollower.findLinesUnpurchasableIn()', () => {
         ]);
         expect(forOrderMarket).toHaveBeenCalledTimes(1);
         expect(getCatalogGateReason.mock.calls.every(([ctx]) => ctx === targetCtx)).toBe(true);
+        // The price is only checked for the lines in the assortment
+        expect(findUnpurchasableLine.mock.calls.map(([ctx, , [{ variant }]]) => [ctx, variant.id])).toEqual([
+            [targetCtx, 20],
+            [targetCtx, 30],
+        ]);
+    });
+
+    it('leaves the assortment of the SalesChannel to the check of the Order', async () => {
+        const { find } = setup([10], [], 'NOT_IN_SALES_CHANNEL');
+        expect(await find([{ id: 1, variantId: 10 }])).toEqual([]);
     });
 
     it('checks a line of a kit as its kit', async () => {
