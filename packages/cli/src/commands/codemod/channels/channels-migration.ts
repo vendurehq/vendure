@@ -21,6 +21,7 @@ import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './c
 import {
     EntityMessages,
     EntityShapePlan,
+    mappedEntity,
     planEntityShapes,
     PlannedFlag,
     removeStaleFlags,
@@ -364,12 +365,19 @@ export function transformSourceFile(
             // and the generic flag of an earlier run is removed
             const uninferred = new RegExp(`^(\\w+): ${UNINFERRED_SCOPE}`).exec(decision.message);
             const entityName = uninferred?.[1];
-            const shape = entityName ? options.entityShapes?.get(entityName) : undefined;
+            const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
+            const entity = entityName
+                ? mappedEntity(
+                      statement
+                          ?.getDescendantsOfKind(SyntaxKind.Identifier)
+                          .find(identifier => identifier.getText() === entityName),
+                      options.entityShapes ?? new Map(),
+                  )
+                : undefined;
             let message = decision.message;
-            if (entityName && shape) {
-                message = EntityMessages.query[shape](entityName);
+            if (entity) {
+                message = EntityMessages.query[entity.shape](entity.name);
                 const staleFlag = [`${entityName}: ${UNINFERRED_SCOPE}`];
-                const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
                 for (const edit of [
                     ...removeStaleFlags(access, staleFlag),
                     ...(statement ? removeStaleFlags(statement, staleFlag) : []),

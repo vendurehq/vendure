@@ -7,6 +7,7 @@ import {
     PropertyDeclaration,
     SourceFile,
     SyntaxKind,
+    Type,
 } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
@@ -206,16 +207,17 @@ function planRelationPaths(sourceFile: SourceFile, shapes: Map<string, EntitySha
         .filter(property => property.getName() === 'channels' && isInRelationsOption(property));
     for (const node of [...paths, ...relationKeys]) {
         const statement = node.getFirstAncestor(ancestor => Node.isStatement(ancestor));
-        const entities = new Set(
-            (statement?.getDescendantsOfKind(SyntaxKind.Identifier) ?? [])
-                .filter(identifier => shapes.has(identifier.getText()) && !isCoreSymbol(identifier))
-                .map(identifier => identifier.getText()),
-        );
+        const entities = new Map<string, EntityShape>();
+        for (const identifier of statement?.getDescendantsOfKind(SyntaxKind.Identifier) ?? []) {
+            const entity = mappedEntity(identifier, shapes);
+            if (entity) {
+                entities.set(entity.name, entity.shape);
+            }
+        }
         if (entities.size !== 1) {
             continue;
         }
-        const [name] = entities;
-        const shape = shapes.get(name) as EntityShape;
+        const [[name, shape]] = entities;
         plan.flags.push({ position: node.getStart(), message: EntityMessages.relationPath(name, shape) });
     }
 }
@@ -355,7 +357,7 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
         }
         // The read rules flagged the channel argument on an earlier run, above the call or, in a
         // call over several lines, above the argument
-        const staleFlag = [`${entity.name}: ${UNINFERRED_SCOPE}`];
+        const staleFlag = [`${call.getArguments()[1].getText()}: ${UNINFERRED_SCOPE}`];
         plan.edits.push(...removeStaleFlags(call, staleFlag));
         if (channelArgument) {
             plan.edits.push(...removeStaleFlags(channelArgument, staleFlag));
@@ -379,10 +381,12 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     }
     if (method === 'assignToCurrentChannel') {
         const argument = call.getArguments()[0];
-        const name = argument && getProjectClassName(argument);
-        const shape = name ? shapes.get(name) : undefined;
-        if (name && shape) {
-            plan.flags.push({ position: call.getStart(), message: EntityMessages.assign[shape](name) });
+        const entity = argument && findMappedEntity(argument.getType(), shapes);
+        if (entity) {
+            plan.flags.push({
+                position: call.getStart(),
+                message: EntityMessages.assign[entity.shape](entity.name),
+            });
         }
     } else if (CHANNEL_ASSIGNMENTS.has(method)) {
         const entity = mappedEntity(call.getArguments()[1], shapes);
@@ -395,25 +399,63 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     }
 }
 
-/** The mapped project entity a class argument such as `Brand` names. */
-function mappedEntity(
+interface MappedEntity {
+    name: string;
+    shape: EntityShape;
+}
+
+/** The mapped project entity a class argument such as `Brand` names, or a child entity class extends. */
+export function mappedEntity(
     argument: Node | undefined,
     shapes: Map<string, EntityShape>,
-): { name: string; shape: EntityShape } | undefined {
-    if (!argument || !Node.isIdentifier(argument) || isCoreSymbol(argument)) {
+): MappedEntity | undefined {
+    // Entity classes only: the type of a variable costs memory
+    if (!argument || !Node.isIdentifier(argument) || !shapes.size || !/^[A-Z]/.test(argument.getText())) {
+        return undefined;
+    }
+    if (isCoreSymbol(argument)) {
         return undefined;
     }
     const shape = shapes.get(argument.getText());
-    return shape ? { name: argument.getText(), shape } : undefined;
+    if (shape) {
+        return { name: argument.getText(), shape };
+    }
+    const [constructor] = argument.getType().getConstructSignatures();
+    return constructor && findMappedEntity(constructor.getReturnType(), shapes);
 }
 
-/** The name of the project class of an entity value, such as `brand: Brand`. */
-function getProjectClassName(node: Node): string | undefined {
-    const symbol = node.getType().getSymbol();
-    if (!symbol || getCoreSymbolName(node.getType())) {
+/**
+ * The mapped project entity of an entity value, such as `brand: Brand`. A child entity class
+ * (`@ChildEntity()`) has the shape of the nearest class it extends which is in the mapping file. The
+ * members of a union must have the same one.
+ */
+function findMappedEntity(type: Type, shapes: Map<string, EntityShape>, depth = 0): MappedEntity | undefined {
+    const value = type.getNonNullableType();
+    if (depth > 10 || getCoreSymbolName(value)) {
         return undefined;
     }
-    return symbol.getName();
+    if (value.isUnion()) {
+        const [first, ...others] = value
+            .getUnionTypes()
+            .map(member => findMappedEntity(member, shapes, depth + 1));
+        return others.every(other => other?.name === first?.name) ? first : undefined;
+    }
+    const constraint = value.isTypeParameter() ? value.getConstraint() : undefined;
+    if (constraint) {
+        return findMappedEntity(constraint, shapes, depth + 1);
+    }
+    const name = value.getSymbol()?.getName();
+    const shape = name ? shapes.get(name) : undefined;
+    if (name && shape) {
+        return { name, shape };
+    }
+    for (const base of value.getBaseTypes()) {
+        const entity = findMappedEntity(base, shapes, depth + 1);
+        if (entity) {
+            return entity;
+        }
+    }
+    return undefined;
 }
 
 function asContextChannelId(node: Node) {

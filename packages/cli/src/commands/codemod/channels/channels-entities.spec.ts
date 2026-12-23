@@ -256,6 +256,50 @@ channelService.assignToChannels(ctx, Brand, 1, [2]);
         expect(text).toContain(todo(EntityMessages.assignToChannels('Brand', 'StoreAware')));
     });
 
+    // OSS-2095: single table inheritance, where the mapped entity is the parent
+    it('finds the mapped entity of a child entity class', () => {
+        const { text, rewritten, flagged, again } = transform(
+            `${preamble}class Premium extends Brand {}
+class Gold extends Premium {}
+class Silver extends Brand {}
+class Unrelated {}
+declare const gold: Gold;
+declare const either: Gold | Silver;
+declare const unrelated: Unrelated;
+function assign<T extends Premium>(value: T) {
+    channelService.assignToCurrentChannel(value, ctx);
+}
+channelService.assignToCurrentChannel(gold, ctx);
+channelService.assignToCurrentChannel(either, ctx);
+channelService.assignToCurrentChannel(unrelated, ctx);
+channelService.assignToChannels(ctx, Gold, 1, [2]);
+connection.findOneInChannel(ctx, Gold, 1, ctx.channelId);
+connection.getRepository(ctx, Gold).find({ relations: ['channels'] });
+connection.getRepository(ctx, Gold).find({ where: { channels: { id: ctx.channelId } } });
+`,
+            { Brand: 'StoreRecord' },
+        );
+        expect(text.split(todo(EntityMessages.assign.StoreRecord('Brand'))).length).toBe(4);
+        expect(text).toContain(todo(EntityMessages.assignToChannels('Brand', 'StoreRecord')));
+        expect(text).toContain(todo(EntityMessages.relationPath('Brand', 'StoreRecord')));
+        expect(text).toContain('connection.findOneInStore(ctx, Gold, 1, ctx.storeId);');
+        expect(rewritten).toBe(1);
+        expect(text).toContain(todo(EntityMessages.query.StoreRecord('Brand')));
+        expect(flagged).toBe(6);
+        expect(again().comments).toBe(0);
+    });
+
+    it('uses the shape of a child entity class which has its own', () => {
+        const { text } = transform(
+            `${preamble}class Premium extends Brand {}
+declare const premium: Premium;
+channelService.assignToCurrentChannel(premium, ctx);
+`,
+            { Brand: 'StoreRecord', Premium: 'Owned' },
+        );
+        expect(text).toContain(todo(EntityMessages.assign.Owned('Premium')));
+    });
+
     it('removes the flags of an earlier run once the entity is mapped', () => {
         const code =
             brandEntity() +
