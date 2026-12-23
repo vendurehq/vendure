@@ -117,14 +117,29 @@ describe('seedRegions()', () => {
         expect(await repo(SettingsStoreEntry).count({ where: { key: SEED_SENTINEL_KEYS.regions } })).toBe(0);
     }
 
+    it('names the first Market after the country of a single-country region', async () => {
+        const result = await seedRegions(server.app, [
+            { preset: 'single-country', options: { country: 'CH', currency: 'CHF' } },
+        ]);
+
+        expect(result.regions.map(r => r.marketCode)).toEqual(['ch']);
+        expect((await findMarkets()).map(m => m.code)).toEqual(['ch']);
+    });
+
+    it('keeps the code of the first Market when another region has the code it would get', async () => {
+        await seedRegions(server.app, [EU, { ...UK, marketCode: 'eu' }]);
+
+        expect((await findMarkets()).map(m => m.code)).toEqual([DEFAULT_MARKET_CODE, 'eu']);
+    });
+
     it('sets up a Market for each region, and records all of them', async () => {
         const result = await seedRegions(server.app, [EU, UK]);
 
         expect(result.created).toMatchObject({ zones: 2, paymentMethods: 1, shippingMethods: 1 });
         expect(result.created.countries).toBe(await repo(Country).count());
-        expect(result.regions.map(r => r.marketCode)).toEqual([DEFAULT_MARKET_CODE, 'uk']);
+        expect(result.regions.map(r => r.marketCode)).toEqual(['eu', 'uk']);
         const [eu, uk] = await findMarkets();
-        expect(eu).toMatchObject({ code: DEFAULT_MARKET_CODE, currencyCode: 'EUR', taxCountryCode: 'DE' });
+        expect(eu).toMatchObject({ code: 'eu', currencyCode: 'EUR', taxCountryCode: 'DE' });
         expect(eu.countries.map(c => c.code).sort((a, b) => a.localeCompare(b))).toEqual(['DE', 'FR']);
         expect(uk).toMatchObject({ code: 'uk', currencyCode: 'GBP', taxCountryCode: 'GB' });
         expect(uk.countries.map(c => c.code)).toEqual(['GB']);
@@ -175,6 +190,14 @@ describe('seedRegions()', () => {
         );
     });
 
+    it('keeps the code of the first Market when the structure created a Market with the new code', async () => {
+        await seedPack(server.app, 'structure', ...ukMarketPack);
+
+        await seedRegions(server.app, [{ preset: 'uk', options: {} }]);
+
+        expect((await findMarkets()).map(m => m.code)).toEqual([DEFAULT_MARKET_CODE, 'uk']);
+    });
+
     it('sets up the Market that the structure created', async () => {
         await seedPack(server.app, 'structure', ...ukMarketPack);
 
@@ -203,7 +226,7 @@ describe('seedRegions()', () => {
         expect(result.created).toMatchObject({ zones: 2, shippingMethods: 2 });
         const markets = await findMarkets();
         expect(markets.map(m => [m.store.code, m.code, m.currencyCode])).toEqual([
-            ['default-store', DEFAULT_MARKET_CODE, 'EUR'],
+            ['default-store', 'eu', 'EUR'],
             ['uk', 'uk', 'GBP'],
         ]);
         expect(markets.map(m => m.defaultTaxZone?.name)).toEqual(['EU', 'UK']);

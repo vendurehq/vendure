@@ -301,7 +301,7 @@ describe('Seed command E2E', { timeout: 120_000 }, () => {
                 preset: { status: 'applied', name: 'eu, uk', created: { zones: 2 } },
             });
             expect(await query('SELECT code, currencyCode FROM market ORDER BY id')).toEqual([
-                { code: 'default-store', currencyCode: 'EUR' },
+                { code: 'eu', currencyCode: 'EUR' },
                 { code: 'uk', currencyCode: 'GBP' },
             ]);
             expect((await sentinels()).regions).toMatchObject({ regions: [eu, uk] });
