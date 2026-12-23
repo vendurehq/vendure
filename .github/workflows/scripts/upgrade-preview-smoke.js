@@ -31,6 +31,7 @@ const SECTIONS = [
     'timestamptz',
     'order-pricing',
     'stock-settings',
+    'plugin-steps',
 ];
 
 const SEVERITIES = ['info', 'warning', 'decision', 'blocker'];

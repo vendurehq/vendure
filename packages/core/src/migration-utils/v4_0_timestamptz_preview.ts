@@ -135,8 +135,10 @@ export interface OffsetTables {
  * a v3 database read by the upgrade preview of the CLI. It lists every `timestamp without time
  * zone` column of the tables with the `entityPrefix` in the schema of the connection, as the
  * information schema shows them, and estimates the timezone offset from the `order` and `payment`
- * tables. A partition is left out: it is converted with its partitioned table. A Date column which an entity declares with an explicit `timestamp` type is listed too,
- * though the conversion leaves it: the generated migration decides with the v4 entity metadata.
+ * tables. The columns of a partition, and others that a table inherits, are left out: they are
+ * converted with those of the parent table. A Date column which an entity declares with an explicit
+ * `timestamp` type is listed too, though the conversion leaves it: the generated migration decides
+ * with the v4 entity metadata.
  * Changes nothing. An empty preview on databases other than Postgres.
  *
  * @docsCategory migration
@@ -171,10 +173,11 @@ export async function previewTimestamptzMigrationFromSchema(
          WHERE c.table_schema = $1 AND c.data_type = 'timestamp without time zone'
            AND t.table_type = 'BASE TABLE'
            AND NOT EXISTS (
-               SELECT 1 FROM pg_inherits i
-               JOIN pg_class child ON child.oid = i.inhrelid
+               SELECT 1 FROM pg_attribute a
+               JOIN pg_class child ON child.oid = a.attrelid
                JOIN pg_namespace n ON n.oid = child.relnamespace
                WHERE n.nspname = c.table_schema AND child.relname = c.table_name
+                 AND a.attname = c.column_name AND a.attinhcount > 0
            )`,
         [schema],
     );

@@ -402,13 +402,25 @@ function withoutSkippedTables(
 }
 
 /** Throws for the tables whose partition key has one of the columns, which Postgres cannot convert. */
-async function assertNoPartitionKeyColumns(queryRunner: QueryRunner, columns: ColumnWithMetadata[]) {
+async function assertNoPartitionKeyColumns(
+    queryRunner: QueryRunner,
+    columns: ColumnWithMetadata[],
+    to: 'with time zone' | 'without time zone',
+) {
     const inKey = await findPartitionKeyColumns(queryRunner, columns);
     if (inKey.length) {
         const tables = inKey.map(c => `${quoteIdent(c.schema)}.${quoteIdent(c.table)} (${c.column})`);
-        throw new Error(
+        const refusal =
             `These tables are partitioned by a date column, whose type Postgres cannot change: ` +
-                `${tables.join(', ')}. Nothing was converted. Convert each table in this migration before the ` +
+            `${tables.join(', ')}. Nothing was converted. `;
+        if (to === 'without time zone') {
+            throw new Error(
+                `${refusal}To go back to v3, restore the backup. Or convert each table by hand in down() before ` +
+                    `the helper runs, or pass it in skipTables.`,
+            );
+        }
+        throw new Error(
+            `${refusal}Convert each table in this migration before the ` +
                 `helper runs: detach its partitions, convert them, create the partitioned table again and ` +
                 `attach them. Or pass the table in skipTables and convert it later. See "Partitioned tables" in ` +
                 `https://docs.vendure.io/guides/developer-guide/migrating-from-v3/date-time-columns`,
@@ -422,7 +434,7 @@ async function convertColumns(
     columns: ColumnWithMetadata[],
     to: 'with time zone' | 'without time zone',
 ) {
-    await assertNoPartitionKeyColumns(queryRunner, columns);
+    await assertNoPartitionKeyColumns(queryRunner, columns, to);
     // Read the session settings before changing them: they are the default databaseTimezone, and
     // they are restored afterwards so that later migrations in the same transaction are unaffected.
     const [{ tz: previousTimezone, lockTimeout: previousLockTimeout }] = await queryRunner.query(

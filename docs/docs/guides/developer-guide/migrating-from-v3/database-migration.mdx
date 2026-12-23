@@ -42,13 +42,9 @@ Every command takes these flags:
 
 `generate`, `run`, `finish` and `rehearse` also take `--out <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
 
-## Running the migration
+## Before the upgrade: compare the database with v3
 
-Complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3) first: your project must be on v4 packages and compile. Set `dbConnectionOptions.synchronize` to `false`. The preflight stops the upgrade while it is `true`.
-
-### Before you start: compare the database with v3
-
-Do this while the project is still on its v3 packages. The `2-schema` migration is generated from every difference between your database and the v4 entities. If your database already differs from the v3 entities, the migration also applies those old differences. For example, it adds a foreign key that a v3 entity declares but that was never created in the database. That statement fails when rows break it.
+Do this while the project is still on its v3 packages, before step 3 of [Migrating from v3](/developer-guide/migrating-from-v3#3-update-your-vendure-dependencies). With v4 packages, the command compares the database with the v4 entities instead. The `2-schema` migration is generated from every difference between your database and the v4 entities. If your database already differs from the v3 entities, the migration also applies those old differences. For example, it adds a foreign key that a v3 entity declares but that was never created in the database. That statement fails when rows break it.
 
 1. Generate a migration on v3 against a copy of the production database, or against production, as it only reads the schema:
 
@@ -70,6 +66,10 @@ Do this while the project is still on its v3 packages. The `2-schema` migration 
    On MySQL and MariaDB, write the names in backticks. When the count is not 0, decide whether to delete those rows, set the column to `NULL` when it is nullable, or restore the missing rows. The upgrade does not do this for you.
 
 **Done when:** v3 generates no migration, and no foreign key that will be added has rows that break it.
+
+## Running the migration
+
+Complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3) first: your project must be on v4 packages and compile. Set `dbConnectionOptions.synchronize` to `false`. The preflight stops the upgrade while it is `true`.
 
 ### 1. Back up the database
 

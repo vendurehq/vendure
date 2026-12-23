@@ -238,7 +238,7 @@ function pluginRowsInNoChannelFinding(previews: Previews): Finding | undefined {
                 'On v3, assign each row to a Channel in the join table of the entity, or delete the rows you do ' +
                 'not need. After the migration, set the "storeId" of each row instead',
         },
-        docs: `${DOCS}/channels#choosing-a-shape`,
+        docs: `${DOCS}/channels#rows-in-no-channel`,
     };
 }
 

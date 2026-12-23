@@ -335,6 +335,16 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
             });
         });
 
+        it('leaves out the columns that a table inherits, and lists its own', async () => {
+            await withPartitions(async qr => {
+                await qr.query(`CREATE TABLE "tag_archive" ("archivedAt" timestamp) INHERITS ("tag")`);
+                const { columns } = await previewTimestamptzMigrationFromSchema(qr);
+                expect(columns.filter(c => c.table === 'tag_archive').map(c => c.column)).toEqual([
+                    'archivedAt',
+                ]);
+            });
+        });
+
         it('finds the columns in the expression of a partition key', async () => {
             await withPartitions(async qr => {
                 await qr.query(`CREATE TABLE "by_day" ("startedAt" timestamp, "endedAt" timestamp)
@@ -353,6 +363,25 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
                 );
                 // The transaction still works, so no statement failed
                 expect(await columnType(qr, 'order')).toBe('timestamp without time zone');
+            });
+        });
+
+        it('tells a revert to restore the backup, not to convert the table for v4', async () => {
+            await withPartitions(async qr => {
+                await migrateTimestampColumnsToTimestamptz(qr, {
+                    log: false,
+                    skipTables: ['history_entry'],
+                });
+                await qr.query(`DROP TABLE "history_entry"`);
+                await qr.query(`CREATE TABLE "history_entry" ("id" int, "createdAt" timestamptz)
+                    PARTITION BY RANGE ("createdAt")`);
+
+                const error = await revertTimestamptzMigration(qr, { log: false }).catch(e => e);
+
+                expect(error.message).toContain('"public"."history_entry" (createdAt)');
+                expect(error.message).toContain('restore the backup');
+                expect(error.message).not.toContain('convert it later');
+                expect(await columnType(qr, 'order')).toBe('timestamp with time zone');
             });
         });
 
