@@ -240,7 +240,7 @@ function formatSlugConflicts(conflicts: NonNullable<Previews['slugConflicts']>):
 
 function formatTimestamptz(t: NonNullable<Previews['timestamptz']>): string[] {
     return [
-        `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone})`,
+        `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone}, timezone of this process ${t.processTimezone})`,
         ...t.offsetByMonth.map(m => {
             const offset = m.conclusive ? `${m.hours}h` : 'inconclusive';
             return `  ${m.month}: ${offset} between the process and the session timezone (${plural(m.orders, 'Order')})`;

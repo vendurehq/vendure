@@ -376,6 +376,35 @@ describe('vendure migrate upgrade generate', () => {
     });
 });
 
+describe('the date columns that the timestamptz migration leaves', () => {
+    it('generate reports them, as the generator of @vendure/core lists them', async () => {
+        const core = await import('@vendure/core/dist/migrate.js');
+        createV3Database();
+        await generate();
+        const name = 'v4-upgrade-timestamptz';
+        const write = (left: string[]) =>
+            fs.writeFileSync(
+                path.join(migrationsDir, `1700000000000-${name}.ts`),
+                core.getTimestamptzMigrationTemplate(name, 1700000000000, 138, left),
+            );
+        const findings = async () =>
+            ((await generate()).envelope.output as UpgradeGenerateOutput).findings.filter(
+                f => f.code === 'timestamp-columns-left',
+            );
+
+        write([]);
+        expect(await findings()).toEqual([]);
+
+        write(['review.createdAt', 'review.updatedAt']);
+        expect(await findings()).toEqual([
+            expect.objectContaining({
+                severity: 'warning',
+                message: expect.stringContaining('review.createdAt, review.updatedAt'),
+            }),
+        ]);
+    });
+});
+
 describe('a statement that drops and re-adds an id column', () => {
     it('is found in a migration that the generator of @vendure/core marked', async () => {
         const core = await import('@vendure/core/dist/migrate.js');

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommandInHarness } from '../../../../command-host/__tests__/command-harness.js';
 
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
-import { compareCounts, PREVIEW_CODES, previewCounts } from './upgrade-preview.findings.js';
+import { compareCounts, PREVIEW_CODES, previewCounts, previewFindings } from './upgrade-preview.findings.js';
 import { formatOtherPreviews, formatRoleAssignments } from './upgrade-preview.render.js';
 import { output, PREVIEW_SECTIONS, UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
@@ -606,6 +606,74 @@ describe('the order pricing section', () => {
         ]);
         expect(formatOtherPreviews({ orderPricing: orderPricing(0) }).join('\n')).not.toContain(
             'shipping lines of no Order',
+        );
+    });
+});
+
+describe('the timestamptz section', () => {
+    const timestamptz = (
+        overrides: Partial<NonNullable<UpgradePreviewOutput['previews']['timestamptz']>> = {},
+    ) => ({
+        sessionTimezone: 'UTC',
+        processTimezone: 'Europe/Vienna',
+        columns: [{ schema: 'public', table: 'order', column: 'createdAt', filledByDatabase: true }],
+        offsetByMonth: [{ month: '2026-01', hours: 0, orders: 40, conclusive: true }],
+        mismatches: [],
+        partitionKeyColumns: [],
+        ...overrides,
+    });
+    const findings = (overrides: Parameters<typeof timestamptz>[0]) =>
+        previewFindings({ timestamptz: timestamptz(overrides) }, { decisions: {} });
+
+    it('has no finding when the migration takes the timezones and the tables', () => {
+        expect(findings({})).toEqual([]);
+    });
+
+    it('names processTimezone when the data was not written in the timezone of this process', () => {
+        const [finding, ...others] = findings({
+            mismatches: [
+                { month: '2026-01', hours: 0, expectedHours: 1, orders: 40 },
+                { month: '2026-07', hours: 0, expectedHours: 2, orders: 41 },
+            ],
+        });
+        expect(others).toEqual([]);
+        expect(finding).toMatchObject({ code: 'timestamptz-process-timezone', severity: 'warning' });
+        expect(finding.message).toContain('Europe/Vienna');
+        expect(finding.message).toContain('2026-01: 0h, expected 1h; 2026-07: 0h, expected 2h');
+        // No offset in any month: the process ran in the timezone of the session
+        expect(finding.fix?.description).toContain("processTimezone: 'UTC'");
+    });
+
+    it('does not guess the timezone when the orders show an offset', () => {
+        const finding = findings({
+            offsetByMonth: [{ month: '2026-01', hours: 9, orders: 40, conclusive: true }],
+            mismatches: [{ month: '2026-01', hours: 9, expectedHours: 1, orders: 40 }],
+        }).find(f => f.code === 'timestamptz-process-timezone');
+        expect(finding?.fix?.description).toContain('processTimezone');
+        expect(finding?.fix?.description).not.toContain("processTimezone: '");
+    });
+
+    it('names a timezone that cannot be checked, and the tables partitioned by a date', () => {
+        const result = findings({
+            timezoneError: 'Cannot check the timezone "Factory"',
+            partitionKeyColumns: [{ schema: 'public', table: 'event', column: 'createdAt' }],
+        });
+        expect(result).toEqual([
+            expect.objectContaining({
+                code: 'timestamptz-process-timezone',
+                message: expect.stringContaining('Cannot check the timezone "Factory"'),
+            }),
+            expect.objectContaining({
+                code: 'timestamptz-partition-key',
+                severity: 'warning',
+                message: expect.stringContaining('event (createdAt)'),
+            }),
+        ]);
+    });
+
+    it('prints the timezone of this process', () => {
+        expect(formatOtherPreviews({ timestamptz: timestamptz() })[0]).toBe(
+            'timestamp columns to convert to timestamptz: 1 (session timezone UTC, timezone of this process Europe/Vienna)',
         );
     });
 });

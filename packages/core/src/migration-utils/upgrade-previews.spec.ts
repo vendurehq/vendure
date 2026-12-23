@@ -230,7 +230,14 @@ describe('runUpgradePreviews() on a v3.7 database', () => {
         expect(roleAssignments.migration.assignmentCount).toBe(channels.roleAssignments);
         expect(previews.slugConflicts).toEqual([]);
         // SQLite has no timestamptz conversion
-        expect(previews.timestamptz).toEqual({ sessionTimezone: 'UTC', columns: [], offsetByMonth: [] });
+        expect(previews.timestamptz).toEqual({
+            sessionTimezone: 'UTC',
+            processTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            columns: [],
+            offsetByMonth: [],
+            mismatches: [],
+            partitionKeyColumns: [],
+        });
         expect(previews.orderPricing).toEqual({
             orders: 3,
             detachedShippingLines: 0,

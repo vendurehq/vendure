@@ -10,6 +10,7 @@ import { databaseUnreadable } from '../upgrade.errors.js';
 import {
     checkBeforeGenerate,
     generateRefusal,
+    leftTimestampFindings,
     markedStatementFindings,
     upgradeOutputDir,
     upgradeRolling,
@@ -88,7 +89,7 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         outputDir,
         files: listed.map(f => f.file),
         rolling,
-        findings: [...findings, ...markedStatementFindings(listed)],
+        findings: [...findings, ...leftTimestampFindings(listed), ...markedStatementFindings(listed)],
         next: !listed.length
             ? null
             : listed.every(f => f.part === BEFORE_SCHEMA_PART)

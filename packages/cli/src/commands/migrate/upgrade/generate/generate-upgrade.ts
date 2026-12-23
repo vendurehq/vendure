@@ -9,6 +9,7 @@ import { readPreviews } from '../preview/upgrade-preview.run.js';
 import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
 import {
     BEFORE_SCHEMA_PART,
+    columnsLeftAsTimestamp,
     DEFERRED_SCHEMA_PART,
     markedStatements,
     pendingUpgradeFiles,
@@ -145,8 +146,35 @@ export async function writeUpgradeMigrations(
     return pendingUpgradeFiles(outputDir, executed);
 }
 
+/** The code of the finding of {@link leftTimestampFindings}. Stable: never change or reuse it. */
+export const TIMESTAMP_COLUMNS_LEFT = 'timestamp-columns-left';
+
 /** The code of the finding of {@link markedStatementFindings}. Stable: never change or reuse it. */
 export const ID_COLUMN_RECREATED = 'id-column-recreated';
+
+/** A finding for the date columns that the timestamptz migration leaves, when there are any. */
+export function leftTimestampFindings(files: UpgradeFile[]): Finding[] {
+    const columns = files.flatMap(file => columnsLeftAsTimestamp(file.file));
+    if (!columns.length) {
+        return [];
+    }
+    return [
+        {
+            code: TIMESTAMP_COLUMNS_LEFT,
+            severity: 'warning',
+            message:
+                `The timestamptz migration leaves these date columns as timestamp, because their entity ` +
+                `declares that type: ${columns.join(', ')}. If the entity is a copy of one of a published ` +
+                'plugin, the columns no longer match once you use the plugin.',
+            fix: {
+                description:
+                    'Declare the dates of the copy with "type: Date", as the plugin does, or use the plugin. ' +
+                    'Then delete the migrations that have not run and generate them again',
+            },
+            docs: 'https://docs.vendure.io/guides/developer-guide/migrating-from-v3/date-time-columns#columns-of-a-copied-plugin',
+        },
+    ];
+}
 
 /**
  * A finding for each statement of the upgrade migrations which drops an id column and adds it

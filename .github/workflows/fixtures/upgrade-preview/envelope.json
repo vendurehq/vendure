@@ -103,8 +103,11 @@
             "slugConflicts": [],
             "timestamptz": {
                 "sessionTimezone": "UTC",
+                "processTimezone": "UTC",
                 "columns": [],
-                "offsetByMonth": []
+                "offsetByMonth": [],
+                "mismatches": [],
+                "partitionKeyColumns": []
             },
             "orderPricing": {
                 "orders": 0,

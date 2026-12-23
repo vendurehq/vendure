@@ -9,7 +9,7 @@
  */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { mergeConfig } from '@vendure/core';
+import { Logger, mergeConfig } from '@vendure/core';
 import { preBootstrapConfig } from '@vendure/core/dist/bootstrap';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import {
@@ -24,7 +24,7 @@ import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { DataSource, DataSourceOptions, EntitySchema, QueryRunner } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
@@ -241,6 +241,189 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
             expect(fromSchema.sessionTimezone).toBe(withMetadata.sessionTimezone);
         } finally {
             await queryRunner.release();
+        }
+    });
+
+    describe('what the migration would refuse', () => {
+        const previews = [
+            ['previewTimestamptzMigration', previewTimestamptzMigration],
+            ['previewTimestamptzMigrationFromSchema', previewTimestamptzMigrationFromSchema],
+        ] as const;
+
+        afterEach(() => {
+            process.env.TZ = PROCESS_TZ;
+        });
+
+        it.each(previews)('%s compares the orders with the timezone of this process', async (_, preview) => {
+            const read = async () => {
+                const queryRunner = dataSource.createQueryRunner();
+                try {
+                    return await preview(queryRunner);
+                } finally {
+                    await queryRunner.release();
+                }
+            };
+            expect(await read()).toMatchObject({ processTimezone: PROCESS_TZ, mismatches: [] });
+
+            // The data was written in Vienna, and this process runs in UTC
+            process.env.TZ = 'UTC';
+            expect(await read()).toMatchObject({
+                processTimezone: 'UTC',
+                mismatches: [{ hours: 1, expectedHours: 0, orders: ORDER_COUNT }],
+            });
+        });
+
+        it.each(previews)('%s says that a timezone cannot be checked', async (_, preview) => {
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                await queryRunner.query(`SET timezone = 'Factory'`);
+                expect((await preview(queryRunner)).timezoneError).toMatch(/Node.js does not know it/);
+            } finally {
+                await queryRunner.query('RESET timezone');
+                await queryRunner.release();
+            }
+        });
+    });
+
+    describe('a table partitioned by a date column', () => {
+        const history = { schema: 'public', table: 'history_entry', column: 'createdAt' };
+
+        /** Makes `history_entry` a table partitioned by month, with the rows it has. */
+        async function partitionHistory(qr: QueryRunner) {
+            await qr.query(`ALTER TABLE "history_entry" RENAME TO "history_entry_unpartitioned"`);
+            await qr.query(
+                `CREATE TABLE "history_entry" (LIKE "history_entry_unpartitioned" INCLUDING DEFAULTS,
+                    PRIMARY KEY ("id", "createdAt")) PARTITION BY RANGE ("createdAt")`,
+            );
+            await qr.query(
+                `CREATE TABLE "history_entry_old" PARTITION OF "history_entry"
+                 FOR VALUES FROM ('2000-01-01') TO ('2020-01-01')`,
+            );
+            await qr.query(`CREATE TABLE "history_entry_rest" PARTITION OF "history_entry" DEFAULT`);
+            await qr.query(`INSERT INTO "history_entry" SELECT * FROM "history_entry_unpartitioned"`);
+            await qr.query(`ALTER SEQUENCE "history_entry_id_seq" OWNED BY "history_entry"."id"`);
+            await qr.query(`DROP TABLE "history_entry_unpartitioned"`);
+        }
+
+        const columnType = async (qr: QueryRunner, table: string) =>
+            (
+                await qr.query(
+                    `SELECT data_type FROM information_schema.columns WHERE table_name = $1 AND column_name = 'createdAt'`,
+                    [table],
+                )
+            )[0].data_type;
+
+        /** Runs `work` on a database with the partitioned table, and rolls it all back. */
+        async function withPartitions(work: (qr: QueryRunner) => Promise<void>) {
+            await expect(
+                inTransaction(async qr => {
+                    await partitionHistory(qr);
+                    await work(qr);
+                    throw new Error('roll back');
+                }),
+            ).rejects.toThrow('roll back');
+        }
+
+        it('the previews name the columns of the partition key', async () => {
+            await withPartitions(async qr => {
+                expect((await previewTimestamptzMigration(qr)).partitionKeyColumns).toEqual([history]);
+                const fromSchema = await previewTimestamptzMigrationFromSchema(qr);
+                expect(fromSchema.partitionKeyColumns).toEqual([history]);
+                // The partitions are converted with their parent
+                expect(fromSchema.columns.map(c => c.table)).toContain('history_entry');
+                expect(fromSchema.columns.map(c => c.table)).not.toContain('history_entry_rest');
+            });
+        });
+
+        it('finds the columns in the expression of a partition key', async () => {
+            await withPartitions(async qr => {
+                await qr.query(`CREATE TABLE "by_day" ("startedAt" timestamp, "endedAt" timestamp)
+                    PARTITION BY RANGE (date_trunc('day', "startedAt"))`);
+                expect((await previewTimestamptzMigrationFromSchema(qr)).partitionKeyColumns).toEqual([
+                    { schema: 'public', table: 'by_day', column: 'startedAt' },
+                    history,
+                ]);
+            });
+        });
+
+        it('refuses to convert it before it changes anything, and says what to do', async () => {
+            await withPartitions(async qr => {
+                await expect(migrateTimestampColumnsToTimestamptz(qr, { log: false })).rejects.toThrow(
+                    /"public"."history_entry" \(createdAt\)[\s\S]*skipTables/,
+                );
+                // The transaction still works, so no statement failed
+                expect(await columnType(qr, 'order')).toBe('timestamp without time zone');
+            });
+        });
+
+        it('leaves the tables of skipTables', async () => {
+            await withPartitions(async qr => {
+                const converted = await migrateTimestampColumnsToTimestamptz(qr, {
+                    log: false,
+                    skipTables: ['history_entry'],
+                });
+                expect(converted.map(c => c.table)).not.toContain('history_entry');
+                expect(await columnType(qr, 'history_entry')).toBe('timestamp without time zone');
+                expect(await columnType(qr, 'order')).toBe('timestamp with time zone');
+            });
+        });
+
+        // The statements of the "Partitioned tables" recipe in date-time-columns.mdx
+        it('converts the others once the recipe of the guide has converted it', async () => {
+            await withPartitions(async qr => {
+                const count = () => qr.query(`SELECT count(*) AS n FROM "history_entry"`);
+                const before = await count();
+                await qr.query(`ALTER TABLE "history_entry" RENAME TO "history_entry_v3"`);
+                for (const partition of ['history_entry_old', 'history_entry_rest']) {
+                    await qr.query(`ALTER TABLE "history_entry_v3" DETACH PARTITION "${partition}"`);
+                    await qr.query(
+                        `ALTER TABLE "${partition}"
+                            ALTER COLUMN "createdAt" TYPE timestamptz USING "createdAt" AT TIME ZONE 'UTC',
+                            ALTER COLUMN "updatedAt" TYPE timestamptz USING "updatedAt" AT TIME ZONE 'UTC'`,
+                    );
+                }
+                await qr.query(
+                    `CREATE TABLE "history_entry" (LIKE "history_entry_old" INCLUDING ALL) PARTITION BY RANGE ("createdAt")`,
+                );
+                await qr.query(
+                    `ALTER TABLE "history_entry" ATTACH PARTITION "history_entry_old"
+                     FOR VALUES FROM ('2000-01-01 00:00+00') TO ('2020-01-01 00:00+00')`,
+                );
+                await qr.query(`ALTER TABLE "history_entry" ATTACH PARTITION "history_entry_rest" DEFAULT`);
+                await qr.query(`ALTER SEQUENCE "history_entry_id_seq" OWNED BY "history_entry"."id"`);
+                await qr.query(`DROP TABLE "history_entry_v3"`);
+
+                const converted = await migrateTimestampColumnsToTimestamptz(qr, { log: false });
+
+                expect(converted.map(c => c.table)).toContain('order');
+                expect(await columnType(qr, 'history_entry_rest')).toBe('timestamp with time zone');
+                expect(await count()).toEqual(before);
+            });
+        });
+    });
+
+    // As the entity of a plugin that a project copied into its source, with its own column types
+    it('names the columns it leaves because their entity declares them as timestamp', async () => {
+        const createdAt = dataSource.getMetadata('Tag').columns.find(c => c.propertyName === 'createdAt')!;
+        const type = createdAt.type;
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        createdAt.type = 'timestamp';
+        try {
+            await expect(
+                inTransaction(async qr => {
+                    const converted = await migrateTimestampColumnsToTimestamptz(qr, { log: false });
+                    expect(converted).not.toContainEqual(
+                        expect.objectContaining({ table: 'tag', column: 'createdAt' }),
+                    );
+                    throw new Error('roll back');
+                }),
+            ).rejects.toThrow('roll back');
+            expect(warn.mock.calls.map(([message]) => message)).toEqual([
+                expect.stringMatching(/1 date column[\s\S]*tag\.createdAt[\s\S]*type: Date/),
+            ]);
+        } finally {
+            createdAt.type = type;
+            warn.mockRestore();
         }
     });
 

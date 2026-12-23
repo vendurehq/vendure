@@ -1053,6 +1053,7 @@ async function logUpgradeSchemaChanges(
     poolUpgrade: boolean;
     storeRecordUpgrade: boolean;
     orderStoreUpgrade: boolean;
+    declaredAsTimestamp: TimestampColumnToMigrate[];
 }> {
     // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
     // See https://github.com/typeorm/typeorm/issues/4494
@@ -1067,29 +1068,38 @@ async function logUpgradeSchemaChanges(
     let poolUpgrade = false;
     let storeRecordUpgrade = false;
     let orderStoreUpgrade = false;
-    const { result: sqlInMemory, columns: timestampColumns } = await withUnconvertedTimestampColumns(
-        connection,
-        () =>
-            withMissingPoolColumnsNullable(
-                connection,
-                columnsAdded => {
-                    poolUpgrade = columnsAdded > 0;
-                    return withMissingStoreRecordColumnsNullable(
-                        connection,
-                        storeRecordColumnsAdded => {
-                            storeRecordUpgrade = storeRecordColumnsAdded > 0;
-                            return withPendingOrderStoreColumnNullable(connection, columnAdded => {
-                                orderStoreUpgrade = columnAdded;
-                                return logChanges();
-                            });
-                        },
-                        { includeNullable: resume },
-                    );
-                },
-                { includeNullable: resume },
-            ),
+    const {
+        result: sqlInMemory,
+        columns: timestampColumns,
+        declaredAsTimestamp,
+    } = await withUnconvertedTimestampColumns(connection, () =>
+        withMissingPoolColumnsNullable(
+            connection,
+            columnsAdded => {
+                poolUpgrade = columnsAdded > 0;
+                return withMissingStoreRecordColumnsNullable(
+                    connection,
+                    storeRecordColumnsAdded => {
+                        storeRecordUpgrade = storeRecordColumnsAdded > 0;
+                        return withPendingOrderStoreColumnNullable(connection, columnAdded => {
+                            orderStoreUpgrade = columnAdded;
+                            return logChanges();
+                        });
+                    },
+                    { includeNullable: resume },
+                );
+            },
+            { includeNullable: resume },
+        ),
     );
-    return { sqlInMemory, timestampColumns, poolUpgrade, storeRecordUpgrade, orderStoreUpgrade };
+    return {
+        sqlInMemory,
+        timestampColumns,
+        poolUpgrade,
+        storeRecordUpgrade,
+        orderStoreUpgrade,
+        declaredAsTimestamp,
+    };
 }
 
 /**
@@ -1128,16 +1138,23 @@ export async function writeMigrationFiles(
     ) {
         return writeBeforeSchemaMigration(options, beforeSchemaSteps);
     }
-    const { sqlInMemory, timestampColumns, poolUpgrade, storeRecordUpgrade, orderStoreUpgrade } =
-        options.fromEmpty
-            ? {
-                  sqlInMemory: await logSchemaChanges(connection),
-                  timestampColumns: [],
-                  poolUpgrade: false,
-                  storeRecordUpgrade: false,
-                  orderStoreUpgrade: false,
-              }
-            : await logUpgradeSchemaChanges(connection, pricingUpgrade);
+    const {
+        sqlInMemory,
+        timestampColumns,
+        poolUpgrade,
+        storeRecordUpgrade,
+        orderStoreUpgrade,
+        declaredAsTimestamp,
+    } = options.fromEmpty
+        ? {
+              sqlInMemory: await logSchemaChanges(connection),
+              timestampColumns: [],
+              poolUpgrade: false,
+              storeRecordUpgrade: false,
+              orderStoreUpgrade: false,
+              declaredAsTimestamp: [],
+          }
+        : await logUpgradeSchemaChanges(connection, pricingUpgrade);
     // The 1-prepare migration of a v3 database converts the id columns whose type changes, keeping
     // their data, so the statements which drop and re-add them are left out
     const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
@@ -1179,7 +1196,12 @@ export async function writeMigrationFiles(
         const timestamptzName = `${options.name}-timestamptz`;
         files.push({
             file: `${timestamp}-${timestamptzName}.ts`,
-            content: getTimestamptzMigrationTemplate(timestamptzName, timestamp, timestampColumns.length),
+            content: getTimestamptzMigrationTemplate(
+                timestamptzName,
+                timestamp,
+                timestampColumns.length,
+                declaredAsTimestamp.map(c => `${c.table}.${c.column}`),
+            ),
         });
         timestamp++;
     }
@@ -2603,12 +2625,30 @@ ${options.join('\n')}
 }
 
 /**
+ * Marks the comment of the timestamptz migration that lists the date columns it leaves, as a JSON
+ * array. `vendure migrate upgrade generate` reports them.
+ *
+ * @internal
+ */
+export const DECLARED_AS_TIMESTAMP_MARKER = 'VENDURE_UPGRADE_LEFT_TIMESTAMP';
+
+/**
  * The migration which converts the date columns which are still `timestamp` to `timestamptz`, before
  * the schema migration.
  *
  * @internal
  */
-export function getTimestamptzMigrationTemplate(name: string, timestamp: number, columns: number): string {
+export function getTimestamptzMigrationTemplate(
+    name: string,
+    timestamp: number,
+    columns: number,
+    declaredAsTimestamp: string[] = [],
+): string {
+    const left = declaredAsTimestamp.length
+        ? '\n//\n// These columns stay `timestamp`, because their entity declares that type. If the entity is a copy ' +
+          'of one\n// of a published plugin, declare its dates with `type: Date`, as the plugin does, and ' +
+          `generate again.\n// ${DECLARED_AS_TIMESTAMP_MARKER}: ${JSON.stringify(declaredAsTimestamp)}`
+        : '';
     return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
@@ -2616,7 +2656,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 // The existing values are read as wall-clock times in the timezone of this process (dates written by
 // Vendure) and of the database session (createdAt/updatedAt). If the server or the database ran in
 // another timezone, pass processTimezone or databaseTimezone. The helper checks both against the orders
-// and throws if they don't match. See previewTimestamptzMigration().
+// and throws if they don't match. See previewTimestamptzMigration().${left}
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {

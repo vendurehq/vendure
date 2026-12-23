@@ -184,7 +184,7 @@ npx vendure migrate upgrade finish
 | `channels` | The counts before and after the migration, what each Channel becomes (see [Seller channels](#seller-channels)), the CustomerPools, the role assignments and the Orders of each Store. After the counts it prints the [migration report](#the-migration-report). |
 | `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
 | `slug-conflicts` | The Products and Collections of one Store that share a slug. |
-| `timestamptz` | On PostgreSQL, the date columns to convert, and the offset between the process timezone and the database timezone for each month. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `timestamptz` | On PostgreSQL, the date columns to convert, the offset between the process timezone and the database timezone for each month, and whether the timezone of this process and the tables fit the migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
 | `order-pricing` | The number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
 | `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
@@ -244,6 +244,8 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `store-roles-global-only-permissions` | warning | Roles that a Store will own hold permissions that apply only globally. |
 | `slug-conflicts` | warning | Products or Collections of one Store share a slug. |
 | `timestamptz-offset` | warning | The process and the database session wrote timestamps in different timezones. |
+| `timestamptz-process-timezone` | warning | Your orders were not written in the timezone of this process, so the timestamptz migration would refuse to convert the dates. Pass `processTimezone`. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `timestamptz-partition-key` | warning | A table is partitioned by a date column, which the timestamptz migration cannot convert. See [Partitioned tables](/developer-guide/migrating-from-v3/date-time-columns#partitioned-tables). |
 | `upgrade-plugin-layout-incomplete` | blocker | The staging columns of the v4 upgrade plugin are only partly there. |
 | `stock-settings-overwritten` | warning | The migration overwrites stock settings that Channels have. |
 
@@ -260,6 +262,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `id-column-recreated` | warning | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column. The statement is marked with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run it until the comment is deleted. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
+| `timestamp-columns-left` | warning | The timestamptz migration leaves date columns whose entity declares them as `timestamp`, such as those of a copied plugin. See [Columns of a copied plugin](/developer-guide/migrating-from-v3/date-time-columns#columns-of-a-copied-plugin). |
 
 **Verify findings**, from `verify` and `finish`:
 

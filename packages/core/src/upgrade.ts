@@ -221,9 +221,11 @@ export {
     removeLegacyProductVariantPriceTable,
 } from './migration-utils/v4_0_stores_prices';
 export {
+    PartitionKeyColumn,
     TimestampColumnToMigrate,
     TimestamptzMigrationOptions,
     TimestamptzMigrationPreview,
+    TimezoneMismatch,
     findTimestampColumnsToMigrate,
     migrateTimestampColumnsToTimestamptz,
     previewTimestamptzMigration,

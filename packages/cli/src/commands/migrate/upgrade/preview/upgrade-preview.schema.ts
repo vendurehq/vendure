@@ -288,6 +288,9 @@ const slugConflict = z.object({
 
 export const timestamptzSection = z.object({
     sessionTimezone: z.string(),
+    processTimezone: z
+        .string()
+        .describe('The timezone of this process, which the migration takes unless it is given another'),
     columns: z.array(
         z.object({
             schema: z.string(),
@@ -300,6 +303,20 @@ export const timestamptzSection = z.object({
     offsetByMonth: z.array(
         z.object({ month: z.string(), hours: z.number(), orders: z.number(), conclusive: z.boolean() }),
     ),
+    mismatches: z
+        .array(
+            z.object({
+                month: z.string(),
+                hours: z.number(),
+                expectedHours: z.number(),
+                orders: z.number(),
+            }),
+        )
+        .describe('The months whose orders contradict the two timezones, for which the migration throws'),
+    timezoneError: z.string().optional(),
+    partitionKeyColumns: z
+        .array(z.object({ schema: z.string(), table: z.string(), column: z.string() }))
+        .describe('The date columns in a partition key, whose type the migration cannot change'),
 });
 
 export const orderPricingSection = z.object({

@@ -35,6 +35,10 @@ export const PREVIEW_CODES = {
     slugConflicts: 'slug-conflicts',
     /** The timestamps were written in two timezones, so the timestamptz conversion needs a timezone. */
     timestamptzOffset: 'timestamptz-offset',
+    /** The orders contradict the timezone of this process, so the timestamptz conversion refuses them. */
+    timestamptzProcessTimezone: 'timestamptz-process-timezone',
+    /** A table is partitioned by a date column, which the timestamptz conversion cannot convert. */
+    timestamptzPartitionKey: 'timestamptz-partition-key',
     /** The staging columns of the v4 upgrade plugin are only partly there. */
     upgradePluginLayoutIncomplete: 'upgrade-plugin-layout-incomplete',
     /** Channels have their own stock settings, which the global ones overwrite. */
@@ -80,6 +84,8 @@ export function previewFindings(previews: Previews, answered: PreviewDecisions):
         globalOnlyPermissionsFinding(previews),
         slugConflictsFinding(previews),
         timestamptzOffsetFinding(previews),
+        timestamptzProcessTimezoneFinding(previews),
+        timestamptzPartitionKeyFinding(previews),
         upgradePluginLayoutFinding(previews),
         v38RescaleRanFinding(previews, answered),
         stockSettingsFinding(previews),
@@ -219,6 +225,53 @@ function timestamptzOffsetFinding(previews: Previews): Finding | undefined {
             'The Node.js process and the database session wrote timestamps in different timezones ' +
             `(${months.join(', ')}). The timestamptz conversion needs the timezone of the process.`,
         docs: `${DOCS}/date-time-columns`,
+    };
+}
+
+function timestamptzProcessTimezoneFinding(previews: Previews): Finding | undefined {
+    const t = previews.timestamptz;
+    if (!t || (!t.mismatches.length && !t.timezoneError)) {
+        return undefined;
+    }
+    const months = t.mismatches.map(m => `${m.month}: ${m.hours}h, expected ${m.expectedHours}h`);
+    // No offset in any month means that the process wrote in the timezone of the session
+    const sameZone = t.mismatches.length > 0 && t.mismatches.every(m => m.hours === 0);
+    const option = sameZone ? `processTimezone: '${t.sessionTimezone}'` : 'processTimezone';
+    return {
+        code: PREVIEW_CODES.timestamptzProcessTimezone,
+        severity: 'warning',
+        message:
+            t.timezoneError ??
+            'The timestamptz migration takes the timezone of the process that runs it, which is ' +
+                `${t.processTimezone} here, but the orders were not written in it. The offset from the ` +
+                `database session (${t.sessionTimezone}) that the orders show: ${months.join('; ')}. The ` +
+                'migration refuses to convert the dates with this timezone.',
+        fix: {
+            description:
+                'Write the migrations with "vendure migrate upgrade generate", and pass the timezone the v3 ' +
+                `server ran in to migrateTimestampColumnsToTimestamptz() as ${option}`,
+        },
+        docs: `${DOCS}/date-time-columns#checking-which-timezones-your-data-was-written-in`,
+    };
+}
+
+function timestamptzPartitionKeyFinding(previews: Previews): Finding | undefined {
+    const columns = previews.timestamptz?.partitionKeyColumns ?? [];
+    if (!columns.length) {
+        return undefined;
+    }
+    return {
+        code: PREVIEW_CODES.timestamptzPartitionKey,
+        severity: 'warning',
+        message:
+            'Postgres cannot change the type of a column in a partition key, so the timestamptz migration ' +
+            `refuses these tables: ${columns.map(c => `${c.table} (${c.column})`).join(', ')}.`,
+        fix: {
+            description:
+                'Write the migrations with "vendure migrate upgrade generate", and convert each table in the ' +
+                'timestamptz migration before the helper runs, or pass it in skipTables',
+        },
+        docs: `${DOCS}/date-time-columns#partitioned-tables`,
     };
 }
 
