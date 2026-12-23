@@ -290,7 +290,7 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
 
 /** The phase of the database after the run. */
 async function readState(input: UpgradeInput, ctx: CommandContext): Promise<UpgradeState | ErrorResult> {
-    const target = await openUpgradeTarget(input, ctx);
+    const target = await openUpgradeTarget(input, ctx, { configWithDbUrl: true });
     if (isErrorResult(target)) {
         return target;
     }

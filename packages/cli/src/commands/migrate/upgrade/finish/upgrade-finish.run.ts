@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
-import { defaultMigrationDir } from '../../migration-project.js';
 import { configOfTarget, loadV4ProjectCore, V4ProjectCore } from '../upgrade-core.js';
 import type { UpgradeInput } from '../upgrade-input.js';
 import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
@@ -72,9 +71,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
     if (hasBlocker(before)) {
         return failed(finishOutput(before, { migrationFile: null, migrationsRan: [], notApplied: [] }));
     }
-    const outputDir = input.out
-        ? path.resolve(ctx.cwd, input.out)
-        : path.resolve(ctx.cwd, defaultMigrationDir(target.project.config));
+    const outputDir = path.resolve(ctx.cwd, input.out ?? target.project.migrationDir);
     const config = configOfTarget(target.project);
     let migrationFile = findFinishFile(outputDir, executed) ?? null;
     const logger = new WarningCollector();

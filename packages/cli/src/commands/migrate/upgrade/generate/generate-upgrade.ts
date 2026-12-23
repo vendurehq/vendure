@@ -3,7 +3,6 @@ import type { V4UpgradeDecisions } from '@vendure/common/lib/upgrade-steps';
 import path from 'node:path';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
-import { defaultMigrationDir } from '../../migration-project.js';
 import type { Finding } from '../preflight.js';
 import { decisionNeed } from '../preview/upgrade-preview.findings.js';
 import { readPreviews } from '../preview/upgrade-preview.run.js';
@@ -35,7 +34,7 @@ export function upgradeOutputDir(
     cwd: string,
     project: NonNullable<UpgradeTarget['project']>,
 ): string {
-    return path.resolve(cwd, input.out ?? defaultMigrationDir(project.config));
+    return path.resolve(cwd, input.out ?? project.migrationDir);
 }
 
 /**

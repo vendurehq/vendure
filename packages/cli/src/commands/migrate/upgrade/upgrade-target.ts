@@ -5,12 +5,12 @@ import {
     UpgradeStep,
     UpgradeStepDeclarationError,
 } from '@vendure/common/lib/upgrade-steps';
+import type { VendureConfig } from '@vendure/core';
 import type { DataSourceOptions } from 'typeorm';
 
-import type { ProjectConfig } from '../../../shared/load-project-config.js';
 import { requireFromProject } from '../../../shared/project-core.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../../shared/project-root.js';
-import { openMigrationProject } from '../migration-project.js';
+import { defaultMigrationDir, openMigrationProject } from '../migration-project.js';
 
 import { LoadedUpgradeDecisions, loadUpgradeDecisions } from './decisions-file.js';
 import { PreflightInput } from './preflight.js';
@@ -24,6 +24,13 @@ import {
 import type { UpgradeInput } from './upgrade-input.js';
 import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, upgradeStepsInvalid } from './upgrade.errors.js';
 
+/** What the upgrade commands keep of the project they loaded. */
+export interface UpgradeProject {
+    config: VendureConfig;
+    /** Where a new migration goes without `--out`, see {@link defaultMigrationDir}. */
+    migrationDir: string;
+}
+
 /** The database of an upgrade command, open and read-only, with what the preflight needs. */
 export interface UpgradeTarget {
     connection: UpgradeConnection;
@@ -35,7 +42,7 @@ export interface UpgradeTarget {
      * The project's Vendure config, with the connection of the target, for the phases that call
      * the project's v4 core. Absent when the config was not loaded.
      */
-    project?: { config: ProjectConfig; connectionOptions: DataSourceOptions };
+    project?: UpgradeProject & { connectionOptions: DataSourceOptions };
     coreVersion: string | undefined;
     /**
      * The upgrade steps that the dependencies of the project declare in `vendure.upgrade` of their
@@ -61,7 +68,7 @@ export interface OpenUpgradeTargetOptions {
     beforeConnect?: (resolved: {
         configured: DataSourceOptions | undefined;
         options: DataSourceOptions;
-        project: ProjectConfig | undefined;
+        project: UpgradeProject | undefined;
     }) => ErrorResult | undefined;
 }
 
@@ -135,10 +142,37 @@ export async function openUpgradeTarget(
                       migrations: connection.migrations,
                   },
               }),
-        ...(project ? { project: { config: project, connectionOptions: options } } : {}),
+        ...(project ? { project: { ...project, connectionOptions: options } } : {}),
         coreVersion: projectCoreVersion(ctx.cwd),
         upgradeSteps,
     };
+}
+
+/** The projects that the running commands loaded, by the context of the command and `--config`. */
+const loadedProjects = new WeakMap<object, Map<string | undefined, UpgradeProject>>();
+
+/**
+ * Loads the project of an upgrade command once: a phase opens its database again after the
+ * migrations ran. Finding the config can type-check the whole source of the project, which takes
+ * gigabytes on a large one, so the parsed source is not kept while the migrations run either.
+ */
+async function loadUpgradeProject(
+    configFile: string | undefined,
+    ctx: Pick<CommandContext, 'cwd' | 'signal'>,
+): Promise<UpgradeProject | ErrorResult> {
+    const loaded = loadedProjects.get(ctx) ?? new Map<string | undefined, UpgradeProject>();
+    loadedProjects.set(ctx, loaded);
+    const known = loaded.get(configFile);
+    if (known) {
+        return known;
+    }
+    const opened = await openMigrationProject(configFile, ctx);
+    if (isErrorResult(opened)) {
+        return opened;
+    }
+    const project = { config: opened.config, migrationDir: defaultMigrationDir(opened) };
+    loaded.set(configFile, project);
+    return project;
 }
 
 /** The connection options of `--db-url`, and those of the config when it is loaded. */
@@ -147,7 +181,7 @@ async function resolveConnectionOptions(
     ctx: Pick<CommandContext, 'cwd' | 'signal'>,
     configWithDbUrl: boolean,
 ): Promise<
-    { configured?: DataSourceOptions; fromUrl?: DataSourceOptions; project?: ProjectConfig } | ErrorResult
+    { configured?: DataSourceOptions; fromUrl?: DataSourceOptions; project?: UpgradeProject } | ErrorResult
 > {
     let fromUrl: DataSourceOptions | undefined;
     if (input.dbUrl) {
@@ -160,7 +194,7 @@ async function resolveConnectionOptions(
     if (fromUrl && !configWithDbUrl) {
         return { fromUrl };
     }
-    const project = await openMigrationProject(input.config, ctx);
+    const project = await loadUpgradeProject(input.config, ctx);
     if (isErrorResult(project)) {
         return project;
     }

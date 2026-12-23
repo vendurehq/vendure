@@ -43,7 +43,7 @@ export async function plan(
             preview: {
                 action: 'Rehearse the upgrade on a copy of the database, which the rehearsal upgrades',
                 copy: target.database,
-                notTheDatabaseOf: databaseIdentity(target.project.config.config.dbConnectionOptions),
+                notTheDatabaseOf: databaseIdentity(target.project.config.dbConnectionOptions),
                 generateInto: generate ? outputDir : null,
                 rolling,
                 migrations: pending.map(file => path.basename(file.file)),

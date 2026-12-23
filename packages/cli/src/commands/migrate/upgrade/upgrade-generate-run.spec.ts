@@ -31,13 +31,17 @@ const project = vi.hoisted(() => {
     const core: Record<string, unknown> = {};
     // The findings of the preflight and the previews that generate checks
     const previewFindings: Finding[] = [];
-    return { config, core, previewFindings };
+    // How often a command loaded the project
+    const loads = { count: 0 };
+    return { config, core, previewFindings, loads };
 });
 
 vi.mock('../migration-project.js', async importOriginal => ({
     ...(await importOriginal<typeof import('../migration-project.js')>()),
-    openMigrationProject: () =>
-        Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' }),
+    openMigrationProject: () => {
+        project.loads.count++;
+        return Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' });
+    },
 }));
 
 vi.mock('../../../shared/project-core.js', () => ({
@@ -478,6 +482,24 @@ describe('vendure migrate upgrade run', () => {
         );
     });
 
+    // Loading the project type-checks its source, which takes gigabytes on a large one
+    it('loads the project once, also to read the database after the migrations', async () => {
+        createV3Database();
+        const { envelope } = await runCommandInHarness(upgradeRunDefinition, baseInput());
+        const consents = (envelope.needs ?? []).flatMap(need =>
+            need.kind === 'consent' ? [[need.consent, need.digest] as const] : [],
+        );
+        project.loads.count = 0;
+
+        const { exitCode } = await runCommandInHarness(upgradeRunDefinition, {
+            ...baseInput(),
+            ...Object.fromEntries(consents),
+        });
+
+        expect(exitCode).toBe(0);
+        expect(project.loads.count).toBe(1);
+    });
+
     it('does nothing, and asks no consent, once the upgrade has run', async () => {
         createV3Database();
         await runUpgrade();
@@ -684,7 +706,7 @@ describe('resumeSchemaMigration()', () => {
             database: { type, database: 'shop' },
             decisions: { decisions: {} },
             project: {
-                config: { config: project.config },
+                config: project.config,
                 connectionOptions: project.config.dbConnectionOptions,
             },
         }) as unknown as Parameters<typeof resumeSchemaMigration>[1];

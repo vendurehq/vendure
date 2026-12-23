@@ -98,8 +98,10 @@ const LOCATION_OPTIONS = [
  * The project's Vendure config with the connection of the target: with `--db-url`, the URL's
  * database, with the entities, subscribers and other options of the config.
  */
-export function configOfTarget(project: NonNullable<UpgradeTarget['project']>): VendureConfig {
-    const { config } = project.config;
+export function configOfTarget(
+    project: Pick<NonNullable<UpgradeTarget['project']>, 'config' | 'connectionOptions'>,
+): VendureConfig {
+    const { config } = project;
     const configured = config.dbConnectionOptions;
     if (project.connectionOptions === configured) {
         return config;

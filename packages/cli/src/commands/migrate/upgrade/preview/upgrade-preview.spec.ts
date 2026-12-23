@@ -28,8 +28,10 @@ const bundle = vi.hoisted(() => ({
     customerPoolPreset: vi.fn(),
 }));
 
-vi.mock('../../migration-project.js', () => ({
-    openMigrationProject: () => Promise.resolve({ config: project.config }),
+vi.mock('../../migration-project.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../migration-project.js')>()),
+    openMigrationProject: () =>
+        Promise.resolve({ config: project.config, resolvedBy: 'test', projectDir: '/' }),
 }));
 
 vi.mock('../../../../shared/project-core.js', () => ({
