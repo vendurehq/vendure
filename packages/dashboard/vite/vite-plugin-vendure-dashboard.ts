@@ -151,6 +151,7 @@ export type VitePluginVendureDashboardOptions = {
         tailwindcss?: boolean;
         configLoader?: boolean;
         viteConfig?: boolean;
+        dependencyFallback?: boolean;
         chunkHash?: boolean;
         bundleEntry?: boolean;
         adminApiSchema?: boolean;
@@ -330,8 +331,11 @@ export function createDashboardPlugins(
                     mode,
                 }),
                 mode === 'bundle' && deprecatedAliasPlugin({ packageRoot }),
-                dependencyFallbackPlugin({ packageRoot }),
             ],
+        },
+        {
+            key: 'dependencyFallback',
+            plugin: () => dependencyFallbackPlugin({ packageRoot }),
         },
         {
             key: 'chunkHash',

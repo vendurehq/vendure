@@ -1427,6 +1427,12 @@ describe('vendureDashboardPlugin: chunkHash wiring', () => {
     it('drops the chunk hash plugin when chunkHash is disabled', () => {
         expect(pluginNames({ chunkHash: true })).not.toContain('vendure:chunk-hash');
     });
+
+    it('includes the dependency fallback plugin, unless dependencyFallback is disabled', () => {
+        expect(pluginNames()).toContain('vendure:dependency-fallback');
+        expect(pluginNames({ viteConfig: true })).toContain('vendure:dependency-fallback');
+        expect(pluginNames({ dependencyFallback: true })).not.toContain('vendure:dependency-fallback');
+    });
 });
 
 // ─── vendureDashboardPlugin: bundle and source modes (#4719) ─────────────────
