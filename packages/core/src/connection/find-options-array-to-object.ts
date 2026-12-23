@@ -11,13 +11,15 @@ import { FindOptionsRelations } from 'typeorm';
  * // { customer: true, lines: { productVariant: true } }
  * ```
  *
+ * `undefined` gives an empty object, so that an optional `relations` argument can be passed as it is.
+ *
  * @docsCategory data-access
  * @since 3.8.0
  */
-export function findOptionsArrayToObject<T>(input: string[]): FindOptionsRelations<T> {
+export function findOptionsArrayToObject<T>(input: string[] | undefined): FindOptionsRelations<T> {
     const result: Record<string, any> = {};
 
-    for (const path of input) {
+    for (const path of input ?? []) {
         if (!path) {
             continue;
         }
