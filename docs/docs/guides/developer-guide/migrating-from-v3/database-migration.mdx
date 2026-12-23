@@ -46,6 +46,31 @@ Every command takes these flags:
 
 Complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3) first: your project must be on v4 packages and compile. Set `dbConnectionOptions.synchronize` to `false`. The preflight stops the upgrade while it is `true`.
 
+### Before you start: compare the database with v3
+
+Do this while the project is still on its v3 packages. The `2-schema` migration is generated from every difference between your database and the v4 entities. If your database already differs from the v3 entities, the migration also applies those old differences. For example, it adds a foreign key that a v3 entity declares but that was never created in the database. That statement fails when rows break it.
+
+1. Generate a migration on v3 against a copy of the production database, or against production, as it only reads the schema:
+
+   ```bash
+   npx vendure migrate --generate v3-drift
+   ```
+
+   It should report that no changes were found and write no file. If it writes a migration, the database has drifted. Fix the cause or run that migration on v3, and repeat until nothing is generated.
+
+2. Before a foreign key is added, on v3 or by the `2-schema` migration, look for rows that point to a row that does not exist. For each `FOREIGN KEY` in the migration on a column that v3 already had, count them, here for a `productId` column of a `review` table:
+
+   ```sql
+   SELECT COUNT(*)
+   FROM "review" r
+   LEFT JOIN "product" p ON p."id" = r."productId"
+   WHERE r."productId" IS NOT NULL AND p."id" IS NULL;
+   ```
+
+   On MySQL and MariaDB, write the names in backticks. When the count is not 0, decide whether to delete those rows, set the column to `NULL` when it is nullable, or restore the missing rows. The upgrade does not do this for you.
+
+**Done when:** v3 generates no migration, and no foreign key that will be added has rows that break it.
+
 ### 1. Back up the database
 
 Take a backup, and test that you can restore it. Every command that changes the database asks you to confirm that the backup exists. See [Consents](#consents).
@@ -138,6 +163,12 @@ To read or change the migrations before they run, use `generate` first, edit the
 - When `generate` reports the finding `id-column-recreated`, the `2-schema` migration drops and re-adds an id column that `1-prepare` does not convert. `generate` marks each such statement with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run until you have deleted the comment, or have converted the column and deleted the statements. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
 
 If you change the decisions file after you generated the migrations, delete the migrations that have not run and generate them again, or change the calls in the files.
+
+`run` loads your project and its types once. In a very large project, that can need more memory than Node.js uses by default. If it stops with `JavaScript heap out of memory`, set a larger heap, here 8 GB, and run it again:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vendure migrate upgrade run
+```
 
 If `run` fails, see [Resuming after a failure](#resuming-after-a-failure).
 
