@@ -42,12 +42,11 @@ export class DataTableFiltersComponent implements AfterViewInit {
     protected formControl: AbstractControl;
     protected selectedFilter: DataTableFilter | undefined;
     protected customComponent?: ComponentRef<FormInputComponent>;
+    protected hotkeyEnabled = true;
 
     @HostListener('window:keydown.f', ['$event'])
     onFKeyPress(event: KeyboardEvent) {
-        // The "f" shortcut is meant for list pages. Data tables embedded in a detail page
-        // (e.g. the variants table on the product detail page) should not react to it.
-        if (this.elementRef.nativeElement.closest('vdr-page-detail-layout')) {
+        if (!this.hotkeyEnabled) {
             return;
         }
         if (event.target instanceof HTMLElement) {
@@ -72,6 +71,10 @@ export class DataTableFiltersComponent implements AfterViewInit {
     ) {}
 
     ngAfterViewInit() {
+        // The "f" shortcut is meant for list pages. Data tables embedded in a detail page
+        // (e.g. the variants table on the product detail page) should not react to it,
+        // and should not show the shortcut hint either.
+        this.hotkeyEnabled = !this.elementRef.nativeElement.closest('vdr-page-detail-layout');
         this.dropdown.onOpenChange(isOpen => {
             if (!isOpen && this.state === 'new') {
                 this.selectedFilter = undefined;
