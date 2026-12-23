@@ -1468,18 +1468,8 @@ describe('Markets', () => {
                     }
                 }
             `;
-            shopClient.setMarketCode(null);
-            await shopClient.asAnonymousUser();
-            for (const productVariantId of ['T_1', 'T_2']) {
-                await shopClient.query(addItemToOrderDocument, { productVariantId, quantity: 1 });
-            }
-            const { setOrderMarket: refused } = await shopClient.query(moveOrderDocument);
-            expect(refused).toEqual({
-                errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
-                lines: [{ productVariantId: 'T_2', reason: 'UNAVAILABLE' }],
-            });
-            const { activeOrder } = await shopClient.query(gql`
-                query OrderAfterRefusal {
+            const activeOrderDocument = gql`
+                query OrderToMove {
                     activeOrder {
                         market {
                             code
@@ -1489,8 +1479,20 @@ describe('Markets', () => {
                         }
                     }
                 }
-            `);
-            expect(activeOrder.market.code).not.toBe('mx');
+            `;
+            shopClient.setMarketCode(null);
+            await shopClient.asAnonymousUser();
+            for (const productVariantId of ['T_1', 'T_2']) {
+                await shopClient.query(addItemToOrderDocument, { productVariantId, quantity: 1 });
+            }
+            const { activeOrder: original } = await shopClient.query(activeOrderDocument);
+            const { setOrderMarket: refused } = await shopClient.query(moveOrderDocument);
+            expect(refused).toEqual({
+                errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                lines: [{ productVariantId: 'T_2', reason: 'UNAVAILABLE' }],
+            });
+            const { activeOrder } = await shopClient.query(activeOrderDocument);
+            expect(activeOrder.market.code).toBe(original.market.code);
             expect(activeOrder.lines).toHaveLength(2);
 
             const { setOrderMarket: moved } = await shopClient.query(moveOrderDocument, {
@@ -1500,6 +1502,38 @@ describe('Markets', () => {
                 market: { code: 'mx' },
                 lines: [{ productVariant: { sku: 'L2201308' } }],
             });
+        });
+
+        it('keep a draft Order with an excluded variant out of the Market', async () => {
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+            try {
+                await adminClient.query(addVariantToDraftOrderDocument, {
+                    orderId: createDraftOrder.id,
+                    productVariantId: 'T_2',
+                });
+                const { setDraftOrderMarket } = await adminClient.query(
+                    gql`
+                        mutation MoveDraftOrderToMarket($orderId: ID!, $marketId: ID!) {
+                            setDraftOrderMarket(orderId: $orderId, marketId: $marketId) {
+                                ... on OrderLinesNotPurchasableError {
+                                    errorCode
+                                    lines {
+                                        productVariantId
+                                        reason
+                                    }
+                                }
+                            }
+                        }
+                    `,
+                    { orderId: createDraftOrder.id, marketId: mxMarketId },
+                );
+                expect(setDraftOrderMarket).toEqual({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    lines: [{ productVariantId: 'T_2', reason: 'NOT_IN_MARKET' }],
+                });
+            } finally {
+                await adminClient.query(deleteDraftOrderDocument, { orderId: createDraftOrder.id });
+            }
         });
 
         it('hide the excluded variant among the variants of a Collection', async () => {

@@ -140,7 +140,7 @@ export class OrderPurchasabilityChecker {
      */
     async getItemGateReason(
         ctx: RequestContext,
-        order: Pick<Order, 'storeId' | 'marketId' | 'salesChannelId' | 'customerId'>,
+        order: Order,
         variant: ProductVariant,
         options: { sellerId: ID | null; allowDisabled?: boolean },
     ): Promise<NotPurchasableCause | undefined> {

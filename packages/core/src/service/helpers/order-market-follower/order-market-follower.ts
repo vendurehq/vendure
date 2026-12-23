@@ -18,6 +18,7 @@ import { SalesChannelService } from '../../services/sales-channel.service';
 import { StoreService } from '../../services/store.service';
 import { OrderPurchasabilityChecker } from '../order-purchasability/order-purchasability-checker';
 import { RequestContextService } from '../request-context/request-context.service';
+import { StoreEnabledChecker } from '../store-enabled-checker/store-enabled-checker';
 
 /**
  * @description
@@ -38,6 +39,7 @@ export class OrderMarketFollower {
         private orderPurchasabilityChecker: OrderPurchasabilityChecker,
         private requestContextService: RequestContextService,
         private salesChannelService: SalesChannelService,
+        private storeEnabledChecker: StoreEnabledChecker,
         private storeService: StoreService,
     ) {}
 
@@ -84,8 +86,8 @@ export class OrderMarketFollower {
     /**
      * The lines of the Order that can't be bought in `market`, checked as the Order would be in it:
      * the lines that its assortment leaves out, and those with no price there. A line of a kit is
-     * checked as its kit. The gates that don't depend on the Market, such as the listing in the
-     * Store, are left to `OrderService.checkOrderLines()`.
+     * checked as its kit. What does not depend on the Market, such as the listing in the Store and
+     * the stock, is left to `OrderService.checkOrderLines()`.
      */
     async findLinesUnpurchasableIn(
         ctx: RequestContext,
@@ -93,30 +95,36 @@ export class OrderMarketFollower {
         market: Market,
     ): Promise<Array<{ line: OrderLine; error: UnpurchasableVariantError }>> {
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
-        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        const targetCtx = await this.requestContextService.forOrderMarket(ctx, target);
         const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
-        for (const line of order.lines.filter(l => l.quantity > 0)) {
-            const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
-            const variant = group?.productVariant ?? line.productVariant;
-            const sellerId = line.sellerId ?? null;
-            const gateReason = await this.orderPurchasabilityChecker.getItemGateReason(
-                ctx,
-                { ...target, customerId: order.customerId },
-                variant,
-                { sellerId },
-            );
+        // The checks of the assortment are batched into one query
+        const lines = await Promise.all(
+            order.lines
+                .filter(line => line.quantity > 0)
+                .map(async line => {
+                    const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
+                    const variant = group?.productVariant ?? line.productVariant;
+                    const gateReason = await this.storeEnabledChecker.getCatalogGateReason(
+                        targetCtx,
+                        variant,
+                    );
+                    return { line, variant, quantity: group?.quantity ?? line.quantity, gateReason };
+                }),
+        );
+        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        for (const { line, variant, quantity, gateReason } of lines) {
             const error =
                 gateReason === 'NOT_IN_MARKET'
                     ? new UnpurchasableVariantError(variant.id, gateReason)
                     : await this.orderPurchasabilityChecker.findUnpurchasableLine(
-                          ctx,
+                          targetCtx,
                           order,
                           [
                               {
                                   variant,
-                                  quantity: group?.quantity ?? line.quantity,
+                                  quantity,
                                   customFields: line.customFields,
-                                  sellerId,
+                                  sellerId: line.sellerId ?? null,
                               },
                           ],
                           target,
