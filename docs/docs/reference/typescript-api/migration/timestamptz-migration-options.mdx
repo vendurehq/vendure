@@ -2,7 +2,7 @@
 title: "TimestamptzMigrationOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz.ts" sourceLine="31" packageName="@vendure/core/upgrade" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz.ts" sourceLine="36" packageName="@vendure/core/upgrade" />
 
 Options for [migrateTimestampColumnsToTimestamptz](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz#migratetimestampcolumnstotimestamptz).
 
@@ -12,6 +12,7 @@ interface TimestamptzMigrationOptions {
     databaseTimezone?: string;
     lockTimeout?: string;
     verify?: boolean;
+    skipTables?: string[];
     log?: boolean;
 }
 ```
@@ -36,6 +37,11 @@ interface TimestamptzMigrationOptions {
 ### verify
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+
+### skipTables
+
+<MemberInfo kind="property" type={`string[]`} default={`[]`}  since="4.0.0"  />
 
 
 ### log

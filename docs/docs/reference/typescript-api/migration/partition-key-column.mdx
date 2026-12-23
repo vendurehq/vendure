@@ -1,0 +1,37 @@
+---
+title: "PartitionKeyColumn"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz_preview.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+
+A column in the key of a partitioned table. Postgres cannot change its type, so
+[migrateTimestampColumnsToTimestamptz](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz#migratetimestampcolumnstotimestamptz) refuses its table.
+
+```ts title="Signature"
+interface PartitionKeyColumn {
+    schema: string;
+    table: string;
+    column: string;
+}
+```
+
+<div className="members-wrapper">
+
+### schema
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### table
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### column
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>

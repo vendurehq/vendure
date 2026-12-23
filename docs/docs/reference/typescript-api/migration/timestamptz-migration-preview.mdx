@@ -2,13 +2,14 @@
 title: "TimestamptzMigrationPreview"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz_preview.ts" sourceLine="37" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz_preview.ts" sourceLine="68" packageName="@vendure/core" />
 
 The result of [previewTimestamptzMigration](/reference/typescript-api/migration/preview-timestamptz-migration#previewtimestamptzmigration).
 
 ```ts title="Signature"
 interface TimestamptzMigrationPreview {
     sessionTimezone: string;
+    processTimezone: string;
     columns: TimestampColumnToMigrate[];
     offsetByMonth: Array<{
         month: string;
@@ -22,6 +23,9 @@ interface TimestamptzMigrationPreview {
          */
         conclusive: boolean;
     }>;
+    mismatches: TimezoneMismatch[];
+    timezoneError?: string;
+    partitionKeyColumns: PartitionKeyColumn[];
 }
 ```
 
@@ -32,6 +36,11 @@ interface TimestamptzMigrationPreview {
 <MemberInfo kind="property" type={`string`}   />
 
 
+### processTimezone
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+
 ### columns
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/timestamp-column-to-migrate#timestampcolumntomigrate'>TimestampColumnToMigrate</a>[]`}   />
@@ -40,6 +49,21 @@ interface TimestamptzMigrationPreview {
 ### offsetByMonth
 
 <MemberInfo kind="property" type={`Array<{         month: string;         hours: number;         orders: number;         /**          * \`false\` when the median is not close to a whole quarter hour within &#177;14 hours, which a          * timezone offset would be. That happens when payments are not created as the order is          * placed, e.g. with an \`<a href='/reference/typescript-api/orders/order-placed-strategy#orderplacedstrategy'>OrderPlacedStrategy</a>\` which places orders before payment. Such months          * are not checked.          */         conclusive: boolean;     }>`}   />
+
+
+### mismatches
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/timezone-mismatch#timezonemismatch'>TimezoneMismatch</a>[]`}  since="4.0.0"  />
+
+
+### timezoneError
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+
+### partitionKeyColumns
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/partition-key-column#partitionkeycolumn'>PartitionKeyColumn</a>[]`}  since="4.0.0"  />
 
 
 

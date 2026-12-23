@@ -1,0 +1,42 @@
+---
+title: "TimezoneMismatch"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz_preview.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+
+A month whose orders contradict the two timezones that [migrateTimestampColumnsToTimestamptz](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz#migratetimestampcolumnstotimestamptz)uses by default, for which it refuses to convert the dates.
+
+```ts title="Signature"
+interface TimezoneMismatch {
+    month: string;
+    hours: number;
+    expectedHours: number;
+    orders: number;
+}
+```
+
+<div className="members-wrapper">
+
+### month
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### hours
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### expectedHours
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### orders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>

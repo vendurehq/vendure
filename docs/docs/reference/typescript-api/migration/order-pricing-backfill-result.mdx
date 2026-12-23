@@ -2,7 +2,7 @@
 title: "OrderPricingBackfillResult"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="117" packageName="@vendure/core/upgrade" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="120" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 What [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) did, or, in a preview, would do.
 
@@ -26,6 +26,8 @@ interface OrderPricingBackfillResult {
     importedOrders: number;
     importedShippingLines: number;
     detachedShippingLines: number;
+    detachedOrderLines: number;
+    detachedSurcharges: number;
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     repricedCarts: number;
     differenceBySize: Record<string, number>;
@@ -149,6 +151,19 @@ shop never ran 3.8, or no order was priced on it.
 The shipping lines that belong to no order (their `orderId` is NULL, which v3 can leave
 behind), whose snapshot columns were filled, so that the constraints migration can make
 them NOT NULL. They are not counted in `shippingLines`.
+### detachedOrderLines
+
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
+
+The order lines that belong to no order (their `orderId` is NULL, which v3 can leave behind
+when a line is removed from an order). Their snapshot columns are filled from their own stored
+values, as those of `detachedShippingLines`. They are not counted in `lines`.
+### detachedSurcharges
+
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
+
+The surcharges that belong to no order, filled as `detachedOrderLines`. They are not counted
+in `surcharges`.
 ### differenceSurcharges
 
 <MemberInfo kind="property" type={`Record<<a href='/reference/typescript-api/migration/v3backfill-difference-kind#v3backfilldifferencekind'>V3BackfillDifferenceKind</a>, number>`}   />

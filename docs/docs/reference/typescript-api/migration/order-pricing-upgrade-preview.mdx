@@ -10,6 +10,8 @@ The result of [previewOrderPricingUpgrade](/reference/typescript-api/migration/p
 interface OrderPricingUpgradePreview {
     orders: number;
     detachedShippingLines: number;
+    detachedOrderLines: number;
+    detachedSurcharges: number;
     v38: { ran: boolean; rescaledLines: number };
     v39QuoteColumns: boolean;
     upgradePlugin: { layout: 1 | undefined; missing: string[]; stagedOrders: number };
@@ -24,6 +26,16 @@ interface OrderPricingUpgradePreview {
 
 
 ### detachedShippingLines
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### detachedOrderLines
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### detachedSurcharges
 
 <MemberInfo kind="property" type={`number`}   />
 
