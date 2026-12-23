@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { report } from '../shared/report.js';
 
 import { ApiMessages } from './api-breaks.js';
-import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+import { channelsMigration, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 import { findCurrentUserChannels, flagCurrentUserChannelsInFile } from './current-user-documents.js';
 import { EntityMessages, updateCoreImports } from './entity-shapes.js';
 import { EntityShape, readMappingFile, writeStarterMapping } from './mapping-file.js';
@@ -42,6 +42,7 @@ export declare class RequestContext {
 }
 export declare class TransactionalConnection {
     findOneInChannel<T>(ctx: RequestContext, entity: new () => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
+    findByIdsInChannel<T>(ctx: RequestContext, entity: new () => T, ids: ID[], channelId: ID, options?: any): Promise<T[]>;
     findInChannel<T>(ctx: RequestContext, entity: new () => T, channelId: ID, options?: any): Promise<T[]>;
     getRepository<T>(ctx: RequestContext, entity: new () => T): { find(options?: any): Promise<T[]> };
 }
@@ -224,12 +225,14 @@ declare const brand: Brand;
             preamble +
                 `connection.findOneInChannel(ctx, Brand, 1, ctx.channelId);
 connection.findInChannel(ctx, Brand, channelId, { take: 1 });
+connection.findByIdsInChannel(ctx, Brand, [1], ctx.channelId, {});
 declare const channelId: string;
 `,
             { Brand: 'StoreRecord' },
         );
-        expect(rewritten).toBe(2);
+        expect(rewritten).toBe(3);
         expect(flagged).toBe(0);
+        expect(text).toContain('connection.findByIdsInStore(ctx, Brand, [1], ctx.storeId, {});');
         expect(text).toContain('connection.findOneInStore(ctx, Brand, 1, ctx.storeId);');
         expect(text).toContain('connection.findInStore(ctx, Brand, channelId, { take: 1 });');
     });
@@ -254,6 +257,50 @@ channelService.assignToChannels(ctx, Brand, 1, [2]);
         );
         expect(text).toContain(todo(EntityMessages.assign.StoreAware('Brand')));
         expect(text).toContain(todo(EntityMessages.assignToChannels('Brand', 'StoreAware')));
+    });
+
+    // OSS-2095: single table inheritance, where the mapped entity is the parent
+    it('finds the mapped entity of a child entity class', () => {
+        const { text, rewritten, flagged, again } = transform(
+            `${preamble}class Premium extends Brand {}
+class Gold extends Premium {}
+class Silver extends Brand {}
+class Unrelated {}
+declare const gold: Gold;
+declare const either: Gold | Silver;
+declare const unrelated: Unrelated;
+function assign<T extends Premium>(value: T) {
+    channelService.assignToCurrentChannel(value, ctx);
+}
+channelService.assignToCurrentChannel(gold, ctx);
+channelService.assignToCurrentChannel(either, ctx);
+channelService.assignToCurrentChannel(unrelated, ctx);
+channelService.assignToChannels(ctx, Gold, 1, [2]);
+connection.findOneInChannel(ctx, Gold, 1, ctx.channelId);
+connection.getRepository(ctx, Gold).find({ relations: ['channels'] });
+connection.getRepository(ctx, Gold).find({ where: { channels: { id: ctx.channelId } } });
+`,
+            { Brand: 'StoreRecord' },
+        );
+        expect(text.split(todo(EntityMessages.assign.StoreRecord('Brand'))).length).toBe(4);
+        expect(text).toContain(todo(EntityMessages.assignToChannels('Brand', 'StoreRecord')));
+        expect(text).toContain(todo(EntityMessages.relationPath('Brand', 'StoreRecord')));
+        expect(text).toContain('connection.findOneInStore(ctx, Gold, 1, ctx.storeId);');
+        expect(rewritten).toBe(1);
+        expect(text).toContain(todo(EntityMessages.query.StoreRecord('Brand')));
+        expect(flagged).toBe(6);
+        expect(again().comments).toBe(0);
+    });
+
+    it('uses the shape of a child entity class which has its own', () => {
+        const { text } = transform(
+            `${preamble}class Premium extends Brand {}
+declare const premium: Premium;
+channelService.assignToCurrentChannel(premium, ctx);
+`,
+            { Brand: 'StoreRecord', Premium: 'Owned' },
+        );
+        expect(text).toContain(todo(EntityMessages.assign.Owned('Premium')));
     });
 
     it('removes the flags of an earlier run once the entity is mapped', () => {
@@ -615,5 +662,58 @@ describe('the mapping file', () => {
         expect(() => readMappingFile(dir)).toThrow(/must be a JSON object/);
         fs.writeFileSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), '{');
         expect(() => readMappingFile(dir)).toThrow(/not valid JSON/);
+    });
+});
+
+describe('the summary of a run', () => {
+    let dir: string;
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-channels-'));
+        const core = path.join(dir, 'node_modules/@vendure/core');
+        fs.outputFileSync(path.join(core, 'index.d.ts'), VENDURE_CORE);
+        fs.outputJsonSync(path.join(core, 'package.json'), { name: '@vendure/core', types: 'index.d.ts' });
+        fs.outputFileSync(path.join(dir, 'node_modules/typeorm/index.d.ts'), TYPEORM);
+        fs.outputJsonSync(path.join(dir, 'tsconfig.json'), {
+            compilerOptions: { strict: true, moduleResolution: 'node', experimentalDecorators: true },
+            include: ['src'],
+        });
+        vi.mocked(report.info).mockClear();
+    });
+    afterEach(() => fs.removeSync(dir));
+
+    const lastWarning = () => vi.mocked(report.warn).mock.calls.at(-1)?.[0];
+
+    // OSS-2095: the second run repeated the counts of the first
+    it('counts the comments which are in the files, and those the run added', async () => {
+        fs.outputFileSync(path.join(dir, 'src/brand.ts'), brandEntity());
+        fs.outputFileSync(
+            path.join(dir, 'src/service.ts'),
+            `import { RequestContext } from '@vendure/core';
+declare const ctx: RequestContext;
+// TODO(v4-channels): an earlier version of the codemod wrote this
+console.log(ctx.channelId);
+const text = 'about // TODO(vendure-v4): in a string';
+`,
+        );
+        fs.outputFileSync(path.join(dir, 'src/me.graphql'), 'query { me { channels { id } } }\n');
+        fs.outputJsonSync(path.join(dir, 'vendure-v4-entities.json'), { Brand: 'StoreRecord' });
+
+        await channelsMigration(dir);
+        expect(lastWarning()).toContain(
+            '4 TODO comments of the v4 codemods in 3 files need a manual update, 3 of them new.',
+        );
+
+        // The rewritten entity is no longer found, but its comment is still in the file
+        fs.outputFileSync(path.join(dir, 'src/late.ts'), brandEntity().replace('class Brand', 'class Late'));
+        await channelsMigration(dir);
+        expect(lastWarning()).toContain(
+            '5 TODO comments of the v4 codemods in 4 files need a manual update, 1 of them new.',
+        );
+
+        vi.mocked(report.info).mockClear();
+        await channelsMigration(dir);
+        expect(vi.mocked(report.info).mock.calls.at(-1)?.[0]).toContain(
+            'Nothing to change. 4 files still have 5 TODO comments of the v4 codemods.',
+        );
     });
 });

@@ -412,3 +412,16 @@ const b = graphql(\`query { roles { items { id channels { id } } } }\`);
         expect(text).toContain('graphql(`query { roles { items { id } } }`)');
     });
 });
+
+// OSS-2095: a User is not always the User of an Administrator
+describe('the note on User.roles', () => {
+    it('names how to grant Roles to an Administrator, and to the User of a Customer', () => {
+        const { text } = transform(`
+declare const customer: Customer;
+const roles = customer.user!.roles;
+`);
+        expect(text).toContain(`${todo(Messages.UserRoles)}\nconst roles`);
+        expect(text).toMatch(/assign\(\) \/ remove\(\) for an Administrator or an API key/);
+        expect(text).toMatch(/createAssignments\(\) \/ deleteAssignments\(\) for the User of a Customer/);
+    });
+});

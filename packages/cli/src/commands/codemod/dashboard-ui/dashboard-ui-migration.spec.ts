@@ -1,13 +1,19 @@
+import fs from 'fs-extra';
+import os from 'node:os';
+import path from 'node:path';
 import { Project, QuoteKind, ScriptKind } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { report } from '../shared/report.js';
 
+import { dashboardUiMigration } from './dashboard-ui-migration.js';
 import { transformAccordionProps } from './transforms/accordion-props.js';
 import { transformAsChildToRender } from './transforms/as-child-to-render.js';
 import { transformFormComponents } from './transforms/form-components.js';
 import { transformImportConsolidation } from './transforms/import-consolidation.js';
+import { transformPageActionBar } from './transforms/page-action-bar.js';
 import { transformSelectItemsProp } from './transforms/select-items-prop.js';
+import { ChannelHookMessages, transformUseChannel } from './transforms/use-channel.js';
 
 vi.mock('../shared/report.js', () => ({
     report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
@@ -963,5 +969,197 @@ const el = <Input value="hello" />;
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
         expect(report.warn).not.toHaveBeenCalled();
+    });
+});
+
+// ─── useChannel → useScope (OSS-2095) ────────────────────────────────
+
+describe('transformUseChannel', () => {
+    it('renames the import and the calls, and keeps the names of moved fields', () => {
+        const sf = createSourceFile(`import { Button, useChannel } from '@vendure/dashboard';
+export function A() {
+    const { isLoading, refreshChannels } = useChannel();
+    const { refreshChannels: reload } = useChannel();
+    return <Button onClick={refreshChannels} disabled={isLoading} onBlur={reload} />;
+}
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 3, flagged: 0 });
+        const text = sf.getFullText();
+        expect(text).toContain("import { Button, useScope } from '@vendure/dashboard';");
+        expect(text).toContain('const { isLoading, refresh: refreshChannels } = useScope();');
+        expect(text).toContain('const { refresh: reload } = useScope();');
+        expect(transformUseChannel(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    it('flags the fields which have no single replacement', () => {
+        const sf = createSourceFile(`import { useChannel } from '@vendure/dashboard';
+export function A() {
+    const { activeChannel, channels } = useChannel();
+    const setActive = useChannel().setActiveChannel;
+    const context = useChannel();
+    return context.activeChannel?.code;
+}
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 4, flagged: 4 });
+        const text = sf.getFullText();
+        expect(text).toContain(
+            `    // TODO(vendure-v4): ${ChannelHookMessages.activeChannel}\n` +
+                `    // TODO(vendure-v4): ${ChannelHookMessages.channels}\n` +
+                '    const { activeChannel, channels } = useScope();',
+        );
+        expect(text).toContain(
+            `// TODO(vendure-v4): ${ChannelHookMessages.setActiveChannel}\n    const setActive = useScope()`,
+        );
+        expect(text).toContain(
+            `// TODO(vendure-v4): ${ChannelHookMessages.activeChannel}\n    return context.activeChannel?.code`,
+        );
+        expect(transformUseChannel(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    it('keeps the names of the other references valid, and flags them', () => {
+        const sf = createSourceFile(`import { useChannel } from '@vendure/dashboard';
+type Context = ReturnType<typeof useChannel>;
+export const hooks = { useChannel };
+export const named = { hook: useChannel, useChannel: 1 };
+export { useChannel };
+export { useChannel as useOld };
+export const call = (useChannel: () => { channels: string[] }) => useChannel().channels;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 1, flagged: 5 });
+        const flag = `// TODO(vendure-v4): ${ChannelHookMessages.wholeContext}\n`;
+        expect(sf.getFullText()).toBe(`import { useScope } from '@vendure/dashboard';
+${flag}type Context = ReturnType<typeof useScope>;
+${flag}export const hooks = { useChannel: useScope };
+${flag}export const named = { hook: useScope, useChannel: 1 };
+${flag}export { useScope as useChannel };
+${flag}export { useScope as useOld };
+export const call = (useChannel: () => { channels: string[] }) => useChannel().channels;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    // Vendure 3.3.0 to 3.4.1 had these fields
+    it('flags the fields of the first releases of the hook', () => {
+        const sf = createSourceFile(`import { useChannel } from '@vendure/dashboard';
+const { selectedChannelId } = useChannel();
+const { selectedChannel } = useChannel();
+const select = useChannel().setSelectedChannel;
+`);
+        expect(transformUseChannel(sf)).toEqual({ changes: 4, flagged: 3 });
+        const text = sf.getFullText();
+        expect(text).toContain(`${ChannelHookMessages.selectedChannelId}\nconst { selectedChannelId }`);
+        expect(text).toContain(`${ChannelHookMessages.selectedChannel}\nconst { selectedChannel }`);
+        expect(text).toContain(`${ChannelHookMessages.setSelectedChannel}\nconst select`);
+    });
+
+    it('keeps an alias and an existing useScope import, and leaves other packages alone', () => {
+        const aliased = createSourceFile(`import { useChannel as useC, useScope } from '@vendure/dashboard';
+const { isLoading } = useC();
+`);
+        transformUseChannel(aliased);
+        expect(aliased.getFullText()).toContain(
+            "import { useScope as useC, useScope } from '@vendure/dashboard'",
+        );
+        const both = createSourceFile(`import { useChannel, useScope } from '@vendure/dashboard';
+const { isLoading } = useChannel();
+`);
+        transformUseChannel(both);
+        expect(both.getFullText()).toContain("import { useScope } from '@vendure/dashboard'");
+        expect(both.getFullText()).toContain('= useScope();');
+        const own = createSourceFile("import { useChannel } from './own';\nuseChannel().activeChannel;\n");
+        expect(transformUseChannel(own)).toEqual({ changes: 0, flagged: 0 });
+    });
+});
+
+// ─── PageActionBarLeft / Right (OSS-2095) ────────────────────────────
+
+describe('transformPageActionBar', () => {
+    it('puts the children directly in the PageActionBar and moves dropdownMenuItems', () => {
+        const sf = createSourceFile(`import {
+    ActionBarItem, PageActionBar, PageActionBarLeft, PageActionBarRight,
+} from '@vendure/dashboard';
+const el = (
+    <PageActionBar>
+        <PageActionBarLeft><Back /></PageActionBarLeft>
+        <PageActionBarRight dropdownMenuItems={items}>
+            <ActionBarItem itemId="save"><Save /></ActionBarItem>
+            <ActionBarItem itemId="copy"><Copy /></ActionBarItem>
+        </PageActionBarRight>
+    </PageActionBar>
+);
+`);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 2, flagged: 0 });
+        const text = sf.getFullText();
+        expect(text).not.toMatch(/PageActionBar(Left|Right)/);
+        expect(text).toContain('<PageActionBar dropdownMenuItems={items}>');
+        expect(text).toMatch(/<Back \/>\s+<ActionBarItem itemId="save">/);
+        expect(text).toMatch(/<\/ActionBarItem>\s+<ActionBarItem itemId="copy">/);
+        expect(text).toMatch(/import \{\s*ActionBarItem, PageActionBar,?\s*\} from/);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    it('unwraps a single child in a condition and removes an empty element', () => {
+        const sf =
+            createSourceFile(`import { PageActionBar, PageActionBarRight as Right } from '@vendure/dashboard';
+const el = <PageActionBar>{canSave && <Right><Save /></Right>}<Right /></PageActionBar>;
+`);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 2, flagged: 0 });
+        expect(sf.getFullText()).toContain('<PageActionBar>{canSave && <Save />}</PageActionBar>');
+        expect(sf.getFullText()).toContain("import { PageActionBar } from '@vendure/dashboard'");
+    });
+
+    it('flags an element whose children or props have no direct place', () => {
+        const sf = createSourceFile(`import { PageActionBar, PageActionBarRight } from '@vendure/dashboard';
+const several = <PageActionBar>{canSave && <PageActionBarRight><Save /><Copy /></PageActionBarRight>}</PageActionBar>;
+const spread = <PageActionBar><PageActionBarRight {...props}><Save /></PageActionBarRight></PageActionBar>;
+const twice = <PageActionBar dropdownMenuItems={a}><PageActionBarRight dropdownMenuItems={b} /></PageActionBar>;
+const Alias = PageActionBarRight;
+`);
+        const before = sf.getFullText();
+        expect(transformPageActionBar(sf)).toEqual({ changes: 0, flagged: 4 });
+        const text = sf.getFullText();
+        expect(text.split('// TODO(vendure-v4): PageActionBarLeft and PageActionBarRight').length).toBe(5);
+        expect(text.replace(/\/\/ TODO.*\n/g, '')).toBe(before);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+
+    it('leaves properties and variables with the name of a removed component alone', () => {
+        const sf = createSourceFile(`import { PageActionBar, PageActionBarRight } from '@vendure/dashboard';
+const slots = { PageActionBarRight: 1 };
+const render = (PageActionBarRight: () => void) => PageActionBarRight();
+console.log(slots.PageActionBarRight);
+const el = <PageActionBar><PageActionBarRight><Save /></PageActionBarRight></PageActionBar>;
+`);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 1, flagged: 0 });
+        const text = sf.getFullText();
+        expect(text).toContain("import { PageActionBar } from '@vendure/dashboard'");
+        expect(text).toContain('<PageActionBar><Save /></PageActionBar>');
+        expect(text).toContain('(PageActionBarRight: () => void) => PageActionBarRight();');
+    });
+
+    it('leaves components of the same name from another module alone', () => {
+        const sf = createSourceFile(`import { PageActionBarRight } from './own';
+const el = <PageActionBarRight><Save /></PageActionBarRight>;
+`);
+        expect(transformPageActionBar(sf)).toEqual({ changes: 0, flagged: 0 });
+    });
+});
+
+describe('dashboardUiMigration', () => {
+    it('updates a hook in a .ts file next to the .tsx files', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-dashboard-'));
+        try {
+            const hook =
+                "import { useChannel } from '@vendure/dashboard';\nexport const useBusy = () => useChannel().isLoading;\n";
+            fs.outputJsonSync(path.join(dir, 'tsconfig.json'), { compilerOptions: { jsx: 'react-jsx' } });
+            fs.outputFileSync(path.join(dir, 'use-busy.ts'), hook);
+            fs.outputFileSync(path.join(dir, 'page.tsx'), 'export const el = <div />;\n');
+            await dashboardUiMigration(dir);
+            expect(fs.readFileSync(path.join(dir, 'use-busy.ts'), 'utf-8')).toBe(
+                hook.replace(/useChannel/g, 'useScope'),
+            );
+        } finally {
+            fs.removeSync(dir);
+        }
     });
 });

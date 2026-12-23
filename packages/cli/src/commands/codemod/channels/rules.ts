@@ -1,6 +1,14 @@
-import { CallExpression, Node, PropertyAccessExpression, SyntaxKind, Type } from 'ts-morph';
+import {
+    CallExpression,
+    Node,
+    PropertyAccessExpression,
+    PropertyAssignment,
+    SyntaxKind,
+    Type,
+} from 'ts-morph';
 
 import { isCoreSymbol, isDeclaredInCore } from '../shared/core-symbols.js';
+import { TextEdit } from '../shared/text-edits.js';
 
 /**
  * What a read of `ctx.channel` or `ctx.channelId` needs in the v4 model, where a Channel is split
@@ -8,12 +16,6 @@ import { isCoreSymbol, isDeclaredInCore } from '../shared/core-symbols.js';
  * a SalesChannel (storefront token) and a CustomerPool (customer identity).
  */
 export type ChannelReadIntent = 'store' | 'market' | 'salesChannel' | 'pool' | 'global' | 'unknown';
-
-export interface TextEdit {
-    start: number;
-    end: number;
-    text: string;
-}
 
 export type ChannelReadDecision =
     | {
@@ -61,8 +63,8 @@ export const FIELD_REWRITES = new Map<string, FieldRewrite>([
  *
  * The entities in {@link OWNED_ENTITIES} can also be global or Seller-owned, so a Store filter on
  * them is only a first step and the rewrite carries a note. The exception is a read of Product,
- * ProductVariant or Collection through one of the core methods in `CATALOG_READ_METHODS`, which
- * apply the Store catalog rule and so need no note.
+ * ProductVariant or Collection through one of the core methods in `CATALOG_READ_METHODS`, or with
+ * the option of one in `CHANNEL_ID_OPTION_METHODS`, which apply the Store catalog rule and so need no note.
  */
 export const STORE_ENTITIES = new Set([
     'Product',
@@ -121,6 +123,36 @@ export function joinPathNote(joinPath: string, entityName: string): RewriteNote 
 }
 
 const STORE_ASSIGNED_ENTITIES = new Set(['Product', 'Collection']);
+
+/**
+ * The core entities which v4 scopes to Stores: those with Store assignment rows, and the StoreRecords.
+ * `findOneInStore()`, `findByIdsInStore()` and the `storeId` option of `getEntityOrThrow()` and
+ * `ListQueryBuilder.build()` throw for any other.
+ */
+export const STORE_SCOPED_ENTITIES = new Set([
+    'Product',
+    'ProductVariant',
+    'Collection',
+    'StockLocation',
+    'Order',
+]);
+/** The entities of {@link STORE_ENTITIES} with no scope of their own */
+export const CHILD_ENTITIES = new Set(['ProductOption', 'StockLevel', 'OrderLine']);
+/** The core entities with owners which v4 does not scope to Stores, and which can be read by owner only */
+export const OWNER_READ_ENTITIES = new Set([
+    'ProductOptionGroup',
+    'Facet',
+    'FacetValue',
+    'Asset',
+    'Promotion',
+    'ShippingMethod',
+    'PaymentMethod',
+    'Role',
+]);
+/** The core entities with a `poolId` */
+export const POOL_SCOPED_ENTITIES = new Set(['Customer', 'CustomerGroup']);
+/** The methods whose options had a `channelId` in v3, and have a `storeId` in v4 */
+export const CHANNEL_ID_OPTION_METHODS = new Set(['getEntityOrThrow', 'build']);
 
 const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
@@ -300,7 +332,10 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
             const target = decision.edits[0].text;
             return {
                 ...decision,
-                edits: [{ start: access.getNameNode().getStart(), end: fieldAccess.getEnd(), text: target }],
+                edits: [
+                    { start: access.getNameNode().getStart(), end: fieldAccess.getEnd(), text: target },
+                    ...decision.edits.slice(1),
+                ],
             };
         }
         return decision;
@@ -451,6 +486,15 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
     );
 }
 
+/** The flag of a `channelId` option on a core entity of {@link STORE_ENTITIES} not scoped to Stores. */
+export function channelIdOptionMessage(entityName: string): string {
+    return CHILD_ENTITIES.has(entityName)
+        ? `${entityName} has no scope of its own in v4, which has no channelId option: drop the option, ` +
+              'and check the scope of its parent'
+        : `${entityName} has owners in v4, which has no channelId option: pass ` +
+              "owners: [{ kind: 'global' }, { kind: 'store', storeId: ctx.storeId }] instead";
+}
+
 function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     const lineText = read.statementText.split('\n')[0];
     const entity = read.entity;
@@ -489,13 +533,17 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
         );
     }
     if (entity && entity.isCore && STORE_ENTITIES.has(entity.name)) {
+        const option = findChannelIdOption(read.access);
+        if (option && !STORE_SCOPED_ENTITIES.has(entity.name)) {
+            return flag('store', channelIdOptionMessage(entity.name));
+        }
         return {
             action: 'rewrite',
             intent: 'store',
-            edits: [rename(name, 'storeId'), ...renameListOptionKey(read, entity.name)],
+            edits: [rename(name, 'storeId'), ...(option ? [rename(option.getNameNode(), 'storeId')] : [])],
             reason: `${entity.name} is Store-scoped`,
             notes: [
-                ...(OWNED_ENTITIES.has(entity.name) && !readsStoreCatalog(read, entity.name)
+                ...(OWNED_ENTITIES.has(entity.name) && !readsStoreCatalog(read, entity.name, option)
                     ? [OWNER_FILTER_NOTE]
                     : []),
                 ...(entity.joinPath ? [joinPathNote(entity.joinPath, entity.name)] : []),
@@ -642,7 +690,7 @@ interface QueriedEntity {
  * True if the called function or method is declared in `@vendure/core`, such as
  * `TaxZoneStrategy.determineTaxZone`. A project's own function with the same name is not matched.
  */
-function isCoreCallee(callee: Node | undefined): boolean {
+export function isCoreCallee(callee: Node | undefined): boolean {
     if (!callee) {
         return false;
     }
@@ -651,46 +699,39 @@ function isCoreCallee(callee: Node | undefined): boolean {
 }
 
 const CATALOG_ENTITIES = new Set(['Product', 'ProductVariant', 'Collection']);
-const CATALOG_READ_METHODS = new Set([
-    'build',
-    'findOneInChannel',
-    'findInChannel',
-    'findByIdsInChannel',
-    'restrictToStoreMembers',
-]);
-/** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
-const STORE_ASSIGNED_LIST_ENTITIES = new Set(['Product', 'Collection']);
+const CATALOG_READ_METHODS = new Set(['restrictToStoreMembers']);
 
 /**
  * True for a read of the catalog through the core methods which apply the Store's catalog rule:
  * they list the Store's own rows and the global rows it lists, so the owner note does not apply.
  */
-function readsStoreCatalog(read: ReadContext, entityName: string): boolean {
+function readsStoreCatalog(
+    read: ReadContext,
+    entityName: string,
+    option: PropertyAssignment | undefined,
+): boolean {
     return (
         CATALOG_ENTITIES.has(entityName) &&
-        CATALOG_READ_METHODS.has(lastName(read.calleeText)) &&
-        isCoreCallee(read.callee)
+        (!!option || (CATALOG_READ_METHODS.has(lastName(read.calleeText)) && isCoreCallee(read.callee)))
     );
 }
 
 /**
- * The `channelId` key of the options of a core `ListQueryBuilder.build()` call becomes `storeId`,
- * which the builder resolves to the same Store rows for a Product or Collection. ProductVariant
- * keeps `channelId`: `storeId` limits it by its Listing rows, which is a different query.
+ * The `channelId` option of a core `getEntityOrThrow()` or `ListQueryBuilder.build()` call which
+ * holds the read, also inside a condition or a cast. v4 names the option `storeId`.
  */
-function renameListOptionKey(read: ReadContext, entityName: string): TextEdit[] {
-    const assignment = read.use.getParentIfKind(SyntaxKind.PropertyAssignment);
-    if (
-        !assignment ||
-        assignment.getInitializer() !== read.use ||
-        assignment.getName() !== 'channelId' ||
-        !STORE_ASSIGNED_LIST_ENTITIES.has(entityName) ||
-        lastName(read.calleeText) !== 'build' ||
-        !isCoreCallee(read.callee)
-    ) {
-        return [];
-    }
-    return [rename(assignment.getNameNode(), 'storeId')];
+function findChannelIdOption(access: PropertyAccessExpression): PropertyAssignment | undefined {
+    const option = access.getFirstAncestorByKind(SyntaxKind.PropertyAssignment);
+    const call = option
+        ?.getParentIfKind(SyntaxKind.ObjectLiteralExpression)
+        ?.getParentIfKind(SyntaxKind.CallExpression);
+    const callee = call?.getExpression();
+    return option?.getName() === 'channelId' &&
+        callee &&
+        CHANNEL_ID_OPTION_METHODS.has(lastName(callee.getText())) &&
+        isCoreCallee(callee)
+        ? option
+        : undefined;
 }
 
 /** `this.connection.getRepository` -> `getRepository` */
@@ -703,6 +744,16 @@ function entityArg(arg: Node | undefined): Pick<QueriedEntity, 'name' | 'isCore'
         return { name: arg.getText(), isCore: isCoreSymbol(arg) };
     }
     return undefined;
+}
+
+/** The reads of `channel` and `channelId` of a RequestContext in the node, itself included. */
+export function findContextChannelReads(node: Node): PropertyAccessExpression[] {
+    return [node, ...node.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].filter(
+        (access): access is PropertyAccessExpression =>
+            Node.isPropertyAccessExpression(access) &&
+            (access.getName() === 'channel' || access.getName() === 'channelId') &&
+            isRequestContextType(access.getExpression().getType()),
+    );
 }
 
 /** Strips `!` and parentheses. */

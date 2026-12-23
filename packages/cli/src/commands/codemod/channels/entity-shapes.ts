@@ -4,15 +4,27 @@ import {
     ClassDeclaration,
     ExpressionWithTypeArguments,
     Node,
+    PropertyAccessExpression,
     PropertyDeclaration,
     SourceFile,
     SyntaxKind,
+    Type,
 } from 'ts-morph';
 
-import { getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
+import { coreSymbolName, getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
+import { TextEdit } from '../shared/text-edits.js';
 
 import { EntityShape } from './mapping-file.js';
-import { isRequestContextType, TextEdit, UNINFERRED_SCOPE, unwrap } from './rules.js';
+import {
+    CHILD_ENTITIES,
+    findContextChannelReads,
+    isRequestContextType,
+    OWNER_READ_ENTITIES,
+    POOL_SCOPED_ENTITIES,
+    STORE_SCOPED_ENTITIES,
+    UNINFERRED_SCOPE,
+    unwrap,
+} from './rules.js';
 
 export interface PlannedFlag {
     position: number;
@@ -115,6 +127,14 @@ export const EntityMessages = {
             "context's Store. Drop the channel argument.",
         Child: (name: string) => `${name} is a Child: read it through its parent, which carries the scope.`,
     },
+    coreCustomer:
+        "Customer is PoolScoped: read it with findOneInPool() or findInPool(), which read the pool of the context's Store. " +
+        'Drop the channel argument. Stores can share a pool: restrictToVisibleInStore() limits a query to the Customers ' +
+        'which an administrator of the Store may see.',
+    unclearRead: (method: string, storeMethod: string) =>
+        `${method}() was removed in v4, and its replacement depends on the entity and the arguments here: ${storeMethod}() ` +
+        'with a Store id for one scoped to Stores, findOneOwnedBy() or findOwnedBy() with owners for an Owned one, and ' +
+        'findOneInPool() or findInPool() for a PoolScoped one.',
     assign: {
         StoreAware: (name: string) =>
             `${name} is StoreAware: assign it with StoreAssignmentService.assignToStore(ctx, entity), which ` +
@@ -135,11 +155,18 @@ export const EntityMessages = {
             : `${name} is ${shape}, so it is not assigned to Stores: set its scope columns instead.`,
 } as const;
 
+interface ChannelReadMethod {
+    storeMethod: string;
+    /** The position of the Channel id in the arguments */
+    channelArgument: number;
+}
+
 /** The TransactionalConnection reads of ChannelAware entities, and their Store equivalents. */
 // A Map, so that a method such as toString() does not find Object.prototype
-const CHANNEL_READS = new Map<string, { storeMethod: string; channelArgument: number }>([
+const CHANNEL_READS = new Map<string, ChannelReadMethod>([
     ['findOneInChannel', { storeMethod: 'findOneInStore', channelArgument: 3 }],
     ['findInChannel', { storeMethod: 'findInStore', channelArgument: 2 }],
+    ['findByIdsInChannel', { storeMethod: 'findByIdsInStore', channelArgument: 3 }],
 ]);
 const CHANNEL_ASSIGNMENTS = new Set(['assignToChannels', 'removeFromChannels']);
 
@@ -205,16 +232,17 @@ function planRelationPaths(sourceFile: SourceFile, shapes: Map<string, EntitySha
         .filter(property => property.getName() === 'channels' && isInRelationsOption(property));
     for (const node of [...paths, ...relationKeys]) {
         const statement = node.getFirstAncestor(ancestor => Node.isStatement(ancestor));
-        const entities = new Set(
-            (statement?.getDescendantsOfKind(SyntaxKind.Identifier) ?? [])
-                .filter(identifier => shapes.has(identifier.getText()) && !isCoreSymbol(identifier))
-                .map(identifier => identifier.getText()),
-        );
+        const entities = new Map<string, EntityShape>();
+        for (const identifier of statement?.getDescendantsOfKind(SyntaxKind.Identifier) ?? []) {
+            const entity = mappedEntity(identifier, shapes);
+            if (entity) {
+                entities.set(entity.name, entity.shape);
+            }
+        }
         if (entities.size !== 1) {
             continue;
         }
-        const [name] = entities;
-        const shape = shapes.get(name) as EntityShape;
+        const [[name, shape]] = entities;
         plan.flags.push({ position: node.getStart(), message: EntityMessages.relationPath(name, shape) });
     }
 }
@@ -335,22 +363,27 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     if (!Node.isPropertyAccessExpression(callee)) {
         return;
     }
+    // Match the name first: the types of every call in a large project do not fit in memory
     const method = callee.getName();
-    const receiverType = getCoreSymbolName(callee.getExpression().getType());
     const read = CHANNEL_READS.get(method);
+    if (!read && method !== 'assignToCurrentChannel' && !CHANNEL_ASSIGNMENTS.has(method)) {
+        return;
+    }
+    const receiverType = getCoreSymbolName(callee.getExpression().getType());
     if (read && receiverType === 'TransactionalConnection') {
         const entity = mappedEntity(call.getArguments()[1], shapes);
         if (!entity) {
+            planCoreRead(call, method, read, plan);
             return;
         }
         const channelArgument = call.getArguments()[read.channelArgument];
-        const contextRead = channelArgument && asContextChannelId(channelArgument);
-        if (contextRead) {
-            plan.handledReads.add(contextRead.getStart());
+        const storeIdEdit = channelArgument && planContextStoreId(channelArgument);
+        if (storeIdEdit) {
+            markReadsHandled(channelArgument, plan);
         }
         // The read rules flagged the channel argument on an earlier run, above the call or, in a
         // call over several lines, above the argument
-        const staleFlag = [`${entity.name}: ${UNINFERRED_SCOPE}`];
+        const staleFlag = [`${call.getArguments()[1].getText()}: ${UNINFERRED_SCOPE}`];
         plan.edits.push(...removeStaleFlags(call, staleFlag));
         if (channelArgument) {
             plan.edits.push(...removeStaleFlags(channelArgument, staleFlag));
@@ -358,8 +391,8 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
         if (entity.shape === 'StoreAware' || entity.shape === 'StoreRecord') {
             plan.rewritten++;
             plan.edits.push(rename(callee.getNameNode(), read.storeMethod));
-            if (contextRead) {
-                plan.edits.push(rename(contextRead.getNameNode(), 'storeId'));
+            if (storeIdEdit) {
+                plan.edits.push(storeIdEdit);
             }
             return;
         }
@@ -374,10 +407,12 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     }
     if (method === 'assignToCurrentChannel') {
         const argument = call.getArguments()[0];
-        const name = argument && getProjectClassName(argument);
-        const shape = name ? shapes.get(name) : undefined;
-        if (name && shape) {
-            plan.flags.push({ position: call.getStart(), message: EntityMessages.assign[shape](name) });
+        const entity = argument && findMappedEntity(argument.getType(), shapes);
+        if (entity) {
+            plan.flags.push({
+                position: call.getStart(),
+                message: EntityMessages.assign[entity.shape](entity.name),
+            });
         }
     } else if (CHANNEL_ASSIGNMENTS.has(method)) {
         const entity = mappedEntity(call.getArguments()[1], shapes);
@@ -390,37 +425,137 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     }
 }
 
-/** The mapped project entity a class argument such as `Brand` names. */
-function mappedEntity(
+interface MappedEntity {
+    name: string;
+    shape: EntityShape;
+}
+
+/** The mapped project entity a class argument such as `Brand` names, or a child entity class extends. */
+export function mappedEntity(
     argument: Node | undefined,
     shapes: Map<string, EntityShape>,
-): { name: string; shape: EntityShape } | undefined {
-    if (!argument || !Node.isIdentifier(argument) || isCoreSymbol(argument)) {
+): MappedEntity | undefined {
+    // Entity classes only: the type of a variable costs memory
+    if (!argument || !Node.isIdentifier(argument) || !shapes.size || !/^[A-Z]/.test(argument.getText())) {
+        return undefined;
+    }
+    if (isCoreSymbol(argument)) {
         return undefined;
     }
     const shape = shapes.get(argument.getText());
-    return shape ? { name: argument.getText(), shape } : undefined;
+    if (shape) {
+        return { name: argument.getText(), shape };
+    }
+    const [constructor] = argument.getType().getConstructSignatures();
+    return constructor && findMappedEntity(constructor.getReturnType(), shapes);
 }
 
-/** The name of the project class of an entity value, such as `brand: Brand`. */
-function getProjectClassName(node: Node): string | undefined {
-    const symbol = node.getType().getSymbol();
-    if (!symbol || getCoreSymbolName(node.getType())) {
+/**
+ * The mapped project entity of an entity value, such as `brand: Brand`. A child entity class
+ * (`@ChildEntity()`) has the shape of the nearest class it extends which is in the mapping file. The
+ * members of a union must have the same one.
+ */
+function findMappedEntity(type: Type, shapes: Map<string, EntityShape>, depth = 0): MappedEntity | undefined {
+    const value = type.getNonNullableType();
+    if (depth > 10 || getCoreSymbolName(value)) {
         return undefined;
     }
-    return symbol.getName();
-}
-
-function asContextChannelId(node: Node) {
-    const read = unwrap(node);
-    if (
-        Node.isPropertyAccessExpression(read) &&
-        read.getName() === 'channelId' &&
-        isRequestContextType(read.getExpression().getType())
-    ) {
-        return read;
+    if (value.isUnion()) {
+        const [first, ...others] = value
+            .getUnionTypes()
+            .map(member => findMappedEntity(member, shapes, depth + 1));
+        return others.every(other => other?.name === first?.name) ? first : undefined;
+    }
+    const constraint = value.isTypeParameter() ? value.getConstraint() : undefined;
+    if (constraint) {
+        return findMappedEntity(constraint, shapes, depth + 1);
+    }
+    const name = value.getSymbol()?.getName();
+    const shape = name ? shapes.get(name) : undefined;
+    if (name && shape) {
+        return { name, shape };
+    }
+    for (const base of value.getBaseTypes()) {
+        const entity = findMappedEntity(base, shapes, depth + 1);
+        if (entity) {
+            return entity;
+        }
     }
     return undefined;
+}
+
+/**
+ * Plans a channel read of an entity which is not in the mapping file. A core entity has a fixed
+ * scope in v4: the Store reads throw for one which is not scoped to Stores, so such a read is
+ * flagged. A project entity is flagged by the read rules, and by its class, until it is mapped.
+ */
+function planCoreRead(call: CallExpression, method: string, read: ChannelReadMethod, plan: EntityShapePlan) {
+    const args = call.getArguments();
+    const entity = args[1];
+    const channelArgument = args[read.channelArgument];
+    const name = entity && isCoreSymbol(entity) ? coreSymbolName(entity) : undefined;
+    if (!name && Node.isIdentifier(entity) && /^[A-Z]/.test(entity.getText())) {
+        return;
+    }
+    const storeIdEdit = channelArgument && planContextStoreId(channelArgument);
+    const readsContext = !!channelArgument && markReadsHandled(channelArgument, plan);
+    const areArgumentsClear =
+        !!channelArgument && !args.some(arg => Node.isSpreadElement(arg)) && (!!storeIdEdit || !readsContext);
+    if (name && STORE_SCOPED_ENTITIES.has(name) && areArgumentsClear) {
+        plan.rewritten++;
+        plan.edits.push(
+            rename((call.getExpression() as PropertyAccessExpression).getNameNode(), read.storeMethod),
+            ...(storeIdEdit ? [storeIdEdit] : []),
+        );
+        return;
+    }
+    plan.flags.push({ position: call.getStart(), message: coreReadMessage(name, method, read.storeMethod) });
+}
+
+function coreReadMessage(name: string | undefined, method: string, storeMethod: string): string {
+    if (name && POOL_SCOPED_ENTITIES.has(name)) {
+        return name === 'Customer' ? EntityMessages.coreCustomer : EntityMessages.query.PoolScoped(name);
+    }
+    if (name && CHILD_ENTITIES.has(name)) {
+        return EntityMessages.query.Child(name);
+    }
+    if (name && OWNER_READ_ENTITIES.has(name)) {
+        return EntityMessages.query.Owned(name);
+    }
+    return EntityMessages.unclearRead(method, storeMethod);
+}
+
+/** Keeps the read rules from the channel reads in the argument. Returns true if there are any. */
+function markReadsHandled(argument: Node, plan: EntityShapePlan): boolean {
+    const reads = findContextChannelReads(argument);
+    reads.forEach(node => plan.handledReads.add(node.getStart()));
+    return reads.length > 0;
+}
+
+/**
+ * The edit which turns an argument that is `ctx.channelId` or `ctx.channel.id` into `ctx.storeId`,
+ * past `!`, `(...)` and `as`. Undefined for any other argument, and for `ctx.channel?.id`, since
+ * `ctx.storeId` throws where that is undefined.
+ */
+function planContextStoreId(argument: Node): TextEdit | undefined {
+    let value = unwrap(argument);
+    while (Node.isAsExpression(value)) {
+        value = unwrap(value.getExpression());
+    }
+    if (!Node.isPropertyAccessExpression(value)) {
+        return undefined;
+    }
+    if (value.getName() === 'channelId' && isRequestContextType(value.getExpression().getType())) {
+        return rename(value.getNameNode(), 'storeId');
+    }
+    const channel = unwrap(value.getExpression());
+    return value.getName() === 'id' &&
+        !value.hasQuestionDotToken() &&
+        Node.isPropertyAccessExpression(channel) &&
+        channel.getName() === 'channel' &&
+        isRequestContextType(channel.getExpression().getType())
+        ? { start: channel.getNameNode().getStart(), end: value.getEnd(), text: 'storeId' }
+        : undefined;
 }
 
 const STALE_FLAG_PREFIX = /^\/\/ TODO\((vendure-v4|v4-channels)\): /;

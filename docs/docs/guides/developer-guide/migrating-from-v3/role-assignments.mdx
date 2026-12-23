@@ -239,7 +239,7 @@ Without a path it runs in the current directory. It edits:
 Code whose replacement depends on what it is meant to do, such as reading `user.roles`, is left for you. The codemod marks it with a comment naming the replacement and logs each one:
 
 ```ts
-// TODO(vendure-v4): User.roles was removed in v4. Read the Roles of a User with RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per scope with RoleAssignmentService.assign() / remove() and { roleId, scope: { storeId, sellerId } } pairs.
+// TODO(vendure-v4): User.roles was removed in v4. Read the Roles of a User with RoleAssignmentService.resolveUserRoles(ctx, userId). Grant or revoke them per scope with { roleId, scope: { storeId, sellerId } } pairs and the RoleAssignmentService: assign() / remove() for an Administrator or an API key, which check what the active user may grant, or createAssignments() / deleteAssignments() for the User of a Customer, which check no permission.
 const roles = user.roles;
 ```
 
