@@ -78,6 +78,18 @@ export const singletonSharedDepNames: string[] = [
 export const reactRuntimeDepNames: string[] = ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime'];
 
 /**
+ * The packages of which the bundle and extension code must share one instance: the npm packages
+ * of {@link runtimePeers} that have module state, and {@link singletonSharedDeps}.
+ */
+export const sharedPackageNames: string[] = [
+    'react',
+    'react-dom',
+    '@lingui/core',
+    '@lingui/react',
+    ...singletonSharedDepNames,
+];
+
+/**
  * The full external list for the dashboard bundle build.
  */
 export const dashboardBundleExternals: Array<string | RegExp> = [...runtimePeers, ...singletonSharedDeps];

@@ -18,6 +18,7 @@ import { chunkHashPlugin } from './vite-plugin-chunk-hash.js';
 import { configLoaderPlugin } from './vite-plugin-config-loader.js';
 import { viteConfigPlugin } from './vite-plugin-config.js';
 import { dashboardMetadataPlugin } from './vite-plugin-dashboard-metadata.js';
+import { dependencyFallbackPlugin } from './vite-plugin-dependency-fallback.js';
 import { deprecatedAliasPlugin } from './vite-plugin-deprecated-alias.js';
 import { gqlTadaPlugin } from './vite-plugin-gql-tada.js';
 import { hmrPlugin } from './vite-plugin-hmr.js';
@@ -150,6 +151,7 @@ export type VitePluginVendureDashboardOptions = {
         tailwindcss?: boolean;
         configLoader?: boolean;
         viteConfig?: boolean;
+        dependencyFallback?: boolean;
         chunkHash?: boolean;
         bundleEntry?: boolean;
         adminApiSchema?: boolean;
@@ -330,6 +332,10 @@ export function createDashboardPlugins(
                 }),
                 mode === 'bundle' && deprecatedAliasPlugin({ packageRoot }),
             ],
+        },
+        {
+            key: 'dependencyFallback',
+            plugin: () => dependencyFallbackPlugin({ packageRoot }),
         },
         {
             key: 'chunkHash',
