@@ -7,6 +7,9 @@ import * as http from 'node:http';
  * first time. A server that accepts the connection but does not answer in time is therefore busy,
  * and counts as running. Without this, the Dashboard's own files would be answered with the
  * getting-started page, and the page would have no styles or would not start.
+ *
+ * This also holds for another program that accepts connections on the port and never answers. The
+ * Dashboard then waits for that program, even when a built Dashboard exists.
  */
 export function isViteDevServerRunning(port: number, timeout = 1000): Promise<boolean> {
     return new Promise(resolve => {

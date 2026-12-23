@@ -2,7 +2,7 @@ import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { isViteDevServerRunning } from './vite-dev-server-check';
+import { isViteDevServerRunning } from './vite-dev-server-check.js';
 
 describe('isViteDevServerRunning()', () => {
     let server: http.Server | undefined;
