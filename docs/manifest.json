@@ -1453,7 +1453,7 @@
                   "lastModified": "2026-12-06T10:33:14Z"
                 }
               ],
-              "lastModified": "2026-12-11T20:03:46Z"
+              "lastModified": "2026-12-23T10:25:53Z"
             },
             {
               "title": "Configuration",
@@ -1708,7 +1708,7 @@
                   "title": "FindOptionsArrayToObject",
                   "slug": "find-options-array-to-object",
                   "file": "docs/reference/typescript-api/data-access/find-options-array-to-object.mdx",
-                  "lastModified": "2026-08-13T14:40:56+02:00"
+                  "lastModified": "2026-12-23T10:25:53Z"
                 },
                 {
                   "title": "FindOptionsRelationsInput",
@@ -3730,7 +3730,7 @@
                   "title": "DefaultOrderItemPriceCalculationStrategy",
                   "slug": "default-order-item-price-calculation-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-item-price-calculation-strategy.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-23T10:25:53Z"
                 },
                 {
                   "title": "DefaultOrderPlacedStrategy",
