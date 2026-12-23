@@ -248,6 +248,21 @@ function formatTimestamptz(t: NonNullable<Previews['timestamptz']>): string[] {
     ];
 }
 
+/** The rows that belong to no Order, such as `2 order lines, 1 shipping line`, or an empty string. */
+export function formatDetachedRows(rows: {
+    detachedOrderLines: number;
+    detachedShippingLines: number;
+    detachedSurcharges: number;
+}): string {
+    return [
+        rows.detachedOrderLines ? plural(rows.detachedOrderLines, 'order line') : '',
+        rows.detachedShippingLines ? plural(rows.detachedShippingLines, 'shipping line') : '',
+        rows.detachedSurcharges ? plural(rows.detachedSurcharges, 'surcharge') : '',
+    ]
+        .filter(Boolean)
+        .join(', ');
+}
+
 function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] {
     let plugin = 'not installed';
     if (p.upgradePlugin.layout) {
@@ -256,11 +271,10 @@ function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] 
     } else if (p.upgradePlugin.missing.length) {
         plugin = `incomplete, missing ${p.upgradePlugin.missing.join(', ')}`;
     }
+    const detached = formatDetachedRows(p);
     return [
         `Order pricing: ${plural(p.orders, 'Order')} to convert`,
-        ...(p.detachedShippingLines
-            ? [`  shipping lines of no Order, also converted: ${p.detachedShippingLines}`]
-            : []),
+        ...(detached ? [`  rows of no Order, kept and also converted: ${detached}`] : []),
         `  3.8 migration: ${p.v38.ran ? 'ran' : 'not run'}, order lines rescaled before 3.8: ${p.v38.rescaledLines}`,
         `  3.9 quote columns: ${p.v39QuoteColumns ? 'yes' : 'no'}`,
         `  v4 upgrade plugin: ${plugin}`,

@@ -406,6 +406,36 @@ export function v4DetachedShippingLineValues(row: V3ShippingLineRow): Record<str
 }
 
 /**
+ * The v4 columns of an order line or a surcharge that belongs to no order: those of an order that
+ * has only this row. See {@link v4DetachedShippingLineValues}.
+ */
+function valuesOfOrderWith(rows: Pick<V3OrderRows, 'lines' | 'surcharges'>): V4OrderColumnValues {
+    return v4ColumnValues(
+        backfillV3Order({
+            order: { id: 0, subTotal: 0, subTotalWithTax: 0, shipping: 0, shippingWithTax: 0 },
+            ...rows,
+            shippingLines: [],
+            cancellationLines: [],
+            imported: false,
+            placed: false,
+            modified: false,
+            // Without the order's history, nothing tells whether the 3.8 migration missed the line
+            v38MigrationRan: true,
+        }),
+    );
+}
+
+/** The v4 columns of an order line that belongs to no order, with the prices v3 showed for it. */
+export function v4DetachedOrderLineValues(row: V3OrderLineRow): Record<string, unknown> & { id: ID } {
+    return valuesOfOrderWith({ lines: [row], surcharges: [] }).lines[0];
+}
+
+/** The v4 columns of a surcharge that belongs to no order, with the prices v3 showed for it. */
+export function v4DetachedSurchargeValues(row: V3SurchargeRow): Record<string, unknown> & { id: ID } {
+    return { ...valuesOfOrderWith({ lines: [], surcharges: [row] }).surcharges[0], id: row.id };
+}
+
+/**
  * A surcharge, as v3 showed it. A v3 surcharge was added by an admin or plugin, so it has no
  * `source`, and a pricing run keeps it.
  */

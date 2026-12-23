@@ -247,6 +247,8 @@ beforeEach(() => {
         orderPricing: {
             orders: 2,
             detachedShippingLines: 1,
+            detachedOrderLines: 2,
+            detachedSurcharges: 0,
             v38: { ran: true, rescaledLines: 0 },
             v39QuoteColumns: false,
             upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -274,7 +276,7 @@ beforeEach(() => {
         events.push('estimate');
         return Promise.resolve({
             ordersToBackfill: 500,
-            result: { detachedShippingLines: 3 },
+            result: { detachedShippingLines: 3, detachedOrderLines: 4, detachedSurcharges: 0 },
             sample: { orders: 500, seconds: 1, workers: 4 },
             estimatedSeconds: 2,
         });
@@ -356,6 +358,8 @@ describe('vendure migrate upgrade rehearse', () => {
         expect(output.orderPricing).toMatchObject({
             orders: 500,
             detachedShippingLines: 3,
+            detachedOrderLines: 4,
+            detachedSurcharges: 0,
             estimate: { seconds: 2, secondsPer1000Orders: 4, sampleOrders: 500, workers: 4 },
             measured: { seconds: expect.any(Number), secondsPer1000Orders: expect.any(Number) },
         });
@@ -508,6 +512,7 @@ describe('vendure migrate upgrade rehearse', () => {
             orders: 2,
             // Without the estimate, the count of the preview before the upgrade
             detachedShippingLines: 1,
+            detachedOrderLines: 2,
             estimate: null,
             measured: { seconds: expect.any(Number) },
         });
@@ -737,15 +742,22 @@ describe('the rehearsal output', () => {
         migrationsRan: [],
         migrationSeconds: [],
         finish: null,
-        orderPricing: { orders: 5, detachedShippingLines, estimate: null, measured: null },
+        orderPricing: {
+            orders: 5,
+            detachedShippingLines,
+            detachedOrderLines: 0,
+            detachedSurcharges: 0,
+            estimate: null,
+            measured: null,
+        },
         log: [],
         verify: null,
         findings: [],
     });
 
-    it('names the shipping lines of no order that the backfill converts, when there are any', () => {
+    it('names the rows of no order that the backfill converts, when there are any', () => {
         expect(formatUpgradeRehearse(output(2))).toContain(
-            'Order pricing backfill, 5 orders and 2 shipping lines of no order:',
+            'Order pricing backfill, 5 orders and the rows of no order (2 shipping lines):',
         );
         expect(formatUpgradeRehearse(output(0))).toContain('Order pricing backfill, 5 orders:');
     });

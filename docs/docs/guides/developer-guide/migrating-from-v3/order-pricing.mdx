@@ -227,8 +227,28 @@ The v4 migration adds the new price columns and fills them for every existing Or
 - **`subTotal` gets the v4 meaning** on every Order: the lines only.
 - **The Orders are marked.** Their `pricingStatus` is `final`, and their `pricingMeta` is `{ source: 'v3-backfill' }`, or `{ source: 'v3-import' }` for an imported Order.
 - **Cancellations get a value.** 3.9's `CancellationLine` rows get their v4 values, and rows are created for units cancelled before 3.9.
-- **Broken data is written as it is, and counted.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result.
-- **Shipping lines of no Order get their values too.** v3 can leave a shipping line behind whose `orderId` is NULL. The backfill computes its price columns from the line's own list price, adjustments and tax lines, so that the constraints migration can make the columns NOT NULL. The result counts them in `detachedShippingLines`.
+- **Broken data is written as it is, and reported.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result. A warning lists each rule that is broken, how often, some of the Orders, and what it means. See [Orders that break a rule of the snapshot](#orders-that-break-a-rule-of-the-snapshot).
+- **Rows of no Order get their values too.** v3 can leave an order line, a shipping line or a surcharge behind whose `orderId` is NULL, for example when a line is removed from a cart. The backfill computes their price columns from the row's own list price, adjustments and tax lines, so that the constraints migration can make the columns NOT NULL. The result counts them in `detachedOrderLines`, `detachedShippingLines` and `detachedSurcharges`. The upgrade never deletes such rows. If you don't need them, delete them yourself.
+
+### Orders that break a rule of the snapshot
+
+The backfill reports the rules by a code:
+
+| Code | The stored values |
+| --- | --- |
+| `I1` | An amount is not a whole number of minor units. |
+| `I2` | The tax lines do not add up to the difference between the net and the gross price. |
+| `I3` | A promotion raises the price: its action returned a positive amount. |
+| `I4` | The total is not the sum of its parts. |
+| `I5` | The tax summary does not add up to the tax of the Order. |
+| `I7` | A line, or the whole Order, is worth less than 0. |
+| `C1`, `C2` | A cancellation is worth less than 0, or its parts do not add up to its value. |
+
+v4 can read these Orders. It checks the rules `I1` to `I7` again each time it prices an Order, and stores nothing when one is broken: the request fails with an `OrderPricingValidationError`. A placed Order is only priced again when you modify it. An open cart is priced on every change, so what matters is whether your config still causes the problem:
+
+- **`I3`** needs a change before v4 takes orders. Look for a promotion action whose `execute()` can return a positive amount, such as one that adds a fee. v3 accepted that. In v4, every change of a cart that the action applies to fails. Return 0 or a negative amount, and add a fee as a surcharge, or as a charge in an [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy).
+- **`I7`** on an open cart comes from a surcharge or a price that takes off more than the cart is worth. v4 refuses it in the same way.
+- **The others** come from how v3 rounded or stored the values. v4 computes these values again when it prices the Order.
 
 ### Imported orders
 
@@ -243,14 +263,14 @@ Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the it
 
 ### Previewing the backfill
 
-`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
+`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the order lines, shipping lines and surcharges of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
 
 To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
 
 - the number of Orders to backfill, and of imported Orders;
-- the number of shipping lines that belong to no Order, which the backfill also fills (`result.detachedShippingLines`);
+- the number of order lines, shipping lines and surcharges that belong to no Order, which the backfill also fills (`result.detachedOrderLines`, `result.detachedShippingLines` and `result.detachedSurcharges`);
 - each Order that would get a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge, with counts by size;
-- each Order whose stored values break a rule of the snapshot;
+- each Order whose stored values break a rule of the snapshot, in `result.violationOrders`, with counts in `result.violations`;
 - the estimated time of the backfill, measured on a sample of 20,000 Orders that it writes and rolls back.
 
 The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, run `npx vendure migrate upgrade generate`, then change the generated backfill migration to call the preview and stop:

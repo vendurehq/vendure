@@ -575,6 +575,8 @@ describe('the counts of a preview', () => {
             orderPricing: {
                 orders: 3,
                 detachedShippingLines: 2,
+                detachedOrderLines: 4,
+                detachedSurcharges: 0,
                 v38: { ran: true, rescaledLines: 1 },
                 v39QuoteColumns: false,
                 upgradePlugin: { missing: [], stagedOrders: 0 },
@@ -584,6 +586,8 @@ describe('the counts of a preview', () => {
         expect(counts).toEqual({
             'orderPricing.orders': 3,
             'orderPricing.detachedShippingLines': 2,
+            'orderPricing.detachedOrderLines': 4,
+            'orderPricing.detachedSurcharges': 0,
             'orderPricing.v38RescaledLines': 1,
             slugConflicts: 0,
         });
@@ -591,21 +595,23 @@ describe('the counts of a preview', () => {
 });
 
 describe('the order pricing section', () => {
-    const orderPricing = (detachedShippingLines: number) => ({
+    const orderPricing = (detachedShippingLines: number, detachedOrderLines = 0) => ({
         orders: 3,
         detachedShippingLines,
+        detachedOrderLines,
+        detachedSurcharges: 0,
         v38: { ran: true, rescaledLines: 0 },
         v39QuoteColumns: false,
         upgradePlugin: { missing: [], stagedOrders: 0 },
     });
 
-    it('names the shipping lines of no Order, when there are any', () => {
-        expect(formatOtherPreviews({ orderPricing: orderPricing(2) }).slice(0, 2)).toEqual([
+    it('names the rows of no Order, when there are any', () => {
+        expect(formatOtherPreviews({ orderPricing: orderPricing(2, 1) }).slice(0, 2)).toEqual([
             'Order pricing: 3 Orders to convert',
-            '  shipping lines of no Order, also converted: 2',
+            '  rows of no Order, kept and also converted: 1 order line, 2 shipping lines',
         ]);
         expect(formatOtherPreviews({ orderPricing: orderPricing(0) }).join('\n')).not.toContain(
-            'shipping lines of no Order',
+            'rows of no Order',
         );
     });
 });

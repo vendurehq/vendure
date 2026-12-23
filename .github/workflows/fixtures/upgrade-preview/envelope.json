@@ -112,6 +112,8 @@
             "orderPricing": {
                 "orders": 0,
                 "detachedShippingLines": 0,
+                "detachedOrderLines": 0,
+                "detachedSurcharges": 0,
                 "v38": {
                     "ran": true,
                     "rescaledLines": 0
@@ -162,6 +164,8 @@
             "timestamptz.columns": 0,
             "orderPricing.orders": 0,
             "orderPricing.detachedShippingLines": 0,
+            "orderPricing.detachedOrderLines": 0,
+            "orderPricing.detachedSurcharges": 0,
             "orderPricing.v38RescaledLines": 0,
             "stockSettings.channelsToOverwrite": 0
         },

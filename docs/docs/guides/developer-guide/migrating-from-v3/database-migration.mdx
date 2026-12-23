@@ -185,7 +185,7 @@ npx vendure migrate upgrade finish
 | `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
 | `slug-conflicts` | The Products and Collections of one Store that share a slug. |
 | `timestamptz` | On PostgreSQL, the date columns to convert, the offset between the process timezone and the database timezone for each month, and whether the timezone of this process and the tables fit the migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
-| `order-pricing` | The number of Orders to convert, the shipping lines of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
+| `order-pricing` | The number of Orders to convert, the order lines, shipping lines and surcharges of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
 | `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
 
@@ -510,7 +510,7 @@ It does these in order:
 
 The migrations stay in the folder, so the upgrade of the real database runs the same files.
 
-The output gives the time of each migration, and, for the order pricing backfill, the number of Orders and of shipping lines of no Order that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
+The output gives the time of each migration, and, for the order pricing backfill, the number of Orders, and of order lines, shipping lines and surcharges of no Order, that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
 
 **Done when:** `rehearse` exits with 0, you have read each warning, and you know how long the backfill takes.
 

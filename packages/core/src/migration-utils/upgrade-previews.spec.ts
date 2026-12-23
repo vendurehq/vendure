@@ -241,6 +241,8 @@ describe('runUpgradePreviews() on a v3.7 database', () => {
         expect(previews.orderPricing).toEqual({
             orders: 3,
             detachedShippingLines: 0,
+            detachedOrderLines: 0,
+            detachedSurcharges: 0,
             v38: { ran: false, rescaledLines: 0 },
             v39QuoteColumns: false,
             upgradePlugin: { layout: undefined, missing: [], stagedOrders: 0 },

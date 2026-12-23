@@ -2613,7 +2613,8 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
         const result = await backfillOrderPricingSnapshot(queryRunner, {
 ${options.join('\n')}
         });
-        console.log(\`The order pricing backfill converted \${result.orders} orders and \${result.detachedShippingLines} shipping lines of no order in \${result.seconds} s.\`);
+        const detached = result.detachedOrderLines + result.detachedShippingLines + result.detachedSurcharges;
+        console.log(\`The order pricing backfill converted \${result.orders} orders and \${detached} rows of no order (\${result.detachedOrderLines} order lines, \${result.detachedShippingLines} shipping lines, \${result.detachedSurcharges} surcharges) in \${result.seconds} s.\`);
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {

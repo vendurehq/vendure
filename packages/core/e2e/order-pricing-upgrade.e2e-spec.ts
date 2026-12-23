@@ -2,7 +2,7 @@
 
 import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
-import { Market, mergeConfig, Order } from '@vendure/core';
+import { Logger, Market, mergeConfig, Order } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
 import { findV38RescaledLines } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill';
@@ -171,7 +171,9 @@ describe('Order pricing upgrade from v3', () => {
         const log = vi.spyOn(console, 'log');
         try {
             expect((await runMigrations(pricingFiles)).length).toBe(2);
-            expect(log.mock.calls.flat().join('\n')).toContain(`and ${inserted} shipping lines of no order`);
+            expect(log.mock.calls.flat().join('\n')).toContain(
+                `and ${inserted} rows of no order (0 order lines, ${inserted} shipping lines, 0 surcharges)`,
+            );
         } finally {
             log.mockRestore();
         }
@@ -191,6 +193,138 @@ describe('Order pricing upgrade from v3', () => {
             list.map(row => prices.map(p => Number(row[p]))).sort((a, b) => a.join().localeCompare(b.join()));
         expect(sortedPrices(detached)).toEqual(sortedPrices(ofOrder));
         expect(sortedPrices(detached)[0].every(price => price > 0)).toBe(true);
+    });
+
+    // v3 leaves an order line with no order behind when a plugin or an API call removes it from the
+    // order without deleting it. The constraints migration failed on its empty price columns.
+    it('prices order lines and surcharges that belong to no order', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape();
+        const sql = (entity: string) => {
+            const metadata = metadataOf(entity);
+            const esc = (name: string) => ds().driver.escape(name);
+            return {
+                esc,
+                col: (name: string) => esc(ds().namingStrategy.columnName(name, undefined, [])),
+                table: metadata.tablePath.split('.').map(esc).join('.'),
+                join: (relation: string) =>
+                    esc(metadata.findRelationWithPropertyPath(relation)!.joinColumns[0].databaseName),
+            };
+        };
+        const line = sql('OrderLine');
+        const surcharge = sql('Surcharge');
+        const lineColumns = [
+            ...['createdAt', 'updatedAt', 'quantity', 'orderPlacedQuantity', 'listPriceIncludesTax'],
+            ...['listPrice', 'initialListPrice', 'adjustments', 'taxLines'],
+        ]
+            .map(line.col)
+            .concat(line.join('productVariant'));
+        // More than one page of them
+        const copies = 600;
+        for (let i = 0; i < copies; i++) {
+            await ds().query(
+                `INSERT INTO ${line.table} (${lineColumns.join(', ')}, ${line.join('order')})
+                 SELECT ${lineColumns.join(', ')}, NULL FROM ${line.table}
+                 WHERE ${line.join('order')} = ${orderId}`,
+            );
+        }
+        const no = isPostgres ? 'false' : '0';
+        await ds().query(
+            `INSERT INTO ${surcharge.table} (${['description', 'sku', 'listPrice', 'listPriceIncludesTax', 'taxLines'].map(surcharge.col).join(', ')})
+             VALUES ('Gift wrap', 'WRAP', 500, ${no}, '[{"description":"VAT","taxRate":20}]')`,
+        );
+        const pricesOfLines = ['linePrice', 'linePriceWithTax', 'discountedLinePrice', 'proratedUnitPrice'];
+        const read = (where: string): Promise<Array<Record<string, unknown>>> =>
+            ds().query(
+                `SELECT ${[...pricesOfLines, 'charges'].map(p => `${line.col(p)} AS ${line.esc(p)}`).join(', ')}
+                 FROM ${line.table} WHERE ${line.join('order')} ${where}`,
+            );
+        const [{ n }] = await ds().query(
+            `SELECT COUNT(*) AS ${line.esc('n')} FROM ${line.table} WHERE ${line.join('order')} IS NULL`,
+        );
+        const inserted = Number(n);
+        expect(inserted).toBeGreaterThanOrEqual(copies);
+        await withQueryRunner(async qr => {
+            expect(await previewOrderPricingUpgrade(qr)).toMatchObject({
+                detachedOrderLines: inserted,
+                detachedSurcharges: 1,
+            });
+        });
+
+        const files = await generate('v4-upgrade-detached-lines');
+        const log = vi.spyOn(console, 'log');
+        try {
+            expect((await runMigrations(files)).length).toBe(3);
+            expect(log.mock.calls.flat().join('\n')).toMatch(
+                new RegExp(`rows of no order \\(${inserted} order lines, \\d+ shipping lines, 1 surcharges`),
+            );
+        } finally {
+            log.mockRestore();
+        }
+
+        const [detached, ofOrder] = [await read('IS NULL'), await read(`= ${orderId}`)];
+        // No row was deleted, and each has the prices of the line it is a copy of
+        expect(detached.length).toBe(inserted);
+        const distinct = (rows: Array<Record<string, unknown>>) =>
+            [...new Set(rows.map(r => JSON.stringify(r)))].sort((a, b) => a.localeCompare(b));
+        expect(distinct(detached)).toEqual(distinct(ofOrder));
+        expect(Number(detached[0].linePrice)).toBeGreaterThan(0);
+        const [wrap] = await ds().query(
+            `SELECT ${surcharge.col('price')} AS ${line.esc('price')}, ${surcharge.col('priceWithTax')} AS ${line.esc('gross')}, ${surcharge.col('type')} AS ${line.esc('type')}
+             FROM ${surcharge.table} WHERE ${surcharge.join('order')} IS NULL`,
+        );
+        expect({ ...wrap, price: Number(wrap.price), gross: Number(wrap.gross) }).toEqual({
+            price: 500,
+            gross: 600,
+            type: 'surcharge',
+        });
+    });
+
+    it('names the rows without prices when the constraints migration runs before they are filled', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape();
+        const [schemaFile, backfillFile, constraintsFile] = await generate('v4-upgrade-late-line');
+        await runMigrations([schemaFile, backfillFile]);
+        // As a v3 server that still runs leaves it
+        const line = metadataOf('OrderLine');
+        const esc = (name: string) => ds().driver.escape(name);
+        const table = line.tablePath.split('.').map(esc).join('.');
+        const order = esc(line.findRelationWithPropertyPath('order')!.joinColumns[0].databaseName);
+        const price = esc(ds().namingStrategy.columnName('linePrice', undefined, []));
+        await ds().query(`UPDATE ${table} SET ${price} = NULL, ${order} = NULL WHERE ${order} = ${orderId}`);
+
+        await expect(runMigrations([constraintsFile])).rejects.toThrow(
+            /order_line.*have no v4 prices.*backfillOrderPricingSnapshot\(\)/,
+        );
+        await withQueryRunner(qr => backfillOrderPricingSnapshot(qr));
+        expect((await runMigrations([constraintsFile])).length).toBe(1);
+    });
+
+    // An action that raises the price breaks no v3 order, and every pricing run of v4
+    it('says which rules of the snapshot the stored orders break, with some of the orders', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape();
+        const line = metadataOf('OrderLine');
+        const esc = (name: string) => ds().driver.escape(name);
+        const table = line.tablePath.split('.').map(esc).join('.');
+        const order = esc(line.findRelationWithPropertyPath('order')!.joinColumns[0].databaseName);
+        await ds().query(
+            `UPDATE ${table} SET ${esc('adjustments')} =
+             '[{"adjustmentSource":"PROMOTION:1","type":"PROMOTION","description":"Fee","amount":250}]'
+             WHERE ${order} = ${orderId}`,
+        );
+        const files = await generate('v4-upgrade-violations');
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        try {
+            await runMigrations(files);
+            const message = warn.mock.calls.map(([m]) => m).find(m => m.includes('I3'));
+            expect(message).toMatch(/1 order\(s\).*stored as v3 priced them/);
+            expect(message).toMatch(
+                new RegExp(`I3 OrderLine: \\d+, in the orders ${orderId}\\. A promotion`),
+            );
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     // OSS-1839: v4 stores no quote. The backfill reads the quotes of 3.9, the constraints migration

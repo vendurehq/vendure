@@ -324,6 +324,12 @@ export const orderPricingSection = z.object({
     detachedShippingLines: z
         .number()
         .describe('The shipping lines that belong to no Order, which the backfill also fills'),
+    detachedOrderLines: z
+        .number()
+        .describe('The order lines that belong to no Order, which the backfill also fills'),
+    detachedSurcharges: z
+        .number()
+        .describe('The surcharges that belong to no Order, which the backfill also fills'),
     v38: z.object({ ran: z.boolean(), rescaledLines: z.number() }),
     v39QuoteColumns: z.boolean(),
     upgradePlugin: z.object({

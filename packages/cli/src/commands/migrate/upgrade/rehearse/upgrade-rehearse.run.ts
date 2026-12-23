@@ -268,9 +268,9 @@ function outputOf(
     const backfill = rehearsal.migrationSeconds.find(m => BACKFILL_CLASS.test(m.migration));
     const { estimate } = rehearsal;
     const orders = estimate?.ordersToBackfill ?? previews?.previews.orderPricing?.orders ?? 0;
-    // A project's core from before this count has no `detachedShippingLines` in the estimate
-    const detachedShippingLines =
-        estimate?.result.detachedShippingLines ?? previews?.previews.orderPricing?.detachedShippingLines ?? 0;
+    // A project's core from before these counts does not have them in the estimate
+    const detached = (key: 'detachedOrderLines' | 'detachedShippingLines' | 'detachedSurcharges') =>
+        estimate?.result[key] ?? previews?.previews.orderPricing?.[key] ?? 0;
     return {
         database: rehearsal.database,
         nothingToDo: rehearsal.nothingToDo,
@@ -283,7 +283,9 @@ function outputOf(
             estimate || backfill
                 ? {
                       orders,
-                      detachedShippingLines,
+                      detachedShippingLines: detached('detachedShippingLines'),
+                      detachedOrderLines: detached('detachedOrderLines'),
+                      detachedSurcharges: detached('detachedSurcharges'),
                       estimate: estimate
                           ? {
                                 ...timed(estimate.estimatedSeconds, orders),
