@@ -11,11 +11,11 @@ import { getScopedEntities } from '../entity/scoped-entity-registry';
 import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
     defaultChannelJoinTableName,
-    findDefaultStore,
     readChannelJoinTable,
     readSellerChannels,
 } from './plugin-entity-channels';
 import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
+import { findDefaultStore } from './v3-empty-database';
 
 type RawId = string | number;
 
@@ -525,7 +525,10 @@ async function readPluginEntity(
         );
         return undefined;
     }
-    const defaultStore = await findDefaultStore(sql, helper);
+    const defaultStore = await findDefaultStore(sql, helper, metadata.tablePath);
+    if (!defaultStore) {
+        return undefined;
+    }
     const memberships = await sql.rows<{ rootId: RawId; channelId: RawId; storeId: RawId | null }>(
         `SELECT m.${join.rootColumn} AS ${e('rootId')}, m.${e('channelId')} AS ${e('channelId')},
                 s.${e('id')} AS ${e('storeId')}

@@ -9,12 +9,8 @@ import type { StoreLink } from '../entity/store-link/store-link.entity';
 import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-visibility';
 
 import { escTable, MigrationSql } from './migration-sql';
-import {
-    columnName,
-    findDefaultStore,
-    readChannelJoinTable,
-    readSellerChannels,
-} from './plugin-entity-channels';
+import { columnName, readChannelJoinTable, readSellerChannels } from './plugin-entity-channels';
+import { findDefaultStore } from './v3-empty-database';
 
 const HELPER = 'migratePoolScopedEntity';
 
@@ -123,7 +119,10 @@ export async function migratePoolScopedEntity(
     const rootColumn = join.rootColumn;
     const table = escTable(queryRunner, metadata.tablePath);
     const poolColumn = e(columnName(metadata, 'poolId', HELPER));
-    const defaultStore = await findDefaultStore(sql, HELPER);
+    const defaultStore = await findDefaultStore(sql, HELPER, metadata.tablePath);
+    if (!defaultStore) {
+        return result;
+    }
 
     // A pure Seller's Channel has no Store: its rows go to the Store its SalesChannel moved to, as
     // migrateStoreRecordEntity() gives them

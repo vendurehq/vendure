@@ -2,7 +2,8 @@ import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 
-import { qualifiedTableName } from './migration-sql';
+import { MigrationSql, qualifiedTableName } from './migration-sql';
+import { isEmptyV3Database } from './v3-empty-database';
 import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import {
     convertStoreCatalog,
@@ -296,6 +297,11 @@ export async function migrateStoreCatalog(
         return emptyStoreCatalogResult;
     }
     await prepareStoreCatalogMigrationRecord(queryRunner);
+    if (await isEmptyV3Database(new MigrationSql(queryRunner))) {
+        await recordStoreCatalogMigration(queryRunner);
+        log.info('The database has no catalog to migrate.');
+        return { ...emptyStoreCatalogResult, migrated: true };
+    }
     await resetStoreCatalogConversion(queryRunner);
     // The conversion reads the assignments from the v4 tables
     await copyLegacyRows(queryRunner, catalogAssignmentTables.product);

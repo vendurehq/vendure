@@ -2,7 +2,6 @@ import type { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { MigrationSql } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
-import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 // Reading the v3 Channel assignments of a plugin entity, shared by the data migrations of the
 // plugin entity shapes.
@@ -51,26 +50,6 @@ export async function readChannelJoinTable(
         );
     }
     return { table: sql.tbl(name), rootColumn: sql.esc(rootColumns[0]) };
-}
-
-/**
- * The Store of the default Channel, which has the Channel's id.
- */
-export async function findDefaultStore(
-    sql: MigrationSql,
-    helper: string,
-): Promise<{ id: string | number; poolId: string | number }> {
-    const e = sql.esc;
-    const [defaultStore] = await sql.rows<{ id: string | number; poolId: string | number }>(
-        `SELECT s.${e('id')} AS ${e('id')}, s.${e('poolId')} AS ${e('poolId')}
-         FROM ${sql.tbl('channel')} c INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = c.${e('id')}
-         WHERE c.${e('code')} = :code`,
-        { code: V3_DEFAULT_CHANNEL_CODE },
-    );
-    if (!defaultStore) {
-        throw new Error(`${helper}: the default Channel has no Store. Call migrateChannelsToStores() first.`);
-    }
-    return defaultStore;
 }
 
 export function columnName(metadata: EntityMetadata, property: string, helper: string): string {

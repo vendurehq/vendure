@@ -186,7 +186,11 @@ const UPGRADE_INPUTS =
  * of the CLI are also those that the full plan runs on MariaDB, MySQL and Postgres.
  */
 const UPGRADE_SPECS = {
-    [CORE]: ['e2e/order-pricing-upgrade.e2e-spec.ts', 'e2e/v3-upgrade-verify-finish.e2e-spec.ts'],
+    [CORE]: [
+        'e2e/order-pricing-upgrade.e2e-spec.ts',
+        'e2e/v3-upgrade-empty-database.e2e-spec.ts',
+        'e2e/v3-upgrade-verify-finish.e2e-spec.ts',
+    ],
     [CLI]: [
         'e2e/upgrade-generate-run.e2e-spec.ts',
         'e2e/upgrade-plugin-steps.e2e-spec.ts',

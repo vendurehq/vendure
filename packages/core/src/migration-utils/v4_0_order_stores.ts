@@ -98,6 +98,14 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         `SELECT ${esc('id')} FROM ${tbl('channel')} WHERE ${esc('code')} = :code`,
         { code: V3_DEFAULT_CHANNEL_CODE },
     );
+    // An empty database, or one whose Orders were all placed on v4 since it was empty
+    if (
+        !defaultChannel &&
+        !(await sql.exists(`SELECT 1 FROM ${tbl('channel')} LIMIT 1`)) &&
+        !(await countOrdersWithoutStore(queryRunner))
+    ) {
+        return { migrated: 0, withoutMarket: [], sellerOrders: 0, withoutStore: 0 };
+    }
     const stores = await sql.rows<{ id: ID; defaultMarketId: ID | null }>(
         `SELECT ${esc('id')}, ${esc('defaultMarketId')} FROM ${tbl('store')}`,
     );

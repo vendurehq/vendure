@@ -226,7 +226,7 @@ async function dropForeignKeysToChannel(sql: MigrationSql, table: string): Promi
  * Refuses to drop `channel` before {@link migrateChannelsFromV3} has run: every Channel must have
  * its Store, unless it became a pure Seller, which the Seller detection records in
  * `v4_seller_channel`. A database without that table, such as one migrated before the table
- * existed, passes when every Channel has a Store.
+ * existed, passes when it has Channels and every Channel has a Store.
  *
  * @internal
  */
@@ -239,6 +239,13 @@ export async function assertChannelsMigrated(sql: MigrationSql): Promise<void> {
         );
     }
     const hasSellerChannels = await sql.hasTable(SELLER_CHANNEL_TABLE);
+    // Without Channels, only the record shows that the migration ran, on an empty database
+    if (!hasSellerChannels && !(await sql.exists(`SELECT 1 FROM ${tbl(CHANNEL_TABLE)} LIMIT 1`))) {
+        throw new Error(
+            'removeLegacyChannelTables: the database has no Channels, and nothing shows that they were ' +
+                'migrated. Call migrateChannelsFromV3() first.',
+        );
+    }
     const notPureSeller = hasSellerChannels
         ? `AND NOT EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} r
              WHERE r.${esc('channelId')} = c.${esc('id')} AND r.${esc('kind')} = 'seller')`

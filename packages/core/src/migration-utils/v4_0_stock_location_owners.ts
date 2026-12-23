@@ -7,6 +7,7 @@ import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { MigrationSql } from './migration-sql';
 import { chooseStockLocationOwner, storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { isEmptyV3Database } from './v3-empty-database';
 
 /**
  * @description
@@ -62,6 +63,9 @@ export async function migrateStockLocationOwners(
         { code: V3_DEFAULT_CHANNEL_CODE },
     );
     if (!defaultChannel) {
+        if (await isEmptyV3Database(sql)) {
+            return { migrated: 0, shared: [] };
+        }
         throw new Error('migrateStockLocationOwners: the database has no default Channel.');
     }
     const locations = await sql.rows<{ id: ID; name: string }>(
