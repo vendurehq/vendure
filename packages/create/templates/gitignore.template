@@ -9,5 +9,7 @@ dist
 .env
 .env.*
 !.env.example
-# The local data of `vendure dev`: the database files, assets and the mailbox.
-.vendure-cloud/
+# The local data of `vendure dev`: the database files, assets and the mailbox. The link to a
+# Vendure Cloud project belongs in Git.
+**/.vendure-cloud/*
+!**/.vendure-cloud/project.json

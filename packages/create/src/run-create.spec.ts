@@ -112,7 +112,8 @@ describe('runCreate() with a storefront', () => {
         );
         expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf-8')).toContain('.env.local');
         expect(fs.readFileSync(path.join(root, 'apps/server/.gitignore'), 'utf-8')).toContain(
-            '.vendure-cloud/',
+            '**/.vendure-cloud/*',
+            '!**/.vendure-cloud/project.json',
         );
         expect(fs.readFileSync(path.join(root, 'README.md'), 'utf-8')).toContain('SUPERADMIN_PASSWORD');
     });
