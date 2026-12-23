@@ -332,13 +332,17 @@ export interface ConfigurableOperationDefOptions<T extends ConfigArgs> extends I
 
 /**
  * The translator is optional: without one, the inline strings are used. A unit test which calls
- * `init()` on a handler usually has no I18nService, and `Injector.get()` throws then.
+ * `init()` on a handler usually has no I18nService. Only a missing provider is ignored.
  */
 function getTranslator(injector: Injector): ConfigurableOperationTranslator | undefined {
     try {
         return injector.get<ConfigurableOperationTranslator>(CONFIGURABLE_OPERATION_TRANSLATOR);
-    } catch {
-        return undefined;
+    } catch (e: any) {
+        // Matched by name, because `@nestjs/core` does not export the class from its root
+        if (e?.constructor?.name === 'UnknownElementException') {
+            return undefined;
+        }
+        throw e;
     }
 }
 
