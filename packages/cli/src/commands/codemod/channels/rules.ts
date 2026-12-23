@@ -125,10 +125,11 @@ export function joinPathNote(joinPath: string, entityName: string): RewriteNote 
 const STORE_ASSIGNED_ENTITIES = new Set(['Product', 'Collection']);
 
 /**
- * The core entities which the `storeId` option of `getEntityOrThrow()` and `ListQueryBuilder.build()`
- * accepts: those with Store assignment rows, and the StoreRecords. Both throw for any other.
+ * The core entities which v4 scopes to Stores: those with Store assignment rows, and the StoreRecords.
+ * `findOneInStore()`, `findByIdsInStore()` and the `storeId` option of `getEntityOrThrow()` and
+ * `ListQueryBuilder.build()` throw for any other.
  */
-const STORE_ID_OPTION_ENTITIES = new Set([
+export const STORE_SCOPED_ENTITIES = new Set([
     'Product',
     'ProductVariant',
     'Collection',
@@ -136,7 +137,7 @@ const STORE_ID_OPTION_ENTITIES = new Set([
     'Order',
 ]);
 /** The entities of {@link STORE_ENTITIES} with no scope of their own */
-const CHILD_ENTITIES = new Set(['ProductOption', 'StockLevel', 'OrderLine']);
+export const CHILD_ENTITIES = new Set(['ProductOption', 'StockLevel', 'OrderLine']);
 /** The methods whose options had a `channelId` in v3, and have a `storeId` in v4 */
 const CHANNEL_ID_OPTION_METHODS = new Set(['getEntityOrThrow', 'build']);
 
@@ -511,7 +512,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     }
     if (entity && entity.isCore && STORE_ENTITIES.has(entity.name)) {
         const option = findChannelIdOption(read.access);
-        if (option && !STORE_ID_OPTION_ENTITIES.has(entity.name)) {
+        if (option && !STORE_SCOPED_ENTITIES.has(entity.name)) {
             return flag(
                 'store',
                 CHILD_ENTITIES.has(entity.name)
@@ -683,12 +684,7 @@ function isCoreCallee(callee: Node | undefined): boolean {
 }
 
 const CATALOG_ENTITIES = new Set(['Product', 'ProductVariant', 'Collection']);
-const CATALOG_READ_METHODS = new Set([
-    'findOneInChannel',
-    'findInChannel',
-    'findByIdsInChannel',
-    'restrictToStoreMembers',
-]);
+const CATALOG_READ_METHODS = new Set(['restrictToStoreMembers']);
 
 /**
  * True for a read of the catalog through the core methods which apply the Store's catalog rule:

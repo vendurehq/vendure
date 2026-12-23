@@ -129,8 +129,10 @@ export interface ChannelsTransformOptions {
  *
  * Each `ChannelAware` entity of the project gets the shape that `vendure-v4-entities.json` in the
  * project root names: its `implements` clause, its `channels` relation and its
- * `findOneInChannel()` / `findInChannel()` reads are rewritten. An entity without a shape is
- * flagged and added to the file with a `null` shape, which the user then fills in.
+ * `findOneInChannel()` / `findInChannel()` / `findByIdsInChannel()` reads are rewritten. An entity
+ * without a shape is flagged and added to the file with a `null` shape, which the user then fills in.
+ * The same reads of a core entity become the Store reads when v4 scopes it to Stores, and are
+ * flagged otherwise.
  *
  * The permission checks take a Store target instead of a Channel id, and the other changed role
  * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents. The static

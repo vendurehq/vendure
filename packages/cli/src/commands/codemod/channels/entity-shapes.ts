@@ -4,17 +4,25 @@ import {
     ClassDeclaration,
     ExpressionWithTypeArguments,
     Node,
+    PropertyAccessExpression,
     PropertyDeclaration,
     SourceFile,
     SyntaxKind,
     Type,
 } from 'ts-morph';
 
-import { getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
+import { coreSymbolName, getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
 import { TextEdit } from '../shared/text-edits.js';
 
 import { EntityShape } from './mapping-file.js';
-import { isRequestContextType, UNINFERRED_SCOPE, unwrap } from './rules.js';
+import {
+    CHILD_ENTITIES,
+    isRequestContextType,
+    OWNED_ENTITIES,
+    STORE_SCOPED_ENTITIES,
+    UNINFERRED_SCOPE,
+    unwrap,
+} from './rules.js';
 
 export interface PlannedFlag {
     position: number;
@@ -117,6 +125,14 @@ export const EntityMessages = {
             "context's Store. Drop the channel argument.",
         Child: (name: string) => `${name} is a Child: read it through its parent, which carries the scope.`,
     },
+    coreCustomer:
+        "Customer is PoolScoped: read it with findOneInPool() or findInPool(), which read the pool of the context's Store. " +
+        'Drop the channel argument. Stores can share a pool: restrictToVisibleInStore() limits a query to the Customers ' +
+        'which an administrator of the Store may see.',
+    unclearRead: (method: string, storeMethod: string) =>
+        `${method}() was removed in v4, and its replacement depends on the entity and the arguments here: ${storeMethod}() ` +
+        'with a Store id for one scoped to Stores, findOneOwnedBy() or findOwnedBy() with owners for an Owned one, and ' +
+        'findOneInPool() or findInPool() for a PoolScoped one.',
     assign: {
         StoreAware: (name: string) =>
             `${name} is StoreAware: assign it with StoreAssignmentService.assignToStore(ctx, entity), which ` +
@@ -137,11 +153,18 @@ export const EntityMessages = {
             : `${name} is ${shape}, so it is not assigned to Stores: set its scope columns instead.`,
 } as const;
 
+interface ChannelReadMethod {
+    storeMethod: string;
+    /** The position of the Channel id in the arguments */
+    channelArgument: number;
+}
+
 /** The TransactionalConnection reads of ChannelAware entities, and their Store equivalents. */
 // A Map, so that a method such as toString() does not find Object.prototype
-const CHANNEL_READS = new Map<string, { storeMethod: string; channelArgument: number }>([
+const CHANNEL_READS = new Map<string, ChannelReadMethod>([
     ['findOneInChannel', { storeMethod: 'findOneInStore', channelArgument: 3 }],
     ['findInChannel', { storeMethod: 'findInStore', channelArgument: 2 }],
+    ['findByIdsInChannel', { storeMethod: 'findByIdsInStore', channelArgument: 3 }],
 ]);
 const CHANNEL_ASSIGNMENTS = new Set(['assignToChannels', 'removeFromChannels']);
 
@@ -348,12 +371,13 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     if (read && receiverType === 'TransactionalConnection') {
         const entity = mappedEntity(call.getArguments()[1], shapes);
         if (!entity) {
+            planCoreRead(call, method, read, plan);
             return;
         }
         const channelArgument = call.getArguments()[read.channelArgument];
-        const contextRead = channelArgument && asContextChannelId(channelArgument);
-        if (contextRead) {
-            plan.handledReads.add(contextRead.getStart());
+        const storeIdEdit = channelArgument && planContextStoreId(channelArgument);
+        if (storeIdEdit) {
+            markReadsHandled(channelArgument, plan);
         }
         // The read rules flagged the channel argument on an earlier run, above the call or, in a
         // call over several lines, above the argument
@@ -365,8 +389,8 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
         if (entity.shape === 'StoreAware' || entity.shape === 'StoreRecord') {
             plan.rewritten++;
             plan.edits.push(rename(callee.getNameNode(), read.storeMethod));
-            if (contextRead) {
-                plan.edits.push(rename(contextRead.getNameNode(), 'storeId'));
+            if (storeIdEdit) {
+                plan.edits.push(storeIdEdit);
             }
             return;
         }
@@ -458,16 +482,88 @@ function findMappedEntity(type: Type, shapes: Map<string, EntityShape>, depth = 
     return undefined;
 }
 
-function asContextChannelId(node: Node) {
-    const read = unwrap(node);
-    if (
-        Node.isPropertyAccessExpression(read) &&
-        read.getName() === 'channelId' &&
-        isRequestContextType(read.getExpression().getType())
-    ) {
-        return read;
+/**
+ * Plans a channel read of an entity which is not in the mapping file. A core entity has a fixed
+ * scope in v4: the Store reads throw for one which is not scoped to Stores, so such a read is
+ * flagged. A project entity is flagged by the read rules, and by its class, until it is mapped.
+ */
+function planCoreRead(call: CallExpression, method: string, read: ChannelReadMethod, plan: EntityShapePlan) {
+    const args = call.getArguments();
+    const entity = args[1];
+    const channelArgument = args[read.channelArgument];
+    const name = entity && isCoreSymbol(entity) ? coreSymbolName(entity) : undefined;
+    if (!name && Node.isIdentifier(entity) && /^[A-Z]/.test(entity.getText())) {
+        return;
     }
-    return undefined;
+    const storeIdEdit = channelArgument && planContextStoreId(channelArgument);
+    const readsContext = !!channelArgument && markReadsHandled(channelArgument, plan);
+    const areArgumentsClear =
+        !!channelArgument && !args.some(arg => Node.isSpreadElement(arg)) && (!!storeIdEdit || !readsContext);
+    if (name && STORE_SCOPED_ENTITIES.has(name) && areArgumentsClear) {
+        plan.rewritten++;
+        plan.edits.push(
+            rename((call.getExpression() as PropertyAccessExpression).getNameNode(), read.storeMethod),
+            ...(storeIdEdit ? [storeIdEdit] : []),
+        );
+        return;
+    }
+    plan.flags.push({ position: call.getStart(), message: coreReadMessage(name, method, read.storeMethod) });
+}
+
+function coreReadMessage(name: string | undefined, method: string, storeMethod: string): string {
+    if (name && !STORE_SCOPED_ENTITIES.has(name)) {
+        if (name === 'Customer') {
+            return EntityMessages.coreCustomer;
+        }
+        if (name === 'CustomerGroup') {
+            return EntityMessages.query.PoolScoped(name);
+        }
+        if (CHILD_ENTITIES.has(name)) {
+            return EntityMessages.query.Child(name);
+        }
+        if (OWNED_ENTITIES.has(name) || name === 'PaymentMethod' || name === 'Role') {
+            return EntityMessages.query.Owned(name);
+        }
+    }
+    return EntityMessages.unclearRead(method, storeMethod);
+}
+
+/** Keeps the read rules from the channel reads in the argument. Returns true if there are any. */
+function markReadsHandled(argument: Node, plan: EntityShapePlan): boolean {
+    const reads = [argument, ...argument.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].filter(
+        node =>
+            Node.isPropertyAccessExpression(node) &&
+            (node.getName() === 'channel' || node.getName() === 'channelId') &&
+            isRequestContextType(node.getExpression().getType()),
+    );
+    reads.forEach(node => plan.handledReads.add(node.getStart()));
+    return reads.length > 0;
+}
+
+/**
+ * The edit which turns an argument that is `ctx.channelId` or `ctx.channel.id` into `ctx.storeId`,
+ * past `!`, `(...)` and `as`. Undefined for any other argument, and for `ctx.channel?.id`, since
+ * `ctx.storeId` throws where that is undefined.
+ */
+function planContextStoreId(argument: Node): TextEdit | undefined {
+    let value = unwrap(argument);
+    while (Node.isAsExpression(value)) {
+        value = unwrap(value.getExpression());
+    }
+    if (!Node.isPropertyAccessExpression(value)) {
+        return undefined;
+    }
+    if (value.getName() === 'channelId' && isRequestContextType(value.getExpression().getType())) {
+        return rename(value.getNameNode(), 'storeId');
+    }
+    const channel = unwrap(value.getExpression());
+    return value.getName() === 'id' &&
+        !value.hasQuestionDotToken() &&
+        Node.isPropertyAccessExpression(channel) &&
+        channel.getName() === 'channel' &&
+        isRequestContextType(channel.getExpression().getType())
+        ? { start: channel.getNameNode().getStart(), end: value.getEnd(), text: 'storeId' }
+        : undefined;
 }
 
 const STALE_FLAG_PREFIX = /^\/\/ TODO\((vendure-v4|v4-channels)\): /;

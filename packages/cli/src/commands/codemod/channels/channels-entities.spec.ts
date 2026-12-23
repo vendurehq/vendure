@@ -42,6 +42,7 @@ export declare class RequestContext {
 }
 export declare class TransactionalConnection {
     findOneInChannel<T>(ctx: RequestContext, entity: new () => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
+    findByIdsInChannel<T>(ctx: RequestContext, entity: new () => T, ids: ID[], channelId: ID, options?: any): Promise<T[]>;
     findInChannel<T>(ctx: RequestContext, entity: new () => T, channelId: ID, options?: any): Promise<T[]>;
     getRepository<T>(ctx: RequestContext, entity: new () => T): { find(options?: any): Promise<T[]> };
 }
@@ -224,12 +225,14 @@ declare const brand: Brand;
             preamble +
                 `connection.findOneInChannel(ctx, Brand, 1, ctx.channelId);
 connection.findInChannel(ctx, Brand, channelId, { take: 1 });
+connection.findByIdsInChannel(ctx, Brand, [1], ctx.channelId, {});
 declare const channelId: string;
 `,
             { Brand: 'StoreRecord' },
         );
-        expect(rewritten).toBe(2);
+        expect(rewritten).toBe(3);
         expect(flagged).toBe(0);
+        expect(text).toContain('connection.findByIdsInStore(ctx, Brand, [1], ctx.storeId, {});');
         expect(text).toContain('connection.findOneInStore(ctx, Brand, 1, ctx.storeId);');
         expect(text).toContain('connection.findInStore(ctx, Brand, channelId, { take: 1 });');
     });
