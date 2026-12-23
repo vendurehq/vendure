@@ -85,6 +85,8 @@ export interface OrderHistoryEntryData {
         fulfillmentId: ID;
         from: FulfillmentState;
         to: FulfillmentState;
+        /** @internal Stock movements created by the transition to Pending. */
+        saleIdsByLine?: Record<string, ID[]>;
     };
     [HistoryEntryType.ORDER_FULFILLMENT]: {
         fulfillmentId: ID;

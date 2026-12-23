@@ -1,5 +1,10 @@
 import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/common/lib/generated-types';
+import {
+    HistoryEntryListOptions,
+    HistoryEntryType,
+    OrderHistoryArgs,
+    SortOrder,
+} from '@vendure/common/lib/generated-types';
 
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Order } from '../../../entity/order/order.entity';
@@ -86,7 +91,14 @@ export class OrderEntityResolver {
         if (!options.sort) {
             options.sort = { createdAt: SortOrder.ASC };
         }
-        return this.historyService.getHistoryForOrder(ctx, order.id, publicOnly, options);
+        const history = await this.historyService.getHistoryForOrder(ctx, order.id, publicOnly, options);
+        // The stock movement references are internal, including on public history entries.
+        for (const entry of history.items) {
+            if (entry.type === HistoryEntryType.ORDER_FULFILLMENT_TRANSITION) {
+                delete entry.data.saleIdsByLine;
+            }
+        }
+        return history;
     }
 
     @ResolveField()

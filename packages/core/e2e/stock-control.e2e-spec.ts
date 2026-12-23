@@ -36,7 +36,7 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { firstValueFrom, timeout } from 'rxjs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -2043,6 +2043,56 @@ describe('Stock control', () => {
             });
             return new Map(productVariant!.stockLevels.map(l => [l.stockLocationId, l.stockOnHand]));
         }
+
+        async function createWithoutSale(lineId: string) {
+            const before = await onHandByLocation();
+            const veto = vi
+                .spyOn(manualFulfillmentHandler, 'onFulfillmentTransition')
+                .mockReturnValueOnce(false);
+            try {
+                const id = await fulfill(lineId, 1);
+                expect(veto).toHaveBeenCalledOnce();
+                expect(await onHandByLocation()).toEqual(before);
+                return id;
+            } finally {
+                veto.mockRestore();
+            }
+        }
+
+        // #6578 - a handler may veto Created -> Pending and allow it on a later attempt.
+        it('ignores a fulfillment that has not created any sales', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            await createWithoutSale(lineId);
+            const before = await onHandByLocation();
+            const id = await fulfill(lineId, 1);
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id, state: 'Cancelled' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 1);
+        });
+
+        it('reverses the right sale when fulfillments reach Pending out of creation order', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const first = await createWithoutSale(lineId);
+            const before = await onHandByLocation();
+            const second = await fulfill(lineId, 1);
+            const afterSecond = await onHandByLocation();
+            const { transitionFulfillmentToState } = await adminClient.query(
+                transitionFulfillmentToStateDocument,
+                { id: first, state: 'Pending' },
+            );
+            expect(transitionFulfillmentToState).toMatchObject({ state: 'Pending' });
+            await expectAllocatedDelta(0, 0);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: first, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(afterSecond);
+            await expectAllocatedDelta(0, 1);
+            await adminClient.query(transitionFulfillmentToStateDocument, { id: second, state: 'Cancelled' });
+            expect(await onHandByLocation()).toEqual(before);
+            await expectAllocatedDelta(1, 1);
+        });
 
         // #6578 - two fulfillments of the same line can draw from different locations.
         it('restores only the second fulfillment to its original location', async () => {

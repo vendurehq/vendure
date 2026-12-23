@@ -1,7 +1,8 @@
 import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import type { GlobalSettingsService, StockLevelService } from '../../service/index';
+import type { OrderHistoryEntryData } from '../../service/services/history.service';
 
-import { GlobalFlag } from '@vendure/common/lib/generated-types';
+import { GlobalFlag, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -9,7 +10,7 @@ import { InternalServerError, UserInputError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
+import { OrderHistoryEntry } from '../../entity/history-entry/order-history-entry.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
@@ -66,73 +67,66 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         quantity: number,
         fulfillmentId: ID,
     ): Promise<LocationWithQuantity[]> {
-        // Sales reference the order line, not the fulfillment. Match each fulfillment's
-        // units to its batch of sales in creation order, including previously cancelled
-        // fulfillments: cancellation adds movements but does not remove the original sales.
-        const order = { createdAt: 'ASC', id: 'ASC' } as const;
-        const lines = await this.connection.getRepository(ctx, FulfillmentLine).find({
-            where: { orderLineId: orderLine.id },
-            order,
+        const type = HistoryEntryType.ORDER_FULFILLMENT_TRANSITION;
+        const history = await this.connection.getRepository(ctx, OrderHistoryEntry).find({
+            where: { type, order: { lines: { id: orderLine.id } } },
+            select: { data: true },
         });
-        const sales = await this.connection.getRepository(ctx, Sale).find({
-            where: { orderLine: { id: orderLine.id } },
-            order,
-        });
-        if (!sales.length) {
-            // An untracked variant may have no stock movements.
-            return [];
-        }
+        const transitions = history
+            .map(entry => entry.data as OrderHistoryEntryData[typeof type])
+            .filter(data => data.from === 'Created' && data.to === 'Pending');
+        const transition = transitions.find(data => idsAreEqual(data.fulfillmentId, fulfillmentId));
         const inconsistent = () =>
             new UserInputError('error.inconsistent-stock-movements', { orderLineId: orderLine.id });
-        // Unlike incrementing ids, UUIDs cannot break a timestamp tie between
-        // fulfillments. Never guess when it could change the warehouse restocked.
-        const needsDistinctTimes =
-            typeof sales[0].id === 'string' &&
-            sales.some(s => s.stockLocationId !== sales[0].stockLocationId);
-        // A fulfillment can repeat an order line. Sales are grouped once per line.
-        const quantities = new Map<ID, number>();
-        for (const [i, line] of lines.entries()) {
-            const previous = lines[i - 1];
-            if (
-                needsDistinctTimes &&
-                previous &&
-                line.fulfillmentId !== previous.fulfillmentId &&
-                line.createdAt.getTime() === previous.createdAt.getTime()
-            ) {
-                throw inconsistent();
-            }
-            quantities.set(line.fulfillmentId, (quantities.get(line.fulfillmentId) ?? 0) + line.quantity);
-        }
-        const result: LocationWithQuantity[] = [];
-        let index = 0;
-        for (const [id, units] of quantities) {
-            if (
-                needsDistinctTimes &&
-                index > 0 &&
-                sales[index]?.createdAt.getTime() === sales[index - 1].createdAt.getTime()
-            ) {
-                throw inconsistent();
-            }
-            let remaining = units;
-            while (remaining > 0) {
-                const sale = sales[index++];
-                if (!sale || sale.quantity >= 0 || -sale.quantity > remaining) {
-                    throw inconsistent();
-                }
-                if (idsAreEqual(id, fulfillmentId)) {
-                    const location = stockLocations.find(l => idsAreEqual(l.id, sale.stockLocationId));
-                    if (!location) {
-                        throw inconsistent();
-                    }
-                    result.push({ location, quantity: -sale.quantity });
-                }
-                remaining += sale.quantity;
-            }
-        }
-        if (index !== sales.length || result.reduce((sum, l) => sum + l.quantity, 0) !== quantity) {
+        if (!transition) {
             throw inconsistent();
         }
-        return result;
+        const saleIds = transition.saleIdsByLine?.[orderLine.id];
+        if (transition.saleIdsByLine && !saleIds) {
+            throw inconsistent();
+        }
+        if (saleIds?.length === 0) {
+            // No stock movements were created for this untracked line.
+            return [];
+        }
+        const sales = await this.connection.getRepository(ctx, Sale).find({
+            where: { orderLine: { id: orderLine.id } },
+        });
+        let matching: Sale[];
+        if (saleIds) {
+            const ids = new Set(saleIds.map(String));
+            matching = sales.filter(sale => ids.has(String(sale.id)));
+            if (matching.length !== saleIds.length) {
+                throw inconsistent();
+            }
+        } else {
+            // Older transitions have no links. Exclude sales assigned to newer fulfillments.
+            if (!sales.length) {
+                return [];
+            }
+            const linked = new Set(
+                transitions.flatMap(t => t.saleIdsByLine?.[orderLine.id] ?? []).map(String),
+            );
+            matching = sales.filter(sale => !linked.has(String(sale.id)));
+        }
+        const result: LocationWithQuantity[] = [];
+        for (const sale of matching) {
+            const location = stockLocations.find(l => idsAreEqual(l.id, sale.stockLocationId));
+            if (!location || sale.quantity >= 0) {
+                throw inconsistent();
+            }
+            result.push({ location, quantity: -sale.quantity });
+        }
+        const total = result.reduce((sum, item) => sum + item.quantity, 0);
+        if (total === quantity) {
+            return result;
+        }
+        // Older entries have no sale ids. A partial reversal is only unambiguous
+        // when all candidate movements are from the same location.
+        if (!saleIds && total > quantity && result.every(item => item.location === result[0].location)) {
+            return [{ location: result[0].location, quantity }];
+        }
+        throw inconsistent();
     }
 
     async forRelease(

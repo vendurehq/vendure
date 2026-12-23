@@ -113,22 +113,56 @@ describe('DefaultStockLocationStrategy', () => {
         return { unlockedFind, lockedRead };
     }
 
-    it('does not use UUID order to guess which warehouse to restock on a timestamp tie', async () => {
-        const createdAt = new Date();
-        const lines = [
-            { id: 'a', createdAt, fulfillmentId: 'first', quantity: 1 },
-            { id: 'b', createdAt, fulfillmentId: 'second', quantity: 1 },
-        ];
-        const sales = [
-            { id: 'c', createdAt, stockLocationId: 1, quantity: -1 },
-            { id: 'd', createdAt, stockLocationId: 2, quantity: -1 },
-        ];
-        const find = vi.fn().mockResolvedValueOnce(lines).mockResolvedValueOnce(sales);
-        (strategy as any).connection = { getRepository: () => ({ find }) };
+    describe('forCancellation()', () => {
         const locations = [stockLocation, new StockLocation({ id: 2 })];
-        await expect(strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).rejects.toThrow(
-            'error.inconsistent-stock-movements',
-        );
+        const first = { from: 'Created', to: 'Pending', fulfillmentId: 'first' };
+        const second = { ...first, fulfillmentId: 'second' };
+        const saleA = { id: 'a', stockLocationId: 1, quantity: -1 };
+        const saleB = { id: 'b', stockLocationId: 2, quantity: -1 };
+
+        function setUpSales(
+            transitions: Array<typeof first & { saleIdsByLine?: Record<string, string[]> }>,
+            sales: Array<typeof saleA>,
+        ) {
+            const find = vi
+                .fn()
+                .mockResolvedValueOnce(transitions.map(data => ({ data })))
+                .mockResolvedValueOnce(sales);
+            (strategy as any).connection = { getRepository: () => ({ find }) };
+        }
+
+        it('does not guess a warehouse for ambiguous historical sales', async () => {
+            setUpSales([first, second], [saleA, saleB]);
+            await expect(strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).rejects.toThrow(
+                'error.inconsistent-stock-movements',
+            );
+        });
+
+        it('excludes newer linked sales when reversing an older fulfillment', async () => {
+            setUpSales([first, { ...second, saleIdsByLine: { 1: ['a'] } }], [saleA, saleB]);
+            expect(await strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).toEqual([
+                { location: locations[1], quantity: 1 },
+            ]);
+        });
+
+        it('can partially reverse old sales when only one warehouse was used', async () => {
+            setUpSales([first, second], [saleA, { ...saleA, id: 'b' }]);
+            expect(await strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).toEqual([
+                { location: stockLocation, quantity: 1 },
+            ]);
+        });
+
+        it('rejects a missing sale instead of silently restocking a tracked line', async () => {
+            setUpSales([{ ...first, saleIdsByLine: { 1: ['a'] } }], []);
+            await expect(strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).rejects.toThrow(
+                'error.inconsistent-stock-movements',
+            );
+        });
+
+        it('does not borrow a sale from another line in the same fulfillment', async () => {
+            setUpSales([{ ...first, saleIdsByLine: { 1: [], 2: ['a'] } }], [saleA]);
+            expect(await strategy.forCancellation(ctx, locations, orderLine, 1, 'first')).toEqual([]);
+        });
     });
 
     describe('forAllocation()', () => {

@@ -4,7 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
 import { InternalServerError } from '../../common/error/errors';
-import { awaitPromiseOrObservable } from '../../common/utils';
+import { awaitPromiseOrObservable, idsAreEqual } from '../../common/utils';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { Order } from '../../entity/order/order.entity';
 import { FulfillmentState } from '../../service/helpers/fulfillment-state-machine/fulfillment-state';
@@ -99,9 +99,10 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
             await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput, fulfillment.id);
             await stockMovementService.createAllocationsForOrderLines(ctx, orderLineInput);
         }
-        if (fromState === 'Created' && toState === 'Pending') {
-            await stockMovementService.createSalesForOrder(ctx, fulfillment.lines);
-        }
+        const sales =
+            fromState === 'Created' && toState === 'Pending'
+                ? await stockMovementService.createSalesForOrder(ctx, fulfillment.lines)
+                : undefined;
         const historyEntryPromises = orders.map(order =>
             historyService.createHistoryEntryForOrder({
                 orderId: order.id,
@@ -111,6 +112,18 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
                     fulfillmentId: fulfillment.id,
                     from: fromState,
                     to: toState,
+                    // A handler can defer Pending. Keep the exact sales from this transition
+                    // with the owning order, even when a fulfillment spans multiple orders.
+                    saleIdsByLine:
+                        sales &&
+                        Object.fromEntries(
+                            order.lines.map(line => [
+                                line.id,
+                                sales
+                                    .filter(sale => idsAreEqual(sale.orderLine.id, line.id))
+                                    .map(sale => sale.id),
+                            ]),
+                        ),
                 },
             }),
         );
