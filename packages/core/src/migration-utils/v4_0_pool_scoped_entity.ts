@@ -8,9 +8,9 @@ import { isPoolScoped } from '../connection/scope/pool-scope';
 import type { StoreLink } from '../entity/store-link/store-link.entity';
 import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-visibility';
 
+import { findDefaultStore } from './default-store';
 import { escTable, MigrationSql } from './migration-sql';
 import { columnName, readChannelJoinTable, readSellerChannels } from './plugin-entity-channels';
-import { findDefaultStore } from './v3-empty-database';
 
 const HELPER = 'migratePoolScopedEntity';
 

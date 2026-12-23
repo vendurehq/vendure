@@ -8,6 +8,7 @@ import { Logger } from '../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { getScopedEntities } from '../entity/scoped-entity-registry';
 
+import { findDefaultStore } from './default-store';
 import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
     defaultChannelJoinTableName,
@@ -15,7 +16,6 @@ import {
     readSellerChannels,
 } from './plugin-entity-channels';
 import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
-import { findDefaultStore } from './v3-empty-database';
 
 type RawId = string | number;
 

@@ -256,7 +256,8 @@ describe('Upgrade migrations on an empty v3 database', () => {
         V3_FIXTURE_BUILD_TIMEOUT_MS,
     );
 
-    // On MySQL and MariaDB, the rows and the schema changes of a migration that fails stay
+    // Simulates a data migration that stopped before it was recorded. On MySQL and MariaDB, its
+    // rows and schema changes stay, and the next run starts it again.
     it(
         'runs the data migration again when it was not recorded',
         async () => {
