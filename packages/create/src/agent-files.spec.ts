@@ -87,6 +87,23 @@ describe('renderAgentsMd()', () => {
         expect(text).toContain('read `apps/storefront/AGENTS.md`, the rules of the TanStack Start starter.');
     });
 
+    it.each([
+        ['nextjs', true],
+        ['tanstack', false],
+        [undefined, false],
+    ])('says whether the build needs the server, for the storefront %s', (id, needsServer) => {
+        const text = renderAgentsMd(template, {
+            name: 'my-shop',
+            pmInfo: getPackageManagerInfo('pnpm'),
+            storefront: STOREFRONT_STARTERS.find(s => s.id === id),
+            skills: ['vendure-cli'],
+            claudeSkills: false,
+        });
+        expect(text.includes('keep `pnpm run dev:server` running')).toBe(needsServer);
+        expect(text).toContain('- `pnpm run build`: compile the project.');
+        expect(text).toContain('\n- `pnpm run typecheck`');
+    });
+
     it('points to no storefront guide without a storefront', () => {
         const text = renderAgentsMd(template, {
             name: 'my-shop',
