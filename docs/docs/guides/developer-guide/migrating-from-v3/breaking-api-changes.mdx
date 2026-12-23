@@ -70,6 +70,17 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
+## Plugin compatibility
+
+A plugin whose `compatibility` range does not include Vendure 4, such as `^3.0.0`, stops the server and the worker from starting. The error lists every such plugin. Set the range of each of your own plugins:
+
+```ts
+@VendurePlugin({
+    compatibility: '^4.0.0',
+})
+export class MyPlugin {}
+```
+
 ## Role assignments
 
 `User.roles` and `Role.channels` are removed, and Roles are granted per Channel through `RoleAssignment` rows. The main breaks:
@@ -193,7 +204,7 @@ Other changes that come with the removal:
 
 The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-buyer-price). Without custom strategies, the prices do not change.
 
-- `DefaultOrderItemPriceCalculationStrategy` needs `init()`. Vendure calls it for the configured strategy. If your code creates the strategy with `new` and calls `calculateUnitPrice()` directly, call `init(injector)` first.
+- `DefaultOrderItemPriceCalculationStrategy` needs `init()`. Vendure calls it for the configured strategy. If your code creates the strategy with `new` and calls `calculateUnitPrice()` directly, call `init(injector)` first. A strategy which wraps it must implement `init(injector)` and pass it on, and pass the `options` argument of `calculateUnitPrice()` to it.
 - When the customer of an active order or a draft order changes, Vendure calculates the price of all lines again, so a custom `OrderItemPriceCalculationStrategy` now also runs for `setCustomerForOrder`, `setCustomerForDraftOrder`, `setOrderCustomer` and the login of a guest. A line that has no price for the new customer keeps its current price.
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
@@ -460,6 +471,7 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 - **Facets, FacetValues, Assets, ProductOptionGroups and ProductOptions are read by owner**, whatever Stores they are assigned to. Every Store reads the global ones and its own. A Seller context reads the global ones and the Seller's own; for option groups, only the Seller's own groups. A Store also reads an option group which a Product in its catalog uses.
 - **The v3 mutations which assigned these rows to a Channel are removed**, such as `assignFacetsToChannel`, `assignAssetsToChannel` and `assignProductOptionGroupsToChannel`. What a Store reads follows the owner of the row, not an assignment.
 - **`AssetChannelEvent` is removed.** Subscribe to `AssetEvent`.
+- **Read Assets by owner, not with `findInChannel()`.** `findInStore()`, `findOneInStore()` and `findByIdsInStore()` throw for an `Asset`, `Facet` or `FacetValue`. Use `TransactionalConnection.findOwnedBy()` or `findOneOwnedBy()`. To read by ids, pass `where: { id: In(ids) }` to `findOwnedBy()`. You can also use `applyOwnerFilter()` in your own query builder, or the `owners` option of the `ListQueryBuilder`. To read what a Store may use, pass `[{ kind: 'global' }, { kind: 'store', storeId }]` as the owners.
 
 ## Settings store scopes
 

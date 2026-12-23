@@ -3,7 +3,7 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from './api/common/request-context';
-import { isCompatible, runPluginConfigurations } from './bootstrap';
+import { bootstrapWorker, isCompatible, runPluginConfigurations } from './bootstrap';
 import { PriceCalculationResult } from './common/types/common-types';
 import { CustomFieldConfig } from './config/custom-field/custom-field-types';
 import { Logger } from './config/logger/vendure-logger';
@@ -777,5 +777,20 @@ describe('isCompatible()', () => {
         expect(isCompatible('4.0.0-major-202611260711', '>0.0.0')).toBe(true);
         expect(isCompatible('4.0.0-major-202611260711', '>=3.3.0')).toBe(true);
         expect(isCompatible('4.1.0-minor-202612010000', '^4.0.0')).toBe(true);
+    });
+});
+
+// OSS-2096: a store which upgrades has many plugins to update, and should see all of them at once
+describe('plugin compatibility check', () => {
+    @VendurePlugin({ compatibility: '^2.0.0' })
+    class FirstOutdatedPlugin {}
+
+    @VendurePlugin({ compatibility: '^1.0.0' })
+    class SecondOutdatedPlugin {}
+
+    it('reports every incompatible plugin in one error', async () => {
+        const start = bootstrapWorker({ plugins: [FirstOutdatedPlugin, SecondOutdatedPlugin] });
+
+        await expect(start).rejects.toThrow(/FirstOutdatedPlugin[\s\S]*SecondOutdatedPlugin/);
     });
 });

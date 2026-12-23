@@ -49,6 +49,8 @@ repository.findOne({
 // or: relations: { user: { roles: true } }
 ```
 
+The helper also accepts `undefined` and then returns `{}`, so a service method can pass its optional `relations` argument to it as it is.
+
 Vendure's own `ListQueryBuilder`, `EntityHydrator` and service methods still accept string arrays; they convert them for you.
 
 ### Deep imports and driver types

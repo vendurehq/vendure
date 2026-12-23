@@ -473,6 +473,8 @@ function checkPluginCompatibility(
     config: RuntimeVendureConfig,
     ignoredPlugins: Array<DynamicModule | Type<any>> = [],
 ): void {
+    // Every plugin is checked before the start is refused, so that one start shows all of them
+    const incompatible: Array<{ pluginName: string; message: string }> = [];
     for (const plugin of config.plugins) {
         const compatibility = getCompatibility(plugin);
         const pluginName = (plugin as any).name as string;
@@ -480,37 +482,38 @@ function checkPluginCompatibility(
             Logger.info(
                 `The plugin "${pluginName}" does not specify a compatibility range, so it is not guaranteed to be compatible with this version of Vendure.`,
             );
-        } else {
-            if (!isCompatible(VENDURE_VERSION, compatibility)) {
-                const compatibilityErrorMessage =
-                    `Plugin "${pluginName}" is not compatible with this version of Vendure. ` +
-                    `It specifies a semver range of "${compatibility}" but the current version is "${VENDURE_VERSION}".`;
-                if (ignoredPlugins.includes(plugin)) {
-                    Logger.warn(
-                        compatibilityErrorMessage +
-                            `However, this plugin has been explicitly marked as ignored using the 'ignoreCompatibilityErrorsForPlugins' bootstrap option,` +
-                            ` so it will be loaded anyway.`,
-                    );
-                    continue;
-                } else {
-                    Logger.error(compatibilityErrorMessage);
-                    throw new VendureStartupError({
-                        code: CORE_STARTUP_ERROR_CODES.incompatiblePlugin,
-                        message: compatibilityErrorMessage,
-                        fix: [
-                            {
-                                description: `Upgrade "${pluginName}" to a version that supports Vendure ${VENDURE_VERSION}`,
-                            },
-                            {
-                                description:
-                                    `If "${pluginName}" works with this version anyway, add it to the ` +
-                                    'ignoreCompatibilityErrorsForPlugins bootstrap option',
-                            },
-                        ],
-                    });
-                }
+        } else if (!isCompatible(VENDURE_VERSION, compatibility)) {
+            const message =
+                `Plugin "${pluginName}" is not compatible with this version of Vendure. ` +
+                `It specifies a semver range of "${compatibility}" but the current version is "${VENDURE_VERSION}".`;
+            if (ignoredPlugins.includes(plugin)) {
+                Logger.warn(
+                    message +
+                        ` However, this plugin has been explicitly marked as ignored using the 'ignoreCompatibilityErrorsForPlugins' bootstrap option,` +
+                        ` so it will be loaded anyway.`,
+                );
+            } else {
+                Logger.error(message);
+                incompatible.push({ pluginName, message });
             }
         }
+    }
+    if (incompatible.length) {
+        const names = incompatible.map(({ pluginName }) => `"${pluginName}"`).join(', ');
+        throw new VendureStartupError({
+            code: CORE_STARTUP_ERROR_CODES.incompatiblePlugin,
+            message: incompatible.map(({ message }) => message).join('\n'),
+            fix: [
+                {
+                    description: `Upgrade ${names} to a version that supports Vendure ${VENDURE_VERSION}`,
+                },
+                {
+                    description:
+                        `If a plugin works with this version anyway, add it to the ` +
+                        'ignoreCompatibilityErrorsForPlugins bootstrap option',
+                },
+            ],
+        });
     }
 }
 

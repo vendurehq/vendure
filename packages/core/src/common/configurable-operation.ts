@@ -331,6 +331,22 @@ export interface ConfigurableOperationDefOptions<T extends ConfigArgs> extends I
 }
 
 /**
+ * The translator is optional: without one, the inline strings are used. A unit test which calls
+ * `init()` on a handler usually has no I18nService. Only a missing provider is ignored.
+ */
+function getTranslator(injector: Injector): ConfigurableOperationTranslator | undefined {
+    try {
+        return injector.get<ConfigurableOperationTranslator>(CONFIGURABLE_OPERATION_TRANSLATOR);
+    } catch (e: any) {
+        // Matched by name, because `@nestjs/core` does not export the class from its root
+        if (e?.constructor?.name === 'UnknownElementException') {
+            return undefined;
+        }
+        throw e;
+    }
+}
+
+/**
  * @description
  * A ConfigurableOperationDef is a special type of object used extensively by Vendure to define
  * code blocks which have arguments which are configurable at run-time by the administrator.
@@ -450,7 +466,7 @@ export class ConfigurableOperationDef<T extends ConfigArgs = ConfigArgs> {
     constructor(protected options: ConfigurableOperationDefOptions<T>) {}
 
     async init(injector: Injector) {
-        this.translator = injector.get<ConfigurableOperationTranslator>(CONFIGURABLE_OPERATION_TRANSLATOR);
+        this.translator = getTranslator(injector);
         if (typeof this.options.init === 'function') {
             await this.options.init(injector);
         }

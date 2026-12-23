@@ -43,7 +43,7 @@ import { getDatabaseType, isPostgresDatabase } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
-import { applyOwnerFilter } from './scope/owner-filter';
+import { applyOwnerFilter, isOwnedEntity } from './scope/owner-filter';
 import { getReadPoolId, isPoolScoped, restrictToPool } from './scope/pool-scope';
 import { readsSellerRowsOnly, restrictToSellerRows } from './scope/seller-read-scope';
 import { getStoreCatalogAssignment, restrictToStoreMembers } from './scope/store-catalog-membership';
@@ -807,8 +807,17 @@ export class TransactionalConnection {
         if (getStoreCatalogAssignment(entity)) {
             return 'storeAssignment';
         }
-        const scope = getStoreScope(this.rawConnection.getMetadata(entity));
+        const metadata = this.rawConnection.getMetadata(entity);
+        const scope = getStoreScope(metadata);
         if (!scope) {
+            if (isOwnedEntity(metadata)) {
+                throw new InternalServerError(
+                    `${entity.name} is an Owned entity, so it cannot be read with the *InStore() methods. ` +
+                        'Use findOwnedBy() or findOneOwnedBy(). To read by ids, pass `where: { id: In(ids) }` ' +
+                        'to findOwnedBy(). In your own query builder use applyOwnerFilter(), and with ' +
+                        'ListQueryBuilder the `owners` option',
+                );
+            }
             throw new InternalServerError(
                 `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
             );
