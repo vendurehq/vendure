@@ -111,6 +111,19 @@ The customer pays exactly the price of the Order when it moves to `ArrangingPaym
 - `ShippingLine.shippingMethod` is nullable, for the shipping of an Order imported from another platform.
 - An OrderLine with a `pricingKey`, such as a free gift that the pricing strategy adds, may not allow the customer to remove it or change its quantity. Read `customerCanRemove` and `customerCanChangeQuantity` to hide the controls.
 
+## New members of result unions
+
+These Shop API mutations can return results which they did not return in v3. Handle each one, and regenerate your types.
+
+| Mutations | New result |
+|---|---|
+| `addItemToOrder`, `adjustOrderLine`, `adjustOrderLineGroup` | `VariantNotPurchasableError`, `OrderLineChangeNotAllowedError` |
+| `removeOrderLine` | `OrderLineChangeNotAllowedError` |
+| `applyCouponCode`, `setOrderShippingAddress`, `setOrderBillingAddress`, `unsetOrderShippingAddress`, `unsetOrderBillingAddress`, `setOrderCustomFields`, `setCustomerForOrder` | `OrderModificationError` |
+| `transitionOrderToState` | `OrderLinesNotPurchasableError` |
+
+`removeCouponCode` returned an `Order`, and now returns the `RemoveCouponCodeResult` union: select the fields with `... on Order`. `OrderLineChangeNotAllowedError` means the customer may not change the line: see `OrderLine.customerCanRemove` and `customerCanChangeQuantity`. `removeAllOrderLines` keeps such lines instead. `addPaymentToOrder` can no longer return `CouponRemovedDuringCheckoutError`.
+
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:

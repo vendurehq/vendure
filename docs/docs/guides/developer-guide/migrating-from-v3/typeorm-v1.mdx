@@ -53,6 +53,33 @@ The helper also accepts `undefined` and then returns `{}`, so a service method c
 
 Vendure's own `ListQueryBuilder`, `EntityHydrator` and service methods still accept string arrays; they convert them for you.
 
+### `undefined` and `null` in `where`
+
+TypeORM 0.3 skips a `where` property with the value `undefined`. TypeORM v1 throws `Undefined value encountered in property ... of a where condition`, and throws a similar error for `null`. This compiles and only fails at runtime.
+
+```ts
+// Before: `userId` may be undefined
+repository.find({ where: { userId } });
+
+// After: say what a missing value means
+const rows = userId ? await repository.find({ where: { userId } }) : [];
+// To match SQL NULL
+repository.find({ where: { deletedAt: IsNull() } });
+```
+
+Search your `where` conditions for values which can be missing, such as `id: user?.id`. Check what the code should return then: often it is nothing, not every row.
+
+### Removed APIs
+
+These no longer compile on TypeORM v1. The replacements work on both versions.
+
+| Removed | Replacement |
+|---------|-------------|
+| `select: ['id', 'name']` | `select: { id: true, name: true }` |
+| `repository.findByIds(ids)` | `repository.findBy({ id: In(ids) })` |
+| `InsertQueryBuilder.onConflict()` | `orIgnore()` or `orUpdate()` |
+| `Connection`, `ConnectionOptions` | `DataSource`, `DataSourceOptions` |
+
 ### Deep imports and driver types
 
 Some `typeorm/...` deep import paths changed. Import from the package root where possible. For the Postgres options type, which lives at a different path in each version, derive it instead:

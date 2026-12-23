@@ -93,7 +93,7 @@ Do this before the database migration: generating the migration loads your Vendu
 2. Fix each `// TODO(vendure-v4):` comment the codemods leave.
 3. Search for the code the codemods do not change, using the [search list](/developer-guide/migrating-from-v3/breaking-api-changes#finding-code-to-update), and update it.
 
-**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, and `npx tsc --noEmit` passes.
+**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, `npx tsc --noEmit` passes, and your project's own tests pass. Some breaks compile and fail only at runtime, such as a query builder join on the removed `channels` relation.
 
 ### 5. Preview the database upgrade
 
