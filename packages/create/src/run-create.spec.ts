@@ -111,6 +111,10 @@ describe('runCreate() with a storefront', () => {
             "VENDURE_SHOP_API_URL='http://localhost:3000/shop-api'",
         );
         expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf-8')).toContain('.env.local');
+        expect(fs.readFileSync(path.join(root, 'apps/server/.gitignore'), 'utf-8')).toContain(
+            '.vendure-cloud/',
+        );
+        expect(fs.readFileSync(path.join(root, 'README.md'), 'utf-8')).toContain('SUPERADMIN_PASSWORD');
     });
 });
 

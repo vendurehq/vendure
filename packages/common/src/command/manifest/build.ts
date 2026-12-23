@@ -104,6 +104,7 @@ function checkSchemaPart(
     part: Pick<CommandDefinition, 'consents' | 'errors' | 'cli'>,
     input: JsonSchema,
     label: string,
+    packageName?: string,
 ): void {
     checkPartRules(
         {
@@ -113,6 +114,7 @@ function checkSchemaPart(
             flags: part.cli?.flags,
         },
         label,
+        packageName,
     );
 }
 
@@ -161,7 +163,12 @@ export async function buildCommandManifest(
     for (const def of applyCommandGroups(definitions, options.groups)) {
         const schemas = await def.schemas();
         const input = schemas.input['~standard'].jsonSchema.input({ target: JSON_SCHEMA_TARGET });
-        checkSchemaPart(def, input, `${packageName} declares the command "${def.path.join(' ')}"`);
+        checkSchemaPart(
+            def,
+            input,
+            `${packageName} declares the command "${def.path.join(' ')}"`,
+            packageName,
+        );
         commands.push({
             path: def.path,
             description: def.description,

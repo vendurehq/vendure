@@ -21,6 +21,10 @@ The first run writes the initial database migration into `{{#if serverDir}}{{ se
 
 In development, `vendure dev` does not send email. It keeps every email in a local mailbox: open **System > Emails** in the Dashboard to preview the emails and see what the server has sent, or use the `vendure email` commands{{#if serverDir}} in `{{ serverDir }}`{{/if}}.
 
+## Sign in to the Dashboard
+
+Locally, sign in as `superadmin` with the password `superadmin`, the default of a new project. `SUPERADMIN_IDENTIFIER` and `SUPERADMIN_PASSWORD` in the environment of `vendure dev` replace it. Change the password before others can reach the server.
+
 ## Project structure
 
 {{#if serverDir}}

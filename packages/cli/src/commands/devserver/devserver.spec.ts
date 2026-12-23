@@ -511,6 +511,32 @@ setInterval(() => {}, 1000);
         }
     }, 20000);
 
+    it('waits longer for the state file with wait, because a first run prepares the database', async () => {
+        const projectDir = createProject();
+        const cliPath = path.join(projectDir, 'slow-cli.cjs');
+        writeFileSync(cliPath, `setTimeout(() => {${fakeDevScript}}, 800);`);
+        try {
+            const early = await startRun({ wait: false }, createContext(projectDir), cliPath, 50);
+            expect(early).toMatchObject({
+                code: 'devserver.start-failed',
+                details: { message: expect.stringContaining('is still running') },
+            });
+            await vi.waitFor(() => expect(readDevServerState(projectDir)).toBeDefined(), 5_000);
+            stopFakeRun(projectDir);
+            rmSync(path.join(projectDir, '.vendure'), { recursive: true });
+
+            const report = await startRun(
+                { wait: true, timeout: 20 },
+                createContext(projectDir),
+                cliPath,
+                50,
+            );
+            expect(report).toMatchObject({ status: 'ready' });
+        } finally {
+            stopFakeRun(projectDir);
+        }
+    });
+
     it('fails at once, without waiting for the timeout, when the run exits before its state file', async () => {
         const projectDir = createProject();
         const cliPath = path.join(projectDir, 'quiet-exit.cjs');

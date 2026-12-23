@@ -9,3 +9,5 @@ dist
 .env
 .env.*
 !.env.example
+# The local data of `vendure dev`: the database files, assets and the mailbox.
+.vendure-cloud/

@@ -9,9 +9,13 @@ export const MANIFEST_FILE_NAME = 'vendure-commands.json';
 
 /**
  * Field names a command may not use. The host adds `--json`, `--input` and `--format` to every
- * command, and reserves `--yes` for a flag of its own.
+ * command. `yes` is for the commands of the CLI itself, where it takes the default of every open
+ * question and never answers a consent.
  */
 export const RESERVED_FIELD_NAMES = ['json', 'input', 'format', 'yes'];
+
+/** The package of the CLI, whose own commands may use `yes`. */
+const CLI_PACKAGE = '@vendure/cli';
 
 /** Command paths that start with these words belong to the store's tools. */
 export const RESERVED_PATH_ROOTS = ['admin', 'shop'];
@@ -259,7 +263,11 @@ export function mergeManifests(manifests: CommandManifest[]): MergedManifestComm
                 );
             }
             seen.set(key, manifest.package);
-            checkPartRules(manifestRulesInput(command), `${manifest.package} declares the command ${label}`);
+            checkPartRules(
+                manifestRulesInput(command),
+                `${manifest.package} declares the command ${label}`,
+                manifest.package,
+            );
             merged.push({ ...command, source: manifest.package });
         }
         for (const extension of manifest.extensions ?? []) {
@@ -284,13 +292,14 @@ export interface CommandPartRulesInput {
  * The rules a command and an extension both follow on their own: field and consent names the host
  * does not reserve, no consent with the name of one of its fields, error codes of the right shape,
  * and each short flag used once. It throws with `label`, which names the part, such as
- * `@acme/cli declares the command "acme sync"`.
+ * `@acme/cli declares the command "acme sync"`. `packageName` is the package of a command.
  *
  * The build checks the fields of the schemas. A manifest lists a consent as an input property, so
  * a field of the same name no longer shows there.
  */
-export function checkPartRules(part: CommandPartRulesInput, label: string): void {
-    for (const name of [...part.fields, ...part.consents]) {
+export function checkPartRules(part: CommandPartRulesInput, label: string, packageName?: string): void {
+    const ownFields = packageName === CLI_PACKAGE ? part.fields.filter(name => name !== 'yes') : part.fields;
+    for (const name of [...ownFields, ...part.consents]) {
         if (RESERVED_FIELD_NAMES.includes(name)) {
             throw new Error(`${label} with the field "${name}", which the host reserves`);
         }
