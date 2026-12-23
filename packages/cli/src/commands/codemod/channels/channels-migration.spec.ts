@@ -1,5 +1,5 @@
-import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ModuleResolutionKind, Node, Project, QuoteKind, ScriptTarget } from 'ts-morph';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
@@ -1205,3 +1205,34 @@ describe('transformFiles', () => {
         expect(fine.getFullText()).toContain(FLAG_PREFIX);
     });
 });
+
+// OSS-2095: the types of every expression of a large project do not fit in the default heap
+describe('memory use', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('resolves no types of expressions which no rule names', () => {
+        const getType = vi.spyOn(Node.prototype, 'getType');
+        const { rewritten, flagged } = transform(`
+// Not about a channel
+declare const service: { load(id: number, options: { code: string }): { items: string[] } };
+const items = service.load(1, { code: 'a' }).items;
+const upper = items.map(item => item.toUpperCase());
+`);
+        expect(rewritten + flagged).toBe(0);
+        expect(getType).not.toHaveBeenCalled();
+    });
+
+    it('does not walk a file which names nothing the rules look for', () => {
+        const getDescendants = vi.spyOn(Node.prototype, 'getDescendantsOfKind');
+        const sourceFile = project.createSourceFile('/src/unrelated.ts', 'export const a = { b: [1] };\n');
+        expect(transformSourceFile(sourceFile)).toEqual({
+            rewritten: 0,
+            flagged: 0,
+            comments: 0,
+            reads: [],
+            unmapped: [],
+        });
+        expect(getDescendants).not.toHaveBeenCalled();
+    });
+});
+

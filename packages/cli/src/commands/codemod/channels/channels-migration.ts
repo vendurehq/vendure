@@ -48,6 +48,25 @@ export const LEGACY_FLAG_PREFIXES = [
     '// TODO(v4-channels P1-6):',
 ];
 
+/**
+ * Matches a file which may hold something for the rules: each name they look for contains one of
+ * these. A file without a match is skipped, since walking and type checking every file of a large
+ * project takes more memory than Node.js has by default. A rule for another name adds it here.
+ */
+const NAMES_OF_RULES = new RegExp(
+    [
+        'channel',
+        'deserialize',
+        'userHasPermissions',
+        'userHasAllPermissions',
+        'createAdministratorAndUser',
+        'SessionCacheStrategy',
+        'applyPriceAdjustmentsIfStale',
+        'useGlobalOutOfStockThreshold',
+    ].join('|'),
+    'i',
+);
+
 const CHANNEL_PROPERTIES = new Set(['channel', 'channelId']);
 
 export interface ChannelRead {
@@ -149,8 +168,12 @@ export async function channelsMigration(targetPath?: string) {
     let filesRewritten = 0;
     let filesFlagged = 0;
     const unmapped: string[] = [];
-    const transform = (sourceFile: SourceFile) =>
-        transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
+    const transform = (sourceFile: SourceFile) => {
+        const result = transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
+        // The syntax tree wrappers of all files together take much memory
+        sourceFile.forgetDescendants();
+        return result;
+    };
     for (const { sourceFile, result, error } of transformFiles(sourceFiles, transform)) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
@@ -272,6 +295,9 @@ export function transformSourceFile(
     sourceFile: SourceFile,
     options: ChannelsTransformOptions = {},
 ): ChannelsTransformResult {
+    if (!NAMES_OF_RULES.test(sourceFile.getFullText())) {
+        return { rewritten: 0, flagged: 0, comments: 0, reads: [], unmapped: [] };
+    }
     const reads: ChannelRead[] = [];
     const edits: TextEdit[] = [];
     const {

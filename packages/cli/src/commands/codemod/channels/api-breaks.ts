@@ -68,11 +68,12 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
         planRequestContextCreate(call, plan);
     }
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        // Match the name first: the types of every expression in a large project do not fit in memory
         const name = access.getName();
-        const receiverType = access.getExpression().getType();
-        if (name === 'channels' && isVendureType(receiverType, 'CurrentUser')) {
+        const receiver = access.getExpression();
+        if (name === 'channels' && isVendureType(receiver.getType(), 'CurrentUser')) {
             plan.flags.push({ position: access.getStart(), message: ApiMessages.currentUserChannels });
-        } else if (name === 'channelId' && isVendureType(receiverType, 'SplitOrderContents')) {
+        } else if (name === 'channelId' && isVendureType(receiver.getType(), 'SplitOrderContents')) {
             plan.flags.push({ position: access.getStart(), message: ApiMessages.splitOrderChannelId });
         } else if (name === 'setOrderLineSellerChannel') {
             plan.flags.push({ position: access.getStart(), message: ApiMessages.setOrderLineSellerChannel });
@@ -80,7 +81,7 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
     }
     for (const literal of sourceFile.getDescendantsOfKind(SyntaxKind.ObjectLiteralExpression)) {
         const channelId = literal.getProperty('channelId');
-        const contextual = literal.getContextualType();
+        const contextual = channelId ? literal.getContextualType() : undefined;
         if (channelId && contextual && isVendureType(contextual, 'SplitOrderContents')) {
             plan.flags.push({ position: channelId.getStart(), message: ApiMessages.splitOrderChannelId });
         }
@@ -110,6 +111,9 @@ function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {
         return;
     }
     const method = callee.getName();
+    if (!CHANNEL_PERMISSION_CHECKS.test(method) && !CONTEXT_PERMISSION_CHECKS.has(method)) {
+        return;
+    }
     const receiverType = callee.getExpression().getType();
     const isRoleServiceCheck =
         CHANNEL_PERMISSION_CHECKS.test(method) && getCoreSymbolName(receiverType) === 'RoleService';

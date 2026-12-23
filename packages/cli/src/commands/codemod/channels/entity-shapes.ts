@@ -336,9 +336,13 @@ function planCall(call: CallExpression, shapes: Map<string, EntityShape>, plan: 
     if (!Node.isPropertyAccessExpression(callee)) {
         return;
     }
+    // Match the name first: the types of every call in a large project do not fit in memory
     const method = callee.getName();
-    const receiverType = getCoreSymbolName(callee.getExpression().getType());
     const read = CHANNEL_READS.get(method);
+    if (!read && method !== 'assignToCurrentChannel' && !CHANNEL_ASSIGNMENTS.has(method)) {
+        return;
+    }
+    const receiverType = getCoreSymbolName(callee.getExpression().getType());
     if (read && receiverType === 'TransactionalConnection') {
         const entity = mappedEntity(call.getArguments()[1], shapes);
         if (!entity) {
