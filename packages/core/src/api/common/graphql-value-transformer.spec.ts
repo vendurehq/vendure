@@ -75,18 +75,23 @@ describe('GraphqlValueTransformer', () => {
 
         beforeEach(() => {
             const schema = buildSchema(`
-                type Job {
+                interface Node {
                     id: ID!
                 }
-                type Product {
+                type Job implements Node {
+                    id: ID!
+                }
+                type Product implements Node {
                     id: ID!
                     job: Job
+                    relatedNode: Node
                 }
                 type Order {
                     products: [Product!]!
                 }
                 type OrderError {
                     products: [Product!]!
+                    job: Job
                 }
                 union OrderResult = Order | OrderError
                 type Query {
@@ -168,6 +173,57 @@ describe('GraphqlValueTransformer', () => {
 
             expect(result).toEqual({
                 product: { id: 'Product:1', job: { id: 'Job:2' }, otherJob: { id: 'Job:3' } },
+            });
+        });
+
+        it('passes the object type when a field is selected on an interface', () => {
+            const result = markIdsWithParentType(
+                `
+                    query { jobs { ... on Node { id } } jobs { ...JobFields } }
+                    fragment JobFields on Job { id }
+                `,
+                { jobs: [{ id: '1' }] },
+            );
+
+            expect(result).toEqual({ jobs: [{ id: 'Job:1' }] });
+        });
+
+        it('does not change a fragment when its fields are merged with other selections', () => {
+            const result = markIdsWithParentType(
+                `
+                    query {
+                        first: product { ...RelatedJob ...RelatedNode }
+                        second: product { ...RelatedNode }
+                    }
+                    fragment RelatedNode on Product { relatedNode { __typename } }
+                    fragment RelatedJob on Product { relatedNode { ... on Job { id } } }
+                `,
+                {
+                    first: { relatedNode: { id: '1' } },
+                    // This selection has no id, so the tree must not have a type for it
+                    second: { relatedNode: { id: '2' } },
+                },
+            );
+
+            expect(result).toEqual({
+                first: { relatedNode: { id: 'Job:1' } },
+                second: { relatedNode: { id: '2' } },
+            });
+        });
+
+        // The tree has one node for each key, so it cannot hold a type for each branch of the union.
+        // The last selection wins.
+        it('uses the last type when union branches select different types with the same key', () => {
+            const result = markIdsWithParentType(
+                `{ order {
+                    ... on Order { result: products { id job { id } } }
+                    ... on OrderError { result: job { id } }
+                } }`,
+                { order: { result: [{ id: '1', job: { id: '2' } }] } },
+            );
+
+            expect(result).toEqual({
+                order: { result: [{ id: 'Job:1', job: { id: 'Job:2' } }] },
             });
         });
 

@@ -9,6 +9,7 @@ import {
     isInputObjectType,
     isListType,
     isNonNullType,
+    isObjectType,
     Kind,
     OperationDefinitionNode,
     TypeInfo,
@@ -55,9 +56,12 @@ export class GraphqlValueTransformer {
         visitorFn: (value: any, type: GraphQLNamedType, parentType?: GraphQLNamedType) => any,
     ) {
         this.traverse(data, (key, value, path) => {
-            const typeTreeNode = this.getTypeNodeByPath(typeTree, path);
-            const type = (typeTreeNode && typeTreeNode.type) as GraphQLNamedType;
-            return visitorFn(value, type, typeTreeNode?.parentType);
+            const { node, enclosingNode } = this.getTypeNodeByPath(typeTree, path);
+            const type = (node && node.type) as GraphQLNamedType;
+            // A field in a fragment on an interface has the interface as its `parentType`. The object
+            // type of the enclosing field is more exact.
+            const parentType = isObjectType(enclosingNode?.type) ? enclosingNode.type : node?.parentType;
+            return visitorFn(value, type, parentType);
         });
     }
 
@@ -245,6 +249,8 @@ export class GraphqlValueTransformer {
         const merged = Object.assign(this.createChildren(), target);
         for (const key in source) {
             if (merged[key]) {
+                // The node can belong to a fragment that other fields use too, so change a copy
+                merged[key] = { ...merged[key] };
                 // If the key already exists, merge recursively
                 if (source[key].children && Object.keys(source[key].children).length > 0) {
                     merged[key].children = this.deepMergeChildren(merged[key].children, source[key].children);
@@ -264,10 +270,18 @@ export class GraphqlValueTransformer {
         return merged;
     }
 
-    private getTypeNodeByPath(typeTree: TypeTree, path: Array<string | number>): TypeTreeNode | undefined {
+    /**
+     * Returns the node of the field at the given path, and the node of the field which encloses it.
+     */
+    private getTypeNodeByPath(
+        typeTree: TypeTree,
+        path: Array<string | number>,
+    ): { node?: TypeTreeNode; enclosingNode?: TypeTreeNode } {
         let targetNode: TypeTreeNode | undefined = typeTree.operation;
+        let enclosingNode: TypeTreeNode | undefined;
         for (const segment of path) {
             if (Number.isNaN(Number.parseInt(segment as string, 10))) {
+                enclosingNode = targetNode;
                 if (targetNode) {
                     let children: { [name: string]: TypeTreeNode } = targetNode.children;
                     if (targetNode.fragmentRefs.length) {
@@ -290,7 +304,7 @@ export class GraphqlValueTransformer {
                 }
             }
         }
-        return targetNode;
+        return { node: targetNode, enclosingNode };
     }
 
     private traverse(
