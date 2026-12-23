@@ -1,0 +1,37 @@
+name: Sonar cache probe (temporary)
+
+# Temporary benchmark of the Sonar cache reuse. Never merge this file into master, minor or major.
+# The push seeds a long-lived Sonar branch. The pull request then scans against that branch.
+on:
+    push:
+        branches:
+            - branch-sonar-baseline-20261223
+    pull_request:
+        branches:
+            - branch-sonar-baseline-20261223
+
+permissions: {}
+
+jobs:
+    sonarqube:
+        name: SonarQube cache probe
+        if: >-
+            github.event_name == 'push'
+            || (github.event.pull_request.head.repo.full_name == github.repository
+            && github.head_ref == 'bench/sonar-cache-20261223')
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: SonarQube Scan
+              uses: SonarSource/sonarqube-scan-action@v8.2.1
+              with:
+                  # The fixed name keeps the seed out of the main branch of the Sonar project.
+                  # A pull request gets its Sonar context from the event.
+                  args: ${{ github.event_name == 'push' && '-Dsonar.branch.name=branch-sonar-baseline-20261223' || '' }}
+              env:
+                  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

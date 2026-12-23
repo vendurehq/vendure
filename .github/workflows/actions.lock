@@ -68,6 +68,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.0.0'
         - 'oven-sh/setup-bun@v2.2.0'
+    '.github/workflows/sonar_cache_probe.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'sonarsource/sonarqube-scan-action@v8.2.1'
     '.github/workflows/stale_bot.yml':
         - 'actions/stale@v11.0.0'
     '.github/workflows/typeorm_v0_3.yml':
@@ -137,11 +140,6 @@ dependencies:
         commit: 'sha1-043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
         owner_id: 44036562
         repo_id: 192625955
-    'nrwl/nx-set-shas@v5.1.0':
-        ref: 'v5.1.0'
-        commit: 'sha1-e602fada7ad5987b0f7b1905e7a99ea1c661514c'
-        owner_id: 23692104
-        repo_id: 378106907
     'anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507':
         ref: 'main'
         commit: 'sha1-9ca9355b36297178e28d37c799d1c9c8a28e6507'
@@ -149,6 +147,11 @@ dependencies:
         repo_id: 986421638
         uses:
             - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
+    'nrwl/nx-set-shas@v5.1.0':
+        ref: 'v5.1.0'
+        commit: 'sha1-e602fada7ad5987b0f7b1905e7a99ea1c661514c'
+        owner_id: 23692104
+        repo_id: 378106907
     'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6':
         ref: 'v2.2.0'
         commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'
