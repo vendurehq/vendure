@@ -25,8 +25,8 @@ export declare class Channel extends VendureEntity {
     defaultTaxZone: Zone; defaultShippingZone: Zone; taxCountryCode: string; trackInventory: boolean; outOfStockThreshold: number;
     sellerId: ID; seller: Seller; customFields: any;
 }
-export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string }
-export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void }
+export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string; static deserialize(ctxObject: any): RequestContext }
+export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void; static deserialize(ctxObject: any): MutableRequestContext }
 export declare class Product extends VendureEntity { channels: Channel[] }
 export declare class Facet extends VendureEntity { channels: Channel[] }
 export declare class ProductVariant extends VendureEntity { channels: Channel[] }
@@ -1266,3 +1266,74 @@ const upper = items.map(item => item.toUpperCase());
     });
 });
 
+// OSS-2095: the static method gives a Market without its tax zone in v4
+describe('RequestContext.deserialize()', () => {
+    const DECLARE = `import { RequestContextService } from '@vendure/core';
+declare const raw: any;
+`;
+
+    it('rewrites a call in an async function of a class which has the RequestContextService', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`${DECLARE}
+class Jobs {
+    private readonly contexts: RequestContextService;
+    constructor(private requestContextService: RequestContextService) {}
+    start() {
+        return { process: async (job: any) => {
+            const context = RequestContext.deserialize(job.data.ctx);
+            return RequestContext.deserialize(job.data.ctx).languageCode + context.languageCode;
+        } };
+    }
+    async mutable() {
+        return MutableRequestContext.deserialize(raw);
+    }
+}
+`);
+        expect(rewritten).toBe(3);
+        expect(flagged).toBe(0);
+        expect(text).toContain('const context = await this.requestContextService.deserialize(job.data.ctx);');
+        expect(text).toContain(
+            'return (await this.requestContextService.deserialize(job.data.ctx)).languageCode + context',
+        );
+        expect(text).toContain(
+            'return await this.requestContextService.deserialize(raw, MutableRequestContext);',
+        );
+        expect(transformSourceFile(sourceFile)).toMatchObject({ rewritten: 0, comments: 0 });
+    });
+
+    it('flags a call where the service or await is not available', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`${DECLARE}
+const context = RequestContext.deserialize(raw);
+class NoService {
+    async run() { return RequestContext.deserialize(raw); }
+}
+class NoAwait {
+    constructor(private requestContextService: RequestContextService) {}
+    sync() { return RequestContext.deserialize(raw); }
+    static async fromStatic() { return RequestContext.deserialize(raw); }
+    async ownThis() { return [1].map(async function () { return RequestContext.deserialize(raw); }); }
+    async parameter(c = RequestContext.deserialize(raw)) { return c; }
+    async reference() { return [raw].map(RequestContext.deserialize); }
+}
+class ParameterOnly {
+    constructor(requestContextService: RequestContextService) {}
+    async run() { return RequestContext.deserialize(raw); }
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(8);
+        expect(text.split(todo(ApiMessages.staticDeserialize)).length).toBe(9);
+        expect(ApiMessages.staticDeserialize).toContain('RequestContextService.deserialize()');
+        expect(ApiMessages.staticDeserialize).toContain('error.no-active-tax-zone');
+        expect(text).not.toContain('await this');
+        expect(transformSourceFile(sourceFile).comments).toBe(0);
+    });
+
+    it('leaves the deserialize() of a project class alone', () => {
+        const { rewritten, flagged } = transform(`
+class Own { static deserialize(raw: string) { return raw; } }
+Own.deserialize('');
+JSON.parse('');
+`);
+        expect(rewritten + flagged).toBe(0);
+    });
+});

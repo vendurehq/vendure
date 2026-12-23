@@ -1,6 +1,11 @@
-import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
+import { CallExpression, Node, PropertyAccessExpression, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
-import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
+import {
+    coreSymbolName,
+    getCoreSymbolName,
+    isCoreSymbol,
+    isDeclaredInVendure,
+} from '../shared/core-symbols.js';
 import { findGraphqlTemplates } from '../shared/graphql-templates.js';
 import { TextEdit } from '../shared/text-edits.js';
 
@@ -40,6 +45,10 @@ export const ApiMessages = {
         'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +
         'storePermissions, sellerPermissions and customerPoolId, and impersonatingAdministratorId and ' +
         'impersonationStoreId on the session.',
+    staticDeserialize:
+        'The static deserialize() of a RequestContext gives a Store and a Market with only their ids and settings in v4, ' +
+        'so code which prices a ProductVariant or an Order with it fails with error.no-active-tax-zone. Inject the ' +
+        'RequestContextService, and await RequestContextService.deserialize() instead.',
 } as const;
 
 export interface ApiBreakPlan {
@@ -56,7 +65,9 @@ export interface ApiBreakPlan {
  *   RoleService checks become `userHasPermissionsFresh()` or `userHasAllPermissionsFresh()`. It is
  *   flagged unless the id is clearly a Store's;
  * - `CurrentUser.channels`, `SplitOrderContents.channelId`, `setOrderLineSellerChannel()`, the
- *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged.
+ *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged;
+ * - the static `RequestContext.deserialize()` becomes `RequestContextService.deserialize()` where the
+ *   service and `await` are available, and is flagged elsewhere.
  *
  * A target that reads `ctx.channel` or `ctx.channelId` is left to the read rules.
  */
@@ -77,6 +88,8 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
             plan.flags.push({ position: access.getStart(), message: ApiMessages.splitOrderChannelId });
         } else if (name === 'setOrderLineSellerChannel') {
             plan.flags.push({ position: access.getStart(), message: ApiMessages.setOrderLineSellerChannel });
+        } else if (name === 'deserialize') {
+            planStaticDeserialize(access, plan);
         }
     }
     for (const literal of sourceFile.getDescendantsOfKind(SyntaxKind.ObjectLiteralExpression)) {
@@ -103,6 +116,85 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
         }
     }
     return plan;
+}
+
+const DESERIALIZED_CONTEXTS = new Set(['RequestContext', 'MutableRequestContext']);
+
+function planStaticDeserialize(access: PropertyAccessExpression, plan: ApiBreakPlan) {
+    const contextClass = access.getExpression();
+    const className = coreSymbolName(contextClass);
+    if (!className || !DESERIALIZED_CONTEXTS.has(className)) {
+        return;
+    }
+    const call = access.getParentIfKind(SyntaxKind.CallExpression);
+    const serialized = call?.getArguments()[0];
+    const service = call && serialized ? findAwaitableContextService(call) : undefined;
+    if (!call || !serialized || !service || call.getExpression() !== access) {
+        plan.flags.push({ position: access.getStart(), message: ApiMessages.staticDeserialize });
+        return;
+    }
+    const parent = call.getParent();
+    const isAwaited = Node.isAwaitExpression(parent);
+    const isReceiver =
+        (Node.isPropertyAccessExpression(parent) ||
+            Node.isElementAccessExpression(parent) ||
+            Node.isNonNullExpression(parent)) &&
+        parent.getExpression() === call;
+    plan.rewritten++;
+    plan.edits.push({
+        start: access.getStart(),
+        end: access.getEnd(),
+        text: `${isReceiver ? '(' : ''}${isAwaited ? '' : 'await '}this.${service}.deserialize`,
+    });
+    if (className !== 'RequestContext') {
+        const end = serialized.getEnd();
+        plan.edits.push({ start: end, end, text: `, ${contextClass.getText()}` });
+    }
+    if (isReceiver) {
+        plan.edits.push({ start: call.getEnd(), end: call.getEnd(), text: ')' });
+    }
+}
+
+/**
+ * The property of the enclosing class which holds the RequestContextService, when the call may
+ * `await` it: the innermost function is async, and its `this` is the instance of the class.
+ */
+function findAwaitableContextService(call: CallExpression): string | undefined {
+    const isFunction = (node: Node) =>
+        Node.isFunctionLikeDeclaration(node) || Node.isFunctionExpression(node);
+    const fn = call.getFirstAncestor(isFunction);
+    if (
+        !fn ||
+        !(Node.isArrowFunction(fn) || Node.isMethodDeclaration(fn)) ||
+        !fn.isAsync() ||
+        !fn.getBody()?.containsRange(call.getPos(), call.getEnd())
+    ) {
+        return undefined;
+    }
+    // Arrow functions take `this` from around them, up to a member of the class
+    const member = [fn, ...fn.getAncestors()].find(
+        node => (isFunction(node) && !Node.isArrowFunction(node)) || Node.isPropertyDeclaration(node),
+    );
+    const cls = member?.getParent();
+    if (
+        !cls ||
+        !(Node.isClassDeclaration(cls) || Node.isClassExpression(cls)) ||
+        (Node.isStaticable(member) && member.isStatic())
+    ) {
+        return undefined;
+    }
+    const injected = cls
+        .getConstructors()
+        .flatMap(constructor => constructor.getParameters())
+        .filter(parameter => parameter.isParameterProperty());
+    return [...injected, ...cls.getInstanceProperties()]
+        .find(
+            property =>
+                (Node.isParameterDeclaration(property) || Node.isPropertyDeclaration(property)) &&
+                !property.hasQuestionToken() &&
+                getCoreSymbolName(property.getType()) === 'RequestContextService',
+        )
+        ?.getName();
 }
 
 function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {

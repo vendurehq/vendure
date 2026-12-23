@@ -133,7 +133,8 @@ export interface ChannelsTransformOptions {
  * flagged and added to the file with a `null` shape, which the user then fills in.
  *
  * The permission checks take a Store target instead of a Channel id, and the other changed role
- * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents.
+ * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents. The static
+ * `RequestContext.deserialize()` becomes `RequestContextService.deserialize()`, or is flagged.
  *
  * Running the codemod twice adds nothing, and a comment written by an earlier version with the
  * `// TODO(v4-channels):` prefix counts as present.
