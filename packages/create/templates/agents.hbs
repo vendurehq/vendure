@@ -7,7 +7,7 @@ A Vendure store{{#if storefront}} with a {{ storefront.frameworkName }} storefro
 The package manager is {{ packageManager }}.{{#if serverPath}} Run the `vendure` commands in `{{ serverDir }}`.{{/if}}
 
 - `{{ dev }}`: start the local environment. It needs Docker or Podman, and starts PostgreSQL, Redis, the server, the worker and the Dashboard.
-- `{{ build }}`: compile the project.
+- `{{ build }}`: compile the project.{{#if storefront.buildNeedsServer}} The storefront build reads the catalog from the Shop API, so keep `{{ dev }}` running in another terminal.{{/if}}
 - `{{ typecheck }}`: check the types.
 - `{{ exec }} vendure guide`: the agent guide for the Vendure CLI. Read it before you use the CLI.
 - `{{ exec }} vendure commands --json`: the commands that accept `--json`.
