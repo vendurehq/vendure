@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../../../command-host/__tests__/command-harness.js';
 
+import { PLUGIN_STEPS_SECTION } from './plugin-step-previews.js';
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
 import { compareCounts, PREVIEW_CODES, previewCounts, previewFindings } from './upgrade-preview.findings.js';
 import { formatOtherPreviews, formatRoleAssignments } from './upgrade-preview.render.js';
@@ -774,6 +775,6 @@ describe('the output that the publish smoke test checks', () => {
         expect(envelope.status).toBe('ok');
         expect(output.parse(envelope.output)).toEqual(envelope.output);
         // The schema accepts a fixture without a section that was added later
-        expect(envelope.output.sections).toEqual(Object.keys(PREVIEW_SECTIONS));
+        expect(envelope.output.sections).toEqual([...Object.keys(PREVIEW_SECTIONS), PLUGIN_STEPS_SECTION]);
     });
 });
