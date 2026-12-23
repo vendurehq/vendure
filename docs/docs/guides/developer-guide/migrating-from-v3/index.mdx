@@ -56,6 +56,8 @@ On MySQL or MariaDB, also check the binary log format of the server, as describe
 
 First run the [codemods](/developer-guide/migrating-from-v3/breaking-api-changes#codemods), while the project is still on v3: they find the most then. The v3 CLI doesn't have the v4 codemods, so run them with the v4 CLI, for example `npx @vendure/cli@4 codemod channels`.
 
+`@vendure/cli@4` finds only stable releases. For a preview or nightly version, write the exact version in every `npx` command on these pages, for example `npx @vendure/cli@4.0.0-preview.9 codemod channels`.
+
 Then set every `@vendure/*` package in your `package.json` to the same v4 version, including `@vendure/cli` and `@vendure/dashboard`, and install:
 
 ```diff
