@@ -112,9 +112,9 @@ export function trustedConsoleOrigins(
  * the CLI does not know where a loopback Console app runs.
  */
 export function consoleUrlForApi(apiOrigin: string, env: NodeJS.ProcessEnv): string | undefined {
-    const official = OFFICIAL_CONSOLE_ORIGINS.find(pair => pair.apiUrl === apiOrigin);
+    const official = officialConsoleUrlForApi(apiOrigin);
     if (official) {
-        return official.consoleUrl;
+        return official;
     }
     const appOrigin = env.VENDURE_CONSOLE_APP_URL?.trim();
     if (appOrigin) {
@@ -125,6 +125,11 @@ export function consoleUrlForApi(apiOrigin: string, env: NodeJS.ProcessEnv): str
         }
     }
     return undefined;
+}
+
+/** The Console app of an official Console API URL, `undefined` for any other value. */
+export function officialConsoleUrlForApi(apiUrl: string): string | undefined {
+    return OFFICIAL_CONSOLE_ORIGINS.find(pair => isOfficialOrigin(apiUrl, pair.apiUrl))?.consoleUrl;
 }
 
 /**

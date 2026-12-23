@@ -674,8 +674,7 @@ removes the login and warns that a copy keeps working until it expires.
 
 The CLI signs in to production Vendure Console by default. It reads the authentication client to sign in with from that
 Console, so a login is always one the Console accepts. To work against staging, set
-`VENDURE_CONSOLE_API_URL=https://staging.api.vendure.io`. `vendure console link` reads the same variable but also needs
-`VENDURE_CONSOLE_APP_URL=https://staging.console.vendure.io`, so set both when you use both commands. A login stored
+`VENDURE_CONSOLE_API_URL=https://staging.api.vendure.io`. `vendure console link` reads the same variable. A login stored
 for one Console is not used with another.
 
 The CLI sends your access token only to the official Vendure Console API of the selected environment. During local
@@ -988,7 +987,11 @@ The prerelease `--allow-custom-console` option is also not supported and has no 
 only the production pair, the staging pair, or loopback origins on `localhost`, `127.0.0.1`, or `::1`. A custom
 Console host is not supported.
 
-The CLI rejects partial endpoint configuration and URLs that contain credentials, paths, queries, or fragments. It
+When only `VENDURE_CONSOLE_API_URL` is set and it names the production or staging API, the CLI uses the Console app that
+belongs to it. A loopback API also needs `VENDURE_CONSOLE_APP_URL`. The CLI rejects `VENDURE_CONSOLE_APP_URL` on its own,
+and it names the variable that is missing.
+
+The CLI rejects URLs that contain credentials, paths, queries, or fragments. It
 requires HTTPS except for `localhost`, `127.0.0.1`, and `::1`. It accepts the matching production pair, the matching
 staging pair, or a loopback pair. It rejects other hosts.
 

@@ -102,7 +102,7 @@ describe('console command', () => {
         expect(test.messages.join('\n')).toContain('Project: Not linked');
     });
 
-    it('requires paired endpoint overrides and validates origins', () => {
+    it('validates endpoint overrides', () => {
         expect(resolveConsoleEndpoints({})).toEqual({
             consoleUrl: 'https://console.vendure.io',
             apiUrl: 'https://api.vendure.io',
@@ -116,9 +116,6 @@ describe('console command', () => {
             consoleUrl: 'https://console.vendure.io',
             apiUrl: 'https://api.vendure.io',
         });
-        expect(() => resolveConsoleEndpoints({ VENDURE_CONSOLE_APP_URL: 'http://localhost:3000' })).toThrow(
-            'Set both',
-        );
         expect(() =>
             resolveConsoleEndpoints({
                 VENDURE_CONSOLE_APP_URL: 'http://localhost:3000/path',
@@ -149,6 +146,33 @@ describe('console command', () => {
                 VENDURE_CONSOLE_API_URL: 'https://staging.api.vendure.io',
             }),
         ).toThrow('Official Console app and API origins must be used as a matching pair');
+    });
+
+    it.each(['https://staging.api.vendure.io', ' https://staging.api.vendure.io/ '])(
+        'uses the Console app that belongs to an official API set on its own (%j)',
+        VENDURE_CONSOLE_API_URL => {
+            const staging = {
+                consoleUrl: 'https://staging.console.vendure.io',
+                apiUrl: 'https://staging.api.vendure.io',
+            };
+            expect(resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL })).toEqual(staging);
+            expect(resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL }, STAGING_CONSOLE)).toEqual(staging);
+        },
+    );
+
+    it('refuses an official API set on its own that conflicts with the manifest', () => {
+        expect(() =>
+            resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL: 'https://api.vendure.io' }, STAGING_CONSOLE),
+        ).toThrow('conflicts with the Project Link Manifest');
+    });
+
+    it('names the missing variable when the other one does not say which Console to use', () => {
+        expect(() => resolveConsoleEndpoints({ VENDURE_CONSOLE_API_URL: 'http://localhost:3001' })).toThrow(
+            'VENDURE_CONSOLE_APP_URL is not set',
+        );
+        expect(() =>
+            resolveConsoleEndpoints({ VENDURE_CONSOLE_APP_URL: 'https://staging.console.vendure.io' }),
+        ).toThrow('VENDURE_CONSOLE_API_URL is not set');
     });
 
     it('uses a manifest Console when no variables are set and accepts matching variables', () => {
@@ -1258,7 +1282,9 @@ describe('console command', () => {
 
         expect(await runExitCode('link', {}, test.dependencies)).toBe(1);
         expect(prompt).not.toHaveBeenCalled();
-        expect(test.messages.join('\n')).toContain('Set both VENDURE_CONSOLE_APP_URL');
+        expect(test.messages.join('\n')).toContain(
+            'VENDURE_CONSOLE_APP_URL is set, but VENDURE_CONSOLE_API_URL is not set',
+        );
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(manifest);
     });
 

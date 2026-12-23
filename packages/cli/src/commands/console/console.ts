@@ -46,6 +46,7 @@ import {
     DEFAULT_CONSOLE_API_URL,
     DEFAULT_CONSOLE_URL,
     officialConsoleEnvironment,
+    officialConsoleUrlForApi,
     trustedConsoleOrigins,
 } from './console-origins.js';
 import { ConsoleReporter } from './console-reporter.js';
@@ -610,11 +611,15 @@ export function resolveConsoleEndpoints(
     env: NodeJS.ProcessEnv,
     manifestConsole?: ConsoleOrigins,
 ): ConsoleEndpoints {
-    const consoleOverride = env.VENDURE_CONSOLE_APP_URL?.trim() || undefined;
     const apiOverride = env.VENDURE_CONSOLE_API_URL?.trim() || undefined;
+    const consoleOverride =
+        env.VENDURE_CONSOLE_APP_URL?.trim() || (apiOverride && officialConsoleUrlForApi(apiOverride));
     if (Boolean(consoleOverride) !== Boolean(apiOverride)) {
+        const [present, missing] = apiOverride
+            ? ['VENDURE_CONSOLE_API_URL', 'VENDURE_CONSOLE_APP_URL']
+            : ['VENDURE_CONSOLE_APP_URL', 'VENDURE_CONSOLE_API_URL'];
         throw new ConsoleCliError(
-            'Set both VENDURE_CONSOLE_APP_URL and VENDURE_CONSOLE_API_URL, or unset both to use the linked Console or production default.',
+            `${present} is set, but ${missing} is not set. Set ${missing} too, or unset ${present} to use the linked Console or production default.`,
         );
     }
     const configured =
