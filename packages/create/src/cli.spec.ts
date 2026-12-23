@@ -90,6 +90,7 @@ describe('create --yes --json', () => {
     it('prints only the bare result object on stdout', () => {
         expect(result.code).toBe(0);
         expect(result.json).toEqual({
+            message: expect.stringContaining('sign in as superadmin'),
             projectDir,
             packageManager: 'pnpm',
             agentFiles: {
@@ -281,7 +282,7 @@ describe('create with an extension', () => {
     it('adds its files, dependencies, seed, message and next steps', async () => {
         const result = await run('extended', '--set', 'kind=small', '--set', 'colours=red,blue');
         expect(result.code).toBe(0);
-        expect(result.json.message).toBe('Made a small project.');
+        expect(result.json.message).toContain('Made a small project.\n\nDashboard:');
         expect(result.json.next).toEqual(['cd extended', 'npm install', 'npx example check', 'npm run dev']);
         const generated = path.join(workDir, 'extended/src/generated-plugins.ts');
         expect(fs.readFileSync(generated, 'utf-8')).toBe('// red, blue\n');
@@ -365,7 +366,7 @@ describe('create choices', () => {
         ]);
         expect(result.code).toBe(0);
         expect(result.json.git).toEqual({ status: 'skipped', reason: '--no-git was given' });
-        expect(result.json).not.toHaveProperty('message');
+        expect(result.json.message).toContain('password superadmin');
         expect(readJson('with-choices', CREATE_RECORD_PATH)).toMatchObject({
             packageManager: 'bun',
             seed: { regions: [{ preset: 'uk', options: {} }], structure: null, sampleData: null },

@@ -182,7 +182,7 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
             failed: agentFiles.failed.map(({ client, reason }) => ({ client, reason })),
         },
         git,
-        ...(added.message ? { message: added.message } : {}),
+        message: [added.message, DASHBOARD_SIGN_IN].filter(Boolean).join('\n\n'),
         next: withBeforeLast(
             getNextCommands(options, context.projectDirArg),
             // Before `run dev`, which keeps running in the foreground.
@@ -196,6 +196,12 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
         ),
     };
 }
+
+/** A new project signs in with the local default of Vendure Cloud, which create does not change. */
+const DASHBOARD_SIGN_IN = [
+    `Dashboard: http://localhost:${SERVER_PORT}/dashboard, sign in as superadmin, password superadmin.`,
+    'This is the local default. SUPERADMIN_IDENTIFIER and SUPERADMIN_PASSWORD in the environment of `vendure dev` replace it.',
+].join('\n');
 
 function refuseFilesOutsideProject(files: string[]): void {
     const outside = files.find(
