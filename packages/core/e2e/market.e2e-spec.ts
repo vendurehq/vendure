@@ -1444,6 +1444,64 @@ describe('Markets', () => {
             }
         });
 
+        it('keep an Order with an excluded variant out of the Market, unless its line is removed', async () => {
+            const moveOrderDocument = gql`
+                mutation MoveOrderToMarket($removeUnpurchasable: Boolean) {
+                    setOrderMarket(marketCode: "mx", removeUnpurchasable: $removeUnpurchasable) {
+                        ... on Order {
+                            market {
+                                code
+                            }
+                            lines {
+                                productVariant {
+                                    sku
+                                }
+                            }
+                        }
+                        ... on OrderLinesNotPurchasableError {
+                            errorCode
+                            lines {
+                                productVariantId
+                                reason
+                            }
+                        }
+                    }
+                }
+            `;
+            shopClient.setMarketCode(null);
+            await shopClient.asAnonymousUser();
+            for (const productVariantId of ['T_1', 'T_2']) {
+                await shopClient.query(addItemToOrderDocument, { productVariantId, quantity: 1 });
+            }
+            const { setOrderMarket: refused } = await shopClient.query(moveOrderDocument);
+            expect(refused).toEqual({
+                errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                lines: [{ productVariantId: 'T_2', reason: 'UNAVAILABLE' }],
+            });
+            const { activeOrder } = await shopClient.query(gql`
+                query OrderAfterRefusal {
+                    activeOrder {
+                        market {
+                            code
+                        }
+                        lines {
+                            id
+                        }
+                    }
+                }
+            `);
+            expect(activeOrder.market.code).not.toBe('mx');
+            expect(activeOrder.lines).toHaveLength(2);
+
+            const { setOrderMarket: moved } = await shopClient.query(moveOrderDocument, {
+                removeUnpurchasable: true,
+            });
+            expect(moved).toEqual({
+                market: { code: 'mx' },
+                lines: [{ productVariant: { sku: 'L2201308' } }],
+            });
+        });
+
         it('hide the excluded variant among the variants of a Collection', async () => {
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {

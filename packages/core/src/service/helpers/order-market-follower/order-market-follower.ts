@@ -82,8 +82,10 @@ export class OrderMarketFollower {
     }
 
     /**
-     * The lines of the Order that can't be bought in `market`, checked as the Order would be in it.
-     * A line of a kit is checked as its kit.
+     * The lines of the Order that can't be bought in `market`, checked as the Order would be in it:
+     * the lines that its assortment leaves out, and those with no price there. A line of a kit is
+     * checked as its kit. The gates that don't depend on the Market, such as the listing in the
+     * Store, are left to `OrderService.checkOrderLines()`.
      */
     async findLinesUnpurchasableIn(
         ctx: RequestContext,
@@ -95,19 +97,30 @@ export class OrderMarketFollower {
         const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
         for (const line of order.lines.filter(l => l.quantity > 0)) {
             const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
-            const error = await this.orderPurchasabilityChecker.findUnpurchasableLine(
+            const variant = group?.productVariant ?? line.productVariant;
+            const sellerId = line.sellerId ?? null;
+            const gateReason = await this.orderPurchasabilityChecker.getItemGateReason(
                 ctx,
-                order,
-                [
-                    {
-                        variant: group?.productVariant ?? line.productVariant,
-                        quantity: group?.quantity ?? line.quantity,
-                        customFields: line.customFields,
-                        sellerId: line.sellerId ?? null,
-                    },
-                ],
-                target,
+                { ...target, customerId: order.customerId },
+                variant,
+                { sellerId },
             );
+            const error =
+                gateReason === 'NOT_IN_MARKET'
+                    ? new UnpurchasableVariantError(variant.id, gateReason)
+                    : await this.orderPurchasabilityChecker.findUnpurchasableLine(
+                          ctx,
+                          order,
+                          [
+                              {
+                                  variant,
+                                  quantity: group?.quantity ?? line.quantity,
+                                  customFields: line.customFields,
+                                  sellerId,
+                              },
+                          ],
+                          target,
+                      );
             if (error) {
                 unpurchasable.push({ line, error });
             }
