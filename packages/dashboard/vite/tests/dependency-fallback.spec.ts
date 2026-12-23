@@ -12,6 +12,7 @@ import { dependencyFallbackPlugin } from '../vite-plugin-dependency-fallback.js'
  * package is in a directory of its own, together with the packages that it declares.
  */
 describe('dependencyFallbackPlugin', () => {
+    let dir: string;
     let store: string;
     let packageRoot: string;
     let server: ViteDevServer;
@@ -19,7 +20,7 @@ describe('dependencyFallbackPlugin', () => {
     let projectFile: string;
 
     beforeAll(async () => {
-        const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'vdb-dependency-fallback-')));
+        dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'vdb-dependency-fallback-')));
         store = path.join(dir, 'node_modules/.store');
 
         packageRoot = await addPackage('dashboard', '@vendure/dashboard', {
@@ -105,6 +106,27 @@ describe('dependencyFallbackPlugin', () => {
 
     it('keeps the version that a package.json above the project code declares', async () => {
         expect(await resolve('icons', projectFile)).toBe('../icons/index.js');
+    });
+
+    it('does not apply the declarations of the project to an installed package', async () => {
+        expect(await resolve('icons', extensionFile)).toBe('dashboard/node_modules/icons/index.js');
+    });
+
+    it.each(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'])(
+        'keeps a version that is declared in %s',
+        async field => {
+            const app = path.join(dir, 'apps', field);
+            await fs.outputJson(path.join(app, 'package.json'), { [field]: { charts: '1.0.0' } });
+            await fs.outputFile(path.join(app, 'index.js'), '');
+            expect(await resolve('charts', path.join(app, 'index.js'))).toBe('../charts/index.js');
+        },
+    );
+
+    it('ignores a package.json that is not valid JSON', async () => {
+        await fs.outputFile(path.join(dir, 'apps/broken/package.json'), '{');
+        const file = path.join(dir, 'apps/broken/index.js');
+        await fs.outputFile(file, '');
+        expect(await resolve('charts', file)).toBe('dashboard/node_modules/charts/index.js');
     });
 
     it('resolves a declared package that is not installed from the dashboard', async () => {

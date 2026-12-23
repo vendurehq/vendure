@@ -18,7 +18,7 @@ import { Plugin } from 'vite';
  */
 export function dependencyFallbackPlugin({ packageRoot }: { packageRoot: string }): Plugin {
     const packageJsonPath = path.join(packageRoot, 'package.json');
-    const { dependencies = {} } = readPackageJson(packageJsonPath) ?? {};
+    const { dependencies = {} }: PackageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
     const dashboardDependencies = new Set(Object.keys(dependencies));
     const declaredPackages = createDeclaredPackagesReader();
     return {
@@ -50,6 +50,8 @@ export function dependencyFallbackPlugin({ packageRoot }: { packageRoot: string 
  * Returns a function that gives the packages which the code in a directory may import: those that
  * the package.json files above it declare, and the packages of these files themselves. The search
  * ends at `node_modules`, so that an installed package does not get the packages of the project.
+ *
+ * Each package.json is read once: a change to it takes effect when the dev server restarts.
  */
 function createDeclaredPackagesReader(): (dir: string) => Set<string> {
     const cache = new Map<string, Set<string>>();
@@ -88,8 +90,13 @@ interface PackageJson {
     optionalDependencies?: Record<string, string>;
 }
 
+/** A file that is missing or is not valid JSON, for example one outside the project, declares nothing. */
 function readPackageJson(file: string): PackageJson | undefined {
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : undefined;
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf-8'));
+    } catch {
+        return undefined;
+    }
 }
 
 /** `@scope/name/sub/path` -> `@scope/name` */
