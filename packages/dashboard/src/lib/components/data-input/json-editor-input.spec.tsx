@@ -179,6 +179,18 @@ describe('json-editor-form-input', () => {
         expect(container.querySelector('textarea')).toBeNull();
     });
 
+    it('stays a text field while a valid object is typed', async () => {
+        const { container, onChange } = await renderJsonInput('');
+        const input = container.querySelector('textarea') as HTMLTextAreaElement;
+        await act(async () => input.focus());
+
+        await typeInto(input, '{"a": 1}');
+
+        expect(onChange).toHaveBeenLastCalledWith('{"a": 1}');
+        expect(container.querySelector('textarea')).toBe(input);
+        expect(document.activeElement).toBe(input);
+    });
+
     it('keeps an invalid JSON value editable as text without overwriting it', async () => {
         const { container, onChange } = await renderJsonInput('{"a": ');
         const input = container.querySelector('textarea, input') as HTMLTextAreaElement;
