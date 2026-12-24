@@ -52,7 +52,7 @@ module.exports = {
         {
             files: ['./packages/ui-devkit/src/compiler/**/*'],
             parserOptions: {
-                project: './packages/ui-devkit/tsconfig.compiler.json',
+                project: './packages/ui-devkit/tsconfig.check.json',
                 sourceType: 'module',
             },
         },
