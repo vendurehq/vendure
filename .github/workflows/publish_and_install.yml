@@ -126,6 +126,12 @@ jobs:
               with:
                   name: verdaccio-storage
                   path: ~/verdaccio-download
+            # On Windows, the temporary directory of the runner is on the D: drive. A large npm install
+            # is much slower on the C: drive, where the home directory and the npm cache are.
+            - name: Use the temporary directory for the test app and the npm cache
+              run: |
+                  echo "INSTALL_DIR=$RUNNER_TEMP/install" >> $GITHUB_ENV
+                  echo "npm_config_cache=$RUNNER_TEMP/npm-cache" >> $GITHUB_ENV
             - name: Setup Verdaccio with pre-built packages
               run: |
                   npm install -g verdaccio
@@ -155,12 +161,12 @@ jobs:
             # app instead, installed from the packages published to Verdaccio.
             - name: Install the self-hosted test app
               run: |
-                  mkdir -p $HOME/install
-                  cd $HOME/install
+                  mkdir -p "$INSTALL_DIR"
+                  cd "$INSTALL_DIR"
                   nohup verdaccio --config $HOME/.config/verdaccio/config.yaml &
                   wait-on http://localhost:4873
-                  # Only the packages under test come from Verdaccio. The proxy of Verdaccio for
-                  # all other packages made this step 7 times slower on Windows than on Linux.
+                  # Only the packages under test come from Verdaccio. All other packages come
+                  # directly from npm, which is faster than the proxy of Verdaccio.
                   npm set @vendure:registry=http://localhost:4873
                   VENDURE_VERSION=$(npm view @vendure/core@ci version)
                   echo "Resolved @vendure/core@ci -> $VENDURE_VERSION"
@@ -178,12 +184,12 @@ jobs:
                   GIT_COMMITTER_NAME: CI
                   GIT_COMMITTER_EMAIL: ci@example.com
               run: |
-                  cd $HOME/install
+                  cd "$INSTALL_DIR"
                   npx @vendure/create@ci created-app --yes --json --no-install > create-result.json
                   node $GITHUB_WORKSPACE/.github/workflows/scripts/check-create-result.js create-result.json npm
             - name: Server smoke tests
               run: |
-                  cd $HOME/install/test-app
+                  cd "$INSTALL_DIR/test-app"
                   npm run dev &
                   node $GITHUB_WORKSPACE/.github/workflows/scripts/smoke-tests
             # Both steps below free ports 3000 (server) and 5173 (dashboard Vite) so that the
@@ -214,7 +220,7 @@ jobs:
                   # src/, so killing only the processes on the two ports lets `vendure dev` start
                   # them again. Kill the process tree of everything started from the test app,
                   # which includes the `vendure dev` supervisor.
-                  $appDir = (Join-Path $HOME 'install\test-app').ToLowerInvariant()
+                  $appDir = (Join-Path $env:INSTALL_DIR 'test-app').Replace('/', '\').ToLowerInvariant()
                   Get-CimInstance Win32_Process |
                       Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Replace('/', '\').ToLowerInvariant().Contains($appDir) } |
                       ForEach-Object {
@@ -240,21 +246,21 @@ jobs:
               if: runner.os == 'Windows'
               shell: pwsh
               run: |
-                cd ~/install/test-app
+                cd "$env:INSTALL_DIR/test-app"
                 New-Item -ItemType Directory -Force -Path src/plugins/test-plugin
                 Copy-Item "$env:GITHUB_WORKSPACE/.github/workflows/scripts/test-plugin/*" -Destination "src/plugins/test-plugin/" -Recurse -Force
                 Copy-Item "$env:GITHUB_WORKSPACE/.github/workflows/scripts/setup-test-plugin.js" -Destination "./setup-test-plugin.js"
             - name: Copy files (Unix)
               if: runner.os != 'Windows'
               run: |
-                cd ~/install/test-app
+                cd "$INSTALL_DIR/test-app"
                 mkdir -p src/plugins/test-plugin
                 cp -r "$GITHUB_WORKSPACE/.github/workflows/scripts/test-plugin/." src/plugins/test-plugin/
                 cp "$GITHUB_WORKSPACE/.github/workflows/scripts/setup-test-plugin.js" ./setup-test-plugin.js
             - name: Run setup script
               shell: bash
               run: |
-                cd ~/install/test-app
+                cd "$INSTALL_DIR/test-app"
                 node setup-test-plugin.js
             - name: Cache Playwright browsers
               uses: actions/cache@v6.1.0
@@ -265,13 +271,13 @@ jobs:
                       playwright-${{ runner.os }}-
             - name: Install Playwright
               run: |
-                  cd ~/install/test-app
+                  cd "$INSTALL_DIR/test-app"
                   npm install --no-save playwright
                   npx playwright install chromium
                   npx playwright install-deps chromium
             - name: Start dashboard and run tests
               run: |
-                cd ~/install/test-app
+                cd "$INSTALL_DIR/test-app"
                 # `npm run dev` already starts BOTH the Vendure server (port 3000) and the
                 # dashboard Vite dev server (port 5173) concurrently. Starting a second Vite
                 # on 5173 here caused an intermittent EADDRINUSE race against the one that
@@ -282,7 +288,7 @@ jobs:
                 wait-on http://localhost:3000/health --timeout 60000
                 wait-on http://localhost:5173/dashboard --timeout 120000
                 # Run the dashboard tests
-                NODE_PATH=~/install/test-app/node_modules node $GITHUB_WORKSPACE/.github/workflows/scripts/dashboard-tests.js
+                NODE_PATH="$INSTALL_DIR/test-app/node_modules" node $GITHUB_WORKSPACE/.github/workflows/scripts/dashboard-tests.js
                 # Clean up dev server process
                 kill $DEV_PID 2>/dev/null || true
             - name: Upload dashboard test screenshots
