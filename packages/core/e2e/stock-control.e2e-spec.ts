@@ -11,14 +11,17 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
+    defaultFulfillmentProcess,
     DefaultOrderPlacedStrategy,
     EventBus,
     FulfillmentLine,
+    FulfillmentStateTransitionEvent,
     HistoryService,
     manualFulfillmentHandler,
     mergeConfig,
     type Order,
     OrderHistoryEntry,
+    OrderService,
     type OrderState,
     PaymentMethodHandler,
     Release,
@@ -140,6 +143,15 @@ describe('Stock control', () => {
                 testSuccessfulPaymentMethod,
                 twoStagePaymentMethod,
                 delayedSettlePaymentMethod,
+            ],
+        },
+        shippingOptions: {
+            process: [
+                {
+                    ...defaultFulfillmentProcess,
+                    onTransitionStart: (...args) => defaultFulfillmentProcess.onTransitionStart!(...args),
+                    onTransitionEnd: (...args) => defaultFulfillmentProcess.onTransitionEnd!(...args),
+                } satisfies typeof defaultFulfillmentProcess,
             ],
         },
         orderOptions: {
@@ -2023,7 +2035,7 @@ describe('Stock control', () => {
             await expectAllocatedDelta(0, 0);
         });
 
-        async function fulfill(lineId: string, ...quantities: number[]) {
+        async function requestFulfillment(lineId: string, quantities: number[]) {
             const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
                 input: {
                     lines: quantities.map(quantity => ({ orderLineId: lineId, quantity })),
@@ -2036,6 +2048,11 @@ describe('Stock control', () => {
                     },
                 },
             });
+            return addFulfillmentToOrder;
+        }
+
+        async function fulfill(lineId: string, ...quantities: number[]) {
+            const addFulfillmentToOrder = await requestFulfillment(lineId, quantities);
             fulfillmentGuard.assertSuccess(addFulfillmentToOrder);
             return addFulfillmentToOrder.id;
         }
@@ -2231,6 +2248,70 @@ describe('Stock control', () => {
             );
             expect(transitionFulfillmentToState).toMatchObject({ state: 'Cancelled' });
             expect(await onHandByLocation()).toEqual(before);
+        });
+
+        it('rolls back a new fulfillment if its first transition returns an error', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const handler = vi
+                .spyOn(manualFulfillmentHandler, 'onFulfillmentTransition')
+                .mockReturnValueOnce('Cannot transition this shipment');
+            try {
+                await expect(requestFulfillment(lineId, [1])).resolves.toMatchObject({
+                    errorCode: ErrorCode.FULFILLMENT_STATE_TRANSITION_ERROR,
+                });
+                expect(handler).toHaveBeenCalledOnce();
+            } finally {
+                handler.mockRestore();
+            }
+            const db = server.app.get(TransactionalConnection).rawConnection;
+            expect(await db.getRepository(FulfillmentLine).countBy({ orderLineId })).toBe(0);
+            await expectAllocatedDelta(1, 1);
+        });
+
+        it('prevents a blocking handler from selling the same allocation twice', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations();
+            const orderLineId = lineId.replace(/^T_/, '');
+            const before = await onHandByLocation();
+            const orderService = server.app.get(OrderService);
+            let attempted = false;
+            server.app.get(EventBus).registerBlockingEventHandler({
+                event: FulfillmentStateTransitionEvent,
+                id: 'nested-fulfillment-for-same-line',
+                handler: async event => {
+                    if (
+                        attempted ||
+                        !event.fulfillment.lines.some(l => String(l.orderLineId) === orderLineId)
+                    ) {
+                        return;
+                    }
+                    attempted = true;
+                    const lines = [{ orderLineId, quantity: 1 }];
+                    await expect(
+                        server.app.get(StockMovementService).createReleasesForOrderLines(event.ctx, lines),
+                    ).rejects.toThrow('error.pending-sale');
+                    await expect(
+                        orderService.createFulfillment(event.ctx, {
+                            lines,
+                            handler: {
+                                code: manualFulfillmentHandler.code,
+                                arguments: [
+                                    { name: 'method', value: 'nested' },
+                                    { name: 'trackingCode', value: 'nested' },
+                                ],
+                            },
+                        }),
+                    ).rejects.toThrow('error.pending-sale');
+                },
+            });
+            await fulfill(lineId, 1);
+            expect(attempted).toBe(true);
+            await expectAllocatedDelta(0, 1);
+            await fulfill(lineId, 1);
+            await expectAllocatedDelta(0, 0);
+            const after = await onHandByLocation();
+            expect(after.get(defaultLocationId)).toBe(before.get(defaultLocationId)! - 1);
+            expect(after.get(secondLocationId)).toBe(before.get(secondLocationId)! - 1);
         });
 
         it('checks the allocated quantity before asking the carrier to create a shipment', async () => {

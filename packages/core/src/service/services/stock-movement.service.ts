@@ -6,7 +6,7 @@ import {
     StockMovementListOptions,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { In } from 'typeorm';
+import { In, QueryRunner } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
@@ -49,6 +49,9 @@ export class StockMovementService {
     shippingEligibilityCheckers: ShippingEligibilityChecker[];
     shippingCalculators: ShippingCalculator[];
     private activeShippingMethods: ShippingMethod[];
+    // Nested transactions share a query runner. A row lock cannot prevent a blocking
+    // event handler on that same runner from selecting the same allocation again.
+    private readonly pendingSales = new WeakMap<QueryRunner, Set<string>>();
 
     constructor(
         private connection: TransactionalConnection,
@@ -309,12 +312,55 @@ export class StockMovementService {
      * that the stock is no longer allocated, but is actually sold and no longer available.
      */
     async createSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]): Promise<Sale[]> {
-        const apply = await this.prepareSalesForOrder(ctx, lines);
-        return apply(ctx);
+        const prepared = await this.prepareSalesForOrder(ctx, lines);
+        try {
+            return await prepared.apply(ctx);
+        } finally {
+            prepared.release();
+        }
     }
 
     /** @internal Select and validate all locations before the handler contacts the carrier. */
     async prepareSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]) {
+        let pending = this.checkPendingSales(ctx, lines);
+        const lineIds = lines.map(line => String(line.orderLineId));
+        const release = () => {
+            for (const id of lineIds) {
+                pending?.delete(id);
+            }
+            pending = undefined;
+        };
+        for (const id of lineIds) {
+            pending?.add(id);
+        }
+        try {
+            const apply = await this.selectSales(ctx, lines, release);
+            return { apply, release };
+        } catch (error) {
+            release();
+            throw error;
+        }
+    }
+
+    private checkPendingSales(ctx: RequestContext, lines: OrderLineInput[]) {
+        const runner = this.connection.getRepository(ctx, Sale).manager.queryRunner;
+        if (!runner) {
+            return;
+        }
+        let pending = this.pendingSales.get(runner);
+        if (!pending) {
+            pending = new Set<string>();
+            this.pendingSales.set(runner, pending);
+        }
+        for (const { orderLineId } of lines) {
+            if (pending.has(String(orderLineId))) {
+                throw new UserInputError('error.pending-sale', { orderLineId });
+            }
+        }
+        return pending;
+    }
+
+    private async selectSales(ctx: RequestContext, lines: OrderLineInput[], release: () => void) {
         const sales: Sale[] = [];
         const globalTrackInventory = (await this.globalSettingsService.getSettings(ctx)).trackInventory;
         const orderLines = await this.connection
@@ -375,6 +421,8 @@ export class StockMovementService {
                 }
             }
             const savedSales = await this.connection.getRepository(txCtx, Sale).save(sales);
+            // Blocking StockMovementEvent handlers can now see the persisted sales.
+            release();
             if (savedSales.length) {
                 await this.eventBus.publish(new StockMovementEvent(txCtx, savedSales));
             }
@@ -467,6 +515,7 @@ export class StockMovementService {
      * reduced, indicating that this stock is once again available to buy.
      */
     async createReleasesForOrderLines(ctx: RequestContext, lineInputs: OrderLineInput[]): Promise<Release[]> {
+        this.checkPendingSales(ctx, lineInputs);
         const releases: Release[] = [];
         const orderLines = await this.connection.getRepository(ctx, OrderLine).find({
             where: { id: In(lineInputs.map(l => l.orderLineId)) },

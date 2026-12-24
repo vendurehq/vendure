@@ -67,6 +67,7 @@
     "shop-has-no-native-auth-strategy": "The Shop API has no NativeAuthenticationStrategy, so a Customer cannot reset their password",
     "fulfillment-stock-history": "Cannot remove or replace the fulfillment transition used to reverse stock sales.",
     "inconsistent-stock-movements": "Cannot reconcile stock movements for OrderLine { orderLineId }. Check allocations, sales and releases. Older split sales may record the full quantity at each location. Reconcile those quantities before retrying.",
+    "pending-sale": "Cannot consume allocated stock for OrderLine { orderLineId } during a pending sale",
     "insufficient-allocated-stock": "Cannot fulfill OrderLine { orderLineId } because its allocated stock ({ allocated }) does not match the requested quantity ({ quantity })",
     "stockonhand-cannot-be-negative": "stockOnHand cannot be a negative value",
     "superadmin-must-have-superadmin-role": "Cannot remove the SuperAdmin role from the sole SuperAdmin",

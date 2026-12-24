@@ -76,12 +76,16 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
         orderService = injector.get(OrderService);
         historyService = injector.get(HistoryService);
         stockMovementService = injector.get(StockMovementService);
+        // Register at initialization so processes delegating to these hooks also
+        // validate stock before a shipping handler can create a shipment.
+        orderService.prepareFulfillmentSales =
+            stockMovementService.prepareSalesForOrder.bind(stockMovementService);
         stockLevelService = injector.get(StockLevelService);
     },
     async onTransitionStart(fromState, toState, data) {
         // A veto discards the prepared writes. A retry rechecks current stock.
         if (fromState === 'Created' && toState === 'Pending') {
-            data.applySales ??= await stockMovementService.prepareSalesForOrder(
+            data.preparedSales ??= await stockMovementService.prepareSalesForOrder(
                 data.ctx,
                 data.fulfillment.lines,
             );
@@ -104,7 +108,11 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
             }
         }
     },
-    async onTransitionEnd(fromState, toState, { ctx, fulfillment, orders, applyCancellations, applySales }) {
+    async onTransitionEnd(
+        fromState,
+        toState,
+        { ctx, fulfillment, orders, applyCancellations, preparedSales },
+    ) {
         if (toState === 'Cancelled') {
             const orderLineInput = fulfillment.lines.map(l => ({
                 orderLineId: l.orderLineId,
@@ -124,8 +132,8 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
         }
         const sales =
             fromState === 'Created' && toState === 'Pending'
-                ? await (applySales
-                      ? applySales(ctx)
+                ? await (preparedSales
+                      ? preparedSales.apply(ctx)
                       : stockMovementService.createSalesForOrder(ctx, fulfillment.lines))
                 : undefined;
         const historyEntryPromises = orders.map(order =>

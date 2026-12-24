@@ -46,7 +46,10 @@ export interface FulfillmentTransitionData {
     orders: Order[];
     fulfillment: Fulfillment;
     /** @internal Prepared under the stock locks for this transition only. */
-    applySales?: (ctx: RequestContext) => Promise<Sale[]>;
+    preparedSales?: {
+        apply: (ctx: RequestContext) => Promise<Sale[]>;
+        release: () => void;
+    };
     /** @internal */
     applyCancellations?: (ctx: RequestContext) => Promise<Cancellation[]>;
 }

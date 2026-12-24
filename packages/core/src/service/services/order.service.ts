@@ -84,7 +84,6 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
-import { defaultFulfillmentProcess } from '../../config/fulfillment/default-fulfillment-process';
 import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -167,6 +166,12 @@ interface AllowedCancelledTransition {
     finalize: () => Promise<any>;
 }
 
+class RefusedFulfillment extends Error {
+    constructor(readonly result: FulfillmentStateTransitionError) {
+        super(result.message);
+    }
+}
+
 class RefusedCancellation extends Error {
     constructor(readonly result: OrderStateTransitionError) {
         super(result.message);
@@ -182,6 +187,9 @@ class RefusedCancellation extends Error {
 @Injectable()
 @Instrument()
 export class OrderService implements OnApplicationBootstrap {
+    /** @internal Installed only when using the default fulfillment process. */
+    prepareFulfillmentSales?: StockMovementService['prepareSalesForOrder'];
+
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
@@ -1818,47 +1826,57 @@ export class OrderService implements OnApplicationBootstrap {
             return stockCheckResult;
         }
 
-        // Creating a shipment can contact a carrier. Validate the exact allocation
-        // first, and use those same locations if the transition is accepted.
-        const { process, customFulfillmentProcess } = this.configService.shippingOptions;
-        const usesDefaultProcess = [...(customFulfillmentProcess ?? []), ...(process ?? [])].some(
-            p => p.onTransitionEnd === defaultFulfillmentProcess.onTransitionEnd,
-        );
-        const applySales = usesDefaultProcess
-            ? await this.stockMovementService.prepareSalesForOrder(ctx, input.lines)
-            : undefined;
-        const fulfillment = await this.fulfillmentService.create(ctx, orders, input.lines, input.handler);
-        if (isGraphQlErrorResult(fulfillment)) {
-            return fulfillment;
-        }
+        try {
+            return await this.connection.withTransaction(ctx, async txCtx => {
+                const preparedSales = await this.prepareFulfillmentSales?.(txCtx, input.lines);
+                try {
+                    const fulfillment = await this.fulfillmentService.create(
+                        txCtx,
+                        orders,
+                        input.lines,
+                        input.handler,
+                    );
+                    if (isGraphQlErrorResult(fulfillment)) {
+                        return fulfillment;
+                    }
 
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('fulfillments')
-            .of(orders)
-            .add(fulfillment);
+                    await this.connection
+                        .getRepository(txCtx, Order)
+                        .createQueryBuilder()
+                        .relation('fulfillments')
+                        .of(orders)
+                        .add(fulfillment);
 
-        for (const order of orders) {
-            await this.historyService.createHistoryEntryForOrder({
-                ctx,
-                orderId: order.id,
-                type: HistoryEntryType.ORDER_FULFILLMENT,
-                data: {
-                    fulfillmentId: fulfillment.id,
-                },
+                    for (const order of orders) {
+                        await this.historyService.createHistoryEntryForOrder({
+                            ctx: txCtx,
+                            orderId: order.id,
+                            type: HistoryEntryType.ORDER_FULFILLMENT,
+                            data: {
+                                fulfillmentId: fulfillment.id,
+                            },
+                        });
+                    }
+                    const result = await this.fulfillmentService.transitionToState(
+                        txCtx,
+                        fulfillment.id,
+                        'Pending',
+                        preparedSales,
+                    );
+                    if (isGraphQlErrorResult(result)) {
+                        throw new RefusedFulfillment(result);
+                    }
+                    return result.fulfillment;
+                } finally {
+                    preparedSales?.release();
+                }
             });
+        } catch (error) {
+            if (error instanceof RefusedFulfillment) {
+                return error.result;
+            }
+            throw error;
         }
-        const result = await this.fulfillmentService.transitionToState(
-            ctx,
-            fulfillment.id,
-            'Pending',
-            applySales,
-        );
-        if (isGraphQlErrorResult(result)) {
-            return result;
-        }
-        return result.fulfillment;
     }
 
     private async requestedFulfillmentQuantityExceedsLineQuantity(

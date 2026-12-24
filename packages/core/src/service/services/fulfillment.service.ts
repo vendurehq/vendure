@@ -175,7 +175,7 @@ export class FulfillmentService {
         ctx: RequestContext,
         fulfillmentId: ID,
         state: FulfillmentState,
-        applySales?: FulfillmentTransitionData['applySales'],
+        preparedSales?: FulfillmentTransitionData['preparedSales'],
     ): Promise<
         | {
               fulfillment: Fulfillment;
@@ -214,37 +214,49 @@ export class FulfillmentService {
             if (!ownedByActiveChannel) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }
-            const fromState = fulfillment.state;
-            let finalize: () => Promise<any>;
-            let cancelled: true | undefined;
+            const data: FulfillmentTransitionData = { ctx: txCtx, orders, fulfillment, preparedSales };
             try {
-                const result = await this.fulfillmentStateMachine.transition(
-                    txCtx,
-                    fulfillment,
-                    orders,
-                    state,
-                    applySales,
+                const fromState = fulfillment.state;
+                let finalize: () => Promise<any>;
+                let cancelled: true | undefined;
+                try {
+                    const result = await this.fulfillmentStateMachine.transition(
+                        txCtx,
+                        fulfillment,
+                        orders,
+                        state,
+                        data,
+                    );
+                    finalize = result.finalize;
+                    cancelled = result.cancelled;
+                } catch (e: any) {
+                    const transitionError = txCtx.translate(e.message, {
+                        ...(e instanceof I18nError ? e.variables : {}),
+                        fromState,
+                        toState: state,
+                    });
+                    return new FulfillmentStateTransitionError({
+                        transitionError,
+                        fromState,
+                        toState: state,
+                    });
+                }
+                if (cancelled) {
+                    // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
+                    return { fulfillment, orders, fromState, toState: fulfillment.state };
+                }
+                await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
+                await this.eventBus.publish(
+                    new FulfillmentStateTransitionEvent(fromState, state, txCtx, fulfillment),
                 );
-                finalize = result.finalize;
-                cancelled = result.cancelled;
-            } catch (e: any) {
-                const transitionError = txCtx.translate(e.message, {
-                    ...(e instanceof I18nError ? e.variables : {}),
-                    fromState,
-                    toState: state,
-                });
-                return new FulfillmentStateTransitionError({ transitionError, fromState, toState: state });
+                await finalize();
+                return { fulfillment, orders, fromState, toState: state };
+            } finally {
+                // For a deferred Pending transition the start hook prepared its own sale.
+                if (!preparedSales) {
+                    data.preparedSales?.release();
+                }
             }
-            if (cancelled) {
-                // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
-                return { fulfillment, orders, fromState, toState: fulfillment.state };
-            }
-            await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
-            await this.eventBus.publish(
-                new FulfillmentStateTransitionEvent(fromState, state, txCtx, fulfillment),
-            );
-            await finalize();
-            return { fulfillment, orders, fromState, toState: state };
         });
     }
 
