@@ -17,6 +17,10 @@ msgstr ""
 msgid "You do not have permission to create new options. Choose an existing option."
 msgstr ""
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Copy to clipboard"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Full Name"
@@ -115,6 +119,7 @@ msgid "Toggle all"
 msgstr "Hammasini almashtirish"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/components/data-input/json-editor-input.tsx
 msgid "Edit JSON value"
 msgstr "JSON qiymatini tahrirlash"
 
@@ -443,6 +448,8 @@ msgstr "Qo'shish uchun vidjetlar yo'q"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -645,6 +652,10 @@ msgstr "Administratorlar"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price: <0/>"
 #~ msgstr "Yalpi narx: <0/>"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "No key options"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -923,8 +934,10 @@ msgid "Successfully updated channel"
 msgstr "Kanal yangilandi"
 
 #. placeholder {0}: lines.length
+#. placeholder {0}: size ?? 0
 #. placeholder {0}: summary.count
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# ta mahsulot} other {# ta mahsulot}}"
@@ -1864,6 +1877,7 @@ msgstr "Standart hisob-kitob manzili sifatida ishlatish"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -2015,6 +2029,10 @@ msgstr "Oxirgi sahifaga o'tish"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "{row} x {col} jadval qo'shish"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Invalid JSON"
+msgstr ""
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -2297,6 +2315,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "Tahrirlash"
@@ -3146,6 +3165,10 @@ msgstr "="
 msgid "Failed to update product option"
 msgstr "Mahsulot opsiyasini yangilab boʻlmadi"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "<empty string>"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
 msgstr "Kupon kodi"
@@ -3897,6 +3920,8 @@ msgid "Confirm deletion"
 msgstr "O'chirishni tasdiqlang"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Buyurtmani o'zgartirib bo'lmadi"
 
@@ -3918,6 +3943,10 @@ msgstr "Ko'rsatish tilini tanlang"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
+msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Delete unsuccessful"
 msgstr ""
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
@@ -3943,6 +3972,10 @@ msgstr "API kalitini almashtirib bo'lmadi"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "ichida"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "New data!"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4420,6 +4453,10 @@ msgstr "Jami soliq"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order status"
 msgstr "Qoralama buyurtma holati"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Add"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5495,9 +5532,17 @@ msgstr "Profilni yangilab bo'lmadi"
 msgid "Italic"
 msgstr "Kursiv"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Update unsuccessful"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Kupon kodlari olib tashlandi"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Select key"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5507,9 +5552,17 @@ msgstr "Filtrni tozalash"
 msgid "Regions"
 msgstr "Hududlar"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Key already exists"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Yuklash uchun fayllarni shu yerga tashlang"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Adding node unsuccessful"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5559,6 +5612,10 @@ msgstr "To'plam yangilandi"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "To'lov usuli yangilandi"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Enter new key"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7420,6 +7477,10 @@ msgstr "Buyurtmaga to'lov qo'shish"
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
+msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "(Show less)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
