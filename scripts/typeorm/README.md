@@ -27,6 +27,8 @@ bun run test:db                  # sqljs
 DB=postgres bun run test:db      # postgres
 bun run test:db --e2e-only
 bun run test:db --scope @vendure/core
+bun run test:db --e2e-only --scope @vendure/core --shard 1/5
+bun run test:db --e2e-only --exclude @vendure/core,@vendure/cli
 
 # Go back to the versions declared in the workspace
 bun run typeorm:use --reset
@@ -73,6 +75,9 @@ to `major`, and on demand. A pull request into `major` runs them only when it ca
 `typeorm-v0.3` label, which is worth adding to anything touching entities, repositories,
 migrations or query building. A v0.3 break that slips through shows up in the push run after
 the merge.
+
+The e2e jobs of each database run in parts: core in shards, the CLI in a job of its own, and the
+other packages in a `plugins` job. The MariaDB and Postgres data directories are in memory.
 
 The v0.3 jobs cover one database per TypeORM dialect family — postgres, mariadb and sqljs. mysql
 is left out because it goes through the same TypeORM driver as mariadb, so it would repeat that
