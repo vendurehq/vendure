@@ -1,3 +1,6 @@
+import { i18n } from '@lingui/core';
+import { generateMessageId } from '@lingui/message-utils/generateMessageId';
+import { I18nProvider } from '@lingui/react';
 import { act, createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +13,8 @@ vi.mock('@/vdb/hooks/use-theme.js', () => ({
     useTheme: () => ({ theme: 'light' }),
     useResolvedTheme: () => 'light',
 }));
+
+i18n.loadAndActivate({ locale: 'en', messages: {} });
 
 const cleanups: Array<() => void> = [];
 
@@ -38,7 +43,7 @@ async function renderJsonInput(initialValue: unknown, props: Record<string, unkn
         container.remove();
     });
     await act(async () => {
-        root.render(createElement(Field));
+        root.render(createElement(I18nProvider, { i18n }, createElement(Field)));
     });
     return { container, onChange };
 }
@@ -102,6 +107,76 @@ describe('json-editor-form-input', () => {
         expect(JSON.parse(next)).toEqual({ title: 'Goodbye', count: 3 });
     });
 
+    it('lets the user switch to text editing with a focusable button', async () => {
+        const ref = vi.fn();
+        const { container, onChange } = await renderJsonInput(json, { ref });
+        const button = Array.from(container.querySelectorAll('button')).find(
+            element => element.textContent === 'Edit JSON value',
+        ) as HTMLButtonElement;
+        expect(ref).toHaveBeenLastCalledWith(button);
+
+        await act(async () => button.click());
+        const input = container.querySelector('textarea') as HTMLTextAreaElement;
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe(json);
+
+        await typeInto(input, '{"title":"Bye"}');
+        expect(onChange).toHaveBeenLastCalledWith('{"title":"Bye"}');
+        await act(async () => input.blur());
+        expect(container.querySelector('textarea')).toBeNull();
+    });
+
+    it.each([
+        '{"id":9007199254740993,"title":"Hello"}',
+        '{"ratio":0.12345678901234567,"title":"Hello"}',
+        '{"huge":1e999,"title":"Hello"}',
+        '{"tiny":1e-999,"title":"Hello"}',
+        '{"title":"Hello","title":"Bye"}',
+        '{"2":"b","1":"a"}',
+    ])('keeps %s as text because the editor would change untouched data', async value => {
+        const { container } = await renderJsonInput(value);
+
+        expect(container.querySelector('textarea')?.value).toBe(value);
+    });
+
+    it.each(['{ "title": "Hello" }', '{"title":"H\\u0065llo"}'])('opens the editor for %s', async value => {
+        const { container } = await renderJsonInput(value);
+
+        expect(container.querySelector('textarea')).toBeNull();
+        expect(findText(container, 'Hello')).toBeDefined();
+    });
+
+    it('keeps the indentation when saving from the editor', async () => {
+        const { container, onChange } = await renderJsonInput('{\n    "title": "Hello"\n}');
+
+        await doubleClick(findText(container, 'Hello'));
+        const input = container.querySelector('textarea, input') as HTMLTextAreaElement;
+        await typeInto(input, 'Bye');
+        await act(async () => {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
+
+        expect(onChange).toHaveBeenLastCalledWith('{\n    "title": "Bye"\n}');
+    });
+
+    it('translates the labels of the editor', async () => {
+        i18n.loadAndActivate({
+            locale: 'de',
+            messages: { [generateMessageId('{0, plural, one {# item} other {# items}}')]: 'Artikel' },
+        });
+        const { container } = await renderJsonInput(json);
+        const label = findText(container, 'Artikel');
+        await act(async () => i18n.loadAndActivate({ locale: 'en', messages: {} }));
+
+        expect(label).toBeDefined();
+    });
+
+    it('opens the editor when long digits are only inside a string', async () => {
+        const { container } = await renderJsonInput('{"id":"say \\"9007199254740993\\""}');
+
+        expect(container.querySelector('textarea')).toBeNull();
+    });
+
     it('keeps an invalid JSON value editable as text without overwriting it', async () => {
         const { container, onChange } = await renderJsonInput('{"a": ');
         const input = container.querySelector('textarea, input') as HTMLTextAreaElement;
@@ -132,6 +207,7 @@ describe('json-editor-form-input', () => {
 
         expect(container.querySelector('textarea:not(:disabled), input:not(:disabled)')).toBeNull();
         expect(container.querySelector('.jer-edit-buttons > :not(.jer-copy-pulse)')).toBeNull();
+        expect(container.textContent).not.toContain('Edit JSON value');
         expect(onChange).not.toHaveBeenCalled();
     });
 });
