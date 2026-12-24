@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "클립보드에 복사"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -671,7 +671,7 @@ msgstr "관리자"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "No key options"
-msgstr ""
+msgstr "선택할 수 있는 키가 없습니다"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -950,10 +950,8 @@ msgid "Successfully updated channel"
 msgstr "채널이 업데이트되었습니다"
 
 #. placeholder {0}: lines.length
-#. placeholder {0}: size ?? 0
 #. placeholder {0}: summary.count
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
-#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {# 개 항목}}"
@@ -2077,7 +2075,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Invalid JSON"
-msgstr ""
+msgstr "잘못된 JSON"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -3220,7 +3218,7 @@ msgstr "상품 옵션 업데이트 실패"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "<empty string>"
-msgstr ""
+msgstr "<빈 문자열>"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
@@ -4021,7 +4019,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Delete unsuccessful"
-msgstr ""
+msgstr "삭제하지 못했습니다"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4049,7 +4047,7 @@ msgstr "포함"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "New data!"
-msgstr ""
+msgstr "새 데이터"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4534,7 +4532,7 @@ msgstr "임시 저장 주문 상태"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Add"
-msgstr ""
+msgstr "추가"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5629,7 +5627,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Update unsuccessful"
-msgstr ""
+msgstr "업데이트하지 못했습니다"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -5637,7 +5635,7 @@ msgstr "쿠폰 코드가 제거되었습니다"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Select key"
-msgstr ""
+msgstr "키 선택"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5649,7 +5647,7 @@ msgstr "지역"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Key already exists"
-msgstr ""
+msgstr "키가 이미 존재합니다"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
@@ -5657,7 +5655,7 @@ msgstr "업로드하려면 여기에 파일을 놓으세요"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Adding node unsuccessful"
-msgstr ""
+msgstr "항목을 추가하지 못했습니다"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5714,7 +5712,7 @@ msgstr "결제 방법이 업데이트되었습니다"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Enter new key"
-msgstr ""
+msgstr "새 키 입력"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7440,6 +7438,12 @@ msgstr ""
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity}개 항목이 환불되었습니다"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, other {# 개 항목}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "새 이메일:"
@@ -7609,7 +7613,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "(Show less)"
-msgstr ""
+msgstr "(간략히 보기)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."

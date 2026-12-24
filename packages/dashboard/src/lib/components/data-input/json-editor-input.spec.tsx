@@ -162,10 +162,12 @@ describe('json-editor-form-input', () => {
     it('translates the labels of the editor', async () => {
         i18n.loadAndActivate({
             locale: 'de',
-            messages: { [generateMessageId('{0, plural, one {# item} other {# items}}')]: 'Artikel' },
+            messages: {
+                [generateMessageId('{0, plural, one {# item} other {# items}}', 'json')]: 'Elemente',
+            },
         });
         const { container } = await renderJsonInput(json);
-        const label = findText(container, 'Artikel');
+        const label = findText(container, 'Elemente');
         await act(async () => i18n.loadAndActivate({ locale: 'en', messages: {} }));
 
         expect(label).toBeDefined();

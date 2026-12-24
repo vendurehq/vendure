@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "Kopier til utklippstavlen"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -683,7 +683,7 @@ msgstr "Administratorer"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "No key options"
-msgstr ""
+msgstr "Ingen tilgjengelige nøkler"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -962,10 +962,8 @@ msgid "Successfully updated channel"
 msgstr "Kanal oppdatert"
 
 #. placeholder {0}: lines.length
-#. placeholder {0}: size ?? 0
 #. placeholder {0}: summary.count
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
-#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# vare} other {# varer}}"
@@ -2085,7 +2083,7 @@ msgstr "Sett inn {row} x {col}-tabell"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Invalid JSON"
-msgstr ""
+msgstr "Ugyldig JSON"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -3238,7 +3236,7 @@ msgstr "Kunne ikke oppdatere produktalternativ"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "<empty string>"
-msgstr ""
+msgstr "<tom streng>"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
@@ -4039,7 +4037,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Delete unsuccessful"
-msgstr ""
+msgstr "Sletting mislyktes"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4067,7 +4065,7 @@ msgstr "i"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "New data!"
-msgstr ""
+msgstr "Nye data!"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4559,7 +4557,7 @@ msgstr "Utkast til ordrestatus"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Add"
-msgstr ""
+msgstr "Legg til"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5674,7 +5672,7 @@ msgstr "Kursiv"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Update unsuccessful"
-msgstr ""
+msgstr "Oppdatering mislyktes"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -5682,7 +5680,7 @@ msgstr "Kupongkoder fjernet"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Select key"
-msgstr ""
+msgstr "Velg nøkkel"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5694,7 +5692,7 @@ msgstr "Regioner"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Key already exists"
-msgstr ""
+msgstr "Nøkkelen finnes allerede"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
@@ -5702,7 +5700,7 @@ msgstr "Slipp filer her for å laste opp"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Adding node unsuccessful"
-msgstr ""
+msgstr "Kunne ikke legge til elementet"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5759,7 +5757,7 @@ msgstr "Betalingsmetode oppdatert"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Enter new key"
-msgstr ""
+msgstr "Skriv inn ny nøkkel"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7516,6 +7514,12 @@ msgstr "Flere formateringsalternativer"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} vare(r) refundert"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, one {# element} other {# elementer}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "Ny e-post:"
@@ -7685,7 +7689,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "(Show less)"
-msgstr ""
+msgstr "(Vis mindre)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."

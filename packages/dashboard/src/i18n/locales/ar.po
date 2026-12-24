@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "نسخ إلى الحافظة"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -683,7 +683,7 @@ msgstr "المسؤولون"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "No key options"
-msgstr ""
+msgstr "لا توجد خيارات للمفاتيح"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -962,10 +962,8 @@ msgid "Successfully updated channel"
 msgstr "تم تحديث القناة بنجاح"
 
 #. placeholder {0}: lines.length
-#. placeholder {0}: size ?? 0
 #. placeholder {0}: summary.count
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
-#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, zero {لا توجد عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}"
@@ -2085,7 +2083,7 @@ msgstr "إدراج جدول {row} في {col}"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Invalid JSON"
-msgstr ""
+msgstr "JSON غير صالح"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -3238,7 +3236,7 @@ msgstr "فشل تحديث خيار المنتج"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "<empty string>"
-msgstr ""
+msgstr "<نص فارغ>"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
@@ -4039,7 +4037,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Delete unsuccessful"
-msgstr ""
+msgstr "فشل الحذف"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4067,7 +4065,7 @@ msgstr "في"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "New data!"
-msgstr ""
+msgstr "بيانات جديدة!"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4559,7 +4557,7 @@ msgstr "حالة طلب المسودة"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Add"
-msgstr ""
+msgstr "إضافة"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5674,7 +5672,7 @@ msgstr "مائل"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Update unsuccessful"
-msgstr ""
+msgstr "فشل التحديث"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -5682,7 +5680,7 @@ msgstr "رموز قسائم محذوفة"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Select key"
-msgstr ""
+msgstr "اختر مفتاحًا"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5694,7 +5692,7 @@ msgstr "المناطق"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Key already exists"
-msgstr ""
+msgstr "المفتاح موجود بالفعل"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
@@ -5702,7 +5700,7 @@ msgstr "أفلت الملفات هنا للتحميل"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Adding node unsuccessful"
-msgstr ""
+msgstr "فشلت إضافة العنصر"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5759,7 +5757,7 @@ msgstr "تم تحديث طريقة الدفع بنجاح"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Enter new key"
-msgstr ""
+msgstr "أدخل مفتاحًا جديدًا"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7516,6 +7514,12 @@ msgstr "المزيد من خيارات التنسيق"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "تم استرداد {totalQuantity} عنصر(عناصر)"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, zero {لا توجد عناصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "البريد الإلكتروني الجديد:"
@@ -7685,7 +7689,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "(Show less)"
-msgstr ""
+msgstr "(عرض أقل)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."

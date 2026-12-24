@@ -19,7 +19,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "क्लिपबोर्डमा प्रतिलिपि गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -683,7 +683,7 @@ msgstr "प्रशासकहरू"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "No key options"
-msgstr ""
+msgstr "कुनै कुञ्जी उपलब्ध छैन"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -962,10 +962,8 @@ msgid "Successfully updated channel"
 msgstr "च्यानल सफलतापूर्वक अपडेट गरियो"
 
 #. placeholder {0}: lines.length
-#. placeholder {0}: size ?? 0
 #. placeholder {0}: summary.count
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
-#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# वस्तु} other {# वस्तुहरू}}"
@@ -2085,7 +2083,7 @@ msgstr "{row} x {col} तालिका सम्मिलित गर्न�
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Invalid JSON"
-msgstr ""
+msgstr "अमान्य JSON"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -3238,7 +3236,7 @@ msgstr "उत्पादन विकल्प अद्यावधिक ग
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "<empty string>"
-msgstr ""
+msgstr "<खाली स्ट्रिङ>"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
@@ -4039,7 +4037,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Delete unsuccessful"
-msgstr ""
+msgstr "मेटाउन असफल भयो"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4067,7 +4065,7 @@ msgstr "मा"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "New data!"
-msgstr ""
+msgstr "नयाँ डाटा!"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4559,7 +4557,7 @@ msgstr "ड्राफ्ट अर्डर स्थिति"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Add"
-msgstr ""
+msgstr "थप्नुहोस्"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5674,7 +5672,7 @@ msgstr "इटालिक"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Update unsuccessful"
-msgstr ""
+msgstr "अद्यावधिक असफल भयो"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -5682,7 +5680,7 @@ msgstr "कुपन कोडहरू हटाइयो"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Select key"
-msgstr ""
+msgstr "कुञ्जी चयन गर्नुहोस्"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5694,7 +5692,7 @@ msgstr "क्षेत्रहरू"
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Key already exists"
-msgstr ""
+msgstr "कुञ्जी पहिले नै अवस्थित छ"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
@@ -5702,7 +5700,7 @@ msgstr "अपलोड गर्न यहाँ फाइलहरू छो�
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Adding node unsuccessful"
-msgstr ""
+msgstr "वस्तु थप्न असफल भयो"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5759,7 +5757,7 @@ msgstr "भुक्तानी विधि सफलतापूर्वक 
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "Enter new key"
-msgstr ""
+msgstr "नयाँ कुञ्जी प्रविष्ट गर्नुहोस्"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7516,6 +7514,12 @@ msgstr "थप ढाँचा विकल्पहरू"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} वस्तु(हरू) फिर्ता गरियो"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, one {# वस्तु} other {# वस्तुहरू}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "नयाँ इमेल:"
@@ -7685,7 +7689,7 @@ msgstr ""
 
 #: src/lib/components/data-display/json-viewer.tsx
 msgid "(Show less)"
-msgstr ""
+msgstr "(कम देखाउनुहोस्)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."

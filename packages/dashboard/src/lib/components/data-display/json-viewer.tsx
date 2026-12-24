@@ -10,7 +10,7 @@ export function JsonViewer(props: Readonly<JsonEditorProps>) {
     const { t } = useLingui();
     const resolvedTheme = useResolvedTheme();
     const itemCount = ({ size }: { size: number | null }) =>
-        t`${plural(size ?? 0, { one: '# item', other: '# items' })}`;
+        t({ context: 'json', message: `${plural(size ?? 0, { one: '# item', other: '# items' })}` });
     const theme = useMemo(() => {
         const baseTheme = resolvedTheme === 'dark' ? githubDarkTheme : githubLightTheme;
         // json-edit-react's container style can be a string (shorthand for backgroundColor)
