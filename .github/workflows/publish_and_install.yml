@@ -106,14 +106,26 @@ jobs:
         timeout-minutes: 45
         permissions:
             contents: read
+        env:
+            # One browser path on all operating systems, so the cache step saves what Playwright installs.
+            PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
         strategy:
             matrix:
-                # For PRs: run minimal matrix (1 job). For push: run full matrix (9 jobs).
+                # Pull requests run 1 job. A push to major runs 5: Linux on all Node versions, and
+                # Windows and macOS on Node 24. A push to master or minor runs all 9, and so does a
+                # manual run.
                 # Only non-EOL Node versions are tested: native deps (e.g. better-sqlite3)
                 # stop publishing prebuilt binaries for EOL versions, and the node-gyp
                 # bundled with an EOL Node cannot drive newer Visual Studio releases.
                 os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
                 node-version: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x", "26.x"]') }}
+                exclude: >-
+                    ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/major' && '[
+                    {"os": "windows-latest", "node-version": "22.x"},
+                    {"os": "windows-latest", "node-version": "26.x"},
+                    {"os": "macos-latest", "node-version": "22.x"},
+                    {"os": "macos-latest", "node-version": "26.x"}
+                    ]' || '[]') }}
             fail-fast: false
         steps:
             - uses: actions/checkout@v7.0.1
@@ -265,7 +277,7 @@ jobs:
             - name: Cache Playwright browsers
               uses: actions/cache@v6.1.0
               with:
-                  path: ~/.cache/ms-playwright
+                  path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
                   key: playwright-${{ runner.os }}-${{ hashFiles('**/bun.lock') }}
                   restore-keys: |
                       playwright-${{ runner.os }}-
@@ -274,7 +286,9 @@ jobs:
                   cd "$INSTALL_DIR/test-app"
                   npm install --no-save playwright
                   npx playwright install chromium
-                  npx playwright install-deps chromium
+                  # On Windows, install-deps only adds the Media Foundation feature, which takes more
+                  # than 2 minutes. Headless Chromium loads it only for media, and the test plays none.
+                  if [ "$RUNNER_OS" != "Windows" ]; then npx playwright install-deps chromium; fi
             - name: Start dashboard and run tests
               run: |
                 cd "$INSTALL_DIR/test-app"
