@@ -6,6 +6,12 @@ import { AssetStorageStrategy } from '../../config/asset-storage-strategy/asset-
 import { ConfigService } from '../../config/config.service';
 import { GraphqlValueTransformer } from '../common/graphql-value-transformer';
 
+const ASSET_TYPE_NAMES = ['Asset', 'SearchResultAsset'];
+
+function isAssetType(type: GraphQLNamedType): boolean {
+    return ASSET_TYPE_NAMES.includes(type.name);
+}
+
 /**
  * Transforms outputs so that any Asset instances are run through the {@link AssetStorageStrategy.toAbsoluteUrl}
  * method before being returned in the response.
@@ -58,9 +64,9 @@ export class AssetInterceptorPlugin implements ApolloServerPlugin {
             if (!type) {
                 return value;
             }
-            const isAssetType = this.isAssetType(type);
-            const isUnionWithAssetType = isUnionType(type) && type.getTypes().find(t => this.isAssetType(t));
-            if (isAssetType || isUnionWithAssetType) {
+            const assetType = isAssetType(type);
+            const isUnionWithAssetType = isUnionType(type) && type.getTypes().find(isAssetType);
+            if (assetType || isUnionWithAssetType) {
                 if (value && !Array.isArray(value)) {
                     if (value.preview) {
                         value.preview = toAbsoluteUrl(request, value.preview);
@@ -72,10 +78,5 @@ export class AssetInterceptorPlugin implements ApolloServerPlugin {
             }
             return value;
         });
-    }
-
-    private isAssetType(type: GraphQLNamedType): boolean {
-        const assetTypeNames = ['Asset', 'SearchResultAsset'];
-        return assetTypeNames.includes(type.name);
     }
 }
