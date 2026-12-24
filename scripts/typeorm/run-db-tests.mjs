@@ -14,6 +14,8 @@
  *   DB=postgres node scripts/typeorm/run-db-tests.mjs  # unit + e2e, postgres
  *   node scripts/typeorm/run-db-tests.mjs --e2e-only
  *   node scripts/typeorm/run-db-tests.mjs --scope @vendure/core
+ *   node scripts/typeorm/run-db-tests.mjs --e2e-only --scope @vendure/core --shard 1/5
+ *   node scripts/typeorm/run-db-tests.mjs --e2e-only --exclude @vendure/core,@vendure/cli
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,16 +29,28 @@ const repoRoot = path.resolve(scriptDir, '..', '..');
 const args = process.argv.slice(2);
 const e2eOnly = args.includes('--e2e-only');
 const unitOnly = args.includes('--unit-only');
-const scopeIndex = args.indexOf('--scope');
-const scope = scopeIndex === -1 ? undefined : args[scopeIndex + 1];
+const scope = readOption('--scope', 'a package name, e.g. --scope @vendure/core');
+const exclude = readOption('--exclude', 'package names, e.g. --exclude @vendure/core,@vendure/cli');
+const shard = readOption('--shard', 'an index and a count, e.g. --shard 1/5');
 
 if (e2eOnly && unitOnly) {
     console.error('--e2e-only and --unit-only select nothing when combined. Pass at most one.');
     process.exit(1);
 }
-if (scopeIndex !== -1 && !scope) {
-    console.error('--scope needs a package name, e.g. --scope @vendure/core');
+if (shard && !scope) {
+    // Vitest fails when a package has fewer spec files than shards.
+    console.error('--shard splits the spec files of one package. Pass --scope too.');
     process.exit(1);
+}
+
+function readOption(name, value) {
+    const index = args.indexOf(name);
+    if (index === -1) return undefined;
+    if (!args[index + 1]) {
+        console.error(`${name} needs ${value}`);
+        process.exit(1);
+    }
+    return args[index + 1];
 }
 
 const verify = spawnSync(process.execPath, [path.join(scriptDir, 'verify.mjs')], {
@@ -62,8 +76,10 @@ const runArgs = target => [
     '-t',
     target,
     ...(scope ? ['-p', scope] : []),
+    ...(exclude ? [`--exclude=${exclude}`] : []),
     '--exclude-task-dependencies',
     '--output-style=stream',
+    ...(shard ? [`--shard=${shard}`] : []),
 ];
 const suites = [
     ...(e2eOnly ? [] : [{ name: 'unit', args: runArgs('test') }]),
