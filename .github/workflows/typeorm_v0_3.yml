@@ -8,8 +8,8 @@ name: TypeORM v0.3 compatibility
 # One database per TypeORM dialect family is enough to expose a version difference,
 # so mysql is left out: it goes through the same TypeORM driver as mariadb.
 #
-# Coverage comes from the push trigger, after a change has been merged. The jobs take
-# around half an hour, so pull requests opt in with the `typeorm-v0.3` label rather
+# Coverage comes from the push trigger, after a change has been merged. A run takes
+# around a quarter of an hour, so pull requests opt in with the `typeorm-v0.3` label rather
 # than paying for them on every push. The label is worth adding to anything touching
 # entities, repositories, migrations or query building.
 #
@@ -147,11 +147,14 @@ jobs:
             fail-fast: false
             matrix:
                 part:
-                    - { id: core-1, args: '--scope @vendure/core --shard 1/5' }
-                    - { id: core-2, args: '--scope @vendure/core --shard 2/5' }
-                    - { id: core-3, args: '--scope @vendure/core --shard 3/5' }
-                    - { id: core-4, args: '--scope @vendure/core --shard 4/5' }
-                    - { id: core-5, args: '--scope @vendure/core --shard 5/5' }
+                    # The two slowest migration specs are in different parts of 7, but not of 5.
+                    - { id: core-1, args: '--scope @vendure/core --shard 1/7' }
+                    - { id: core-2, args: '--scope @vendure/core --shard 2/7' }
+                    - { id: core-3, args: '--scope @vendure/core --shard 3/7' }
+                    - { id: core-4, args: '--scope @vendure/core --shard 4/7' }
+                    - { id: core-5, args: '--scope @vendure/core --shard 5/7' }
+                    - { id: core-6, args: '--scope @vendure/core --shard 6/7' }
+                    - { id: core-7, args: '--scope @vendure/core --shard 7/7' }
                     - { id: cli, args: '--scope @vendure/cli' }
                     - { id: plugins, args: '--exclude @vendure/core,@vendure/cli' }
         steps:
