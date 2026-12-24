@@ -159,7 +159,9 @@ jobs:
                   cd $HOME/install
                   nohup verdaccio --config $HOME/.config/verdaccio/config.yaml &
                   wait-on http://localhost:4873
-                  npm set registry=http://localhost:4873
+                  # Only the packages under test come from Verdaccio. The proxy of Verdaccio for
+                  # all other packages made this step 7 times slower on Windows than on Linux.
+                  npm set @vendure:registry=http://localhost:4873
                   VENDURE_VERSION=$(npm view @vendure/core@ci version)
                   echo "Resolved @vendure/core@ci -> $VENDURE_VERSION"
                   node $GITHUB_WORKSPACE/.github/workflows/scripts/install-test-app.js "$GITHUB_WORKSPACE" test-app "$VENDURE_VERSION"
