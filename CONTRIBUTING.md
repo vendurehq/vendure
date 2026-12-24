@@ -489,6 +489,8 @@ gh workflow run build_and_test.yml --repo vendurehq/vendure --ref "$branch" -f s
 
 To run the Publish & Install jobs before the merge, start `publish_and_install.yml` by hand on the branch. It has no scopes.
 
+After a push to `major`, Publish & Install installs the test app on Linux with Node 22, 24 and 26, and on Windows and macOS with Node 24 only. A manual run covers all combinations of these operating systems and Node versions.
+
 ##### The required check
 
 `all-passed` is the required check. For a pull request to `major` it fails when a job of the plan failed, did not run, or was cancelled, or when the plan is missing. A new push to a pull request cancels the run of its earlier head, so a series of quick pushes runs the tests once for the last head. All jobs except `detect changes` wait for the plan. Marking a draft as ready for review does not start a new run.
