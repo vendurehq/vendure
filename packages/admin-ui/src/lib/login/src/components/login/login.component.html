@@ -26,6 +26,7 @@
                         type="text"
                         name="username"
                         id="login_username"
+                        autocomplete="username"
                         [(ngModel)]="username"
                         [placeholder]="'common.username' | translate"
                     />
@@ -34,6 +35,7 @@
                         name="password"
                         type="password"
                         id="login_password"
+                        autocomplete="current-password"
                         [(ngModel)]="password"
                         [placeholder]="'common.password' | translate"
                     />
