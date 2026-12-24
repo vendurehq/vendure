@@ -1,14 +1,13 @@
 import { AnimatedCurrency, AnimatedNumber } from '@/vdb/components/shared/animated-number.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { Trans } from '@lingui/react/macro';
-import { useLingui } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
-import { differenceInDays, subDays } from 'date-fns';
-import { useMemo } from 'react';
-import { DashboardBaseWidget } from '../base-widget.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { DashboardBaseWidget } from '../base-widget.js';
+import { previousPeriod } from './date-range.js';
 import { orderSummaryQuery } from './order-summary-widget.graphql.js';
 
 const WIDGET_ID = 'orders-summary-widget';
@@ -43,12 +42,10 @@ function PercentageChange({ value }: PercentageChangeProps) {
 export function OrdersSummaryWidget() {
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const variables = useMemo(() => {
-        const rangeLength = differenceInDays(dateRange.to, dateRange.from) + 1;
-        // For the previous period, we go back by the same range length
-        const previousStart = subDays(dateRange.from, rangeLength);
-        const previousEnd = subDays(dateRange.to, rangeLength);
+        const { from: previousStart, to: previousEnd } = previousPeriod(dateRange.from, dateRange.to);
 
         return {
             start: dateRange.from.toISOString(),
@@ -59,18 +56,20 @@ export function OrdersSummaryWidget() {
     }, [dateRange]);
 
     const { data } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange, timeZone],
         queryFn: () =>
             api.query(orderSummaryQuery, {
+                timeZone,
                 start: variables.start,
                 end: variables.end,
             }),
     });
 
     const { data: previousData } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', 'previous', dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', 'previous', dateRange, timeZone],
         queryFn: () =>
             api.query(orderSummaryQuery, {
+                timeZone,
                 start: variables.previousStart,
                 end: variables.previousEnd,
             }),
@@ -90,15 +89,13 @@ export function OrdersSummaryWidget() {
     const revenueChange = calculatePercentChange(currentRevenue, previousRevenue);
 
     return (
-        <DashboardBaseWidget
-            id={WIDGET_ID}
-            title={t`Orders Summary`}
-            description={t`Your orders summary`}
-        >
+        <DashboardBaseWidget id={WIDGET_ID} title={t`Orders Summary`} description={t`Your orders summary`}>
             <div className="@container h-full">
                 <div className="flex flex-col h-full @md:flex-row gap-8 items-center justify-center @md:justify-evenly text-center tabular-nums">
                     <div className="flex flex-col lg:gap-2">
-                        <p className="lg:text-lg text-muted-foreground"><Trans>Total Orders</Trans></p>
+                        <p className="lg:text-lg text-muted-foreground">
+                            <Trans>Total Orders</Trans>
+                        </p>
                         <p className="text-xl @md:text-3xl font-semibold">
                             <AnimatedNumber
                                 animationConfig={{ mass: 0.01, stiffness: 90, damping: 3 }}
@@ -108,7 +105,9 @@ export function OrdersSummaryWidget() {
                         <PercentageChange value={orderChange} />
                     </div>
                     <div className="flex flex-col lg:gap-2">
-                        <p className="lg:text-lg text-muted-foreground"><Trans>Total Revenue</Trans></p>
+                        <p className="lg:text-lg text-muted-foreground">
+                            <Trans>Total Revenue</Trans>
+                        </p>
                         <p className="text-xl @md:text-3xl font-semibold">
                             <AnimatedCurrency
                                 animationConfig={{ mass: 0.01, stiffness: 90, damping: 3 }}

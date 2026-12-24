@@ -20,6 +20,11 @@ export const adminApiExtensions = gql`
         refresh: Boolean @deprecated(reason: "Metrics are calculated on every request")
         startDate: DateTime!
         endDate: DateTime!
+        """
+        IANA timezone for calendar day boundaries and labels. When omitted, retains
+        server-local boundaries and database calendar-day grouping.
+        """
+        timeZone: String
     }
     extend type Query {
         """
