@@ -25,6 +25,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { AttemptedLoginEvent } from '../../event-bus/events/attempted-login-event';
 import { LoginEvent } from '../../event-bus/events/login-event';
 import { LogoutEvent } from '../../event-bus/events/logout-event';
+import { CustomerChannelAssignmentService } from '../helpers/customer-channel-assignment/customer-channel-assignment.service';
 
 import { SessionService } from './session.service';
 
@@ -42,6 +43,7 @@ export class AuthService {
         private configService: ConfigService,
         private sessionService: SessionService,
         private eventBus: EventBus,
+        private customerChannelAssignmentService: CustomerChannelAssignmentService,
     ) {}
 
     /**
@@ -159,6 +161,7 @@ export class AuthService {
         // User (e.g. `verified`, custom fields) which this is the only place to persist.
         // With no changed columns, TypeORM issues no UPDATE, so the `user` row is not written.
         await this.connection.getRepository(ctx, User).save(user);
+        await this.customerChannelAssignmentService.tryAssignToActiveChannel(ctx, user.id);
         const session = await this.sessionService.createNewAuthenticatedSession(
             ctx,
             user,
