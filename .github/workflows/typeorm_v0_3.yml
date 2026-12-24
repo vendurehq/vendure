@@ -8,12 +8,14 @@ name: TypeORM v0.3 compatibility
 # One database per TypeORM dialect family is enough to expose a version difference,
 # so mysql is left out: it goes through the same TypeORM driver as mariadb.
 #
-# The e2e jobs wait for the unit-tests job, which runs the same build step. A broken
-# build then fails that job and skips the e2e jobs, and a run that a later push cancels
-# during the unit job starts no e2e job. When the unit tests pass, the e2e results come
-# about 10 minutes later. A failed or skipped unit job always skips the e2e jobs: their
-# `if` conditions call no status function, so GitHub also requires success().
-# The build job does not take part: it fails on type errors while the tests continue.
+# The e2e jobs wait for the unit-tests job. Any failure of that job skips them: a
+# broken build, and also a failed unit test after a good build. A run that a later push
+# cancels during the unit job starts no e2e job either. Their `if` conditions call no
+# status function, so GitHub also requires success(), and a skipped unit job skips them.
+#
+# The gate is on unit-tests and not on build. The build job runs `bun run build`, which
+# fails on type errors. The unit-tests job runs build-for-tests.mjs, which continues
+# past them, so the e2e jobs still test the code while type errors remain.
 #
 # Coverage comes from the push trigger, after a change has been merged. The jobs take
 # around half an hour, so pull requests opt in with the `typeorm-v0.3` label rather
