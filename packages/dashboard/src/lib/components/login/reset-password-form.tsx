@@ -17,6 +17,7 @@ import { useLoginExtensions } from '../../framework/extension-api/use-login-exte
 import { LogoMark } from '../shared/logo-mark.js';
 import { Field, FieldError } from '../ui/field.js';
 import { Form } from '../ui/form.js';
+import { Separator } from '../ui/separator.js';
 
 const resetPasswordDocument = graphql(`
     mutation ResetPassword($token: String!, $password: String!) {
@@ -138,14 +139,20 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                                     resetPassword({ token, password: data.password }),
                                 )}
                             >
-                                <div className="flex flex-col items-center text-center gap-1">
-                                    <h1 className="text-2xl font-semibold tracking-tight">
-                                        <Trans>Reset your password</Trans>
-                                    </h1>
-                                    <p className="text-sm text-muted-foreground">
-                                        <Trans>Choose a new password for your account</Trans>
-                                    </p>
-                                </div>
+                                {loginExtensions.beforeForm ? (
+                                    <div className="w-full">
+                                        <loginExtensions.beforeForm.component />
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col items-center text-center gap-1">
+                                        <h1 className="text-2xl font-semibold tracking-tight">
+                                            <Trans>Reset your password</Trans>
+                                        </h1>
+                                        <p className="text-sm text-muted-foreground">
+                                            <Trans>Choose a new password for your account</Trans>
+                                        </p>
+                                    </div>
+                                )}
                                 <div className="grid gap-4 w-full">
                                     <Controller
                                         control={form.control}
@@ -198,6 +205,12 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                                 >
                                     <Trans>Back to sign in</Trans>
                                 </Link>
+                                {loginExtensions.afterForm && (
+                                    <>
+                                        <Separator className="w-full" />
+                                        <loginExtensions.afterForm.component />
+                                    </>
+                                )}
                             </form>
                         </Form>
                     )}
