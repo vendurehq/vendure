@@ -623,9 +623,9 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # A push to major runs Node 24 only with the unit tests and e2e-sqljs, because a failure
-                # on one Node version only was rare. This also applies to e2e-mysql and e2e-postgres.
-                # A push to master or minor and a manual run use Node 22 and 24 on every database.
+                # To save job minutes, a push to major runs Node 24 only with the unit tests and
+                # e2e-sqljs. A push to master or minor and a manual run use Node 22 and 24 on every
+                # database.
                 node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mariadb) }}
         steps:
@@ -726,6 +726,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
+                # A push to major runs Node 22 only here. See the comment in e2e-mariadb.
                 node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mysql) }}
         steps:
@@ -809,6 +810,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
+                # A push to major runs Node 22 only here. See the comment in e2e-mariadb.
                 node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-postgres) }}
         steps:
