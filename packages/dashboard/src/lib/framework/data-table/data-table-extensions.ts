@@ -55,6 +55,7 @@ export function getViewOptionDefaults(
  *   by the **last** plugin to register wins.
  * - `columnOrder`: appended in registration order and de-duplicated, so a
  *   column keeps the position given by the **first** plugin to register it.
+ * - `defaultSort`: the **last** plugin to register a non-undefined value wins.
  */
 export function addViewOptionDefaults(
     pageId: string,
@@ -72,6 +73,7 @@ export function addViewOptionDefaults(
             ...(existingDefaults?.columnVisibility ?? {}),
             ...(viewOptionDefaults.columnVisibility ?? {}),
         },
+        defaultSort: viewOptionDefaults.defaultSort ?? existingDefaults?.defaultSort,
     });
 }
 

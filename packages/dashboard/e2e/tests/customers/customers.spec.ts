@@ -20,6 +20,64 @@ createCrudTestSuite({
     updateFields: [{ label: 'Last name', value: 'TestCustomerUpdated' }],
 });
 
+// #5785 - extension defaults must sort the returned rows, while a URL sort takes precedence.
+test('should apply the extension default sort when the URL has no sort param', async ({ page }) => {
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const prefix = `default-sort-${Date.now()}`;
+    const ids: string[] = [];
+    const emails = ['a', 'c', 'b'].map(letter => `${prefix}-${letter}@example.com`);
+    const lp = new BaseListPage(page, {
+        path: '/customers',
+        title: 'Customers',
+        newButtonLabel: 'New Customer',
+    });
+    try {
+        // Keep timestamps distinct even on databases with second-level precision.
+        // Creation order intentionally differs from email order.
+        for (const emailAddress of emails) {
+            const result = await client.gql(
+                `mutation CreateSortCustomer($input: CreateCustomerInput!) {
+                    createCustomer(input: $input) { ... on Customer { id createdAt } }
+                }`,
+                { input: { firstName: 'Default', lastName: 'Sort', emailAddress } },
+            );
+            expect(result.createCustomer.id).toBeTruthy();
+            ids.push(result.createCustomer.id);
+            await expect
+                .poll(() => Date.now())
+                .toBeGreaterThan(Date.parse(result.createCustomer.createdAt) + 1100);
+        }
+        async function expectEmailOrder(expected: string[]) {
+            await lp.search(prefix);
+            await expect(lp.getRows()).toHaveCount(expected.length);
+            for (const [index, email] of expected.entries()) {
+                await expect(lp.getRows().nth(index)).toContainText(email);
+            }
+        }
+        await lp.goto();
+        await lp.expectLoaded();
+        await expect.poll(() => new URL(page.url()).searchParams.get('sort')).toBe('-createdAt');
+        await expectEmailOrder([...emails].reverse());
+
+        await page.goto('/customers?sort=emailAddress');
+        await lp.expectLoaded();
+        await expect.poll(() => new URL(page.url()).searchParams.get('sort')).toBe('emailAddress');
+        await expectEmailOrder([...emails].sort());
+
+        await page.goto('/customers?sort=-emailAddress');
+        await lp.expectLoaded();
+        await expect.poll(() => new URL(page.url()).searchParams.get('sort')).toBe('-emailAddress');
+        await expectEmailOrder([...emails].sort().reverse());
+    } finally {
+        for (const id of ids) {
+            await client.gql('mutation DeleteSortCustomer($id: ID!) { deleteCustomer(id: $id) { result } }', {
+                id,
+            });
+        }
+    }
+});
+
 // #4997 — the history timeline must refresh after updating the customer,
 // without requiring a full page reload
 test('should show new history entries after updating the customer', async ({ page }) => {
