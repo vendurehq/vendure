@@ -11,6 +11,8 @@ import {
     generateMigration,
     getTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    MigrationDiagnostic,
+    runMigrations,
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
@@ -725,4 +727,97 @@ describe('deduplicateTranslations() with a missing column', () => {
             );
         });
     });
+});
+
+/**
+ * #6364 — `printDiagnostics` controls only whether {@link MigrationDiagnostic} conditions are
+ * printed to the console. `onDiagnostic` is invoked either way, and the default (`undefined`)
+ * preserves the previous behaviour of printing.
+ *
+ * The database is seeded with the full current schema and then loses one table, so every
+ * `runMigrations()` call detects the same `schema-out-of-sync` diagnostic.
+ */
+describe('runMigrations printDiagnostics', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-run-migrations-print-diagnostics-'));
+    const dbPath = path.join(tmpDir, 'test.sqlite');
+    const outputDir = path.join(tmpDir, 'migrations');
+
+    const config = {
+        dbConnectionOptions: {
+            type: 'better-sqlite3' as const,
+            database: dbPath,
+            logging: false as const,
+        },
+    };
+
+    const diagnosticFirstLine =
+        'Your database schema does not match your current configuration. Generate a new migration for the following changes:';
+
+    let originalRunningInCli: string | undefined;
+
+    beforeAll(async () => {
+        // The CLI environment variable suppresses all console output in `log()`, which would
+        // mask the behaviour under test.
+        originalRunningInCli = process.env.VENDURE_RUNNING_IN_CLI;
+        delete process.env.VENDURE_RUNNING_IN_CLI;
+
+        const seed = await generateMigration(config, { name: 'seed', outputDir, fromEmpty: true });
+        const src = fs.readFileSync(seed as string, 'utf-8');
+        const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
+        const db = new BetterSqlite3(dbPath);
+        db.pragma('foreign_keys = OFF');
+        for (const match of upBody.matchAll(/queryRunner\.query\(`([\s\S]*?)`,\s*undefined\)/g)) {
+            db.exec(match[1].replace(/\\`/g, '`'));
+        }
+        // Lose one table so the schema is out of sync, while `product` remains so the database
+        // still counts as set up.
+        db.exec('DROP TABLE "tag"');
+        db.pragma('foreign_keys = ON');
+        db.close();
+    }, 60_000);
+
+    afterAll(() => {
+        if (originalRunningInCli === undefined) {
+            delete process.env.VENDURE_RUNNING_IN_CLI;
+        } else {
+            process.env.VENDURE_RUNNING_IN_CLI = originalRunningInCli;
+        }
+        fs.removeSync(tmpDir);
+    });
+
+    async function runAndCapture(options?: Parameters<typeof runMigrations>[1]) {
+        const diagnostics: MigrationDiagnostic[] = [];
+        const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        await runMigrations(config, {
+            ...options,
+            onDiagnostic: diagnostic => diagnostics.push(diagnostic),
+        });
+        // Read the recorded calls before mockRestore(), which clears them.
+        const printed = consoleLog.mock.calls
+            .map(call => call.map(String).join(' '))
+            .filter(line => line.includes(diagnosticFirstLine));
+        consoleLog.mockRestore();
+        return { diagnostics, printed };
+    }
+
+    it('prints the diagnostic and calls onDiagnostic by default', async () => {
+        const { diagnostics, printed } = await runAndCapture();
+
+        expect(diagnostics.map(d => d.code)).toEqual(['schema-out-of-sync']);
+        expect(printed).toHaveLength(1);
+    }, 60_000);
+
+    it('prints the diagnostic and calls onDiagnostic with printDiagnostics: true', async () => {
+        const { diagnostics, printed } = await runAndCapture({ printDiagnostics: true });
+
+        expect(diagnostics.map(d => d.code)).toEqual(['schema-out-of-sync']);
+        expect(printed).toHaveLength(1);
+    }, 60_000);
+
+    it('does not print the diagnostic but still calls onDiagnostic with printDiagnostics: false', async () => {
+        const { diagnostics, printed } = await runAndCapture({ printDiagnostics: false });
+
+        expect(diagnostics.map(d => d.code)).toEqual(['schema-out-of-sync']);
+        expect(printed).toHaveLength(0);
+    }, 60_000);
 });
