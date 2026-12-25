@@ -2,7 +2,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCommandPaletteItems } from '../command-palette/command-palette-extensions.js';
+import {
+    getCommandPaletteItems,
+    getCommandPaletteSources,
+} from '../command-palette/command-palette-extensions.js';
 import {
     getDashboardWidgetFilters,
     getDashboardWidgetRegistry,
@@ -714,6 +717,30 @@ describe('defineDashboardExtension - commandPaletteItems', () => {
         expect(getCommandPaletteItems().map(item => item.id)).toEqual(['ok']);
         expect(warn).toHaveBeenCalledTimes(2);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('"neither" was not added'));
+        warn.mockRestore();
+    });
+});
+
+describe('defineDashboardExtension - commandPaletteSources', () => {
+    beforeEach(() => {
+        globalRegistry.set('commandPaletteSourceRegistry', () => new Map());
+        (globalRegistry as any).registry.set('registerDashboardExtensionCallbacks', new Set<() => void>());
+    });
+
+    it('registers sources in order, and lets a later one with the same id replace it', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const search = () => Promise.resolve([]);
+        defineDashboardExtension({
+            commandPaletteSources: [
+                { id: 'a', title: 'First', search },
+                { id: 'b', title: 'B', search },
+            ],
+        });
+        defineDashboardExtension({ commandPaletteSources: [{ id: 'a', title: 'Second', search }] });
+        executeDashboardExtensionCallbacks();
+
+        expect(getCommandPaletteSources().map(source => source.title)).toEqual(['Second', 'B']);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"a" is already registered'));
         warn.mockRestore();
     });
 });

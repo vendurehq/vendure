@@ -5,6 +5,7 @@ import { DashboardCustomProviderDefinition } from './custom-providers.js';
 import {
     DashboardActionBarItem,
     DashboardCommandPaletteItemDefinition,
+    DashboardCommandPaletteSourceDefinition,
     DashboardCustomFormComponents,
     DashboardDataTableExtensionDefinition,
     DashboardDetailFormExtensionDefinition,
@@ -170,6 +171,14 @@ export interface DashboardExtension {
      * @since 4.0.0
      */
     commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
+    /**
+     * @description
+     * Adds sources of live results to the ⌘K command palette, for example to search records on
+     * the server.
+     *
+     * @since 4.0.0
+     */
+    commandPaletteSources?: DashboardCommandPaletteSourceDefinition[];
 
     /**
      * @description

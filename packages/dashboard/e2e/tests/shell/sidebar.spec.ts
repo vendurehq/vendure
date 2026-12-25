@@ -129,6 +129,72 @@ test.describe('Dashboard shell sidebar', () => {
             await fixtures.cleanUp();
         }
     });
+
+    // An extension supplies live results to the command palette
+    test('searches a source of an extension in the command palette', async ({ page }) => {
+        const records = [
+            { id: '1', type: 'product', title: 'Laptop', description: 'L2201308', url: '/products/1' },
+            {
+                id: '2',
+                type: 'customer',
+                title: 'Hayden Zieme',
+                description: 'Customer',
+                url: '/customers/1',
+            },
+        ];
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let failing = false;
+        await page.route('**/e2e-command-palette?*', async route => {
+            const filter = new URL(route.request().url()).searchParams.get('filter');
+            await held;
+            await (failing
+                ? route.fulfill({ status: 500 })
+                : route.fulfill({ json: records.filter(({ type }) => !filter || type === filter) }));
+        });
+        const palette = page.getByRole('dialog', { name: 'Search the Dashboard' });
+        const option = (name: string) => palette.getByRole('option', { name });
+        const field = palette.getByRole('combobox', { name: 'Search' });
+
+        await page.goto('/');
+        await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+k');
+        await field.fill('tax');
+
+        // The pages do not wait for the source
+        await expect(option('Tax Rates')).toBeVisible();
+        await expect(palette.locator('[data-slot="loading-state"]')).toHaveCSS('opacity', '1');
+        await saveScreenshot(page, 'command-palette-loading', { fullPage: false });
+        const selected = palette.locator('[role="option"][aria-selected="true"]');
+        const first = await selected.textContent();
+
+        release();
+        await expect(option('Laptop')).toBeVisible();
+        await expect(option('Hayden Zieme')).toBeVisible();
+        await expect(selected).toHaveText(first ?? '');
+        await saveScreenshot(page, 'command-palette-results', { fullPage: false });
+
+        await palette.getByRole('radio', { name: 'Customers' }).click();
+        await expect(option('Laptop')).toBeHidden();
+        await expect(option('Tax Rates')).toBeHidden();
+        await expect(option('Hayden Zieme')).toHaveAttribute('aria-selected', 'true');
+        await expect(field).toBeFocused();
+        await saveScreenshot(page, 'command-palette-filter', { fullPage: false });
+        await palette.getByRole('radio', { name: 'All' }).click();
+
+        failing = true;
+        await field.fill('stock');
+        const retry = option('Could not load search results');
+        await expect(retry).toBeVisible();
+        await expect(option('Stock Locations')).toBeVisible();
+        await saveScreenshot(page, 'command-palette-error', { fullPage: false });
+
+        failing = false;
+        await retry.click();
+        await option('Laptop').click();
+        await expect(page).toHaveURL(/\/products\/1$/);
+        await expect(palette).toBeHidden();
+    });
 });
 
 // The scope switcher, the Market picker and the content language menu

@@ -16,7 +16,10 @@ import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-
 import { DocumentNode } from 'graphql';
 
 import { DataDisplayComponent } from '../component-registry/component-registry.js';
-import { DashboardCommandPaletteItemDefinition } from '../extension-api/types/command-palette.js';
+import {
+    DashboardCommandPaletteItemDefinition,
+    DashboardCommandPaletteSourceDefinition,
+} from '../extension-api/types/command-palette.js';
 import { DataTableDisplayComponent } from '../extension-api/types/data-table.js';
 import { NavMenuConfig } from '../nav-menu/nav-menu-extensions.js';
 
@@ -42,5 +45,6 @@ export interface GlobalRegistryContents {
     navMenuModifiers: Array<(config: NavMenuConfig) => NavMenuConfig>;
     dashboardToolbarItemRegistry: Map<string, DashboardToolbarItemDefinition>;
     commandPaletteItemRegistry: Map<string, DashboardCommandPaletteItemDefinition>;
+    commandPaletteSourceRegistry: Map<string, DashboardCommandPaletteSourceDefinition>;
     dashboardCustomProvidersRegistry: Map<string, DashboardCustomProviderDefinition>;
 }

@@ -10,7 +10,7 @@ import {
 import { Settings2, Star, Tags } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildCommandPaletteGroups } from './command-palette-items.js';
+import { buildCommandPaletteGroups, filterCommandPaletteGroups } from './command-palette-items.js';
 
 const item = (id: string, shortcut?: NavigationShortcut): NavMenuItem => ({
     id,
@@ -178,5 +178,39 @@ describe('buildCommandPaletteGroups with extension entries', () => {
         });
         expect(groups.map(g => g.id)).toEqual(['catalog']);
         expect(groups[0].items).toHaveLength(1);
+    });
+});
+
+describe('filterCommandPaletteGroups', () => {
+    const groups = [
+        { id: 'top-level', items: [{ id: 'home', title: 'Home', url: '/' }] },
+        {
+            id: 'settings',
+            title: 'Settings',
+            items: [
+                { id: 'a', title: 'Syntax', url: '/a', sectionTitle: 'Settings' },
+                { id: 'b', title: 'Tax rates', url: '/b', sectionTitle: 'Settings' },
+            ],
+        },
+        { id: 'tax', title: 'Tax', items: [{ id: 'tax', title: 'Tax', url: '/c', sectionTitle: 'Tax' }] },
+    ];
+    const ids = (search: string, translate = (text: string) => text) =>
+        filterCommandPaletteGroups(groups, search, translate).map(g => [g.id, ...g.items.map(i => i.id)]);
+
+    it('drops what does not match, and puts the best match first', () => {
+        expect(ids('tax')).toEqual([
+            ['tax', 'tax'],
+            ['settings', 'b', 'a'],
+        ]);
+    });
+
+    it('matches the section title, in the language of the administrator', () => {
+        expect(ids('einst', text => (text === 'Settings' ? 'Einstellungen' : text))).toEqual([
+            ['settings', 'a', 'b'],
+        ]);
+    });
+
+    it('keeps the menu order without a search', () => {
+        expect(ids('').map(([id]) => id)).toEqual(['top-level', 'settings', 'tax']);
     });
 });

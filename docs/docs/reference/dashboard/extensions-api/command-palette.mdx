@@ -4,7 +4,7 @@ generated: true
 ---
 ## DashboardCommandPaletteItemDefinition
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="153" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="154" packageName="@vendure/dashboard" since="4.0.0" />
 
 An entry of the ⌘K command palette, added by a Dashboard extension. The palette lists it
 next to the pages of the nav menu, and finds it by its title and keywords.
@@ -38,17 +38,123 @@ defineDashboardExtension({
 type DashboardCommandPaletteItemDefinition = | DashboardCommandPaletteLinkItem
     | DashboardCommandPaletteActionItem
 ```
+## DashboardCommandPaletteSourceDefinition
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="364" packageName="@vendure/dashboard" since="4.0.0" />
+
+A source of live results for the ⌘K command palette, added by a Dashboard extension. Use it
+to find records which only the server knows. For a fixed entry, use
+[DashboardCommandPaletteItemDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition).
+
+The palette lists the results after its pages, in the order in which the sources are
+registered, and does not filter or sort them again. Each source shows its own loading, empty
+and error state, so a slow or failing source does not affect the rest of the palette.
+
+*Example*
+
+```ts
+import { api, defineDashboardExtension } from '@vendure/dashboard';
+import { Star } from 'lucide-react';
+
+import { reviewSearchDocument } from './reviews.graphql';
+
+defineDashboardExtension({
+    commandPaletteSources: [
+        {
+            id: 'reviews',
+            title: 'Reviews',
+            requiresPermission: 'ReadCatalog',
+            search: async ({ search }) => {
+                if (!search) {
+                    return [];
+                }
+                const { productReviews } = await api.query(reviewSearchDocument, { search });
+                return [
+                    {
+                        items: productReviews.items.map(review => ({
+                            id: review.id,
+                            title: review.summary,
+                            description: review.authorName,
+                            icon: Star,
+                            url: `/reviews/${review.id}`,
+                        })),
+                    },
+                ];
+            },
+        },
+    ],
+});
+```
+
+```ts title="Signature"
+interface DashboardCommandPaletteSourceDefinition {
+    id: string;
+    title: string;
+    search: (options: CommandPaletteSourceSearchOptions) => Promise<CommandPaletteSourceGroup[]>;
+    filter?: CommandPaletteSourceFilter;
+    onEntrySelected?: (entry: CommandPaletteSourceEntry) => void | Promise<void>;
+    requiresPermission?: string | string[];
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+A unique id for the source. A source registered later with the same id replaces it.
+### title
+
+<MemberInfo kind="property" type={`string`}   />
+
+The name of the source, such as `'Reviews'`. It is the heading of the source's loading,
+empty and error state and of its groups without a title. It is passed through the
+Dashboard's translations.
+### search
+
+<MemberInfo kind="property" type={`(options: <a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourcesearchoptions'>CommandPaletteSourceSearchOptions</a>) => Promise<<a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourcegroup'>CommandPaletteSourceGroup</a>[]>`}   />
+
+Returns the results for a search text. It runs when the palette opens (with an empty
+text), a moment after the last keystroke, and when the administrator picks a filter
+option or retries after an error.
+
+When it throws or rejects, the palette logs the error to the console and offers a retry.
+### filter
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourcefilter'>CommandPaletteSourceFilter</a>`}   />
+
+Lets the administrator narrow the results of this source, for example to one type of
+record.
+### onEntrySelected
+
+<MemberInfo kind="property" type={`(entry: <a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry'>CommandPaletteSourceEntry</a>) => void | Promise<void>`}   />
+
+Called when the administrator picks an entry of this source, before the entry opens its
+page or runs its action. Use it, for example, to store recent items. The entry
+does not wait for a promise it returns. An error it throws, or a promise it rejects, is
+logged to the console, and the entry still opens.
+### requiresPermission
+
+<MemberInfo kind="property" type={`string | string[]`}   />
+
+Restricts the source to administrators with the given permission or permissions. The
+administrator needs ANY of them in the active scope, as for a nav menu item. `search` is
+never called for an administrator without them.
+
+
+</div>
 ## CommandPaletteProvider
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="59" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="78" packageName="@vendure/dashboard" since="4.0.0" />
 
 Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
 Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
 here, not in a trigger, so it works on every page whatever the sidebar and the top bar
 show.
 
-The palette lists the pages of the nav menu and the entries of
-`commandPaletteItems` in `defineDashboardExtension`.
+The palette lists the pages of the nav menu, the entries of `commandPaletteItems` and the
+results of `commandPaletteSources` in `defineDashboardExtension`.
 
 ```ts title="Signature"
 function CommandPaletteProvider(props: Readonly<{ children: React.ReactNode }>): void
@@ -61,7 +167,7 @@ Parameters
 
 ## CommandPaletteTrigger
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="121" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="140" packageName="@vendure/dashboard" since="4.0.0" />
 
 A search field which opens the ⌘K command palette. The Dashboard draws it at the top of
 the sidebar; an extension can place another one, for example in the top bar as a toolbar
@@ -82,7 +188,7 @@ Parameters
 
 ## registerCommandPaletteItem
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="18" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="25" packageName="@vendure/dashboard" since="4.0.0" />
 
 Adds an entry to the ⌘K command palette. An entry with the id of an earlier one replaces it.
 An entry that sets neither `url` nor `onSelect`, or sets both, is not added.
@@ -98,18 +204,44 @@ Parameters
 
 ## getCommandPaletteItems
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="48" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="55" packageName="@vendure/dashboard" since="4.0.0" />
 
 The command palette entries that extensions added, in registration order.
 
 ```ts title="Signature"
 function getCommandPaletteItems(): DashboardCommandPaletteItemDefinition[]
 ```
+## registerCommandPaletteSource
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="68" packageName="@vendure/dashboard" since="4.0.0" />
+
+Adds a source of live results to the ⌘K command palette. A source with the id of an earlier
+one replaces it.
+
+```ts title="Signature"
+function registerCommandPaletteSource(source: DashboardCommandPaletteSourceDefinition): void
+```
+Parameters
+
+### source
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition'>DashboardCommandPaletteSourceDefinition</a>`} />
+
+## getCommandPaletteSources
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="91" packageName="@vendure/dashboard" since="4.0.0" />
+
+The command palette sources that extensions added, in registration order.
+
+```ts title="Signature"
+function getCommandPaletteSources(): DashboardCommandPaletteSourceDefinition[]
+```
 ## CommandPaletteSelectContext
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="12" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="13" packageName="@vendure/dashboard" since="4.0.0" />
 
-What the `onSelect` function of a [DashboardCommandPaletteItemDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition) receives.
+What the `onSelect` function of a [DashboardCommandPaletteItemDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition) or a
+[CommandPaletteSourceEntry](/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry) receives.
 The palette has closed by the time it runs.
 
 ```ts title="Signature"
@@ -130,7 +262,7 @@ Opens a Dashboard page, as a `url` entry does. Takes a path such as `'/products'
 </div>
 ## DashboardCommandPaletteItemBase
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="29" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="30" packageName="@vendure/dashboard" since="4.0.0" />
 
 The fields every [DashboardCommandPaletteItemDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition) has, whether it opens a page
 or runs an action.
@@ -198,7 +330,7 @@ administrator needs ANY of them on the active channel, as for a nav menu item.
 </div>
 ## DashboardCommandPaletteLinkItem
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="84" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="85" packageName="@vendure/dashboard" since="4.0.0" />
 
 A command palette entry that opens a page.
 
@@ -229,7 +361,7 @@ Not allowed: an entry that opens a page runs no action.
 </div>
 ## DashboardCommandPaletteActionItem
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="105" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="106" packageName="@vendure/dashboard" since="4.0.0" />
 
 A command palette entry that runs an action.
 
@@ -256,6 +388,200 @@ it rejects, is logged to the console.
 <MemberInfo kind="property" type={`never`}   />
 
 Not allowed: an entry that runs an action opens no page.
+
+
+</div>
+## CommandPaletteSourceSearchOptions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="166" packageName="@vendure/dashboard" since="4.0.0" />
+
+What the `search` function of a [DashboardCommandPaletteSourceDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition) receives.
+
+```ts title="Signature"
+interface CommandPaletteSourceSearchOptions {
+    search: string;
+    filter?: string;
+    signal: AbortSignal;
+}
+```
+
+<div className="members-wrapper">
+
+### search
+
+<MemberInfo kind="property" type={`string`}   />
+
+The search text, without spaces at its start and end. It is empty when the palette
+opens and when the administrator clears the field: return, for example, recent items,
+or an empty array to show nothing.
+### filter
+
+<MemberInfo kind="property" type={`string`}   />
+
+The value of the picked option of the source's `filter`. Undefined when the source has
+no filter, or "All" is picked.
+### signal
+
+<MemberInfo kind="property" type={`AbortSignal`}   />
+
+Aborted when the result is no longer needed: the search or the filter changed, or the
+palette closed. Pass it to `fetch` to cancel the request. The palette ignores the
+result of an aborted search in any case.
+
+
+</div>
+## CommandPaletteSourceEntryBase
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="198" packageName="@vendure/dashboard" since="4.0.0" />
+
+The fields every [CommandPaletteSourceEntry](/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry) has, whether it opens a page or runs an
+action.
+
+```ts title="Signature"
+interface CommandPaletteSourceEntryBase {
+    id: string;
+    title: string;
+    description?: string;
+    icon?: LucideIcon;
+    thumbnail?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+An id for the entry, unique within its group.
+### title
+
+<MemberInfo kind="property" type={`string`}   />
+
+The text of the entry, such as the name of a record. It is shown as it is, without
+translation.
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+A short text at the end of the row, such as a SKU or an email address. It is shown as it
+is, without translation.
+### icon
+
+<MemberInfo kind="property" type={`LucideIcon`}   />
+
+An optional icon, imported from `lucide-react`.
+### thumbnail
+
+<MemberInfo kind="property" type={`string`}   />
+
+The URL of a small image, shown in place of the icon.
+
+
+</div>
+## CommandPaletteSourceEntry
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="238" packageName="@vendure/dashboard" since="4.0.0" />
+
+A result of a [DashboardCommandPaletteSourceDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition). Like an entry of
+`commandPaletteItems`, it sets exactly one of `url` (the page it opens) and `onSelect` (the
+action it runs).
+
+```ts title="Signature"
+type CommandPaletteSourceEntry = CommandPaletteSourceEntryBase &
+    (
+        | Pick<DashboardCommandPaletteLinkItem, 'url' | 'onSelect'>
+        | Pick<DashboardCommandPaletteActionItem, 'url' | 'onSelect'>
+    )
+```
+## CommandPaletteSourceGroup
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="252" packageName="@vendure/dashboard" since="4.0.0" />
+
+A group of results of a [DashboardCommandPaletteSourceDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition).
+
+```ts title="Signature"
+interface CommandPaletteSourceGroup {
+    title?: string;
+    items: CommandPaletteSourceEntry[];
+}
+```
+
+<div className="members-wrapper">
+
+### title
+
+<MemberInfo kind="property" type={`string`}   />
+
+The heading of the group, passed through the Dashboard's translations. Without one, the
+heading is the title of the source.
+### items
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry'>CommandPaletteSourceEntry</a>[]`}   />
+
+The entries, in the order in which the palette lists them. A group without entries is
+not shown.
+
+
+</div>
+## CommandPaletteSourceFilterOption
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="275" packageName="@vendure/dashboard" since="4.0.0" />
+
+An option of a [CommandPaletteSourceFilter](/reference/dashboard/extensions-api/command-palette#commandpalettesourcefilter).
+
+```ts title="Signature"
+interface CommandPaletteSourceFilterOption {
+    value: string;
+    label: string;
+}
+```
+
+<div className="members-wrapper">
+
+### value
+
+<MemberInfo kind="property" type={`string`}   />
+
+What `search` receives as `filter` while the option is picked.
+### label
+
+<MemberInfo kind="property" type={`string`}   />
+
+The text of the option, passed through the Dashboard's translations.
+
+
+</div>
+## CommandPaletteSourceFilter
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/command-palette.ts" sourceLine="299" packageName="@vendure/dashboard" since="4.0.0" />
+
+The filter of a [DashboardCommandPaletteSourceDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition): a row of options above the
+results, of which one is always picked. The palette adds an "All" option in front. While
+another option is picked, the palette shows only the results of this source, and the filters
+of the other sources are hidden too. Each opening of the palette starts with "All".
+
+```ts title="Signature"
+interface CommandPaletteSourceFilter {
+    label: string;
+    options: CommandPaletteSourceFilterOption[] | (() => CommandPaletteSourceFilterOption[]);
+}
+```
+
+<div className="members-wrapper">
+
+### label
+
+<MemberInfo kind="property" type={`string`}   />
+
+The name of the filter for screen readers, such as `'Record type'`. It is passed through
+the Dashboard's translations.
+### options
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourcefilteroption'>CommandPaletteSourceFilterOption</a>[] | (() => <a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourcefilteroption'>CommandPaletteSourceFilterOption</a>[])`}   />
+
+The options, or a function that returns them. The function runs each time the palette
+opens, so it can include options that other extensions registered later.
 
 
 </div>

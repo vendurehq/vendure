@@ -25,6 +25,7 @@ const EXCLUDED_PATHS = [
     'components/data-table/bulk-action-menu-context.ts',
     'hooks/use-bulk-action-menu.ts',
     'components/layout/command-palette-items.ts',
+    'components/layout/command-palette-sources.tsx',
     'framework/page/detail-page-skeleton.tsx',
     'framework/layout-engine/page-skeleton-context.ts',
     'hooks/use-is-page-skeleton.ts',
