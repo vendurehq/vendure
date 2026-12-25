@@ -7,6 +7,7 @@ import { setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.j
 import { buildDashboardUserContext } from '../../framework/user-context/dashboard-user-context.js';
 
 import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
+import { headerGrid } from './header-grid.js';
 
 const routerState = vi.hoisted(() => ({
     pathname: '/',
@@ -169,17 +170,19 @@ describe('GeneratedBreadcrumbs', () => {
     });
 
     // OSS-2105 — the page title is centered in the header, so it is not in the trail
-    it('draws the page title after the trail, in the size of a crumb', () => {
+    it('draws the page title after the trail', () => {
         const html = document.createElement('div');
         html.innerHTML = render('/products/1', [{ path: '/products', label: 'Products' }, 'Laptop']);
 
-        const title = html.querySelector('nav > [data-slot="breadcrumb-page"]');
-        expect(title?.textContent).toBe('Laptop');
-        expect(title?.className).not.toMatch(/text-(base|lg)|font-semibold/);
-        expect(html.querySelector('ol')?.textContent).not.toContain('Laptop');
+        const [list, title, ...others] = Array.from(html.querySelector('nav')?.children ?? []);
+        expect(list.matches('ol')).toBe(true);
+        expect(crumbTexts(list.outerHTML)).toEqual(['Catalog', 'Products']);
+        expect(title.matches('[data-slot="breadcrumb-page"]')).toBe(true);
+        expect(title.textContent).toBe('Laptop');
+        expect(others).toEqual([]);
         // The separator before the title shows only in a narrow header, where the title follows the trail
         const separators = Array.from(html.querySelectorAll('[data-slot="breadcrumb-separator"]'));
-        expect(separators.at(-1)?.classList).toContain('@4xl/header:hidden');
+        expect(separators.at(-1)?.classList).toContain(headerGrid.titleSeparator);
     });
 
     // OSS-2105 — with no page before it, there is no trail that the title could leave
@@ -230,12 +233,16 @@ describe('GeneratedBreadcrumbs', () => {
         });
 
         it('marks the menu as the current page on the list page', () => {
-            const markup = render('/items', [{ path: '/items', label: 'Items' }]);
+            const html = document.createElement('div');
+            html.innerHTML = render('/items', [{ path: '/items', label: 'Items' }]);
 
-            expect(crumbTexts(markup)).toEqual(['Items v']);
-            expect(markup).toMatch(/<li[^>]*aria-current="page"[^>]*><button/);
-            expect(markup).not.toMatch(/<nav.*<\/ol><span/);
-            expect(markup).not.toContain('text-base"');
+            expect(crumbTexts(html.innerHTML)).toEqual(['Items v']);
+            // The trail is all that the header shows, and its menu is the current page
+            const parts = Array.from(html.querySelector('nav')?.children ?? []);
+            expect(parts.map(part => part.tagName)).toEqual(['OL']);
+            const current = Array.from(html.querySelectorAll('[aria-current="page"]'));
+            expect(current).toHaveLength(1);
+            expect(current[0].matches('ol > li:has(> [data-slot="breadcrumb-menu"])')).toBe(true);
         });
 
         // The variant page sits below its product: "Items / Items / Laptop" otherwise

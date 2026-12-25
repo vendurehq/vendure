@@ -19,6 +19,7 @@ import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-rou
 import * as React from 'react';
 import { Fragment } from 'react';
 
+import { headerGrid } from './header-grid.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 export interface BreadcrumbPair {
@@ -291,14 +292,13 @@ export function GeneratedBreadcrumbs() {
     // toggle. The crumbs before them collapse into the ellipsis.
     const collapsesBelowMd = (index: number) => index < last - 1;
     return (
-        // The gap and the text size are those of `BreadcrumbList`. In a wide header, the list and
-        // the title are items of the header grid in `AppLayout`.
-        <Breadcrumb className="flex min-w-0 items-center gap-1.5 text-sm sm:gap-2.5 @4xl/header:contents">
-            {/* In a wide header the list takes at most a third of the width, so that a long
-            trail leaves room for the title. */}
+        // The gap and the text size are those of `BreadcrumbList`: the title is outside the list,
+        // and `BreadcrumbPage` sets neither.
+        <Breadcrumb className={cn('flex min-w-0 items-center gap-1.5 text-sm sm:gap-2.5', headerGrid.group)}>
             <BreadcrumbList
                 className={cn(
-                    'min-w-0 flex-nowrap @4xl/header:col-start-2 @4xl/header:max-w-[33cqi] @4xl/header:min-w-auto',
+                    'min-w-0 flex-nowrap',
+                    headerGrid.trail,
                     // Only nav menu crumbs, which keep their width
                     menuIndex !== -1 && menuIndex === last - 1 && 'md:shrink-0',
                 )}
@@ -362,7 +362,7 @@ export function GeneratedBreadcrumbs() {
                                         'rtl:[&>svg]:rotate-180',
                                         collapsesBelowMd(index) && 'max-md:hidden',
                                         // It leads to the title, which is not in the trail.
-                                        index === last - 1 && title && '@4xl/header:hidden',
+                                        index === last - 1 && title && headerGrid.titleSeparator,
                                     )}
                                 />
                             )}
@@ -375,7 +375,7 @@ export function GeneratedBreadcrumbs() {
                     // The name replaces its placeholder. A centered element that changed its width
                     // would move instead.
                     key={title.pending ? 'pending' : 'loaded'}
-                    className="min-w-0 truncate @4xl/header:col-start-3 @4xl/header:px-2"
+                    className={cn('min-w-0 truncate', headerGrid.title)}
                 >
                     {title.label}
                 </BreadcrumbPage>

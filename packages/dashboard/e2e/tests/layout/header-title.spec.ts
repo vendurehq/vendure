@@ -6,6 +6,9 @@ import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+/** The least width of a title in px: room for one or two words. */
+const MIN_TITLE_WIDTH = 80;
+
 const LONG_NAME = 'Acme Industrial Supply and Workshop Equipment Trading Company of North America';
 
 const header = (page: Page) => page.locator('[data-slot="app-shell-header"]');
@@ -73,8 +76,8 @@ test.describe('Page title in the header', () => {
         );
     }
 
-    /** The parts of the header do not touch, and the title keeps room for some words. */
-    async function expectNoOverlap(page: Page, width: number) {
+    /** The title is after the trail and keeps room for some words, and no part leaves the window. */
+    async function expectReadable(page: Page, width: number) {
         const [left, middle, right] = await Promise.all([
             // The last crumb, which can stick out of the box of the list
             box(trail(page).locator('[data-slot="breadcrumb-item"]').last()),
@@ -82,16 +85,26 @@ test.describe('Page title in the header', () => {
             box(actions(page)),
         ]);
         expect(left.right).toBeLessThanOrEqual(middle.x);
-        // Actions that do not fit are on their own row
-        if (right.y < middle.y + middle.height) {
-            expect(middle.right).toBeLessThanOrEqual(right.x);
-        }
-        expect(middle.width).toBeGreaterThan(80);
+        expect(middle.width).toBeGreaterThan(MIN_TITLE_WIDTH);
         expect(middle.right).toBeLessThanOrEqual(width);
         expect(right.right).toBeLessThanOrEqual(width);
         // The nav menu crumb keeps its whole label
         const menu = trail(page).locator('[data-swap="in"]');
         expect(await menu.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+        return { middle, right };
+    }
+
+    /** The actions are on the row of the title, after it. */
+    async function expectActionsBesideTitle(page: Page, width: number) {
+        const { middle, right } = await expectReadable(page, width);
+        expect(right.y).toBeLessThan(middle.y + middle.height);
+        expect(middle.right).toBeLessThanOrEqual(right.x);
+    }
+
+    /** The actions do not fit next to the title and are on their own row. */
+    async function expectActionsBelowTitle(page: Page, width: number) {
+        const { middle, right } = await expectReadable(page, width);
+        expect(right.y).toBeGreaterThanOrEqual(middle.y + middle.height);
     }
 
     test.beforeEach(async ({ page }) => {
@@ -165,11 +178,14 @@ test.describe('Page title in the header', () => {
         await expect(title(page)).toContainText(LONG_NAME);
         await expect(actions(page)).toBeVisible();
 
-        for (const width of [1440, 1160, 1024]) {
+        for (const width of [1440, 1160]) {
             await page.setViewportSize({ width, height: 900 });
-            await expectNoOverlap(page, width);
+            await expectActionsBesideTitle(page, width);
             await saveScreenshot(page, `long-${width}`);
         }
+        await page.setViewportSize({ width: 1024, height: 900 });
+        await expectActionsBelowTitle(page, 1024);
+        await saveScreenshot(page, 'long-1024');
     });
 
     test('shortens a long trail before it hides the title, in dev mode', async ({ page }) => {
@@ -181,11 +197,14 @@ test.describe('Page title in the header', () => {
         await expect(trail(page)).toContainText(LONG_NAME);
         await expect(actions(page)).toBeVisible();
 
-        for (const width of [1440, 1160, 1024, 768]) {
+        for (const width of [1440, 1160, 1024]) {
             await page.setViewportSize({ width, height: 900 });
-            await expectNoOverlap(page, width);
+            await expectActionsBesideTitle(page, width);
             await saveScreenshot(page, `trail-${width}`);
         }
+        await page.setViewportSize({ width: 768, height: 900 });
+        await expectActionsBelowTitle(page, 768);
+        await saveScreenshot(page, 'trail-768');
     });
 
     test('keeps the title in the trail on a phone and on a list page', async ({ page }) => {

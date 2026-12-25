@@ -17,10 +17,12 @@ import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actio
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
 
+import { headerGrid } from './header-grid.js';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {
@@ -160,20 +162,16 @@ export function AppLayout() {
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
                     <PageActionsSlotContext.Provider value={pageActionsSlot}>
-                        {/*
-                         * In a header of 896px or more, a grid centers the page title on the content area. The
-                         * columns are the sidebar toggle, the breadcrumb trail, the title, and two for the
-                         * actions. The two `1fr` columns keep the sides equal, and the fourth column balances
-                         * the toggle: it is narrower by the 4px that the end padding of the header has more
-                         * than the start. When a side needs more than its share, the title moves aside, and
-                         * then truncates.
-                         *
-                         * A narrower header has no room for that next to a page's actions: the title stays in
-                         * the trail, and actions that do not fit next to it wrap to their own row.
-                         */}
-                        <div className="@container/header sticky top-0 z-10 shrink-0">
-                            <AppShellHeader className="h-auto min-h-13 flex-wrap gap-y-0 @4xl/header:grid @4xl/header:grid-cols-[--spacing(12.25)_minmax(auto,1fr)_minmax(0,auto)_--spacing(11.25)_minmax(auto,1fr)]">
-                                <div className="flex h-13 flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 sm:basis-96 @4xl/header:contents">
+                        <div className={cn(headerGrid.container, 'sticky top-0 z-10 shrink-0')}>
+                            <AppShellHeader
+                                className={cn('h-auto min-h-13 flex-wrap gap-y-0', headerGrid.columns)}
+                            >
+                                <div
+                                    className={cn(
+                                        'flex h-13 flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 sm:basis-96',
+                                        headerGrid.group,
+                                    )}
+                                >
                                     <div className="flex shrink-0 items-center gap-1.5">
                                         <Tooltip>
                                             <TooltipTrigger
@@ -197,10 +195,17 @@ export function AppLayout() {
                                     <GeneratedBreadcrumbs />
                                 </div>
                                 {/*
-                                 * The box grows to the left when the actions arrive. It draws nothing itself,
-                                 * and as an invisible box it does not count as a layout shift.
+                                 * `invisible` is for this box only, not for the toolbar items and the page
+                                 * actions in it. The box grows to the left when the page actions arrive, and
+                                 * the browser reports that as a layout shift of the box, although it draws
+                                 * nothing itself. An invisible box is not reported.
                                  */}
-                                <div className="invisible *:visible ms-auto flex h-13 items-center justify-end gap-1.5 max-sm:contents @4xl/header:col-span-2 @4xl/header:col-start-4 @4xl/header:min-w-max">
+                                <div
+                                    className={cn(
+                                        'invisible *:visible ms-auto flex h-13 items-center justify-end gap-1.5 max-sm:contents',
+                                        headerGrid.actions,
+                                    )}
+                                >
                                     <div className="flex items-center justify-end gap-2 shrink-0 empty:hidden">
                                         <ToolbarItems />
                                     </div>

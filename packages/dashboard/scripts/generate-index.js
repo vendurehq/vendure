@@ -31,6 +31,7 @@ const EXCLUDED_PATHS = [
     'components/shared/refresh-icon.tsx',
     'components/shared/rich-text-editor/selection-visibility.ts',
     'components/data-input/money-input-utils.ts',
+    'components/layout/header-grid.ts',
     'components/layout/nav-section-link.ts',
     'components/layout/route-pending.tsx',
     'components/layout/use-resolved-nav-menu.ts',
