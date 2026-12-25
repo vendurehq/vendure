@@ -35,20 +35,20 @@ export function usePriceListMarkets(owner: PriceListOwner | undefined | null) {
     const sellerId = owner?.kind === 'SELLER' ? (owner.sellerId ?? undefined) : scopeSellerId;
     const usesScopeCurrencies =
         scopeSellerId == null && (owner?.kind === 'GLOBAL' || owner?.kind === 'SELLER');
-    const { data } = useQuery({
+    const { data, isLoading: marketsLoading } = useQuery({
         queryKey: ['priceListMarkets', storeId ?? null, scopeKey],
         queryFn: () =>
             scopedApi.query(priceListMarketsDocument, { storeId, options: { take: MARKET_PAGE_SIZE } }),
         // A global scope lists the Markets of a given Store only
         enabled: scopeSellerId == null && (storeId != null || !isGlobal),
     });
-    const { data: sellerData } = useQuery({
+    const { data: sellerData, isLoading: sellerMarketsLoading } = useQuery({
         queryKey: ['priceListSellerMarkets', sellerId ?? null, scopeKey],
         queryFn: () =>
             scopedApi.query(priceListMarketsDocument, { sellerId, options: { take: MARKET_PAGE_SIZE } }),
         enabled: sellerId != null,
     });
-    const { data: currencyData } = useQuery({
+    const { data: currencyData, isLoading: scopeCurrenciesLoading } = useQuery({
         queryKey: ['priceListCurrencyCodes', scopeKey],
         queryFn: () => scopedApi.query(priceListCurrencyCodesDocument, {}),
         enabled: usesScopeCurrencies,
@@ -66,6 +66,8 @@ export function usePriceListMarkets(owner: PriceListOwner | undefined | null) {
             ),
         [usesScopeCurrencies, scopeCurrencies, currencyMarkets],
     );
+    const currencyMarketsLoading = scopeSellerId == null ? marketsLoading : sellerMarketsLoading;
+    const currenciesLoading = usesScopeCurrencies ? scopeCurrenciesLoading : currencyMarketsLoading;
     const ownMarkets = scopeSellerId != null || owner?.kind === 'SELLER' ? sellerMarkets : markets;
-    return { markets: ownMarkets ?? [], currencies };
+    return { markets: ownMarkets ?? [], currencies, currenciesLoading };
 }

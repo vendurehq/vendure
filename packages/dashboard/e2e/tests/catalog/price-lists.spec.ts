@@ -419,12 +419,7 @@ test.describe('price lists', () => {
         await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
         await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
-        // The currency picker closes if its options arrive while it is open
-        const currenciesLoaded = page.waitForResponse(
-            resp => !!resp.request().postData()?.includes('PriceListMarkets') && resp.ok(),
-        );
         await page.getByRole('option', { name: storeCode, exact: true }).click();
-        await currenciesLoaded;
         await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
         await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
         await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
@@ -436,17 +431,31 @@ test.describe('price lists', () => {
 
     // OSS-2005 — a shared new list can have the currencies of every Store
     test('offers a shared new list the currencies of every Store', async ({ page }) => {
-        // The currency picker closes if its options arrive while it is open
-        const currenciesLoaded = page.waitForResponse(
-            resp => !!resp.request().postData()?.includes('PriceListCurrencyCodes') && resp.ok(),
-        );
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'Shared');
-        await currenciesLoaded;
         // EUR is the currency of this run's Store only
         const currency = currencyPicker(page);
         expect(await optionNames(currency)).toEqual(expect.arrayContaining(['Euro (€)', 'US Dollar ($)']));
+    });
+
+    test('enables the currency picker of a new list when its options have arrived', async ({ page }) => {
+        let sendCurrencies = () => {};
+        const held = new Promise<void>(resolve => (sendCurrencies = resolve));
+        await page.route('**/admin-api**', async route => {
+            if (route.request().postData()?.includes('PriceListCurrencyCodes')) {
+                await held;
+            }
+            await route.fallback();
+        });
+        await page.goto('/price-lists/new');
+        const currency = currencyPicker(page);
+        await expect(currency).toBeVisible();
+        await expect(currency).toBeDisabled();
+
+        sendCurrencies();
+        await chooseOption(currency, 'US Dollar ($)');
+        await expect(currency).toContainText('US Dollar ($)');
     });
 });
 
@@ -503,17 +512,12 @@ test.describe('price lists of a Seller', () => {
         const { page, close } = await fixtures.signIn(browser, adminEmail);
         try {
             await setDashboardScope(page, { kind: 'SELLER', sellerId });
-            // The currency picker closes if its options arrive while it is open
-            const currenciesLoaded = page.waitForResponse(
-                resp => !!resp.request().postData()?.includes('PriceListMarkets') && resp.ok(),
-            );
             await page.goto('/price-lists/new');
             await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
             // The owner is named, although the administrator can't list Sellers
             await expect(page.getByTestId('price-list-owner')).toHaveText(sellerName);
             // The currencies are those of the Seller's Markets, and the picker offers those of the
             // list's currency
-            await currenciesLoaded;
             const currency = currencyPicker(page);
             await expect
                 .poll(() => currencyOptions(currency))
