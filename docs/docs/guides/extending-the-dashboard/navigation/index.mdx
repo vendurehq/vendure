@@ -423,6 +423,65 @@ Each entry sets exactly one of `url` (the page it opens) and `onSelect` (the act
 
 The title, the group heading and the keywords are passed through the Dashboard's translations, like nav menu titles.
 
+### Live search results
+
+Use `commandPaletteSources` when the entries are not known in advance, for example to find records on the server. The palette calls the `search` function of each source and lists the results after its pages:
+
+```tsx title="src/plugins/reviews/dashboard/index.tsx"
+import { api, defineDashboardExtension } from '@vendure/dashboard';
+import { Star } from 'lucide-react';
+
+import { reviewSearchDocument } from './reviews.graphql';
+import { getRecentReviews, storeRecentReview } from './recent-reviews';
+
+defineDashboardExtension({
+    commandPaletteSources: [
+        {
+            id: 'reviews',
+            title: 'Reviews',
+            requiresPermission: 'ReadCatalog',
+            // Optional: lets the administrator narrow the results
+            filter: {
+                label: 'Review state',
+                options: [
+                    { value: 'pending', label: 'Pending' },
+                    { value: 'approved', label: 'Approved' },
+                ],
+            },
+            search: async ({ search, filter }) => {
+                if (!search && !filter) {
+                    return [{ title: 'Recent reviews', items: getRecentReviews() }];
+                }
+                const { productReviews } = await api.query(reviewSearchDocument, { search, state: filter });
+                return [
+                    {
+                        items: productReviews.items.map(review => ({
+                            id: review.id,
+                            title: review.summary,
+                            description: review.authorName,
+                            icon: Star,
+                            url: `/reviews/${review.id}`,
+                        })),
+                    },
+                ];
+            },
+            onEntrySelected: entry => storeRecentReview(entry),
+        },
+    ],
+});
+```
+
+- **`search`**: returns groups of entries. It runs with an empty text when the palette opens, and then a moment after the last keystroke. Return an empty array for an empty text to show nothing. The palette does not filter or sort the results again. Pass the `signal` it receives to `fetch` to cancel a request whose result is no longer needed; the palette ignores such a result in any case.
+- **`filter`**: a row of options above the results. The palette adds "All" in front. While another option is picked, the palette shows only the results of this source. `options` can be a function, which runs each time the palette opens. Use a function when other extensions can add options.
+- **`onEntrySelected`**: runs when the administrator picks an entry, before the entry opens. Use it to store recent items.
+- **`requiresPermission`**: works as for `commandPaletteItems`. The palette never calls `search` for an administrator without the permission.
+
+An entry sets exactly one of `url` and `onSelect`, like an entry of `commandPaletteItems`. It can also have a `description` at the end of the row, and an `icon` or a `thumbnail` (the URL of a small image). Give each entry an `id` that is unique within its group.
+
+Each source shows its own loading, empty and error state, and an error offers a retry. A slow or failing source does not affect the pages or the other sources.
+
+The titles of the source and its groups and the labels of the filter are passed through the Dashboard's translations. The titles and descriptions of the entries are shown as they are.
+
 ### Opening the palette from your own component
 
 The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
