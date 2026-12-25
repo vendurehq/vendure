@@ -1622,6 +1622,7 @@ msgstr "Metadatos"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -4272,6 +4273,8 @@ msgstr "Seleccionar grupo de clientes"
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
 #: src/lib/providers/format-messages.ts
 msgid "No results"
@@ -7053,6 +7056,7 @@ msgid "Buyer"
 msgstr "Comprador"
 
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/command-palette.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -8075,6 +8079,7 @@ msgstr "Agregar grupo de opciones"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
 msgid "All"
 msgstr "Todos"
 
@@ -11681,6 +11686,8 @@ msgid "Review price changes"
 msgstr "Revisar cambios de precio"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
+#: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
 msgstr "No se pudieron cargar los resultados de la búsqueda"

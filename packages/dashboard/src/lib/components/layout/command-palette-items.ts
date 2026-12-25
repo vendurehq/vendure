@@ -3,6 +3,7 @@ import {
     DashboardCommandPaletteItemDefinition,
 } from '@/vdb/framework/extension-api/types/command-palette.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { defaultFilter } from 'cmdk';
 import type { LucideIcon } from 'lucide-react';
 
 import { buildShortcutMap } from './navigation-shortcuts.js';
@@ -60,15 +61,59 @@ export function buildCommandPaletteGroups(
     { extensionItems = [], hasPermissions = () => true, sectionTitles }: CommandPaletteExtensionOptions = {},
 ): CommandPaletteGroup[] {
     const groups = buildNavGroups(resolved);
-    const permitted = extensionItems.filter(item => {
-        if (!item.requiresPermission) {
-            return true;
-        }
-        return hasPermissions(
-            Array.isArray(item.requiresPermission) ? item.requiresPermission : [item.requiresPermission],
-        );
-    });
+    const permitted = extensionItems.filter(item => isPermitted(item, hasPermissions));
     return addExtensionItems(groups, permitted, sectionTitles);
+}
+
+/** Whether the administrator holds ANY of the permissions an entry or a source requires. */
+export function isPermitted(
+    { requiresPermission }: { requiresPermission?: string | string[] },
+    hasPermissions: (permissions: string[]) => boolean,
+) {
+    if (!requiresPermission) {
+        return true;
+    }
+    return hasPermissions(Array.isArray(requiresPermission) ? requiresPermission : [requiresPermission]);
+}
+
+/**
+ * Keeps the items that match the search, best match first, and orders the groups by their best
+ * match. It uses the matcher of cmdk. The filter built into cmdk's `Command` would match the
+ * results of the command palette sources a second time, and reorder them.
+ */
+export function filterCommandPaletteGroups(
+    groups: CommandPaletteGroup[],
+    search: string,
+    translate: (messageId: string) => string,
+): CommandPaletteGroup[] {
+    if (!search) {
+        return groups;
+    }
+    return groups
+        .map(group => {
+            const matches = group.items
+                .map(item => ({
+                    item,
+                    score: defaultFilter(
+                        item.id,
+                        search,
+                        [
+                            item.title,
+                            ...(item.sectionTitle ? [item.sectionTitle] : []),
+                            ...(item.keywords ?? []),
+                        ].map(text => translate(text)),
+                    ),
+                }))
+                .filter(match => match.score > 0)
+                .sort((a, b) => b.score - a.score);
+            return {
+                group: { ...group, items: matches.map(match => match.item) },
+                score: matches[0]?.score ?? 0,
+            };
+        })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ group }) => group);
 }
 
 /** Sorts by `order` ascending, entries without one last, then by title. */

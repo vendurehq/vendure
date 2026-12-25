@@ -1,0 +1,46 @@
+import { defineDashboardExtension } from '@vendure/dashboard';
+import { Package, User } from 'lucide-react';
+
+interface TestRecord {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    url: string;
+}
+
+// The palette spec answers this URL with `page.route`, so it decides when and how a search ends.
+defineDashboardExtension({
+    commandPaletteSources: [
+        {
+            id: 'e2e-records',
+            title: 'Records',
+            filter: {
+                label: 'Record type',
+                options: () => [
+                    { value: 'product', label: 'Products' },
+                    { value: 'customer', label: 'Customers' },
+                ],
+            },
+            search: async ({ search, filter = '', signal }) => {
+                if (!search && !filter) {
+                    return [];
+                }
+                const params = new URLSearchParams({ search, filter });
+                const response = await fetch(`/e2e-command-palette?${params}`, { signal });
+                if (!response.ok) {
+                    throw new Error(`The search failed with status ${response.status}`);
+                }
+                const records: TestRecord[] = await response.json();
+                return [
+                    {
+                        items: records.map(({ type, ...record }) => ({
+                            ...record,
+                            icon: type === 'customer' ? User : Package,
+                        })),
+                    },
+                ];
+            },
+        },
+    ],
+});
