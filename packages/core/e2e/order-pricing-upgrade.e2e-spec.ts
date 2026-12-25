@@ -693,9 +693,14 @@ describe('Order pricing upgrade from v3', () => {
             );
         }
 
-        it('runs them', async () => {
-            expect((await runMigrations(files, fixture.source)).length).toBe(files.length);
-        });
+        // On MariaDB with TypeORM v0.3, the migrations take longer than the default test timeout.
+        it(
+            'runs them',
+            async () => {
+                expect((await runMigrations(files, fixture.source)).length).toBe(files.length);
+            },
+            V3_FIXTURE_BUILD_TIMEOUT_MS,
+        );
 
         // No v3 release has `channel.taxCountryCode`. A v3 Channel's tax-inclusive prices include
         // the rate of its default tax Zone, which a Market without a tax country keeps.
