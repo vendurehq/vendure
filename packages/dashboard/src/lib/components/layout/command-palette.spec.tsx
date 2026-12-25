@@ -93,12 +93,17 @@ describe('command palette sources', () => {
         await wait();
     }
 
-    /** Types without waiting for the debounce. */
-    async function type(text: string) {
+    /** Changes the search text, without letting any time pass. */
+    function change(text: string) {
         act(() => {
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input(), text);
             input().dispatchEvent(new Event('input', { bubbles: true }));
         });
+    }
+
+    /** Types without waiting for the debounce. */
+    async function type(text: string) {
+        change(text);
         await wait();
     }
 
@@ -301,6 +306,43 @@ describe('command palette sources', () => {
             expect(selected()).toBe('Products');
             await press('Enter');
             expect(navigate).toHaveBeenCalledWith({ to: '/products' });
+        });
+
+        it('shows the same list at once when the administrator clears the search', async () => {
+            const above = heldSearch();
+            const late = heldSearch();
+            await open(recent(above.search, 'above'), recent(late.search, 'late'));
+            await above.answer('', results('Last'));
+            await wait(200);
+            await late.answer('', results('Late'));
+            const opened = ['Last', 'Products', 'Orders', 'Late'];
+            expect(rows()).toEqual(opened);
+
+            await type('orders');
+            await wait(300);
+            expect(rows()).toEqual(['Orders']);
+
+            // No time passes between the change and the check
+            change('');
+            expect(rows()).toEqual(opened);
+            expect(selected()).toBe('Last');
+            await wait(300);
+            expect(rows()).toEqual(opened);
+            expect(above.calls.map(call => call.search)).toEqual(['', 'orders']);
+        });
+
+        it('does not wait again when the search is cleared before a source has answered', async () => {
+            const { search, calls, answer } = heldSearch();
+            await open(recent(search));
+            await type('orders');
+            await wait(300);
+
+            change('');
+            expect(rows()).toEqual(['Products', 'Orders']);
+            expect(calls[0].signal.aborted).toBe(false);
+            await answer('', results('Late'));
+            expect(rows()).toEqual(['Products', 'Orders', 'Late']);
+            expect(selected()).toBe('Products');
         });
 
         it('ends the wait when the administrator types, and acts on the search', async () => {

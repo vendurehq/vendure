@@ -60,6 +60,9 @@ function resolveFilterOptions({ id, filter }: DashboardCommandPaletteSourceDefin
  *
  * The search and the filter are part of the query key, so a late answer to an old search is
  * never shown for the current one.
+ *
+ * The answer of a source with `abovePagesWithoutSearch` to the empty search is kept while the
+ * palette is open, so the list is complete at once when the administrator clears the search.
  */
 export function useCommandPaletteSources(
     sources: DashboardCommandPaletteSourceDefinition[],
@@ -79,34 +82,51 @@ export function useCommandPaletteSources(
     const filter = pickedSource && picked?.filter;
     const activeSources = pickedSource ? [pickedSource] : sources;
 
-    const results = useQueries({
-        queries: activeSources.map(source => ({
-            queryKey: ['commandPaletteSource', paletteId, source.id, search, filter ?? null],
-            queryFn: async ({ signal }: { signal: AbortSignal }) => {
-                try {
-                    const groups = await source.search({ search, filter, signal });
-                    return groups.filter(group => group.items.length > 0);
-                } catch (error) {
-                    if (!signal.aborted) {
-                        // eslint-disable-next-line no-console
-                        console.error(`[Dashboard] The command palette source "${source.id}" failed.`, error);
-                    }
-                    throw error;
+    const isEmptySearch = search === '' && filter === undefined;
+    // Queries that stay mounted, so that their answers are not dropped while another search runs
+    const keptSources = isEmptySearch ? [] : sources.filter(source => source.abovePagesWithoutSearch);
+
+    const toQuery = (
+        source: DashboardCommandPaletteSourceDefinition,
+        options: { search: string; filter?: string; enabled: boolean },
+    ) => ({
+        queryKey: ['commandPaletteSource', paletteId, source.id, options.search, options.filter ?? null],
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+            try {
+                const groups = await source.search({
+                    search: options.search,
+                    filter: options.filter,
+                    signal,
+                });
+                return groups.filter(group => group.items.length > 0);
+            } catch (error) {
+                if (!signal.aborted) {
+                    // eslint-disable-next-line no-console
+                    console.error(`[Dashboard] The command palette source "${source.id}" failed.`, error);
                 }
-            },
-            enabled,
-            // Opts out of `keepPreviousData`, which `app-providers.tsx` sets as the default of the
-            // Dashboard's QueryClient: it would show the results of the previous search.
-            placeholderData: undefined,
-            // The palette offers a retry, so a failure shows at once
-            retry: false,
-            // A source may not need the network
-            networkMode: 'always' as const,
-            staleTime: Infinity,
-            gcTime: 0,
-            // The entries can hold functions and components
-            structuralSharing: false,
-        })),
+                throw error;
+            }
+        },
+        enabled: options.enabled,
+        // Opts out of `keepPreviousData`, which `app-providers.tsx` sets as the default of the
+        // Dashboard's QueryClient: it would show the results of the previous search.
+        placeholderData: undefined,
+        // The palette offers a retry, so a failure shows at once
+        retry: false,
+        // A source may not need the network
+        networkMode: 'always' as const,
+        staleTime: Infinity,
+        gcTime: 0,
+        // The entries can hold functions and components
+        structuralSharing: false,
+    });
+
+    // The active sources come first: the states below read their results by index
+    const results = useQueries({
+        queries: [
+            ...activeSources.map(source => toQuery(source, { search, filter, enabled })),
+            ...keptSources.map(source => toQuery(source, { search: '', enabled: true })),
+        ],
     });
 
     const states = activeSources.map((source, index) => {
@@ -137,38 +157,34 @@ export function useCommandPaletteSources(
 
 /**
  * Splits the states into those above and those below the pages. Only an empty search without a
- * picked filter (`isActive`) has sources above the pages: those with `abovePagesWithoutSearch`
- * that answered in time.
+ * picked filter (`isEmptySearch`) has sources above the pages: those with
+ * `abovePagesWithoutSearch` that answered in time.
  *
- * `isPending` is true while the palette waits for them and must draw no rows. After that the
- * places are fixed until the search changes: a source that answers later goes below, so the
- * pages do not move and Enter opens the row that was selected.
+ * `isPending` is true while the palette waits for them and must draw no rows. The time runs once,
+ * from the moment the palette is ready (`isReady`), so a cleared search does not wait again.
+ * After the first list the places are fixed until the palette closes: a source that answers
+ * later goes below, so the pages do not move and Enter opens the row that was selected.
  */
-export function useSourcePlaces(states: CommandPaletteSourceState[], isActive: boolean) {
+export function useSourcePlaces(
+    states: CommandPaletteSourceState[],
+    { isReady, isEmptySearch }: { isReady: boolean; isEmptySearch: boolean },
+) {
+    const isActive = isReady && isEmptySearch;
     const [aboveIds, setAboveIds] = React.useState<string[]>();
     const [isTimeUp, setIsTimeUp] = React.useState(false);
 
     React.useEffect(() => {
-        if (!isActive) {
+        if (!isReady) {
             return;
         }
         const timeout = setTimeout(() => setIsTimeUp(true), ABOVE_PAGES_WAIT_MS);
-        return () => {
-            clearTimeout(timeout);
-            setIsTimeUp(false);
-        };
-    }, [isActive]);
+        return () => clearTimeout(timeout);
+    }, [isReady]);
 
     const candidates = isActive ? states.filter(({ source }) => source.abovePagesWithoutSearch) : [];
     // Set during the render, so that no other order is drawn before it
-    if (!isActive && aboveIds) {
-        setAboveIds(undefined);
-    } else if (isActive && !aboveIds) {
-        if (isTimeUp || candidates.every(({ status }) => status !== 'loading')) {
-            setAboveIds(
-                candidates.filter(({ status }) => status === 'success').map(({ source }) => source.id),
-            );
-        }
+    if (isActive && !aboveIds && (isTimeUp || candidates.every(({ status }) => status !== 'loading'))) {
+        setAboveIds(candidates.filter(({ status }) => status === 'success').map(({ source }) => source.id));
     }
 
     const isAbove = ({ source }: CommandPaletteSourceState) => isActive && !!aboveIds?.includes(source.id);

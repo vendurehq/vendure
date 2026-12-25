@@ -214,29 +214,34 @@ test.describe('Dashboard shell sidebar', () => {
         await page.goto('/');
         await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
 
-        // The height of the dialog in each frame, from the first one that shows it
-        const heights = await page.evaluate(async () => {
-            document.body.dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
-            );
+        // Records the height of the dialog in each frame, from the first one that shows it
+        const heights = await page.evaluateHandle(() => {
             const seen = new Set<number>();
-            const end = performance.now() + 600;
-            while (performance.now() < end) {
-                await new Promise(resolve => requestAnimationFrame(resolve));
+            const sample = () => {
                 const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
                 if (dialog) {
                     seen.add(dialog.offsetHeight);
                 }
-            }
-            return [...seen];
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+            return seen;
         });
-        expect(heights).toHaveLength(1);
+        await page.keyboard.press('ControlOrMeta+k');
 
         const options = page.getByRole('dialog', { name: 'Search the Dashboard' }).getByRole('option');
         await expect(options.nth(0)).toContainText('Laptop');
         await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
         await expect(options.nth(1)).toContainText('Hayden Zieme');
         await expect(options.nth(2)).toContainText('Home');
+        // One more frame, so that the list with its rows is in the record too
+        const seen = await heights.evaluate(
+            set =>
+                new Promise<number[]>(resolve =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve([...set]))),
+                ),
+        );
+        expect(seen).toHaveLength(1);
         await saveScreenshot(page, 'command-palette-recent', { fullPage: false });
     });
 });

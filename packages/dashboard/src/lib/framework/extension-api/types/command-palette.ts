@@ -397,9 +397,12 @@ export interface DashboardCommandPaletteSourceDefinition {
      * Lists the entries that `search` returns for an empty text above the pages, for example
      * recent items. The first of them is then selected when the palette opens.
      *
-     * The palette waits up to 200 ms for these entries before it draws the list. Entries that
-     * arrive later are listed below the pages, so that the pages do not move. Read recent items
-     * from the browser's storage rather than from the server.
+     * When it opens, the palette waits up to 200 ms for these entries before it draws the list.
+     * Entries that arrive later are listed below the pages, so that the pages do not move. Read
+     * recent items from the browser's storage rather than from the server.
+     *
+     * The palette calls `search` with an empty text once for each opening, and shows the same
+     * entries again when the administrator clears the search.
      *
      * @default false
      */

@@ -64,6 +64,13 @@ function isPaletteShortcut(event: KeyboardEvent) {
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
 
 /**
+ * A minimum height equal to the maximum height that `CommandList` of `@vendure-io/ui` has in a
+ * dialog (`in-data-command-palette:max-h-95`). The list then has one height while it waits for
+ * its rows and after that.
+ */
+const FULL_LIST_HEIGHT = 'min-h-95';
+
+/**
  * @description
  * Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
  * Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
@@ -189,7 +196,10 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
     const [value, setValue] = React.useState('');
     const rootRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
-    const places = useSourcePlaces(states, extensionsLoaded && query === '' && !isFiltered);
+    const places = useSourcePlaces(states, {
+        isReady: extensionsLoaded,
+        isEmptySearch: query === '' && !isFiltered,
+    });
     const rowValues = places.isPending
         ? []
         : [
@@ -284,8 +294,7 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                 }}
             />
             <CommandPaletteSourceFilters states={states} onPointerPick={() => inputRef.current?.focus()} />
-            {/* The maximum height of the list, so that the dialog keeps its size after the wait */}
-            <CommandList className={places.canWait ? 'min-h-95' : undefined}>
+            <CommandList className={places.canWait ? FULL_LIST_HEIGHT : undefined}>
                 {emptyMessage ? <CommandEmpty>{emptyMessage}</CommandEmpty> : null}
                 {places.isPending ? null : (
                     <>

@@ -107,6 +107,15 @@ function isPartOfWord(words: string[], searchWord: string) {
  * How well an item matches the words of a search, or 0 when one of them does not match. Each
  * word must start a word of the title, a keyword or the section title, or be a part of a word
  * of the title or a keyword. The words can be in any order.
+ *
+ * For a search of one word, the scores are, best first:
+ * - 6: the search is the whole title
+ * - 5: the title starts with the search
+ * - 4, 3, 2: the search starts a word of the title, of a keyword, of the section title
+ * - 1: the search is a part of a word of the title or of a keyword
+ *
+ * For more words, the scores of the words (4 to 1) are added up. The extra 2 or 1 for the
+ * title is added once, when the words together are the title or its start.
  */
 function scoreItem(item: CommandPaletteItem, searchWords: string[], translate: (id: string) => string) {
     const title = toWords(translate(item.title));

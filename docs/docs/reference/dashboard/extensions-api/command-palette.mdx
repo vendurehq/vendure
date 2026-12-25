@@ -136,9 +136,12 @@ record.
 Lists the entries that `search` returns for an empty text above the pages, for example
 recent items. The first of them is then selected when the palette opens.
 
-The palette waits up to 200 ms for these entries before it draws the list. Entries that
-arrive later are listed below the pages, so that the pages do not move. Read recent items
-from the browser's storage rather than from the server.
+When it opens, the palette waits up to 200 ms for these entries before it draws the list.
+Entries that arrive later are listed below the pages, so that the pages do not move. Read
+recent items from the browser's storage rather than from the server.
+
+The palette calls `search` with an empty text once for each opening, and shows the same
+entries again when the administrator clears the search.
 ### hideNoResults
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}   />
@@ -167,7 +170,7 @@ never called for an administrator without them.
 </div>
 ## CommandPaletteProvider
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="80" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="87" packageName="@vendure/dashboard" since="4.0.0" />
 
 Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
 Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
@@ -188,7 +191,7 @@ Parameters
 
 ## CommandPaletteTrigger
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="142" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="149" packageName="@vendure/dashboard" since="4.0.0" />
 
 A search field which opens the ⌘K command palette. The Dashboard draws it at the top of
 the sidebar; an extension can place another one, for example in the top bar as a toolbar
