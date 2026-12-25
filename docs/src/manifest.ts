@@ -274,6 +274,16 @@ const manifestInput: DocsPackageManifestInput = {
                 {
                     title: 'Updating',
                     slug: 'updating',
+                    // The guides for the upgrade to v4 that run on v3
+                    children: [
+                        {
+                            file: file(
+                                'docs/guides/developer-guide/updating/preparing-the-order-prices-for-v4.mdx',
+                            ),
+                            slug: 'preparing-the-order-prices-for-v4',
+                            title: 'Preparing the Order Prices for v4',
+                        },
+                    ],
                     file: file('docs/guides/developer-guide/updating/index.mdx'),
                 },
                 {
