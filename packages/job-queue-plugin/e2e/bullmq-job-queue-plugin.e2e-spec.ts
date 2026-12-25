@@ -112,10 +112,6 @@ describe('BullMQJobQueuePlugin', () => {
         await new Promise(resolve => setTimeout(resolve, 100));
     });
 
-    it('works', () => {
-        expect(1).toBe(1);
-    });
-
     // #5558 — Admin API job queries should find BullMQ jobs that have a custom jobId
     describe('jobs with a custom jobId', () => {
         let customJobId: string;

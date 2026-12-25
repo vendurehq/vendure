@@ -334,10 +334,6 @@ describe('Entity hydration', () => {
         it('Variant of orderLine 2 has a price', async () => {
             expect(order!.lines[1].productVariant.priceWithTax).toBeGreaterThan(0);
         });
-
-        it('Variant of orderLine 3 has a price', async () => {
-            expect(order!.lines[1].productVariant.priceWithTax).toBeGreaterThan(0);
-        });
     });
 
     // https://github.com/vendurehq/vendure/issues/4935

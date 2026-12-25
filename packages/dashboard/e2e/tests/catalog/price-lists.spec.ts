@@ -114,7 +114,13 @@ test.describe('price lists', () => {
         // A list for a customer group belongs to a Store: a shared list is for every buyer
         await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Store');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        // The currencies come with the Markets of the Store. The currency picker closes if they
+        // arrive while it is open
+        const marketsLoaded = page.waitForResponse(
+            resp => !!resp.request().postData()?.includes('PriceListMarkets') && resp.ok(),
+        );
         await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await marketsLoaded;
         await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
         const field = (label: string) =>
             page.locator('[data-slot="field"]').filter({ hasText: label }).first();

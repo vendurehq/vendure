@@ -57,7 +57,6 @@ describe('Plugins', () => {
 
     it('can modify the config in configure()', () => {
         const configService = server.app.get(ConfigService);
-        expect(configService instanceof ConfigService).toBe(true);
         expect(configService.defaultLanguageCode).toBe(LanguageCode.zh);
     });
 

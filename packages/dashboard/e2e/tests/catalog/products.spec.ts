@@ -134,14 +134,6 @@ test.describe('Product detail features', () => {
         }
     });
 
-    test('should display product variants table', async ({ page }) => {
-        // Navigate to the seeded "Laptop" product which has variants
-        await navigateToLaptopProduct(page);
-
-        // The "Manage variants" button should be visible for the Laptop product
-        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
-    });
-
     // OSS-1953 — after going back from one product straight to another, the variants table shows only
     // the variants of the current product, with no selection
     test.describe('variants table after going back directly to another product', () => {

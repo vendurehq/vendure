@@ -48,22 +48,10 @@ describe('GraphiQLPlugin', () => {
                 const url = serviceInstance.getAdminApiUrl();
                 expect(url).toBe('/admin-api');
             });
-
-            it('should use default path if not specified', () => {
-                configService.apiOptions.adminApiPath = 'admin-api';
-                const url = serviceInstance.getAdminApiUrl();
-                expect(url).toBe('/admin-api');
-            });
         });
 
         describe('getShopApiUrl', () => {
             it('should return the shop API URL', () => {
-                configService.apiOptions.shopApiPath = 'shop-api';
-                const url = serviceInstance.getShopApiUrl();
-                expect(url).toBe('/shop-api');
-            });
-
-            it('should use default path if not specified', () => {
                 configService.apiOptions.shopApiPath = 'shop-api';
                 const url = serviceInstance.getShopApiUrl();
                 expect(url).toBe('/shop-api');

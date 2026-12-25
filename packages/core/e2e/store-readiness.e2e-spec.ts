@@ -1312,7 +1312,6 @@ describe('storeReadiness', () => {
         `);
         const zoneId = zones.items[0].id;
         adminClient.setSalesChannelToken(null);
-        adminClient.setSalesChannelToken(null);
         const { createZone: emptyGlobalZone } = await adminClient.query(gql`
             mutation {
                 createZone(input: { name: "Empty Global Readiness Zone" }) {
@@ -1420,7 +1419,6 @@ describe('storeReadiness', () => {
         await adminClient.asUserWithCredentials('multi-store-readiness@example.test', 'test');
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
-        adminClient.setSalesChannelToken(null);
         adminClient.setSalesChannelToken(null);
         try {
             // 1. Headerless call checks exactly the 2 Stores with ReadSettings and leaks no unscoped findings
@@ -1611,7 +1609,6 @@ describe('storeReadiness', () => {
 
             const after = await missingPrices();
             expect(after).toMatchObject({ items: [{ id: 'T_2' }], totalItems: 1 });
-            expect(after.items).toHaveLength(1);
             expect((await chfFinding())?.missingPrices?.totalItems).toBe(1);
 
             // A Store administrator reads the Market only through the Store

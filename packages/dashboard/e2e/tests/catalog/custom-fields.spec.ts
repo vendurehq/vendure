@@ -1042,7 +1042,10 @@ test.describe('Store-scoped custom fields in All Stores', () => {
                 await expect(noteItem(page).getByTestId('store-scoped-hint')).toContainText(storeCode);
                 await noteInput(page).fill('Edited note');
                 await save(page, 'Update', 'Successfully updated');
-                expect((await readInStore(record, id)).customFields.storeNote).toBe('Edited note');
+                // The message of the first save can still be on screen, so it does not show the end of this one
+                await expect
+                    .poll(async () => (await readInStore(record, id)).customFields.storeNote)
+                    .toBe('Edited note');
             });
         });
     }

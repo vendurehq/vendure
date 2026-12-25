@@ -466,13 +466,12 @@ describe('@vendure/email', () => {
     describe('Stores', () => {
         const type = 'admin-invite';
         let storeA: { storeId: string; token: string };
-        let storeB: { storeId: string; token: string };
 
         beforeAll(async () => {
             adminClient.setSalesChannelToken(null);
             await adminClient.asSuperAdmin();
             storeA = await createStore(adminClient, { code: 'email-store-a' });
-            storeB = await createStore(adminClient, { code: 'email-store-b' });
+            await createStore(adminClient, { code: 'email-store-b' });
         });
 
         afterAll(async () => {
@@ -545,7 +544,6 @@ describe('@vendure/email', () => {
                 input: { type, storeCode: 'email-store-b', scope: 'STORE' },
             });
             expect(other.previewEmail.subject).toBe('For all Stores');
-            expect(storeB.storeId).toBeDefined();
         });
     });
 

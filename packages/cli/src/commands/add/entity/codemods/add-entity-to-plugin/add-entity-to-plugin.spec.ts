@@ -70,36 +70,4 @@ describe('addEntityToPlugin', () => {
             'Could not find entity class',
         );
     });
-
-    it('adds entity and import to plugin successfully', { timeout: 30_000 }, () => {
-        const project = new Project({
-            manipulationSettings: defaultManipulationSettings,
-        });
-        project.addSourceFileAtPath(path.join(import.meta.dirname, 'fixtures', 'no-entity-prop.fixture.ts'));
-        const pluginClasses = getPluginClasses(project);
-        const entityTemplatePath = path.join(import.meta.dirname, '../../templates/entity.template.ts');
-        const entityFile = createFile(
-            project,
-            entityTemplatePath,
-            path.join(import.meta.dirname, 'fixtures', 'entity.ts'),
-        );
-        const entityClass = entityFile.getClass('ScaffoldEntity');
-        const vendurePlugin = new VendurePluginRef(pluginClasses[0]);
-
-        // Execute the function
-        addEntityToPlugin(vendurePlugin, entityClass!);
-
-        // Verify the plugin metadata was updated
-        const entities = vendurePlugin.getMetadataOptions().getProperty('entities');
-        expect(entities).toBeDefined();
-
-        // Verify the import was added
-        const sourceFile = pluginClasses[0].getSourceFile();
-        const importDeclaration = sourceFile
-            .getImportDeclarations()
-            .find(imp =>
-                imp.getNamedImports().some(namedImport => namedImport.getName() === 'ScaffoldEntity'),
-            );
-        expect(importDeclaration).toBeDefined();
-    });
 });

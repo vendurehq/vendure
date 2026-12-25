@@ -268,7 +268,6 @@ describe('Duplicating entities', () => {
 
         duplicateEntityGuard.assertSuccess(duplicateEntity);
 
-        expect(duplicateEntity.newEntityId).toBeDefined();
         newEntityId = duplicateEntity.newEntityId;
     });
 
@@ -739,8 +738,6 @@ describe('Duplicating entities', () => {
                 });
 
                 duplicateEntityGuard.assertSuccess(duplicateEntity);
-
-                expect(duplicateEntity.newEntityId).toBeDefined();
 
                 duplicatedCollectionId = duplicateEntity.newEntityId;
             });

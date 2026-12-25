@@ -329,7 +329,6 @@ describe('transformDocumentNodeInSource', () => {
 
         // Check that indentation is present (4 spaces for base indentation)
         expect(result).toMatch(/\n {4}query Product/);
-        expect(result).toMatch(/\n {4}/);
     });
 
     it('should not transform if source does not match inline pattern', () => {

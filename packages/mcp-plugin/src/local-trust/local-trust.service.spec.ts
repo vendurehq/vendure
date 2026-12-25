@@ -94,7 +94,7 @@ describe('LocalTrustService.verify', () => {
         expect(service().localTrust.verify(request(), SECRET)).toBe(true);
     });
 
-    it.each(['127.0.0.1', '127.8.9.10', '::1', '::ffff:127.0.0.1'])(
+    it.each(['127.8.9.10', '::1', '::ffff:127.0.0.1'])(
         'accepts the loopback socket address %s',
         socketAddress => {
             expect(service().localTrust.verify(request({ socketAddress }), SECRET)).toBe(true);

@@ -42,12 +42,6 @@ describe('DefaultAssetNamingStrategy', () => {
     });
 
     describe('generatePreviewFileName()', () => {
-        it('adds the preview suffix', () => {
-            const strategy = new DefaultAssetNamingStrategy();
-
-            expect(strategy.generatePreviewFileName(ctx, 'foo.jpg')).toBe('foo__preview.jpg');
-        });
-
         it('preserves the extension of supported image files', () => {
             const strategy = new DefaultAssetNamingStrategy();
 

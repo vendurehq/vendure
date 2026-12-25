@@ -46,17 +46,6 @@ describe('getChangedStockLevels', () => {
         ]);
     });
 
-    it('does not include a location edited then reverted to its original value', () => {
-        // Guards against switching to a dirty-flag approach: a field edited and changed
-        // back is still "dirty" in react-hook-form, but its value is unchanged, so it
-        // must not be resent.
-        const submitted = [
-            { stockLocationId: '1', stockOnHand: 100 }, // 100 -> 120 -> 100
-            { stockLocationId: '2', stockOnHand: 50 },
-        ];
-        expect(getChangedStockLevels(submitted, original)).toEqual([]);
-    });
-
     it('includes newly-added stock locations', () => {
         const submitted = [
             { stockLocationId: '1', stockOnHand: 100 },

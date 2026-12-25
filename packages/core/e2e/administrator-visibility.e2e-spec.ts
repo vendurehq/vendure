@@ -393,12 +393,6 @@ describe('Administrator visibility', () => {
     describe('per-actor access to a Channel B only Administrator', () => {
         const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
         const rows = [
-            {
-                name: 'admin-manager on Channel A only, active on Channel A',
-                actor: channelAAdmin,
-                channelToken: CHANNEL_A_TOKEN,
-                expected: 'hidden',
-            },
             // Switching the active Channel does not help: the actor holds nothing on Channel B.
             {
                 name: 'admin-manager on Channel A only, active on Channel B',

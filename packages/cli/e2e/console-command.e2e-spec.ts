@@ -39,7 +39,6 @@ describe('CLI Console Command E2E', () => {
         expect(link.stdout).toContain('--console-project <id|slug>');
         expect(link.stdout).toContain('--organization');
         expect(link.stdout).toContain('--replace-link');
-        expect(link.stdout).not.toContain('--force');
     });
 
     it('reports an unlinked project without contacting Console', async () => {

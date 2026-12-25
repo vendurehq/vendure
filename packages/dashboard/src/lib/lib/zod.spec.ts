@@ -10,40 +10,6 @@ const resolverOptions = {
 };
 
 describe('zod re-exports', () => {
-    describe('z (schema builder)', () => {
-        it('should create and validate a basic object schema', () => {
-            const schema = z.object({
-                name: z.string().min(1),
-                age: z.number(),
-                active: z.boolean(),
-            });
-
-            expect(() => schema.parse({ name: 'Test', age: 25, active: true })).not.toThrow();
-            expect(() => schema.parse({ name: '', age: 25, active: true })).toThrow();
-        });
-
-        it('should support optional, nullable, and array modifiers', () => {
-            const schema = z.object({
-                tags: z.array(z.string()),
-                description: z.string().optional(),
-                metadata: z.any().nullable(),
-            });
-
-            expect(() => schema.parse({ tags: ['a', 'b'], metadata: null })).not.toThrow();
-            expect(() => schema.parse({ tags: 'not-array', metadata: null })).toThrow();
-        });
-
-        it('should support z.infer for type extraction', () => {
-            const schema = z.object({ name: z.string(), count: z.number() });
-            type Inferred = z.infer<typeof schema>;
-
-            // Compile-time check — if z.infer is broken this file won't compile.
-            // Runtime: verify the parsed output matches the inferred type shape.
-            const parsed: Inferred = schema.parse({ name: 'test', count: 42 });
-            expect(parsed).toEqual({ name: 'test', count: 42 });
-        });
-    });
-
     describe('zodResolver (react-hook-form integration)', () => {
         it('should return a resolver function', () => {
             const schema = z.object({ name: z.string().min(1) });

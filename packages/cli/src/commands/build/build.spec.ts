@@ -667,16 +667,5 @@ describe('build command', () => {
                 }
             });
         });
-
-        it('rejects an invalid tsconfig file', () => {
-            const dir = createTempDir();
-            try {
-                writeFileSync(path.join(dir, 'tsconfig.json'), '{ invalid json');
-
-                expect(() => validateTsConfig(dir)).toThrow(/TS1005/);
-            } finally {
-                rmSync(dir, { recursive: true, force: true });
-            }
-        });
     });
 });

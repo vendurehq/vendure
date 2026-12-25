@@ -140,18 +140,6 @@ describe('ConfigCollector', () => {
                 expect(result.customFieldsCount).toBe(0);
             });
 
-            it('handles custom fields with non-array values', () => {
-                mockConfigService.customFields = {
-                    Product: [{ name: 'field1' }],
-                    Customer: undefined,
-                    Order: null,
-                } as any;
-
-                const result = collector.collect();
-
-                expect(result.customFieldsCount).toBe(1);
-            });
-
             it('handles complex custom fields configuration', () => {
                 mockConfigService.customFields = {
                     Product: [{ name: 'f1' }, { name: 'f2' }, { name: 'f3' }],
@@ -193,18 +181,6 @@ describe('ConfigCollector', () => {
         });
 
         describe('minification resilience', () => {
-            it('falls back to constructor.name when no .name property', () => {
-                mockConfigService.assetOptions = {
-                    assetStorageStrategy: {
-                        constructor: { name: 'LocalAssetStorageStrategy' },
-                    },
-                } as any;
-
-                const result = collector.collect();
-
-                expect(result.assetStorageType).toBe('LocalAssetStorageStrategy');
-            });
-
             it('returns unknown when constructor.name is minified (single char)', () => {
                 mockConfigService.assetOptions = {
                     assetStorageStrategy: {

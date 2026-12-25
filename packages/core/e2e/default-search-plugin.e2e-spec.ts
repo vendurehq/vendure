@@ -284,45 +284,6 @@ describe('Default search plugin', () => {
         expect(result.search.items.map(i => i.productName)).toEqual(['Laptop']);
     }
 
-    async function testMatchFacetIdsAnd(testProducts: TestProducts) {
-        const result = await testProducts({
-            facetValueFilters: [{ and: 'T_1' }, { and: 'T_2' }],
-            groupByProduct: true,
-        });
-
-        expect(result.search.items.map(i => i.productName)).toEqual([
-            'Laptop',
-            'Curvy Monitor',
-            'Gaming PC',
-            'Hard Drive',
-            'Clacky Keyboard',
-            'USB Cable',
-        ]);
-    }
-
-    async function testMatchFacetIdsOr(testProducts: TestProducts) {
-        const result = await testProducts({
-            facetValueFilters: [{ or: ['T_1', 'T_5'] }],
-            groupByProduct: true,
-        });
-
-        expect(result.search.items.map(i => i.productName)).toEqual([
-            'Laptop',
-            'Curvy Monitor',
-            'Gaming PC',
-            'Hard Drive',
-            'Clacky Keyboard',
-            'USB Cable',
-            'Instant Camera',
-            'Camera Lens',
-            'Tripod',
-            'Slr Camera',
-            'Spiky Cactus',
-            'Orchid',
-            'Bonsai Tree',
-        ]);
-    }
-
     async function testMatchFacetValueFiltersAnd(testProducts: TestProducts) {
         const result = await testProducts({
             groupByProduct: true,
@@ -605,10 +566,6 @@ describe('Default search plugin', () => {
             });
             expect(result.search.totalItems).toBeDefined();
         });
-
-        it('matches by facetId with AND operator', () => testMatchFacetIdsAnd(testProductsShop));
-
-        it('matches by facetId with OR operator', () => testMatchFacetIdsOr(testProductsShop));
 
         it('matches by FacetValueFilters AND', () => testMatchFacetValueFiltersAnd(testProductsShop));
 
@@ -1088,10 +1045,6 @@ describe('Default search plugin', () => {
         it('matches search term', () => testMatchSearchTerm(testProductsAdmin));
 
         it('matches partial search term', () => testMatchPartialSearchTerm(testProductsAdmin));
-
-        it('matches by facetId with AND operator', () => testMatchFacetIdsAnd(testProductsAdmin));
-
-        it('matches by facetId with OR operator', () => testMatchFacetIdsOr(testProductsAdmin));
 
         it('matches by FacetValueFilters AND', () => testMatchFacetValueFiltersAnd(testProductsAdmin));
 

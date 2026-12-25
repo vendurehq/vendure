@@ -4,11 +4,6 @@ import { expect, test } from '@playwright/test';
 // faceted filters (Queue, State) and auto-refresh support.
 
 test.describe('Job Queue', () => {
-    test('should display the job queue page', async ({ page }) => {
-        await page.goto('/job-queue');
-        await expect(page.getByTestId('page-heading')).toBeVisible();
-    });
-
     test('should show the data table with column headers', async ({ page }) => {
         await page.goto('/job-queue');
         await expect(page.getByTestId('page-heading')).toBeVisible();

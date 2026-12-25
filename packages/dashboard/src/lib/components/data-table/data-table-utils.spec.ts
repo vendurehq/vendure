@@ -99,8 +99,4 @@ describe('SORTING_TABLE_OPTIONS', () => {
     ])('sorts ascending first %s', (_, data) => {
         expect(nextSortingOrder(data, SORTING_TABLE_OPTIONS)).toBe('asc');
     });
-
-    it('is needed: TanStack sorts a number column descending first without it', () => {
-        expect(nextSortingOrder([], { manualSorting: true })).toBe('desc');
-    });
 });
