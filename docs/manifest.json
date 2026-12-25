@@ -714,7 +714,7 @@
           "title": "Navigation",
           "slug": "navigation",
           "file": "docs/guides/extending-the-dashboard/navigation/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-25T13:58:01+01:00"
         },
         {
           "title": "Hotspot Editor",
@@ -6391,7 +6391,7 @@
                   "title": "CommandPalette",
                   "slug": "command-palette",
                   "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-25T13:58:01+01:00"
                 },
                 {
                   "title": "Custom Providers",
@@ -6409,7 +6409,7 @@
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-25T13:58:01+01:00"
                 },
                 {
                   "title": "DetailForms",
