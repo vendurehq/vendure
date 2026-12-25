@@ -289,8 +289,8 @@ export interface CommandPaletteSourceFilterOption {
  * @description
  * The filter of a {@link DashboardCommandPaletteSourceDefinition}: a row of options above the
  * results, of which one is always picked. The palette adds an "All" option in front. While
- * another option is picked, the palette shows only the results of this source. Each opening of
- * the palette starts with "All".
+ * another option is picked, the palette shows only the results of this source, and the filters
+ * of the other sources are hidden too. Each opening of the palette starts with "All".
  *
  * @docsCategory extensions-api
  * @docsPage CommandPalette
@@ -392,10 +392,11 @@ export interface DashboardCommandPaletteSourceDefinition {
     /**
      * @description
      * Called when the administrator picks an entry of this source, before the entry opens its
-     * page or runs its action. Use it, for example, to store recent items. An error it throws
-     * is logged to the console, and the entry still opens.
+     * page or runs its action. Use it, for example, to store recent items. The entry
+     * does not wait for a promise it returns. An error it throws, or a promise it rejects, is
+     * logged to the console, and the entry still opens.
      */
-    onEntrySelected?: (entry: CommandPaletteSourceEntry) => void;
+    onEntrySelected?: (entry: CommandPaletteSourceEntry) => void | Promise<void>;
     /**
      * @description
      * Restricts the source to administrators with the given permission or permissions. The

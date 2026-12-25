@@ -256,6 +256,30 @@ describe('command palette sources', () => {
         expect(navigate).toHaveBeenCalledWith({ to: '/records/First' });
     });
 
+    it('opens the entry at once when onEntrySelected is async, and logs its rejection', async () => {
+        let reject: (error: Error) => void = () => undefined;
+        const onEntrySelected = vi.fn(() => {
+            expect(navigate).not.toHaveBeenCalled();
+            return new Promise<void>((_, fail) => (reject = fail));
+        });
+        await open({
+            id: 'records',
+            title: 'Records',
+            search: async () => results('Record'),
+            onEntrySelected,
+        });
+        await press('End');
+        await press('Enter');
+        expect(onEntrySelected).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith({ to: '/records/Record' });
+        expect(consoleError).not.toHaveBeenCalled();
+
+        const error = new Error('storage is full');
+        reject(error);
+        await wait();
+        expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"records"'), error);
+    });
+
     it('narrows the palette to one source while its filter is picked, until it closes', async () => {
         const search = vi.fn<Search>(async options => results(`Type ${options.filter ?? 'any'}`));
         const other = vi.fn<Search>(async () => results('Other'));

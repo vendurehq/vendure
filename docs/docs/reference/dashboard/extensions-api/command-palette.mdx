@@ -92,7 +92,7 @@ interface DashboardCommandPaletteSourceDefinition {
     title: string;
     search: (options: CommandPaletteSourceSearchOptions) => Promise<CommandPaletteSourceGroup[]>;
     filter?: CommandPaletteSourceFilter;
-    onEntrySelected?: (entry: CommandPaletteSourceEntry) => void;
+    onEntrySelected?: (entry: CommandPaletteSourceEntry) => void | Promise<void>;
     requiresPermission?: string | string[];
 }
 ```
@@ -128,11 +128,12 @@ Lets the administrator narrow the results of this source, for example to one typ
 record.
 ### onEntrySelected
 
-<MemberInfo kind="property" type={`(entry: <a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry'>CommandPaletteSourceEntry</a>) => void`}   />
+<MemberInfo kind="property" type={`(entry: <a href='/reference/dashboard/extensions-api/command-palette#commandpalettesourceentry'>CommandPaletteSourceEntry</a>) => void | Promise<void>`}   />
 
 Called when the administrator picks an entry of this source, before the entry opens its
-page or runs its action. Use it, for example, to store recent items. An error it throws
-is logged to the console, and the entry still opens.
+page or runs its action. Use it, for example, to store recent items. The entry
+does not wait for a promise it returns. An error it throws, or a promise it rejects, is
+logged to the console, and the entry still opens.
 ### requiresPermission
 
 <MemberInfo kind="property" type={`string | string[]`}   />
@@ -557,8 +558,8 @@ The text of the option, passed through the Dashboard's translations.
 
 The filter of a [DashboardCommandPaletteSourceDefinition](/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition): a row of options above the
 results, of which one is always picked. The palette adds an "All" option in front. While
-another option is picked, the palette shows only the results of this source. Each opening of
-the palette starts with "All".
+another option is picked, the palette shows only the results of this source, and the filters
+of the other sources are hidden too. Each opening of the palette starts with "All".
 
 ```ts title="Signature"
 interface CommandPaletteSourceFilter {

@@ -92,7 +92,8 @@ export function useCommandPaletteSources(
                 }
             },
             enabled,
-            // The default keeps the results of the previous search on screen
+            // Opts out of `keepPreviousData`, which `app-providers.tsx` sets as the default of the
+            // Dashboard's QueryClient: it would show the results of the previous search.
             placeholderData: undefined,
             // The palette offers a retry, so a failure shows at once
             retry: false,

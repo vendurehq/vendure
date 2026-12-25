@@ -234,13 +234,16 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
         source: DashboardCommandPaletteSourceDefinition,
         entry: CommandPaletteSourceEntry,
     ) => {
-        try {
-            source.onEntrySelected?.(entry);
-        } catch (error) {
+        const logError = (error: unknown) =>
             console.error(
                 `[Dashboard] onEntrySelected of the command palette source "${source.id}" failed.`,
                 error,
             );
+        try {
+            // Not awaited: the entry opens at once.
+            Promise.resolve(source.onEntrySelected?.(entry)).catch(logError);
+        } catch (error) {
+            logError(error);
         }
         open(entry);
     };
