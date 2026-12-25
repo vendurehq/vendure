@@ -169,6 +169,18 @@ describe('GraphiQLPlugin', () => {
             expect(html).toContain('adminApiUrl: "/admin-api"');
             expect(html).toContain('shopApiUrl: "/shop-api"');
         });
+
+        it('should respond with status 500 when the built page is missing', async () => {
+            const plugin = await createPlugin();
+            const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+            const res = { send: vi.fn(), status: vi.fn().mockReturnThis() };
+
+            (plugin as any).createStaticServer('/graphiql/assets/')({}, res);
+            existsSyncSpy.mockRestore();
+
+            expect(res.status).toHaveBeenCalledWith(500);
+            expect(res.send).toHaveBeenCalledWith('An error occurred while rendering GraphiQL');
+        });
     });
 });
 

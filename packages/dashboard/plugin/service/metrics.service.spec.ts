@@ -235,6 +235,7 @@ describe('Dashboard MetricsService', () => {
         ['postgres', `TO_CHAR(order.orderPlacedAt AT TIME ZONE 'UTC', 'YYYY-MM-DD')`],
         ['aurora-postgres', `TO_CHAR(order.orderPlacedAt AT TIME ZONE 'UTC', 'YYYY-MM-DD')`],
         ['mysql', `DATE_FORMAT(order.orderPlacedAt, '%Y-%m-%d')`],
+        ['mariadb', `DATE_FORMAT(order.orderPlacedAt, '%Y-%m-%d')`],
         ['better-sqlite3', `STRFTIME('%Y-%m-%d', order.orderPlacedAt)`],
     ])('formats dates as strings for the %s driver', async (databaseType, dateExpression) => {
         connection.rawConnection.options.type = databaseType;
