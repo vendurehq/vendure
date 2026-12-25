@@ -91,7 +91,8 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const { t } = useLingui();
     const detail = usePriceListDetail(params.id, newOwner);
-    const { form, submitHandler, entity, isPending, isNew, owner, markets, currencies } = detail;
+    const { form, submitHandler, entity, isPending, isNew, owner, markets, currencies, currenciesLoading } =
+        detail;
     const { rules, canEdit } = detail;
     const duplicate = useDuplicatePriceList(entity ?? undefined);
 
@@ -181,6 +182,8 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                                 render={({ field }) => (
                                     <CurrencySelector
                                         value={field.value}
+                                        // The list closes if its options arrive while it is open
+                                        disabled={currenciesLoading}
                                         availableCurrencyCodes={Array.from(
                                             new Set([field.value, ...currencies]),
                                         ).filter(Boolean)}
