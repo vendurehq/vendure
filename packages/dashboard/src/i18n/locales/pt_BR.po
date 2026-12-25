@@ -15,7 +15,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "You do not have permission to create new options. Choose an existing option."
-msgstr ""
+msgstr "Você não tem permissão para criar novas opções. Escolha uma opção existente."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -32,7 +32,7 @@ msgstr "Selecionar itens"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
-msgstr ""
+msgstr "Novo administrador"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -91,7 +91,7 @@ msgstr "Não há mais itens"
 #. placeholder {2}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{0, plural, one {Upload progress for {1} file} other {Upload progress for {2} files}}"
-msgstr ""
+msgstr "{0, plural, one {Progresso do envio de {1} arquivo} other {Progresso do envio de {2} arquivos}}"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Edit link"
@@ -138,7 +138,7 @@ msgstr "Falha ao adicionar pagamento"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
-msgstr ""
+msgstr "{days, plural, one {O link expira em # dia.} other {O link expira em # dias.}}"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -199,7 +199,7 @@ msgstr "Tipo"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "The default currency is chosen from this list."
-msgstr ""
+msgstr "A moeda padrão é escolhida a partir desta lista."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: entityName.toLowerCase()
@@ -350,7 +350,7 @@ msgstr "Locais de estoque"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
-msgstr ""
+msgstr "{firstName} ainda não aceitou o convite, por isso nenhuma senha está definida. {firstName} escolherá uma ao abrir o link do convite."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -395,12 +395,12 @@ msgstr "{0, plural, one {Movendo # coleção para a coleção selecionada} other
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
-msgstr ""
+msgstr "Abrir"
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Toggle selection for {0}"
-msgstr ""
+msgstr "Alternar seleção de {0}"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Failed to create administrator"
@@ -418,7 +418,7 @@ msgstr "Variante de produto atualizada com sucesso"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
-msgstr ""
+msgstr "Envie imagens, vídeos ou outros arquivos para começar a montar sua biblioteca."
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}: {allErrors}"
@@ -563,7 +563,7 @@ msgstr "Criar \"{0}\""
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Escolha uma senha para concluir a configuração da sua conta de administrador."
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -607,7 +607,7 @@ msgstr "Alíquota fiscal"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
-msgstr ""
+msgstr "O link só é enviado por e-mail. Reenviar envia um novo link e cancela o antigo. Revogar exclui este administrador."
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -624,7 +624,7 @@ msgstr "Insights"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
-msgstr ""
+msgstr "Falha ao enviar arquivos"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Run"
@@ -652,7 +652,7 @@ msgstr "Opção de produto criada com sucesso"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create new customer"
-msgstr ""
+msgstr "Criar novo cliente"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -689,7 +689,7 @@ msgstr "Este campo e somente leitura"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province (optional)"
-msgstr ""
+msgstr "Estado/Província (opcional)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -705,7 +705,7 @@ msgstr "Pesquisar opções..."
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {{entityIdsLength} {entityType} atribuído(s) a {1} canal} other {{entityIdsLength} {entityType} atribuído(s) a {2} canais}}"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -714,7 +714,7 @@ msgstr "Quantidade de pedidos"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must first select an available currency to set a default currency"
-msgstr ""
+msgstr "Você deve primeiro selecionar uma moeda disponível para definir a moeda padrão"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
@@ -744,7 +744,7 @@ msgstr "Pesquisar métodos de pagamento..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite expired"
-msgstr ""
+msgstr "Convite expirado"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
@@ -768,7 +768,7 @@ msgstr "Erro ao carregar histórico do cliente: {0}"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Profile picture"
-msgstr ""
+msgstr "Foto do perfil"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Successfully removed {selectionLength} {entityType} from channel"
@@ -793,7 +793,7 @@ msgstr "Opção de produto atualizada com sucesso"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The previous link no longer works."
-msgstr ""
+msgstr "O link anterior não funciona mais."
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -821,7 +821,7 @@ msgstr "Funções"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
-msgstr ""
+msgstr "Isso cancela todos os itens do pedido e libera o estoque alocado. Nenhum pagamento é reembolsado ou cancelado."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Grid view"
@@ -853,7 +853,7 @@ msgstr "Entrar"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Boas-vindas, {firstName}. Escolha uma senha para concluir a configuração da sua conta de administrador."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -861,7 +861,7 @@ msgstr "Visualizacao em lista"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant is available in the shop"
-msgstr ""
+msgstr "Quando habilitada, esta variante fica disponível na loja"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -877,11 +877,11 @@ msgstr "Grupo de opcoes atribuido com sucesso"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Marks the account as verified without the customer having to use a verification email."
-msgstr ""
+msgstr "Marca a conta como verificada sem que o cliente precise usar um e-mail de verificação."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Allocated refund amounts must equal refund total"
-msgstr ""
+msgstr "Os valores de reembolso alocados devem ser iguais ao total do reembolso"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Run Test"
@@ -944,7 +944,7 @@ msgstr "Novo valor de faceta"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Choose the shared marker color used for this channel."
-msgstr ""
+msgstr "Escolha a cor do marcador compartilhado usada para este canal."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully updated channel"
@@ -1010,11 +1010,11 @@ msgstr "Concluir rascunho"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "This deletes the administrator. They can no longer use the invite link."
-msgstr ""
+msgstr "Isso exclui o administrador. A pessoa não poderá mais usar o link do convite."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr ""
+msgstr "{refundedAmount} foi reembolsado em {refundCount} reembolso(s), mas \"{failedTargetLabel}\" falhou: {failureReason}. Verifique os pagamentos do pedido antes de tentar novamente."
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
@@ -1116,7 +1116,7 @@ msgstr "Insira nota de reembolso"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
-msgstr ""
+msgstr "Convite revogado"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1124,7 +1124,7 @@ msgstr "Linha de pedido removida"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
-msgstr ""
+msgstr "Definir uma senha aqui verifica a conta imediatamente. Se o campo ficar vazio, o cliente não terá senha e não poderá entrar até definir uma."
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -1154,7 +1154,7 @@ msgstr "Ir para a primeira página"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to resend the invite"
-msgstr ""
+msgstr "Falha ao reenviar o convite"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
@@ -1162,7 +1162,7 @@ msgstr "Falha ao criar produto"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Administration"
-msgstr ""
+msgstr "Administração"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1178,7 +1178,7 @@ msgstr "Metadados retornados pelo processador de pagamento."
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Update address"
-msgstr ""
+msgstr "Atualizar endereço"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Page not found"
@@ -1305,7 +1305,7 @@ msgstr "Nenhum produto encontrado"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
-msgstr ""
+msgstr "Reembolso processado, mas os itens do pedido não foram cancelados"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
@@ -1355,7 +1355,7 @@ msgstr "Falha ao aplicar o código de cupom ao pedido: {0}"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite?"
-msgstr ""
+msgstr "Revogar convite?"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1398,7 +1398,7 @@ msgstr "Digite seu endereço de e-mail e enviaremos um link para redefinir sua s
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Appearance"
-msgstr ""
+msgstr "Aparência"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -1580,7 +1580,7 @@ msgstr "Preços incluem imposto para zona fiscal padrão"
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "This field is required"
-msgstr ""
+msgstr "Este campo é obrigatório"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
@@ -1601,7 +1601,7 @@ msgstr "Nenhum item selecionado"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone (optional)"
-msgstr ""
+msgstr "Telefone (opcional)"
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1617,7 +1617,7 @@ msgstr "Nenhum país encontrado"
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 msgid "Toggle sidebar"
-msgstr ""
+msgstr "Alternar barra lateral"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1737,7 +1737,7 @@ msgstr "Nenhuma variante corresponde ao filtro atual."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent by"
-msgstr ""
+msgstr "Enviado por"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1832,11 +1832,11 @@ msgstr "Idioma de exibição"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 2"
-msgstr ""
+msgstr "Cor 2"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The source file remains unchanged. Keep the original extension or omit it."
-msgstr ""
+msgstr "O arquivo de origem não é alterado. Mantenha a extensão original ou omita-a."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillment details"
@@ -1884,7 +1884,7 @@ msgstr "Novo cliente"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
-msgstr ""
+msgstr "Filtrar arquivos por tags"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Latest Orders"
@@ -1947,7 +1947,7 @@ msgstr "Carregando métricas…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
-msgstr ""
+msgstr "Conta do cliente verificada"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -2059,7 +2059,7 @@ msgstr "Nova opção de produto"
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "A variant with these options already exists: {0} ({1})"
-msgstr ""
+msgstr "Já existe uma variante com estas opções: {0} ({1})"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to last page"
@@ -2141,7 +2141,7 @@ msgstr "Nova categoria fiscal"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
-msgstr ""
+msgstr "Convidado"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
@@ -2179,11 +2179,11 @@ msgstr "Motivo:"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Update view"
-msgstr ""
+msgstr "Atualizar visão"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
-msgstr ""
+msgstr "A pessoa escolhe a própria senha. O link funciona uma única vez."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2212,7 +2212,7 @@ msgstr "Coleções privadas não são visíveis na loja"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
-msgstr ""
+msgstr "Criar cliente"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop"
@@ -2360,7 +2360,7 @@ msgstr "Método de pagamento"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
+msgstr "Destino"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2453,7 +2453,7 @@ msgstr "Selecione entre os idiomas disponíveis globalmente para este canal"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
-msgstr ""
+msgstr "Tempo de envio esgotado"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
@@ -2469,7 +2469,7 @@ msgstr "Falha ao atualizar arquivo"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Active"
-msgstr ""
+msgstr "Ativo"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -2548,7 +2548,7 @@ msgstr "Tema"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select at least one available currency"
-msgstr ""
+msgstr "Você deve selecionar pelo menos uma moeda disponível"
 
 #. placeholder {0}: value.totalItems
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
@@ -2571,7 +2571,7 @@ msgstr "Sair"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
-msgstr ""
+msgstr "O provedor de pagamento não concluiu o reembolso. Os itens do pedido não foram cancelados."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3026,7 +3026,7 @@ msgstr "Cancelar tarefa"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets yet"
-msgstr ""
+msgstr "Nenhum arquivo ainda"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Ends at"
@@ -3044,7 +3044,7 @@ msgstr "Taxa"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
-msgstr ""
+msgstr "Substituir"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Size, colour, etc."
@@ -3272,7 +3272,7 @@ msgstr "Excluir visão"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+msgstr "Falha ao atribuir {entityIdsLength} {entityType} aos canais selecionados"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -3284,7 +3284,7 @@ msgstr "Mais visões"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "(incl. {taxRate}% tax)"
-msgstr ""
+msgstr "(incl. {taxRate}% de imposto)"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -3333,11 +3333,11 @@ msgstr "Recursos"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading..."
-msgstr ""
+msgstr "Enviando..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke"
-msgstr ""
+msgstr "Revogar"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
@@ -3356,7 +3356,7 @@ msgstr "Adicionar valor de faceta"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "How will they sign in?"
-msgstr ""
+msgstr "Como a pessoa vai entrar?"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3387,7 +3387,7 @@ msgstr "Pedido cancelado"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent"
-msgstr ""
+msgstr "Enviado"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3405,7 +3405,7 @@ msgstr "Todos os tipos"
 #. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+msgstr "Selecione os canais aos quais atribuir {0} {entityType}"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3421,7 +3421,7 @@ msgstr "Falha ao atualizar produto"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "For scripts, seeding, or shops without email set up."
-msgstr ""
+msgstr "Para scripts, carga inicial de dados ou lojas sem e-mail configurado."
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3494,11 +3494,11 @@ msgstr "{0, plural, one {Movendo # coleção para o nível superior} other {Move
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund only partially completed"
-msgstr ""
+msgstr "Reembolso concluído apenas parcialmente"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set password and sign in"
-msgstr ""
+msgstr "Definir senha e entrar"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3541,7 +3541,7 @@ msgstr "{0, plural, one {# método de envio elegível encontrado} other {# méto
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
-msgstr ""
+msgstr "Falha no envio (HTTP {detail})"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -3558,11 +3558,11 @@ msgstr "Endereço de cobrança alterado"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
-msgstr ""
+msgstr "Gerenciar grupos de opções"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Send invite"
-msgstr ""
+msgstr "Enviar convite"
 
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
@@ -3573,7 +3573,7 @@ msgstr "Selecione uma opção"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open {0}"
-msgstr ""
+msgstr "Abrir {0}"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Copy to Personal"
@@ -3787,7 +3787,7 @@ msgstr "Pesquisar produtos..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add a note..."
-msgstr ""
+msgstr "Adicionar uma nota..."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
@@ -3884,7 +3884,7 @@ msgstr "Tem certeza de que deseja sair desta página? Quaisquer alterações nã
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 1"
-msgstr ""
+msgstr "Cor 1"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header column"
@@ -3908,7 +3908,7 @@ msgstr "Falha ao enviar a imagem"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
-msgstr ""
+msgstr "Nenhum arquivo corresponde a estes filtros"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option value name"
@@ -3938,7 +3938,7 @@ msgstr "Zona atualizada com sucesso"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite"
-msgstr ""
+msgstr "Revogar convite"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
@@ -3978,7 +3978,7 @@ msgstr "Fila de trabalhos"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apt 4B (optional)"
-msgstr ""
+msgstr "Apto 4B (opcional)"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4010,7 +4010,7 @@ msgstr "Selecionar idioma de exibição"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
-msgstr ""
+msgstr "Os links de convite funcionam uma única vez e expiram depois de um tempo. Peça ao administrador que convidou você para enviar um novo."
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4065,7 +4065,7 @@ msgstr "Processando..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "123 Main St"
-msgstr ""
+msgstr "Rua Principal, 123"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4102,7 +4102,7 @@ msgstr "Movendo..."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Needed only for a customer who has no password yet, since that account cannot be logged into. Leave empty for a customer who already has one."
-msgstr ""
+msgstr "Necessária apenas para um cliente que ainda não tem senha, pois não é possível entrar nessa conta. Deixe em branco para um cliente que já tem uma."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
@@ -4118,11 +4118,11 @@ msgstr "Vendedor criado com sucesso"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Failed to update profile picture"
-msgstr ""
+msgstr "Falha ao atualizar a foto do perfil"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
-msgstr ""
+msgstr "Não foi possível carregar os arquivos"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4175,11 +4175,11 @@ msgstr "Idiomas disponíveis"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expires"
-msgstr ""
+msgstr "Expira"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
+msgstr "Cor 3"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
@@ -4256,7 +4256,7 @@ msgstr "Função atualizada com sucesso"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
-msgstr ""
+msgstr "O nome de exibição pode omitir a extensão ou manter {sourceExtensionLabel}. Ele não pode usar uma extensão de arquivo diferente."
 
 #: src/lib/components/shared/address-country-select.tsx
 msgid "Select a country"
@@ -4349,7 +4349,7 @@ msgstr "Atualizar"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Existing customer"
-msgstr ""
+msgstr "Cliente existente"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "e.g. Size"
@@ -4380,7 +4380,7 @@ msgstr "Frete reembolsado"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
-msgstr ""
+msgstr "Falha ao criar opção no grupo \"{0}\""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Asset type"
@@ -4405,7 +4405,7 @@ msgstr "Novo produto"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "Falhou para: {failedCodes}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -4453,7 +4453,7 @@ msgstr "Escolha uma data e hora"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
-msgstr ""
+msgstr "Este campo é inválido"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -4482,7 +4482,7 @@ msgstr "Selecione uma categoria fiscal"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
-msgstr ""
+msgstr "Planos"
 
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Criado"
@@ -4505,7 +4505,7 @@ msgstr "Selecionar idiomas disponíveis"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
-msgstr ""
+msgstr "Outros pagamentos podem ter sido reembolsados. Os itens do pedido não foram cancelados. Verifique os pagamentos do pedido antes de tentar novamente."
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4526,7 +4526,7 @@ msgstr "Status do rascunho do pedido"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
-msgstr ""
+msgstr "Expirado"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -4556,7 +4556,7 @@ msgstr "Marketing"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
-msgstr ""
+msgstr "Endereço existente"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order deleted"
@@ -4577,11 +4577,11 @@ msgstr "Pesquisar moedas..."
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
-msgstr ""
+msgstr "Convidar"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
-msgstr ""
+msgstr "Reembolso pendente"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4610,7 +4610,7 @@ msgstr "Selecionar vendedor"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
-msgstr ""
+msgstr "Sua imagem é recortada para caber onde quer que apareça."
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -4636,14 +4636,14 @@ msgstr "Falha ao liquidar pagamento"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View \"{viewName}\" updated"
-msgstr ""
+msgstr "Visão \"{viewName}\" atualizada"
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {Falha ao atribuir {entityIdsLength} {entityType} a {1} canal} other {Falha ao atribuir {entityIdsLength} {entityType} a {2} canais}}"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -4704,7 +4704,7 @@ msgstr "Falha ao criar grupo de clientes"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend"
-msgstr ""
+msgstr "Reenviar"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -4712,7 +4712,7 @@ msgstr "Falha ao criar função"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr ""
+msgstr "Métodos de pagamento"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -4720,7 +4720,7 @@ msgstr "Nome do produto"
 
 #: src/lib/components/data-input/password-form-input.tsx
 msgid "Hidden — you do not have permission to view this value"
-msgstr ""
+msgstr "Oculto: você não tem permissão para ver este valor"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
@@ -4778,7 +4778,7 @@ msgstr "Itens incluídos neste atendimento."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
-msgstr ""
+msgstr "O reembolso ainda não foi confirmado. Verifique se ele será liquidado."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -4812,7 +4812,7 @@ msgstr "Filtrar variantes..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add note"
-msgstr ""
+msgstr "Adicionar nota"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -4846,7 +4846,7 @@ msgstr "Falha ao atualizar local de estoque"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "{range} of {total}"
-msgstr ""
+msgstr "{range} de {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -4921,7 +4921,7 @@ msgstr "API Key criada com sucesso"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
-msgstr ""
+msgstr "Verificar conta"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Loading preview…"
@@ -4954,11 +4954,11 @@ msgstr "Descrição"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
-msgstr ""
+msgstr "Todo destino de reembolso deve usar o valor de um pagamento"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Your password is set. Signing you in…"
-msgstr ""
+msgstr "Sua senha foi definida. Entrando…"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -5034,7 +5034,7 @@ msgstr "Falha ao atualizar administrador"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
-msgstr ""
+msgstr "Nenhum pagamento ou destino foi selecionado"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage your personal saved views for this table"
@@ -5062,7 +5062,7 @@ msgstr "Falso"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
-msgstr ""
+msgstr "A extensão do nome do arquivo não corresponde ao arquivo de origem"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -5084,7 +5084,7 @@ msgstr "Arquivo de origem"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — check your connection"
-msgstr ""
+msgstr "Falha no envio: verifique sua conexão"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -5170,7 +5170,7 @@ msgstr "Campos personalizados"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Select or create {0}"
-msgstr ""
+msgstr "Selecionar ou criar {0}"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
@@ -5253,7 +5253,7 @@ msgstr "Enviado"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
-msgstr ""
+msgstr "Não é possível salvar até que o seguinte seja corrigido:"
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
@@ -5436,7 +5436,7 @@ msgstr "Falha ao renomear visão global"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Display name"
-msgstr ""
+msgstr "Nome de exibição"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Height"
@@ -5444,7 +5444,7 @@ msgstr "Altura"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign {entityType} to channels"
-msgstr ""
+msgstr "Atribuir {entityType} a canais"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -5452,7 +5452,7 @@ msgstr "Um reembolso de {formattedDiff} é necessário. Selecione os valores de 
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "File exceeds the server upload size limit"
-msgstr ""
+msgstr "O arquivo excede o limite de tamanho de envio do servidor"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -5462,7 +5462,7 @@ msgstr "Preço unitário"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
-msgstr ""
+msgstr "Tente alterar a busca, o tipo de arquivo ou as tags selecionadas."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "If an account exists for {submittedEmailAddress}, you will receive an email with a link to reset your password."
@@ -5533,7 +5533,7 @@ msgstr "Selecionar verificador de elegibilidade de pagamento"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select one or more channels"
-msgstr ""
+msgstr "Selecione um ou mais canais"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -5556,7 +5556,7 @@ msgstr "Promoções"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Neutral"
-msgstr ""
+msgstr "Neutra"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to create product option"
@@ -5572,12 +5572,12 @@ msgstr "Salve uma visão como \"Global\" para disponibilizá-la a todos os usuá
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
-msgstr ""
+msgstr "Pesquisar tags..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to revoke the invite"
-msgstr ""
+msgstr "Falha ao revogar o convite"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5661,7 +5661,7 @@ msgstr "Alternar todas as variantes visíveis"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 4"
-msgstr ""
+msgstr "Cor 4"
 
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
@@ -5718,7 +5718,7 @@ msgstr "OU"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select a default currency from the list of available currencies"
-msgstr ""
+msgstr "Você deve selecionar uma moeda padrão da lista de moedas disponíveis"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
@@ -5753,7 +5753,7 @@ msgstr "Carregando itens selecionados..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+msgstr "{cancelError}. O reembolso foi mantido; cancele os itens separadamente."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5812,7 +5812,7 @@ msgstr "As condições do verificador de elegibilidade deste método de envio n�
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Saved views"
-msgstr ""
+msgstr "Visões salvas"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
@@ -6018,7 +6018,7 @@ msgstr "Minhas visões salvas"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
-msgstr ""
+msgstr "Outros destinos de reembolso"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "State / Province"
@@ -6055,7 +6055,7 @@ msgstr "Estoque disponível"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
-msgstr ""
+msgstr "Novo endereço"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} properties"
@@ -6118,11 +6118,11 @@ msgstr "Tarefas agendadas"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
-msgstr ""
+msgstr "Use {sourceExtensionLabel} ou remova a extensão do nome de exibição."
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved changes"
-msgstr ""
+msgstr "Alterações não salvas"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
@@ -6170,7 +6170,7 @@ msgstr "Identificador"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
-msgstr ""
+msgstr "Enviando arquivos"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -6324,7 +6324,7 @@ msgstr "Falha ao atualizar cliente"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
-msgstr ""
+msgstr "Usar o valor de"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Remove option groups?"
@@ -6358,7 +6358,7 @@ msgstr "Falha ao remover clientes do grupo"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set up your account"
-msgstr ""
+msgstr "Configure sua conta"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
@@ -6473,7 +6473,7 @@ msgstr "Atendendo..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company (optional)"
-msgstr ""
+msgstr "Empresa (opcional)"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
@@ -6481,7 +6481,7 @@ msgstr "Pesquisar coleções..."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
-msgstr ""
+msgstr "Este link de convite é inválido ou expirou"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6521,7 +6521,7 @@ msgstr "Configure os idiomas disponíveis para sua loja e canais"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Cancel order"
-msgstr ""
+msgstr "Cancelar pedido"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -6542,7 +6542,7 @@ msgstr "Editar nota"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "John Doe"
-msgstr ""
+msgstr "João da Silva"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nenhum recurso encontrado. Tente ajustar seus filtros."
@@ -6565,7 +6565,7 @@ msgstr "Clique em \"Executar teste\" para testar este método de envio."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "Gross price"
-msgstr ""
+msgstr "Preço bruto"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
@@ -6608,7 +6608,7 @@ msgstr "Status"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Okay"
-msgstr ""
+msgstr "OK"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -6617,7 +6617,7 @@ msgstr "Nenhuma opção encontrada"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
-msgstr ""
+msgstr "Enviar arquivos"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -6689,7 +6689,7 @@ msgstr "{selected} de {total} selecionadas"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
-msgstr ""
+msgstr "Verificar"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -6702,7 +6702,7 @@ msgstr "Novo grupo de clientes"
 #. placeholder {0}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{doneCount} of {0} done"
-msgstr ""
+msgstr "{doneCount} de {0} concluídos"
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Visible to customer"
@@ -6729,7 +6729,7 @@ msgstr "Cliente não encontrado"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Track)"
-msgstr ""
+msgstr "Herdar das configurações globais (Rastrear)"
 
 #. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -6848,7 +6848,7 @@ msgstr "O valor duplicado \"{trimmed}\" já existe"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Email them an invite link"
-msgstr ""
+msgstr "Enviar um link de convite por e-mail"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -6856,7 +6856,7 @@ msgstr "Crie seu primeiro cliente"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+msgstr "Use um marcador de cor compartilhado para facilitar o reconhecimento dos canais."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -6913,7 +6913,7 @@ msgstr "Crie sua primeira promoção"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Defaults to the default language."
-msgstr ""
+msgstr "O padrão é o idioma padrão."
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -6931,7 +6931,7 @@ msgstr "menor que"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Failed to update view \"{viewName}\""
-msgstr ""
+msgstr "Falha ao atualizar a visão \"{viewName}\""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
@@ -7022,7 +7022,7 @@ msgstr "Nenhuma ação disponível"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Personalizar cores dos canais"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -7088,7 +7088,7 @@ msgstr "Nova faceta"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
-msgstr ""
+msgstr "Cor 5"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -7123,7 +7123,7 @@ msgstr "{cancellableCount, plural, one {Tem certeza de que deseja cancelar {canc
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
-msgstr ""
+msgstr "Ir para o grupo de opções"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
@@ -7196,7 +7196,7 @@ msgstr "Subtotal"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code (optional)"
-msgstr ""
+msgstr "CEP (opcional)"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7204,7 +7204,7 @@ msgstr "é menor que"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Recalculate tax, replacing the tax that was paid"
-msgstr ""
+msgstr "Recalcular o imposto, substituindo o imposto que foi pago"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
@@ -7311,7 +7311,7 @@ msgstr "Falha ao remover faceta do canal: {message}"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Confirm password"
-msgstr ""
+msgstr "Confirmar senha"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7331,7 +7331,7 @@ msgstr "Pesquisar categorias fiscais..."
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
-msgstr ""
+msgstr "Falha no envio: resposta inválida do servidor"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -7363,7 +7363,7 @@ msgstr "Define o nível de estoque no qual esta variante é considerada fora de 
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
-msgstr ""
+msgstr "Envio cancelado"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -7372,7 +7372,7 @@ msgstr "Salvando..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
-msgstr ""
+msgstr "O reembolso do primeiro pagamento falhou"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7387,7 +7387,7 @@ msgstr "Linhas por página"
 #. placeholder {0}: formatCurrency(capacity, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Amounts drawn from payment {label} exceed its refundable amount of {0}"
-msgstr ""
+msgstr "Os valores usados do pagamento {label} excedem o valor reembolsável de {0}"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Browse and select one or more assets"
@@ -7489,7 +7489,7 @@ msgstr "Pesquisar..."
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite sent to {emailAddress}"
-msgstr ""
+msgstr "Convite enviado para {emailAddress}"
 
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
@@ -7506,7 +7506,7 @@ msgstr "Alíquota fiscal criada com sucesso"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Do not track)"
-msgstr ""
+msgstr "Herdar das configurações globais (Não rastrear)"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -7537,12 +7537,12 @@ msgstr "Carregar mais"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
-msgstr ""
+msgstr "Quando habilitada, esta variante usa o limite global de fora de estoque definido em Configurações em vez do próprio valor."
 
 #. placeholder {0}: daysLeft(invite.expiresAt)
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "{0, plural, one {# day left} other {# days left}}"
-msgstr ""
+msgstr "{0, plural, one {Resta # dia} other {Restam # dias}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -7562,7 +7562,7 @@ msgstr "Novo Grupo de Opcoes"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Set a password now"
-msgstr ""
+msgstr "Definir uma senha agora"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7624,7 +7624,7 @@ msgstr "Adicionar pagamento ao pedido"
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
-msgstr ""
+msgstr "Você não tem acesso a nenhum canal"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -7709,7 +7709,7 @@ msgstr "Cliente registrado"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Remaining"
-msgstr ""
+msgstr "Restante"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7719,7 +7719,7 @@ msgstr "Zonas"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Failed to cancel order"
-msgstr ""
+msgstr "Falha ao cancelar o pedido"
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/lib/components/shared/seller-selector.tsx
@@ -7736,7 +7736,7 @@ msgstr "Opção"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend invite"
-msgstr ""
+msgstr "Reenviar convite"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"
@@ -7749,7 +7749,7 @@ msgstr "Número de telefone"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
-msgstr ""
+msgstr "Manter pedido"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
