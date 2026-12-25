@@ -81,6 +81,12 @@ describe('SqljsInitializer', () => {
             }),
         ).rejects.toThrow('interrupted');
         expect(fs.readdirSync(temporaryDir)).toEqual([]);
+        // A server that starts with these options must not save to the removed file.
+        expect(interruptedOptions).toMatchObject({
+            location: path.join(temporaryDir, 'interrupted.spec.ts.sqlite'),
+            autoSave: false,
+            synchronize: false,
+        });
 
         const initializer = new SqljsInitializer(temporaryDir);
         const options = await initializer.init('interrupted.spec.ts', { type: 'sqljs' });

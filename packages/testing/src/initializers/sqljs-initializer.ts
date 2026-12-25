@@ -48,10 +48,10 @@ export class SqljsInitializer implements TestDbInitializer<DriverOptions<'sqljs'
                 fs.renameSync(partialFilePath, this.dbFilePath);
             } finally {
                 fs.rmSync(partialFilePath, { force: true });
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).location = this.dbFilePath;
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).autoSave = false;
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).synchronize = false;
             }
-            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).location = this.dbFilePath;
-            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).autoSave = false;
-            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).synchronize = false;
         }
     }
 
