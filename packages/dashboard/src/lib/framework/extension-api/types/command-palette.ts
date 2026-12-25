@@ -46,7 +46,9 @@ export interface DashboardCommandPaletteItemBase {
     icon?: LucideIcon;
     /**
      * @description
-     * More words the search matches, besides the title and the group heading.
+     * More words the search matches, besides the title and the group heading. They are passed
+     * through the Dashboard's translations. Each word of the search must start one of these
+     * words, or be a part of a word of the title or of a keyword.
      */
     keywords?: string[];
     /**
@@ -167,8 +169,8 @@ export interface CommandPaletteSourceSearchOptions {
     /**
      * @description
      * The search text, without spaces at its start and end. It is empty when the palette
-     * opens and when the administrator clears the field: return, for example, recent items,
-     * or an empty array to show nothing.
+     * opens and when the administrator clears the field: return, for example, recent items
+     * (see `abovePagesWithoutSearch`), or an empty array to show nothing.
      */
     search: string;
     /**
@@ -318,7 +320,8 @@ export interface CommandPaletteSourceFilter {
  * {@link DashboardCommandPaletteItemDefinition}.
  *
  * The palette lists the results after its pages, in the order in which the sources are
- * registered, and does not filter or sort them again. Each source shows its own loading, empty
+ * registered, and does not filter or sort them again. With `abovePagesWithoutSearch`, the
+ * entries for an empty search come before the pages. Each source shows its own loading, empty
  * and error state, so a slow or failing source does not affect the rest of the palette.
  *
  * @example
@@ -389,6 +392,31 @@ export interface DashboardCommandPaletteSourceDefinition {
      * record.
      */
     filter?: CommandPaletteSourceFilter;
+    /**
+     * @description
+     * Lists the entries that `search` returns for an empty text above the pages, for example
+     * recent items. The first of them is then selected when the palette opens.
+     *
+     * When it opens, the palette waits up to 200 ms for these entries before it draws the list.
+     * Entries that arrive later are listed below the pages, so that the pages do not move. Read
+     * recent items from the browser's storage rather than from the server.
+     *
+     * The palette calls `search` with an empty text once for each opening, and shows the same
+     * entries again when the administrator clears the search.
+     *
+     * @default false
+     */
+    abovePagesWithoutSearch?: boolean;
+    /**
+     * @description
+     * Hides the "No results" row of this source, and its message for screen readers, when a
+     * search has no match. The loading and error states are still shown. The row is also shown
+     * while an option of the source's `filter` is picked, because the palette then shows only
+     * this source.
+     *
+     * @default false
+     */
+    hideNoResults?: boolean;
     /**
      * @description
      * Called when the administrator picks an entry of this source, before the entry opens its

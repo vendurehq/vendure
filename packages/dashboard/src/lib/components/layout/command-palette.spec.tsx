@@ -93,12 +93,17 @@ describe('command palette sources', () => {
         await wait();
     }
 
-    /** Types without waiting for the debounce. */
-    async function type(text: string) {
+    /** Changes the search text, without letting any time pass. */
+    function change(text: string) {
         act(() => {
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input(), text);
             input().dispatchEvent(new Event('input', { bubbles: true }));
         });
+    }
+
+    /** Types without waiting for the debounce. */
+    async function type(text: string) {
+        change(text);
         await wait();
     }
 
@@ -254,6 +259,182 @@ describe('command palette sources', () => {
         await press('Enter');
         expect(onEntrySelected).toHaveBeenCalledWith(expect.objectContaining({ id: 'First' }));
         expect(navigate).toHaveBeenCalledWith({ to: '/records/First' });
+    });
+
+    describe('abovePagesWithoutSearch', () => {
+        const recent = (search: Search, id = 'recent') => ({
+            id,
+            title: 'Recent',
+            search,
+            abovePagesWithoutSearch: true,
+        });
+        const list = () => document.querySelector('[cmdk-list]');
+
+        it('draws the entries above the pages, selects the first, and keeps results below', async () => {
+            await open(
+                { id: 'other', title: 'Other', search: async () => results('Other') },
+                recent(async ({ search }) => results(search ? 'Hit' : 'Last', 'Older')),
+            );
+            expect(rows()).toEqual(['Last', 'Older', 'Products', 'Orders', 'Other']);
+            expect(selected()).toBe('Last');
+
+            await type('orders');
+            await wait(300);
+            expect(rows()).toEqual(['Orders', 'Other', 'Hit', 'Older']);
+
+            await type('');
+            expect(rows()).toEqual(['Last', 'Older', 'Products', 'Orders', 'Other']);
+            expect(selected()).toBe('Last');
+        });
+
+        it('draws no row during the wait, and lists late entries below the pages', async () => {
+            const { search, answer } = heldSearch();
+            await open(recent(search), { id: 'fast', title: 'Fast', search: async () => results('Fast') });
+            expect(document.activeElement).toBe(input());
+            expect(rows()).toEqual([]);
+            expect(list()?.className).toContain('min-h-95');
+            await press('Enter');
+            expect(navigate).not.toHaveBeenCalled();
+
+            await wait(200);
+            expect(rows()).toEqual(['Products', 'Orders', 'Fast']);
+            expect(selected()).toBe('Products');
+            expect(list()?.className).toContain('min-h-95');
+
+            await answer('', results('Late'));
+            expect(rows()).toEqual(['Products', 'Orders', 'Late', 'Fast']);
+            expect(selected()).toBe('Products');
+            await press('Enter');
+            expect(navigate).toHaveBeenCalledWith({ to: '/products' });
+        });
+
+        it('shows the same list at once when the administrator clears the search', async () => {
+            const above = heldSearch();
+            const late = heldSearch();
+            await open(recent(above.search, 'above'), recent(late.search, 'late'));
+            await above.answer('', results('Last'));
+            await wait(200);
+            await late.answer('', results('Late'));
+            const opened = ['Last', 'Products', 'Orders', 'Late'];
+            expect(rows()).toEqual(opened);
+
+            await type('orders');
+            await wait(300);
+            expect(rows()).toEqual(['Orders']);
+
+            // No time passes between the change and the check
+            change('');
+            expect(rows()).toEqual(opened);
+            expect(selected()).toBe('Last');
+            await wait(300);
+            expect(rows()).toEqual(opened);
+            expect(above.calls.map(call => call.search)).toEqual(['', 'orders']);
+        });
+
+        it('does not wait again when the search is cleared before a source has answered', async () => {
+            const { search, calls, answer } = heldSearch();
+            await open(recent(search));
+            await type('orders');
+            await wait(300);
+
+            change('');
+            expect(rows()).toEqual(['Products', 'Orders']);
+            expect(calls[0].signal.aborted).toBe(false);
+            await answer('', results('Late'));
+            expect(rows()).toEqual(['Products', 'Orders', 'Late']);
+            expect(selected()).toBe('Products');
+        });
+
+        it('ends the wait when the administrator types, and acts on the search', async () => {
+            await open(recent(heldSearch().search));
+            expect(rows()).toEqual([]);
+            await type('orders');
+            expect(input().value).toBe('orders');
+            expect(rows()).toEqual(['Orders']);
+            await press('Enter');
+            expect(navigate).toHaveBeenCalledWith({ to: '/orders' });
+        });
+
+        it('ends the wait when every source has answered, with nothing above for a failure', async () => {
+            const slow = heldSearch();
+            await open(
+                recent(async () => {
+                    throw new Error('down');
+                }, 'failing'),
+                recent(slow.search, 'nothing'),
+            );
+            expect(rows()).toEqual([]);
+            await slow.answer('', []);
+            expect(rows()).toEqual(['Products', 'Orders', 'Could not load search results']);
+            expect(selected()).toBe('Products');
+            const headings = [...document.querySelectorAll('[cmdk-group-heading]')];
+            expect(headings.map(heading => heading.textContent)).toEqual(['Recent']);
+        });
+
+        it('does not wait for a source without the option, or without the permission', async () => {
+            const denied = { ...recent(heldSearch().search), requiresPermission: 'ReadCustomer' };
+            await open(denied, { id: 'slow', title: 'Slow', search: heldSearch().search });
+            expect(rows()).toEqual(['Products', 'Orders']);
+            expect(list()?.className).not.toContain('min-h-95');
+        });
+    });
+
+    describe('hideNoResults', () => {
+        const announced = () => document.querySelector('[role="status"].sr-only')?.textContent;
+
+        it('hides only the empty state, and leaves the loading and error states', async () => {
+            const { search, answer } = heldSearch();
+            await open(
+                { id: 'quiet', title: 'Quiet', search, hideNoResults: true },
+                {
+                    id: 'failing',
+                    title: 'Failing',
+                    hideNoResults: true,
+                    search: async options => {
+                        if (options.search) {
+                            throw new Error('down');
+                        }
+                        return [];
+                    },
+                },
+            );
+            await type('orders');
+            await wait(300);
+            expect(skeletons()).toBe(1);
+
+            await answer('orders', []);
+            expect(skeletons()).toBe(0);
+            expect(rows()).toEqual(['Orders', 'Could not load search results']);
+            expect(listText()).not.toContain('Quiet');
+            expect(announced()).toBe('Failing: Could not load search results');
+        });
+
+        it('shows and announces one message when nothing matches at all', async () => {
+            const { search, answer } = heldSearch();
+            await open({ id: 'quiet', title: 'Quiet', search, hideNoResults: true });
+            await type('zzz');
+            await wait(300);
+            expect(listText()).not.toContain('No results');
+
+            await answer('zzz', []);
+            expect(listText()).toContain('No results for');
+            expect(listText()).not.toContain('Quiet');
+            expect(announced()).toContain('No results for');
+        });
+
+        it('shows the empty state while a filter of the source is picked', async () => {
+            await open({
+                id: 'quiet',
+                title: 'Quiet',
+                search: async () => [],
+                hideNoResults: true,
+                filter: { label: 'Type', options: [{ value: 'a', label: 'Type A' }] },
+            });
+            const option = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].at(-1);
+            act(() => option?.click());
+            await wait();
+            expect(announced()).toBe('Quiet: No results');
+        });
     });
 
     it('opens the entry at once when onEntrySelected is async, and logs its rejection', async () => {

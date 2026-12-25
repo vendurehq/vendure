@@ -195,6 +195,55 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(page).toHaveURL(/\/products\/1$/);
         await expect(palette).toBeHidden();
     });
+
+    // An extension lists recent items above the pages. The unit tests cover the order and the wait.
+    test('opens the command palette with recent items on top, at its final height', async ({ page }) => {
+        await page.addInitScript(() => {
+            const recent = [
+                { id: '1', type: 'product', title: 'Laptop', description: 'L2201308', url: '/products/1' },
+                {
+                    id: '2',
+                    type: 'customer',
+                    title: 'Hayden Zieme',
+                    description: 'Customer',
+                    url: '/customers/1',
+                },
+            ];
+            localStorage.setItem('e2e-command-palette-recent', JSON.stringify(recent));
+        });
+        await page.goto('/');
+        await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+
+        // Records the height of the dialog in each frame, from the first one that shows it
+        const heights = await page.evaluateHandle(() => {
+            const seen = new Set<number>();
+            const sample = () => {
+                const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+                if (dialog) {
+                    seen.add(dialog.offsetHeight);
+                }
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+            return seen;
+        });
+        await page.keyboard.press('ControlOrMeta+k');
+
+        const options = page.getByRole('dialog', { name: 'Search the Dashboard' }).getByRole('option');
+        await expect(options.nth(0)).toContainText('Laptop');
+        await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+        await expect(options.nth(1)).toContainText('Hayden Zieme');
+        await expect(options.nth(2)).toContainText('Home');
+        // One more frame, so that the list with its rows is in the record too
+        const seen = await heights.evaluate(
+            set =>
+                new Promise<number[]>(resolve =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve([...set]))),
+                ),
+        );
+        expect(seen).toHaveLength(1);
+        await saveScreenshot(page, 'command-palette-recent', { fullPage: false });
+    });
 });
 
 // The scope switcher, the Market picker and the content language menu
