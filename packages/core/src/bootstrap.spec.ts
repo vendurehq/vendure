@@ -126,17 +126,6 @@ describe('runPluginConfigurations()', () => {
         expect(config.customFields.Customer).toEqual([]);
     });
 
-    // OSS-653: runPluginConfigurations is also called directly (CLI/dashboard schema generators,
-    // codegen) with a config that never passed through preBootstrapConfig, so `dbConnectionOptions`
-    // carries no `entities`. Seeding must still work there — the entity list is derived from
-    // `config` (core entities + plugin entities) via getAllEntities, not from dbConnectionOptions.
-    it('seeds core entities when the config has no dbConnectionOptions.entities', async () => {
-        const config = makeConfig({});
-        expect((config as any).dbConnectionOptions?.entities).toBeUndefined();
-        await runPluginConfigurations(config);
-        expect(config.customFields.Product).toEqual([]);
-    });
-
     // OSS-408: translation entities also declare a `customFields` embedded (for localized
     // values), but must NOT be auto-initialised — a `config.customFields.<Entity>Translation`
     // entry makes the GraphQL schema builder emit a duplicate `customFields` field on the

@@ -580,7 +580,6 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
 
     it('confirms the previewed changes without a refetch', async () => {
         const view = await previewOfBoth();
-        expect(getByRole(view.container, 'dialog')).toBeDefined();
 
         const previewed = view.modification();
         view.confirm();

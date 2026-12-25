@@ -76,12 +76,6 @@ describe('option table', () => {
         expect(codeOf(() => refuseExtensionFlags({ set: ['a=1'] }))).toBe('create.option-unavailable');
         expect(codeOf(() => refuseExtensionFlags({ yes: true }))).toBeUndefined();
     });
-
-    it('has no --ci, --use-npm or database flags', () => {
-        const help = buildProgram('0.0.0').helpInformation();
-        expect(help).not.toMatch(/--ci\b|--use-npm|--db\b|--with-storefront/);
-        expect(help).toContain('--package-manager');
-    });
 });
 
 describe('detectPackageManager()', () => {

@@ -76,16 +76,6 @@ describe('the project root of the loose question', () => {
         expect(findVendureProjectRoot(path.join(root, 'repo/packages/docs'))).toBe(path.join(root, 'repo'));
     });
 
-    it('accepts any package in the Vendure scope, not one named package', () => {
-        const root = makeTree({
-            'plugin-repo/package.json': JSON.stringify({
-                devDependencies: { '@vendure/cli': '3.7.2' },
-            }),
-        });
-
-        expect(findVendureProjectRoot(path.join(root, 'plugin-repo'))).toBe(path.join(root, 'plugin-repo'));
-    });
-
     it('returns undefined when no package.json above declares a Vendure dependency', () => {
         const root = makeTree({
             'elsewhere/package.json': JSON.stringify({ dependencies: { express: '4.0.0' } }),

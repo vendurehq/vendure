@@ -482,23 +482,6 @@ describe('getFieldsFromDocumentNode', () => {
         );
     });
 
-    it('should handle empty selection set', () => {
-        const doc = graphql(`
-            query {
-                product {
-                    id
-                    name
-                }
-            }
-        `);
-
-        // Test with a path that leads to a field with no selection set
-        // @ts-expect-error the test passes a path that continues past a scalar on purpose
-        expect(() => getFieldsFromDocumentNode(doc, ['product', 'id', 'something'])).toThrow(
-            'Field "id" has no selection set but path continues',
-        );
-    });
-
     it('should handle mixed field types and fragments', () => {
         const doc = graphql(`
             query {

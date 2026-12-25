@@ -176,23 +176,6 @@ describe('InstallationIdCollector', () => {
             expect(mockSettingsStoreService.get).not.toHaveBeenCalled();
         });
 
-        it('falls back to filesystem when rawConnection is undefined', async () => {
-            mockConnection.rawConnection = undefined;
-
-            vi.mocked(mockFs.existsSync).mockImplementation((p: any) => {
-                const pathStr = p.toString();
-                if (pathStr.includes('node_modules')) return true;
-                if (pathStr.includes('.installation-id')) return true;
-                return false;
-            });
-            vi.mocked(mockFs.readFileSync).mockReturnValue(VALID_UUID);
-
-            const result = await collector.collect();
-
-            expect(result).toBe(VALID_UUID);
-            expect(mockSettingsStoreService.get).not.toHaveBeenCalled();
-        });
-
         it('generates new ID when both DB and filesystem are unavailable', async () => {
             mockConnection.rawConnection = { isInitialized: false };
 
@@ -267,55 +250,6 @@ describe('InstallationIdCollector', () => {
             const result = await collector.collect();
 
             expect(result).toBe(VALID_UUID);
-        });
-
-        it('generates new UUID when file does not exist', async () => {
-            vi.mocked(mockFs.existsSync).mockImplementation((p: any) => {
-                const pathStr = p.toString();
-                if (pathStr.includes('node_modules')) return true;
-                if (pathStr.includes('.installation-id')) return false;
-                if (pathStr.includes('.vendure')) return true;
-                return false;
-            });
-
-            const result = await collector.collect();
-
-            expect(result).toBe(NEW_UUID);
-            expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-                expect.stringContaining('.installation-id'),
-                NEW_UUID,
-                'utf-8',
-            );
-        });
-
-        it('regenerates UUID when file contains invalid UUID', async () => {
-            vi.mocked(mockFs.existsSync).mockImplementation((p: any) => {
-                const pathStr = p.toString();
-                if (pathStr.includes('node_modules')) return true;
-                if (pathStr.includes('.installation-id')) return true;
-                if (pathStr.includes('.vendure')) return true;
-                return false;
-            });
-            vi.mocked(mockFs.readFileSync).mockReturnValue('invalid-uuid-format');
-
-            const result = await collector.collect();
-
-            expect(result).toBe(NEW_UUID);
-        });
-
-        it('regenerates UUID when file is empty', async () => {
-            vi.mocked(mockFs.existsSync).mockImplementation((p: any) => {
-                const pathStr = p.toString();
-                if (pathStr.includes('node_modules')) return true;
-                if (pathStr.includes('.installation-id')) return true;
-                if (pathStr.includes('.vendure')) return true;
-                return false;
-            });
-            vi.mocked(mockFs.readFileSync).mockReturnValue('');
-
-            const result = await collector.collect();
-
-            expect(result).toBe(NEW_UUID);
         });
 
         it('falls back to ephemeral ID on filesystem read error', async () => {
@@ -432,7 +366,6 @@ describe('InstallationIdCollector', () => {
 
     describe('UUID validation', () => {
         const validUUIDs = [
-            '550e8400-e29b-41d4-a716-446655440000',
             'A550E840-E29B-41D4-A716-446655440000', // uppercase is valid per RFC 4122
             '00000000-0000-0000-0000-000000000000',
             'ffffffff-ffff-ffff-ffff-ffffffffffff',

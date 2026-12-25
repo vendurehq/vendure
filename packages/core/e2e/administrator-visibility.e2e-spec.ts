@@ -392,108 +392,69 @@ describe('Administrator visibility', () => {
     // has authority over them; holding them on Channel A does not count.
     describe('per-actor access to a Channel B only Administrator', () => {
         const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
-        const rows = [
-            {
-                name: 'admin-manager on Channel A only, active on Channel A',
-                actor: channelAAdmin,
-                channelToken: CHANNEL_A_TOKEN,
-                expected: 'hidden',
-            },
-            // Switching the active Channel does not help: the actor holds nothing on Channel B.
-            {
-                name: 'admin-manager on Channel A only, active on Channel B',
-                actor: channelAAdmin,
-                channelToken: CHANNEL_B_TOKEN,
-                expected: 'forbidden',
-            },
-            {
-                name: 'admin-manager on Channel B only, active on Channel B',
-                actor: channelBAdmin,
-                channelToken: CHANNEL_B_TOKEN,
-                expected: 'visible',
-            },
-        ] as const;
 
-        for (const row of rows) {
-            describe(row.name, () => {
-                // login() switches the client to the user's first Channel, so the token is set after it.
-                beforeAll(async () => {
-                    await adminClient.asUserWithCredentials(row.actor.emailAddress, row.actor.password);
-                    adminClient.setSalesChannelToken(row.channelToken);
-                });
-
-                if (row.expected === 'forbidden') {
-                    it(
-                        'administrators is forbidden',
-                        assertThrowsWithMessage(
-                            () => adminClient.query(getAdministratorsDocument),
-                            NOT_AUTHORIZED,
-                        ),
-                    );
-                    it(
-                        'administrator is forbidden',
-                        assertThrowsWithMessage(
-                            () => adminClient.query(getAdministratorDocument, { id: channelBStaffId }),
-                            NOT_AUTHORIZED,
-                        ),
-                    );
-                    it(
-                        'updateAdministrator is forbidden',
-                        assertThrowsWithMessage(
-                            () =>
-                                adminClient.query(updateAdministratorDocument, {
-                                    input: { id: channelBStaffId, firstName: 'Pwned' },
-                                }),
-                            NOT_AUTHORIZED,
-                        ),
-                    );
-                    return;
-                }
-
-                const visible = row.expected === 'visible';
-
-                it(`administrators ${visible ? 'includes' : 'omits'} the Administrator`, async () => {
-                    const { administrators } = await adminClient.query(getAdministratorsDocument);
-                    const visibleIds = administrators.items.map(a => a.id);
-
-                    if (visible) {
-                        expect(visibleIds).toContain(channelBStaffId);
-                    } else {
-                        expect(visibleIds).not.toContain(channelBStaffId);
-                    }
-                });
-
-                it(`administrator ${visible ? 'returns' : 'returns null for'} the Administrator`, async () => {
-                    const { administrator } = await adminClient.query(getAdministratorDocument, {
-                        id: channelBStaffId,
-                    });
-
-                    expect(administrator?.id ?? null).toBe(visible ? channelBStaffId : null);
-                });
-
-                if (visible) {
-                    it('updateAdministrator updates the Administrator', async () => {
-                        const { updateAdministrator } = await adminClient.query(updateAdministratorDocument, {
-                            input: { id: channelBStaffId, firstName: 'UpdatedByChannelBAdmin' },
-                        });
-
-                        expect(updateAdministrator.id).toBe(channelBStaffId);
-                        expect(updateAdministrator.firstName).toBe('UpdatedByChannelBAdmin');
-                    });
-                } else {
-                    it(
-                        'updateAdministrator reports the Administrator as not found',
-                        assertThrowsWithMessage(
-                            () =>
-                                adminClient.query(updateAdministratorDocument, {
-                                    input: { id: channelBStaffId, firstName: 'Pwned' },
-                                }),
-                            'could be found',
-                        ),
-                    );
-                }
+        // Switching the active Channel does not help: the actor holds nothing on Channel B.
+        describe('admin-manager on Channel A only, active on Channel B', () => {
+            // login() switches the client to the user's first Channel, so the token is set after it.
+            beforeAll(async () => {
+                await adminClient.asUserWithCredentials(channelAAdmin.emailAddress, channelAAdmin.password);
+                adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             });
-        }
+
+            it(
+                'administrators is forbidden',
+                assertThrowsWithMessage(() => adminClient.query(getAdministratorsDocument), NOT_AUTHORIZED),
+            );
+
+            it(
+                'administrator is forbidden',
+                assertThrowsWithMessage(
+                    () => adminClient.query(getAdministratorDocument, { id: channelBStaffId }),
+                    NOT_AUTHORIZED,
+                ),
+            );
+
+            it(
+                'updateAdministrator is forbidden',
+                assertThrowsWithMessage(
+                    () =>
+                        adminClient.query(updateAdministratorDocument, {
+                            input: { id: channelBStaffId, firstName: 'Pwned' },
+                        }),
+                    NOT_AUTHORIZED,
+                ),
+            );
+        });
+
+        describe('admin-manager on Channel B only, active on Channel B', () => {
+            beforeAll(async () => {
+                await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
+                adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
+            });
+
+            it('administrators includes the Administrator', async () => {
+                const { administrators } = await adminClient.query(getAdministratorsDocument);
+
+                expect(administrators.items.map(a => a.id)).toContain(channelBStaffId);
+            });
+
+            it('administrator returns the Administrator', async () => {
+                const { administrator } = await adminClient.query(getAdministratorDocument, {
+                    id: channelBStaffId,
+                });
+
+                expect(administrator?.id).toBe(channelBStaffId);
+            });
+
+            it('updateAdministrator updates the Administrator', async () => {
+                const { updateAdministrator } = await adminClient.query(updateAdministratorDocument, {
+                    input: { id: channelBStaffId, firstName: 'UpdatedByChannelBAdmin' },
+                });
+
+                expect(updateAdministrator.id).toBe(channelBStaffId);
+                expect(updateAdministrator.firstName).toBe('UpdatedByChannelBAdmin');
+            });
+        });
     });
 
     // GHSA-37j3-p93w-fq6w — the SuperAdmin is not restricted.

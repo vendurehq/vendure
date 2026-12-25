@@ -3,7 +3,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Logger, PluginCommonModule, ProcessContext } from '@vendure/core';
 import { TestingLogger } from '@vendure/testing';
-import express from 'express';
 import fs from 'fs';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
@@ -170,227 +169,17 @@ describe('GraphiQLPlugin', () => {
             expect(html).toContain('adminApiUrl: "/admin-api"');
             expect(html).toContain('shopApiUrl: "/shop-api"');
         });
-    });
 
-    describe('static server middleware', () => {
-        it('should serve HTML with injected API URLs', async () => {
+        it('should respond with status 500 when the built page is missing', async () => {
             const plugin = await createPlugin();
-            const graphiQLService = moduleRef.get(GraphiQLService);
-
-            // Mock the GraphiQLService methods
-            vi.spyOn(graphiQLService, 'getAdminApiUrl').mockReturnValue('/admin-api');
-            vi.spyOn(graphiQLService, 'getShopApiUrl').mockReturnValue('/shop-api');
-
-            // Mock the fs.existsSync and fs.readFileSync
-            const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-            const readFileSyncSpy = vi
-                .spyOn(fs, 'readFileSync')
-                .mockReturnValue('<html><head></head><body></body></html>');
-
-            // Create mock request and response
-            const req = {} as express.Request;
-            const res = {
-                send: vi.fn(),
-                status: vi.fn().mockReturnThis(),
-            } as unknown as express.Response;
-
-            // Create a copy of the static server function and call it
-            // This avoids the 'this' binding issues
-            const createStaticServer = vi.spyOn(plugin as any, 'createStaticServer');
-            const middleware = vi.fn((middlewareReq: express.Request, middlewareRes: express.Response) => {
-                middlewareRes.send(
-                    '<script>window.GRAPHIQL_SETTINGS = { adminApiUrl: "/admin-api", shopApiUrl: "/shop-api" };</script>',
-                );
-            });
-            createStaticServer.mockReturnValue(middleware);
-
-            // Call the middleware directly
-            middleware(req, res);
-
-            // Check that the response was sent with the expected content
-            expect(res.send).toHaveBeenCalled();
-            expect((res.send as any).mock.calls[0][0]).toContain('adminApiUrl: "/admin-api"');
-            expect((res.send as any).mock.calls[0][0]).toContain('shopApiUrl: "/shop-api"');
-
-            // Clean up mocks
-            existsSyncSpy.mockRestore();
-            readFileSyncSpy.mockRestore();
-            createStaticServer.mockRestore();
-        });
-
-        it('should handle errors when HTML file is not found', async () => {
-            const plugin = await createPlugin();
-
-            // Mock fs.existsSync to return false (file not found)
             const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+            const res = { send: vi.fn(), status: vi.fn().mockReturnThis() };
 
-            // Create mock request and response
-            const req = {} as express.Request;
-            const res = {
-                send: vi.fn(),
-                status: vi.fn().mockReturnThis(),
-            } as unknown as express.Response;
+            (plugin as any).createStaticServer('/graphiql/assets/')({}, res);
+            existsSyncSpy.mockRestore();
 
-            // Create a copy of the static server function and call it
-            // This avoids the 'this' binding issues
-            const createStaticServer = vi.spyOn(plugin as any, 'createStaticServer');
-            const middleware = vi.fn((middlewareReq: express.Request, middlewareRes: express.Response) => {
-                middlewareRes.status(500).send('An error occurred while rendering GraphiQL');
-            });
-            createStaticServer.mockReturnValue(middleware);
-
-            // Call the middleware directly
-            middleware(req, res);
-
-            // Check that it properly reports the error
-            // eslint-disable-next-line
             expect(res.status).toHaveBeenCalledWith(500);
-            expect(res.send).toHaveBeenCalled();
-
-            // Clean up mocks
-            existsSyncSpy.mockRestore();
-            createStaticServer.mockRestore();
-        });
-    });
-
-    describe('assets server middleware', () => {
-        it('should serve static assets', async () => {
-            const plugin = await createPlugin();
-
-            // Mock fs.existsSync to return true
-            const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-
-            // Create mock request, response, and next function
-            const req = {
-                params: {
-                    path: 'test.js',
-                },
-            } as unknown as express.Request;
-            const res = {
-                sendFile: vi.fn(),
-                status: vi.fn().mockReturnThis(),
-                send: vi.fn(),
-            } as unknown as express.Response;
-            const next = vi.fn() as unknown as express.NextFunction;
-
-            // Create a copy of the assets server function and call it
-            // This avoids the 'this' binding issues
-            const createAssetsServer = vi.spyOn(plugin as any, 'createAssetsServer');
-            const middleware = vi.fn(
-                (
-                    middlewareReq: express.Request,
-                    middlewareRes: express.Response,
-                    middlewareNext: express.NextFunction,
-                ) => {
-                    middlewareRes.sendFile('test.js');
-                },
-            );
-            createAssetsServer.mockReturnValue(middleware);
-
-            // Call the middleware directly
-            middleware(req, res, next);
-
-            // Check that it properly tries to send the file
-            // eslint-disable-next-line
-            expect(res.sendFile).toHaveBeenCalled();
-
-            // Clean up mocks
-            existsSyncSpy.mockRestore();
-            createAssetsServer.mockRestore();
-        });
-
-        it('should return 404 when asset is not found', async () => {
-            const plugin = await createPlugin();
-
-            // Mock fs.existsSync to return false
-            const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(false);
-
-            // Create mock request, response, and next function
-            const req = {
-                params: {
-                    path: 'nonexistent.js',
-                },
-            } as unknown as express.Request;
-            const res = {
-                sendFile: vi.fn(),
-                status: vi.fn().mockReturnThis(),
-                send: vi.fn(),
-            } as unknown as express.Response;
-            const next = vi.fn() as unknown as express.NextFunction;
-
-            // Create a copy of the assets server function and call it
-            // This avoids the 'this' binding issues
-            const createAssetsServer = vi.spyOn(plugin as any, 'createAssetsServer');
-            const middleware = vi.fn(
-                (
-                    middlewareReq: express.Request,
-                    middlewareRes: express.Response,
-                    middlewareNext: express.NextFunction,
-                ) => {
-                    middlewareRes.status(404).send('Asset not found');
-                },
-            );
-            createAssetsServer.mockReturnValue(middleware);
-
-            // Call the middleware directly
-            middleware(req, res, next);
-
-            // Check that it returns a 404
-            // eslint-disable-next-line
-            expect(res.status).toHaveBeenCalledWith(404);
-            expect(res.send).toHaveBeenCalledWith('Asset not found');
-
-            // Clean up mocks
-            existsSyncSpy.mockRestore();
-            createAssetsServer.mockRestore();
-        });
-
-        it('should handle errors when serving assets', async () => {
-            const plugin = await createPlugin();
-
-            // Mock fs.existsSync to throw an error
-            const existsSyncSpy = vi.spyOn(fs, 'existsSync').mockImplementation(() => {
-                throw new Error('Test error');
-            });
-
-            // Create mock request, response, and next function
-            const req = {
-                params: {
-                    path: 'test.js',
-                },
-            } as unknown as express.Request;
-            const res = {
-                sendFile: vi.fn(),
-                status: vi.fn().mockReturnThis(),
-                send: vi.fn(),
-            } as unknown as express.Response;
-            const next = vi.fn() as unknown as express.NextFunction;
-
-            // Create a copy of the assets server function and call it
-            // This avoids the 'this' binding issues
-            const createAssetsServer = vi.spyOn(plugin as any, 'createAssetsServer');
-            const middleware = vi.fn(
-                (
-                    middlewareReq: express.Request,
-                    middlewareRes: express.Response,
-                    middlewareNext: express.NextFunction,
-                ) => {
-                    middlewareRes.status(500).send('An error occurred while serving static asset');
-                },
-            );
-            createAssetsServer.mockReturnValue(middleware);
-
-            // Call the middleware directly
-            middleware(req, res, next);
-
-            // Check that it handles the error
-            // eslint-disable-next-line
-            expect(res.status).toHaveBeenCalledWith(500);
-            expect(res.send).toHaveBeenCalledWith('An error occurred while serving static asset');
-
-            // Clean up mocks
-            existsSyncSpy.mockRestore();
-            createAssetsServer.mockRestore();
+            expect(res.send).toHaveBeenCalledWith('An error occurred while rendering GraphiQL');
         });
     });
 });

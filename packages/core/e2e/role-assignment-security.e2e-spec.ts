@@ -1,11 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import {
-    DEFAULT_APIKEY_HEADER_KEY,
-    ROLE_EDITOR_ROLE_CODE,
-    SUPER_ADMIN_ROLE_CODE,
-} from '@vendure/common/lib/shared-constants';
+import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import {
     Administrator,
     AuthenticationStrategy,
@@ -194,9 +190,6 @@ describe('RoleAssignment security matrix', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(config);
     const adminApiUrl = () =>
         `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
-    // A second, independently authenticated admin client so one actor can hold a live session
-    // while another actor mutates its assignments.
-    const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
     // The roleAssignments list only shows rows the active user may grant, so state checks
     // read through a SuperAdmin client to see every row. It logs in as its own SuperAdmin
     // because logout ends every session of the User, and adminClient logs out often.
@@ -1067,68 +1060,7 @@ describe('RoleAssignment security matrix', () => {
         });
     });
 
-    // ------------------------------------------------------------------------------------
-    describe('5. session and cache freshness', () => {
-        const S = '5-session';
-
-        it('removal is effective on the next request of a live session', async () => {
-            await loginAdmin(victimClient, 'lowA');
-            const warm = await attempt(() =>
-                victimClient.query(updateProductDocument, { input: { id: productId, enabled: true } }),
-            );
-            expect(warm.ok).toBe(true);
-            await asSuper();
-            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-            const r = await attempt(() =>
-                victimClient.query(updateProductDocument, { input: { id: productId, enabled: true } }),
-            );
-            record(S, 'stale session after removal', 'deny', r);
-            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-        });
-
-        it('api-key session sees removal immediately', async () => {
-            const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
-            (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKeyA.key;
-            keyClient.setSalesChannelToken(A_TOKEN);
-            const warm = await attempt(() =>
-                keyClient.query(getProductListDocument, { options: { take: 1 } }),
-            );
-            if (!warm.ok) {
-                record(S, 'api-key warm-up', 'allow', warm);
-            }
-            await asSuper();
-            await revoke(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-            const r = await attempt(() => keyClient.query(getProductListDocument, { options: { take: 1 } }));
-            record(S, 'api-key stale after removal', 'deny', r);
-            await grant(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-        });
-
-        it('channel switch mid-session then removal', async () => {
-            await loginAdmin(victimClient, 'lowA');
-            victimClient.setSalesChannelToken(B_TOKEN);
-            await attempt(() => victimClient.query(getProductListDocument, { options: { take: 1 } }));
-            victimClient.setSalesChannelToken(A_TOKEN);
-            await asSuper();
-            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-            const r = await attempt(() =>
-                victimClient.query(getProductListDocument, { options: { take: 1 } }),
-            );
-            record(S, 'stale after channel switch', 'deny', r);
-            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
-        });
-
-        it('new grant visible without re-login', async () => {
-            await loginAdmin(victimClient, 'lowA');
-            const before = await attempt(() => victimClient.query(getAdministratorsDocument, {}));
-            expect(before.ok).toBe(false);
-            await asSuper();
-            await grant(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
-            const r = await attempt(() => victimClient.query(getAdministratorsDocument, {}));
-            record(S, 'new grant live', 'allow', r);
-            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
-        });
-    });
-
+    // The session cache tests are in role-assignment-session-cache.e2e-spec.ts.
     // ------------------------------------------------------------------------------------
     describe('6. channel resolution', () => {
         const S = '6-channel';
@@ -1191,17 +1123,6 @@ describe('RoleAssignment security matrix', () => {
                 adminClient.query(updateProductDocument, { input: { id: productId, enabled: true } }),
             );
             record(S, 'no union across channels', 'deny', r);
-        });
-
-        it('adminA self-read of assignments', async () => {
-            await as('adminA');
-            const r = await attempt(async () => {
-                const { activeAdministrator } = await adminClient.query(activeAdminAssignmentsDocument);
-                return activeAdministrator?.user.roleAssignments.map(
-                    x => `${x.role.code}@${scopeLabel(x.scope)}`,
-                );
-            });
-            record(S, 'self-read', 'observe', r, r.ok ? JSON.stringify(r.value) : undefined);
         });
     });
 
@@ -1363,16 +1284,6 @@ describe('RoleAssignment security matrix', () => {
             await as('lowA');
             const r = await attempt(() => adminClient.query(roleAssignmentsDocument, {}));
             record(S, 'lowA roleAssignments', 'deny', r);
-        });
-
-        it('lowA self-read via activeAdministrator', async () => {
-            const r = await attempt(async () => {
-                const { activeAdministrator } = await adminClient.query(activeAdminAssignmentsDocument);
-                return activeAdministrator?.user.roleAssignments.map(
-                    x => `${x.role.code}@${scopeLabel(x.scope)}`,
-                );
-            });
-            record(S, 'lowA self-read', 'observe', r, r.ok ? JSON.stringify(r.value) : undefined);
         });
     });
 
@@ -2000,27 +1911,6 @@ const deleteApiKeysDocument = graphql(`
         deleteApiKeys(ids: $ids) {
             result
             message
-        }
-    }
-`);
-
-const activeAdminAssignmentsDocument = graphql(`
-    query SecActiveAdminAssignments {
-        activeAdministrator {
-            id
-            user {
-                id
-                roleAssignments {
-                    scope {
-                        kind
-                        storeId
-                        sellerId
-                    }
-                    role {
-                        code
-                    }
-                }
-            }
         }
     }
 `);

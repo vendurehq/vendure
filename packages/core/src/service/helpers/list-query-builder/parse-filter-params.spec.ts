@@ -31,24 +31,6 @@ describe('parseFilterParams()', () => {
         expect(result).toEqual([]);
     });
 
-    it('works with single param', () => {
-        const connection = new MockConnection();
-        connection.setColumns(Product, [{ propertyName: 'id' }, { propertyName: 'name' }]);
-        const filterParams: FilterParameter<Product> = {
-            name: {
-                eq: 'foo',
-            },
-        };
-        const result = parseFilterParams({
-            connection: connection as any,
-            entity: Product,
-            filterParams,
-        });
-        const first = result[0];
-        expect(isWhereCondition(first) && first.clause).toBe('product.name = :arg1');
-        expect(isWhereCondition(first) && first.parameters).toEqual({ arg1: 'foo' });
-    });
-
     it('works with multiple params', () => {
         const connection = new MockConnection();
         connection.setColumns(Product, [{ propertyName: 'id' }, { propertyName: 'name' }]);

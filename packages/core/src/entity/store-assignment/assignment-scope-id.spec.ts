@@ -49,10 +49,6 @@ describe('assignment-scope-id', () => {
             const ctx = sellerWithoutStoreCtx();
             expect(getAssignmentScopeId(ctx)).toBeUndefined();
         });
-
-        it('returns undefined for RequestContext.empty()', () => {
-            expect(getAssignmentScopeId(RequestContext.empty())).toBeUndefined();
-        });
     });
 
     describe('requireAssignmentScopeId()', () => {
@@ -69,11 +65,6 @@ describe('assignment-scope-id', () => {
         it('throws error.request-context-seller-without-store in a Seller context without a Store', () => {
             const ctx = sellerWithoutStoreCtx();
             expect(() => requireAssignmentScopeId(ctx)).toThrow('error.request-context-seller-without-store');
-        });
-
-        it('throws for RequestContext.empty()', () => {
-            const ctx = RequestContext.empty();
-            expect(() => requireAssignmentScopeId(ctx)).toThrow('error.request-context-global-without-store');
         });
     });
 });

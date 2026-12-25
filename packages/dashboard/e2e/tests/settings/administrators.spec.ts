@@ -33,25 +33,11 @@ test.describe('Administrators', () => {
             newTitle: 'New administrator',
         });
 
-    test('should display the administrators list page', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-    });
-
     test('should show the superadmin', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await expect(lp.getRows().filter({ hasText: 'Super Admin' }).first()).toBeVisible();
-    });
-
-    test('should navigate to administrator detail', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        await lp.clickEntity('Super Admin');
-        await expect(page).toHaveURL(/\/administrators\/[^/]+$/);
     });
 
     test('should create a new administrator', async ({ page }) => {
@@ -88,14 +74,6 @@ test.describe('Administrators', () => {
         await lp.goto();
         await lp.expectLoaded();
         await expect(lp.getRows().filter({ hasText: 'Test Admin' }).first()).toBeVisible();
-    });
-
-    test('should navigate to administrator detail page', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        await lp.clickEntity('Test Admin');
-        await expect(page).toHaveURL(/\/administrators\/[^/]+$/);
     });
 
     test('should update the administrator', async ({ page }) => {

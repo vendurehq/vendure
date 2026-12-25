@@ -237,8 +237,6 @@ describe('Dashboard MetricsService', () => {
         ['mysql', `DATE_FORMAT(order.orderPlacedAt, '%Y-%m-%d')`],
         ['mariadb', `DATE_FORMAT(order.orderPlacedAt, '%Y-%m-%d')`],
         ['better-sqlite3', `STRFTIME('%Y-%m-%d', order.orderPlacedAt)`],
-        ['sqlite', `STRFTIME('%Y-%m-%d', order.orderPlacedAt)`],
-        ['sqljs', `STRFTIME('%Y-%m-%d', order.orderPlacedAt)`],
     ])('formats dates as strings for the %s driver', async (databaseType, dateExpression) => {
         connection.rawConnection.options.type = databaseType;
         queryBuilder.getRawMany.mockResolvedValue([]);

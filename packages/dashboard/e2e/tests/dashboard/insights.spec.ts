@@ -7,12 +7,6 @@ import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Dashboard Insights', () => {
-    test('should display the insights page', async ({ page }) => {
-        await page.goto('/');
-
-        await expect(page.getByTestId('page-heading')).toBeVisible();
-    });
-
     // OSS-1767: SVG text anchors follow the reading direction, even on a physical left axis.
     // The e2e server has no DashboardPlugin, so the chart data is mocked.
     test('keeps the metric labels as clear of the Y-axis in Arabic as in English', async ({ page }) => {

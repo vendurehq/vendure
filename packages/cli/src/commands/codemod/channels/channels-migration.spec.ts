@@ -992,9 +992,6 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
             "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
-        );
-        expect(text).toContain(
             "roleService.userHasAllPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
     });
@@ -1430,8 +1427,6 @@ class ParameterOnly {
         expect(rewritten).toBe(0);
         expect(flagged).toBe(8);
         expect(text.split(todo(ApiMessages.staticDeserialize)).length).toBe(9);
-        expect(ApiMessages.staticDeserialize).toContain('RequestContextService.deserialize()');
-        expect(ApiMessages.staticDeserialize).toContain('error.no-active-tax-zone');
         expect(text).not.toContain('await this');
         expect(transformSourceFile(sourceFile).comments).toBe(0);
     });

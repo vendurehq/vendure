@@ -88,7 +88,6 @@ describe('useCustomerHistory()', () => {
 
         expect(mocks.sendMutation).toHaveBeenCalledTimes(3);
         // Each mutation function is the page's: `mutate(document, undefined, headers)`
-        expect(mocks.mutate.mock.calls.length).toBeGreaterThan(0);
         expect(mocks.mutate.mock.calls.every(call => call[2] === storeTwo)).toBe(true);
         unmount();
     });

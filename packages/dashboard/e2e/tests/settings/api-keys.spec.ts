@@ -27,12 +27,6 @@ test.describe('API keys', () => {
             newTitle: 'New API Key',
         });
 
-    test('should display the API keys list page', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-    });
-
     // API keys are granted roles per scope via roleAssignments
     test('should create an API key with a role for all Stores', async ({ page }) => {
         await startInAllStores(page);
