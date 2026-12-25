@@ -423,6 +423,8 @@ Each entry sets exactly one of `url` (the page it opens) and `onSelect` (the act
 
 The title, the group heading and the keywords are passed through the Dashboard's translations, like nav menu titles.
 
+A search finds pages and entries by their title, keywords and group heading, in the language of the administrator. Each word of the search must start a word of these texts, in any order: "ship meth" finds "Shipping Methods". A search word of three or more characters can also be a part of a word of the title or of a keyword. Case and accents do not matter. The best match comes first. Add `keywords` for abbreviations and other names of an entry.
+
 ### Live search results
 
 Use `commandPaletteSources` when the entries are not known in advance, for example to find records on the server. The palette calls the `search` function of each source and lists the results after its pages:
@@ -466,6 +468,8 @@ defineDashboardExtension({
                 ];
             },
             onEntrySelected: entry => storeRecentReview(entry),
+            // Optional: lists the recent reviews above the pages
+            abovePagesWithoutSearch: true,
         },
     ],
 });
@@ -474,6 +478,8 @@ defineDashboardExtension({
 - **`search`**: returns groups of entries. It runs with an empty text when the palette opens, and then a moment after the last keystroke. Return an empty array for an empty text to show nothing. The palette does not filter or sort the results again. Pass the `signal` it receives to `fetch` to cancel a request whose result is no longer needed; the palette ignores such a result in any case.
 - **`filter`**: a row of options above the results. The palette adds "All" in front. While another option is picked, the palette shows only the results of this source. `options` can be a function, which runs each time the palette opens. Use a function when other extensions can add options.
 - **`onEntrySelected`**: runs when the administrator picks an entry, before the entry opens. Use it to store recent items.
+- **`abovePagesWithoutSearch`**: lists the entries for an empty text above the pages, and selects the first of them when the palette opens. The palette waits up to 200 ms for these entries before it draws the list. Entries that arrive later are listed below the pages, so that the pages do not move. Read recent items from the browser's storage rather than from the server.
+- **`hideNoResults`**: hides the "No results" row of the source when a search has no match. The loading and error states are still shown. The row is also shown while an option of the source's `filter` is picked.
 - **`requiresPermission`**: works as for `commandPaletteItems`. The palette never calls `search` for an administrator without the permission.
 
 An entry sets exactly one of `url` and `onSelect`, like an entry of `commandPaletteItems`. It can also have a `description` at the end of the row, and an `icon` or a `thumbnail` (the URL of a small image). Give each entry an `id` that is unique within its group.

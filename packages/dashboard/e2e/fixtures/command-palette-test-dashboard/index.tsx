@@ -9,6 +9,13 @@ interface TestRecord {
     url: string;
 }
 
+function toItems(records: TestRecord[]) {
+    return records.map(({ type, ...record }) => ({
+        ...record,
+        icon: type === 'customer' ? User : Package,
+    }));
+}
+
 // The palette spec answers this URL with `page.route`, so it decides when and how a search ends.
 defineDashboardExtension({
     commandPaletteSources: [
@@ -22,24 +29,19 @@ defineDashboardExtension({
                     { value: 'customer', label: 'Customers' },
                 ],
             },
+            abovePagesWithoutSearch: true,
             search: async ({ search, filter = '', signal }) => {
                 if (!search && !filter) {
-                    return [];
+                    // The recent items, which the palette spec stores
+                    const recent = JSON.parse(localStorage.getItem('e2e-command-palette-recent') ?? '[]');
+                    return [{ title: 'Recent', items: toItems(recent) }];
                 }
                 const params = new URLSearchParams({ search, filter });
                 const response = await fetch(`/e2e-command-palette?${params}`, { signal });
                 if (!response.ok) {
                     throw new Error(`The search failed with status ${response.status}`);
                 }
-                const records: TestRecord[] = await response.json();
-                return [
-                    {
-                        items: records.map(({ type, ...record }) => ({
-                            ...record,
-                            icon: type === 'customer' ? User : Package,
-                        })),
-                    },
-                ];
+                return [{ items: toItems(await response.json()) }];
             },
         },
     ],

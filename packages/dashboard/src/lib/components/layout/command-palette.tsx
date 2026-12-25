@@ -43,8 +43,10 @@ import {
     CommandPaletteSourceAnnouncements,
     CommandPaletteSourceFilters,
     CommandPaletteSourceResults,
+    CommandPaletteSourceState,
     getSourceRowValues,
     useCommandPaletteSources,
+    useSourcePlaces,
 } from './command-palette-sources.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
@@ -187,10 +189,14 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
     const [value, setValue] = React.useState('');
     const rootRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
-    const rowValues = [
-        ...groups.flatMap(group => group.items.map(item => item.id)),
-        ...states.flatMap(getSourceRowValues),
-    ];
+    const places = useSourcePlaces(states, extensionsLoaded && query === '' && !isFiltered);
+    const rowValues = places.isPending
+        ? []
+        : [
+              ...places.above.flatMap(getSourceRowValues),
+              ...groups.flatMap(group => group.items.map(item => item.id)),
+              ...places.below.flatMap(getSourceRowValues),
+          ];
     const rowKey = JSON.stringify(rowValues);
 
     // Each search starts at the top of the list.
@@ -203,6 +209,8 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
 
     // Select the first row when nothing is selected, or the selected row is gone. Otherwise the
     // selection stays on its row while results arrive, so Enter opens what was selected before.
+    // The first row can be a recent item above the pages: it is there when the rows are first
+    // drawn, so it never replaces another selected row.
     React.useLayoutEffect(() => {
         if (!rowValues.includes(value)) {
             setValue(rowValues[0] ?? '');
@@ -248,6 +256,19 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
         open(entry);
     };
 
+    const sourceResults = (state: CommandPaletteSourceState) => (
+        <CommandPaletteSourceResults
+            key={state.source.id}
+            state={state}
+            onSelect={entry => openSourceEntry(state.source, entry)}
+        />
+    );
+    // A source shows its own loading, error and empty state.
+    const emptyMessage =
+        query !== '' && rowValues.length === 0 && states.every(({ status }) => status === 'idle') ? (
+            <Trans>No results for “{search}”.</Trans>
+        ) : undefined;
+
     return (
         <Command ref={rootRef} value={value} onValueChange={setValue} shouldFilter={false}>
             <CommandInput
@@ -263,37 +284,35 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                 }}
             />
             <CommandPaletteSourceFilters states={states} onPointerPick={() => inputRef.current?.focus()} />
-            <CommandList>
-                {/* A source shows its own empty state. */}
-                {states.length === 0 ? (
-                    <CommandEmpty>
-                        <Trans>No results for “{search}”.</Trans>
-                    </CommandEmpty>
-                ) : null}
-                {groups.map(group => (
-                    <CommandGroup key={group.id} heading={group.title ? i18n.t(group.title) : undefined}>
-                        {group.items.map(item => (
-                            <CommandItem key={item.id} value={item.id} onSelect={() => open(item)}>
-                                {item.icon ? <item.icon /> : null}
-                                <CommandItemLabel>{i18n.t(item.title)}</CommandItemLabel>
-                                {item.shortcut ? (
-                                    <CommandShortcut aria-hidden>
-                                        G {item.shortcut.toUpperCase()}
-                                    </CommandShortcut>
-                                ) : null}
-                            </CommandItem>
+            {/* The maximum height of the list, so that the dialog keeps its size after the wait */}
+            <CommandList className={places.canWait ? 'min-h-95' : undefined}>
+                {emptyMessage ? <CommandEmpty>{emptyMessage}</CommandEmpty> : null}
+                {places.isPending ? null : (
+                    <>
+                        {places.above.map(sourceResults)}
+                        {groups.map(group => (
+                            <CommandGroup
+                                key={group.id}
+                                heading={group.title ? i18n.t(group.title) : undefined}
+                            >
+                                {group.items.map(item => (
+                                    <CommandItem key={item.id} value={item.id} onSelect={() => open(item)}>
+                                        {item.icon ? <item.icon /> : null}
+                                        <CommandItemLabel>{i18n.t(item.title)}</CommandItemLabel>
+                                        {item.shortcut ? (
+                                            <CommandShortcut aria-hidden>
+                                                G {item.shortcut.toUpperCase()}
+                                            </CommandShortcut>
+                                        ) : null}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
                         ))}
-                    </CommandGroup>
-                ))}
-                {states.map(state => (
-                    <CommandPaletteSourceResults
-                        key={state.source.id}
-                        state={state}
-                        onSelect={entry => openSourceEntry(state.source, entry)}
-                    />
-                ))}
+                        {places.below.map(sourceResults)}
+                    </>
+                )}
             </CommandList>
-            <CommandPaletteSourceAnnouncements states={states} />
+            <CommandPaletteSourceAnnouncements states={states} emptyMessage={emptyMessage} />
             <CommandFooter>
                 <span>
                     <Kbd>↑</Kbd>

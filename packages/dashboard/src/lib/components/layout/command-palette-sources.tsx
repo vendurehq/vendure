@@ -21,6 +21,9 @@ import * as React from 'react';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** How long the pages wait for the sources that go above them, before they are drawn. */
+const ABOVE_PAGES_WAIT_MS = 200;
+
 /** The value of the "All" option. The options of the source are prefixed, so none can equal it. */
 const ALL = 'all';
 const OPTION_PREFIX = 'option:';
@@ -28,7 +31,7 @@ const OPTION_PREFIX = 'option:';
 /** A source and its answer to the current search. */
 export interface CommandPaletteSourceState {
     source: DashboardCommandPaletteSourceDefinition;
-    /** `idle`: the source has nothing to show for an empty search. */
+    /** `idle`: the source found nothing, and shows no empty state for it. */
     status: 'loading' | 'error' | 'empty' | 'idle' | 'success';
     groups: CommandPaletteSourceGroup[];
     /** The options of the source's filter. Empty when it has none. */
@@ -114,7 +117,9 @@ export function useCommandPaletteSources(
         } else if (data?.length) {
             status = 'success';
         } else if (data) {
-            status = search === '' && filter === undefined ? 'idle' : 'empty';
+            // While its filter is picked, the source is all the palette shows, so it says so
+            const isSilent = filter === undefined && (search === '' || source.hideNoResults);
+            status = isSilent ? 'idle' : 'empty';
         }
         return {
             source,
@@ -128,6 +133,52 @@ export function useCommandPaletteSources(
         };
     });
     return { states, isFiltered: pickedSource !== undefined };
+}
+
+/**
+ * Splits the states into those above and those below the pages. Only an empty search without a
+ * picked filter (`isActive`) has sources above the pages: those with `abovePagesWithoutSearch`
+ * that answered in time.
+ *
+ * `isPending` is true while the palette waits for them and must draw no rows. After that the
+ * places are fixed until the search changes: a source that answers later goes below, so the
+ * pages do not move and Enter opens the row that was selected.
+ */
+export function useSourcePlaces(states: CommandPaletteSourceState[], isActive: boolean) {
+    const [aboveIds, setAboveIds] = React.useState<string[]>();
+    const [isTimeUp, setIsTimeUp] = React.useState(false);
+
+    React.useEffect(() => {
+        if (!isActive) {
+            return;
+        }
+        const timeout = setTimeout(() => setIsTimeUp(true), ABOVE_PAGES_WAIT_MS);
+        return () => {
+            clearTimeout(timeout);
+            setIsTimeUp(false);
+        };
+    }, [isActive]);
+
+    const candidates = isActive ? states.filter(({ source }) => source.abovePagesWithoutSearch) : [];
+    // Set during the render, so that no other order is drawn before it
+    if (!isActive && aboveIds) {
+        setAboveIds(undefined);
+    } else if (isActive && !aboveIds) {
+        if (isTimeUp || candidates.every(({ status }) => status !== 'loading')) {
+            setAboveIds(
+                candidates.filter(({ status }) => status === 'success').map(({ source }) => source.id),
+            );
+        }
+    }
+
+    const isAbove = ({ source }: CommandPaletteSourceState) => isActive && !!aboveIds?.includes(source.id);
+    return {
+        isPending: isActive && !aboveIds,
+        /** Whether the list can wait, so it needs a height that does not depend on its rows. */
+        canWait: candidates.length > 0,
+        above: states.filter(isAbove),
+        below: states.filter(state => !isAbove(state)),
+    };
 }
 
 function retryValue(source: DashboardCommandPaletteSourceDefinition) {
@@ -287,10 +338,11 @@ export function CommandPaletteSourceResults({
     }
 }
 
-/** Tells screen readers which sources failed or found nothing. */
+/** Tells screen readers which sources failed or found nothing, or that nothing matches at all. */
 export function CommandPaletteSourceAnnouncements({
     states,
-}: Readonly<{ states: CommandPaletteSourceState[] }>) {
+    emptyMessage,
+}: Readonly<{ states: CommandPaletteSourceState[]; emptyMessage?: React.ReactNode }>) {
     const { t, i18n } = useLingui();
     return (
         <div role="status" className="sr-only">
@@ -302,6 +354,7 @@ export function CommandPaletteSourceAnnouncements({
                         {status === 'error' ? t`Could not load search results` : t`No results`}
                     </p>
                 ))}
+            {emptyMessage ? <p>{emptyMessage}</p> : null}
         </div>
     );
 }
