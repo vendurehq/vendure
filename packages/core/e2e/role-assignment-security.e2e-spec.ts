@@ -1060,7 +1060,7 @@ describe('RoleAssignment security matrix', () => {
         });
     });
 
-    // ------------------------------------------------------------------------------------
+    // The session cache tests are in role-assignment-session-cache.e2e-spec.ts.
     // ------------------------------------------------------------------------------------
     describe('6. channel resolution', () => {
         const S = '6-channel';
