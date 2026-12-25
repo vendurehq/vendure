@@ -15,7 +15,7 @@ import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.j
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
-import { Link, useRouter, useRouterState } from '@tanstack/react-router';
+import { createLink, Link, useRouter, useRouterState } from '@tanstack/react-router';
 import * as React from 'react';
 import { Fragment } from 'react';
 
@@ -74,6 +74,14 @@ type SectionCrumb = Crumb & {
 const isBaseRoute = (p: string) => p === '' || p === `/`;
 
 const stripTrailingSlash = (p: string) => (p !== '/' && p.endsWith('/') ? p.slice(0, -1) : p);
+
+/**
+ * The link of a crumb. A router `Link` marks itself as the current page on each page below its
+ * path, but only the last crumb is the current page.
+ */
+const CrumbLink = createLink(({ 'aria-current': _ariaCurrent, ...props }: React.ComponentProps<'a'>) => (
+    <a {...props} />
+));
 
 /**
  * The crumb of a page whose loader has not finished, e.g. the entity name of a
@@ -259,7 +267,7 @@ export function GeneratedBreadcrumbs() {
                 !menuPath ||
                 stripTrailingSlash(menuPath) !== stripTrailingSlash(normalizePath(currentPath))
             ) {
-                crumbs.push({ label: <LoadingCrumb />, path: currentPath });
+                crumbs.push({ label: <LoadingCrumb />, path: currentPath, pending: true });
             }
             return crumbs;
         }
@@ -275,49 +283,48 @@ export function GeneratedBreadcrumbs() {
     const menuIndex = menuPages.length > 1 ? breadcrumbs.findIndex(crumb => pageOfCrumb(crumb)) : -1;
     const menuPage = menuIndex === -1 ? undefined : pageOfCrumb(breadcrumbs[menuIndex]);
     const last = breadcrumbs.length - 1;
-    // OSS-1730: the menu is set larger as the current page. Its label takes a new width one frame
-    // late, or eases to it, so the crumbs after it would slide. A navigation that changes the size
-    // mounts the menu again, so it measures before the first paint. A pick from the menu keeps
-    // it: the menu closes and gives the focus back to its button. Remove this when OSS-1732 is
-    // fixed in the design system.
-    const menuIsLast = menuIndex !== -1 && menuIndex === last;
-    const [menuMount, setMenuMount] = React.useState({ isLast: menuIsLast, count: 0 });
-    if (menuMount.isLast !== menuIsLast) {
-        setMenuMount({
-            isLast: menuIsLast,
-            count: menuOpenPath === undefined ? menuMount.count + 1 : menuMount.count,
-        });
-    }
+    // A wide header centers the page title, outside the trail. A menu and an only crumb stay in
+    // the trail.
+    const title = last > 0 && menuIndex !== last ? breadcrumbs[last] : undefined;
+    const trail = title ? breadcrumbs.slice(0, last) : breadcrumbs;
     // Below 768px only the parent and the current page fit next to the sidebar
     // toggle. The crumbs before them collapse into the ellipsis.
     const collapsesBelowMd = (index: number) => index < last - 1;
     return (
-        <Breadcrumb className="min-w-0">
-            {/* The current page is set larger than the links, so the crumbs align on their
-            text baseline rather than on their centers. */}
-            <BreadcrumbList className="flex-nowrap items-baseline">
+        // The gap and the text size are those of `BreadcrumbList`. In a wide header, the list and
+        // the title are items of the header grid in `AppLayout`.
+        <Breadcrumb className="flex min-w-0 items-center gap-1.5 text-sm sm:gap-2.5 @4xl/header:contents">
+            {/* In a wide header the list takes at most a third of the width, so that a long
+            trail leaves room for the title. */}
+            <BreadcrumbList
+                className={cn(
+                    'min-w-0 flex-nowrap @4xl/header:col-start-2 @4xl/header:max-w-[33cqi] @4xl/header:min-w-auto',
+                    // Only nav menu crumbs, which keep their width
+                    menuIndex !== -1 && menuIndex === last - 1 && 'md:shrink-0',
+                )}
+            >
                 {last > 1 && (
                     <>
-                        {/* The ellipsis is an icon without a text baseline. */}
-                        <BreadcrumbItem className="self-center md:hidden">
+                        <BreadcrumbItem className="md:hidden">
                             <BreadcrumbEllipsis />
                         </BreadcrumbItem>
                         <BreadcrumbSeparator className="md:hidden rtl:[&>svg]:rotate-180" />
                     </>
                 )}
-                {breadcrumbs.map(({ label, path, search, pending }, index) => {
+                {trail.map(({ label, path, search, pending }, index) => {
                     const isMenu = index === menuIndex;
                     return (
                         // The menu stays mounted from page to page, so a pick swaps its label.
-                        <Fragment key={isMenu ? `menu-${menuMount.count}` : `${path}-${index}`}>
+                        <Fragment key={isMenu ? 'menu' : `${path}-${index}`}>
                             <BreadcrumbItem
                                 // OSS-1706: here because `BreadcrumbMenu` does not forward it.
                                 aria-current={isMenu && index === last ? 'page' : undefined}
                                 className={cn(
-                                    index === last ? 'min-w-0' : 'shrink-0',
-                                    // Below 768px the parent shortens too, so that it
-                                    // does not push the current page out of the header.
-                                    index === last - 1 && 'max-md:min-w-0 max-md:shrink',
+                                    // The nav menu crumbs are short and keep their width. The
+                                    // entities after them and the parent shorten.
+                                    index > menuIndex || index >= last - 1 ? 'min-w-0' : 'shrink-0',
+                                    // The label of the menu does not count in the minimum width of the list.
+                                    isMenu && 'md:min-w-max',
                                     collapsesBelowMd(index) && 'max-md:hidden',
                                 )}
                             >
@@ -325,9 +332,6 @@ export function GeneratedBreadcrumbs() {
                                     <BreadcrumbMenu
                                         label={translateSectionTitle(menuSection.title)}
                                         value={menuPage.id}
-                                        // OSS-1706: without it the first label slot of the menu is
-                                        // empty, and the crumb loses its text baseline.
-                                        placeholder={translateSectionTitle(menuPage.title)}
                                         options={menuPages.map(page => ({
                                             value: page.id,
                                             label: translateSectionTitle(page.title),
@@ -335,23 +339,18 @@ export function GeneratedBreadcrumbs() {
                                         }))}
                                         open={menuOpenPath === currentPath}
                                         onOpenChange={open => setMenuOpenPath(open ? currentPath : undefined)}
-                                        // OSS-1706: one line height in both sizes. The design-system
-                                        // label sets its own height and does not shrink it again.
-                                        className={cn(index === last && 'text-base', 'leading-6')}
                                     />
                                 ) : index === last ? (
-                                    <BreadcrumbPage className="truncate text-base font-semibold">
-                                        {label}
-                                    </BreadcrumbPage>
+                                    <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
                                 ) : pending ? (
                                     // Not a link until the entity, and so its path, is known.
-                                    <BreadcrumbLink className="max-md:truncate" render={<span />}>
+                                    <BreadcrumbLink className="truncate" render={<span />}>
                                         {label}
                                     </BreadcrumbLink>
                                 ) : (
                                     <BreadcrumbLink
-                                        className="max-md:truncate"
-                                        render={<Link to={path} search={search ?? {}} />}
+                                        className="truncate"
+                                        render={<CrumbLink to={path} search={search ?? {}} />}
                                     >
                                         {label}
                                     </BreadcrumbLink>
@@ -362,6 +361,8 @@ export function GeneratedBreadcrumbs() {
                                     className={cn(
                                         'rtl:[&>svg]:rotate-180',
                                         collapsesBelowMd(index) && 'max-md:hidden',
+                                        // It leads to the title, which is not in the trail.
+                                        index === last - 1 && title && '@4xl/header:hidden',
                                     )}
                                 />
                             )}
@@ -369,6 +370,16 @@ export function GeneratedBreadcrumbs() {
                     );
                 })}
             </BreadcrumbList>
+            {title && (
+                <BreadcrumbPage
+                    // The name replaces its placeholder. A centered element that changed its width
+                    // would move instead.
+                    key={title.pending ? 'pending' : 'loaded'}
+                    className="min-w-0 truncate @4xl/header:col-start-3 @4xl/header:px-2"
+                >
+                    {title.label}
+                </BreadcrumbPage>
+            )}
         </Breadcrumb>
     );
 }

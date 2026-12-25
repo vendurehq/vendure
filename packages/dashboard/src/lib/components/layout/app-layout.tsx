@@ -160,39 +160,60 @@ export function AppLayout() {
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
                     <PageActionsSlotContext.Provider value={pageActionsSlot}>
-                        <AppShellHeader className="max-sm:h-auto max-sm:min-h-13 max-sm:flex-wrap max-sm:gap-y-0">
-                            <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 max-sm:h-13">
-                                <Tooltip>
-                                    <TooltipTrigger
-                                        render={
-                                            <SidebarTrigger
-                                                aria-label={t`Toggle sidebar`}
-                                                className="-ml-1 shrink-0"
+                        {/*
+                         * In a header of 896px or more, a grid centers the page title on the content area. The
+                         * columns are the sidebar toggle, the breadcrumb trail, the title, and two for the
+                         * actions. The two `1fr` columns keep the sides equal, and the fourth column balances
+                         * the toggle: it is narrower by the 4px that the end padding of the header has more
+                         * than the start. When a side needs more than its share, the title moves aside, and
+                         * then truncates.
+                         *
+                         * A narrower header has no room for that next to a page's actions: the title stays in
+                         * the trail, and actions that do not fit next to it wrap to their own row.
+                         */}
+                        <div className="@container/header sticky top-0 z-10 shrink-0">
+                            <AppShellHeader className="h-auto min-h-13 flex-wrap gap-y-0 @4xl/header:grid @4xl/header:grid-cols-[--spacing(12.25)_minmax(auto,1fr)_minmax(0,auto)_--spacing(11.25)_minmax(auto,1fr)]">
+                                <div className="flex h-13 flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 sm:basis-96 @4xl/header:contents">
+                                    <div className="flex shrink-0 items-center gap-1.5">
+                                        <Tooltip>
+                                            <TooltipTrigger
+                                                render={
+                                                    <SidebarTrigger
+                                                        aria-label={t`Toggle sidebar`}
+                                                        className="-ml-1 shrink-0"
+                                                    />
+                                                }
                                             />
-                                        }
+                                            <TooltipContent>
+                                                <Trans>Toggle sidebar</Trans>{' '}
+                                                <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                        <Separator
+                                            orientation="vertical"
+                                            className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
+                                        />
+                                    </div>
+                                    <GeneratedBreadcrumbs />
+                                </div>
+                                {/*
+                                 * The box grows to the left when the actions arrive. It draws nothing itself,
+                                 * and as an invisible box it does not count as a layout shift.
+                                 */}
+                                <div className="invisible *:visible ms-auto flex h-13 items-center justify-end gap-1.5 max-sm:contents @4xl/header:col-span-2 @4xl/header:col-start-4 @4xl/header:min-w-max">
+                                    <div className="flex items-center justify-end gap-2 shrink-0 empty:hidden">
+                                        <ToolbarItems />
+                                    </div>
+                                    {/*
+                                     * On phones the actions get their own row so they cannot squeeze the page name.
+                                     */}
+                                    <div
+                                        ref={setPageActionsSlot}
+                                        className="contents max-sm:flex max-sm:w-full max-sm:justify-end max-sm:pb-2 max-sm:empty:hidden"
                                     />
-                                    <TooltipContent>
-                                        <Trans>Toggle sidebar</Trans>{' '}
-                                        <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
-                                    </TooltipContent>
-                                </Tooltip>
-                                <Separator
-                                    orientation="vertical"
-                                    className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
-                                />
-                                <GeneratedBreadcrumbs />
-                            </div>
-                            <div className="flex items-center justify-end gap-2 shrink-0 empty:hidden">
-                                <ToolbarItems />
-                            </div>
-                            {/*
-                             * On phones the actions get their own row so they cannot squeeze the page name.
-                             */}
-                            <div
-                                ref={setPageActionsSlot}
-                                className="contents max-sm:flex max-sm:w-full max-sm:justify-end max-sm:pb-2 max-sm:empty:hidden"
-                            />
-                        </AppShellHeader>
+                                </div>
+                            </AppShellHeader>
+                        </div>
                         <AppShellMain>
                             <div className={pageFrameClassName}>
                                 <CustomProviders location={'layout'}>
