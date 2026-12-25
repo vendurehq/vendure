@@ -34,12 +34,24 @@ export class SqljsInitializer implements TestDbInitializer<DriverOptions<'sqljs'
         if (!fs.existsSync(this.dbFilePath)) {
             const dirName = path.dirname(this.dbFilePath);
             fs.mkdirSync(dirName, { recursive: true });
+            // An interrupted run must not leave a partly populated file at the cached path, because
+            // each later run would use it as the complete database.
+            const partialFilePath = `${this.dbFilePath}.${process.pid}.partial.sqlite`;
+            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).location = partialFilePath;
             (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).autoSave = true;
             (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).synchronize = true;
-            await populateFn();
-            await new Promise(resolve => setTimeout(resolve, this.postPopulateTimeoutMs));
-            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).autoSave = false;
-            (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).synchronize = false;
+            // A killed run with the same process id can have left the file.
+            fs.rmSync(partialFilePath, { force: true });
+            try {
+                await populateFn();
+                await new Promise(resolve => setTimeout(resolve, this.postPopulateTimeoutMs));
+                fs.renameSync(partialFilePath, this.dbFilePath);
+            } finally {
+                fs.rmSync(partialFilePath, { force: true });
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).location = this.dbFilePath;
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).autoSave = false;
+                (this.connectionOptions as Mutable<DriverOptions<'sqljs'>>).synchronize = false;
+            }
         }
     }
 
