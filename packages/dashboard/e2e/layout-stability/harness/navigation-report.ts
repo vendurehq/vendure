@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,16 +23,9 @@ export function sampleCount(value: string | undefined): number {
     return count;
 }
 
-/** The checked out commit, or `unknown`: a measurement does not need git. */
-export function revision(): string {
-    try {
-        return execFileSync('git', ['rev-parse', 'HEAD'], {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
-        }).trim();
-    } catch {
-        return 'unknown';
-    }
+/** The measured commit: NAVIGATION_REVISION, else the commit of the CI run, else `unknown`. */
+export function revision(env: Record<string, string | undefined>): string {
+    return env.NAVIGATION_REVISION || env.GITHUB_SHA || 'unknown';
 }
 
 const writeJson = (dir: string, file: string, value: unknown) =>
@@ -71,7 +63,6 @@ export function writeReport(
 
     const loads = samples.map(s => s.load);
     writeJson(dir, 'environment.json', {
-        revision: revision(),
         ...environment,
         load: { min: Math.min(...loads), median: percentile(loads, 50), max: Math.max(...loads) },
         failures: samples.filter(s => s.failure).length,

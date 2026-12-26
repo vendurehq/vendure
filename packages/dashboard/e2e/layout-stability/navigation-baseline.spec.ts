@@ -13,7 +13,13 @@ import {
     PRODUCTS_PER_PAGE,
 } from './harness/navigation-flows.js';
 import type { StepResult } from './harness/navigation-metrics.js';
-import { type Sample, sampleCount, writeReport, writeSamples } from './harness/navigation-report.js';
+import {
+    revision,
+    type Sample,
+    sampleCount,
+    writeReport,
+    writeSamples,
+} from './harness/navigation-report.js';
 
 /**
  * Takes the timings of the navigation baseline. It is a measurement, not a gate: a sample that fails
@@ -79,6 +85,7 @@ test('navigation baseline', async ({ browser }, testInfo) => {
             conditions.map(c => c.name),
             samples,
             {
+                revision: revision(process.env),
                 browser: `${browser.browserType().name()} ${browser.version()}`,
                 viewport: testInfo.project.use.viewport,
                 fixture: {

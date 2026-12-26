@@ -21,15 +21,18 @@ CI=true bunx playwright test --config e2e/playwright.config.ts navigation.spec -
 ```bash
 cd packages/dashboard
 CI=true NAVIGATION_SAMPLES=30 NAVIGATION_OUTPUT=/path/outside/the/repository \
+    NAVIGATION_REVISION="$(git rev-parse HEAD)" \
     bunx playwright test --config e2e/playwright.config.ts navigation-baseline \
     --project=layout-stability --workers=1 --retries=0 --reporter=list
 ```
+
+`NAVIGATION_REVISION` is the commit that you measure. The spec only writes it into the report. Commit your changes first, or the commit does not describe the measured code. Without it, the report has the commit of the CI run (`GITHUB_SHA`), or `unknown`.
 
 The output folder then contains:
 
 - `summary.md`: the table of this file.
 - `samples.json`: the numbers and the behavior of each sample, and the failures.
-- `environment.json`: the revision (`unknown` without git), the browser, the viewport, the fixture and the load average.
+- `environment.json`: the revision, the browser, the viewport, the fixture and the load average.
 - `traces/`: each frame and each request of the median sample and of the slowest sample of each condition. They contain no session token. Do not commit them.
 
 ## Protocol

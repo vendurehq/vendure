@@ -6,7 +6,7 @@ import { ScopeFixtures } from '../utils/scope-fixtures.js';
 
 import { collectionJourney, createNavigationData, type NavigationData } from './harness/navigation-flows.js';
 import { stepMetrics } from './harness/navigation-metrics.js';
-import { type Sample, sampleCount, writeReport } from './harness/navigation-report.js';
+import { revision, type Sample, sampleCount, writeReport } from './harness/navigation-report.js';
 import type { Timeline } from './harness/recorder.js';
 
 /**
@@ -130,7 +130,14 @@ const record = {
     end: { url: '/', scrollTop: 0, focus: 'none', rows: [] },
 };
 
-test('a run without git keeps its results', ({}, testInfo) => {
+test('the revision comes from the environment', () => {
+    expect(revision({ NAVIGATION_REVISION: 'measured', GITHUB_SHA: 'ci' })).toBe('measured');
+    expect(revision({ GITHUB_SHA: 'ci' })).toBe('ci');
+    expect(revision({ NAVIGATION_REVISION: '' })).toBe('unknown');
+    expect(revision({})).toBe('unknown');
+});
+
+test('the report has the samples that passed and counts the ones that failed', ({}, testInfo) => {
     const dir = testInfo.outputPath('report');
     const timeline = { specs: [], frames: [] } as unknown as Timeline;
     const step = {
@@ -144,17 +151,11 @@ test('a run without git keeps its results', ({}, testInfo) => {
         { sample: 1, condition: 'Products', at: '', load: 2, steps: [step] },
         { sample: 2, condition: 'Products', at: '', load: 4, failure: 'Not ready' },
     ];
-    const searchPath = process.env.PATH;
-    process.env.PATH = '';
-    try {
-        writeReport(dir, ['Products'], samples, {});
-    } finally {
-        process.env.PATH = searchPath;
-    }
+    writeReport(dir, ['Products'], samples, { revision: 'measured' });
 
     expect(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8')).toContain('| Products | Open | 1 |');
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'environment.json'), 'utf8'))).toMatchObject({
-        revision: 'unknown',
+        revision: 'measured',
         load: { min: 2, max: 4 },
         failures: 1,
     });
