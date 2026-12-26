@@ -28,7 +28,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { channelFragment, promotionFragment, roleFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
     createAdministratorDocument,
@@ -47,6 +47,14 @@ import {
     getPromotionDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
+
+const getCollectionInheritFiltersDocument = graphql(`
+    query GetCollectionInheritFilters($id: ID!) {
+        collection(id: $id) {
+            inheritFilters
+        }
+    }
+`);
 
 const customPermission = new PermissionDefinition({
     name: 'custom',
@@ -792,6 +800,14 @@ describe('Duplicating entities', () => {
                 });
 
                 expect(collection?.filters).toEqual(testCollection.filters);
+            });
+
+            it('inheritFilters is duplicated', async () => {
+                const { collection } = await adminClient.query(getCollectionInheritFiltersDocument, {
+                    id: duplicatedCollectionId,
+                });
+
+                expect(collection?.inheritFilters).toBe(false);
             });
         });
 
