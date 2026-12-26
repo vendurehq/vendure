@@ -6,9 +6,10 @@ import {
     StockMovementListOptions,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { In } from 'typeorm';
+import { In, QueryRunner } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -48,6 +49,9 @@ export class StockMovementService {
     shippingEligibilityCheckers: ShippingEligibilityChecker[];
     shippingCalculators: ShippingCalculator[];
     private activeShippingMethods: ShippingMethod[];
+    // Nested transactions share a query runner. A row lock cannot prevent a blocking
+    // event handler on that same runner from selecting the same allocation again.
+    private readonly pendingSales = new WeakMap<QueryRunner, Set<string>>();
 
     constructor(
         private connection: TransactionalConnection,
@@ -308,6 +312,55 @@ export class StockMovementService {
      * that the stock is no longer allocated, but is actually sold and no longer available.
      */
     async createSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]): Promise<Sale[]> {
+        const prepared = await this.prepareSalesForOrder(ctx, lines);
+        try {
+            return await prepared.apply(ctx);
+        } finally {
+            prepared.release();
+        }
+    }
+
+    /** @internal Select and validate all locations before the handler contacts the carrier. */
+    async prepareSalesForOrder(ctx: RequestContext, lines: OrderLineInput[]) {
+        let pending = this.checkPendingSales(ctx, lines);
+        const lineIds = lines.map(line => String(line.orderLineId));
+        const release = () => {
+            for (const id of lineIds) {
+                pending?.delete(id);
+            }
+            pending = undefined;
+        };
+        for (const id of lineIds) {
+            pending?.add(id);
+        }
+        try {
+            const apply = await this.selectSales(ctx, lines, release);
+            return { apply, release };
+        } catch (error) {
+            release();
+            throw error;
+        }
+    }
+
+    private checkPendingSales(ctx: RequestContext, lines: OrderLineInput[]) {
+        const runner = this.connection.getRepository(ctx, Sale).manager.queryRunner;
+        if (!runner) {
+            return;
+        }
+        let pending = this.pendingSales.get(runner);
+        if (!pending) {
+            pending = new Set<string>();
+            this.pendingSales.set(runner, pending);
+        }
+        for (const { orderLineId } of lines) {
+            if (pending.has(String(orderLineId))) {
+                throw new UserInputError('error.pending-sale', { orderLineId });
+            }
+        }
+        return pending;
+    }
+
+    private async selectSales(ctx: RequestContext, lines: OrderLineInput[], release: () => void) {
         const sales: Sale[] = [];
         const globalTrackInventory = (await this.globalSettingsService.getSettings(ctx)).trackInventory;
         const orderLines = await this.connection
@@ -317,8 +370,10 @@ export class StockMovementService {
             ctx,
             orderLines.map(line => line.productVariantId),
         );
-        for (const lineRow of lines) {
-            const orderLine = orderLines.find(line => idsAreEqual(line.id, lineRow.orderLineId));
+        // Locations are selected from persisted movements. Sales in this batch
+        // are saved together, so select once per line to avoid reusing stock.
+        for (const [orderLineId, quantity] of this.quantitiesByOrderLine(lines)) {
+            const orderLine = orderLines.find(line => idsAreEqual(line.id, orderLineId));
             if (!orderLine) {
                 continue;
             }
@@ -328,41 +383,51 @@ export class StockMovementService {
                 orderLine.productVariantId,
                 { includeSoftDeleted: true },
             );
-            const saleLocations = await this.stockLocationService.getSaleLocations(
-                ctx,
-                orderLine,
-                lineRow.quantity,
-            );
+            const saleLocations = await this.stockLocationService.getSaleLocations(ctx, orderLine, quantity);
+            const trackInventory = this.trackInventoryForVariant(productVariant, globalTrackInventory);
+            const allocated = saleLocations.reduce((sum, l) => sum + l.quantity, 0);
+            if (trackInventory && allocated !== quantity) {
+                throw new UserInputError('error.insufficient-allocated-stock', {
+                    orderLineId: orderLine.id,
+                    allocated,
+                    quantity,
+                });
+            }
             for (const saleLocation of saleLocations) {
                 const sale = new Sale({
                     productVariant,
-                    quantity: lineRow.quantity * -1,
+                    quantity: -saleLocation.quantity,
                     orderLine,
                     stockLocation: saleLocation.location,
                 });
                 sales.push(sale);
-
-                if (this.trackInventoryForVariant(productVariant, globalTrackInventory)) {
+            }
+        }
+        return async (txCtx: RequestContext) => {
+            for (const sale of sales) {
+                if (this.trackInventoryForVariant(sale.productVariant, globalTrackInventory)) {
                     await this.stockLevelService.updateStockAllocatedForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        saleLocation.location.id,
-                        -saleLocation.quantity,
+                        txCtx,
+                        sale.orderLine.productVariantId,
+                        sale.stockLocation.id,
+                        sale.quantity,
                     );
                     await this.stockLevelService.updateStockOnHandForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        saleLocation.location.id,
-                        -saleLocation.quantity,
+                        txCtx,
+                        sale.orderLine.productVariantId,
+                        sale.stockLocation.id,
+                        sale.quantity,
                     );
                 }
             }
-        }
-        const savedSales = await this.connection.getRepository(ctx, Sale).save(sales);
-        if (savedSales.length) {
-            await this.eventBus.publish(new StockMovementEvent(ctx, savedSales));
-        }
-        return savedSales;
+            const savedSales = await this.connection.getRepository(txCtx, Sale).save(sales);
+            // Blocking StockMovementEvent handlers can now see the persisted sales.
+            release();
+            if (savedSales.length) {
+                await this.eventBus.publish(new StockMovementEvent(txCtx, savedSales));
+            }
+            return savedSales;
+        };
     }
 
     /**
@@ -374,7 +439,18 @@ export class StockMovementService {
     async createCancellationsForOrderLines(
         ctx: RequestContext,
         lineInputs: OrderLineInput[],
+        fulfillmentId?: ID,
     ): Promise<Cancellation[]> {
+        const apply = await this.prepareCancellationsForOrderLines(ctx, lineInputs, fulfillmentId);
+        return apply(ctx);
+    }
+
+    /** @internal Resolve the sale references before the handler cancels the shipment. */
+    async prepareCancellationsForOrderLines(
+        ctx: RequestContext,
+        lineInputs: OrderLineInput[],
+        fulfillmentId?: ID,
+    ) {
         const orderLines = await this.connection.getRepository(ctx, OrderLine).find({
             where: {
                 id: In(lineInputs.map(l => l.orderLineId)),
@@ -389,40 +465,47 @@ export class StockMovementService {
 
         const cancellations: Cancellation[] = [];
         const globalTrackInventory = (await this.globalSettingsService.getSettings(ctx)).trackInventory;
+        const quantities = this.quantitiesByOrderLine(lineInputs);
         for (const orderLine of orderLines) {
-            const lineInput = lineInputs.find(l => idsAreEqual(l.orderLineId, orderLine.id));
-            if (!lineInput) {
+            const quantity = quantities.get(orderLine.id.toString());
+            if (quantity == null) {
                 continue;
             }
             const cancellationLocations = await this.stockLocationService.getCancellationLocations(
                 ctx,
                 orderLine,
-                lineInput.quantity,
+                quantity,
+                fulfillmentId,
             );
             for (const cancellationLocation of cancellationLocations) {
                 const cancellation = new Cancellation({
                     productVariant: orderLine.productVariant,
-                    quantity: lineInput.quantity,
+                    quantity: cancellationLocation.quantity,
                     orderLine,
                     stockLocation: cancellationLocation.location,
                 });
                 cancellations.push(cancellation);
-
-                if (this.trackInventoryForVariant(orderLine.productVariant, globalTrackInventory)) {
+            }
+        }
+        return async (txCtx: RequestContext) => {
+            for (const cancellation of cancellations) {
+                if (this.trackInventoryForVariant(cancellation.productVariant, globalTrackInventory)) {
                     await this.stockLevelService.updateStockOnHandForLocation(
-                        ctx,
-                        orderLine.productVariantId,
-                        cancellationLocation.location.id,
-                        cancellationLocation.quantity,
+                        txCtx,
+                        cancellation.orderLine.productVariantId,
+                        cancellation.stockLocation.id,
+                        cancellation.quantity,
                     );
                 }
             }
-        }
-        const savedCancellations = await this.connection.getRepository(ctx, Cancellation).save(cancellations);
-        if (savedCancellations.length) {
-            await this.eventBus.publish(new StockMovementEvent(ctx, savedCancellations));
-        }
-        return savedCancellations;
+            const savedCancellations = await this.connection
+                .getRepository(txCtx, Cancellation)
+                .save(cancellations);
+            if (savedCancellations.length) {
+                await this.eventBus.publish(new StockMovementEvent(txCtx, savedCancellations));
+            }
+            return savedCancellations;
+        };
     }
 
     /**
@@ -432,6 +515,7 @@ export class StockMovementService {
      * reduced, indicating that this stock is once again available to buy.
      */
     async createReleasesForOrderLines(ctx: RequestContext, lineInputs: OrderLineInput[]): Promise<Release[]> {
+        this.checkPendingSales(ctx, lineInputs);
         const releases: Release[] = [];
         const orderLines = await this.connection.getRepository(ctx, OrderLine).find({
             where: { id: In(lineInputs.map(l => l.orderLineId)) },
@@ -476,6 +560,15 @@ export class StockMovementService {
             await this.eventBus.publish(new StockMovementEvent(ctx, savedReleases));
         }
         return savedReleases;
+    }
+
+    private quantitiesByOrderLine(lines: OrderLineInput[]) {
+        const quantities = new Map<string, number>();
+        for (const line of lines) {
+            const id = line.orderLineId.toString();
+            quantities.set(id, (quantities.get(id) ?? 0) + line.quantity);
+        }
+        return quantities;
     }
 
     private trackInventoryForVariant(variant: ProductVariant, globalTrackInventory: boolean): boolean {

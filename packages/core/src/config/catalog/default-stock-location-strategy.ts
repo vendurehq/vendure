@@ -1,18 +1,22 @@
-import { GlobalFlag } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import type { GlobalSettingsService, StockLevelService } from '../../service/index';
+import type { OrderHistoryEntryData } from '../../service/services/history.service';
+
+import { GlobalFlag, HistoryEntryType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { InternalServerError } from '../../common/error/errors';
+import { InternalServerError, UserInputError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { OrderHistoryEntry } from '../../entity/history-entry/order-history-entry.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Allocation } from '../../entity/stock-movement/allocation.entity';
 import { Release } from '../../entity/stock-movement/release.entity';
+import { Sale } from '../../entity/stock-movement/sale.entity';
 
 import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './stock-location-strategy';
 
@@ -48,8 +52,91 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
+        fulfillmentId?: ID,
     ): Promise<LocationWithQuantity[]> {
+        if (fulfillmentId != null) {
+            return this.getFulfillmentLocations(ctx, stockLocations, orderLine, quantity, fulfillmentId);
+        }
         return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity);
+    }
+
+    private async getFulfillmentLocations(
+        ctx: RequestContext,
+        stockLocations: StockLocation[],
+        orderLine: OrderLine,
+        quantity: number,
+        fulfillmentId: ID,
+    ): Promise<LocationWithQuantity[]> {
+        const type = HistoryEntryType.ORDER_FULFILLMENT_TRANSITION;
+        const history = await this.connection.getRepository(ctx, OrderHistoryEntry).find({
+            where: { type, order: { lines: { id: orderLine.id } } },
+            select: { data: true },
+        });
+        const transitions = history
+            .map(entry => entry.data as OrderHistoryEntryData[typeof type])
+            .filter(data => data.from === 'Created' && data.to === 'Pending');
+        const transition = transitions.find(data => idsAreEqual(data.fulfillmentId, fulfillmentId));
+        const inconsistent = () =>
+            new UserInputError('error.inconsistent-stock-movements', { orderLineId: orderLine.id });
+        if (!transition) {
+            throw inconsistent();
+        }
+        const saleIds = transition.saleIdsByLine?.[orderLine.id];
+        if (transition.saleIdsByLine && !saleIds) {
+            throw inconsistent();
+        }
+        if (saleIds?.length === 0) {
+            // No stock movements were created for this untracked line.
+            return [];
+        }
+        const sales = await this.connection.getRepository(ctx, Sale).find({
+            where: { orderLine: { id: orderLine.id } },
+        });
+        let matching: Sale[];
+        if (saleIds) {
+            const ids = new Set(saleIds.map(String));
+            matching = sales.filter(sale => ids.has(String(sale.id)));
+            if (matching.length !== saleIds.length) {
+                throw inconsistent();
+            }
+        } else {
+            // Older transitions have no links. Exclude sales assigned to newer fulfillments.
+            if (!sales.length) {
+                return [];
+            }
+            const linked = new Set(
+                transitions.flatMap(t => t.saleIdsByLine?.[orderLine.id] ?? []).map(String),
+            );
+            matching = sales.filter(sale => !linked.has(String(sale.id)));
+        }
+        const result: LocationWithQuantity[] = [];
+        for (const sale of matching) {
+            const location = stockLocations.find(l => idsAreEqual(l.id, sale.stockLocationId));
+            if (!location || sale.quantity >= 0) {
+                throw inconsistent();
+            }
+            result.push({ location, quantity: -sale.quantity });
+        }
+        const total = result.reduce((sum, item) => sum + item.quantity, 0);
+        if (total === quantity) {
+            return result;
+        }
+        // An allocation can fall short before inventory tracking is switched off.
+        // Reverse just the linked sale rows in that case. No physical stock changes.
+        if (
+            saleIds &&
+            total < quantity &&
+            orderLine.productVariant &&
+            (await this.getVariantStockSettings(ctx, orderLine.productVariant)).inventoryNotTracked
+        ) {
+            return result;
+        }
+        // Older entries have no sale ids. A partial reversal is only unambiguous
+        // when all candidate movements are from the same location.
+        if (!saleIds && total > quantity && result.every(item => item.location === result[0].location)) {
+            return [{ location: result[0].location, quantity }];
+        }
+        throw inconsistent();
     }
 
     async forRelease(
@@ -67,7 +154,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         orderLine: OrderLine,
         quantity: number,
     ): Promise<LocationWithQuantity[]> {
-        return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity);
+        return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity, true);
     }
 
     /**
@@ -145,31 +232,23 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
-        excludeReleased = false,
+        excludeConsumed = false,
     ) {
         const allocations = await this.connection.getRepository(ctx, Allocation).find({
             where: {
                 orderLine: { id: orderLine.id },
             },
         });
-        const releasedByLocationId = excludeReleased
-            ? await this.getReleasedQuantityByLocationId(ctx, orderLine)
+        const consumedByLocationId = excludeConsumed
+            ? await this.getConsumedQuantityByLocationId(ctx, orderLine)
             : new Map<ID, number>();
         let unallocated = quantity;
         const quantityByLocationId = new Map<ID, number>();
         for (const allocation of allocations) {
-            if (unallocated <= 0) {
-                break;
-            }
-            const released = Math.min(
-                allocation.quantity,
-                releasedByLocationId.get(allocation.stockLocationId) ?? 0,
-            );
-            releasedByLocationId.set(
-                allocation.stockLocationId,
-                (releasedByLocationId.get(allocation.stockLocationId) ?? 0) - released,
-            );
-            const qtyToAdd = Math.min(allocation.quantity - released, unallocated);
+            const consumed = consumedByLocationId.get(allocation.stockLocationId) ?? 0;
+            const used = Math.min(allocation.quantity, consumed);
+            consumedByLocationId.set(allocation.stockLocationId, consumed - used);
+            const qtyToAdd = Math.min(allocation.quantity - used, unallocated);
             if (qtyToAdd <= 0) {
                 continue;
             }
@@ -181,6 +260,11 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
             }
             unallocated -= qtyToAdd;
         }
+        // Older split sales recorded the full quantity at every location. If any
+        // consumption cannot be matched, choosing another location would hide the discrepancy.
+        if ([...consumedByLocationId.values()].some(remaining => remaining > 0)) {
+            throw new UserInputError('error.inconsistent-stock-movements', { orderLineId: orderLine.id });
+        }
         return [...quantityByLocationId.entries()].map(([locationId, qty]) => ({
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             location: stockLocations.find(l => idsAreEqual(l.id, locationId))!,
@@ -188,18 +272,20 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         }));
     }
 
-    private async getReleasedQuantityByLocationId(ctx: RequestContext, orderLine: OrderLine) {
-        const releases = await this.connection.getRepository(ctx, Release).find({
-            where: { orderLine: { id: orderLine.id } },
-        });
-        const releasedByLocationId = new Map<ID, number>();
-        for (const release of releases) {
-            releasedByLocationId.set(
-                release.stockLocationId,
-                (releasedByLocationId.get(release.stockLocationId) ?? 0) + release.quantity,
-            );
+    private async getConsumedQuantityByLocationId(ctx: RequestContext, orderLine: OrderLine) {
+        const where = { orderLine: { id: orderLine.id } };
+        const releases = await this.connection.getRepository(ctx, Release).find({ where });
+        const sales = await this.connection.getRepository(ctx, Sale).find({ where });
+        // Releases are positive and sales are negative. Both consume allocated stock.
+        // Cancelling a fulfillment creates a new allocation, so do not undo the sale here.
+        const consumed = new Map<ID, number>();
+        for (const { stockLocationId, quantity } of releases) {
+            consumed.set(stockLocationId, (consumed.get(stockLocationId) ?? 0) + quantity);
         }
-        return releasedByLocationId;
+        for (const { stockLocationId, quantity } of sales) {
+            consumed.set(stockLocationId, (consumed.get(stockLocationId) ?? 0) - quantity);
+        }
+        return consumed;
     }
 }
 

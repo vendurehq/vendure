@@ -25,8 +25,12 @@ import { Order } from '../../entity/order/order.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { FulfillmentEvent } from '../../event-bus/events/fulfillment-event';
 import { FulfillmentStateTransitionEvent } from '../../event-bus/events/fulfillment-state-transition-event';
+import { I18nError } from '../../i18n/i18n-error';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
-import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
+import {
+    FulfillmentState,
+    FulfillmentTransitionData,
+} from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { FulfillmentStateMachine } from '../helpers/fulfillment-state-machine/fulfillment-state-machine';
 /**
  * @description
@@ -171,6 +175,7 @@ export class FulfillmentService {
         ctx: RequestContext,
         fulfillmentId: ID,
         state: FulfillmentState,
+        preparedSales?: FulfillmentTransitionData['preparedSales'],
     ): Promise<
         | {
               fulfillment: Fulfillment;
@@ -209,32 +214,49 @@ export class FulfillmentService {
             if (!ownedByActiveChannel) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }
-            const fromState = fulfillment.state;
-            let finalize: () => Promise<any>;
-            let cancelled: true | undefined;
+            const data: FulfillmentTransitionData = { ctx: txCtx, orders, fulfillment, preparedSales };
             try {
-                const result = await this.fulfillmentStateMachine.transition(
-                    txCtx,
-                    fulfillment,
-                    orders,
-                    state,
+                const fromState = fulfillment.state;
+                let finalize: () => Promise<any>;
+                let cancelled: true | undefined;
+                try {
+                    const result = await this.fulfillmentStateMachine.transition(
+                        txCtx,
+                        fulfillment,
+                        orders,
+                        state,
+                        data,
+                    );
+                    finalize = result.finalize;
+                    cancelled = result.cancelled;
+                } catch (e: any) {
+                    const transitionError = txCtx.translate(e.message, {
+                        ...(e instanceof I18nError ? e.variables : {}),
+                        fromState,
+                        toState: state,
+                    });
+                    return new FulfillmentStateTransitionError({
+                        transitionError,
+                        fromState,
+                        toState: state,
+                    });
+                }
+                if (cancelled) {
+                    // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
+                    return { fulfillment, orders, fromState, toState: fulfillment.state };
+                }
+                await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
+                await this.eventBus.publish(
+                    new FulfillmentStateTransitionEvent(fromState, state, txCtx, fulfillment),
                 );
-                finalize = result.finalize;
-                cancelled = result.cancelled;
-            } catch (e: any) {
-                const transitionError = txCtx.translate(e.message, { fromState, toState: state });
-                return new FulfillmentStateTransitionError({ transitionError, fromState, toState: state });
+                await finalize();
+                return { fulfillment, orders, fromState, toState: state };
+            } finally {
+                // For a deferred Pending transition the start hook prepared its own sale.
+                if (!preparedSales) {
+                    data.preparedSales?.release();
+                }
             }
-            if (cancelled) {
-                // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
-                return { fulfillment, orders, fromState, toState: fulfillment.state };
-            }
-            await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
-            await this.eventBus.publish(
-                new FulfillmentStateTransitionEvent(fromState, state, txCtx, fulfillment),
-            );
-            await finalize();
-            return { fulfillment, orders, fromState, toState: state };
         });
     }
 

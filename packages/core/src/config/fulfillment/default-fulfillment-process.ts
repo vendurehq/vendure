@@ -4,7 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
 import { InternalServerError } from '../../common/error/errors';
-import { awaitPromiseOrObservable } from '../../common/utils';
+import { awaitPromiseOrObservable, idsAreEqual } from '../../common/utils';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { Order } from '../../entity/order/order.entity';
 import { FulfillmentState } from '../../service/helpers/fulfillment-state-machine/fulfillment-state';
@@ -76,9 +76,27 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
         orderService = injector.get(OrderService);
         historyService = injector.get(HistoryService);
         stockMovementService = injector.get(StockMovementService);
+        // Register at initialization so processes delegating to these hooks also
+        // validate stock before a shipping handler can create a shipment.
+        orderService.prepareFulfillmentSales =
+            stockMovementService.prepareSalesForOrder.bind(stockMovementService);
         stockLevelService = injector.get(StockLevelService);
     },
     async onTransitionStart(fromState, toState, data) {
+        // A veto discards the prepared writes. A retry rechecks current stock.
+        if (fromState === 'Created' && toState === 'Pending') {
+            data.preparedSales ??= await stockMovementService.prepareSalesForOrder(
+                data.ctx,
+                data.fulfillment.lines,
+            );
+        }
+        if (toState === 'Cancelled') {
+            data.applyCancellations = await stockMovementService.prepareCancellationsForOrderLines(
+                data.ctx,
+                data.fulfillment.lines,
+                data.fulfillment.id,
+            );
+        }
         const { fulfillmentHandlers } = configService.shippingOptions;
         const fulfillmentHandler = fulfillmentHandlers.find(h => h.code === data.fulfillment.handlerCode);
         if (fulfillmentHandler) {
@@ -90,18 +108,34 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
             }
         }
     },
-    async onTransitionEnd(fromState, toState, { ctx, fulfillment, orders }) {
+    async onTransitionEnd(
+        fromState,
+        toState,
+        { ctx, fulfillment, orders, applyCancellations, preparedSales },
+    ) {
         if (toState === 'Cancelled') {
             const orderLineInput = fulfillment.lines.map(l => ({
                 orderLineId: l.orderLineId,
                 quantity: l.quantity,
             }));
-            await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput);
+            // A custom process can reuse this end hook without the default start hook.
+            if (applyCancellations) {
+                await applyCancellations(ctx);
+            } else {
+                await stockMovementService.createCancellationsForOrderLines(
+                    ctx,
+                    orderLineInput,
+                    fulfillment.id,
+                );
+            }
             await stockMovementService.createAllocationsForOrderLines(ctx, orderLineInput);
         }
-        if (fromState === 'Created' && toState === 'Pending') {
-            await stockMovementService.createSalesForOrder(ctx, fulfillment.lines);
-        }
+        const sales =
+            fromState === 'Created' && toState === 'Pending'
+                ? await (preparedSales
+                      ? preparedSales.apply(ctx)
+                      : stockMovementService.createSalesForOrder(ctx, fulfillment.lines))
+                : undefined;
         const historyEntryPromises = orders.map(order =>
             historyService.createHistoryEntryForOrder({
                 orderId: order.id,
@@ -111,6 +145,18 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
                     fulfillmentId: fulfillment.id,
                     from: fromState,
                     to: toState,
+                    // A handler can defer Pending. Keep the exact sales from this transition
+                    // with the owning order, even when a fulfillment spans multiple orders.
+                    saleIdsByLine:
+                        sales &&
+                        Object.fromEntries(
+                            order.lines.map(line => [
+                                line.id,
+                                sales
+                                    .filter(sale => idsAreEqual(sale.orderLine.id, line.id))
+                                    .map(sale => sale.id),
+                            ]),
+                        ),
                 },
             }),
         );

@@ -150,6 +150,7 @@ import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
+import { StockMovementService } from './stock-movement.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -163,6 +164,12 @@ interface AllowedCancelledTransition {
     order: Order;
     fromState: OrderState;
     finalize: () => Promise<any>;
+}
+
+class RefusedFulfillment extends Error {
+    constructor(readonly result: FulfillmentStateTransitionError) {
+        super(result.message);
+    }
 }
 
 class RefusedCancellation extends Error {
@@ -180,6 +187,9 @@ class RefusedCancellation extends Error {
 @Injectable()
 @Instrument()
 export class OrderService implements OnApplicationBootstrap {
+    /** @internal Installed only when using the default fulfillment process. */
+    prepareFulfillmentSales?: StockMovementService['prepareSalesForOrder'];
+
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
@@ -204,6 +214,7 @@ export class OrderService implements OnApplicationBootstrap {
         private requestCache: RequestContextCacheService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
+        private stockMovementService: StockMovementService,
     ) {}
 
     /** @internal */
@@ -1815,33 +1826,57 @@ export class OrderService implements OnApplicationBootstrap {
             return stockCheckResult;
         }
 
-        const fulfillment = await this.fulfillmentService.create(ctx, orders, input.lines, input.handler);
-        if (isGraphQlErrorResult(fulfillment)) {
-            return fulfillment;
-        }
+        try {
+            return await this.connection.withTransaction(ctx, async txCtx => {
+                const preparedSales = await this.prepareFulfillmentSales?.(txCtx, input.lines);
+                try {
+                    const fulfillment = await this.fulfillmentService.create(
+                        txCtx,
+                        orders,
+                        input.lines,
+                        input.handler,
+                    );
+                    if (isGraphQlErrorResult(fulfillment)) {
+                        return fulfillment;
+                    }
 
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('fulfillments')
-            .of(orders)
-            .add(fulfillment);
+                    await this.connection
+                        .getRepository(txCtx, Order)
+                        .createQueryBuilder()
+                        .relation('fulfillments')
+                        .of(orders)
+                        .add(fulfillment);
 
-        for (const order of orders) {
-            await this.historyService.createHistoryEntryForOrder({
-                ctx,
-                orderId: order.id,
-                type: HistoryEntryType.ORDER_FULFILLMENT,
-                data: {
-                    fulfillmentId: fulfillment.id,
-                },
+                    for (const order of orders) {
+                        await this.historyService.createHistoryEntryForOrder({
+                            ctx: txCtx,
+                            orderId: order.id,
+                            type: HistoryEntryType.ORDER_FULFILLMENT,
+                            data: {
+                                fulfillmentId: fulfillment.id,
+                            },
+                        });
+                    }
+                    const result = await this.fulfillmentService.transitionToState(
+                        txCtx,
+                        fulfillment.id,
+                        'Pending',
+                        preparedSales,
+                    );
+                    if (isGraphQlErrorResult(result)) {
+                        throw new RefusedFulfillment(result);
+                    }
+                    return result.fulfillment;
+                } finally {
+                    preparedSales?.release();
+                }
             });
+        } catch (error) {
+            if (error instanceof RefusedFulfillment) {
+                return error.result;
+            }
+            throw error;
         }
-        const result = await this.fulfillmentService.transitionToState(ctx, fulfillment.id, 'Pending');
-        if (isGraphQlErrorResult(result)) {
-            return result;
-        }
-        return result.fulfillment;
     }
 
     private async requestedFulfillmentQuantityExceedsLineQuantity(
