@@ -108,6 +108,33 @@ export const singleStageRefundablePaymentMethod = new PaymentMethodHandler({
     },
 });
 
+/**
+ * A payment method where the provider accepts a Refund but settles it later.
+ */
+export const pendingRefundPaymentMethod = new PaymentMethodHandler({
+    code: 'pending-refund-payment-method',
+    description: [{ languageCode: LanguageCode.en, value: 'Test Payment Method' }],
+    args: {},
+    createPayment: (ctx, order, amount, args, metadata) => {
+        return {
+            amount,
+            state: 'Settled',
+            transactionId: '12345',
+            metadata,
+        };
+    },
+    settlePayment: () => {
+        return { success: true };
+    },
+    createRefund: (ctx, input, amount, order, payment, args) => {
+        return {
+            state: 'Pending',
+            transactionId: 'pending-refund-123',
+            metadata: { amount },
+        };
+    },
+});
+
 let connection: TransactionalConnection;
 /**
  * A payment method where a Refund attempt will fail the first time

@@ -509,7 +509,8 @@ export class PaymentService {
             // would record each OrderLine as having been refunded multiple times.
             await this.createRefundLines(ctx, refund, input);
         }
-        if (createRefundResult) {
+        // The Refund is created in the Pending state, so a Pending result requires no transition.
+        if (createRefundResult && createRefundResult.state !== refund.state) {
             const transitionError = await this.transitionRefundState(
                 ctx,
                 order,
