@@ -16,8 +16,10 @@ import { ListPage } from './list-page.js';
 // Capture the props ListPage forwards to PaginatedListDataTable.
 const captured: { props?: Record<string, any> } = {};
 const settings = {
+    contentLanguage: 'en',
     tableSettings: { products: { pageSize: 10, columnFilters: [{ id: 'enabled', value: { eq: true } }] } },
 };
+const scope = vi.hoisted(() => ({ current: { kind: 'STORE', storeId: '2' } }));
 const setTableSettings = vi.fn();
 const listQuery = parse('{ products { totalItems } }');
 
@@ -41,7 +43,7 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 }));
 
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
-    useScope: () => ({ scope: { kind: 'STORE', storeId: '2' } }),
+    useScope: () => ({ scope: scope.current }),
 }));
 
 describe('ListPage', () => {
@@ -167,5 +169,64 @@ describe('ListPage', () => {
 
         expect(captured.props?.columnFilters).toEqual([filter]);
         expect(setTableSettings).not.toHaveBeenCalled();
+    });
+
+    describe('with restoreOnBack', () => {
+        beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+        afterEach(() => vi.useRealTimers());
+
+        async function type(term: string) {
+            await act(async () => captured.props?.onSearchInputChange(term));
+            expect(captured.props?.searchTerm).toBe(term);
+            await act(async () => vi.advanceTimersByTime(500));
+        }
+
+        it('keeps the search term in the URL without a history entry for each edit', async () => {
+            const { router, history } = await renderList('/products?extra=keep', { restoreOnBack: true });
+            await type('ca');
+            await type('cactus');
+            expect(router.state.location.search).toMatchObject({ search: 'cactus', page: 1, extra: 'keep' });
+            expect(captured.props?.debouncedSearchTerm).toBe('cactus');
+            expect(history.length).toBe(1);
+
+            await type('');
+            expect(router.state.location.search).not.toHaveProperty('search');
+        });
+
+        it('returns to the later page without the term on Back', async () => {
+            const { history } = await renderList('/products?page=2', { restoreOnBack: true });
+            await type('cactus');
+            expect(captured.props?.page).toBe(1);
+            expect(history.length).toBe(2);
+
+            await act(async () => history.back());
+            expect(captured.props?.page).toBe(2);
+            expect(captured.props?.searchTerm).toBe('');
+            expect(captured.props?.debouncedSearchTerm).toBe('');
+        });
+
+        it('keys and requests the rows by scope and content language', async () => {
+            await renderList('/products', { restoreOnBack: true });
+            const first = captured.props?.rowsScope;
+            expect(Object.values(first.requestHeaders)).toEqual(['2', 'en']);
+
+            settings.contentLanguage = 'de';
+            scope.current = { kind: 'STORE', storeId: '3' };
+            try {
+                await renderList('/products', { restoreOnBack: true });
+                expect(captured.props?.rowsScope.queryKey).not.toBe(first.queryKey);
+                expect(Object.values(captured.props?.rowsScope.requestHeaders)).toEqual(['3', 'de']);
+            } finally {
+                settings.contentLanguage = 'en';
+                scope.current = { kind: 'STORE', storeId: '2' };
+            }
+        });
+    });
+
+    it('leaves the search and the rows to the table without restoreOnBack', async () => {
+        await renderList('/products?search=cactus');
+        expect(captured.props?.searchTerm).toBeUndefined();
+        expect(captured.props?.rowsScope).toBeUndefined();
+        expect(captured.props?.rowFocus).toBeUndefined();
     });
 });

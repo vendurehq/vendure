@@ -11,6 +11,7 @@ import {
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
+import { useRowFocus } from '@/vdb/hooks/use-restore-row-focus.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getScopeTargetKey } from '@/vdb/utils/scope.js';
@@ -28,6 +29,9 @@ import {
     PageLayout,
     PageTitle,
 } from '../layout-engine/page-layout.js';
+
+import { useRowsScope } from './use-rows-scope.js';
+import { useUrlSearchTerm } from './use-url-search-term.js';
 
 /**
  * @description
@@ -512,6 +516,18 @@ export interface ListPageProps<
      * @since 4.0.0
      */
     banner?: React.ReactNode;
+    /**
+     * @description
+     * When true, Back from a page that a row opened shows the list as the user left it: the search
+     * term, which the URL then keeps in its `search` param, and the focus on the row. The rows of
+     * another Store, Seller, Market or content language are never shown from the cache.
+     *
+     * A route with `validateSearch` must keep the `search` param.
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    restoreOnBack?: boolean;
 }
 
 /**
@@ -644,6 +660,7 @@ export function ListPage<
     onSearchInputChange,
     onRefresh,
     banner,
+    restoreOnBack = false,
 }: Readonly<ListPageProps<T, U, V, AC>>) {
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
@@ -654,6 +671,10 @@ export function ListPage<
     // The selection belongs to this list in this Store or Seller scope: another list or
     // scope starts with its own.
     const selectionStorageKey = scope ? `${route.id}:${getScopeTargetKey(scope)}` : undefined;
+
+    const urlSearch = useUrlSearchTerm(route);
+    const rowFocus = useRowFocus(restoreOnBack);
+    const rowsScope = useRowsScope(restoreOnBack);
 
     const pagination = {
         page: routeSearch.page ? Number.parseInt(routeSearch.page) : 1,
@@ -789,6 +810,7 @@ export function ListPage<
         debouncedSearchTerm,
         onSearchInputChange,
         onRefresh,
+        ...(restoreOnBack && { ...urlSearch, rowFocus, rowsScope }),
     };
 
     return (

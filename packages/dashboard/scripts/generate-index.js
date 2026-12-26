@@ -48,6 +48,9 @@ const EXCLUDED_PATHS = [
     'hooks/use-store-count.ts',
     'components/data-table/filters/filter-input-values.ts',
     'components/data-table/filters/use-text-filter-state.ts',
+    'framework/page/use-rows-scope.ts',
+    'framework/page/use-url-search-term.ts',
+    'hooks/use-restore-row-focus.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

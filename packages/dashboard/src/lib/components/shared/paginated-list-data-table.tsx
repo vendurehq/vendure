@@ -1,4 +1,5 @@
 import { DataTable, FacetedFilter } from '@/vdb/components/data-table/data-table.js';
+import type { LocalScopeRequest } from '@/vdb/components/shared/local-scope-provider.js';
 import { Alert, AlertAction, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
@@ -11,6 +12,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { type RowFocus, useRestoreRowFocus } from '@/vdb/hooks/use-restore-row-focus.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { Trans } from '@lingui/react/macro';
@@ -440,6 +442,28 @@ export interface PaginatedListDataTableProps<
     onSearchInputChange?: (term: string) => void;
     /**
      * @description
+     * Optional text of the search input. With `debouncedSearchTerm` and `onSearchInputChange`, the
+     * caller owns the search, and resets the page when the term changes.
+     *
+     * @since 4.0.0
+     */
+    searchTerm?: string;
+    /**
+     * @description
+     * The row to focus once the list shows it, from `useRowFocus()`. Used by `ListPage`.
+     *
+     * @internal
+     */
+    rowFocus?: RowFocus;
+    /**
+     * @description
+     * Keeps the rows of each scope and content language apart. Used by `ListPage`.
+     *
+     * @internal
+     */
+    rowsScope?: LocalScopeRequest;
+    /**
+     * @description
      * Optional callback invoked whenever the table is refreshed via the Refresh button or
      * registered refresher.
      *
@@ -619,6 +643,9 @@ export function PaginatedListDataTable<
     isLoading: externalIsLoading,
     debouncedSearchTerm: controlledDebouncedSearchTerm,
     onSearchInputChange,
+    searchTerm: controlledSearchTerm,
+    rowFocus,
+    rowsScope,
     onRefresh,
 }: Readonly<PaginatedListDataTableProps<T, U, V, AC>>) {
     const [searchTerm, setSearchTerm] = React.useState<string>('');
@@ -717,6 +744,8 @@ export function PaginatedListDataTable<
 
     // Inside a LocalScopeProvider the list is read in the page's scope, which has its own cache entry
     const localScope = useLocalScope();
+    const rowsRequest = rowsScope ?? localScope;
+    const localScopeKey = rowsRequest?.queryKey;
     const defaultQueryKey = [
         PaginatedListDataTableKey,
         minimalListQuery,
@@ -726,12 +755,11 @@ export function PaginatedListDataTable<
         sorting,
         filter,
         debouncedSearchTerm,
-        ...(localScope?.queryKey ? [localScope.queryKey] : []),
+        ...(localScopeKey ? [localScopeKey] : []),
     ];
     const queryKey = transformQueryKey ? transformQueryKey(defaultQueryKey) : defaultQueryKey;
     // While a query loads, the table keeps the rows it shows, but never those of another page
     // scope, such as the Store picked before: their prices and stock are that scope's
-    const localScopeKey = localScope?.queryKey;
     const rowsScopeKey = React.useRef(localScopeKey);
     const keepsRows = rowsScopeKey.current === localScopeKey;
 
@@ -757,7 +785,7 @@ export function PaginatedListDataTable<
             } as V;
 
             const transformedVariables = transformVariables ? transformVariables(variables) : variables;
-            return api.query(minimalListQuery, transformedVariables, localScope?.requestHeaders);
+            return api.query(minimalListQuery, transformedVariables, rowsRequest?.requestHeaders);
         },
         queryKey,
         enabled: queryEnabled,
@@ -778,6 +806,7 @@ export function PaginatedListDataTable<
     // A paused query (queryEnabled false) shows the skeleton while the caller's
     // prerequisite loads, and an empty list after that.
     const showBody = queryEnabled ? listData != null || isError : !externalIsLoading;
+    useRestoreRowFocus(rowFocus, isFetching || !showBody);
     const totalItems = queryEnabled ? (listData?.totalItems ?? 0) : 0;
     const items = queryEnabled ? (listData?.items ?? []) : [];
     const transformedData = typeof transformData === 'function' ? transformData(items) : items;
@@ -808,7 +837,7 @@ export function PaginatedListDataTable<
             {isError && errorState ? (
                 errorState({ error, retry })
             ) : (
-                <CutCellTooltip>
+                <CutCellTooltip ref={rowFocus?.container}>
                     {failed && hasRows && (
                         <Alert tone="warning" className="mb-4">
                             <AlertTitle>
@@ -843,6 +872,7 @@ export function PaginatedListDataTable<
                                   }
                                 : undefined
                         }
+                        searchTerm={controlledSearchTerm}
                         searchPlaceholder={searchPlaceholder}
                         defaultColumnVisibility={columnVisibility}
                         facetedFilters={facetedFilters}

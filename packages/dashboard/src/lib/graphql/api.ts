@@ -18,18 +18,28 @@ export type RequestDocument = string | DocumentNode;
 // header/URL logic added here (auth, scope headers, content language) covers
 // both request paths instead of silently missing one of them.
 
-function buildRequestUrl(baseUrl: string): string {
+const CONTENT_LANGUAGE_HEADER = 'x-vendure-dashboard-content-language';
+
+/**
+ * Request headers which send a request in a content language of its own, instead of the saved one.
+ * A query with the language in its key uses them, so that its result is always in that language.
+ *
+ * @internal
+ */
+export function getContentLanguageHeaders(contentLanguage: string): Record<string, string> {
+    return { [CONTENT_LANGUAGE_HEADER]: contentLanguage };
+}
+
+function buildRequestUrl(baseUrl: string, requestHeaders?: HeadersInit): string {
     let url = baseUrl;
     try {
-        const userSettings = localStorage.getItem(LS_KEY_USER_SETTINGS);
-        if (userSettings) {
-            const settings = JSON.parse(userSettings);
-            const contentLanguage = settings.contentLanguage;
-            if (contentLanguage) {
-                const urlObj = new URL(url);
-                urlObj.searchParams.set('languageCode', contentLanguage);
-                url = urlObj.toString();
-            }
+        const contentLanguage =
+            new Headers(requestHeaders).get(CONTENT_LANGUAGE_HEADER) ??
+            JSON.parse(localStorage.getItem(LS_KEY_USER_SETTINGS) ?? '{}').contentLanguage;
+        if (contentLanguage) {
+            const urlObj = new URL(url);
+            urlObj.searchParams.set('languageCode', contentLanguage);
+            url = urlObj.toString();
         }
     } catch (error) {
         // eslint-disable-next-line no-console
@@ -70,6 +80,7 @@ function buildRequestHeaders(existing?: HeadersInit): Headers {
     const scopeHeaderKeys = [storeHeaderKey, sellerHeaderKey, marketCodeKey];
     const withoutScope = headers.has(WITHOUT_SCOPE_HEADER);
     headers.delete(WITHOUT_SCOPE_HEADER);
+    headers.delete(CONTENT_LANGUAGE_HEADER);
     if (!withoutScope && !scopeHeaderKeys.some(key => headers.has(key))) {
         const scopeHeaders = getScopeHeaders(readStoredScope(), {
             storeHeaderKey,
@@ -100,7 +111,7 @@ const awesomeClient = new AwesomeGraphQLClient({
     endpoint: API_URL,
     fetch: async (url: string, options: RequestInit = {}) => {
         const headers = buildRequestHeaders(options.headers);
-        const finalUrl = buildRequestUrl(url);
+        const finalUrl = buildRequestUrl(url, options.headers);
 
         return fetch(finalUrl, {
             ...options,
@@ -282,7 +293,7 @@ function uploadWithProgress<T, V extends Variables = Variables>(
         }
 
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', buildRequestUrl(API_URL));
+        xhr.open('POST', buildRequestUrl(API_URL, headers));
         xhr.withCredentials = true;
         if (timeoutMs !== undefined) {
             xhr.timeout = timeoutMs;
