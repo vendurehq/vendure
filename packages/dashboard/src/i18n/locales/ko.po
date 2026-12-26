@@ -10203,6 +10203,10 @@ msgstr "대상 컬렉션 선택"
 msgid "Your latest orders"
 msgstr "최근 주문"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

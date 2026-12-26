@@ -10237,6 +10237,10 @@ msgstr "选择目标集合"
 msgid "Your latest orders"
 msgstr "您的最新订单"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

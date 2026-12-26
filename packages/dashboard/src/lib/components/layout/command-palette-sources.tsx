@@ -31,8 +31,11 @@ const OPTION_PREFIX = 'option:';
 /** A source and its answer to the current search. */
 export interface CommandPaletteSourceState {
     source: DashboardCommandPaletteSourceDefinition;
-    /** `idle`: the source found nothing, and shows no empty state for it. */
-    status: 'loading' | 'error' | 'empty' | 'idle' | 'success';
+    /**
+     * `searching`: the source loads, and shows no placeholder rows for it.
+     * `idle`: the source found nothing, and shows no empty state for it.
+     */
+    status: 'loading' | 'searching' | 'error' | 'empty' | 'idle' | 'success';
     groups: CommandPaletteSourceGroup[];
     /** The options of the source's filter. Empty when it has none. */
     filterOptions: CommandPaletteSourceFilterOption[];
@@ -131,15 +134,15 @@ export function useCommandPaletteSources(
 
     const states = activeSources.map((source, index) => {
         const { data, isError, refetch } = results[index];
-        let status: CommandPaletteSourceState['status'] = 'loading';
+        // While its filter is picked, the source is all the palette shows, so it shows each state
+        const isQuiet = filter === undefined && source.hideNoResults;
+        let status: CommandPaletteSourceState['status'] = isQuiet && search !== '' ? 'searching' : 'loading';
         if (isError) {
             status = 'error';
         } else if (data?.length) {
             status = 'success';
         } else if (data) {
-            // While its filter is picked, the source is all the palette shows, so it says so
-            const isSilent = filter === undefined && (search === '' || source.hideNoResults);
-            status = isSilent ? 'idle' : 'empty';
+            status = isQuiet || isEmptySearch ? 'idle' : 'empty';
         }
         return {
             source,
@@ -285,6 +288,7 @@ export function CommandPaletteSourceResults({
     // The loading and empty rows are no options, so they are hidden from the listbox.
     // CommandPaletteSourceAnnouncements tells screen readers about the empty state.
     switch (status) {
+        case 'searching':
         case 'idle':
             return null;
         case 'loading':
@@ -354,7 +358,10 @@ export function CommandPaletteSourceResults({
     }
 }
 
-/** Tells screen readers which sources failed or found nothing, or that nothing matches at all. */
+/**
+ * Tells screen readers which sources failed or found nothing, and what the palette shows in place
+ * of an empty list.
+ */
 export function CommandPaletteSourceAnnouncements({
     states,
     emptyMessage,

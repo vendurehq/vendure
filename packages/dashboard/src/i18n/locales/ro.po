@@ -10127,6 +10127,10 @@ msgstr "Selectează o colecție de destinație"
 msgid "Your latest orders"
 msgstr "Comenzile tale recente"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

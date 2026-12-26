@@ -10409,6 +10409,10 @@ msgstr "Select a destination collection"
 msgid "Your latest orders"
 msgstr "Your latest orders"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr "Searching…"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

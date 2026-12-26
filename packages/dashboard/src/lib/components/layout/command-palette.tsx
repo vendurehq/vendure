@@ -273,11 +273,19 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
             onSelect={entry => openSourceEntry(state.source, entry)}
         />
     );
-    // A source shows its own loading, error and empty state.
-    const emptyMessage =
-        query !== '' && rowValues.length === 0 && states.every(({ status }) => status === 'idle') ? (
+    // A source shows its own loading, error and empty state, unless it is `searching` or `idle`.
+    const isListEmpty =
+        query !== '' &&
+        rowValues.length === 0 &&
+        states.every(({ status }) => status === 'searching' || status === 'idle');
+    let emptyMessage: React.ReactNode;
+    if (isListEmpty) {
+        emptyMessage = states.some(({ status }) => status === 'searching') ? (
+            <Trans>Searching…</Trans>
+        ) : (
             <Trans>No results for “{search}”.</Trans>
-        ) : undefined;
+        );
+    }
 
     return (
         <Command ref={rootRef} value={value} onValueChange={setValue} shouldFilter={false}>

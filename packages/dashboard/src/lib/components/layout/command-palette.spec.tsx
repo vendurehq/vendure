@@ -382,57 +382,120 @@ describe('command palette sources', () => {
     describe('hideNoResults', () => {
         const announced = () => document.querySelector('[role="status"].sr-only')?.textContent;
 
-        it('hides only the empty state, and leaves the loading and error states', async () => {
+        it('draws nothing while a typed search loads, then its results or its failure', async () => {
             const { search, answer } = heldSearch();
+            const failing = vi.fn<Search>(async () => results('Recovered'));
+            failing.mockResolvedValueOnce([]);
+            failing.mockRejectedValueOnce(new Error('down'));
             await open(
                 { id: 'quiet', title: 'Quiet', search, hideNoResults: true },
-                {
-                    id: 'failing',
-                    title: 'Failing',
-                    hideNoResults: true,
-                    search: async options => {
-                        if (options.search) {
-                            throw new Error('down');
-                        }
-                        return [];
-                    },
-                },
+                { id: 'failing', title: 'Failing', search: failing, hideNoResults: true },
+                { id: 'loud', title: 'Loud', search: heldSearch().search },
             );
+            // The empty search shows the placeholder rows
+            expect(skeletons()).toBe(2);
+
             await type('orders');
+            expect(skeletons()).toBe(1);
+            expect(listText()).toContain('Loud');
+            expect(listText()).not.toContain('Quiet');
+            expect(listText()).not.toContain('Failing');
+
             await wait(300);
             expect(skeletons()).toBe(1);
-
-            await answer('orders', []);
-            expect(skeletons()).toBe(0);
-            expect(rows()).toEqual(['Orders', 'Could not load search results']);
             expect(listText()).not.toContain('Quiet');
+            expect(rows()).toEqual(['Orders', 'Could not load search results']);
             expect(announced()).toBe('Failing: Could not load search results');
+
+            await answer('orders', results('Late'));
+            expect(listText()).toContain('Quiet');
+            expect(rows()).toEqual(['Orders', 'Late', 'Could not load search results']);
+            expect(selected()).toBe('Orders');
+
+            await press('End');
+            await press('Enter');
+            expect(rows()).toEqual(['Orders', 'Late', 'Recovered']);
         });
 
-        it('shows and announces one message when nothing matches at all', async () => {
-            const { search, answer } = heldSearch();
-            await open({ id: 'quiet', title: 'Quiet', search, hideNoResults: true });
+        it('says that it searches until all sources have answered, then that nothing matches', async () => {
+            const first = heldSearch();
+            const second = heldSearch();
+            await open(
+                { id: 'first', title: 'First', search: first.search, hideNoResults: true },
+                { id: 'second', title: 'Second', search: second.search, hideNoResults: true },
+            );
             await type('zzz');
-            await wait(300);
-            expect(listText()).not.toContain('No results');
+            expect(listText()).toBe('Searching…');
+            expect(announced()).toBe('Searching…');
 
-            await answer('zzz', []);
+            await wait(300);
+            await first.answer('zzz', []);
+            expect(listText()).toBe('Searching…');
+            expect(announced()).toBe('Searching…');
+
+            await second.answer('zzz', []);
             expect(listText()).toContain('No results for');
-            expect(listText()).not.toContain('Quiet');
+            expect(listText()).not.toContain('Searching');
             expect(announced()).toContain('No results for');
         });
 
-        it('shows the empty state while a filter of the source is picked', async () => {
+        it('does not say that it searches while another source shows its state', async () => {
+            const { search, answer } = heldSearch();
+            await open(
+                { id: 'quiet', title: 'Quiet', search: heldSearch().search, hideNoResults: true },
+                { id: 'loud', title: 'Loud', search },
+            );
+            await type('zzz');
+            await wait(300);
+            expect(skeletons()).toBe(1);
+            expect(listText()).not.toContain('Searching');
+
+            await answer('zzz', []);
+            expect(listText()).toBe('LoudNo results');
+            expect(announced()).toBe('Loud: No results');
+        });
+
+        it.each([
+            { order: 'before', answers: ['quick', 'slow'], expected: ['quick', 'slow'] },
+            { order: 'after', answers: ['slow', 'quick'], expected: ['quick', 'slow'] },
+        ])('keeps the selection when it answers $order a source below it', async ({ answers, expected }) => {
+            const held: Record<string, ReturnType<typeof heldSearch>> = {
+                quick: heldSearch(),
+                slow: heldSearch(),
+            };
+            await open(
+                { id: 'quick', title: 'Quick', search: held.quick.search, hideNoResults: true },
+                { id: 'slow', title: 'Slow', search: held.slow.search, hideNoResults: true },
+            );
+            await type('zzz');
+            await wait(300);
+            await held[answers[0]].answer('zzz', results(answers[0]));
+            expect(selected()).toBe(answers[0]);
+
+            await held[answers[1]].answer('zzz', results(answers[1]));
+            expect(rows()).toEqual(expected);
+            expect(selected()).toBe(answers[0]);
+            await press('Enter');
+            expect(navigate).toHaveBeenCalledWith({ to: `/records/${answers[0]}` });
+        });
+
+        it('shows the loading and the empty state while a filter of the source is picked', async () => {
+            const { search, answer } = heldSearch();
             await open({
                 id: 'quiet',
                 title: 'Quiet',
-                search: async () => [],
+                search,
                 hideNoResults: true,
                 filter: { label: 'Type', options: [{ value: 'a', label: 'Type A' }] },
             });
             const option = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].at(-1);
             act(() => option?.click());
-            await wait();
+            await type('zzz');
+            await wait(300);
+            expect(skeletons()).toBe(1);
+            expect(listText()).toContain('Quiet');
+
+            await answer('zzz', []);
             expect(announced()).toBe('Quiet: No results');
         });
     });
