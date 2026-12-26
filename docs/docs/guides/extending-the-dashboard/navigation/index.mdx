@@ -479,12 +479,12 @@ defineDashboardExtension({
 - **`filter`**: a row of options above the results. The palette adds "All" in front. While another option is picked, the palette shows only the results of this source. `options` can be a function, which runs each time the palette opens. Use a function when other extensions can add options.
 - **`onEntrySelected`**: runs when the administrator picks an entry, before the entry opens. Use it to store recent items.
 - **`abovePagesWithoutSearch`**: lists the entries for an empty text above the pages, and selects the first of them when the palette opens. When it opens, the palette waits up to 200 ms for these entries before it draws the list. Entries that arrive later are listed below the pages, so that the pages do not move. Read recent items from the browser's storage rather than from the server. The palette calls `search` with an empty text once for each opening, and shows the same entries again when the administrator clears the search.
-- **`hideNoResults`**: hides the "No results" row of the source when a search has no match. The loading and error states are still shown. The row is also shown while an option of the source's `filter` is picked.
+- **`hideNoResults`**: use it for a source that often has no match. The palette then shows no placeholder rows for the source while a typed search loads, and no "No results" row when the search has no match. The results appear when they arrive, and the error state is still shown. While nothing else is listed and such a source still loads, the palette shows "Searching…" and announces it to screen readers; "No results for …" follows when all sources have answered. An empty search still shows the loading state. While an option of the source's `filter` is picked, all states are shown.
 - **`requiresPermission`**: works as for `commandPaletteItems`. The palette never calls `search` for an administrator without the permission.
 
 An entry sets exactly one of `url` and `onSelect`, like an entry of `commandPaletteItems`. It can also have a `description` at the end of the row, and an `icon` or a `thumbnail` (the URL of a small image). Give each entry an `id` that is unique within its group.
 
-Each source shows its own loading, empty and error state, and an error offers a retry. A slow or failing source does not affect the pages or the other sources.
+Each source shows its own loading, empty and error state (see `hideNoResults` for the exceptions), and an error offers a retry. A slow or failing source does not affect the pages or the other sources.
 
 The titles of the source and its groups and the labels of the filter are passed through the Dashboard's translations. The titles and descriptions of the entries are shown as they are.
 

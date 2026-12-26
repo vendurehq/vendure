@@ -409,10 +409,17 @@ export interface DashboardCommandPaletteSourceDefinition {
     abovePagesWithoutSearch?: boolean;
     /**
      * @description
-     * Hides the "No results" row of this source, and its message for screen readers, when a
-     * search has no match. The loading and error states are still shown. The row is also shown
-     * while an option of the source's `filter` is picked, because the palette then shows only
-     * this source.
+     * For a source that often has no match. While a typed search loads, the palette shows no
+     * heading and no placeholder rows for this source. When the search has no match, it shows no
+     * "No results" row, and has no message for screen readers. The results appear when they
+     * arrive, and the error state is still shown.
+     *
+     * While nothing else is listed and such a source still loads, the palette shows "Searching…"
+     * and announces it to screen readers; "No results for …" follows when all sources have
+     * answered.
+     *
+     * The loading state of an empty search is still shown. While an option of the source's
+     * `filter` is picked, all states are shown, because the palette then shows only this source.
      *
      * @default false
      */

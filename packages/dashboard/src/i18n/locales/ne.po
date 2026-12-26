@@ -10237,6 +10237,10 @@ msgstr "गन्तव्य संग्रह चयन गर्नुहो
 msgid "Your latest orders"
 msgstr "तपाईंको नवीनतम अर्डरहरू"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

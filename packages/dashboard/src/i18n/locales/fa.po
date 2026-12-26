@@ -10237,6 +10237,10 @@ msgstr "یک مجموعه مقصد انتخاب کنید"
 msgid "Your latest orders"
 msgstr "آخرین سفارش‌های شما"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

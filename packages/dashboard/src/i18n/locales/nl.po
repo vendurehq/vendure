@@ -10233,6 +10233,10 @@ msgstr "Selecteer een doelcollectie"
 msgid "Your latest orders"
 msgstr "Uw laatste bestellingen"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

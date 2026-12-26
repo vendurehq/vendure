@@ -10127,6 +10127,10 @@ msgstr "Manzil to'plamini tanlang"
 msgid "Your latest orders"
 msgstr "So'nggi buyurtmalaringiz"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"

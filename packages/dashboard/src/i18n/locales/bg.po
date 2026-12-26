@@ -10261,6 +10261,10 @@ msgstr "Изберете целева колекция"
 msgid "Your latest orders"
 msgstr "Вашите най-нови поръчки"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Searching…"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
