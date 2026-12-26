@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    AuthService,
     CachedSession,
     mergeConfig,
     Order,
@@ -50,7 +51,7 @@ class TestingSessionCacheStrategy implements SessionCacheStrategy {
         return testSessionCache.get(sessionToken);
     }
 
-    set(session: CachedSession) {
+    set(session: CachedSession): void | Promise<void> {
         setSpy(session);
         testSessionCache.set(session.token, session);
     }
@@ -133,6 +134,70 @@ describe('Session caching', () => {
 
         expect(testSessionCache.size).toBe(0);
         expect(deleteSpy.mock.calls.length).toBeGreaterThan(0);
+    });
+
+    it('evicts a delayed session cache refill after logout', async () => {
+        await adminClient.asSuperAdmin();
+
+        const service = server.app.get(SessionService);
+        const authService = server.app.get(AuthService);
+        const connection = server.app.get(TransactionalConnection);
+        const token = adminClient.getAuthToken();
+
+        expect(testSessionCache.has(token)).toBe(true);
+        testSessionCache.delete(token);
+
+        let releaseWrite!: () => void;
+        const gate = new Promise<void>(resolve => {
+            releaseWrite = resolve;
+        });
+
+        const delayedSet = vi
+            .spyOn(TestingSessionCacheStrategy.prototype, 'set')
+            .mockImplementationOnce(async session => {
+                await gate;
+                setSpy(session);
+                testSessionCache.set(session.token, session);
+            });
+
+        const refill = service.getSessionFromToken(token);
+
+        try {
+            await vi.waitFor(
+                () => {
+                    expect(delayedSet).toHaveBeenCalledWith(expect.objectContaining({ token }));
+                },
+                { timeout: 5000 },
+            );
+
+            // The request times out while the cache write remains pending.
+            expect(await refill).toBeDefined();
+
+            // Log out using the actual service and commit the deletion.
+            await connection.withTransaction(ctx => authService.destroyAuthenticatedSession(ctx, token));
+
+            expect(await connection.rawConnection.getRepository(Session).findOneBy({ token })).toBeNull();
+
+            expect(testSessionCache.has(token)).toBe(false);
+            deleteSpy.mockClear();
+
+            // Finish the delayed write after logout has committed.
+            releaseWrite();
+
+            await vi.waitFor(
+                () => {
+                    expect(deleteSpy).toHaveBeenCalledWith(token);
+                    expect(testSessionCache.has(token)).toBe(false);
+                },
+                { timeout: 5000 },
+            );
+
+            expect(await service.getSessionFromToken(token)).toBeUndefined();
+        } finally {
+            releaseWrite();
+            await refill;
+            delayedSet.mockRestore();
+        }
     });
 
     // #5625: an active-order change must not outlive the transaction which wrote it.
