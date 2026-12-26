@@ -458,26 +458,29 @@ describe('command palette sources', () => {
         it.each([
             { order: 'before', answers: ['quick', 'slow'], expected: ['quick', 'slow'] },
             { order: 'after', answers: ['slow', 'quick'], expected: ['quick', 'slow'] },
-        ])('keeps the selection when it answers $order a source below it', async ({ answers, expected }) => {
-            const held: Record<string, ReturnType<typeof heldSearch>> = {
-                quick: heldSearch(),
-                slow: heldSearch(),
-            };
-            await open(
-                { id: 'quick', title: 'Quick', search: held.quick.search, hideNoResults: true },
-                { id: 'slow', title: 'Slow', search: held.slow.search, hideNoResults: true },
-            );
-            await type('zzz');
-            await wait(300);
-            await held[answers[0]].answer('zzz', results(answers[0]));
-            expect(selected()).toBe(answers[0]);
+        ])(
+            'keeps the selection when the source above answers $order the source below',
+            async ({ answers, expected }) => {
+                const held: Record<string, ReturnType<typeof heldSearch>> = {
+                    quick: heldSearch(),
+                    slow: heldSearch(),
+                };
+                await open(
+                    { id: 'quick', title: 'Quick', search: held.quick.search, hideNoResults: true },
+                    { id: 'slow', title: 'Slow', search: held.slow.search, hideNoResults: true },
+                );
+                await type('zzz');
+                await wait(300);
+                await held[answers[0]].answer('zzz', results(answers[0]));
+                expect(selected()).toBe(answers[0]);
 
-            await held[answers[1]].answer('zzz', results(answers[1]));
-            expect(rows()).toEqual(expected);
-            expect(selected()).toBe(answers[0]);
-            await press('Enter');
-            expect(navigate).toHaveBeenCalledWith({ to: `/records/${answers[0]}` });
-        });
+                await held[answers[1]].answer('zzz', results(answers[1]));
+                expect(rows()).toEqual(expected);
+                expect(selected()).toBe(answers[0]);
+                await press('Enter');
+                expect(navigate).toHaveBeenCalledWith({ to: `/records/${answers[0]}` });
+            },
+        );
 
         it('shows the loading and the empty state while a filter of the source is picked', async () => {
             const { search, answer } = heldSearch();
