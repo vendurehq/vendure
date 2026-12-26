@@ -714,7 +714,7 @@
           "title": "Navigation",
           "slug": "navigation",
           "file": "docs/guides/extending-the-dashboard/navigation/index.mdx",
-          "lastModified": "2026-12-25T23:40:38+01:00"
+          "lastModified": "2026-12-26T14:09:28+01:00"
         },
         {
           "title": "Hotspot Editor",
@@ -6391,7 +6391,7 @@
                   "title": "CommandPalette",
                   "slug": "command-palette",
                   "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
-                  "lastModified": "2026-12-25T23:40:38+01:00"
+                  "lastModified": "2026-12-26T14:09:28+01:00"
                 },
                 {
                   "title": "Custom Providers",
