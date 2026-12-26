@@ -2016,8 +2016,8 @@ msgid "Failed to create product"
 msgstr "Product aanmaken mislukt"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Beheer"
+#~ msgid "Administration"
+#~ msgstr "Beheer"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6170,6 +6170,7 @@ msgstr "Globale weergave succesvol hernoemd"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Terug"
 
@@ -7826,6 +7827,11 @@ msgstr "Alleen vermelde algemene producten en collecties zijn inbegrepen. Ook ni
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Geen widgets om weer te geven. Gebruik 'Lay-out bewerken' om widgets toe te voegen."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Meer"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7998,7 +8004,7 @@ msgstr "Geen resultaten gevonden."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "Winkel"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8767,6 +8773,11 @@ msgstr "Betaling afgehandeld"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Verzonden"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Organisatie"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10279,6 +10290,11 @@ msgid "Sellers"
 msgstr "Verkopers"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Verkoop"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Instellingen"
@@ -10471,6 +10487,11 @@ msgstr "Verkoopkanaal · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Voorraadlocaties"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Winkel"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10979,6 +11000,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Optie toevoegen"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, terug"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

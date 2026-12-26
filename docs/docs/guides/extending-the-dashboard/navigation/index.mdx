@@ -4,7 +4,7 @@ metaTitle: 'Dashboard Navigation and Sidebar Configuration in Vendure'
 metaDescription: 'Configure sidebar navigation sections, menu items, ordering, placement, unauthenticated routes, and Lucide icons in the Vendure Dashboard.'
 ---
 
-The dashboard provides a flexible navigation system that allows you to add custom navigation sections and menu items. Navigation items are organized into sections that can be placed in either the "Platform" (top) or "Administration" (bottom) areas of the sidebar.
+The dashboard provides a flexible navigation system that allows you to add custom navigation sections and menu items. Navigation items are organized into sections that can be placed in either the main level (top) or the Settings level (bottom) of the sidebar.
 
 ## Adding Navigation Items to Existing Sections
 
@@ -76,15 +76,15 @@ defineDashboardExtension({
             id: 'content-management',
             title: 'Content',
             icon: FileTextIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 350, // After Customers (300), before Products (400)
         },
         {
             id: 'integrations',
             title: 'Integrations',
             icon: SettingsIcon,
-            placement: 'bottom', // Administration area
-            order: 150, // Between System (100) and Settings (200)
+            placement: 'bottom', // A group of the Settings level
+            order: 150, // Between Settings (100) and System (200)
         },
     ],
     routes: [
@@ -127,8 +127,29 @@ The sidebar draws each section from the items the current administrator may see:
 
 The navigation sidebar is divided into two areas:
 
-- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Orders, Customers, etc.)
-- **Bottom Placement (`'bottom'`)**: The "Administration" area for system and configuration sections (System, Settings)
+- **Top Placement (`'top'`)**: The main level, for daily work (Home, Orders, Customers, Products, etc.)
+- **Bottom Placement (`'bottom'`)**: The Settings level, for configuration and system pages (Settings, System)
+
+The main level shows one **Settings** entry for every `'bottom'` entry. It opens the first Settings page the
+administrator may see, and the Settings level slides in over the main level, with a Back row at the top. G S opens
+Settings from the keyboard. In the collapsed sidebar, the Settings entry opens a flyout with every Settings page.
+
+### How the Settings level groups pages
+
+The Settings level draws the `'bottom'` entries in groups. This is drawing only: the sections and items keep their
+ids, so `navSections` functions, the command palette and the breadcrumbs work as before.
+
+- **The built-in `settings` section** is split into Store (Stores, Markets, Sales channels, Customer pools), Selling
+  (payment and shipping methods, stock locations, taxes, zones, countries) and Organization (Administrators, Roles,
+  Sellers, Global Settings).
+- **Every other section with several items**, such as `system` or a section of your plugin, is one group titled
+  after the section, in section order. The sidebar counts the items you register, so a page keeps its group for an
+  administrator who may see only that page.
+- **More**, the last group, holds items you add to the `settings` section, sections with one item, and `'bottom'`
+  items without a section.
+
+A `shortcut` on a `'bottom'` item works from every page. Its key shows in the command palette, not in the sidebar:
+holding G shows the main level. The key `s` is reserved for Settings.
 
 ### Placement Examples
 
@@ -139,14 +160,14 @@ defineDashboardExtension({
             id: 'reports',
             title: 'Reports',
             icon: BarChartIcon,
-            placement: 'top', // Appears in Platform area
+            placement: 'top', // Appears in the main level
             order: 150, // Positioned within top sections
         },
         {
             id: 'integrations',
             title: 'Integrations',
             icon: PlugIcon,
-            placement: 'bottom', // Appears in Administration area
+            placement: 'bottom', // A group of the Settings level
             order: 150, // Positioned within bottom sections
         },
     ],
@@ -165,7 +186,7 @@ Order values are scoped within each placement area. This means:
 
 ### Default Top-Level Orders
 
-**Top Placement (Platform):**
+**Top Placement (main level):**
 
 - Insights: 100
 - Orders (`sales`): 200
@@ -173,7 +194,7 @@ Order values are scoped within each placement area. This means:
 - Products (`catalog`): 400
 - Marketing: 500
 
-**Bottom Placement (Administration):**
+**Bottom Placement (Settings level):**
 
 - Settings: 100
 - System: 200
@@ -563,14 +584,14 @@ defineDashboardExtension({
             id: 'content',
             title: 'Content',
             icon: FileTextIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 250, // Between Orders (200) and Customers (300)
         },
         {
             id: 'media',
             title: 'Media',
             icon: ImageIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 275, // After Content section
         },
     ],

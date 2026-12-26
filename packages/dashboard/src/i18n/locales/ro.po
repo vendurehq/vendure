@@ -1995,8 +1995,8 @@ msgid "Failed to create product"
 msgstr "Nu s-a putut crea produsul"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Administrare"
+#~ msgid "Administration"
+#~ msgstr "Administrare"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6112,6 +6112,7 @@ msgstr "Vizualizare globală redenumită cu succes"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Înapoi"
 
@@ -7756,6 +7757,11 @@ msgstr "Sunt incluse doar produsele și colecțiile globale listate. Și importu
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Niciun widget de afișat. Folosește „Editează aspectul” pentru a adăuga widgeturi."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Mai mult"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7928,7 +7934,7 @@ msgstr "Nu s-au găsit rezultate."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "Magazin"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8685,6 +8691,11 @@ msgstr "Plată soluționată"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Expediată"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Organizație"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10173,6 +10184,11 @@ msgid "Sellers"
 msgstr "Vânzători"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Vânzări"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Setări"
@@ -10359,6 +10375,11 @@ msgstr "Canal de vânzări · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Locații Stoc"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Magazin"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10855,6 +10876,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Adaugă opțiune"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, înapoi"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

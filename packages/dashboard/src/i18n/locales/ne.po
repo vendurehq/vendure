@@ -2013,8 +2013,8 @@ msgid "Failed to create product"
 msgstr "उत्पादन सिर्जना गर्न असफल"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "प्रशासन"
+#~ msgid "Administration"
+#~ msgstr "प्रशासन"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6177,6 +6177,7 @@ msgstr "ग्लोबल दृश्य सफलतापूर्वक प
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "पछाडि"
 
@@ -7833,6 +7834,11 @@ msgstr "सूचीमा राखिएका ग्लोबल उत्प
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "प्रदर्शन गर्न कुनै विजेटहरू छैनन्। विजेटहरू थप्न \"लेआउट सम्पादन गर्नुहोस्\" प्रयोग गर्नुहोस्।"
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "थप"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -8005,7 +8011,7 @@ msgstr "कुनै नतिजा फेला परेन।"
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "स्टोर"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8774,6 +8780,11 @@ msgstr "भुक्तानी सम्पन्न"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "पठाइएको"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "संगठन"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10283,6 +10294,11 @@ msgid "Sellers"
 msgstr "विक्रेताहरू"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "बिक्री"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "सेटिङहरू"
@@ -10475,6 +10491,11 @@ msgstr "बिक्री च्यानल · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "स्टक स्थानहरू"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "स्टोर"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10983,6 +11004,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "विकल्प थप्नुहोस्"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, पछाडि"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

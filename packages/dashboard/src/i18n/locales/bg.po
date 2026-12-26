@@ -2019,8 +2019,8 @@ msgid "Failed to create product"
 msgstr "Неуспешно създаване на продукт"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Администрация"
+#~ msgid "Administration"
+#~ msgstr "Администрация"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6192,6 +6192,7 @@ msgstr "Глобалният изглед е преименуван успешн
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Назад"
 
@@ -7848,6 +7849,11 @@ msgstr "Включени са само добавените глобални п�
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Няма уиджети за показване. Използвайте „Редактирай оформлението“, за да добавите уиджети."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Още"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -8020,7 +8026,7 @@ msgstr "Няма намерени резултати."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "Магазин"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8789,6 +8795,11 @@ msgstr "Плащането е приключено"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Изпратена"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Организация"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10307,6 +10318,11 @@ msgid "Sellers"
 msgstr "Продавачи"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Продажби"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Настройки"
@@ -10499,6 +10515,11 @@ msgstr "Канал за продажби · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Складови местоположения"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Магазин"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11007,6 +11028,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Добавяне на опция"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, назад"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
