@@ -13,15 +13,12 @@ import {
     ComboboxList,
     useComboboxAnchor,
 } from '@/vdb/components/ui/combobox.js';
-import { api } from '@/vdb/graphql/api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useDebounce } from '@uidotdev/usehooks';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { Filter } from 'lucide-react';
 import { useState } from 'react';
 
-import { tagListDocument } from '../assets.graphql.js';
+import { useTagSearch } from '../hooks/use-tag-search.js';
 
 /**
  * The Asset API exposes tags as a list option rather than a filterable Asset
@@ -82,8 +79,6 @@ export function AssetGridTagFilter({
     );
 }
 
-const pageSize = 25;
-
 /**
  * A multi-value tag picker that searches the tags on the server and loads the next page as
  * the list scrolls. `children` is the trigger; the search input sits in the popup.
@@ -104,35 +99,8 @@ function AssetTagCombobox({
     const { t } = useLingui();
     const anchor = useComboboxAnchor();
     const [searchValue, setSearchValue] = useState('');
-    const debouncedSearch = useDebounce(searchValue, 300);
-
-    const { data, isFetching, fetchNextPage, hasNextPage } = useInfiniteQuery({
-        queryKey: ['tags', debouncedSearch],
-        queryFn: async ({ pageParam = 0 }) => {
-            const options: any = {
-                skip: pageParam * pageSize,
-                take: pageSize,
-                sort: { value: 'ASC' },
-            };
-
-            if (debouncedSearch.trim()) {
-                options.filter = {
-                    value: { contains: debouncedSearch.trim() },
-                };
-            }
-
-            const response = await api.query(tagListDocument, { options });
-            return response.tags;
-        },
-        getNextPageParam: (lastPage, allPages) => {
-            if (!lastPage) return undefined;
-            const totalFetched = allPages.length * pageSize;
-            return totalFetched < lastPage.totalItems ? allPages.length : undefined;
-        },
-        initialPageParam: 0,
-    });
-
-    const availableTags = data?.pages.flatMap(page => page?.items.map(tag => tag.value) ?? []) ?? [];
+    const { tags, isLoading, fetchNextPage, hasNextPage } = useTagSearch(searchValue);
+    const availableTags = tags.map(tag => tag.value);
 
     return (
         <Combobox
@@ -148,7 +116,7 @@ function AssetTagCombobox({
             onInputValueChange={setSearchValue}
             onLoadMore={() => void fetchNextPage()}
             hasMore={hasNextPage}
-            isLoading={isFetching || searchValue !== debouncedSearch}
+            isLoading={isLoading}
             loadingLabel={t`Loading tags...`}
             defaultOpen={defaultOpen}
             onOpenChange={open => onOpenChange?.(open)}
@@ -173,7 +141,7 @@ function AssetTagCombobox({
                 </ComboboxEmpty>
                 <ComboboxList>
                     {(tag: string) => (
-                        <ComboboxItem key={tag} value={tag}>
+                        <ComboboxItem key={tag} value={tag} className="wrap-anywhere">
                             {tag}
                         </ComboboxItem>
                     )}

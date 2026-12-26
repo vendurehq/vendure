@@ -16,8 +16,9 @@ export function AnimatedNumber({
     value: number;
     animationConfig?: AnimationConfig;
 }) {
+    const { formatNumber } = useLocalFormat();
     let spring = useSpring(value, animationConfig);
-    let display = useTransform(spring, current => Math.round(current).toLocaleString());
+    let display = useTransform(spring, current => formatNumber(Math.round(current)));
 
     useEffect(() => {
         spring.set(value);

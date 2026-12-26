@@ -35,6 +35,7 @@ import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -109,7 +110,7 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
             }),
         breadcrumb: (isNew, entity) => [
             { path: '/customers', label: <Trans>Customers</Trans> },
-            isNew ? <Trans>New customer</Trans> : `${entity?.firstName} ${entity?.lastName}`,
+            isNew ? <Trans>New customer</Trans> : getCustomerName(entity),
         ],
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
@@ -232,7 +233,7 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
         },
     });
 
-    const customerName = entity ? `${entity.firstName} ${entity.lastName}` : '';
+    const customerName = getCustomerName(entity);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>

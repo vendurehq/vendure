@@ -68,7 +68,9 @@ function DisplayMode({
                         key={structField.name}
                         label={getTranslation(structField.label) ?? structField.name}
                     >
-                        {formatFieldValue(watchedStructValue[structField.name], structField)}
+                        <span className="wrap-anywhere">
+                            {formatFieldValue(watchedStructValue[structField.name], structField)}
+                        </span>
                     </DescriptionListItem>
                 ))}
             </DescriptionList>

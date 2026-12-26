@@ -18,6 +18,7 @@ import {
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -598,7 +599,7 @@ function DraftOrder() {
                             className="mb-4"
                         >
                             <User className="w-4 h-4" />
-                            {entity?.customer?.firstName} {entity?.customer?.lastName}
+                            {getCustomerName(entity.customer)}
                         </Button>
                     ) : null}
                     <CustomerSelector

@@ -5,6 +5,7 @@ import { DEFAULT_STORE_ID } from '../../constants.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import { emulateTouchScreen } from '../../utils/touch-screen.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 async function navigateToLaptopProduct(page: Page) {
@@ -585,6 +586,15 @@ test.describe('Product assets with the keyboard', () => {
 
         await page.keyboard.press('Tab');
         await expect(revealed).toHaveCSS('opacity', '0');
+    });
+
+    // OSS-2110 — a touch screen has no hover, so the menu of a thumbnail could not be found
+    test('shows the Actions button of each thumbnail on a touch screen', async ({ page }) => {
+        const revealed = page.getByRole('button', { name: `Actions for ${names[1]}` }).locator('..');
+        await expect(revealed).toHaveCSS('opacity', '0');
+
+        await emulateTouchScreen(page);
+        await expect(revealed).toHaveCSS('opacity', '1');
     });
 
     test('reorders the thumbnails and keeps focus on the moved one', async ({ page }) => {

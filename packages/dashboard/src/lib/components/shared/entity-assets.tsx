@@ -373,7 +373,7 @@ function SortableAsset({
             {updatePermissions && (
                 <div
                     className={cn(
-                        'absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 transition-opacity has-focus-visible:transition-none',
+                        'absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity has-focus-visible:transition-none',
                         isMenuVisible && 'opacity-100',
                     )}
                 >
