@@ -1490,27 +1490,37 @@ test.describe('Back from a product to the list', () => {
         });
     });
 
-    test('shows no rows of all Stores on Back in the Store picked on the product page', async ({
-        browser,
-    }) => {
+    test('shows no rows of all Stores after a Store is picked on the product page', async ({ browser }) => {
         await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
             const storeCode = `${prefix.toLowerCase().replace(' ', '-')}-store`;
             await fixtures.createStore(storeCode);
             await page.goto(listUrl(prefix));
+            await expect(rowLinks(page)).toHaveCount(10);
+            const allStoresUrl = page.url();
             await openProduct(page, name(1));
-            const switcher = page.getByTestId('scope-switcher');
-            await switcher.getByRole('button').first().click();
-            await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
-            await page.getByRole('menuitem', { name: storeCode }).first().click();
-            await expect(switcher).toContainText(storeCode);
 
-            const release = await holdProductList(page);
-            await page.goBack();
-            await expect(page.locator('tbody [data-slot="skeleton"]').first()).toBeVisible();
-            await expect(rowLinks(page)).toHaveCount(0);
-            release();
-            await expect(page.locator('tbody [data-slot="skeleton"]')).toHaveCount(0);
-            await expect(rowLinks(page)).toHaveCount(0);
+            const busy = page.locator('tbody[aria-busy="true"]');
+            const expectNoRowsWhileHeld = async (open: () => Promise<unknown>, url: string | RegExp) => {
+                const release = await holdProductList(page);
+                await open();
+                await expect(page).toHaveURL(url);
+                await expect(busy).toHaveCount(1);
+                await expect(rowLinks(page)).toHaveCount(0);
+                release();
+                await expect(busy).toHaveCount(0);
+                await expect(rowLinks(page)).toHaveCount(0);
+            };
+
+            // The switch leaves the product page and opens the list
+            await expectNoRowsWhileHeld(async () => {
+                const switcher = page.getByTestId('scope-switcher');
+                await switcher.getByRole('button').first().click();
+                await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
+                await page.getByRole('menuitem', { name: storeCode }).first().click();
+                await expect(switcher).toContainText(storeCode);
+            }, /\/products\?/);
+            // Back past the product, to the list whose rows of all Stores are in the cache
+            await expectNoRowsWhileHeld(() => page.evaluate(() => history.go(-2)), allStoresUrl);
         });
     });
 });
