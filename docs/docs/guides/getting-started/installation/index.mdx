@@ -226,5 +226,20 @@ Use `npx vendure add` to start adding plugins & custom functionality to your Ven
     npx @vendure/create my-shop --log-level verbose
     ```
 
+- On **Windows**, PowerShell's default execution policy can block `npx` and `npm`
+  with an error like `running scripts is disabled on this system`. Either run the
+  `.cmd` versions of the commands instead:
+
+    ```bash
+    npx.cmd @vendure/create my-shop
+    npm.cmd run dev
+    ```
+
+  or allow locally created scripts for your user account:
+
+    ```bash
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+    ```
+
 - The [supported TypeScript version](https://github.com/vendurehq/vendure/blob/master/packages/create/src/constants.ts#L7) is set upon installation. Upgrading to a newer version of TypeScript might result in compilation errors because TypeScript sometimes introduces stricter checks in newer versions.
 - If you want to use **Yarn**, from Vendure v2.2.0+, you'll need to use **Yarn 2** (Berry) or above.
