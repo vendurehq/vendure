@@ -44,7 +44,8 @@ export function AssetTagsEditor({
     const inputId = useId();
     const anchor = useComboboxAnchor();
 
-    const { tags, isLoading, fetchNextPage, hasNextPage, debouncedSearch } = useTagSearch(searchValue);
+    const { tags, isLoading, isSettled, fetchNextPage, hasNextPage, debouncedSearch } =
+        useTagSearch(searchValue);
 
     // The matches come a page at a time, so the exact tag can be on a page that is not loaded
     const newTag = searchValue.trim();
@@ -53,16 +54,18 @@ export function AssetTagsEditor({
         queryFn: () =>
             api.query(tagListDocument, { options: { take: 1, filter: { value: { eq: newTag } } } }),
         enabled: !!newTag && searchValue === debouncedSearch,
+        // The answer for one tag must not show for another, also not one from before a tag was created
         placeholderData: undefined,
+        gcTime: 0,
     });
 
     // Create new tag mutation
     const createTagMutation = useMutation({
         mutationFn: (tagValue: string) => api.mutate(createTagDocument, { input: { value: tagValue } }),
         onSuccess: data => {
-            const newTag = data.createTag.value;
-            onTagsChange([...selectedTags, newTag]);
-            toast.success(`Created tag "${newTag}"`);
+            const createdTag = data.createTag.value;
+            onTagsChange([...selectedTags, createdTag]);
+            toast.success(`Created tag "${createdTag}"`);
             setSearchValue('');
             // Invalidate and refetch tags list
             queryClient.invalidateQueries({ queryKey: ['tags'] });
@@ -78,7 +81,7 @@ export function AssetTagsEditor({
 
     // A search that matches no tag exactly is offered as a new tag, first in the list.
     const isNewTag =
-        !isLoading &&
+        isSettled &&
         exactMatches?.tags.totalItems === 0 &&
         !availableTags.some(tag => tag.toLowerCase() === newTag.toLowerCase());
     const items = isNewTag ? [newTag, ...availableTags] : availableTags;

@@ -10,7 +10,7 @@ const pageSize = 25;
 export function useTagSearch(searchValue: string) {
     const debouncedSearch = useDebounce(searchValue, 300);
 
-    const { data, isFetching, fetchNextPage, hasNextPage } = useInfiniteQuery({
+    const { data, isFetching, isPlaceholderData, fetchNextPage, hasNextPage } = useInfiniteQuery({
         queryKey: ['tags', debouncedSearch],
         queryFn: async ({ pageParam = 0 }) => {
             const options: any = {
@@ -39,6 +39,8 @@ export function useTagSearch(searchValue: string) {
     return {
         tags: data?.pages.flatMap(page => page?.items ?? []) ?? [],
         isLoading: isFetching || searchValue !== debouncedSearch,
+        /** The tags are matches of the typed text. Stays true while more of them load. */
+        isSettled: !!data && !isPlaceholderData && searchValue === debouncedSearch,
         fetchNextPage,
         hasNextPage,
         debouncedSearch,
