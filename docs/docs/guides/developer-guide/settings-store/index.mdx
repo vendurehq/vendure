@@ -526,7 +526,7 @@ const SET_THEME = gql`
 `;
 
 export function ThemeSelector() {
-    const { data } = useQuery<{ getSettingsStoreValue?: string }>(GET_THEME);
+    const { data } = useQuery<{ getSettingsStoreValue: string | null }>(GET_THEME);
     const [setTheme] = useMutation(SET_THEME, {
         refetchQueries: [GET_THEME],
     });
