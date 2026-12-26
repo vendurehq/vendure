@@ -7,6 +7,7 @@ import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import { emulateTouchScreen } from '../../utils/touch-screen.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Custom fields are configured in global-setup.ts on the Product entity.
@@ -517,6 +518,31 @@ test.describe('Custom Fields', () => {
         await expect(dimField.locator('dd').filter({ hasText: 'Width' })).toBeVisible();
         await expect(dimField.locator('dd').filter({ hasText: '30' })).toBeVisible();
         await expect(dimField.locator('dd').filter({ hasText: 'cm' })).toBeVisible();
+    });
+
+    // OSS-2110 — the remove button showed on hover only
+    test('should show the remove button of a list item on keyboard focus and on a touch screen', async ({
+        page,
+    }) => {
+        await goToFirstProduct(page);
+        await page.locator('[data-slot="tabs-trigger"]', { hasText: 'Struct' }).click();
+        const dimField = detailPage(page).formItem('Dimensions');
+        const addButton = dimField.getByRole('button', { name: /Add item/i });
+        await addButton.click();
+        const removeButton = dimField.getByRole('button', { name: 'Remove item' });
+
+        await page.mouse.move(0, 0);
+        await expect(removeButton).toHaveCSS('opacity', '0');
+
+        await addButton.focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(removeButton).toBeFocused();
+        await expect(removeButton).toHaveCSS('opacity', '1');
+
+        await addButton.focus();
+        await expect(removeButton).toHaveCSS('opacity', '0');
+        await emulateTouchScreen(page);
+        await expect(removeButton).toHaveCSS('opacity', '1');
     });
 
     test('should save struct list and persist after reload', async ({ page }) => {
