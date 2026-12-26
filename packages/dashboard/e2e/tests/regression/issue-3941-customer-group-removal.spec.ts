@@ -72,7 +72,11 @@ test.describe('Issue #3941: Customer group member removal', () => {
         await expect(membersTable.getByRole('row')).toHaveCount(2, { timeout: 10_000 }); // header + 1 member
 
         const memberRow = membersTable.getByRole('row').nth(1);
-        const memberEmail = await memberRow.getByRole('cell').filter({ hasText: '@' }).innerText();
+        // The name cell of a customer without a name shows the email address too
+        const memberEmail = await memberRow
+            .locator('[data-column-id="emailAddress"]')
+            .filter({ hasText: '@' })
+            .innerText();
 
         await memberRow.getByRole('checkbox').click();
 
