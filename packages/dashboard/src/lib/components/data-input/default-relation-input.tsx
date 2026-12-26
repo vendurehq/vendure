@@ -10,6 +10,7 @@ import { isFieldDisabled, isRelationCustomFieldConfig } from '@/vdb/framework/fo
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -254,24 +255,30 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => (
-            <EntityLabel
-                title={`${item.firstName} ${item.lastName}`}
-                subtitle={[item.emailAddress, item.phoneNumber].filter(Boolean).join(' • ')}
-                placeholderLetter={
-                    item.firstName?.[0]?.toUpperCase() || item.emailAddress?.[0]?.toUpperCase() || 'U'
-                }
-                rounded
-                statusIndicator={
-                    <EntityStatusBadge
-                        condition={!item.user?.verified}
-                        text={<Trans>Unverified</Trans>}
-                        tone="warning"
-                    />
-                }
-                tooltipText={`${item.firstName} ${item.lastName} (${item.emailAddress})`}
-            />
-        ),
+        label: (item: any) => {
+            const name = getCustomerName(item);
+            // A customer without a name has the email address as the title already
+            const email = name === item.emailAddress ? undefined : item.emailAddress;
+
+            return (
+                <EntityLabel
+                    title={name}
+                    subtitle={[email, item.phoneNumber].filter(Boolean).join(' • ')}
+                    placeholderLetter={
+                        item.firstName?.[0]?.toUpperCase() || item.emailAddress?.[0]?.toUpperCase() || 'U'
+                    }
+                    rounded
+                    statusIndicator={
+                        <EntityStatusBadge
+                            condition={!item.user?.verified}
+                            text={<Trans>Unverified</Trans>}
+                            tone="warning"
+                        />
+                    }
+                    tooltipText={email ? `${name} (${email})` : name}
+                />
+            );
+        },
     }),
 
     ProductVariant: createRelationSelectorConfig({
@@ -477,9 +484,7 @@ const createEntityConfigs = (
         `),
         label: (item: any) => {
             // An order can have no customer, so the name and its separators are optional.
-            const customerName = [item.customer?.firstName, item.customer?.lastName]
-                .filter(Boolean)
-                .join(' ');
+            const customerName = getCustomerName(item.customer);
             const total = formatCurrency(item.totalWithTax, item.currencyCode);
 
             return (
