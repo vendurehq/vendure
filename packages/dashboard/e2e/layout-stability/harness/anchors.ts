@@ -44,6 +44,37 @@ export const LIST_PAGE_ANCHORS: AnchorSpec[] = [
     },
 ];
 
+/**
+ * The anchors of the app shell. Each matches the boot screen's element first and the app's once the
+ * boot screen is gone.
+ */
+export const SHELL_ANCHORS: AnchorSpec[] = [
+    {
+        key: 'sidebar',
+        display: 'sidebar',
+        selector: '.boot-sidebar, [data-slot="sidebar-container"]',
+        props: ['x', 'y', 'width'],
+    },
+    {
+        key: 'topbar',
+        display: 'top bar',
+        selector: '.boot-header, [data-slot="app-shell-header"]',
+        props: ['x', 'y', 'width', 'height'],
+    },
+    {
+        key: 'search',
+        display: 'sidebar search field',
+        selector: '.boot-search, [data-slot="search-trigger"]',
+        props: ['x', 'y', 'width', 'height'],
+    },
+    {
+        key: 'nav',
+        display: 'first nav item',
+        selector: '.boot-nav-item, [data-slot="sidebar-group"] a[data-slot="sidebar-menu-button"]',
+        props: ['x', 'y', 'height'],
+    },
+];
+
 /** Every row by index, for scenarios where the rule depends on a row's position (delete). */
 export const EVERY_ROW: AnchorSpec = {
     key: 'rows',

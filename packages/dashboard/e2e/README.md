@@ -89,6 +89,7 @@ bun run e2e:pw -- layout-stability
 - **Snapshots.** The Product list specs answer each list query with the first response for its variables, so other specs that change products do not change the rows mid-scenario.
 - **On failure** the message names the element, the change, the step and the release order, then the first bad frame and the layout-shift sources. The full timeline is written as JSON to the test output folder.
 - **Sweep.** `list-sweep.spec.ts` loads every list page (a cold reload, then the next page) and writes the CLS and the element that moved most to `test-results/layout-sweep/table.md`. It never fails, and it runs only on request: `LAYOUT_SWEEP=1 bun run e2e:pw -- list-sweep`.
+- **Navigation baseline.** `navigation.spec.ts` checks the way from a list to a record and back, and a Collection tree after a move. `navigation-baseline.spec.ts` measures the same journeys, only on request. See [NAVIGATION_BASELINE.md](layout-stability/NAVIGATION_BASELINE.md).
 
 ## Adding test pages via dashboard extensions
 
