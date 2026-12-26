@@ -532,6 +532,39 @@ describe('useGeneratedColumns mounted table', () => {
     });
 });
 
+// OSS-2112 — a touch screen has no hover, so the selection checkboxes must show without one
+it('shows the selection checkboxes on a device without hover', () => {
+    function SelectionColumn() {
+        const { columns } = useGeneratedColumns({ fields: [], includeActionsColumn: false });
+        const column = columns.find(c => c.id === 'selection')!;
+        const table = { getIsAllPageRowsSelected: () => false, getIsSomePageRowsSelected: () => false };
+        const row = { getIsSelected: () => false, getCanSelect: () => true };
+        return (
+            <>
+                <div>{flexRender(column.header, { table } as any)}</div>
+                <div>{flexRender(column.cell, { row } as any)}</div>
+            </>
+        );
+    }
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(
+        <I18nProvider i18n={i18n}>
+            <PageContext.Provider value={{ pageId: 'test-selection-without-hover' }}>
+                <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                    <SelectionColumn />
+                </PageBlockContext.Provider>
+            </PageContext.Provider>
+        </I18nProvider>,
+    );
+
+    expect(getByRole(container, 'checkbox', { name: 'Select all rows' }).classList).toContain(
+        '[@media(hover:none)]:opacity-100',
+    );
+    expect(getByRole(container, 'checkbox', { name: 'Select row' }).classList).toContain(
+        'not-data-disabled:[@media(hover:none)]:opacity-100',
+    );
+});
+
 // #5853 — shared row-action triggers must have a screen-reader name.
 it('gives the row actions button an accessible name', async () => {
     function ActionsCell() {
