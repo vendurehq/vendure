@@ -1,3 +1,4 @@
+import { getContentLanguageHeaders } from '@/vdb/graphql/content-language-headers.js';
 import { getScopeTargetKey } from '@/vdb/utils/scope.js';
 import {
     createMemoryHistory,
@@ -9,6 +10,7 @@ import {
 import { parse } from 'graphql';
 import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
+import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ListPage } from './list-page.js';
@@ -208,14 +210,20 @@ describe('ListPage', () => {
         it('keys and requests the rows by scope and content language', async () => {
             await renderList('/products', { restoreOnBack: true });
             const first = captured.props?.rowsScope;
-            expect(Object.values(first.requestHeaders)).toEqual(['2', 'en']);
+            expect(first.requestHeaders).toEqual({
+                [uiConfig.api.storeHeaderKey]: '2',
+                ...getContentLanguageHeaders('en'),
+            });
 
             settings.contentLanguage = 'de';
             scope.current = { kind: 'STORE', storeId: '3' };
             try {
                 await renderList('/products', { restoreOnBack: true });
                 expect(captured.props?.rowsScope.queryKey).not.toBe(first.queryKey);
-                expect(Object.values(captured.props?.rowsScope.requestHeaders)).toEqual(['3', 'de']);
+                expect(captured.props?.rowsScope.requestHeaders).toEqual({
+                    [uiConfig.api.storeHeaderKey]: '3',
+                    ...getContentLanguageHeaders('de'),
+                });
             } finally {
                 settings.contentLanguage = 'en';
                 scope.current = { kind: 'STORE', storeId: '2' };
@@ -224,7 +232,15 @@ describe('ListPage', () => {
     });
 
     it('leaves the search and the rows to the table without restoreOnBack', async () => {
-        await renderList('/products?search=cactus');
+        const onSearchInputChange = vi.fn();
+        const { router } = await renderList('/products?search=cactus', {
+            debouncedSearchTerm: 'fern',
+            onSearchInputChange,
+        });
+        expect(captured.props?.searchTerm).toBeUndefined();
+        expect(captured.props?.debouncedSearchTerm).toBe('fern');
+        expect(captured.props?.onSearchInputChange).toBe(onSearchInputChange);
+        await act(() => router.navigate({ to: '/products', search: { search: 'ivy' } } as never));
         expect(captured.props?.searchTerm).toBeUndefined();
         expect(captured.props?.rowsScope).toBeUndefined();
         expect(captured.props?.rowFocus).toBeUndefined();

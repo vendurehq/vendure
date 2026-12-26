@@ -6,13 +6,14 @@ const DEBOUNCE_MS = 500;
 /**
  * Keeps the search term of a list in the `search` param of its URL, so that Back restores it.
  * `searchTerm` is the text of the search input, `debouncedSearchTerm` the term of the URL.
+ * Not enabled, it ignores the URL and returns false.
  */
-export function useUrlSearchTerm(route: AnyRoute) {
+export function useUrlSearchTerm(route: AnyRoute, enabled: boolean) {
     const router: AnyRouter = useRouter();
     const navigate = useNavigate<AnyRouter>({ from: route.fullPath });
     const { search, page } = route.useSearch();
     // The router parses `?search=123` to a number
-    const urlTerm = search === undefined ? '' : String(search);
+    const urlTerm = !enabled || search === undefined ? '' : String(search);
     const [searchTerm, setSearchTerm] = useState(urlTerm);
     const writtenTerm = useRef(urlTerm);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -46,5 +47,5 @@ export function useUrlSearchTerm(route: AnyRoute) {
         }, DEBOUNCE_MS);
     };
 
-    return { searchTerm, debouncedSearchTerm: urlTerm, onSearchInputChange };
+    return enabled && { searchTerm, debouncedSearchTerm: urlTerm, onSearchInputChange };
 }

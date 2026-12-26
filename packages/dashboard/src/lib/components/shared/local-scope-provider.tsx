@@ -1,11 +1,11 @@
-import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import { api } from '@/vdb/graphql/api.js';
+import { getScopeRequestHeaders } from '@/vdb/graphql/scope-request-headers.js';
 import { activeScopeDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { ScopeContext, type ScopeContextValue } from '@/vdb/providers/scope-provider.js';
 import {
     DashboardScope,
-    getScopeHeaders,
     getScopeKey,
     getScopeRefusal,
     isScopeCovered,
@@ -14,7 +14,6 @@ import {
 } from '@/vdb/utils/scope.js';
 import { QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
-import { uiConfig } from 'virtual:vendure-ui-config';
 
 /**
  * @description
@@ -74,14 +73,6 @@ interface ScopeRefusal {
 export const LocalScopeContext = React.createContext<LocalScopeContextValue | undefined>(undefined);
 
 /**
- * The request headers of a scope: its Store, Seller and Market headers, or none of them for the
- * global scope, also when the Dashboard's own scope is a Store.
- */
-function getRequestHeaders(scope: DashboardScope): Record<string, string> {
-    return scope.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(scope, uiConfig.api);
-}
-
-/**
  * @description
  * The request headers and query key part of a page's scope, or undefined when there is no scope or
  * the role assignments don't cover it. {@link LocalScopeProvider} and route loaders, such as
@@ -99,7 +90,7 @@ export function getLocalScopeRequest(
     if (!scope || !isScopeCovered(scope, coverage)) {
         return undefined;
     }
-    return { requestHeaders: getRequestHeaders(scope), queryKey: `local-scope:${getScopeKey(scope)}` };
+    return { requestHeaders: getScopeRequestHeaders(scope), queryKey: `local-scope:${getScopeKey(scope)}` };
 }
 
 /**

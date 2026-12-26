@@ -49,6 +49,8 @@ const EXCLUDED_PATHS = [
     'components/data-table/filters/filter-input-values.ts',
     'components/data-table/filters/use-text-filter-state.ts',
     'framework/page/use-rows-scope.ts',
+    'graphql/content-language-headers.ts',
+    'graphql/scope-request-headers.ts',
     'framework/page/use-url-search-term.ts',
     'hooks/use-restore-row-focus.ts',
 ];

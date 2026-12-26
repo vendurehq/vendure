@@ -522,6 +522,7 @@ export interface ListPageProps<
      * term, which the URL then keeps in its `search` param, and the focus on the row. The rows of
      * another Store, Seller, Market or content language are never shown from the cache.
      *
+     * It replaces `debouncedSearchTerm` and `onSearchInputChange`: the list does not use these props.
      * A route with `validateSearch` must keep the `search` param.
      *
      * @default false
@@ -672,7 +673,7 @@ export function ListPage<
     // scope starts with its own.
     const selectionStorageKey = scope ? `${route.id}:${getScopeTargetKey(scope)}` : undefined;
 
-    const urlSearch = useUrlSearchTerm(route);
+    const urlSearch = useUrlSearchTerm(route, restoreOnBack);
     const rowFocus = useRowFocus(restoreOnBack);
     const rowsScope = useRowsScope(restoreOnBack);
 

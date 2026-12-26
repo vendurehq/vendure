@@ -9,7 +9,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useRestoreRowFocus, useRowFocus } from './use-restore-row-focus.js';
+import { MAX_OPENED_ROWS, useRestoreRowFocus, useRowFocus } from './use-restore-row-focus.js';
 
 let ids = ['1', '2', '3'];
 
@@ -112,17 +112,21 @@ describe('useRestoreRowFocus', () => {
 
     it('forgets the rows of the oldest history entries', async () => {
         const { history, router, go } = await renderApp();
-        for (let i = 0; i < 51; i++) {
+        const visits = MAX_OPENED_ROWS + 1;
+        for (let i = 0; i < visits; i++) {
             await act(() => router.navigate({ to: '/products/2' }));
             await act(() => router.navigate({ to: '/products' }));
         }
-        // To the product first, so that the list mounts again
-        await go(() => history.go(-3));
-        await go(() => history.go(-98));
+        // The list is at the even places. Each jump goes to the product after a list, and Back from
+        // there mounts that list again.
+        const lastList = visits * 2;
+        await go(() => history.go(1 - lastList));
         await go(() => history.back());
+        expect(history.location.state.__TSR_index).toBe(0);
         expect(document.activeElement).toBe(document.body);
-        await go(() => history.go(101));
+        await go(() => history.go(lastList - 1));
         await go(() => history.back());
+        expect(history.location.state.__TSR_index).toBe(lastList - 2);
         expect(document.activeElement).toBe(listLinks()[1]);
     });
 });

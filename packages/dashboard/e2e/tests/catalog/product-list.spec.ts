@@ -1445,8 +1445,14 @@ test.describe('Back from a product to the list', () => {
                 await expect(skeletons).toHaveCount(0);
                 await expect(rowLinks(page)).toHaveCount(0);
                 release();
-                await late;
-                await page.waitForTimeout(300);
+                await (await late).finished();
+                // The page handles the late reply before the reply of a request that it sends now
+                const refreshed = page.waitForResponse(
+                    response => isProductList(response.request()) && !!storeOf(response.request()),
+                );
+                await refresh(page);
+                await (await refreshed).finished();
+                await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
                 await expect(rowLinks(page)).toHaveCount(0);
                 expect(await inStore()).toEqual({ switched: true, rows: false });
             } finally {

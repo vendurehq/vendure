@@ -7,6 +7,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 import { getApiBaseUrl } from '../utils/config-utils.js';
 import { getScopeHeaders, readStoredScope } from '../utils/scope.js';
 
+import { CONTENT_LANGUAGE_HEADER } from './content-language-headers.js';
 import { recordGraphQLError } from './copy-for-agent.js';
 
 const API_URL = getApiBaseUrl() + `/${uiConfig.api.adminApiPath}`;
@@ -17,18 +18,6 @@ export type RequestDocument = string | DocumentNode;
 // Shared by the fetch-based client below and by uploadWithProgress, so any
 // header/URL logic added here (auth, scope headers, content language) covers
 // both request paths instead of silently missing one of them.
-
-const CONTENT_LANGUAGE_HEADER = 'x-vendure-dashboard-content-language';
-
-/**
- * Request headers which send a request in a content language of its own, instead of the saved one.
- * A query with the language in its key uses them, so that its result is always in that language.
- *
- * @internal
- */
-export function getContentLanguageHeaders(contentLanguage: string): Record<string, string> {
-    return { [CONTENT_LANGUAGE_HEADER]: contentLanguage };
-}
 
 function buildRequestUrl(baseUrl: string, requestHeaders?: HeadersInit): string {
     let url = baseUrl;

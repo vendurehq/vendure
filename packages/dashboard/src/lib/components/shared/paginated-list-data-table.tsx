@@ -12,7 +12,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
-import { type RowFocus, useRestoreRowFocus } from '@/vdb/hooks/use-restore-row-focus.js';
+import { useRestoreRowFocus } from '@/vdb/hooks/use-restore-row-focus.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { Trans } from '@lingui/react/macro';
@@ -213,6 +213,18 @@ export interface RowAction<T> {
 }
 
 export type PaginatedListRefresherRegisterFn = (refreshFn: () => void) => void;
+
+/**
+ * What a list needs to focus the row that the user opened, when they come back to it.
+ *
+ * @internal
+ */
+export interface RowFocus {
+    /** The row that this history entry of the list opened before: the path of its link, and its place. */
+    openedRow: { path: string; index: number } | undefined;
+    /** The element around the list. Links outside it, such as those of another table, are ignored. */
+    container: React.RefObject<HTMLDivElement | null>;
+}
 
 /**
  * @description

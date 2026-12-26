@@ -1,27 +1,15 @@
+import type { RowFocus } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { type AnyRouter, useRouter } from '@tanstack/react-router';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-/** The row that opened a page: the path of its link, and its place in the list. */
-interface OpenedRow {
-    path: string;
-    index: number;
-}
-
-export interface RowFocus {
-    /** The row that this history entry of the list opened before. */
-    openedRow: OpenedRow | undefined;
-    /** The element around the list. Links outside it, such as those of another table, are ignored. */
-    container: RefObject<HTMLDivElement | null>;
-}
-
-/** Browsers keep about 50 history entries for each tab. */
-const MAX_OPENED_ROWS = 50;
+/** The limit of the memory that the Dashboard uses for this. */
+export const MAX_OPENED_ROWS = 50;
 
 /**
  * The opened row by the key of the list's history entry, so a new visit to the list has none. The
  * oldest one is first, and leaves when there are too many.
  */
-const openedRows = new Map<string, OpenedRow>();
+const openedRows = new Map<string, NonNullable<RowFocus['openedRow']>>();
 
 const getRowLinks = (container: HTMLElement | null) =>
     Array.from(container?.querySelectorAll<HTMLAnchorElement>('[data-slot="data-table-row-link"]') ?? []);

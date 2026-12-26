@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../storage-keys.js';
 
-import { api, getContentLanguageHeaders, WITHOUT_SCOPE_HEADERS } from './api.js';
+import { api, WITHOUT_SCOPE_HEADERS } from './api.js';
+import { getContentLanguageHeaders } from './content-language-headers.js';
 
 const { storeHeaderKey, sellerHeaderKey, marketCodeKey } = uiConfig.api;
 
