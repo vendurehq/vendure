@@ -571,7 +571,9 @@ test.describe('Product List', () => {
                 await filterResponse;
                 await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
 
-                // Reopen the filter from its badge
+                // Reopen the filter from its badge. A closing overlay takes no clicks, so wait for
+                // the first dialog to leave: `dialog` must match the new one only.
+                await expect(dialog).toBeHidden();
                 await page.getByRole('button', { name: badge }).click();
                 await expect(dialog).toBeVisible();
                 await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
