@@ -17,6 +17,10 @@ msgstr ""
 msgid "You do not have permission to create new options. Choose an existing option."
 msgstr ""
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Copy to clipboard"
+msgstr "Копиране в клипборда"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Full Name"
@@ -115,6 +119,7 @@ msgid "Toggle all"
 msgstr "Превключване на всички"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/components/data-input/json-editor-input.tsx
 msgid "Edit JSON value"
 msgstr "Редактиране на JSON стойност"
 
@@ -470,6 +475,8 @@ msgstr "Няма уиджети за добавяне"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -679,6 +686,10 @@ msgstr "Администратори"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price: <0/>"
 #~ msgstr "Цена бруто: <0/>"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "No key options"
+msgstr "Няма налични ключове"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -1918,6 +1929,7 @@ msgstr "Използвайте като адрес за фактуриране �
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -2080,6 +2092,10 @@ msgstr "Към последната страница"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "Вмъкни таблица {row} на {col}"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Invalid JSON"
+msgstr "Невалиден JSON"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -2379,6 +2395,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
+#: src/lib/components/data-display/json-viewer.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "Редакция"
@@ -3231,6 +3248,10 @@ msgstr "Неуспешно актуализиране на опцията за �
 #~ msgid "<0>Forgot password?</0><1>Request reset</1>"
 #~ msgstr "<0>Забравена парола?</0><1>Искане за нулиране</1>"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "<empty string>"
+msgstr "<празен низ>"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
 msgstr "Код на купон"
@@ -4006,6 +4027,8 @@ msgid "Confirm deletion"
 msgstr "Потвърдете изтриването"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Неуспешна промяна на поръчката"
 
@@ -4028,6 +4051,10 @@ msgstr "Изберете език на дисплея"
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
 msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Delete unsuccessful"
+msgstr "Неуспешно изтриване"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4052,6 +4079,10 @@ msgstr "Неуспешна ротация на API key"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "в"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "New data!"
+msgstr "Нови данни!"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/lib/components/shared/role-selector.tsx
@@ -4540,6 +4571,10 @@ msgstr "Данък общо"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order status"
 msgstr "Статус на чернова на поръчка"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Add"
+msgstr "Добавяне"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
@@ -5658,9 +5693,17 @@ msgstr "Неуспешно актуализиране на профила"
 msgid "Italic"
 msgstr "Курсив"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Update unsuccessful"
+msgstr "Неуспешна актуализация"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Премахнати кодове на купони"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Select key"
+msgstr "Изберете ключ"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5670,9 +5713,17 @@ msgstr "Изчистване на филтъра"
 msgid "Regions"
 msgstr "Региони"
 
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Key already exists"
+msgstr "Ключът вече съществува"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Пуснете файлове тук за качване"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Adding node unsuccessful"
+msgstr "Неуспешно добавяне на елемент"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5726,6 +5777,10 @@ msgstr "Успешно актуализирана колекция"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "Методът на плащане е актуализиран успешно"
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "Enter new key"
+msgstr "Въведете нов ключ"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7490,6 +7545,12 @@ msgstr "Още опции за форматиране"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} артикул(и) възстановен(и)"
 
+#. placeholder {0}: size ?? 0
+#: src/lib/components/data-display/json-viewer.tsx
+msgctxt "json"
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, one {# елемент} other {# елемента}}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "Нов имейл:"
@@ -7659,6 +7720,10 @@ msgstr "Добавете плащане към поръчката"
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
 msgstr ""
+
+#: src/lib/components/data-display/json-viewer.tsx
+msgid "(Show less)"
+msgstr "(Покажи по-малко)"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
