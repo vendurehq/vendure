@@ -5,6 +5,7 @@ import {
     CHILD_PAGE_SIZE,
     collectionJourney,
     createNavigationData,
+    loadMoreLabel,
     type NavigationData,
     productJourney,
 } from './harness/navigation-flows.js';
@@ -45,11 +46,14 @@ test.describe('Navigation journeys', () => {
         expect(restored).toMatchObject({ url: true, rows: true, scope: true });
         expect(counts).toMatchObject({
             loadedBefore: CHILD_COUNT,
+            // Parent A goes back to its first page. Change this when the tree keeps the loaded children.
+            loadedAfter: CHILD_PAGE_SIZE,
+            loadMoreAfter: [`(${loadMoreLabel(CHILD_COUNT - 1)})`, `(${loadMoreLabel(CHILD_COUNT + 1)})`],
             serverA: CHILD_COUNT - 1,
             serverB: CHILD_COUNT + 1,
             matchesServer: true,
+            rowsMatchServer: true,
         });
-        expect(counts.loadedAfter).toBeGreaterThanOrEqual(CHILD_PAGE_SIZE);
         expect(rejectedMove).toMatchObject({
             orderRestored: true,
             serverUnchanged: true,

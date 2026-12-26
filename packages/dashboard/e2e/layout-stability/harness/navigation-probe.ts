@@ -254,18 +254,19 @@ export function installNavigationProbe(config: ProbeConfig) {
         true,
     );
 
+    const focused = () => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || active === document.body) return 'none';
+        const row = active.closest('tbody > tr');
+        const place = row ? `row ${rowId(row)}` : active.tagName.toLowerCase();
+        return `${place}: ${active.getAttribute('aria-label') ?? active.dataset.slot ?? ''}`;
+    };
+
     const state = (): PageState => {
-        const active = document.activeElement;
-        const row = active?.closest('tbody > tr');
-        const label = active?.getAttribute('aria-label') ?? active?.getAttribute('data-slot') ?? '';
         return {
             url: location.pathname + location.search,
             scrollTop: Math.round(document.querySelector('main[data-slot="app-shell-main"]')?.scrollTop ?? 0),
-            focus: row
-                ? `row ${rowId(row)}: ${label}`
-                : active && active !== document.body
-                  ? `${active.tagName.toLowerCase()}: ${label}`
-                  : 'none',
+            focus: focused(),
             rows: rowElements().map(rowId),
         };
     };

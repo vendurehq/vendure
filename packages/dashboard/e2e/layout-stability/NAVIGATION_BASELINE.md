@@ -16,7 +16,7 @@ cd packages/dashboard
 CI=true bunx playwright test --config e2e/playwright.config.ts navigation.spec --project=layout-stability --reporter=list
 ```
 
-`navigation-baseline.spec.ts` takes the timings. It runs only on request. 30 samples take about one hour. Run it alone: it creates a Store and adds a language to the global settings, and other specs would see both.
+`navigation-baseline.spec.ts` takes the timings. It runs only on request. 30 samples take about one hour. The number of samples must be a whole number from 1. Run it alone: it creates a Store and adds a language to the global settings, and other specs would see both.
 
 ```bash
 cd packages/dashboard
@@ -29,7 +29,7 @@ The output folder then contains:
 
 - `summary.md`: the table of this file.
 - `samples.json`: the numbers and the behavior of each sample, and the failures.
-- `environment.json`: the revision, the browser, the viewport, the fixture and the load average.
+- `environment.json`: the revision (`unknown` without git), the browser, the viewport, the fixture and the load average.
 - `traces/`: each frame and each request of the median sample and of the slowest sample of each condition. They contain no session token. Do not commit them.
 
 ## Protocol
@@ -137,14 +137,14 @@ Each return meets the first target. No return meets the second. The delay change
 
 ### Behavior
 
-- **URL and scope.** Back restored the filters, the sort order, the page and the row order. All requests used the selected Store and language.
+- **URL and scope.** Back restored the URL and the row order. For the products, the URL has the filters, the sort order and the page. Every request of every step used the selected language. The Store was compared for the requests of the Back step only: they used the selected Store.
 - **Scroll.** Back restored the position of the product list (793 px). The Collection tree went to the top (1395 px before, 0 px after).
 - **Focus.** Before the click, the focus was on the link of the row. After Back, no element had the focus, in the product list and in the tree.
 - **Tree after a move.** The order and the counts agreed with the server: 24 and 26 children. Parent A had all 25 children on screen before the move, and 20 after it, with "Load 4 more".
 - **Requests of a move.** A move to another parent makes four requests: the move, then the root list and the children of both parents. The last three start after the move is complete. The old rows stay on screen until the three answers arrive. This is why the 750 ms delay counts two times.
 - **Why the extra children go away.** After a move, `collections.tsx` removes the cached child queries of the parent and resets the pages that the component keeps in its state. The list then requests only the first page.
 - **Refused move.** The page showed two messages for one error: "Failed to update collection position" and "Failed to reorder items". The rows went back to their original order, the focus stayed on the handle of the row, and the server had not changed. The second try succeeded and agreed with the server.
-- **Movement.** The shell and the table did not move in any step.
+- **Movement.** The tracked parts of the shell and of the table did not change their position in any step. See the columns `Shell px` and `Table px`.
 
 ### Limits
 

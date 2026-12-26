@@ -1,3 +1,4 @@
+import { SHELL_ANCHORS } from './anchors.js';
 import type { NavigationRecord, NavigationRequest, PageState } from './navigation-probe.js';
 import type { Timeline } from './recorder.js';
 
@@ -44,48 +45,62 @@ export function longestChain(requests: Array<Pick<NavigationRequest, 'start' | '
     return Math.max(0, ...chain);
 }
 
-const SHELL = /^(sidebar|topbar|search|nav)$/;
-const TABLE = /^(toolbar|header:.*|body)$/;
+type Frame = Timeline['frames'][number];
+
+const SHELL_KEYS = new Set(SHELL_ANCHORS.map(anchor => anchor.key));
+/** Keys of LIST_PAGE_ANCHORS: the parts of the table that must stay in place when its rows change. */
+export const TABLE_KEYS = new Set(['toolbar', 'header', 'body']);
+
+/** The key of the anchor in its list. An anchor with `each` adds the column: `header:Name`. */
+const anchorKey = (key: string) => key.split(':')[0];
 
 /** The columns, which tell one table from another. */
-const columns = (frame: Timeline['frames'][number]) =>
+const columns = (frame: Frame) =>
     Object.keys(frame.a)
-        .filter(key => key.startsWith('header:'))
+        .filter(key => anchorKey(key) === 'header')
         .join();
 
 /**
- * The largest change of x or y of the matching anchors from `origin` on. With `perPath`, a new path
- * starts over once the table of the page before it is gone: the router changes the path first.
+ * The frames of each path, without the first ones that still show the table of the page before it:
+ * the router changes the path first.
  */
-function largestMove(timeline: Timeline, origin: number, anchor: RegExp, perPath: boolean): number {
-    const props = new Map(timeline.specs.map(s => [s.key, s.props]));
-    const first = new Map<string, number[]>();
+function framesByPath(frames: Frame[]): Frame[][] {
+    const groups: Frame[][] = [];
     let path: string | undefined;
     let shown = '';
-    let old: string | undefined;
-    let largest = 0;
-    for (const frame of timeline.frames) {
-        if (perPath) {
-            if (path !== undefined && frame.path !== path) {
-                first.clear();
-                old = shown;
-            }
+    let old = '';
+    for (const frame of frames) {
+        if (frame.path !== path) {
+            groups.push([]);
+            old = shown;
             path = frame.path;
-            shown = columns(frame);
-            if (old && shown === old) continue;
-            old = undefined;
         }
-        for (const [key, values] of Object.entries(frame.a)) {
-            if (!anchor.test(key)) continue;
-            const base = first.get(key);
-            // Until the input, the latest frame is the position to compare with
-            if (!base || frame.t < origin) {
-                first.set(key, values);
-                continue;
+        shown = columns(frame);
+        if (old && shown === old) continue;
+        old = '';
+        groups[groups.length - 1].push(frame);
+    }
+    return groups;
+}
+
+/** The larger change of x and y. */
+function distance(props: string[], from: number[], to: number[]): number {
+    return Math.max(0, ...props.map((p, i) => (p === 'x' || p === 'y' ? Math.abs(to[i] - from[i]) : 0)));
+}
+
+/** The largest change of x or y of the anchors in `keys` from `origin` on, in one group of frames. */
+function largestMove(timeline: Timeline, origin: number, keys: Set<string>, groups: Frame[][]): number {
+    const props = new Map(timeline.specs.map(s => [s.key, s.props]));
+    let largest = 0;
+    for (const frames of groups) {
+        const first = new Map<string, number[]>();
+        for (const frame of frames) {
+            for (const [key, values] of Object.entries(frame.a).filter(([k]) => keys.has(anchorKey(k)))) {
+                const base = first.get(key);
+                // Until the input, the latest frame is the position to compare with
+                if (!base || frame.t < origin) first.set(key, values);
+                else largest = Math.max(largest, distance(props.get(anchorKey(key)) ?? [], base, values));
             }
-            props.get(key.split(':')[0])?.forEach((prop, i) => {
-                if (prop === 'x' || prop === 'y') largest = Math.max(largest, Math.abs(values[i] - base[i]));
-            });
         }
     }
     return Math.round(largest * 100) / 100;
@@ -107,8 +122,8 @@ export function stepMetrics(record: NavigationRecord, timeline: Timeline): StepM
         sectionFrames: count(f => f.section > 0),
         busyFrames: count(f => f.busy),
         missingRowFrames: count(f => f.rowCount < floor),
-        shellMovePx: largestMove(timeline, record.origin, SHELL, false),
-        tableMovePx: largestMove(timeline, record.origin, TABLE, true),
+        shellMovePx: largestMove(timeline, record.origin, SHELL_KEYS, [timeline.frames]),
+        tableMovePx: largestMove(timeline, record.origin, TABLE_KEYS, framesByPath(timeline.frames)),
         operations: requests.map(r => r.name),
     };
 }

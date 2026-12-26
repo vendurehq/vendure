@@ -1,6 +1,7 @@
 import { type Browser, type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
+import { attemptAll, cleanUpOnFailure, withCleanUp } from '../../utils/clean-up.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 
 import { LIST_PAGE_ANCHORS, SHELL_ANCHORS, TABLE } from './anchors.js';
@@ -17,7 +18,7 @@ import { installRecorder } from './recorder.js';
 export const PRODUCT_COUNT = 40;
 export const PRODUCTS_PER_PAGE = 20;
 export const CHILD_COUNT = 25;
-/** CHILDREN_PAGE_SIZE in collections.tsx. */
+/** Must be equal to CHILDREN_PAGE_SIZE in collections.tsx, which is not exported. */
 export const CHILD_PAGE_SIZE = 20;
 /** The product to open: the 15th row of page two, so that the page has to scroll. */
 const PRODUCT_INDEX = PRODUCTS_PER_PAGE + 14;
@@ -61,8 +62,48 @@ export interface NavigationData {
     cleanUp(): Promise<void>;
 }
 
+/** Creates the data. When a part of it fails, the parts made so far are deleted. */
 export async function createNavigationData(browser: Browser, prefix: string): Promise<NavigationData> {
     const fixtures = await ScopeFixtures.open(browser);
+    const setLanguages = (availableLanguages: string[]) =>
+        fixtures.gql(
+            `mutation ($input: UpdateGlobalSettingsInput!) { updateGlobalSettings(input: $input) { __typename } }`,
+            { input: { availableLanguages } },
+        );
+    const created: Created = { parentIds: [] };
+    const cleanUp = () =>
+        attemptAll([
+            // The children go with their parent
+            ...created.parentIds.map(
+                id => () =>
+                    fixtures.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id }),
+            ),
+            async () => created.languages && setLanguages(created.languages),
+            () => fixtures.cleanUp(),
+        ]);
+    return cleanUpOnFailure(
+        async () => ({
+            ...(await fillNavigationData(browser, prefix, fixtures, created, setLanguages)),
+            cleanUp,
+        }),
+        cleanUp,
+    );
+}
+
+/** What the clean-up must undo, besides the data of the {@link ScopeFixtures}. */
+interface Created {
+    parentIds: string[];
+    /** The languages of the GlobalSettings before the change. */
+    languages?: string[];
+}
+
+async function fillNavigationData(
+    browser: Browser,
+    prefix: string,
+    fixtures: ScopeFixtures,
+    created: Created,
+    setLanguages: (languages: string[]) => Promise<unknown>,
+): Promise<Omit<NavigationData, 'cleanUp'>> {
     const number = (i: number) => String(i + 1).padStart(2, '0');
 
     const products: Named[] = [];
@@ -73,7 +114,7 @@ export async function createNavigationData(browser: Browser, prefix: string): Pr
 
     const createCollection = async (name: string, parentId?: string): Promise<Named> => {
         const slug = name.toLowerCase().replace(/\s+/g, '-');
-        const { createCollection: created } = await fixtures.gql(
+        const { createCollection: collection } = await fixtures.gql(
             `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
             {
                 input: {
@@ -86,7 +127,8 @@ export async function createNavigationData(browser: Browser, prefix: string): Pr
                 },
             },
         );
-        return { id: created.id, name };
+        if (!parentId) created.parentIds.push(collection.id);
+        return { id: collection.id, name };
     };
     const createChildren = async (letter: string, parent: Named) => {
         const children: Named[] = [];
@@ -98,16 +140,10 @@ export async function createNavigationData(browser: Browser, prefix: string): Pr
 
     // German must stay in the GlobalSettings until the clean-up. The Dashboard resets the content
     // language on a reload when only the Market has it.
-    let languages: string[] | undefined;
-    const setLanguages = (availableLanguages: string[]) =>
-        fixtures.gql(
-            `mutation ($input: UpdateGlobalSettingsInput!) { updateGlobalSettings(input: $input) { __typename } }`,
-            { input: { availableLanguages } },
-        );
     const addGermanStore = async () => {
         const { globalSettings } = await fixtures.gql(`query { globalSettings { availableLanguages } }`);
         const before: string[] = globalSettings.availableLanguages;
-        languages = before;
+        created.languages = before;
         const storeCode = `${prefix.toLowerCase().replace(/\s+/g, '-')}-store`;
         await setLanguages([...new Set([...before, 'de'])]);
         const { zones } = await fixtures.gql(
@@ -186,15 +222,6 @@ export async function createNavigationData(browser: Browser, prefix: string): Pr
             expect(await childIds(parentA.id)).toEqual(parentA.children.map(c => c.id));
             expect(await childIds(parentB.id)).toEqual(parentB.children.map(c => c.id));
         },
-        async cleanUp() {
-            for (const parent of [parentA, parentB]) {
-                await fixtures.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
-                    id: parent.id,
-                });
-            }
-            if (languages) await setLanguages(languages);
-            await fixtures.cleanUp();
-        },
     };
 }
 
@@ -208,24 +235,27 @@ async function pickScope(
 ): Promise<NavigationScope> {
     // A session of its own: the clean-up deletes the Store, and the sessions that worked in it
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await context.newPage();
-    const login = new LoginPage(page);
-    await login.goto();
-    await login.login('superadmin', 'superadmin');
-    await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+    return withCleanUp(
+        async () => {
+            const page = await context.newPage();
+            const login = new LoginPage(page);
+            await login.goto();
+            await login.login('superadmin', 'superadmin');
+            await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
-    const switcher = page.getByTestId('scope-switcher');
-    await choose(page, async option => {
-        await switcher.getByRole('button').first().click();
-        await page
-            .getByRole('textbox', { name: 'Search Stores and Sellers' })
-            .fill(option === 'All Stores' ? '' : option);
-        await page.getByRole('menuitem', { name: option }).first().click();
-        await expect(switcher).toContainText(option);
-    });
-    const storageState = await context.storageState();
-    await context.close();
-    return { name, language, storeId, storageState };
+            const switcher = page.getByTestId('scope-switcher');
+            await choose(page, async option => {
+                await switcher.getByRole('button').first().click();
+                await page
+                    .getByRole('textbox', { name: 'Search Stores and Sellers' })
+                    .fill(option === 'All Stores' ? '' : option);
+                await page.getByRole('menuitem', { name: option }).first().click();
+                await expect(switcher).toContainText(option);
+            });
+            return { name, language, storeId, storageState: await context.storageState() };
+        },
+        () => context.close(),
+    );
 }
 
 /** One journey in a browser context of its own, and the steps it has measured. */
@@ -235,7 +265,7 @@ export class Journey {
     private constructor(
         readonly page: Page,
         readonly scope: NavigationScope,
-        private context: BrowserContext,
+        private readonly context: BrowserContext,
     ) {}
 
     /** Opens a fresh signed-in context on `url`. The document load is the first step. */
@@ -254,19 +284,19 @@ export class Journey {
             scopeHeaders: SCOPE_HEADERS,
             initial: options.expected,
         });
-        try {
-            await page.goto(options.url, { waitUntil: 'commit' });
-            await page.waitForFunction(() => !!window.__navigation);
-            await journey.finish(options.step, {
-                url: 'about:blank',
-                scrollTop: 0,
-                focus: 'none',
-                rows: [],
-            });
-        } catch (error) {
-            await journey.close();
-            throw error;
-        }
+        await cleanUpOnFailure(
+            async () => {
+                await page.goto(options.url, { waitUntil: 'commit' });
+                await page.waitForFunction(() => !!window.__navigation);
+                await journey.finish(options.step, {
+                    url: 'about:blank',
+                    scrollTop: 0,
+                    focus: 'none',
+                    rows: [],
+                });
+            },
+            () => journey.close(),
+        );
         return journey;
     }
 
@@ -391,7 +421,7 @@ export async function productJourney(
         url: `/products?perPage=${PRODUCTS_PER_PAGE}&sort=-slug&filters=${encodeURIComponent(filters)}`,
         expected: list(bySlugDescending),
     });
-    try {
+    const run = async () => {
         const { page } = journey;
         // The filter and the sort order are set by hand, and not measured
         await page.getByTestId('dt-add-filter-trigger').click();
@@ -436,9 +466,8 @@ export async function productJourney(
         await open('Product detail (return)');
         const sameRows = (x: PageState, y: PageState) => JSON.stringify(x.rows) === JSON.stringify(y.rows);
         return { steps: journey.steps, restored: restored(before, back, scope, sameRows) };
-    } finally {
-        await journey.close();
-    }
+    };
+    return withCleanUp(run, () => journey.close());
 }
 
 /** What the page showed after a move that the server refused. */
@@ -458,7 +487,16 @@ export interface TreeCounts {
     loadMoreAfter: string[];
     serverA: number;
     serverB: number;
+    /** The server has the expected children in the expected order. */
     matchesServer: boolean;
+    /** Below each parent, the page shows the first page of the server's children and "Load more". */
+    rowsMatchServer: boolean;
+}
+
+/** The text of the "Load more" row of a parent that shows its first page of children. */
+export function loadMoreLabel(childCount: number): string {
+    const remaining = childCount - CHILD_PAGE_SIZE;
+    return `Load ${Math.min(remaining, CHILD_PAGE_SIZE)} more (${remaining} remaining)`;
 }
 
 /** Expand both parents, load a second page, move a child, come back to the tree, and refuse a move. */
@@ -481,7 +519,7 @@ export async function collectionJourney(
     const firstPage = (parent: Named, children: string[]) => [
         parent.id,
         ...children.slice(0, CHILD_PAGE_SIZE),
-        `(Load ${children.length - CHILD_PAGE_SIZE} more (${children.length - CHILD_PAGE_SIZE} remaining))`,
+        `(${loadMoreLabel(children.length)})`,
     ];
     const tree = (rows: string[][], id: string, toast?: string): Expected => ({
         path: '/collections',
@@ -496,7 +534,7 @@ export async function collectionJourney(
         url: '/collections?perPage=100',
         expected: tree([[parentA.id], [parentB.id]], parentA.id),
     });
-    try {
+    const run = async () => {
         const { page } = journey;
         const row = (id: string) =>
             page.locator(`${TABLE} tbody > tr`).filter({ has: page.locator(rowLink(id)) });
@@ -522,15 +560,21 @@ export async function collectionJourney(
             return journey.measure(step, 'space', expected, () => page.keyboard.press('Space'));
         };
 
-        await journey.measure('Expand A (first)', 'click', tree([firstPage(parentA, a)], a[0]), () =>
-            toggle(parentA.id).click(),
-        );
+        await journey
+            .measure('Expand A (first)', 'click', tree([firstPage(parentA, a)], a[0]), () =>
+                toggle(parentA.id).click(),
+            )
+            .catch(error => {
+                throw new Error(
+                    `${(error as Error).message}\nDoes the tree still load ${CHILD_PAGE_SIZE} children at a time? See CHILDREN_PAGE_SIZE in collections.tsx.`,
+                );
+            });
         await journey.measure('Expand B (first)', 'click', tree([firstPage(parentB, b)], b[0]), () =>
             toggle(parentB.id).click(),
         );
         await journey.measure('Load more of A', 'click', tree([[parentA.id, ...a]], moved.id), () =>
             page
-                .getByRole('button', { name: /^Load 5 more/ })
+                .getByRole('button', { name: loadMoreLabel(CHILD_COUNT) })
                 .first()
                 .click(),
         );
@@ -553,6 +597,11 @@ export async function collectionJourney(
         const serverA = await data.childIds(parentA.id);
         const serverB = await data.childIds(parentB.id);
         const shown = move.record.end.rows;
+        const rowsMatch = (parent: Named, children: string[]) => {
+            const expected = firstPage(parent, children);
+            const first = shown.indexOf(parent.id);
+            return JSON.stringify(shown.slice(first, first + expected.length)) === JSON.stringify(expected);
+        };
         const counts: TreeCounts = {
             loadedBefore: a.filter(id => move.before.rows.includes(id)).length,
             loadedAfter: newA.filter(id => shown.includes(id)).length,
@@ -562,6 +611,7 @@ export async function collectionJourney(
             matchesServer:
                 JSON.stringify(serverA) === JSON.stringify(newA) &&
                 JSON.stringify(serverB) === JSON.stringify(newB),
+            rowsMatchServer: rowsMatch(parentA, serverA) && rowsMatch(parentB, serverB),
         };
         await tidy();
 
@@ -570,7 +620,11 @@ export async function collectionJourney(
         await journey.measure(
             'Collection detail (first)',
             'click',
-            { path: `/collections/${moved.id}`, record: label(moved), control: 'main input:not(:disabled)' },
+            {
+                path: `/collections/${moved.id}`,
+                record: label(moved),
+                control: 'main input:not(:disabled)',
+            },
             () => link.click(),
         );
         const back = await journey.back('Reopen tree with Back (return)', tree(afterMove, moved.id));
@@ -611,8 +665,6 @@ export async function collectionJourney(
             counts,
             rejectedMove,
         };
-    } finally {
-        await journey.close();
-        await data.restoreTree();
-    }
+    };
+    return withCleanUp(run, () => attemptAll([() => journey.close(), () => data.restoreTree()]));
 }

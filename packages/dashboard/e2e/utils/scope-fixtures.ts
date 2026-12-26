@@ -4,6 +4,7 @@ import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage
 import { DEFAULT_STORE_ID } from '../constants.js';
 import { LoginPage } from '../page-objects/login-page.js';
 
+import { attemptAll } from './clean-up.js';
 import { VendureAdminClient } from './vendure-admin-client.js';
 
 /** The password of the administrators that {@link ScopeFixtures.createAdministrator} creates. */
@@ -290,34 +291,33 @@ export class ScopeFixtures {
         return { page, close: () => context.close() };
     }
 
-    /** Deletes everything created, then closes the API client's browser context. */
+    /**
+     * Deletes everything created, then closes the API client's browser context. A deletion that
+     * fails does not stop the others: the errors are thrown at the end.
+     */
     async cleanUp() {
-        for (const product of this.products) {
-            await this.gql(
-                `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
-                { id: product.id },
-                product.salesChannelToken,
-            );
-        }
-        const deletions: Array<[string, string[]]> = [
-            ['deleteAdministrators', this.administratorIds],
-            ['deleteRoles', this.roleIds],
-        ];
-        for (const [mutation, ids] of deletions) {
-            if (ids.length) {
-                await this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids });
-            }
-        }
-        for (const id of this.storeIds) {
-            await this.gql(`mutation ($id: ID!) { deleteStore(id: $id) { result } }`, { id });
-        }
-        for (const id of this.customerPoolIds) {
-            await this.gql(`mutation ($id: ID!) { deleteCustomerPool(id: $id) { result } }`, { id });
-        }
-        for (const id of this.sellerIds) {
-            await this.gql(`mutation ($id: ID!) { deleteSeller(id: $id) { result } }`, { id });
-        }
-        await this.close();
+        const deleteEach = (mutation: string, ids: string[]) =>
+            ids.map(id => () => this.gql(`mutation ($id: ID!) { ${mutation}(id: $id) { result } }`, { id }));
+        const deleteAll = (mutation: string, ids: string[]) =>
+            ids.length
+                ? [() => this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids })]
+                : [];
+        await attemptAll([
+            ...this.products.map(
+                product => () =>
+                    this.gql(
+                        `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
+                        { id: product.id },
+                        product.salesChannelToken,
+                    ),
+            ),
+            ...deleteAll('deleteAdministrators', this.administratorIds),
+            ...deleteAll('deleteRoles', this.roleIds),
+            ...deleteEach('deleteStore', this.storeIds),
+            ...deleteEach('deleteCustomerPool', this.customerPoolIds),
+            ...deleteEach('deleteSeller', this.sellerIds),
+            () => this.close(),
+        ]);
     }
 }
 
