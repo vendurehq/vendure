@@ -4,6 +4,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.j
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
@@ -38,7 +39,7 @@ function CustomerImpersonationSessionListPage() {
                         return (
                             <DetailPageButton
                                 href={`/customers/${customer.id}`}
-                                label={`${customer.firstName} ${customer.lastName}`}
+                                label={getCustomerName(customer)}
                             />
                         );
                     },

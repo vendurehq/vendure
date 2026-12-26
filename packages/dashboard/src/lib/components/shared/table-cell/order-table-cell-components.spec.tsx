@@ -6,7 +6,7 @@ import { CustomerCell, OrderCodeCell } from './order-table-cell-components.js';
 
 const mocks = vi.hoisted(() => ({
     links: [] as Array<{ href?: string; search?: Record<string, string> }>,
-    customerLinks: [] as Array<{ to?: string; search?: Record<string, string> }>,
+    customerLinks: [] as Array<{ to?: string; search?: Record<string, string>; children?: React.ReactNode }>,
 }));
 
 vi.mock('@lingui/react', () => ({ useLingui: () => ({ _: (d: { message?: string }) => d.message ?? '' }) }));
@@ -51,7 +51,7 @@ describe('OrderCodeCell', () => {
 });
 
 async function customerLinkOf(order: {
-    customer: { id: string; firstName: string; lastName: string };
+    customer: { id: string; firstName: string; lastName: string; emailAddress?: string };
     storeId?: string | null;
 }) {
     mocks.customerLinks = [];
@@ -76,5 +76,11 @@ describe('CustomerCell', () => {
     it('opens the customer of an order without a Store in the Dashboard scope', async () => {
         expect((await customerLinkOf({ customer, storeId: null })).search).toBeUndefined();
         expect((await customerLinkOf({ customer })).search).toBeUndefined();
+    });
+
+    // OSS-2110 — the link of a customer without a name was blank
+    it('shows the email address of a customer without a name', async () => {
+        const nameless = { id: '5', firstName: '', lastName: '', emailAddress: 'terry@example.com' };
+        expect((await customerLinkOf({ customer: nameless })).children).toBe('terry@example.com');
     });
 });

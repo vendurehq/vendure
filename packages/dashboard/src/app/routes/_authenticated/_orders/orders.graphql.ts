@@ -248,6 +248,7 @@ export const orderDetailFragment = graphql(
                 id
                 firstName
                 lastName
+                emailAddress
             }
             lines {
                 ...OrderLine
@@ -399,6 +400,7 @@ export const orderHistoryDocument = graphql(`
             customer {
                 firstName
                 lastName
+                emailAddress
             }
             lines {
                 id

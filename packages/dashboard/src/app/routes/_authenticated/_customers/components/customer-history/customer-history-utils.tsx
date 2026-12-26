@@ -1,5 +1,6 @@
 import { defineStateEntries, type Tone } from '@/vdb/components/ui/status-badge.js';
 import { HistoryEntryItem } from '@/vdb/framework/extension-api/types/index.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans } from '@lingui/react/macro';
 import { CheckIcon, Edit3, KeyIcon, Mail, MapPin, SquarePen, User, UserCheck, Users } from 'lucide-react';
 
@@ -98,7 +99,7 @@ export function customerHistoryUtils(customer: CustomerHistoryCustomerDetail) {
         if (entry.administrator) {
             return `${entry.administrator.firstName} ${entry.administrator.lastName}`;
         } else if (customer) {
-            return `${customer.firstName} ${customer.lastName}`;
+            return getCustomerName(customer);
         }
         return '';
     };

@@ -16,6 +16,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -321,9 +322,7 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
                                 onSelect={customer =>
                                     price.setBuyer({
                                         id: customer.id,
-                                        name:
-                                            `${customer.firstName} ${customer.lastName}`.trim() ||
-                                            customer.emailAddress,
+                                        name: getCustomerName(customer),
                                     })
                                 }
                             />
