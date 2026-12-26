@@ -3,6 +3,7 @@ import { OnModuleInit } from '@nestjs/common';
 import { AdministratorInviteStatus, DeletionResult, ErrorCode } from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
+    AdministratorInviteAcceptedEvent,
     AdministratorInvitedEvent,
     AdministratorPasswordResetEvent,
     ConfigService,
@@ -155,6 +156,7 @@ class TestEmailPlugin implements OnModuleInit {
 
     onModuleInit() {
         this.eventBus.ofType(AdministratorInvitedEvent).subscribe(event => onEvent?.(event));
+        this.eventBus.ofType(AdministratorInviteAcceptedEvent).subscribe(event => onEvent?.(event));
         this.eventBus.ofType(AdministratorPasswordResetEvent).subscribe(event => onEvent?.(event));
         this.eventBus.ofType(AccountRegistrationEvent).subscribe(event => onEvent?.(event));
     }
@@ -364,6 +366,133 @@ describe('Administrator invites', () => {
                 () => adminClient.query(revokeInviteDocument, { administratorId: administrator.id }),
                 'This administrator has no pending invite',
             )();
+        });
+    });
+
+    describe('AdministratorInviteAcceptedEvent', () => {
+        function acceptedEvents(): AdministratorInviteAcceptedEvent[] {
+            return onEvent.mock.calls
+                .map(([event]) => event)
+                .filter(
+                    (event): event is AdministratorInviteAcceptedEvent =>
+                        event instanceof AdministratorInviteAcceptedEvent,
+                );
+        }
+
+        it('is published when the invite is accepted', async () => {
+            await adminClient.asSuperAdmin();
+            const { token } = await invite('accepted-event@shop.example');
+
+            await adminClient.asAnonymousUser();
+            const eventPromise = nextEvent(AdministratorInviteAcceptedEvent);
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'accepted-event-1',
+            });
+            currentUserGuard.assertSuccess(acceptAdministratorInvite);
+
+            const event = await eventPromise;
+            expect(event.administrator.emailAddress).toBe('accepted-event@shop.example');
+            expect(event.administrator.invitedAt).toBeNull();
+            expect(event.administrator.user.identifier).toBe('accepted-event@shop.example');
+            expect(event.user.identifier).toBe('accepted-event@shop.example');
+            expect(event.user.verified).toBe(true);
+        });
+
+        it('is published once, and only after the invite is accepted', async () => {
+            await adminClient.asSuperAdmin();
+            const { token } = await invite('retry-event@shop.example');
+
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite: weakPassword } = await adminClient.query(
+                acceptInviteDocument,
+                { token, password: 'ab' },
+            );
+            currentUserGuard.assertErrorResult(weakPassword);
+            const { acceptAdministratorInvite: unknownToken } = await adminClient.query(
+                acceptInviteDocument,
+                { token: 'unknown-token', password: 'retry-event-1' },
+            );
+            currentUserGuard.assertErrorResult(unknownToken);
+
+            const eventPromise = nextEvent(AdministratorInviteAcceptedEvent);
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'retry-event-1',
+            });
+            currentUserGuard.assertSuccess(acceptAdministratorInvite);
+            await eventPromise;
+
+            expect(acceptedEvents()).toHaveLength(1);
+        });
+
+        it('is not published when the invite is completed by a password reset or by updateAdministrator', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator: updated } = await invite('event-update@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: updated.id, password: 'set-by-admin-1' },
+            });
+            const afterUpdate = await adminClient.query(getAdministratorDocument, { id: updated.id });
+            expect(afterUpdate.administrator?.invite).toBeNull();
+
+            const { administrator: reset } = await invite('event-reset@shop.example');
+            const resetEventPromise = nextEvent(AdministratorPasswordResetEvent);
+            await adminClient.asAnonymousUser();
+            await adminClient.query(requestAdminPasswordResetDocument, {
+                emailAddress: 'event-reset@shop.example',
+            });
+            const resetEvent = await resetEventPromise;
+            const { resetPassword } = await adminClient.query(resetAdminPasswordDocument, {
+                token: resetEvent.user.getNativeAuthenticationMethod().passwordResetToken!,
+                password: 'reset-password-1',
+            });
+            currentUserGuard.assertSuccess(resetPassword);
+
+            await adminClient.asSuperAdmin();
+            const afterReset = await adminClient.query(getAdministratorDocument, { id: reset.id });
+            expect(afterReset.administrator?.invite).toBeNull();
+            const { token } = await invite('event-accept@shop.example');
+            await adminClient.asAnonymousUser();
+            const eventPromise = nextEvent(AdministratorInviteAcceptedEvent);
+            await adminClient.query(acceptInviteDocument, { token, password: 'event-accept-1' });
+            await eventPromise;
+
+            const events = acceptedEvents();
+            expect(events).toHaveLength(1);
+            expect(events[0].administrator.emailAddress).toBe('event-accept@shop.example');
+        });
+
+        it('runs blocking handlers in the accept transaction, so a failing handler leaves the invite pending', async () => {
+            let failing = true;
+            server.app.get(EventBus).registerBlockingEventHandler({
+                id: 'fail-invite-accepted',
+                event: AdministratorInviteAcceptedEvent,
+                handler: () => {
+                    if (failing) {
+                        throw new Error('blocked by handler');
+                    }
+                },
+            });
+            await adminClient.asSuperAdmin();
+            const { token } = await invite('blocking-event@shop.example');
+
+            await adminClient.asAnonymousUser();
+            await assertThrowsWithMessage(
+                () => adminClient.query(acceptInviteDocument, { token, password: 'blocking-event-1' }),
+                'blocked by handler',
+            )();
+            const { administratorInvite } = await adminClient.query(administratorInviteDocument, { token });
+            invitedAdministratorGuard.assertSuccess(administratorInvite);
+
+            failing = false;
+            const eventPromise = nextEvent(AdministratorInviteAcceptedEvent);
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'blocking-event-1',
+            });
+            currentUserGuard.assertSuccess(acceptAdministratorInvite);
+            await eventPromise;
+            expect(acceptedEvents()).toHaveLength(1);
         });
     });
 
