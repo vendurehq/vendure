@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type APIResponse, type Locator, type Page, expect, test } from '@playwright/test';
 import path from 'path';
 
 import { DEFAULT_STORE_ID } from '../../constants.js';
@@ -424,6 +424,55 @@ async function createVariantEditorVariant(
     return (createProductVariants as Array<{ id: string }>)[0].id;
 }
 
+interface HeldVariantUpdate {
+    input: Record<string, unknown>;
+    /** Sends the change to the server. The page does not get the answer yet. */
+    send: () => Promise<void>;
+    /** Gives the page the answer of the server, and sends the change first if that is not done yet. */
+    accept: () => Promise<void>;
+    /** Answers with an error. The server never gets the change. */
+    refuse: () => Promise<void>;
+}
+
+/** Holds each update of a variant until the test accepts or refuses it. */
+async function holdVariantUpdates(page: Page): Promise<HeldVariantUpdate[]> {
+    const updates: HeldVariantUpdate[] = [];
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        if (!request.postData()?.includes('mutation UpdateProductVariant(')) {
+            await route.fallback();
+            return;
+        }
+        let response: APIResponse | undefined;
+        const send = async () => {
+            response ??= await route.fetch();
+        };
+        updates.push({
+            input: request.postDataJSON().variables.input,
+            send,
+            accept: async () => {
+                await send();
+                await route.fulfill({ response });
+            },
+            refuse: () => route.fulfill({ json: { errors: [{ message: 'Simulated refusal' }] } }),
+        });
+    });
+    return updates;
+}
+
+/** Holds each reload of the variants from now on. Call an entry to let that reload go on. */
+async function holdVariantReloads(page: Page): Promise<Array<() => Promise<void>>> {
+    const reloads: Array<() => Promise<void>> = [];
+    await page.route('**/admin-api**', async route => {
+        if (route.request().postData()?.includes('query ProductDetailWithVariants(')) {
+            reloads.push(() => route.continue());
+        } else {
+            await route.fallback();
+        }
+    });
+    return reloads;
+}
+
 async function cleanupVariantEditorProduct(
     client: VendureAdminClient,
     productId: string,
@@ -753,6 +802,171 @@ test.describe('Manage variants inline editing', () => {
         } finally {
             await cleanupVariantEditorProduct(client, productId, optionGroupId);
         }
+    });
+
+    test.describe('while the server answers late or refuses', () => {
+        let client: VendureAdminClient;
+        let product: Awaited<ReturnType<typeof createVariantEditorProduct>>;
+        let variantId: string;
+        let optionSelect: Locator;
+
+        test.beforeEach(async ({ page }) => {
+            client = new VendureAdminClient(page);
+            await client.login();
+            const unique = Date.now();
+            product = await createVariantEditorProduct(client, unique);
+            variantId = await createVariantEditorVariant(
+                client,
+                product.productId,
+                `Small ${unique}`,
+                `e2e-late-${unique}`,
+                [product.smallOptionId],
+            );
+            optionSelect = page.getByTestId(`variant-option-select-${variantId}-${product.optionGroupId}`);
+        });
+
+        test.afterEach(() => cleanupVariantEditorProduct(client, product.productId, product.optionGroupId));
+
+        const errorToast = (page: Page) =>
+            page.locator('[data-sonner-toast]').filter({ hasText: 'Failed to update variant' });
+
+        async function pickOption(page: Page, name: string) {
+            await optionSelect.click();
+            await page.getByRole('option', { name, exact: true }).click();
+            await expect(optionSelect).toContainText(name);
+        }
+
+        async function optionOnServer() {
+            const { productVariant } = await client.gql(
+                `query ($id: ID!) { productVariant(id: $id) { options { name } } }`,
+                { id: variantId },
+            );
+            return (productVariant.options as Array<{ name: string }>).map(o => o.name).join();
+        }
+
+        test('shows a pending option at once and confirms it when the server answers', async ({ page }) => {
+            const updates = await holdVariantUpdates(page);
+            await page.goto(`/products/${product.productId}/variants`);
+            await expect(optionSelect).toContainText('Small');
+            const cell = page.getByRole('cell').filter({ has: optionSelect });
+
+            await pickOption(page, 'Large');
+            await expect(cell.getByRole('status', { name: 'Loading' })).toBeVisible();
+            await expect(optionSelect).toBeFocused();
+            // Only the options change at once. Stock and prices are not part of this save.
+            await expect.poll(() => updates.length).toBe(1);
+            expect(updates[0].input).toEqual({ id: variantId, optionIds: [product.largeOptionId] });
+
+            await updates[0].accept();
+            await expect(cell.getByRole('status', { name: 'Loading' })).toBeHidden();
+            await expect(optionSelect).toContainText('Large');
+            await expect(optionSelect).toBeFocused();
+            expect(await optionOnServer()).toBe('Large');
+        });
+
+        test('restores the confirmed option when the server refuses the change', async ({ page }) => {
+            const updates = await holdVariantUpdates(page);
+            await page.goto(`/products/${product.productId}/variants`);
+            await pickOption(page, 'Large');
+            await expect.poll(() => updates.length).toBe(1);
+
+            await updates[0].refuse();
+            await expect(errorToast(page)).toContainText('Simulated refusal');
+            await expect(optionSelect).toContainText('Small');
+            await expect(optionSelect).toBeFocused();
+            expect(await optionOnServer()).toBe('Small');
+
+            // The same change can be tried again
+            await pickOption(page, 'Large');
+            await expect.poll(() => updates.length).toBe(2);
+            await updates[1].accept();
+            await expect.poll(optionOnServer).toBe('Large');
+            await expect(optionSelect).toContainText('Large');
+        });
+
+        /** Picks Large and then Small before the server answers, and holds each reload after that. */
+        async function pickTwice(page: Page) {
+            const updates = await holdVariantUpdates(page);
+            await page.goto(`/products/${product.productId}/variants`);
+            await expect(optionSelect).toContainText('Small');
+            const reloads = await holdVariantReloads(page);
+            await pickOption(page, 'Large');
+            await expect.poll(() => updates.length).toBe(1);
+            await pickOption(page, 'Small');
+            await expect.poll(() => updates.length).toBe(2);
+            return { updates, reloads, cell: page.getByRole('cell').filter({ has: optionSelect }) };
+        }
+
+        // A refused change goes back to what the server has, which is not always what the page loaded
+        for (const order of ['before', 'after']) {
+            test(`restores an earlier change that the server accepts ${order} it refuses the next one`, async ({
+                page,
+            }) => {
+                const { updates, reloads } = await pickTwice(page);
+                if (order === 'before') {
+                    await updates[0].accept();
+                    await expect.poll(() => reloads.length).toBe(1);
+                    await updates[1].refuse();
+                } else {
+                    await updates[1].refuse();
+                    await expect(errorToast(page)).toBeVisible();
+                    await updates[0].accept();
+                    await expect.poll(() => reloads.length).toBe(1);
+                }
+                await expect(errorToast(page)).toBeVisible();
+                expect(await optionOnServer()).toBe('Large');
+                // Also while the reload is slow
+                await expect(optionSelect).toContainText('Large');
+
+                await Promise.all([
+                    page.waitForResponse(
+                        r => !!r.request().postData()?.includes('ProductDetailWithVariants('),
+                    ),
+                    reloads[0](),
+                ]);
+                await expect(optionSelect).toContainText('Large');
+            });
+        }
+
+        test('keeps a pending change when the server accepts the one before it', async ({ page }) => {
+            const { updates, reloads, cell } = await pickTwice(page);
+            await updates[0].accept();
+            await expect.poll(() => reloads.length).toBe(1);
+            await Promise.all([
+                page.waitForResponse(r => !!r.request().postData()?.includes('ProductDetailWithVariants(')),
+                reloads[0](),
+            ]);
+            await expect(cell.getByRole('status', { name: 'Loading' })).toBeVisible();
+            await expect(optionSelect).toContainText('Small');
+
+            await updates[1].accept();
+            await expect.poll(() => reloads.length).toBe(2);
+            await reloads[1]();
+            await expect(cell.locator('svg.text-success')).toBeVisible();
+            await expect(cell.locator('svg.text-success')).toBeHidden();
+            await expect(optionSelect).toContainText('Small');
+            expect(await optionOnServer()).toBe('Small');
+        });
+
+        test('confirms the last change when the answer to the one before it is late', async ({ page }) => {
+            const { updates, reloads, cell } = await pickTwice(page);
+            await updates[0].send();
+            await updates[1].accept();
+            await expect.poll(() => reloads.length).toBe(1);
+            // This answer starts a second reload, which replaces the first one
+            await updates[0].accept();
+            await expect.poll(() => reloads.length).toBe(2);
+            await reloads[0]();
+            // Longer than the check mark stays after a reload: no reload that counts is complete yet
+            await page.waitForTimeout(2_000);
+            await expect(cell.locator('svg.text-success')).toBeVisible();
+            await expect(optionSelect).toContainText('Small');
+
+            await reloads[1]();
+            await expect(cell.locator('svg.text-success')).toBeHidden();
+            await expect(optionSelect).toContainText('Small');
+            expect(await optionOnServer()).toBe('Small');
+        });
     });
 
     // After a new option value is added, the "Generate variants" dialog lets the user create

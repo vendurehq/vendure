@@ -37,7 +37,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getScopeCoverage } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -238,6 +238,7 @@ function ManageProductVariants() {
     const { t } = useLingui();
     const scopedApi = useScopedApi();
     const localQueryKey = useLocalScope()?.queryKey;
+    const queryClient = useQueryClient();
     const [optionCellState, setOptionCellState] = useState<Record<string, OptionCellState>>({});
     // Synchronous mirror of `optionCellState`: reads inside an event handler (building
     // the payload, the duplicate pre-check) must see in-flight overlays set earlier in
@@ -351,8 +352,10 @@ function ManageProductVariants() {
             return;
         }
 
+        let saved: ResultOf<typeof updateProductVariantDocument>['updateProductVariant'];
         try {
-            await updateVariantMutation.mutateAsync({ input: { id: variant.id, optionIds } });
+            const result = await updateVariantMutation.mutateAsync({ input: { id: variant.id, optionIds } });
+            saved = result.updateProductVariant;
         } catch (error) {
             // Only revert if this request is still the latest for the cell; a newer
             // selection must not be clobbered by an older request's failure.
@@ -365,8 +368,27 @@ function ManageProductVariants() {
             return;
         }
 
+        // Store the saved options at once: a newer selection that the server refuses reverts to
+        // them, also when the refetch is slow or fails.
+        queryClient.setQueryData<ResultOf<typeof productDetailWithVariantsDocument>>(
+            getQueryKey(id, localQueryKey),
+            data =>
+                data?.product
+                    ? {
+                          ...data,
+                          product: {
+                              ...data.product,
+                              variants: data.product.variants.map(v =>
+                                  v.id === saved.id ? { ...v, options: saved.options } : v,
+                              ),
+                          },
+                      }
+                    : data,
+        );
+
         // A newer selection superseded this one while it was in flight — leave its state.
         if (!isCurrent()) {
+            void refetch();
             return;
         }
         updateCellState(prev => ({ ...prev, [cellKey]: { value: optionId, status: 'success' } }));
