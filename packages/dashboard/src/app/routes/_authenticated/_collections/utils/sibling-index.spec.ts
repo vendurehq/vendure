@@ -19,13 +19,27 @@ const row = (id: string, position: number, more: Partial<Row> = {}) => ({
 describe('getIndexAmongAllSiblings', () => {
     /** All collections of the server, in no order. */
     let server: Row[];
+    /** With one Store, the server uses it for a request without a scope too, and lists only its collections. */
+    let hasOneStore: boolean;
 
     beforeEach(() => {
+        hasOneStore = false;
         mocks.query.mockReset();
-        mocks.query.mockImplementation(async (_document, { options }, headers) => {
+        mocks.query.mockImplementation(async (_document, variables, headers) => {
+            const isListed = (r: Row) => !r.hidden || (headers.all && !hasOneStore);
+            if (!variables.options) {
+                const find = (id: string) => {
+                    const found = server.find(r => r.id === id && isListed(r));
+                    // `children` has the collections of all Stores, also with one Store
+                    const children = server.filter(r => r.parentId === found?.parentId);
+                    return found && { ...found, parent: { id: found.parentId, children } };
+                };
+                return { item: find(variables.itemId), neighbor: find(variables.neighborId) };
+            }
+            const { options } = variables;
             const { id, parentId, position } = options.filter;
             const items = server
-                .filter(r => headers.all || !r.hidden)
+                .filter(isListed)
                 .filter(r => !id || id.in.includes(r.id))
                 .filter(r => !parentId || r.parentId === parentId.eq)
                 .filter(
@@ -53,9 +67,42 @@ describe('getIndexAmongAllSiblings', () => {
     }
 
     const getIndex = (
-        place: { itemId: string; previousId?: string; nextId?: string },
+        place: { itemId: string; sourceParentId?: string; previousId?: string; nextId?: string },
         readsAllStores: boolean,
-    ) => getIndexAmongAllSiblings({ parentId: 'P', readsAllStores, requestHeaders: {}, ...place });
+    ) =>
+        getIndexAmongAllSiblings({
+            sourceParentId: 'P',
+            parentId: 'P',
+            readsAllStores,
+            requestHeaders: {},
+            ...place,
+        });
+
+    describe.each([true, false])('when the page is out of date (reads all Stores: %s)', readsAllStores => {
+        beforeEach(() => {
+            server = [row('a', 0), row('b', 1), row('c', 2), row('q', 0, { parentId: 'Q' })];
+        });
+        const place = { itemId: 'a', previousId: 'b', nextId: 'c' };
+
+        it('knows the index as long as nothing moved', async () => {
+            expect(await getIndex(place, readsAllStores)).toBe(1);
+        });
+
+        it('does not use the position of a sibling that has another parent now', async () => {
+            server[1] = row('b', 1, { parentId: 'Q' });
+            expect(await getIndex(place, readsAllStores)).toBeUndefined();
+        });
+
+        it('does not take a collection from another parent than the page shows', async () => {
+            server[0] = row('a', 1, { parentId: 'Q' });
+            expect(await getIndex(place, readsAllStores)).toBeUndefined();
+        });
+
+        it('does not place a collection next to one that is gone', async () => {
+            server.splice(1, 1);
+            expect(await getIndex(place, readsAllStores)).toBeUndefined();
+        });
+    });
 
     describe('with access to all Stores', () => {
         beforeEach(() => {
@@ -70,15 +117,39 @@ describe('getIndexAmongAllSiblings', () => {
         });
 
         it.each([
+            ['down', false],
+            ['down, with one Store', true],
+        ])('counts siblings that no list shows: %s', async (_, oneStore) => {
+            hasOneStore = oneStore;
+            const index = await getIndex({ itemId: 'a', previousId: 'b', nextId: 'c' }, true);
+            expect(index).toBe(2);
+            expect(move('a', index as number)).toBe('bac');
+        });
+
+        it('knows the index when the collections never moved, so that the positions start at 1', async () => {
+            hasOneStore = true;
+            server = [row('a', 1), row('b', 2), row('c', 3)];
+            expect(await getIndex({ itemId: 'a', previousId: 'b', nextId: 'c' }, true)).toBe(1);
+        });
+
+        it('does not guess between two siblings with the same position', async () => {
+            server = [row('a', 0), row('b', 1), row('c', 1)];
+            expect(await getIndex({ itemId: 'a', previousId: 'b', nextId: 'c' }, true)).toBeUndefined();
+        });
+
+        it.each([
             ['down', { itemId: 'a', previousId: 'b', nextId: 'c' }, 'bac'],
             ['up', { itemId: 'c', previousId: 'a', nextId: 'b' }, 'acb'],
             ['to the end', { itemId: 'a', previousId: 'c' }, 'bca'],
-            ['from another parent', { itemId: 'n', previousId: 'a', nextId: 'b' }, 'anbc'],
-            ['to the start of a later page', { itemId: 'n', nextId: 'c' }, 'abnc'],
+            [
+                'from another parent',
+                { itemId: 'n', sourceParentId: 'Q', previousId: 'a', nextId: 'b' },
+                'anbc',
+            ],
+            ['to the start of a later page', { itemId: 'n', sourceParentId: 'Q', nextId: 'c' }, 'abnc'],
         ])('counts the hidden siblings for a move %s', async (_, place, expected) => {
             expect(move(place.itemId, (await getIndex(place, true)) as number)).toBe(expected);
-            // It counts them, and does not load them
-            expect(mocks.query.mock.calls[1][1].options.take).toBe(1);
+            expect(mocks.query).toHaveBeenCalledTimes(1);
         });
     });
 

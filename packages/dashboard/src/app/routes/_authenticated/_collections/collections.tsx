@@ -38,7 +38,7 @@ import {
     usePaginatedChildCollections,
 } from './hooks/use-paginated-child-collections.js';
 import { getDropPosition, isLoadMoreRow, type LoadMoreRow, withParent } from './utils/collection-drop.js';
-import { getIndexAmongAllSiblings } from './utils/sibling-index.js';
+import { getServerIndex } from './utils/sibling-index.js';
 
 function parseExpandedParam(expanded?: string): ExpandedState {
     if (!expanded) return {};
@@ -86,7 +86,7 @@ function CollectionListPage() {
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const queryClient = useQueryClient();
-    const { scope } = useScope();
+    const { scope, store, isLoading: isScopeLoading } = useScope();
     const { hasGlobalPermissions } = usePermissions();
     const { requestHeaders } = useCollectionRowsScope();
     const routeSearch = Route.useSearch();
@@ -105,6 +105,9 @@ function CollectionListPage() {
     // In another order, or without some of the siblings, the place of a drop has no index on the server
     const columnFilters = Array.isArray(filters) ? filters : (tableSettings?.columnFilters ?? []);
     const canReorder = !searchTerm && !sort && columnFilters.length === 0 && topLevelOffset >= 0;
+
+    // Not when there is one Store: the server then lists only that Store's collections in All Stores
+    const listsAllSiblings = scope?.kind === 'GLOBAL' && !isScopeLoading && !store;
 
     const setExpanded = useCallback(
         (updater: ExpandedState | ((prev: ExpandedState) => ExpandedState)) => {
@@ -230,27 +233,25 @@ function CollectionListPage() {
                 throw new Error('Circular reference detected');
             }
 
-            // All Stores lists every sibling. In a Store or for a Seller, only the first place is sure.
-            const canHideSiblings = !!scope && scope.kind !== 'GLOBAL';
-            const serverIndex =
-                canHideSiblings && index > 0
-                    ? await getIndexAmongAllSiblings({
-                          itemId: item.id,
-                          parentId: targetParentId,
-                          previousId,
-                          nextId,
-                          readsAllStores: hasGlobalPermissions(['ReadCatalog', 'ReadCollection']),
-                          requestHeaders,
-                      })
-                    : index;
-            if (serverIndex === undefined) {
-                throw new Error(
-                    'Unable to determine the position among collections that are not visible here',
-                );
-            }
-
             const reload = () =>
                 reloadMovedCollections(queryClient, [sourceParentId, targetParentId], [item.id]);
+            const serverIndex = await getServerIndex({
+                index,
+                listsAllSiblings,
+                itemId: item.id,
+                sourceParentId,
+                parentId: targetParentId,
+                previousId,
+                nextId,
+                readsAllStores: hasGlobalPermissions(['ReadCatalog', 'ReadCollection']),
+                requestHeaders,
+            });
+            if (serverIndex === undefined) {
+                // The page can be out of date, and the next try then has the new rows
+                void reload();
+                throw new Error('Unable to determine the position among all siblings');
+            }
+
             try {
                 await api.mutate(moveCollectionDocument, {
                     input: { collectionId: item.id, parentId: targetParentId, index: serverIndex },

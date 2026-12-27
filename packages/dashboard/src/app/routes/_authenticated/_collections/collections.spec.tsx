@@ -14,12 +14,15 @@ const mocks = vi.hoisted(() => ({
     settings: {} as Record<string, unknown>,
     scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string },
     readsAllStores: true,
+    store: undefined as { id: string } | undefined,
     applyMove: vi.fn(),
     reload: vi.fn(),
 }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: mocks.api, WITHOUT_SCOPE_HEADERS: { all: 'stores' } }));
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: mocks.scope }) }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: mocks.scope, store: mocks.store, isLoading: false }),
+}));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ hasGlobalPermissions: () => mocks.readsAllStores }),
 }));
@@ -83,6 +86,7 @@ describe('CollectionListPage', () => {
         mocks.settings = {};
         mocks.scope = { kind: 'GLOBAL' };
         mocks.readsAllStores = true;
+        mocks.store = undefined;
         mocks.listProps = undefined;
         mocks.api.mutate.mockResolvedValue({});
         queryClient = new QueryClient();
@@ -166,12 +170,30 @@ describe('CollectionListPage', () => {
         mocks.readsAllStores = false;
         mocks.api.query.mockResolvedValue({ collections: { items: [], totalItems: 0 } });
         await render({});
-        await expect(mocks.listProps.onReorder(0, 1, rows[0], rows)).rejects.toThrow('not visible');
+        await expect(mocks.listProps.onReorder(0, 1, rows[0], rows)).rejects.toThrow('position among all');
         expect(mocks.api.mutate).not.toHaveBeenCalled();
         expect(mocks.toast.error).toHaveBeenCalledTimes(1);
 
         // No hidden sibling can be before the first place
         await mocks.listProps.onReorder(2, 0, rows[2], rows);
         expect(mocks.api.mutate.mock.calls[0][1].input).toMatchObject({ collectionId: '3', index: 0 });
+    });
+
+    it('counts the siblings in All Stores only when the server uses the one Store there is', async () => {
+        await render({});
+        await mocks.listProps.onReorder(0, 1, rows[0], rows);
+        expect(mocks.api.query).not.toHaveBeenCalled();
+        expect(mocks.api.mutate.mock.calls[0][1].input).toMatchObject({ collectionId: '1', index: 1 });
+
+        mocks.store = { id: '1' };
+        const parentId = mocks.api.mutate.mock.calls[0][1].input.parentId;
+        const children = ['hidden', '1', '2', '3'].map((id, position) => ({ id, position }));
+        mocks.api.query.mockResolvedValue({
+            item: { id: '1', parentId },
+            neighbor: { id: '2', parentId, parent: { id: parentId, children } },
+        });
+        await render({});
+        await mocks.listProps.onReorder(0, 1, rows[0], rows);
+        expect(mocks.api.mutate.mock.calls[1][1].input).toMatchObject({ collectionId: '1', index: 2 });
     });
 });

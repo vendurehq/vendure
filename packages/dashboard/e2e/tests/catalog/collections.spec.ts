@@ -1142,6 +1142,41 @@ test.describe('Collection reorder in a Store with hidden siblings', () => {
         }
     });
 
+    test('moves nothing next to a collection that has moved to another parent', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-hidden-stale-${stamp}`,
+            ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+            { kind: 'GLOBAL' },
+        );
+        const move = (collectionId: string, parent: string, index: number) =>
+            fixtures.gql(`mutation ($input: MoveCollectionInput!) { moveCollection(input: $input) { id } }`, {
+                input: { collectionId, parentId: parent, index },
+            });
+        const { collections } = await fixtures.gql(
+            `query ($id: String!) { collections(options: { filter: { parentId: { eq: $id } } }) { items { id name } } }`,
+            { id: parentId },
+        );
+        const before = await children();
+        const [first, second, third] = await children(storeCode);
+        const idOf = (name: string) => collections.items.find((c: { name: string }) => c.name === name).id;
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            await page.goto(treeUrl());
+            await setDashboardScope(page, { kind: 'STORE', storeId });
+            await expect(shownRows(page)).toHaveText([first, second, third]);
+            // Another administrator moves the neighbor, and the page does not know it
+            await move(idOf(second), idOf(third), 0);
+            await dropBelow(page, page.getByRole('button', { name: `Reorder ${first}` }), 1);
+            await expect(page.getByText('Failed to update collection position')).toBeVisible();
+            expect(await children()).toEqual(before.filter((name: string) => name !== second));
+            // The page has the new rows for the next try
+            await expect(shownRows(page)).toHaveText([first, third]);
+        } finally {
+            await move(idOf(second), parentId, before.indexOf(second));
+            await close();
+        }
+    });
+
     test('moves nothing for a Store administrator who cannot know the position', async ({ browser }) => {
         const email = await fixtures.createAdministratorWithRole(
             `e2e-hidden-admin-${stamp}`,
