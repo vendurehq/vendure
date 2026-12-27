@@ -154,3 +154,24 @@ Each return meets the first target. No return meets the second. The delay change
 - The product journey runs in All Stores in English only.
 - The fixture is small and the server is on the same machine. The numbers without delay do not show a real network.
 - The time of a request is the time that the page sees. It includes the time in which the page is busy.
+
+## Collection tree on 2026-12-27
+
+The tree now keeps the loaded children of each parent in one query cache entry, and restores its state on Back. The results above are from before this change. This table compares two later runs on the same machine, each with 10 samples for each condition and no failed samples: `a817c625c1` (before) and the commit of the change (after). Each cell has the p50 in ms, before → after.
+
+| Step | All Stores, +0 ms | Store, +0 ms | All Stores, +750 ms | Store, +750 ms | Requests |
+| --- | --: | --: | --: | --: | --: |
+| Load more of A | 579 → 218 | 542 → 201 | 1299 → 965 | 1314 → 952 | 1 → 1 |
+| Move child from A to B | 847 → 580 | 884 → 559 | 2341 → 1244 | 2328 → 1209 | 4 → 4 |
+| Move child from A to B, first frame with the new rows | 725 → 201 | 756 → 194 | 2205 → 215 | 2237 → 199 | |
+| Retry of the move | 868 → 580 | 768 → 532 | 2422 → 1215 | 2297 → 1192 | 3 → 3 |
+| Rejected move | 367 → 479 | 318 → 461 | 854 → 891 | 863 → 884 | 1 → 3 |
+| Reopen tree with Back | 215 → 335 | 206 → 334 | 190 → 313 | 217 → 296 | 3 → 3 |
+
+The machine was busier in the first run (median load 5.41, then 1.91). The product steps, which did not change, were 1 to 19% faster in the second run. Do not read a difference of that size as an effect of the change.
+
+- **Tree after a move.** Parent A keeps all 24 children on screen, and parent B shows 21 with "Load 5 more".
+- **Requests of a move.** The number is the same. The page shows the new rows when the server accepts the move, and does not wait for the reload.
+- **Rejected move.** The page now reloads the lists of the move after an error, because the server can have done the move when only its answer was lost. This is two more requests.
+- **Back is slower.** The page now draws the tree with all its children at once. Before, it drew the tree without them first. In the median trace, the requests start 180 ms after Back, and 42 ms before the change.
+- **Scroll and focus.** Back restores the focus on the link of the row. The scroll position was the same or up to 26 px less, which is less than one row.

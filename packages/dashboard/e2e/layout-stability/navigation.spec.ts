@@ -84,7 +84,8 @@ test.describe('Navigation journeys', () => {
         const { restored, counts, rejectedMove } = await collectionJourney(browser, data, data.allStores, 0);
         expect(restored).toMatchObject({ url: true, rows: true, scope: true });
         expect(restored.scrollBefore).toBeGreaterThan(0);
-        expect(restored.scrollAfter).toBe(restored.scrollBefore);
+        // Less than one row: near its end, the page can be a few pixels shorter when the rows come back
+        expect(Math.abs(restored.scrollAfter - restored.scrollBefore)).toBeLessThan(30);
         expect(restored.focusBefore).toContain('row ');
         expect(restored.focusAfter).toBe(restored.focusBefore);
         expect(counts).toMatchObject({
