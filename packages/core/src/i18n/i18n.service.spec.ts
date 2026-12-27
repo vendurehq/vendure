@@ -49,8 +49,9 @@ describe('I18nService', () => {
     // https://github.com/vendurehq/vendure/issues/6680
     it('formats ICU messages for underscore language codes (pt_BR)', () => {
         const message = i18next.t('message.country-used-in-addresses', { lng: 'pt_BR', count: 2 });
-        expect(message).not.toContain('{count, plural');
-        expect(message).toContain('2 Addresses');
+        expect(message).toBe(
+            'O país selecionado não pode ser excluído, pois é usado em 2 Addresses',
+        );
     });
 
     it('addTranslation updates both the public and the cached supportedLngs', () => {
