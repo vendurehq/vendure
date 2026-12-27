@@ -30,6 +30,8 @@ import { toast } from 'sonner';
 
 import { collectionListForMoveDocument, moveCollectionDocument } from '../collections.graphql.js';
 import {
+    forgetRowsIfDenied,
+    MOVE_TARGETS_KEY,
     reloadMovedCollections,
     useCollectionRowsScope,
     usePaginatedChildCollections,
@@ -264,7 +266,7 @@ export function MoveCollectionsDialog({
     onSuccess,
 }: Readonly<MoveCollectionsDialogProps>) {
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-    const [selectedCollectionId, setSelectedCollectionId] = useState<string>();
+    const [selection, setSelection] = useState<{ id?: string; scopeKey: string }>();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const collectionNameCache = useRef<Map<string, string>>(new Map());
@@ -272,30 +274,38 @@ export function MoveCollectionsDialog({
     const { t } = useLingui();
     const { key: scopeKey, requestHeaders } = useCollectionRowsScope();
 
-    const {
-        data: collectionsData,
-        isLoading,
-        error,
-    } = useQuery({
-        queryKey: ['collectionsForMove', debouncedSearchTerm, scopeKey],
+    const { data: collectionsData, isLoading } = useQuery({
+        queryKey: [MOVE_TARGETS_KEY, debouncedSearchTerm, scopeKey],
+        // The rows of the previous search stay until the new ones are there, but not those of another scope
+        placeholderData: (previous, previousQuery) =>
+            previousQuery?.queryKey[2] === scopeKey ? previous : undefined,
         queryFn: () =>
-            api.query(
-                collectionListForMoveDocument,
-                {
-                    options: {
-                        take: 100,
-                        topLevelOnly: !debouncedSearchTerm,
-                        ...(debouncedSearchTerm && {
-                            filter: {
-                                name: { contains: debouncedSearchTerm },
-                            },
-                        }),
+            forgetRowsIfDenied(
+                queryClient,
+                scopeKey,
+                api.query(
+                    collectionListForMoveDocument,
+                    {
+                        options: {
+                            take: 100,
+                            topLevelOnly: !debouncedSearchTerm,
+                            ...(debouncedSearchTerm && {
+                                filter: {
+                                    name: { contains: debouncedSearchTerm },
+                                },
+                            }),
+                        },
                     },
-                },
-                requestHeaders,
+                    requestHeaders,
+                ),
             ),
         enabled: open,
     });
+
+    // A target from another scope, or from before the server refused the list, is no target any more
+    const selectedCollectionId =
+        collectionsData && selection?.scopeKey === scopeKey ? selection.id : undefined;
+    const setSelectedCollectionId = (id?: string) => setSelection({ id, scopeKey });
 
     const topLevelCollectionId = collectionsData?.collections.items[0]?.parentId;
     const selectionHasTopLevelParent = collectionsToMove.some(c => c.parentId === topLevelCollectionId);
@@ -341,26 +351,36 @@ export function MoveCollectionsDialog({
         childTotalsByParentId[collectionId] = totalItems;
     }
 
+    const reload = (parentId: string) =>
+        void reloadMovedCollections(
+            queryClient,
+            [parentId, ...collectionsToMove.map(collection => getItemParentId(collection) ?? '')],
+            collectionsToMove.map(({ id }) => id),
+        );
+
     const moveCollectionsMutation = useMutation({
         // One after the other: each move numbers the siblings again, so moves that run at the same time
         // overwrite each other's positions
         mutationFn: async (parentId: string) => {
             for (const [index, { id }] of collectionsToMove.entries()) {
-                await api.mutate(moveCollectionDocument, { input: { collectionId: id, parentId, index } });
+                try {
+                    await api.mutate(moveCollectionDocument, {
+                        input: { collectionId: id, parentId, index },
+                    });
+                } catch (error) {
+                    // When the first move is refused, nothing has moved
+                    if (index > 0 || !isForbiddenError(error)) {
+                        reload(parentId);
+                    }
+                    throw error;
+                }
             }
+            reload(parentId);
         },
         onSuccess: () => {
             toast.success(t`Collections moved successfully`);
             onSuccess?.();
             onOpenChange(false);
-        },
-        // Also after an error, because the moves before it are done
-        onSettled: (_data, _error, parentId) => {
-            void reloadMovedCollections(
-                queryClient,
-                [parentId, ...collectionsToMove.map(collection => getItemParentId(collection) ?? '')],
-                collectionsToMove.map(({ id }) => id),
-            );
         },
         onError: error => {
             toast.error(t`Failed to move collections`);
@@ -387,10 +407,7 @@ export function MoveCollectionsDialog({
         moveCollectionsMutation.mutate(selectedCollectionId);
     };
 
-    // The cache keeps the last rows after an error, also when the user may not read them any more
-    const collections = isForbiddenError(error)
-        ? []
-        : (collectionsData?.collections.items as Collection[]) || [];
+    const collections = (collectionsData?.collections.items as Collection[]) || [];
 
     // Populate the name cache with top-level collections
     collections.forEach(collection => {
@@ -455,13 +472,15 @@ export function MoveCollectionsDialog({
                                 </div>
                             ) : (
                                 <div role="list">
-                                    {!debouncedSearchTerm && !selectionHasTopLevelParent && (
-                                        <MoveToTopLevel
-                                            selectedCollectionId={selectedCollectionId}
-                                            topLevelCollectionId={topLevelCollectionId}
-                                            onSelect={setSelectedCollectionId}
-                                        />
-                                    )}
+                                    {!debouncedSearchTerm &&
+                                        topLevelCollectionId &&
+                                        !selectionHasTopLevelParent && (
+                                            <MoveToTopLevel
+                                                selectedCollectionId={selectedCollectionId}
+                                                topLevelCollectionId={topLevelCollectionId}
+                                                onSelect={setSelectedCollectionId}
+                                            />
+                                        )}
                                     {collections.map((collection: Collection) => (
                                         <CollectionTreeNode
                                             key={collection.id}

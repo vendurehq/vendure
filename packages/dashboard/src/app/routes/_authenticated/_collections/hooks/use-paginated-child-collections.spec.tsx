@@ -14,13 +14,15 @@ import { reloadMovedCollections, usePaginatedChildCollections } from './use-pagi
 
 const apiMock = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
 
-const session = vi.hoisted(() => ({ userId: '1', storeId: '1' }));
+const session = vi.hoisted(() => ({ userId: '1', storeId: '1', scopes: { global: ['ReadCatalog'] } }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: apiMock }));
 vi.mock('@/vdb/graphql/scope-request-headers.js', () => ({
     getScopeRequestHeaders: (scope: { storeId: string }) => ({ store: scope.storeId }),
 }));
-vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ user: { id: session.userId } }) }));
+vi.mock('@/vdb/hooks/use-auth.js', () => ({
+    useAuth: () => ({ user: { id: session.userId }, scopes: session.scopes }),
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({ scope: { kind: 'STORE', storeId: session.storeId } }),
 }));
@@ -249,6 +251,7 @@ describe('usePaginatedChildCollections with changing children', () => {
         localStorage.clear();
         session.userId = '1';
         session.storeId = '1';
+        session.scopes = { global: ['ReadCatalog'] };
         const children = (parent: string) => Array.from({ length: 8 }, (_, i) => `${parent}${i}`);
         server = { A: children('A'), B: children('B') };
         requests = [];
@@ -324,12 +327,34 @@ describe('usePaginatedChildCollections with changing children', () => {
         expect(requests).toEqual(['A 0+3', 'B 0+4']);
     });
 
-    it('hides the rows of a parent that the user may not read any more', async () => {
-        await render(['A']);
+    it.each([
+        ['a new branch', () => render(['A', 'B', 'C'])],
+        ['the next page', () => loadMore('A')],
+        [
+            'a reload',
+            async () => {
+                await act(
+                    async () =>
+                        void queryClient.invalidateQueries({ queryKey: ['childCollections', 'tree', 'A'] }),
+                );
+                await flush();
+            },
+        ],
+    ])('forgets all rows of the scope when the server refuses %s', async (_, request) => {
+        await render(['A', 'B']);
+        const cache = queryClient.getQueryCache();
+        const scopeKey = cache.findAll({ queryKey: ['childCollections'] })[0].queryKey[3];
+        queryClient.setQueryData(['collectionsForMove', 'term', scopeKey], 'targets');
+        queryClient.setQueryData(['collectionsForMove', 'term', 'other scope'], 'other targets');
+        server.C = ['C0'];
+        requests = [];
         answer = () => Promise.reject({ extensions: { code: 'FORBIDDEN' } });
-        await act(async () => void queryClient.invalidateQueries({ queryKey: ['childCollections'] }));
-        await flush();
-        expect(shown('A')).toBeUndefined();
+        await request();
+        expect(hookResult.childrenByParentId).toEqual({});
+        expect(queryClient.getQueryData(['collectionsForMove', 'term', scopeKey])).toBeUndefined();
+        expect(queryClient.getQueryData(['collectionsForMove', 'term', 'other scope'])).toBe('other targets');
+        // The refusal starts no request for the other rows
+        expect(requests).toHaveLength(1);
     });
 
     it('keeps the rows and the next page available after an error', async () => {
@@ -428,6 +453,7 @@ describe('usePaginatedChildCollections with changing children', () => {
     it.each([
         ['Store', () => (session.storeId = '2'), 'store2-A0'],
         ['administrator', () => (session.userId = '2'), 'user2-A0'],
+        ['permission set', () => (session.scopes = { global: [] }), 'A0'],
     ])('never shows the rows of another %s', async (_, change, expectedFirst) => {
         await render(['A']);
         let release = () => {};

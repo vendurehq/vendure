@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,13 +11,15 @@ const mocks = vi.hoisted(() => ({
     api: { query: vi.fn(), mutate: vi.fn() },
     toast: { success: vi.fn(), error: vi.fn() },
     reload: vi.fn(),
+    scopeKey: 'scope',
 }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: mocks.api }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
-vi.mock('../hooks/use-paginated-child-collections.js', () => ({
+vi.mock('../hooks/use-paginated-child-collections.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../hooks/use-paginated-child-collections.js')>()),
     reloadMovedCollections: mocks.reload,
-    useCollectionRowsScope: () => ({ key: 'scope', requestHeaders: undefined }),
+    useCollectionRowsScope: () => ({ key: mocks.scopeKey, requestHeaders: undefined }),
     usePaginatedChildCollections: () => ({ childrenByParentId: {}, handleLoadMoreChildren: vi.fn() }),
 }));
 
@@ -39,27 +41,7 @@ describe('MoveCollectionsDialog', () => {
     const onSuccess = vi.fn();
     const onOpenChange = vi.fn();
 
-    const flush = () => act(() => new Promise(resolve => setTimeout(resolve, 20)));
-    const click = async (text: string) => {
-        const button = await vi.waitFor(() => {
-            const match = Array.from(document.querySelectorAll('button')).find(b => b.textContent === text);
-            expect(match).toBeDefined();
-            return match as HTMLButtonElement;
-        });
-        await act(async () => button.click());
-        await flush();
-    };
-
-    beforeEach(async () => {
-        vi.clearAllMocks();
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        i18n.loadAndActivate({ locale: 'en', messages: {} });
-        mocks.api.query.mockResolvedValue({
-            collections: { items: [collection('target', 'root')], totalItems: 1 },
-        });
-        queryClient = new QueryClient();
-        container = document.body.appendChild(document.createElement('div'));
-        root = createRoot(container);
+    const render = () =>
         act(() =>
             root.render(
                 <QueryClientProvider client={queryClient}>
@@ -74,6 +56,31 @@ describe('MoveCollectionsDialog', () => {
                 </QueryClientProvider>,
             ),
         );
+    const flush = () => act(() => new Promise(resolve => setTimeout(resolve, 20)));
+    const click = async (text: string) => {
+        const button = await vi.waitFor(() => {
+            const match = Array.from(document.querySelectorAll('button')).find(b => b.textContent === text);
+            expect(match).toBeDefined();
+            return match as HTMLButtonElement;
+        });
+        await act(async () => button.click());
+        await flush();
+    };
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        mocks.scopeKey = 'scope';
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
+        mocks.api.query.mockResolvedValue({
+            collections: { items: [collection('target', 'root')], totalItems: 1 },
+        });
+        queryClient = new QueryClient({
+            defaultOptions: { queries: { placeholderData: keepPreviousData, retry: false } },
+        });
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        render();
         await flush();
         await click('Collection target');
     });
@@ -109,5 +116,41 @@ describe('MoveCollectionsDialog', () => {
         expect(mocks.toast.success).not.toHaveBeenCalled();
         expect(onOpenChange).not.toHaveBeenCalled();
         expect(mocks.reload).toHaveBeenCalledWith(queryClient, ['target', 'a', 'a'], ['1', '2']);
+    });
+
+    it('reloads nothing when the server refuses the first move', async () => {
+        mocks.api.mutate.mockRejectedValueOnce({ extensions: { code: 'FORBIDDEN' } });
+        await click('Move Collections');
+        expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+        expect(mocks.reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads the lists when the server refuses a move after another one', async () => {
+        mocks.api.mutate
+            .mockResolvedValueOnce({})
+            .mockRejectedValueOnce({ extensions: { code: 'FORBIDDEN' } });
+        await click('Move Collections');
+        expect(mocks.reload).toHaveBeenCalledTimes(1);
+    });
+
+    const moveButton = () =>
+        Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Move Collections');
+
+    it('offers no target from before the server refused the list', async () => {
+        expect(moveButton()?.disabled).toBe(false);
+        mocks.api.query.mockRejectedValue({ extensions: { code: 'FORBIDDEN' } });
+        await act(async () => void queryClient.invalidateQueries({ queryKey: ['collectionsForMove'] }));
+        await flush();
+        expect(document.body.textContent).not.toContain('Collection target');
+        expect(moveButton()?.disabled).toBe(true);
+    });
+
+    it('offers no target of another scope or permission set while the new list loads', async () => {
+        mocks.api.query.mockReturnValue(new Promise(() => undefined));
+        mocks.scopeKey = 'other';
+        render();
+        await flush();
+        expect(document.body.textContent).not.toContain('Collection target');
+        expect(moveButton()?.disabled).toBe(true);
     });
 });

@@ -2,10 +2,13 @@ import { useRowsScope } from '@/vdb/framework/page/use-rows-scope.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { type Query, type QueryClient, useQueries, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 /** The first part of the query key of all child rows, in the tree and in the move dialog. */
 export const CHILD_COLLECTIONS_KEY = 'childCollections';
+
+/** The first part of the query key of the top level and the search results in the move dialog. */
+export const MOVE_TARGETS_KEY = 'collectionsForMove';
 
 /** The largest page of a reload. A parent with more loaded children is reloaded in several pages. */
 const MAX_PAGE_SIZE = 100;
@@ -36,12 +39,46 @@ export interface UsePaginatedChildCollectionsOptions<T> {
 
 /**
  * The query key part and the request headers of the rows that the user can see now. The rows of
- * another administrator, scope or content language have another key, so they are never shown.
+ * another administrator, scope or content language have another key, so they are never shown. The
+ * same applies to the rows from before a change of the permissions.
  */
 export function useCollectionRowsScope() {
     const rowsScope = useRowsScope(true);
-    const { user } = useAuth();
-    return { key: `${user?.id}:${rowsScope?.queryKey}`, requestHeaders: rowsScope?.requestHeaders };
+    const { user, scopes } = useAuth();
+    const access = useMemo(() => JSON.stringify([user?.id, scopes]), [user?.id, scopes]);
+    return { key: `${access}:${rowsScope?.queryKey}`, requestHeaders: rowsScope?.requestHeaders };
+}
+
+/**
+ * Waits for a request of child rows or move targets. When the server refuses it, all of these rows
+ * of the scope leave the cache: the user may not read collections any more, also not those that
+ * another request got before.
+ */
+export async function forgetRowsIfDenied<T>(
+    queryClient: QueryClient,
+    scopeKey: string,
+    request: Promise<T>,
+): Promise<T> {
+    try {
+        return await request;
+    } catch (error) {
+        if (isForbiddenError(error)) {
+            const queryCache = queryClient.getQueryCache();
+            const queries = queryCache.findAll({
+                predicate: ({ queryKey }) =>
+                    [CHILD_COLLECTIONS_KEY, MOVE_TARGETS_KEY].includes(queryKey[0] as string) &&
+                    queryKey.includes(scopeKey),
+            });
+            for (const query of queries) {
+                if (query.isActive()) {
+                    query.setState({ data: undefined });
+                } else {
+                    queryCache.remove(query);
+                }
+            }
+        }
+        throw error;
+    }
 }
 
 /**
@@ -50,7 +87,7 @@ export function useCollectionRowsScope() {
  * have them in their breadcrumbs. Other branches stay as they are.
  */
 export function reloadMovedCollections(queryClient: QueryClient, parentIds: string[], movedIds: string[]) {
-    void queryClient.invalidateQueries({ queryKey: ['collectionsForMove'] });
+    void queryClient.invalidateQueries({ queryKey: [MOVE_TARGETS_KEY] });
     void queryClient.invalidateQueries({
         queryKey: [CHILD_COLLECTIONS_KEY],
         predicate: ({ queryKey, state }) =>
@@ -106,15 +143,14 @@ export function usePaginatedChildCollections<T extends ChildRow>({
             placeholderData: undefined,
             staleTime: (query: Query<ChildCollectionsPage<T>>) =>
                 query.state.dataUpdatedAt >= openedAt ? Infinity : 0,
-            queryFn: () => loadChildren(parentId),
+            queryFn: () => forgetRowsIfDenied(queryClient, scopeKey, loadChildren(parentId)),
         })),
     });
 
     const childrenByParentId: Record<string, ChildCollectionsPage<T>> = {};
     expandedIds.forEach((parentId, index) => {
-        const { data, error } = queries[index];
-        // The cache keeps the last rows after an error, also when the user may not read them any more
-        if (data && !isForbiddenError(error)) {
+        const { data } = queries[index];
+        if (data) {
             childrenByParentId[parentId] = data;
         }
     });
@@ -129,7 +165,12 @@ export function usePaginatedChildCollections<T extends ChildRow>({
         try {
             page = await queryClient.fetchQuery({
                 queryKey: [...queryKey, 'after', skip],
-                queryFn: () => fetchChildren(parentId, pageSize, skip, requestHeaders),
+                queryFn: () =>
+                    forgetRowsIfDenied(
+                        queryClient,
+                        scopeKey,
+                        fetchChildren(parentId, pageSize, skip, requestHeaders),
+                    ),
                 gcTime: 0,
             });
         } catch {
