@@ -100,7 +100,7 @@ beforeEach(() => {
 
 describe('getServerIndex', () => {
     describe('for an administrator of one Store, under a parent that Stores share', () => {
-        // Each of these was saved in another place than the user dropped it, with a success message
+        // The server saves each of these at another place, because it does not save every sibling
         it.each([
             ['a hidden sibling with the same position', 'a:A0 h:B0 b:A1 c:A2', 'a', 1],
             ['the same position, and a drop upwards', 'a:A0 h:B0 b:A1 c:A2', 'c', 1],
@@ -135,10 +135,18 @@ describe('getServerIndex', () => {
             expect(await drop(STORE_ADMIN, 'a', 1)).toBe('unknown');
         });
 
-        it('does not take the end of the loaded rows for the last place', async () => {
-            server = parse('a:A0 b:A1 c:A2');
-            // The page ends after b
-            expect(await drop(STORE_ADMIN, 'a', 1, { nextId: undefined })).toBe('stale');
+        it.each([
+            ['after it', 'a:A0 b:A1 c:A2'],
+            ['with the same position', 'a:A0 b:A1 c:A1'],
+        ])('does not take the end of the loaded rows for the last place: a sibling %s', async (_, rows) => {
+            server = parse(rows);
+            // The page ends after b. Its rows are right, so a reload gives the same ones
+            expect(await drop(STORE_ADMIN, 'a', 1, { nextId: undefined })).toBe('unknown');
+        });
+
+        it('takes the page for out of date when the sibling before the last place is gone', async () => {
+            server = parse('a:A0 c:A2');
+            expect(await drop(STORE_ADMIN, 'a', 1, { previousId: 'b' })).toBe('stale');
         });
 
         it('has the same limits with global read, which does not let the user save other siblings', async () => {
@@ -163,7 +171,9 @@ describe('getServerIndex', () => {
                     server = parse(rows);
                     mocks.query.mockClear();
                     expect(await drop(user, itemId, index)).toBe(order);
-                    expect(mocks.query.mock.calls.length).toBeLessThanOrEqual(1);
+                    // With global edit, the first place needs no sibling
+                    const requests = user.editsAllStores && index === 0 ? 0 : 1;
+                    expect(mocks.query).toHaveBeenCalledTimes(requests);
                 }
             }
         });
@@ -198,6 +208,16 @@ describe('getServerIndex', () => {
             expect(await drop(GLOBAL_EDITOR, 'a', 2)).toBe('gca');
             expect(await drop(GLOBAL_EDITOR, 'a', 0)).toBe('agc');
             expect(mocks.query.mock.calls.every(([, , headers]) => headers.store === 'A')).toBe(true);
+        });
+
+        it('does not trust a page that says it lists all siblings without global read', async () => {
+            const page = { listsAllSiblings: true };
+            server = parse('h:B0 a:A1 g:G2 c:A3');
+            expect(await drop(GLOBAL_EDITOR, 'a', 1, page)).toBe('unknown');
+            expect(await drop(GLOBAL_EDITOR, 'a', 2, page)).toBe('gca');
+            expect(mocks.query).toHaveBeenCalledTimes(2);
+            expect(await drop(GLOBAL_EDITOR, 'a', 0, page)).toBe('agc');
+            expect(mocks.query).toHaveBeenCalledTimes(2);
         });
 
         it('makes no request for the first place, or when the page lists all siblings', async () => {

@@ -271,7 +271,7 @@ function CollectionListPage() {
                 // The next try then has the new rows
                 void reload();
             }
-            if (typeof serverIndex !== 'number') {
+            if (serverIndex === 'stale' || serverIndex === 'unknown') {
                 throw new Error('Unable to determine the position among all siblings');
             }
 

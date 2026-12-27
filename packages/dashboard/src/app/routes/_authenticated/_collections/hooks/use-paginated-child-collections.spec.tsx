@@ -394,8 +394,9 @@ describe('usePaginatedChildCollections with changing children', () => {
         await render(['A']);
         server.A = ['new', ...server.A];
         await loadMore('A');
-        expect(shown('A')).toEqual(server.A.slice(0, shown('A').length));
-        expect(shown('A').length).toBeGreaterThan(PAGE_SIZE);
+        // The next page repeats A2, so five different rows are loaded
+        expect(requests).toEqual(['A 0+3', 'A 3+3', 'A 0+5']);
+        expect(shown('A')).toEqual(server.A.slice(0, 5));
         expect(total('A')).toBe(9);
     });
 

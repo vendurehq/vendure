@@ -142,6 +142,62 @@ describe('CollectionListPage', () => {
         expect(mocks.toast.success).not.toHaveBeenCalled();
     });
 
+    describe('after a drop', () => {
+        const child = {
+            ...topLevel('2a'),
+            parentId: '2',
+            breadcrumbs: ['root', '2', '2a'].map(id => ({ id, name: id, slug: id })),
+        };
+        const tree = [rows[0], rows[1], child, rows[2]];
+        const names = ({ breadcrumbs }: typeof child) => breadcrumbs.map(({ id }) => id);
+
+        /** Starts a drop, and returns the function with which the server accepts the move. */
+        async function startDrop(from: number, to: number, list: typeof rows) {
+            let accept = () => {};
+            mocks.api.mutate.mockReturnValue(new Promise<void>(resolve => (accept = resolve)));
+            const done = mocks.listProps.onReorder(from, to, list[from], list);
+            await vi.waitFor(() => expect(mocks.api.mutate).toHaveBeenCalledTimes(1));
+            return () => {
+                accept();
+                return done;
+            };
+        }
+
+        it('shows the new parent of a collection only when the server has accepted it', async () => {
+            await render({ expanded: '2' });
+            const accept = await startDrop(2, 0, tree);
+            expect(mocks.applyMove).not.toHaveBeenCalled();
+            expect(mocks.reload).not.toHaveBeenCalled();
+
+            await accept();
+            expect(mocks.applyMove).toHaveBeenCalledTimes(1);
+            const [item, ...place] = mocks.applyMove.mock.calls[0];
+            expect(place).toEqual(['2', 'root', 0]);
+            expect(item).toMatchObject({ id: '2a', parentId: 'root' });
+            expect(names(item)).toEqual(['root', '2a']);
+            expect(mocks.reload.mock.calls).toEqual([[queryClient, ['2', 'root'], ['2a']]]);
+            expect(mocks.applyMove.mock.invocationCallOrder[0]).toBeLessThan(
+                mocks.reload.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('shows the place among the visible siblings, not the index among all of them', async () => {
+            mocks.scope = { kind: 'STORE', storeId: '1' };
+            const children = ['hidden', '1', '2', '3'].map((id, position) => ({ id, position }));
+            mocks.api.query.mockResolvedValue({
+                item: { id: '1', parentId: 'root' },
+                neighbor: { id: '2', parentId: 'root', parent: { id: 'root', children } },
+            });
+            await render({});
+            const accept = await startDrop(0, 1, rows);
+            expect(mocks.api.mutate.mock.calls[0][1].input.index).toBe(2);
+            expect(mocks.applyMove).not.toHaveBeenCalled();
+
+            await accept();
+            expect(mocks.applyMove.mock.calls).toEqual([[rows[0], 'root', 'root', 1]]);
+        });
+    });
+
     it('reloads nothing when the server refuses the move', async () => {
         mocks.api.mutate.mockRejectedValue({ extensions: { code: 'FORBIDDEN' } });
         await render({});

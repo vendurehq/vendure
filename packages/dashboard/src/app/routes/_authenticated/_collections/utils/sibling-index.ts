@@ -46,8 +46,9 @@ type Sibling = { id: string; position: number };
  */
 export async function getServerIndex(drop: Drop): Promise<number | 'stale' | 'unknown'> {
     const { index, itemId, sourceParentId, parentId, previousId, nextId, storeId, editsAllStores } = drop;
+    const hasAllSiblings = editsAllStores && drop.readsAllStores;
     // At the start of a later page, the sibling before the place is not loaded
-    const isOrderKnown = drop.listsAllSiblings && !drop.isTied && !(nextId && !previousId);
+    const isOrderKnown = hasAllSiblings && drop.listsAllSiblings && !drop.isTied && !(nextId && !previousId);
     if (editsAllStores && (index === 0 || isOrderKnown)) {
         return index;
     }
@@ -55,7 +56,6 @@ export async function getServerIndex(drop: Drop): Promise<number | 'stale' | 'un
     if (!neighborId || (!editsAllStores && !storeId)) {
         return 'unknown';
     }
-    const hasAllSiblings = editsAllStores && drop.readsAllStores;
     // Not the list: with one Store, the server uses that Store for a request without a scope too, and
     // the list and its total leave out what is not in it. `children` has all of them.
     const { item, neighbor } = await api.query(
@@ -90,8 +90,11 @@ function isOwnedBy(
 /** The index for the last place, unless another visible sibling is after it: the page can end before that one. */
 function getLastIndex(siblings: Sibling[], previousId?: string) {
     const previous = siblings.find(({ id }) => id === previousId);
-    const isLast = previous && siblings.every(s => s === previous || s.position < previous.position);
-    return isLast ? LAST_INDEX : 'stale';
+    if (!previous) {
+        return 'stale';
+    }
+    const isLast = siblings.every(s => s === previous || s.position < previous.position);
+    return isLast ? LAST_INDEX : 'unknown';
 }
 
 /** The `position` of a sibling is not its index: new ones start at 1, and a deleted one leaves a gap. */
