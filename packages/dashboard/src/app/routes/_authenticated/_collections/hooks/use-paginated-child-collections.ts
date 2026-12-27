@@ -1,19 +1,65 @@
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useRowsScope } from '@/vdb/framework/page/use-rows-scope.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
+import { type Query, type QueryClient, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+/** The first part of the query key of all child rows, in the tree and in the move dialog. */
+export const CHILD_COLLECTIONS_KEY = 'childCollections';
+
+/** The largest page of a reload. A parent with more loaded children is reloaded in several pages. */
+const MAX_PAGE_SIZE = 100;
 
 export interface ChildCollectionsPage<T> {
     items: T[];
     totalItems: number;
 }
 
+interface ChildRow {
+    id: string;
+    breadcrumbs?: Array<{ id: string }>;
+}
+
 export interface UsePaginatedChildCollectionsOptions<T> {
     /** ids of the parent collections whose children should be loaded */
     expandedIds: string[];
     pageSize: number;
-    /** prefix for the react-query query keys used by this hook's queries */
-    queryKeyPrefix: string;
-    fetchChildren: (parentId: string, take: number, skip: number) => Promise<ChildCollectionsPage<T>>;
+    /** Keeps the rows of the tree and of the move dialog apart, because they have different fields. */
+    list: 'tree' | 'move';
+    fetchChildren: (
+        parentId: string,
+        take: number,
+        skip: number,
+        requestHeaders?: Record<string, string>,
+    ) => Promise<ChildCollectionsPage<T>>;
+}
+
+/**
+ * The query key part and the request headers of the rows that the user can see now. The rows of
+ * another administrator, scope or content language have another key, so they are never shown.
+ */
+export function useCollectionRowsScope() {
+    const rowsScope = useRowsScope(true);
+    const { user } = useAuth();
+    return { key: `${user?.id}:${rowsScope?.queryKey}`, requestHeaders: rowsScope?.requestHeaders };
+}
+
+/**
+ * Reloads the rows on the page that a move changes: the top level, the children of both parents, the
+ * rows of both parents, which name their children, and the rows below the moved collections, which
+ * have them in their breadcrumbs. Other branches stay as they are.
+ */
+export function reloadMovedCollections(queryClient: QueryClient, parentIds: string[], movedIds: string[]) {
+    void queryClient.invalidateQueries({ queryKey: ['collectionsForMove'] });
+    void queryClient.invalidateQueries({
+        queryKey: [CHILD_COLLECTIONS_KEY],
+        predicate: ({ queryKey, state }) =>
+            parentIds.includes(queryKey[2] as string) ||
+            !!(state.data as ChildCollectionsPage<ChildRow> | undefined)?.items.some(
+                row => parentIds.includes(row.id) || row.breadcrumbs?.some(({ id }) => movedIds.includes(id)),
+            ),
+    });
+    return queryClient.invalidateQueries({ queryKey: ['PaginatedListDataTable'], type: 'active' });
 }
 
 /**
@@ -21,169 +67,117 @@ export interface UsePaginatedChildCollectionsOptions<T> {
  * "load more" affordance, instead of fetching every descendant of an expanded node in a
  * single unbounded request. Shared between the main collection list and the
  * move-collections dialog.
+ *
+ * The query cache holds the loaded rows of each parent in one entry. The rows are thus there in the
+ * first render when the user comes back, and a reload gets as many rows as the user had loaded.
  */
-export function usePaginatedChildCollections<T>({
+export function usePaginatedChildCollections<T extends ChildRow>({
     expandedIds,
     pageSize,
-    queryKeyPrefix,
+    list,
     fetchChildren,
 }: Readonly<UsePaginatedChildCollectionsOptions<T>>) {
-    const [accumulatedChildren, setAccumulatedChildren] = useState<Record<string, ChildCollectionsPage<T>>>(
-        {},
-    );
-    const [nextPageToFetch, setNextPageToFetch] = useState<Record<string, number>>({});
-
     const queryClient = useQueryClient();
-    const {
-        settings: { contentLanguage },
-    } = useUserSettings();
-    // The query key uses `childrenLanguage`, which follows `contentLanguage` one render later.
-    // The api client reads the content language from localStorage, and UserSettingsProvider
-    // writes it there in its own effect. Delaying the key change makes the refetch start after
-    // that write. Removing the old queries stops a cached entry from an earlier language being
-    // served again when the user switches back.
-    const [childrenLanguage, setChildrenLanguage] = useState(contentLanguage);
+    const { key: scopeKey, requestHeaders } = useCollectionRowsScope();
+    // Rows that loaded after the page opened stay fresh, so a parent that is expanded again makes no
+    // request. Older rows are shown and reloaded. An invalidation makes all of them stale.
+    const [openedAt] = useState(() => Date.now());
 
-    const childQueryKey = (parentId: string, page: number) => [
-        queryKeyPrefix,
-        parentId,
-        'page',
-        page,
-        childrenLanguage,
-    ];
+    const childQueryKey = (parentId: string) => [CHILD_COLLECTIONS_KEY, list, parentId, scopeKey];
+    const getLoaded = (parentId: string) =>
+        queryClient.getQueryData<ChildCollectionsPage<T>>(childQueryKey(parentId));
 
-    useEffect(() => {
-        if (contentLanguage === childrenLanguage) {
-            return;
-        }
-        queryClient.removeQueries({ queryKey: [queryKeyPrefix] });
-        setChildrenLanguage(contentLanguage);
-        setAccumulatedChildren({});
-        setNextPageToFetch({});
-    }, [contentLanguage]);
+    const loadChildren = async (parentId: string): Promise<ChildCollectionsPage<T>> => {
+        const count = Math.max(pageSize, getLoaded(parentId)?.items.length ?? 0);
+        const pages = await Promise.all(
+            Array.from({ length: Math.ceil(count / MAX_PAGE_SIZE) }, (_, page) => {
+                const skip = page * MAX_PAGE_SIZE;
+                return fetchChildren(parentId, Math.min(MAX_PAGE_SIZE, count - skip), skip, requestHeaders);
+            }),
+        );
+        return { items: pages.flatMap(page => page.items), totalItems: pages[0].totalItems };
+    };
 
-    // NOTE: queryFn must be pure (no setState side effects). With the global
-    // `keepPreviousData`, a re-mounted component is served the cached data on its
-    // first render before the refetch lands, and TanStack Query skips the queryFn
-    // entirely for that cache-hit render. If we called setAccumulatedChildren inside
-    // queryFn, those cache-hit renders would never populate accumulatedChildren, so
-    // children wouldn't render. Instead we sync via the effects below, which fire for
-    // both cache hits and fresh fetches.
-    const firstPageChildQueries = useQueries({
-        queries: expandedIds
-            .filter(collectionId => !accumulatedChildren[collectionId])
-            .map(collectionId => ({
-                queryKey: childQueryKey(collectionId, 0),
-                // The `queries` array is rebuilt from a dynamic, shifting set of
-                // collectionIds, so the same array slot can hold an entirely different
-                // collection's query across renders. Opt out of the global
-                // `keepPreviousData` so an unrelated collection's stale children are never
-                // shown as a placeholder while this one's first page is loading.
-                placeholderData: undefined,
-                queryFn: async () => {
-                    const { items, totalItems } = await fetchChildren(collectionId, pageSize, 0);
-                    return { collectionId, items, totalItems };
-                },
-            })),
-    });
-
-    useEffect(() => {
-        const newChildren: Record<string, ChildCollectionsPage<T>> = {};
-        let hasNew = false;
-        for (const query of firstPageChildQueries) {
-            if (query.data && !accumulatedChildren[query.data.collectionId]) {
-                newChildren[query.data.collectionId] = {
-                    items: query.data.items,
-                    totalItems: query.data.totalItems,
-                };
-                hasNew = true;
-            }
-        }
-        if (hasNew) {
-            setAccumulatedChildren(prev => ({ ...prev, ...newChildren }));
-        }
-    }, [firstPageChildQueries]);
-
-    const pagedChildEntries = Object.entries(nextPageToFetch).filter(([, page]) => page > 0);
-    const pagedChildQueries = useQueries({
-        queries: pagedChildEntries.map(([collectionId, page]) => ({
-            queryKey: childQueryKey(collectionId, page),
-            // See the matching comment on firstPageChildQueries above.
+    const queries = useQueries({
+        queries: expandedIds.map(parentId => ({
+            queryKey: childQueryKey(parentId),
+            // The array slot of a parent changes when another one is collapsed. Without this, the
+            // global `keepPreviousData` shows the children of that other parent while this one loads.
             placeholderData: undefined,
-            queryFn: async () => {
-                const { items, totalItems } = await fetchChildren(collectionId, pageSize, page * pageSize);
-                return { collectionId, items, totalItems };
-            },
+            staleTime: (query: Query<ChildCollectionsPage<T>>) =>
+                query.state.dataUpdatedAt >= openedAt ? Infinity : 0,
+            queryFn: () => loadChildren(parentId),
         })),
     });
-    // Keyed by parent collection id so a failed page fetch (which exhausts react-query's
-    // retries and leaves `nextPageToFetch` pointing at the same page/queryKey) can be
-    // retried directly via `refetch()`, since re-requesting the same page number alone
-    // won't trigger a new fetch attempt.
-    const pagedQueryByParentId = new Map(
-        pagedChildEntries.map(([collectionId], index) => [collectionId, pagedChildQueries[index]]),
-    );
 
-    useEffect(() => {
-        let hasUpdates = false;
-        const childUpdates: Record<string, ChildCollectionsPage<T>> = {};
-        const fetchedPages: string[] = [];
-        for (const query of pagedChildQueries) {
-            if (!query.data) continue;
-            const { collectionId, items, totalItems } = query.data;
-            if (accumulatedChildren[collectionId]) {
-                childUpdates[collectionId] = {
-                    items: [...accumulatedChildren[collectionId].items, ...items],
-                    totalItems,
-                };
-                fetchedPages.push(collectionId);
-                hasUpdates = true;
-            }
+    const childrenByParentId: Record<string, ChildCollectionsPage<T>> = {};
+    expandedIds.forEach((parentId, index) => {
+        const { data, error } = queries[index];
+        // The cache keeps the last rows after an error, also when the user may not read them any more
+        if (data && !isForbiddenError(error)) {
+            childrenByParentId[parentId] = data;
         }
-        if (hasUpdates) {
-            setAccumulatedChildren(prev => ({ ...prev, ...childUpdates }));
-            setNextPageToFetch(prev => {
-                const next = { ...prev };
-                for (const id of fetchedPages) {
-                    delete next[id];
-                }
-                return next;
+    });
+
+    const handleLoadMoreChildren = async (parentId: string) => {
+        const queryKey = childQueryKey(parentId);
+        const skip = getLoaded(parentId)?.items.length;
+        if (skip === undefined) {
+            return;
+        }
+        let page: ChildCollectionsPage<T>;
+        try {
+            page = await queryClient.fetchQuery({
+                queryKey: [...queryKey, 'after', skip],
+                queryFn: () => fetchChildren(parentId, pageSize, skip, requestHeaders),
+                gcTime: 0,
+            });
+        } catch {
+            // The button stays, and another click tries again
+            return;
+        }
+        const loaded = getLoaded(parentId);
+        // A second click waits for the same request, and the first one has added its rows
+        if (!loaded || loaded.items.length > skip) {
+            return;
+        }
+        const loadedIds = new Set(loaded.items.map(item => item.id));
+        const newItems = page.items.filter(item => !loadedIds.has(item.id));
+        // The children changed after the first rows loaded, or a reload with fewer rows is on its way
+        const isOutdated =
+            page.totalItems !== loaded.totalItems ||
+            loaded.items.length !== skip ||
+            newItems.length !== page.items.length ||
+            queryClient.isFetching({ queryKey, exact: true }) > 0;
+        queryClient.setQueryData<ChildCollectionsPage<T>>(queryKey, {
+            items: [...loaded.items, ...newItems],
+            totalItems: page.totalItems,
+        });
+        if (isOutdated) {
+            await queryClient.invalidateQueries({ queryKey, exact: true });
+        }
+    };
+
+    /**
+     * Shows a move that the server has accepted, before `reloadMovedCollections` gets the new rows.
+     * `item` is the moved collection with its new breadcrumbs.
+     */
+    const applyMove = (item: T, sourceParentId: string, targetParentId: string, index: number) => {
+        const source = getLoaded(sourceParentId);
+        if (source) {
+            queryClient.setQueryData<ChildCollectionsPage<T>>(childQueryKey(sourceParentId), {
+                items: source.items.filter(({ id }) => id !== item.id),
+                totalItems: source.totalItems - 1,
             });
         }
-    }, [pagedChildQueries]);
-
-    const handleLoadMoreChildren = (parentId: string) => {
-        const pendingQuery = pagedQueryByParentId.get(parentId);
-        if (pendingQuery?.isError) {
-            pendingQuery.refetch();
-            return;
+        const target = getLoaded(targetParentId);
+        if (target) {
+            queryClient.setQueryData<ChildCollectionsPage<T>>(childQueryKey(targetParentId), {
+                items: [...target.items.slice(0, index), item, ...target.items.slice(index)],
+                totalItems: target.totalItems + 1,
+            });
         }
-        const currentItems = accumulatedChildren[parentId]?.items.length ?? 0;
-        const nextPage = Math.floor(currentItems / pageSize);
-        setNextPageToFetch(prev => ({
-            ...prev,
-            [parentId]: nextPage,
-        }));
     };
 
-    /** Clears accumulated children for the given parent ids, or for all parents if omitted. */
-    const resetChildren = (parentIds?: string[]) => {
-        if (!parentIds) {
-            setAccumulatedChildren({});
-            setNextPageToFetch({});
-            return;
-        }
-        setAccumulatedChildren(prev => {
-            const next = { ...prev };
-            parentIds.forEach(id => delete next[id]);
-            return next;
-        });
-        setNextPageToFetch(prev => {
-            const next = { ...prev };
-            parentIds.forEach(id => delete next[id]);
-            return next;
-        });
-    };
-
-    return { accumulatedChildren, handleLoadMoreChildren, resetChildren };
+    return { childrenByParentId, handleLoadMoreChildren, applyMove };
 }

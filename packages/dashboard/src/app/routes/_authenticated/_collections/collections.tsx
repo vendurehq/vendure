@@ -1,9 +1,4 @@
-import {
-    calculateDragTargetPosition,
-    calculateSiblingIndex,
-    getItemParentId,
-    isCircularReference,
-} from '@/vdb/components/data-table/data-table-utils.js';
+import { getItemParentId, isCircularReference } from '@/vdb/components/data-table/data-table-utils.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { RichTextDescriptionCell } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
@@ -14,6 +9,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -33,7 +29,11 @@ import {
     MoveCollectionsBulkAction,
 } from './components/collection-bulk-actions.js';
 import { CollectionContentsSheet } from './components/collection-contents-sheet.js';
-import { usePaginatedChildCollections } from './hooks/use-paginated-child-collections.js';
+import {
+    reloadMovedCollections,
+    usePaginatedChildCollections,
+} from './hooks/use-paginated-child-collections.js';
+import { getDropPosition, isLoadMoreRow, type LoadMoreRow, withParent } from './utils/collection-drop.js';
 
 function parseExpandedParam(expanded?: string): ExpandedState {
     if (!expanded) return {};
@@ -55,29 +55,18 @@ export const Route = createFileRoute('/_authenticated/_collections/collections')
     validateSearch: (search: Record<string, unknown>) => {
         return {
             ...search,
-            expanded: (search.expanded as string) || undefined,
+            // The router parses `?expanded=5` to a number
+            expanded: search.expanded ? String(search.expanded) : undefined,
         };
     },
 });
 
 type Collection = ResultOf<typeof collectionListDocument>['collections']['items'][number];
 
+const PAGE_ID = 'collection-list';
 const CHILDREN_PAGE_SIZE = 20;
 
-type LoadMoreRow = {
-    _isLoadMore: true;
-    _parentId: string;
-    _totalItems: number;
-    _loadedItems: number;
-    id: string;
-    breadcrumbs: { id: string; name: string; slug: string }[];
-};
-
 type CollectionOrLoadMore = Collection | LoadMoreRow;
-
-function isLoadMoreRow(row: CollectionOrLoadMore): row is LoadMoreRow {
-    return '_isLoadMore' in row && row._isLoadMore === true;
-}
 
 function CollectionListPage() {
     const owner = useOwnerColumn();
@@ -89,7 +78,14 @@ function CollectionListPage() {
     const [expanded, setExpandedState] = useState<ExpandedState>(() =>
         parseExpandedParam(routeSearch.expanded),
     );
-    const [searchTerm, setSearchTerm] = useState<string>('');
+    const { search, page, perPage, sort, filters } = routeSearch as Record<string, unknown>;
+    const tableSettings = useUserSettings().settings.tableSettings?.[PAGE_ID];
+    // `restoreOnBack` keeps the term in the URL
+    const searchTerm = String(search ?? '');
+    const topLevelOffset = (Number(page ?? 1) - 1) * Number(perPage ?? tableSettings?.pageSize ?? 10);
+    // In another order, or without some of the siblings, the place of a drop has no index on the server
+    const columnFilters = Array.isArray(filters) ? filters : (tableSettings?.columnFilters ?? []);
+    const canReorder = !searchTerm && !sort && columnFilters.length === 0;
 
     const setExpanded = useCallback(
         (updater: ExpandedState | ((prev: ExpandedState) => ExpandedState)) => {
@@ -112,7 +108,7 @@ function CollectionListPage() {
     // Expanding a node with many children (common in deeply nested trees) would otherwise
     // fetch every descendant - and compute breadcrumbs for each - in a single unbounded
     // request.
-    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } =
+    const { childrenByParentId, handleLoadMoreChildren, applyMove } =
         usePaginatedChildCollections<Collection>({
             expandedIds:
                 expanded === true
@@ -121,17 +117,21 @@ function CollectionListPage() {
                           .filter(([, isExpanded]) => isExpanded)
                           .map(([collectionId]) => collectionId),
             pageSize: CHILDREN_PAGE_SIZE,
-            queryKeyPrefix: 'childCollections',
-            fetchChildren: async (parentId, take, skip) => {
-                const result = await api.query(collectionListDocument, {
-                    options: {
-                        filter: {
-                            parentId: { eq: parentId },
+            list: 'tree',
+            fetchChildren: async (parentId, take, skip, requestHeaders) => {
+                const result = await api.query(
+                    collectionListDocument,
+                    {
+                        options: {
+                            filter: {
+                                parentId: { eq: parentId },
+                            },
+                            take,
+                            skip,
                         },
-                        take,
-                        skip,
                     },
-                });
+                    requestHeaders,
+                );
                 return {
                     items: result.collections.items,
                     totalItems: result.collections.totalItems,
@@ -146,7 +146,7 @@ function CollectionListPage() {
             if (!isExpanded) {
                 return;
             }
-            const childData = accumulatedChildren[row.id];
+            const childData = childrenByParentId[row.id];
             if (childData?.items.length) {
                 for (const subRow of childData.items) {
                     allRows.push(subRow);
@@ -184,69 +184,47 @@ function CollectionListPage() {
             return;
         }
         try {
-            const rawItems = (allItems || []) as CollectionOrLoadMore[];
-
-            // Filter out LoadMoreRows - they shouldn't affect position calculations
-            const items = rawItems.filter((i): i is Collection => !isLoadMoreRow(i));
-
-            // Recalculate indices in the filtered array
-            const adjustedOldIndex = items.findIndex(i => i.id === item.id);
-            const targetItem = rawItems[newIndex];
-            const adjustedNewIndex = isLoadMoreRow(targetItem)
-                ? items.findIndex(i => i.id === targetItem._parentId)
-                : items.findIndex(i => i.id === (targetItem as Collection).id);
-
+            const rows = (allItems || []) as CollectionOrLoadMore[];
             const sourceParentId = getItemParentId(item);
 
             if (!sourceParentId) {
                 throw new Error('Unable to determine parent collection ID');
             }
 
-            const { targetParentId, adjustedIndex: initialIndex } = calculateDragTargetPosition({
+            const { parentId: targetParentId, index } = getDropPosition({
                 item,
-                oldIndex: adjustedOldIndex,
-                newIndex: adjustedNewIndex,
-                items,
-                sourceParentId,
+                target: rows[newIndex] as Collection,
+                rows,
                 expanded,
+                sourceParentId,
+                topLevelOffset,
             });
 
+            const items = rows.filter((row): row is Collection => !isLoadMoreRow(row));
             if (targetParentId !== sourceParentId && isCircularReference(item, targetParentId, items)) {
                 toast.error(t`Cannot move a collection into its own descendant`);
                 throw new Error('Circular reference detected');
             }
 
-            const adjustedIndex =
-                targetParentId === sourceParentId
-                    ? calculateSiblingIndex({
-                          item,
-                          oldIndex: adjustedOldIndex,
-                          newIndex: adjustedNewIndex,
-                          items,
-                          parentId: sourceParentId,
-                      })
-                    : initialIndex;
-
-            await api.mutate(moveCollectionDocument, {
-                input: {
-                    collectionId: item.id,
-                    parentId: targetParentId,
-                    index: adjustedIndex,
-                },
-            });
-
-            // Remove query cache entries BEFORE clearing accumulated children
-            // to prevent stale cached data from being synced back by the useEffect.
-            queryClient.removeQueries({ queryKey: ['childCollections', sourceParentId] });
-            if (targetParentId !== sourceParentId) {
-                queryClient.removeQueries({ queryKey: ['childCollections', targetParentId] });
+            const reload = () =>
+                reloadMovedCollections(queryClient, [sourceParentId, targetParentId], [item.id]);
+            try {
+                await api.mutate(moveCollectionDocument, {
+                    input: { collectionId: item.id, parentId: targetParentId, index },
+                });
+            } catch (error) {
+                // The server may have moved it, when only the answer was lost
+                void reload();
+                throw error;
             }
 
-            resetChildren(
-                targetParentId !== sourceParentId ? [sourceParentId, targetParentId] : [sourceParentId],
-            );
-
-            await queryClient.invalidateQueries({ queryKey: ['PaginatedListDataTable'] });
+            applyMove(withParent(item, targetParentId, rows), sourceParentId, targetParentId, index);
+            const topLevelList = reload();
+            const isInTree = (id: string) => items.some(row => row.id === id);
+            if (!isInTree(sourceParentId) || !isInTree(targetParentId)) {
+                // The rows of the top level are in this list, so the dropped order stays until it loads
+                await topLevelList;
+            }
 
             if (targetParentId === sourceParentId) {
                 toast.success(t`Collection position updated`);
@@ -264,7 +242,7 @@ function CollectionListPage() {
 
     return (
         <ListPage
-            pageId="collection-list"
+            pageId={PAGE_ID}
             facetedFilters={owner.facetedFilters}
             additionalColumns={owner.additionalColumns}
             title={<Trans>Collections</Trans>}
@@ -415,11 +393,6 @@ function CollectionListPage() {
                 options.meta = {
                     ...options.meta,
                     resetExpanded: () => setExpanded({}),
-                    refreshChildCaches: () => {
-                        queryClient.removeQueries({ queryKey: ['childCollections'] });
-                        queryClient.removeQueries({ queryKey: ['PaginatedListDataTable'] });
-                        resetChildren();
-                    },
                     isUtilityRow: (row: { original: CollectionOrLoadMore }) => isLoadMoreRow(row.original),
                     renderUtilityRow: (row: { original: CollectionOrLoadMore }) => {
                         const original = row.original as LoadMoreRow;
@@ -462,12 +435,8 @@ function CollectionListPage() {
                 isPrivate: false,
             }}
             searchPlaceholder={t`Search collections...`}
-            onSearchTermChange={searchTerm => {
-                setSearchTerm(searchTerm);
-                return {
-                    name: { contains: searchTerm },
-                };
-            }}
+            onSearchTermChange={term => ({ name: { contains: term } })}
+            restoreOnBack
             route={Route}
             bulkActions={[
                 [
@@ -479,7 +448,7 @@ function CollectionListPage() {
                 [{ component: DeleteCollectionsBulkAction }],
             ]}
             onReorder={handleReorder}
-            disableDragAndDrop={!!searchTerm}
+            disableDragAndDrop={!canReorder}
             emptyStateAction={
                 <PermissionGuard requires={['CreateCollection', 'CreateCatalog']}>
                     <Button render={<Link to="./new" />}>

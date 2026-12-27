@@ -1,3 +1,4 @@
+import { getItemParentId } from '@/vdb/components/data-table/data-table-utils.js';
 import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -10,6 +11,7 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { api } from '@/vdb/graphql/api.js';
+import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -27,7 +29,11 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { collectionListForMoveDocument, moveCollectionDocument } from '../collections.graphql.js';
-import { usePaginatedChildCollections } from '../hooks/use-paginated-child-collections.js';
+import {
+    reloadMovedCollections,
+    useCollectionRowsScope,
+    usePaginatedChildCollections,
+} from '../hooks/use-paginated-child-collections.js';
 
 const CHILDREN_PAGE_SIZE = 20;
 
@@ -45,7 +51,6 @@ interface MoveCollectionsDialogProps {
     onOpenChange: (open: boolean) => void;
     collectionsToMove: Collection[];
     onSuccess?: () => void;
-    onResetExpanded?: () => void;
 }
 
 interface CollectionTreeNodeProps {
@@ -257,7 +262,6 @@ export function MoveCollectionsDialog({
     onOpenChange,
     collectionsToMove,
     onSuccess,
-    onResetExpanded,
 }: Readonly<MoveCollectionsDialogProps>) {
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const [selectedCollectionId, setSelectedCollectionId] = useState<string>();
@@ -266,22 +270,30 @@ export function MoveCollectionsDialog({
     const collectionNameCache = useRef<Map<string, string>>(new Map());
     const queryClient = useQueryClient();
     const { t } = useLingui();
-    const collectionForMoveKey = ['collectionsForMove', debouncedSearchTerm];
+    const { key: scopeKey, requestHeaders } = useCollectionRowsScope();
 
-    const { data: collectionsData, isLoading } = useQuery({
-        queryKey: collectionForMoveKey,
+    const {
+        data: collectionsData,
+        isLoading,
+        error,
+    } = useQuery({
+        queryKey: ['collectionsForMove', debouncedSearchTerm, scopeKey],
         queryFn: () =>
-            api.query(collectionListForMoveDocument, {
-                options: {
-                    take: 100,
-                    topLevelOnly: !debouncedSearchTerm,
-                    ...(debouncedSearchTerm && {
-                        filter: {
-                            name: { contains: debouncedSearchTerm },
-                        },
-                    }),
+            api.query(
+                collectionListForMoveDocument,
+                {
+                    options: {
+                        take: 100,
+                        topLevelOnly: !debouncedSearchTerm,
+                        ...(debouncedSearchTerm && {
+                            filter: {
+                                name: { contains: debouncedSearchTerm },
+                            },
+                        }),
+                    },
                 },
-            }),
+                requestHeaders,
+            ),
         enabled: open,
     });
 
@@ -292,15 +304,15 @@ export function MoveCollectionsDialog({
     // Expanding a node with many children (common in deeply nested trees) would otherwise
     // fetch every descendant - and compute breadcrumbs for each - in a single unbounded
     // request.
-    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } =
-        usePaginatedChildCollections<Collection>({
-            expandedIds: Object.entries(expanded)
-                .filter(([, isExpanded]) => isExpanded)
-                .map(([collectionId]) => collectionId),
-            pageSize: CHILDREN_PAGE_SIZE,
-            queryKeyPrefix: 'childCollectionsForMove',
-            fetchChildren: async (parentId, take, skip) => {
-                const result = await api.query(collectionListForMoveDocument, {
+    const { childrenByParentId, handleLoadMoreChildren } = usePaginatedChildCollections<Collection>({
+        // The dialog stays mounted when it is closed, and must not load anything then
+        expandedIds: open ? Object.keys(expanded).filter(collectionId => expanded[collectionId]) : [],
+        pageSize: CHILDREN_PAGE_SIZE,
+        list: 'move',
+        fetchChildren: async (parentId, take, skip, headers) => {
+            const result = await api.query(
+                collectionListForMoveDocument,
+                {
                     options: {
                         filter: {
                             parentId: { eq: parentId },
@@ -308,17 +320,19 @@ export function MoveCollectionsDialog({
                         take,
                         skip,
                     },
-                });
-                return {
-                    items: result.collections.items as Collection[],
-                    totalItems: result.collections.totalItems,
-                };
-            },
-        });
+                },
+                headers,
+            );
+            return {
+                items: result.collections.items as Collection[],
+                totalItems: result.collections.totalItems,
+            };
+        },
+    });
 
     const childCollectionsByParentId: Record<string, Collection[]> = {};
     const childTotalsByParentId: Record<string, number> = {};
-    for (const [collectionId, { items, totalItems }] of Object.entries(accumulatedChildren)) {
+    for (const [collectionId, { items, totalItems }] of Object.entries(childrenByParentId)) {
         // Populate the name cache with these collections
         items.forEach(collection => {
             collectionNameCache.current.set(collection.id, collection.name);
@@ -328,17 +342,25 @@ export function MoveCollectionsDialog({
     }
 
     const moveCollectionsMutation = useMutation({
-        mutationFn: api.mutate(moveCollectionDocument),
+        // One after the other: each move numbers the siblings again, so moves that run at the same time
+        // overwrite each other's positions
+        mutationFn: async (parentId: string) => {
+            for (const [index, { id }] of collectionsToMove.entries()) {
+                await api.mutate(moveCollectionDocument, { input: { collectionId: id, parentId, index } });
+            }
+        },
         onSuccess: () => {
             toast.success(t`Collections moved successfully`);
-            queryClient.invalidateQueries({ queryKey: collectionForMoveKey });
-            queryClient.removeQueries({ queryKey: ['childCollectionsForMove'] });
-            resetChildren();
-            // Remove child caches BEFORE invalidating the main list to prevent
-            // stale cached children from being synced back (same race as drag-reorder).
-            onResetExpanded?.();
             onSuccess?.();
             onOpenChange(false);
+        },
+        // Also after an error, because the moves before it are done
+        onSettled: (_data, _error, parentId) => {
+            void reloadMovedCollections(
+                queryClient,
+                [parentId, ...collectionsToMove.map(collection => getItemParentId(collection) ?? '')],
+                collectionsToMove.map(({ id }) => id),
+            );
         },
         onError: error => {
             toast.error(t`Failed to move collections`);
@@ -362,20 +384,13 @@ export function MoveCollectionsDialog({
             toast.error(t`Please select a target collection`);
             return;
         }
-        // Move to a specific parent using moveCollection
-        const movePromises = collectionsToMove.map((collection: Collection) =>
-            moveCollectionsMutation.mutateAsync({
-                input: {
-                    collectionId: collection.id,
-                    parentId: selectedCollectionId,
-                    index: 0, // Move to the beginning of the target collection
-                },
-            }),
-        );
-        Promise.all(movePromises);
+        moveCollectionsMutation.mutate(selectedCollectionId);
     };
 
-    const collections = (collectionsData?.collections.items as Collection[]) || [];
+    // The cache keeps the last rows after an error, also when the user may not read them any more
+    const collections = isForbiddenError(error)
+        ? []
+        : (collectionsData?.collections.items as Collection[]) || [];
 
     // Populate the name cache with top-level collections
     collections.forEach(collection => {

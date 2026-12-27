@@ -1010,3 +1010,64 @@ test.describe('Collection product picker search across scopes', () => {
         }
     });
 });
+
+test.describe('Collection reorder on a later page', () => {
+    const ids: string[] = [];
+
+    test.beforeAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const prefix = `e2e-later-page-${Date.now().toString(36)}`;
+        // Enough for two pages of two. Each one queues a filter job that other specs wait for, so no more
+        for (let i = 0; i < 4; i++) {
+            const name = `${prefix}-${i}`;
+            const { createCollection } = await client.gql(
+                `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+                {
+                    input: {
+                        filters: [],
+                        translations: [{ languageCode: 'en', name, slug: name, description: '' }],
+                    },
+                },
+            );
+            ids.push(createCollection.id);
+        }
+        await page.close();
+    });
+
+    test.afterAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        const client = new VendureAdminClient(page);
+        await client.login();
+        for (const id of ids) {
+            await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id });
+        }
+        await page.close();
+    });
+
+    test('counts the collections of the pages before it', async ({ page }) => {
+        // The answer is an error, so that the order of the other specs does not change
+        let input: { index: number } | undefined;
+        await page.route('**/admin-api**', async route => {
+            const body = route.request().postDataJSON();
+            if (!body?.query?.includes('mutation MoveCollection')) return route.fallback();
+            input = body.variables.input;
+            return route.fulfill({ json: { data: null, errors: [{ message: 'refused' }] } });
+        });
+        await page.goto('/collections?perPage=2&page=2');
+        const handles = page.getByRole('button', { name: /^Reorder / });
+        await expect(handles).toHaveCount(2);
+        await handles.first().focus();
+        await page.keyboard.press('Space');
+        const status = page.getByText(/^Draggable item (\S+) was moved over droppable area (?!\1\.)/);
+        // dnd-kit listens for the arrow keys a moment after the pick-up, so a key at once is lost
+        await expect(async () => {
+            if (!(await status.count())) await page.keyboard.press('ArrowDown');
+            await expect(status).toBeAttached({ timeout: 500 });
+        }).toPass({ timeout: 10_000 });
+        await page.keyboard.press('Space');
+        // The first row of page two is at index 2, and goes one place down
+        await expect.poll(() => input?.index).toBe(3);
+    });
+});
