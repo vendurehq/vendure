@@ -324,6 +324,110 @@ describe('PaginatedListDataTable', () => {
         expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
+    describe('with rows that are kept apart by scope', () => {
+        const rowsScope = { requestHeaders: {}, queryKey: 'rows-scope:1' };
+        const forbidden = Object.assign(new Error('Forbidden'), { extensions: { code: 'FORBIDDEN' } });
+        const fern = { products: { items: [{ id: '2', name: 'Fern' }], totalItems: 30 } };
+        const ivy = { products: { items: [{ id: '3', name: 'Ivy' }], totalItems: 30 } };
+        const held = () => {
+            let resolve!: (value: unknown) => void;
+            let reject!: (error: unknown) => void;
+            const promise = new Promise((res, rej) => ([resolve, reject] = [res, rej]));
+            return { promise, resolve, reject };
+        };
+        /** Another page than the list, and the list again, as Back does. */
+        const leave = () => act(async () => root.render(null));
+
+        /** Shows page 1, then page 2, whose refresh the server refuses. */
+        async function refusePageTwo() {
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope, page: 1 });
+            await expectText('Fern');
+            await leave();
+            query.mockResolvedValueOnce(ivy);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText('Ivy');
+            query.mockRejectedValueOnce(forbidden);
+            await act(async () => queryClient.refetchQueries({ type: 'active' }));
+            await expectText("We couldn't load this list");
+        }
+
+        it('hides the rows after a refused refresh, and shows them again after a retry', async () => {
+            await refusePageTwo();
+            expect(container.textContent).not.toContain('Ivy');
+            query.mockResolvedValueOnce(ivy);
+            retry();
+            await expectText('Ivy');
+        });
+
+        it.each([1, 2])('shows no cached rows on a slow visit to page %i after a refusal', async page => {
+            await refusePageTwo();
+            await leave();
+            const answer = held();
+            query.mockReturnValueOnce(answer.promise);
+            await renderTable({ rowsScope, page });
+            await advance(1);
+            expect(container.textContent).not.toMatch(/Ivy|Fern/);
+            expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+            answer.resolve(cactus);
+            await expectText('Spiky Cactus');
+        });
+
+        it('shows no rows from before a refusal as the placeholder of a new search', async () => {
+            await refusePageTwo();
+            query.mockReturnValue(new Promise(() => undefined));
+            await search('fern');
+            expect(container.textContent).not.toMatch(/Ivy|Fern/);
+        });
+
+        it('forgets the rows when the refusal comes after the user left the list', async () => {
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope });
+            await expectText('Fern');
+            const answer = held();
+            query.mockReturnValueOnce(answer.promise);
+            act(() => void queryClient.refetchQueries({ type: 'active' }));
+            await advance(1);
+            await leave();
+            answer.reject(forbidden);
+            await advance(1);
+            query.mockReturnValue(new Promise(() => undefined));
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        it('ignores a late answer from before the refusal', async () => {
+            const late = held();
+            query.mockReturnValueOnce(late.promise);
+            await renderTable({ rowsScope });
+            await leave();
+            query.mockRejectedValueOnce(forbidden);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText("We couldn't load this list");
+            late.resolve(fern);
+            await advance(1);
+            await leave();
+            query.mockReturnValue(new Promise(() => undefined));
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        it('keeps the rows of another scope and of a refresh that failed for another reason', async () => {
+            query.mockResolvedValueOnce(cactus);
+            await renderTable({ rowsScope: { ...rowsScope, queryKey: 'rows-scope:2' } });
+            await expectText('Spiky Cactus');
+            await leave();
+            await refusePageTwo();
+            await leave();
+            query.mockRejectedValueOnce(failure);
+            await renderTable({ rowsScope: { ...rowsScope, queryKey: 'rows-scope:2' } });
+            await expectText('Showing the previous results');
+            expect(container.textContent).toContain('Spiky Cactus');
+        });
+    });
+
     it('lets an explicit error renderer replace the table and retry', async () => {
         query.mockRejectedValueOnce(failure).mockResolvedValueOnce(cactus);
         const errorState = vi.fn<NonNullable<TableProps['errorState']>>(() => 'Custom error');

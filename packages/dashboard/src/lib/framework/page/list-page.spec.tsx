@@ -14,6 +14,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ListPage } from './list-page.js';
+import { MAX_REMEMBERED_TERMS } from './use-remembered-search-term.js';
 
 // Capture the props ListPage forwards to PaginatedListDataTable.
 const captured: { props?: Record<string, any> } = {};
@@ -22,6 +23,7 @@ const settings = {
     tableSettings: { products: { pageSize: 10, columnFilters: [{ id: 'enabled', value: { eq: true } }] } },
 };
 const scope = vi.hoisted(() => ({ current: { kind: 'STORE', storeId: '2' } }));
+const auth = vi.hoisted(() => ({ current: { user: { id: '1' }, scopes: { stores: ['2'] } as object } }));
 const setTableSettings = vi.fn();
 const listQuery = parse('{ products { totalItems } }');
 
@@ -43,6 +45,8 @@ vi.mock('../layout-engine/page-layout.js', () => ({
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ setTableSettings, settings, settingsReady: true }),
 }));
+
+vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => auth.current }));
 
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({ scope: scope.current }),
@@ -83,7 +87,12 @@ describe('ListPage', () => {
             ),
         });
         const history = createMemoryHistory({ initialEntries: [initialPath] });
-        const router = createRouter({ routeTree: rootRoute.addChildren([route]), history });
+        const detail = createRoute({
+            getParentRoute: () => rootRoute,
+            path: 'detail',
+            component: () => null,
+        });
+        const router = createRouter({ routeTree: rootRoute.addChildren([route, detail]), history });
         await act(async () => root.render(<RouterProvider router={router} />));
         return { history, router };
     }
@@ -228,6 +237,134 @@ describe('ListPage', () => {
                 settings.contentLanguage = 'en';
                 scope.current = { kind: 'STORE', storeId: '2' };
             }
+        });
+
+        it('keys the rows by administrator, session and role assignments', async () => {
+            const signedIn = auth.current;
+            const keys = [];
+            try {
+                for (const current of [
+                    signedIn,
+                    { ...signedIn, user: { id: '2' } },
+                    // The same administrator after a sign-out, or with other role assignments
+                    { ...signedIn, scopes: { ...signedIn.scopes } },
+                    signedIn,
+                ]) {
+                    auth.current = current;
+                    await renderList('/products', { restoreOnBack: true });
+                    keys.push(captured.props?.rowsScope.queryKey);
+                }
+            } finally {
+                auth.current = signedIn;
+            }
+            expect(new Set(keys).size).toBe(3);
+            expect(keys[3]).toBe(keys[0]);
+        });
+
+        describe('with the search term out of the URL', () => {
+            const signedIn = auth.current;
+            const withoutUrl = { restoreOnBack: { searchInUrl: false } };
+            afterEach(() => {
+                auth.current = signedIn;
+                scope.current = { kind: 'STORE', storeId: '2' };
+            });
+
+            const terms = () => [captured.props?.searchTerm, captured.props?.debouncedSearchTerm];
+            const openDetail = (router: Awaited<ReturnType<typeof renderList>>['router']) =>
+                act(() => router.navigate({ to: '/detail' } as never));
+
+            it('restores the term on Back, and has none on a new visit', async () => {
+                const { router, history } = await renderList('/products?search=ignored', withoutUrl);
+                expect(terms()).toEqual(['', '']);
+                await type('ann@example.com');
+                expect(terms()).toEqual(['ann@example.com', 'ann@example.com']);
+                expect(JSON.stringify(router.latestLocation)).not.toContain('ann');
+                expect(JSON.stringify(history.location)).not.toContain('ann');
+
+                await openDetail(router);
+                await act(async () => history.back());
+                expect(terms()).toEqual(['ann@example.com', 'ann@example.com']);
+
+                await openDetail(router);
+                await act(() => router.navigate({ to: '/products' } as never));
+                expect(terms()).toEqual(['', '']);
+            });
+
+            it('changes the term together with the page, in both directions', async () => {
+                const { history } = await renderList('/products?page=2', withoutUrl);
+                const seen: string[] = [];
+                const see = () => seen.push(`${captured.props?.page}:${captured.props?.debouncedSearchTerm}`);
+                const original = captured.props;
+                Object.defineProperty(captured, 'props', {
+                    configurable: true,
+                    get: () => current,
+                    set: value => {
+                        current = value;
+                        see();
+                    },
+                });
+                let current = original;
+                try {
+                    await type('ann');
+                    expect([captured.props?.page, ...terms()]).toEqual([1, 'ann', 'ann']);
+                    expect(history.length).toBe(2);
+                    await act(async () => captured.props?.onPageChange(undefined, 3, 10));
+                    expect([captured.props?.page, ...terms()]).toEqual([3, 'ann', 'ann']);
+
+                    await act(async () => history.go(-2));
+                    expect([captured.props?.page, ...terms()]).toEqual([2, '', '']);
+                    await act(async () => history.forward());
+                    expect([captured.props?.page, ...terms()]).toEqual([1, 'ann', 'ann']);
+                } finally {
+                    Object.defineProperty(captured, 'props', {
+                        configurable: true,
+                        writable: true,
+                        value: current,
+                    });
+                }
+                // A pair such as page 2 with the new term would send a request that nobody asked for
+                expect(new Set(seen)).toEqual(new Set(['2:', '1:ann', '3:ann']));
+            });
+
+            it.each([
+                ['another administrator', () => (auth.current = { ...signedIn, user: { id: '2' } })],
+                ['a new session', () => (auth.current = { ...signedIn, scopes: { ...signedIn.scopes } })],
+                ['another Store', () => (scope.current = { kind: 'STORE', storeId: '3' })],
+            ])('does not give the term to %s', async (_, change) => {
+                const { router, history } = await renderList('/products', withoutUrl);
+                await type('ann');
+                await openDetail(router);
+                change();
+                await act(async () => history.back());
+                expect(terms()).toEqual(['', '']);
+            });
+
+            it('does not bring the term back when the first administrator returns', async () => {
+                const { router, history } = await renderList('/products', withoutUrl);
+                await type('ann');
+                await openDetail(router);
+                auth.current = { ...signedIn, user: { id: '2' } };
+                await act(async () => history.back());
+                await openDetail(router);
+                auth.current = signedIn;
+                await act(async () => history.back());
+                expect(terms()).toEqual(['', '']);
+            });
+
+            it('forgets the oldest term when there are too many', async () => {
+                const { router, history } = await renderList('/products', withoutUrl);
+                await type('oldest');
+                for (let page = 2; page <= MAX_REMEMBERED_TERMS + 2; page++) {
+                    await act(async () => captured.props?.onPageChange(undefined, page, 10));
+                }
+                await type('newest');
+                await openDetail(router);
+                // The first entry has no term any more, so the list keeps the one it shows
+                await act(async () => history.back());
+                await act(async () => history.go(1 - history.length + 1));
+                expect(captured.props?.page).toBe(1);
+                expect(terms()).toEqual(['newest', 'newest']);
+            });
         });
     });
 

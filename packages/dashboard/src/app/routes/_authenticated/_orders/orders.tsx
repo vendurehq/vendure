@@ -85,6 +85,8 @@ function OrderList() {
             defaultSort={[{ id: 'updatedAt', desc: true }]}
             listQuery={orderListDocument}
             route={Route}
+            // Users search for names, email addresses, phone numbers and transaction ids, so not in the URL
+            restoreOnBack={{ searchInUrl: false }}
             transformVariables={input => transformOrderListVariables(input, { isSellerScope })}
             setTableOptions={options => ({
                 ...options,
