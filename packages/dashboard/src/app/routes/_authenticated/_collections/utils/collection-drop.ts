@@ -21,9 +21,10 @@ export function isLoadMoreRow(row: object): row is LoadMoreRow {
 }
 
 /**
- * The parent and the index that a dropped row gets on the server. The index counts all siblings, but
- * the tree does not have all of them: a "Load more" row stands for the children after the loaded
- * ones, and `topLevelOffset` is the number of top-level collections on the pages before this one.
+ * The parent and the index that a dropped row gets, among the siblings that the page can list. The
+ * tree does not have all of them: a "Load more" row stands for the children after the loaded ones,
+ * and `topLevelOffset` is the number of top-level collections on the pages before this one.
+ * `previousId` and `nextId` are the siblings around the place, when they are in the tree.
  * `target` is the row that the user dropped on. It is never a "Load more" row, which takes no drops.
  */
 export function getDropPosition<T extends HierarchicalItem>({
@@ -40,7 +41,7 @@ export function getDropPosition<T extends HierarchicalItem>({
     expanded: ExpandedState;
     sourceParentId: string;
     topLevelOffset: number;
-}): { parentId: string; index: number } {
+}): { parentId: string; index: number; previousId?: string; nextId?: string } {
     const items = rows.filter((row): row is T => !isLoadMoreRow(row));
     const indices = { oldIndex: items.indexOf(item), newIndex: items.indexOf(target) };
     const position: TargetPosition = calculateDragTargetPosition({
@@ -56,13 +57,20 @@ export function getDropPosition<T extends HierarchicalItem>({
             ? calculateSiblingIndex({ item, ...indices, items, parentId })
             : position.adjustedIndex;
 
+    const loaded = getItemSiblings(items, parentId).filter(({ id }) => id !== item.id);
     if (rows.some(row => isLoadMoreRow(row) && row._parentId === parentId)) {
         // After the last loaded child is before the children that are not loaded
-        const loaded = getItemSiblings(items, parentId).filter(({ id }) => id !== item.id);
         index = Math.min(index, loaded.length);
     }
     const isTopLevel = !items.some(({ id }) => id === parentId);
-    return { parentId, index: isTopLevel ? index + topLevelOffset : index };
+    // The count of children in the row of the parent can be higher than that of the loaded ones
+    const place = Math.min(index, loaded.length);
+    return {
+        parentId,
+        index: isTopLevel ? index + topLevelOffset : index,
+        previousId: loaded[place - 1]?.id,
+        nextId: loaded[place]?.id,
+    };
 }
 
 /** The moved row, with the parent and the breadcrumbs that it has after the move. */

@@ -12,11 +12,17 @@ const mocks = vi.hoisted(() => ({
     toast: { success: vi.fn(), error: vi.fn() },
     listProps: undefined as any,
     settings: {} as Record<string, unknown>,
+    scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string },
+    readsAllStores: true,
     applyMove: vi.fn(),
     reload: vi.fn(),
 }));
 
-vi.mock('@/vdb/graphql/api.js', () => ({ api: mocks.api }));
+vi.mock('@/vdb/graphql/api.js', () => ({ api: mocks.api, WITHOUT_SCOPE_HEADERS: { all: 'stores' } }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: mocks.scope }) }));
+vi.mock('@/vdb/hooks/use-permissions.js', () => ({
+    usePermissions: () => ({ hasGlobalPermissions: () => mocks.readsAllStores }),
+}));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/vdb/framework/page/list-page.js', () => ({
     ListPage: (props: unknown) => {
@@ -30,6 +36,7 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 }));
 vi.mock('./hooks/use-paginated-child-collections.js', () => ({
     reloadMovedCollections: mocks.reload,
+    useCollectionRowsScope: () => ({ key: 'scope', requestHeaders: { store: '1' } }),
     usePaginatedChildCollections: () => ({
         childrenByParentId: {},
         handleLoadMoreChildren: vi.fn(),
@@ -74,6 +81,8 @@ describe('CollectionListPage', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         i18n.loadAndActivate({ locale: 'en', messages: {} });
         mocks.settings = {};
+        mocks.scope = { kind: 'GLOBAL' };
+        mocks.readsAllStores = true;
         mocks.listProps = undefined;
         mocks.api.mutate.mockResolvedValue({});
         queryClient = new QueryClient();
@@ -104,6 +113,9 @@ describe('CollectionListPage', () => {
         ['a sorted list', { sort: '-name' }, {}, true],
         ['a filter of the URL', { filters: [{ id: 'name', value: {} }] }, {}, true],
         ['a saved filter', {}, { columnFilters: [{ id: 'name', value: {} }] }, true],
+        ['a page that is no number', { page: { a: 1 } }, {}, true],
+        ['a negative page', { page: -1 }, {}, true],
+        ['page zero, which the list shows as the first', { page: 0 }, {}, false],
         ['a saved filter that the URL clears', { filters: [] }, { columnFilters: [{}] }, false],
     ])(
         'allows a reorder only where the rows have their own order: %s',
@@ -124,10 +136,42 @@ describe('CollectionListPage', () => {
         expect(mocks.toast.success).not.toHaveBeenCalled();
     });
 
-    it('opens a link with one expanded collection, which the router parses to a number', async () => {
-        const validateSearch = Route.options.validateSearch as (s: object) => { expanded?: string };
-        expect(validateSearch({ expanded: 5, search: 'x' })).toEqual({ expanded: '5', search: 'x' });
-        await render(validateSearch({ expanded: 5 }));
-        expect(mocks.listProps).toBeDefined();
+    it('reloads nothing when the server refuses the move', async () => {
+        mocks.api.mutate.mockRejectedValue({ extensions: { code: 'FORBIDDEN' } });
+        await render({});
+        await expect(mocks.listProps.onReorder(0, 1, rows[0], rows)).rejects.toBeDefined();
+        expect(mocks.reload).not.toHaveBeenCalled();
+    });
+
+    describe('URL params', () => {
+        const validateSearch = Route.options.validateSearch as (s: object) => Record<string, unknown>;
+
+        it.each([
+            ['numbers, as the router parses them', { expanded: 5, search: 123 }, '5', '123'],
+            ['text', { expanded: '5,6', search: 'x' }, '5,6', 'x'],
+            ['a word that the router parses to a boolean', { search: true }, undefined, 'true'],
+            ['objects', { expanded: { a: 1 }, search: { a: 1 } }, undefined, undefined],
+            ['lists and null', { expanded: [5], search: null }, undefined, undefined],
+        ])('keeps the text of %s', async (_, search, expanded, term) => {
+            const valid = validateSearch({ ...search, page: 2 });
+            expect(valid).toEqual({ expanded, search: term, page: 2 });
+            await render(valid);
+            // The list gets the same term, so it has all rows whenever a reorder is possible
+            expect(mocks.listProps.disableDragAndDrop).toBe(term !== undefined);
+        });
+    });
+
+    it('moves nothing in a Store when the index among all siblings is not known', async () => {
+        mocks.scope = { kind: 'STORE', storeId: '1' };
+        mocks.readsAllStores = false;
+        mocks.api.query.mockResolvedValue({ collections: { items: [], totalItems: 0 } });
+        await render({});
+        await expect(mocks.listProps.onReorder(0, 1, rows[0], rows)).rejects.toThrow('not visible');
+        expect(mocks.api.mutate).not.toHaveBeenCalled();
+        expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+
+        // No hidden sibling can be before the first place
+        await mocks.listProps.onReorder(2, 0, rows[2], rows);
+        expect(mocks.api.mutate.mock.calls[0][1].input).toMatchObject({ collectionId: '3', index: 0 });
     });
 });

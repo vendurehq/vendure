@@ -43,19 +43,29 @@ function drop(id: string, overId: string, topLevelOffset = 0) {
 
 describe('getDropPosition', () => {
     it.each([
-        ['down in its parent', 'A0', 'A1', { parentId: 'A', index: 1 }],
-        ['to the last loaded place in its parent', 'A0', 'A2', { parentId: 'A', index: 2 }],
-        ['after the last loaded child of another parent', 'A0', 'B2', { parentId: 'B', index: 3 }],
-        ['between the children of another parent', 'B0', 'A1', { parentId: 'A', index: 1 }],
-        ['on an expanded parent', 'A0', 'B', { parentId: 'B', index: 0 }],
+        ['down in its parent', 'A0', 'A1', { parentId: 'A', index: 1, previousId: 'A1', nextId: 'A2' }],
+        ['to the last loaded place in its parent', 'A0', 'A2', { parentId: 'A', index: 2, previousId: 'A2' }],
+        [
+            'after the last loaded child of another parent',
+            'A0',
+            'B2',
+            { parentId: 'B', index: 3, previousId: 'B2' },
+        ],
+        [
+            'between the children of another parent',
+            'B0',
+            'A1',
+            { parentId: 'A', index: 1, previousId: 'A0', nextId: 'A1' },
+        ],
+        ['on an expanded parent', 'A0', 'B', { parentId: 'B', index: 0, nextId: 'B0' }],
     ])('puts a child that is dropped %s where the user sees it', (_, id, over, expected) => {
         expect(drop(id, over)).toEqual(expected);
     });
 
     it('counts the top-level collections on the pages before', () => {
-        expect(drop('C', 'A', 20)).toEqual({ parentId: 'root', index: 20 });
-        expect(drop('A0', 'C', 20)).toEqual({ parentId: 'root', index: 23 });
-        expect(drop('A0', 'A1', 20)).toEqual({ parentId: 'A', index: 1 });
+        expect(drop('C', 'A', 20)).toEqual({ parentId: 'root', index: 20, nextId: 'A' });
+        expect(drop('A0', 'C', 20)).toEqual({ parentId: 'root', index: 23, previousId: 'C' });
+        expect(drop('A0', 'A1', 20)).toMatchObject({ parentId: 'A', index: 1 });
     });
 });
 

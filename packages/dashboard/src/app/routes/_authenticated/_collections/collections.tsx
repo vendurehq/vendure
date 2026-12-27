@@ -9,7 +9,10 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -31,9 +34,11 @@ import {
 import { CollectionContentsSheet } from './components/collection-contents-sheet.js';
 import {
     reloadMovedCollections,
+    useCollectionRowsScope,
     usePaginatedChildCollections,
 } from './hooks/use-paginated-child-collections.js';
 import { getDropPosition, isLoadMoreRow, type LoadMoreRow, withParent } from './utils/collection-drop.js';
+import { getIndexAmongAllSiblings } from './utils/sibling-index.js';
 
 function parseExpandedParam(expanded?: string): ExpandedState {
     if (!expanded) return {};
@@ -49,14 +54,22 @@ function serializeExpandedState(expanded: ExpandedState): string | undefined {
     return ids.length > 0 ? ids.join(',') : undefined;
 }
 
+/** The text of a URL param. The router parses `5` to a number, and also accepts objects, which have no text. */
+function toParamText(value: unknown): string | undefined {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+        ? String(value)
+        : undefined;
+}
+
 export const Route = createFileRoute('/_authenticated/_collections/collections')({
     component: CollectionListPage,
     loader: () => ({ breadcrumb: () => <Trans>Collections</Trans> }),
     validateSearch: (search: Record<string, unknown>) => {
         return {
             ...search,
-            // The router parses `?expanded=5` to a number
-            expanded: search.expanded ? String(search.expanded) : undefined,
+            // `ListPage` reads the term from here too, so the list and `canReorder` agree on it
+            search: toParamText(search.search),
+            expanded: toParamText(search.expanded),
         };
     },
 });
@@ -73,6 +86,9 @@ function CollectionListPage() {
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const queryClient = useQueryClient();
+    const { scope } = useScope();
+    const { hasGlobalPermissions } = usePermissions();
+    const { requestHeaders } = useCollectionRowsScope();
     const routeSearch = Route.useSearch();
     const navigate = useNavigate({ from: Route.fullPath });
     const [expanded, setExpandedState] = useState<ExpandedState>(() =>
@@ -81,11 +97,14 @@ function CollectionListPage() {
     const { search, page, perPage, sort, filters } = routeSearch as Record<string, unknown>;
     const tableSettings = useUserSettings().settings.tableSettings?.[PAGE_ID];
     // `restoreOnBack` keeps the term in the URL
-    const searchTerm = String(search ?? '');
-    const topLevelOffset = (Number(page ?? 1) - 1) * Number(perPage ?? tableSettings?.pageSize ?? 10);
+    const searchTerm = toParamText(search) ?? '';
+    // As `ListPage` reads them
+    const pageNumber = page ? Number.parseInt(toParamText(page) ?? '') : 1;
+    const pageSize = perPage ? Number.parseInt(toParamText(perPage) ?? '') : (tableSettings?.pageSize ?? 10);
+    const topLevelOffset = (pageNumber - 1) * pageSize;
     // In another order, or without some of the siblings, the place of a drop has no index on the server
     const columnFilters = Array.isArray(filters) ? filters : (tableSettings?.columnFilters ?? []);
-    const canReorder = !searchTerm && !sort && columnFilters.length === 0;
+    const canReorder = !searchTerm && !sort && columnFilters.length === 0 && topLevelOffset >= 0;
 
     const setExpanded = useCallback(
         (updater: ExpandedState | ((prev: ExpandedState) => ExpandedState)) => {
@@ -191,7 +210,12 @@ function CollectionListPage() {
                 throw new Error('Unable to determine parent collection ID');
             }
 
-            const { parentId: targetParentId, index } = getDropPosition({
+            const {
+                parentId: targetParentId,
+                index,
+                previousId,
+                nextId,
+            } = getDropPosition({
                 item,
                 target: rows[newIndex] as Collection,
                 rows,
@@ -206,15 +230,37 @@ function CollectionListPage() {
                 throw new Error('Circular reference detected');
             }
 
+            // All Stores lists every sibling. In a Store or for a Seller, only the first place is sure.
+            const canHideSiblings = !!scope && scope.kind !== 'GLOBAL';
+            const serverIndex =
+                canHideSiblings && index > 0
+                    ? await getIndexAmongAllSiblings({
+                          itemId: item.id,
+                          parentId: targetParentId,
+                          previousId,
+                          nextId,
+                          readsAllStores: hasGlobalPermissions(['ReadCatalog', 'ReadCollection']),
+                          requestHeaders,
+                      })
+                    : index;
+            if (serverIndex === undefined) {
+                throw new Error(
+                    'Unable to determine the position among collections that are not visible here',
+                );
+            }
+
             const reload = () =>
                 reloadMovedCollections(queryClient, [sourceParentId, targetParentId], [item.id]);
             try {
                 await api.mutate(moveCollectionDocument, {
-                    input: { collectionId: item.id, parentId: targetParentId, index },
+                    input: { collectionId: item.id, parentId: targetParentId, index: serverIndex },
                 });
             } catch (error) {
-                // The server may have moved it, when only the answer was lost
-                void reload();
+                // The server checks the permission before the move. After another error it may have moved
+                // the collection, for example when only the answer was lost.
+                if (!isForbiddenError(error)) {
+                    void reload();
+                }
                 throw error;
             }
 

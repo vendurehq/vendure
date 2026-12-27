@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
@@ -1058,16 +1058,132 @@ test.describe('Collection reorder on a later page', () => {
         await page.goto('/collections?perPage=2&page=2');
         const handles = page.getByRole('button', { name: /^Reorder / });
         await expect(handles).toHaveCount(2);
-        await handles.first().focus();
-        await page.keyboard.press('Space');
-        const status = page.getByText(/^Draggable item (\S+) was moved over droppable area (?!\1\.)/);
-        // dnd-kit listens for the arrow keys a moment after the pick-up, so a key at once is lost
-        await expect(async () => {
-            if (!(await status.count())) await page.keyboard.press('ArrowDown');
-            await expect(status).toBeAttached({ timeout: 500 });
-        }).toPass({ timeout: 10_000 });
-        await page.keyboard.press('Space');
+        await dropBelow(page, handles.first(), 1);
         // The first row of page two is at index 2, and goes one place down
         await expect.poll(() => input?.index).toBe(3);
     });
 });
+
+// The server counts all siblings of a collection. A Store does not list those of other Stores.
+test.describe('Collection reorder in a Store with hidden siblings', () => {
+    // They change the order of the same children
+    test.describe.configure({ mode: 'default' });
+
+    const stamp = Date.now().toString(36);
+    const storeCode = `e2e-hidden-${stamp}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let parentId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+        const otherStoreCode = `e2e-other-${stamp}`;
+        const otherStoreId = await fixtures.createStore(otherStoreCode);
+        const create = async (name: string, store?: string) => {
+            const { createCollection } = await fixtures.gql(
+                `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+                {
+                    input: {
+                        parentId,
+                        filters: [],
+                        translations: [
+                            { languageCode: 'en', name, slug: `${name}-${stamp}`, description: '' },
+                        ],
+                    },
+                },
+                store,
+            );
+            return createCollection.id as string;
+        };
+        parentId = await create(`hidden-parent-${stamp}`);
+        await fixtures.gql(
+            `mutation ($input: SetCollectionsStoreListingInput!) { setCollectionsStoreListing(input: $input) { id } }`,
+            { input: { collectionIds: [parentId], storeIds: [storeId, otherStoreId], status: 'LISTED' } },
+        );
+        for (const name of ['hidden-1', 'hidden-2']) await create(name, otherStoreCode);
+        for (const name of ['shown-a', 'shown-b', 'shown-c']) await create(name, storeCode);
+    });
+
+    test.afterAll(async () => {
+        await fixtures.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id: parentId });
+        await fixtures.cleanUp();
+    });
+
+    const children = async (store?: string) => {
+        const { collections } = await fixtures.gql(
+            `query ($id: String!) { collections(options: { filter: { parentId: { eq: $id } } }) { items { name } } }`,
+            { id: parentId },
+            store,
+        );
+        return collections.items.map((item: { name: string }) => item.name);
+    };
+    const shownRows = (page: Page) => page.getByRole('link', { name: /^shown-/ });
+    const treeUrl = () => `/collections?perPage=100&expanded=${encodeURIComponent(`"${parentId}"`)}`;
+
+    test('puts the collection where a global administrator dropped it', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-hidden-global-${stamp}`,
+            ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+            { kind: 'GLOBAL' },
+        );
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            await page.goto(treeUrl());
+            await setDashboardScope(page, { kind: 'STORE', storeId });
+            await expect(shownRows(page)).toHaveText(['shown-a', 'shown-b', 'shown-c']);
+            await expect(page.getByRole('link', { name: /^hidden-\d/ })).toHaveCount(0);
+            await dropBelow(page, page.getByRole('button', { name: 'Reorder shown-a' }), 1);
+            await expect(page.getByText('Collection position updated')).toBeVisible();
+            expect(await children()).toEqual(['hidden-1', 'hidden-2', 'shown-b', 'shown-a', 'shown-c']);
+            await expect(shownRows(page)).toHaveText(['shown-b', 'shown-a', 'shown-c']);
+        } finally {
+            await close();
+        }
+    });
+
+    test('moves nothing for a Store administrator who cannot know the position', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-hidden-admin-${stamp}`,
+            ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+            { kind: 'STORE', storeId },
+        );
+        // Its own starting order, so that it does not need the test above
+        const before = await children();
+        const [first, second, third] = await children(storeCode);
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            await page.goto(treeUrl());
+            await expect(shownRows(page)).toHaveText([first, second, third]);
+            await dropBelow(page, page.getByRole('button', { name: `Reorder ${first}` }), 1);
+            await expect(page.getByText('Failed to update collection position')).toBeVisible();
+            await expect(shownRows(page)).toHaveText([first, second, third]);
+            expect(await children()).toEqual(before);
+
+            // The last place is the last one with the hidden collections too
+            await dropBelow(page, page.getByRole('button', { name: `Reorder ${first}` }), 2);
+            await expect(page.getByText('Collection position updated')).toBeVisible();
+            expect(await children(storeCode)).toEqual([second, third, first]);
+            await expect(shownRows(page)).toHaveText([second, third, first]);
+        } finally {
+            await close();
+        }
+    });
+});
+
+/** Picks up a row with the keyboard, and drops it `count` rows further down. */
+async function dropBelow(page: Page, handle: Locator, count: number) {
+    await handle.focus();
+    await page.keyboard.press('Space');
+    const status = page.getByText(/^Draggable item \S+ was moved over droppable area/);
+    await expect(status).toBeAttached();
+    for (let i = 0; i < count; i++) {
+        const before = await status.textContent();
+        // dnd-kit listens for the arrow keys a moment after the pick-up, so a key at once is lost
+        await expect(async () => {
+            if ((await status.textContent()) === before) await page.keyboard.press('ArrowDown');
+            await expect(status).not.toHaveText(before ?? '', { timeout: 500 });
+        }).toPass({ timeout: 10_000 });
+    }
+    await page.keyboard.press('Space');
+}

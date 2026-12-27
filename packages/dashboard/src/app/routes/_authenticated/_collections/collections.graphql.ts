@@ -160,6 +160,19 @@ export const moveCollectionDocument = graphql(`
     }
 `);
 
+export const collectionPositionsDocument = graphql(`
+    query CollectionPositions($options: CollectionListOptions) {
+        collections(options: $options) {
+            items {
+                id
+                parentId
+                position
+            }
+            totalItems
+        }
+    }
+`);
+
 export const collectionListForMoveDocument = graphql(`
     query CollectionListForMove($options: CollectionListOptions) {
         collections(options: $options) {
