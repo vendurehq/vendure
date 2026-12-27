@@ -33,6 +33,9 @@ test.describe('Navigation journeys', () => {
         const { steps, restored } = await productJourney(browser, data, data.allStores, 0);
         expect(steps).toHaveLength(5);
         expect(restored).toMatchObject({ url: true, rows: true, scope: true });
+        expect(restored.scrollAfter).toBe(restored.scrollBefore);
+        expect(restored.focusBefore).toContain('row ');
+        expect(restored.focusAfter).toBe(restored.focusBefore);
         const back = steps.find(s => s.step.startsWith('Back'));
         const url = new URL(back?.record.end.url ?? '', 'http://localhost');
         expect(url.searchParams.get('page')).toBe('2');

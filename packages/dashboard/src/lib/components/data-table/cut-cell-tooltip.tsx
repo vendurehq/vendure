@@ -45,7 +45,10 @@ function isCut(cell: HTMLElement): boolean {
  * under the row link, which covers the row, so the cell is found by the
  * pointer position. One tooltip serves the whole table.
  */
-export function CutCellTooltip({ children }: Readonly<{ children: React.ReactNode }>) {
+export function CutCellTooltip({
+    ref,
+    children,
+}: Readonly<{ ref?: React.Ref<HTMLDivElement>; children: React.ReactNode }>) {
     const [cell, setCell] = React.useState<HTMLElement | null>(null);
     const current = React.useRef<HTMLElement | null>(null);
     const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -74,6 +77,7 @@ export function CutCellTooltip({ children }: Readonly<{ children: React.ReactNod
 
     return (
         <div
+            ref={ref}
             className="contents"
             onPointerMove={onPointerMove}
             onPointerLeave={() => show(null, 0)}

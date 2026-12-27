@@ -1,9 +1,10 @@
 import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LS_KEY_ACTIVE_SCOPE } from '../storage-keys.js';
+import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../storage-keys.js';
 
 import { api, WITHOUT_SCOPE_HEADERS } from './api.js';
+import { getContentLanguageHeaders } from './content-language-headers.js';
 
 const { storeHeaderKey, sellerHeaderKey, marketCodeKey } = uiConfig.api;
 
@@ -63,5 +64,29 @@ describe('api request headers', () => {
         expect(headers.get(sellerHeaderKey)).toBe('7');
         expect(headers.get(storeHeaderKey)).toBeNull();
         expect(headers.get(marketCodeKey)).toBeNull();
+    });
+
+    it.each([
+        { name: 'the saved content language', saved: { contentLanguage: 'fr' }, expected: 'fr' },
+        { name: 'no language without a saved one', saved: undefined, expected: null },
+    ])('sends $name with an ordinary request', async ({ saved, expected }) => {
+        if (saved) {
+            localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify(saved));
+        }
+        await api.query('query { ok }');
+        expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('languageCode')).toBe(expected);
+    });
+
+    it("sends a request's own content language instead of the saved one, and not the marker", async () => {
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '2' }));
+        localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify({ contentLanguage: 'en' }));
+        const languageHeaders = getContentLanguageHeaders('de');
+        await api.query('query { ok }', undefined, languageHeaders);
+        expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('languageCode')).toBe('de');
+        const headers = sentHeaders();
+        expect(headers.get(storeHeaderKey)).toBe('2');
+        for (const key of Object.keys(languageHeaders)) {
+            expect(headers.get(key)).toBeNull();
+        }
     });
 });
