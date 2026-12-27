@@ -244,10 +244,14 @@ function ManageProductVariants() {
     // the payload, the duplicate pre-check) must see in-flight overlays set earlier in
     // the same tick, before React has re-rendered with the new state.
     const optionCellStateRef = useRef<Record<string, OptionCellState>>({});
-    // Monotonic request token per cell. A handler only applies its state changes while
+    const lastTokenRef = useRef(0);
+    // The latest request token per cell. A handler only applies its state changes while
     // its token is still the latest for that cell, so an older overlapping request can
     // never revert or overwrite a newer selection.
     const requestTokenRef = useRef<Record<string, number>>({});
+    // The token of the newest accepted request per scope and variant. A response has the options
+    // of all groups, so an older one must not replace those of a newer one, also from another cell.
+    const savedTokenRef = useRef<Record<string, number>>({});
 
     // Single writer for both the ref mirror and React state so they never diverge.
     const updateCellState = (
@@ -326,7 +330,7 @@ function ManageProductVariants() {
     // dropped so the select reverts to the server value and the reason is surfaced.
     const assignOptionToVariant = async (variant: Variant, groupId: string, optionId: string) => {
         const cellKey = getCellKey(variant.id, groupId);
-        const token = (requestTokenRef.current[cellKey] ?? 0) + 1;
+        const token = ++lastTokenRef.current;
         requestTokenRef.current[cellKey] = token;
         const isCurrent = () => requestTokenRef.current[cellKey] === token;
 
@@ -370,21 +374,25 @@ function ManageProductVariants() {
 
         // Store the saved options at once: a newer selection that the server refuses reverts to
         // them, also when the refetch is slow or fails.
-        queryClient.setQueryData<ResultOf<typeof productDetailWithVariantsDocument>>(
-            getQueryKey(id, localQueryKey),
-            data =>
-                data?.product
-                    ? {
-                          ...data,
-                          product: {
-                              ...data.product,
-                              variants: data.product.variants.map(v =>
-                                  v.id === saved.id ? { ...v, options: saved.options } : v,
-                              ),
-                          },
-                      }
-                    : data,
-        );
+        const savedKey = `${localQueryKey}:${saved.id}`;
+        if (token > (savedTokenRef.current[savedKey] ?? 0)) {
+            savedTokenRef.current[savedKey] = token;
+            queryClient.setQueryData<ResultOf<typeof productDetailWithVariantsDocument>>(
+                getQueryKey(id, localQueryKey),
+                data =>
+                    data?.product
+                        ? {
+                              ...data,
+                              product: {
+                                  ...data.product,
+                                  variants: data.product.variants.map(v =>
+                                      v.id === saved.id ? { ...v, options: saved.options } : v,
+                                  ),
+                              },
+                          }
+                        : data,
+            );
+        }
 
         // A newer selection superseded this one while it was in flight — leave its state.
         if (!isCurrent()) {
