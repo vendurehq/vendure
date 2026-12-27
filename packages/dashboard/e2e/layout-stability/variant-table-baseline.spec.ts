@@ -20,6 +20,8 @@ const LENGTHS = [1, 5, 10];
 /** How much slower than the machine the page runs. */
 const CPU_SLOWDOWNS = [1, 4];
 const TAB_PRESSES = 30;
+/** How the page draws its rows, for the output. Change it together with the page. */
+const RENDERING = 'current';
 
 interface Fixture {
     variants: number;
@@ -334,6 +336,8 @@ function summary(samples: Array<{ condition: string; metrics?: Metrics }>) {
     const cell = (values: number[]) =>
         [50, 95].map(p => Math.round(percentile(values, p) * 10) / 10).join(' / ');
     return [
+        `Rendering: ${RENDERING}`,
+        '',
         `| Condition | n | ${names.join(' | ')} |`,
         `| --- | --: |${' --: |'.repeat(names.length)}`,
         ...conditions.map(condition => {
@@ -384,6 +388,7 @@ test('variant table baseline', async ({ page, browser }, testInfo) => {
     }
     fs.writeFileSync(path.join(dir, 'summary.md'), summary(samples));
     const environment = {
+        rendering: RENDERING,
         revision: process.env.VARIANT_TABLE_REVISION ?? 'unknown',
         browser: `${browser.browserType().name()} ${browser.version()}`,
         viewport: testInfo.project.use.viewport,

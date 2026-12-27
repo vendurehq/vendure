@@ -16,7 +16,7 @@ CI=true VARIANT_TABLE_SAMPLES=10 VARIANT_TABLE_OUTPUT=/path/outside/the/reposito
     --project=layout-stability --workers=1 --retries=0 --reporter=list
 ```
 
-The output folder then contains `summary.md` (p50 / p95 of each number), `samples.json` and `environment.json`. Do not commit them.
+The output folder then contains `summary.md` (the measured rendering, and p50 / p95 of each number), `samples.json` and `environment.json`. Do not commit them.
 
 ## Protocol
 
@@ -35,7 +35,7 @@ The trial compared three ways to draw the rows in one build:
 - **Memo**: each row is a memoized component.
 - **Virtual**: memoized rows with TanStack Virtual 3.13.18. It draws the rows on the screen, 8 more on each side, and the row that has the focus with its two neighbours. Spacer rows hold the place of the others.
 
-Memo and Virtual were a prototype. They are not in the repository.
+Memo and Virtual were a prototype that is not in the repository. **Only the Current columns can be measured again from this repository.** The Memo and Virtual columns are a record of this trial. The spec measures the rows of the revision that it runs on, and writes `"rendering": "current"` to `environment.json` and `summary.md`.
 
 | | |
 | --- | --- |
@@ -112,14 +112,14 @@ The behavior of an edit does not depend on how the rows are drawn. `tests/catalo
 
 - A late answer: the new option and a spinner show at once, the focus stays, and the check mark comes with the answer.
 - A refused change: the select goes back to the option that the server has, and the user can try again.
-- Two changes of one select: the select shows what the server saved when it accepts the first change and refuses the second, in both orders of the answers. This was wrong before: the select went back to the option that the page had loaded.
+- Two changes of one select: the select shows what the server saved when it accepts the first change and refuses the second, in both orders of the answers. An answer that comes late does not replace the options of a newer save, also when the two changes are in different option groups.
 - The save sends only the id and the options of the variant. Stock, prices and payments are not part of it, and this work did not change how they are saved.
 
 In the check with 500 variants, a refused edit also went back correctly in the virtual table while its row was not in the page.
 
 ## Decision
 
-The page keeps the current rows. Virtual rows make a large table much faster to open and to edit, but they need a new runtime dependency, and the browser can no longer find or copy the rows that are not on the screen. A later change can use them for this page. It then needs fixed column widths. Nothing here gives a reason to change the shared `DataTable`.
+The page keeps the current rows. In the trial, virtual rows made a large table much faster to open and to edit. But they need a new runtime dependency, and the browser can then not find or copy the rows that are not on the screen. A later change can use them for this page. It then needs fixed column widths. Nothing here gives a reason to change the shared `DataTable`.
 
 ## Limits
 
