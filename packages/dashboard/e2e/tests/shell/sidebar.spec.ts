@@ -279,15 +279,44 @@ test.describe('Keyboard shortcuts', () => {
     });
 
     test('takes only ⌘K on an Apple platform', async ({ page }) => {
-        await page.addInitScript(() =>
-            Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }),
-        );
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+            Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+        });
         await openHome(page);
         await page.keyboard.press('Control+k');
+        // Two frames, so that a palette which Ctrl+K opened is drawn
+        await page.evaluate(
+            () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        await expect(palette(page)).toBeHidden();
         await page.keyboard.press('Meta+k');
-        // Ctrl+K would have opened the palette, and ⌘K closed it again
         await expect(palette(page)).toBeVisible();
+        await page.keyboard.press('Meta+k');
+        await expect(palette(page)).toBeHidden();
     });
+
+    for (const [platform, mod] of [
+        ['MacIntel', 'Meta'],
+        ['Linux x86_64', 'Control'],
+    ]) {
+        test(`names the ${mod} key on the search field and on its icon button`, async ({ page }) => {
+            await page.addInitScript(value => {
+                Object.defineProperty(navigator, 'platform', { get: () => value });
+                Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+            }, platform);
+            await openHome(page);
+            const search = sidebar(page).locator('[aria-keyshortcuts]');
+            const field = sidebar(page).locator('[data-slot="search-trigger"]');
+            await expect(field).toBeVisible();
+            await expect(search).toHaveCount(1);
+            await expect(search).toHaveAttribute('aria-keyshortcuts', `${mod}+K`);
+            await page.keyboard.press(`${mod}+b`);
+            await expect(field).toHaveCount(0);
+            await expect(search).toHaveCount(1);
+            await expect(search).toHaveAttribute('aria-keyshortcuts', `${mod}+K`);
+        });
+    }
 
     test('keeps the keys in an editor and in an open dialog', async ({ page }) => {
         await page.goto('/products/1');

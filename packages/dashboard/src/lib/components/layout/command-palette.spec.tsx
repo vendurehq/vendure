@@ -626,12 +626,25 @@ describe('command palette sources', () => {
             expect(document.activeElement).toBe(main);
         });
 
-        it('changes the state once while the keys are held', async () => {
+        it('changes the state once for each press, however long the keys are held', async () => {
             render();
-            await press('k', { ctrlKey: true });
-            await press('k', { ctrlKey: true, repeat: true });
-            await press('k', { ctrlKey: true, repeat: true });
-            expect(palette()).not.toBeNull();
+            const isOpen = () => palette() !== null;
+            const release = () =>
+                act(() => {
+                    (document.activeElement ?? document.body).dispatchEvent(
+                        new KeyboardEvent('keyup', { key: 'k', ctrlKey: true, bubbles: true }),
+                    );
+                });
+            for (const expected of [true, false, true]) {
+                await press('k', { ctrlKey: true });
+                expect(isOpen()).toBe(expected);
+                await press('k', { ctrlKey: true, repeat: true });
+                expect(isOpen()).toBe(expected);
+                await press('k', { ctrlKey: true, repeat: true });
+                expect(isOpen()).toBe(expected);
+                release();
+                expect(isOpen()).toBe(expected);
+            }
         });
 
         it('does nothing during text composition', async () => {

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,7 +38,12 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         SidebarGroupLabel: passThrough('div'),
         SidebarMenu: passThrough('div'),
         SidebarMenuAction: passThrough('button'),
-        SidebarMenuButton: passThrough('div'),
+        SidebarMenuButton: ({
+            children,
+            'aria-keyshortcuts': keys,
+        }: Pick<React.ComponentProps<'button'>, 'children' | 'aria-keyshortcuts'>) => (
+            <div aria-keyshortcuts={keys}>{children}</div>
+        ),
         SidebarMenuFlyout: passThrough('div'),
         SidebarMenuFlyoutContent: passThrough('div'),
         SidebarMenuFlyoutItem: passThrough('div'),
@@ -60,6 +66,7 @@ vi.mock('@/vdb/components/ui/collapsible.js', () => {
     };
 });
 
+vi.mock('@/vdb/hooks/use-mobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({ settings: {} }) }));
 
 vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
@@ -321,7 +328,6 @@ describe('NavMain', () => {
             const search = markup.indexOf('data-slot="search-trigger"');
             expect(search).toBeGreaterThan(-1);
             expect(search).toBeLessThan(markup.indexOf('>Insights<'));
-            expect(markup).toContain('aria-keyshortcuts="Control+K"');
             expect(markup).toContain('<kbd');
         });
 
@@ -331,6 +337,33 @@ describe('NavMain', () => {
             expect(markup).not.toContain('data-slot="search-trigger"');
             expect(markup.indexOf('>Search<')).toBeGreaterThan(-1);
             expect(markup.indexOf('>Search<')).toBeLessThan(markup.indexOf('>Insights<'));
+        });
+
+        // Rendered in the client: static markup never knows the platform.
+        it.each([
+            ['expanded', 'MacIntel', 'Meta+K'],
+            ['expanded', 'Linux x86_64', 'Control+K'],
+            ['collapsed', 'MacIntel', 'Meta+K'],
+            ['collapsed', 'Linux x86_64', 'Control+K'],
+        ])('names the key of the platform: %s sidebar on %s', (state, platform, keys) => {
+            vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+            const platformSpy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+            sidebarMock.state = state;
+            useDashboardUserContextMock.mockReturnValue({ ctx: makeCtx(), ready: true });
+            const container = document.createElement('div');
+            const root = createRoot(container);
+            act(() =>
+                root.render(
+                    <CommandPaletteContext.Provider value={() => undefined}>
+                        <NavMain items={vanillaConfig()} />
+                    </CommandPaletteContext.Provider>,
+                ),
+            );
+            const named = [...container.querySelectorAll('[aria-keyshortcuts]')];
+            expect(named.map(element => element.getAttribute('aria-keyshortcuts'))).toEqual([keys]);
+            act(() => root.unmount());
+            platformSpy.mockRestore();
+            vi.unstubAllGlobals();
         });
 
         it('is left out without a command palette', () => {
