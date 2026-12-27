@@ -87,6 +87,13 @@ export class I18nService implements OnModuleInit, ConfigurableOperationTranslato
                     loadPath: path.join(__dirname, 'messages/{{lng}}.json'),
                     jsonIndent: 2,
                 },
+                // Vendure language codes use underscores (pt_BR, zh_Hans), which
+                // are not valid BCP 47 tags. Without this, i18next-icu passes
+                // them to Intl, which throws, and the raw ICU message is
+                // returned unformatted.
+                i18nFormat: {
+                    parseLngForICU: (lng: string) => lng.replace(/_/g, '-'),
+                },
             });
     }
 

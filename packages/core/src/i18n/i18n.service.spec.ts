@@ -46,6 +46,13 @@ describe('I18nService', () => {
         expect(match).toBe('en');
     });
 
+    // https://github.com/vendurehq/vendure/issues/6680
+    it('formats ICU messages for underscore language codes (pt_BR)', () => {
+        const message = i18next.t('message.country-used-in-addresses', { lng: 'pt_BR', count: 2 });
+        expect(message).not.toContain('{count, plural');
+        expect(message).toContain('2 Addresses');
+    });
+
     it('addTranslation updates both the public and the cached supportedLngs', () => {
         // `zz` has no bundled message file, so it is only supported once registered.
         expect(i18next.options.supportedLngs).not.toContain('zz');
