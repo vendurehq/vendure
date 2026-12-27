@@ -172,24 +172,19 @@ export const collectionSiblingsDocument = graphql(`
             parentId
             parent {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 children {
                     id
                     position
+                    owner {
+                        kind
+                        storeId
+                    }
                 }
             }
-        }
-    }
-`);
-
-export const collectionPositionsDocument = graphql(`
-    query CollectionPositions($options: CollectionListOptions) {
-        collections(options: $options) {
-            items {
-                id
-                parentId
-                position
-            }
-            totalItems
         }
     }
 `);

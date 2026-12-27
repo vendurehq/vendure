@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ExpandedState, getExpandedRowModel } from '@tanstack/react-table';
 import { TableOptions } from '@tanstack/table-core';
-import { ResultOf } from 'gql.tada';
+import { ResultOf, VariablesOf } from 'gql.tada';
 import { Folder, FolderOpen, PlusIcon } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
@@ -81,6 +81,22 @@ const CHILDREN_PAGE_SIZE = 20;
 
 type CollectionOrLoadMore = Collection | LoadMoreRow;
 
+async function moveOnServer(
+    input: VariablesOf<typeof moveCollectionDocument>['input'],
+    reload: () => Promise<unknown>,
+) {
+    try {
+        await api.mutate(moveCollectionDocument, { input });
+    } catch (error) {
+        // The server checks the permission before the move. After another error it may have moved
+        // the collection, for example when only the answer was lost.
+        if (!isForbiddenError(error)) {
+            void reload();
+        }
+        throw error;
+    }
+}
+
 function CollectionListPage() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
@@ -108,6 +124,13 @@ function CollectionListPage() {
 
     // Not when there is one Store: the server then lists only that Store's collections in All Stores
     const listsAllSiblings = scope?.kind === 'GLOBAL' && !isScopeLoading && !store;
+    // A Seller may edit no collections, also with a global role
+    const canEditInScope = scope?.kind === 'GLOBAL' || scope?.kind === 'STORE';
+    const moveAccess = {
+        storeId: canEditInScope ? (scope.storeId ?? store?.id) : undefined,
+        editsAllStores: canEditInScope && hasGlobalPermissions(['UpdateCatalog', 'UpdateCollection']),
+        readsAllStores: hasGlobalPermissions(['ReadCatalog', 'ReadCollection']),
+    };
 
     const setExpanded = useCallback(
         (updater: ExpandedState | ((prev: ExpandedState) => ExpandedState)) => {
@@ -216,8 +239,7 @@ function CollectionListPage() {
             const {
                 parentId: targetParentId,
                 index,
-                previousId,
-                nextId,
+                ...neighbors
             } = getDropPosition({
                 item,
                 target: rows[newIndex] as Collection,
@@ -237,33 +259,26 @@ function CollectionListPage() {
                 reloadMovedCollections(queryClient, [sourceParentId, targetParentId], [item.id]);
             const serverIndex = await getServerIndex({
                 index,
+                ...neighbors,
+                ...moveAccess,
                 listsAllSiblings,
                 itemId: item.id,
                 sourceParentId,
                 parentId: targetParentId,
-                previousId,
-                nextId,
-                readsAllStores: hasGlobalPermissions(['ReadCatalog', 'ReadCollection']),
                 requestHeaders,
             });
-            if (serverIndex === undefined) {
-                // The page can be out of date, and the next try then has the new rows
+            if (serverIndex === 'stale') {
+                // The next try then has the new rows
                 void reload();
+            }
+            if (typeof serverIndex !== 'number') {
                 throw new Error('Unable to determine the position among all siblings');
             }
 
-            try {
-                await api.mutate(moveCollectionDocument, {
-                    input: { collectionId: item.id, parentId: targetParentId, index: serverIndex },
-                });
-            } catch (error) {
-                // The server checks the permission before the move. After another error it may have moved
-                // the collection, for example when only the answer was lost.
-                if (!isForbiddenError(error)) {
-                    void reload();
-                }
-                throw error;
-            }
+            await moveOnServer(
+                { collectionId: item.id, parentId: targetParentId, index: serverIndex },
+                reload,
+            );
 
             applyMove(withParent(item, targetParentId, rows), sourceParentId, targetParentId, index);
             const topLevelList = reload();

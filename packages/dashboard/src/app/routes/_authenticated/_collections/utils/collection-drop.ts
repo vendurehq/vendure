@@ -24,10 +24,11 @@ export function isLoadMoreRow(row: object): row is LoadMoreRow {
  * The parent and the index that a dropped row gets, among the siblings that the page can list. The
  * tree does not have all of them: a "Load more" row stands for the children after the loaded ones,
  * and `topLevelOffset` is the number of top-level collections on the pages before this one.
- * `previousId` and `nextId` are the siblings around the place, when they are in the tree.
+ * `previousId` and `nextId` are the siblings around the place, when they are in the tree. `isTied`
+ * means that these two have the same position.
  * `target` is the row that the user dropped on. It is never a "Load more" row, which takes no drops.
  */
-export function getDropPosition<T extends HierarchicalItem>({
+export function getDropPosition<T extends HierarchicalItem & { position?: number }>({
     item,
     target,
     rows,
@@ -41,7 +42,7 @@ export function getDropPosition<T extends HierarchicalItem>({
     expanded: ExpandedState;
     sourceParentId: string;
     topLevelOffset: number;
-}): { parentId: string; index: number; previousId?: string; nextId?: string } {
+}): { parentId: string; index: number; previousId?: string; nextId?: string; isTied: boolean } {
     const items = rows.filter((row): row is T => !isLoadMoreRow(row));
     const indices = { oldIndex: items.indexOf(item), newIndex: items.indexOf(target) };
     const position: TargetPosition = calculateDragTargetPosition({
@@ -65,11 +66,14 @@ export function getDropPosition<T extends HierarchicalItem>({
     const isTopLevel = !items.some(({ id }) => id === parentId);
     // The count of children in the row of the parent can be higher than that of the loaded ones
     const place = Math.min(index, loaded.length);
+    const previous = loaded[place - 1];
+    const next = loaded[place];
     return {
         parentId,
         index: isTopLevel ? index + topLevelOffset : index,
-        previousId: loaded[place - 1]?.id,
-        nextId: loaded[place]?.id,
+        previousId: previous?.id,
+        nextId: next?.id,
+        isTied: previous?.position !== undefined && previous.position === next?.position,
     };
 }
 

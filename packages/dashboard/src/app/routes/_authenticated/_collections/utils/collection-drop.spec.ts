@@ -59,12 +59,12 @@ describe('getDropPosition', () => {
         ],
         ['on an expanded parent', 'A0', 'B', { parentId: 'B', index: 0, nextId: 'B0' }],
     ])('puts a child that is dropped %s where the user sees it', (_, id, over, expected) => {
-        expect(drop(id, over)).toEqual(expected);
+        expect(drop(id, over)).toEqual({ ...expected, isTied: false });
     });
 
     it('counts the top-level collections on the pages before', () => {
-        expect(drop('C', 'A', 20)).toEqual({ parentId: 'root', index: 20, nextId: 'A' });
-        expect(drop('A0', 'C', 20)).toEqual({ parentId: 'root', index: 23, previousId: 'C' });
+        expect(drop('C', 'A', 20)).toMatchObject({ parentId: 'root', index: 20, nextId: 'A' });
+        expect(drop('A0', 'C', 20)).toMatchObject({ parentId: 'root', index: 23, previousId: 'C' });
         expect(drop('A0', 'A1', 20)).toMatchObject({ parentId: 'A', index: 1 });
     });
 });

@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
     toast: { success: vi.fn(), error: vi.fn() },
     listProps: undefined as any,
     settings: {} as Record<string, unknown>,
-    scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string },
-    readsAllStores: true,
+    scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string; sellerId?: string },
+    globalPermissions: ['ReadCatalog', 'UpdateCatalog'],
     store: undefined as { id: string } | undefined,
     applyMove: vi.fn(),
     reload: vi.fn(),
@@ -24,7 +24,9 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({ scope: mocks.scope, store: mocks.store, isLoading: false }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
-    usePermissions: () => ({ hasGlobalPermissions: () => mocks.readsAllStores }),
+    usePermissions: () => ({
+        hasGlobalPermissions: (names: string[]) => names.some(p => mocks.globalPermissions.includes(p)),
+    }),
 }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/vdb/framework/page/list-page.js', () => ({
@@ -85,7 +87,7 @@ describe('CollectionListPage', () => {
         i18n.loadAndActivate({ locale: 'en', messages: {} });
         mocks.settings = {};
         mocks.scope = { kind: 'GLOBAL' };
-        mocks.readsAllStores = true;
+        mocks.globalPermissions = ['ReadCatalog', 'UpdateCatalog'];
         mocks.store = undefined;
         mocks.listProps = undefined;
         mocks.api.mutate.mockResolvedValue({});
@@ -165,18 +167,68 @@ describe('CollectionListPage', () => {
         });
     });
 
-    it('moves nothing in a Store when the index among all siblings is not known', async () => {
-        mocks.scope = { kind: 'STORE', storeId: '1' };
-        mocks.readsAllStores = false;
-        mocks.api.query.mockResolvedValue({ collections: { items: [], totalItems: 0 } });
-        await render({});
-        await expect(mocks.listProps.onReorder(0, 1, rows[0], rows)).rejects.toThrow('position among all');
-        expect(mocks.api.mutate).not.toHaveBeenCalled();
-        expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+    describe('for an administrator who may not edit the collections of all Stores', () => {
+        const owner = (storeId: string) => ({ kind: 'STORE', storeId });
+        const siblings = (parentStoreId: string, ids: string[]) => ({
+            item: { id: '1', parentId: 'root' },
+            neighbor: {
+                id: '2',
+                parentId: 'root',
+                parent: {
+                    id: 'root',
+                    owner: owner(parentStoreId),
+                    children: ids.map((id, i) => ({ id, position: i + 1, owner: owner('1') })),
+                },
+            },
+        });
+        const dropBetween = () => mocks.listProps.onReorder(0, 1, rows[0], rows);
 
-        // No hidden sibling can be before the first place
-        await mocks.listProps.onReorder(2, 0, rows[2], rows);
-        expect(mocks.api.mutate.mock.calls[0][1].input).toMatchObject({ collectionId: '3', index: 0 });
+        beforeEach(() => {
+            mocks.scope = { kind: 'STORE', storeId: '1' };
+            mocks.globalPermissions = ['ReadCatalog'];
+        });
+
+        it('moves a collection anywhere under a parent of the Store', async () => {
+            mocks.api.query.mockResolvedValue(siblings('1', ['1', '2', '3']));
+            await render({});
+            await dropBetween();
+            // In the Store: global read does not make the list complete for a user without global edit
+            expect(mocks.api.query.mock.calls[0][2]).toEqual({ store: '1' });
+            expect(mocks.api.mutate.mock.calls[0][1].input).toMatchObject({ collectionId: '1', index: 1 });
+            expect(mocks.toast.success).toHaveBeenCalledTimes(1);
+        });
+
+        it('moves and reloads nothing when another place would be possible', async () => {
+            mocks.api.query.mockResolvedValue(siblings('2', ['1', '2', '3']));
+            await render({});
+            await expect(dropBetween()).rejects.toThrow('position among all');
+            expect(mocks.api.mutate).not.toHaveBeenCalled();
+            expect(mocks.reload).not.toHaveBeenCalled();
+            expect(mocks.toast.success).not.toHaveBeenCalled();
+            expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+        });
+
+        it('reloads when the page is out of date', async () => {
+            mocks.api.query.mockResolvedValue({ ...siblings('1', ['1', '2', '3']), item: null });
+            await render({});
+            await expect(dropBetween()).rejects.toThrow('position among all');
+            expect(mocks.api.mutate).not.toHaveBeenCalled();
+            expect(mocks.reload).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            { kind: 'SELLER', sellerId: '5' },
+            { kind: 'SELLER', sellerId: '5', storeId: '1' },
+        ])('asks the server for nothing in a Seller scope, also with global permissions: %o', async scope => {
+            mocks.scope = scope;
+            mocks.store = { id: '1' };
+            mocks.globalPermissions = ['ReadCatalog', 'UpdateCatalog'];
+            await render({});
+            await expect(dropBetween()).rejects.toThrow('position among all');
+            await expect(mocks.listProps.onReorder(2, 0, rows[2], rows)).rejects.toThrow();
+            expect(mocks.api.query).not.toHaveBeenCalled();
+            expect(mocks.api.mutate).not.toHaveBeenCalled();
+        });
     });
 
     it('counts the siblings in All Stores only when the server uses the one Store there is', async () => {
