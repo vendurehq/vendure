@@ -329,6 +329,15 @@ describe('PaginatedListDataTable', () => {
         const forbidden = Object.assign(new Error('Forbidden'), { extensions: { code: 'FORBIDDEN' } });
         const fern = { products: { items: [{ id: '2', name: 'Fern' }], totalItems: 30 } };
         const ivy = { products: { items: [{ id: '3', name: 'Ivy' }], totalItems: 30 } };
+        const unauthorized = Object.assign(new Error('Unauthorized'), {
+            extensions: { code: 'UNAUTHORIZED' },
+        });
+        const variantQuery = parse(`
+            query VariantList($options: ProductVariantListOptions) {
+                product(id: "1") { variantList(options: $options) { items { id name } totalItems } }
+            }
+        `);
+        const oak = { product: { variantList: { items: [{ id: '9', name: 'Oak' }], totalItems: 1 } } };
         const held = () => {
             let resolve!: (value: unknown) => void;
             let reject!: (error: unknown) => void;
@@ -395,6 +404,79 @@ describe('PaginatedListDataTable', () => {
             await renderTable({ rowsScope });
             await advance(1);
             expect(container.textContent).not.toContain('Fern');
+        });
+
+        /** Shows the variant list, then lets the server refuse the product list with `error`. */
+        async function refuseProductsAfterVariants(error: Error) {
+            query.mockResolvedValueOnce(oak);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await expectText('Oak');
+            await leave();
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope });
+            await expectText('Fern');
+            query.mockRejectedValueOnce(error);
+            await act(async () => queryClient.refetchQueries({ type: 'active' }));
+            await expectText("We couldn't load this list");
+            await leave();
+            query.mockReturnValue(new Promise(() => undefined));
+        }
+
+        it('keeps the rows of another list in the scope when one list is forbidden', async () => {
+            await refuseProductsAfterVariants(forbidden);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await advance(1);
+            expect(container.textContent).toContain('Oak');
+            await leave();
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        it.each([
+            ['a forbidden', forbidden],
+            ['an unauthorized', unauthorized],
+        ])('forgets each filter and column selection of the list after %s reply', async (_, error) => {
+            const views: TableProps[] = [
+                { defaultVisibility: { name: true, sku: true } },
+                { columnFilters: [{ id: 'name', value: { contains: 'F' } }] },
+            ];
+            for (const view of views) {
+                query.mockResolvedValueOnce(fern);
+                await renderTable({ rowsScope, ...view });
+                await expectText('Fern');
+                await leave();
+            }
+            query.mockRejectedValueOnce(error);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText("We couldn't load this list");
+            query.mockReturnValue(new Promise(() => undefined));
+            for (const view of views) {
+                await leave();
+                await renderTable({ rowsScope, ...view });
+                await advance(1);
+                expect(container.textContent).not.toContain('Fern');
+            }
+        });
+
+        // The server has no session for the request, so no list may show its rows
+        it('forgets the rows of every list and scope after an unauthorized reply', async () => {
+            const otherScope = { ...rowsScope, queryKey: 'rows-scope:2' };
+            query.mockResolvedValueOnce(ivy);
+            await renderTable({ rowsScope: otherScope });
+            await expectText('Ivy');
+            await leave();
+            await refuseProductsAfterVariants(unauthorized);
+            for (const props of [
+                { rowsScope, listQuery: variantQuery },
+                { rowsScope },
+                { rowsScope: otherScope },
+            ]) {
+                await renderTable(props);
+                await advance(1);
+                expect(container.textContent).not.toMatch(/Oak|Fern|Ivy/);
+                await leave();
+            }
         });
 
         it('ignores a late answer from before the refusal', async () => {

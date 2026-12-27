@@ -43,6 +43,51 @@ export const deleteCustomer = (fixtures: ScopeFixtures, id: string) =>
         DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
 
+/** Goes back to the list, past the pages that a sign-in or a switch of the Store opened. */
+async function goBackTo(page: Page, entry: { url: string; index: number }) {
+    await page.evaluate(index => history.go(index - history.state.__TSR_index), entry.index);
+    await expect(page).toHaveURL(entry.url);
+}
+
+const currentEntry = async (page: Page) => ({
+    url: page.url(),
+    index: await page.evaluate(() => history.state.__TSR_index as number),
+});
+
+async function switchToStore(page: Page, storeCode: string) {
+    const switcher = page.getByTestId('scope-switcher');
+    await switcher.getByRole('button').first().click();
+    // A search hides All Stores
+    if (storeCode !== 'All Stores') {
+        await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
+    }
+    await page.getByRole('menuitem', { name: storeCode }).first().click();
+    await expect(switcher).toContainText(storeCode);
+}
+
+/** Reports whether any frame showed `label` in `testId` together with a row of the list. */
+async function watchRowsUnder(page: Page, testId: string, label: string) {
+    const watch = await page.evaluateHandle(
+        ([target, text]) => {
+            const state = { switched: false, rows: false };
+            const check = () => {
+                if (document.querySelector(`[data-testid="${target}"]`)?.textContent?.includes(text)) {
+                    state.switched = true;
+                    state.rows ||= !!document.querySelector('[data-slot="data-table-row-link"]');
+                }
+            };
+            new MutationObserver(check).observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+            });
+            return state;
+        },
+        [testId, label],
+    );
+    return () => watch.jsonValue();
+}
+
 /** The list keeps its state when the user opens a record and goes back, and only for that user. */
 export function createBackToListSuite(config: BackToListConfig) {
     const rowLinks = (page: Page) => page.locator('[data-slot="data-table-row-link"]');
@@ -51,7 +96,7 @@ export function createBackToListSuite(config: BackToListConfig) {
     const searchInput = (page: Page) => page.getByRole('textbox', { name: config.searchPlaceholder });
     const scrollTop = (page: Page) => page.locator('main').evaluate(el => el.scrollTop);
     const isList = (request: Request) =>
-        new RegExp(`query ${config.query}\\b`).test(request.postData() ?? '');
+        new RegExp(String.raw`query ${config.query}\b`).test(request.postData() ?? '');
     const isAt = (path: string) => (url: URL) => url.pathname.endsWith(path);
 
     async function withRecords(
@@ -111,51 +156,6 @@ export function createBackToListSuite(config: BackToListConfig) {
             await route.fallback();
         });
         return release;
-    }
-
-    /** Goes back to the list, past the pages that a sign-in or a switch of the Store opened. */
-    async function goBackTo(page: Page, entry: { url: string; index: number }) {
-        await page.evaluate(index => history.go(index - history.state.__TSR_index), entry.index);
-        await expect(page).toHaveURL(entry.url);
-    }
-
-    const currentEntry = async (page: Page) => ({
-        url: page.url(),
-        index: await page.evaluate(() => history.state.__TSR_index as number),
-    });
-
-    async function switchToStore(page: Page, storeCode: string) {
-        const switcher = page.getByTestId('scope-switcher');
-        await switcher.getByRole('button').first().click();
-        // A search hides All Stores
-        if (storeCode !== 'All Stores') {
-            await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
-        }
-        await page.getByRole('menuitem', { name: storeCode }).first().click();
-        await expect(switcher).toContainText(storeCode);
-    }
-
-    /** Reports whether any frame showed `label` in `testId` together with a row of the list. */
-    async function watchRowsUnder(page: Page, testId: string, label: string) {
-        const watch = await page.evaluateHandle(
-            ([target, text]) => {
-                const state = { switched: false, rows: false };
-                const check = () => {
-                    if (document.querySelector(`[data-testid="${target}"]`)?.textContent?.includes(text)) {
-                        state.switched = true;
-                        state.rows ||= !!document.querySelector('[data-slot="data-table-row-link"]');
-                    }
-                };
-                new MutationObserver(check).observe(document.body, {
-                    subtree: true,
-                    childList: true,
-                    characterData: true,
-                });
-                return state;
-            },
-            [testId, label],
-        );
-        return () => watch.jsonValue();
     }
 
     test.describe(`Back to the list of ${config.title}`, () => {
@@ -221,7 +221,7 @@ export function createBackToListSuite(config: BackToListConfig) {
                     await openList(page, prefix);
                     const rows = await rowLinks(page).allTextContents();
                     await openRow(page, 3);
-                    const id = ids.find(candidate => page.url().match(`/${candidate}(\\?|$)`));
+                    const id = ids.find(candidate => page.url().match(String.raw`/${candidate}(\?|$)`));
                     await config.remove(fixtures, id as string);
 
                     await page.goBack();

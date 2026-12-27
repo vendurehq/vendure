@@ -8,16 +8,16 @@ import {
     RouterProvider,
 } from '@tanstack/react-router';
 import { parse } from 'graphql';
-import { act, type ComponentProps } from 'react';
+import { act, type ComponentProps, useReducer } from 'react';
 import { createRoot } from 'react-dom/client';
 import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ListPage } from './list-page.js';
-import { MAX_REMEMBERED_TERMS } from './use-remembered-search-term.js';
+import { MAX_REMEMBERED_TERMS } from './remembered-search-terms.js';
 
 // Capture the props ListPage forwards to PaginatedListDataTable.
-const captured: { props?: Record<string, any> } = {};
+const captured: { props?: Record<string, any>; rerender?: () => void } = {};
 const settings = {
     contentLanguage: 'en',
     tableSettings: { products: { pageSize: 10, columnFilters: [{ id: 'enabled', value: { eq: true } }] } },
@@ -82,9 +82,12 @@ describe('ListPage', () => {
         const route = createRoute({
             getParentRoute: () => rootRoute,
             path: 'products',
-            component: () => (
-                <ListPage route={route} pageId="products" title="Test" listQuery={listQuery} {...props} />
-            ),
+            component: () => {
+                [, captured.rerender] = useReducer(count => count + 1, 0);
+                return (
+                    <ListPage route={route} pageId="products" title="Test" listQuery={listQuery} {...props} />
+                );
+            },
         });
         const history = createMemoryHistory({ initialEntries: [initialPath] });
         const detail = createRoute({
@@ -307,7 +310,7 @@ describe('ListPage', () => {
                 try {
                     await type('ann');
                     expect([captured.props?.page, ...terms()]).toEqual([1, 'ann', 'ann']);
-                    expect(history.length).toBe(2);
+                    expect(history).toHaveLength(2);
                     await act(async () => captured.props?.onPageChange(undefined, 3, 10));
                     expect([captured.props?.page, ...terms()]).toEqual([3, 'ann', 'ann']);
 
@@ -349,6 +352,26 @@ describe('ListPage', () => {
                 auth.current = signedIn;
                 await act(async () => history.back());
                 expect(terms()).toEqual(['', '']);
+            });
+
+            it.each([
+                ['another administrator', () => (auth.current = { ...signedIn, user: { id: '2' } })],
+                ['other role assignments', () => (auth.current = { ...signedIn, scopes: { stores: ['3'] } })],
+            ])('drops the term and the pending input for %s while the list is open', async (_, change) => {
+                const { router, history } = await renderList('/products', withoutUrl);
+                await type('ann');
+                await act(async () => captured.props?.onSearchInputChange('ann@example.com'));
+                change();
+                await act(async () => captured.rerender?.());
+                expect(terms()).toEqual(['', '']);
+                await act(async () => vi.advanceTimersByTime(500));
+                expect(terms()).toEqual(['', '']);
+
+                await openDetail(router);
+                await act(async () => history.back());
+                expect(terms()).toEqual(['', '']);
+                await type('bob');
+                expect(terms()).toEqual(['bob', 'bob']);
             });
 
             it('forgets the oldest term when there are too many', async () => {

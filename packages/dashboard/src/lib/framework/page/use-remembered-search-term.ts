@@ -3,33 +3,10 @@ import { getScopeKey } from '@/vdb/utils/scope.js';
 import { type AnyRoute, type AnyRouter, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
+import { getRememberedTerms, MAX_REMEMBERED_TERMS } from './remembered-search-terms.js';
 import { useAccessKey } from './use-access-key.js';
 
 const DEBOUNCE_MS = 500;
-/** The limit of the memory that the Dashboard uses for this. */
-export const MAX_REMEMBERED_TERMS = 50;
-
-interface RememberedTerm {
-    term: string;
-    /** The Store, Seller and Market of the search. */
-    scopeKey: string;
-}
-
-/**
- * The search terms of one session, by the key of the list's history entry. The oldest one is first,
- * and leaves when there are too many.
- */
-const terms = new Map<string, RememberedTerm>();
-let termsAccessKey: string | undefined;
-
-/** The terms, without those of another administrator, an earlier session or other role assignments. */
-function getTerms(accessKey: string) {
-    if (termsAccessKey !== accessKey) {
-        terms.clear();
-        termsAccessKey = accessKey;
-    }
-    return terms;
-}
 
 /**
  * Restores the search term of a list on Back, as `useUrlSearchTerm` does, but from memory: for a term
@@ -45,7 +22,7 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
 
     const [initialTerm] = useState(() => {
         const entry = enabled
-            ? getTerms(accessKey).get(router.latestLocation.state.__TSR_key ?? '')
+            ? getRememberedTerms(accessKey).get(router.latestLocation.state.__TSR_key ?? '')
             : undefined;
         return entry?.scopeKey === scopeKey ? entry.term : '';
     });
@@ -63,8 +40,14 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
             setSearchTerm(term);
         }
     };
-    // In the render that has the page and filters of the new entry, so no request mixes two entries
-    if (enabled && applied.search !== search) {
+    const [termAccessKey, setTermAccessKey] = useState(accessKey);
+    if (enabled && termAccessKey !== accessKey) {
+        // The access changed while the list is open, such as after a sign-in in another tab
+        setTermAccessKey(accessKey);
+        setSearchTerm('');
+        setApplied({ search, term: '' });
+    } else if (enabled && applied.search !== search) {
+        // In the render that has the page and filters of the new entry, so no request mixes two entries
         applyNext();
     }
     // Not in the render, which React can discard and repeat
@@ -78,7 +61,7 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
         }
         const unsubscribe = [
             router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation, pathChanged }) => {
-                const remembered = getTerms(accessKey);
+                const remembered = getRememberedTerms(accessKey);
                 const fromKey = fromLocation?.state.__TSR_key;
                 if (fromKey) {
                     remembered.delete(fromKey);
@@ -103,7 +86,7 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
         ];
         return () => unsubscribe.forEach(stop => stop());
     });
-    useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => () => clearTimeout(timer.current), [accessKey]);
 
     const onSearchInputChange = (term: string) => {
         setSearchTerm(term);
