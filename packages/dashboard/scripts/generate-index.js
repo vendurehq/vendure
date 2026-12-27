@@ -53,6 +53,11 @@ const EXCLUDED_PATHS = [
     'graphql/scope-request-headers.ts',
     'framework/page/use-url-search-term.ts',
     'hooks/use-restore-row-focus.ts',
+    'hooks/use-open-keyboard-shortcuts.ts',
+    'components/layout/keyboard-shortcuts.tsx',
+    'components/layout/shortcut-layers.ts',
+    'components/layout/use-navigation-chord.ts',
+    'components/layout/use-navigation-shortcuts.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

@@ -93,6 +93,10 @@ msgstr "ग्राहक · {id}"
 msgid "Product options"
 msgstr "उत्पादन विकल्पहरू"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols. Turn them off if they start by accident."
+msgstr "अक्षर, अङ्क वा चिन्ह मात्र प्रयोग गर्ने सर्टकटहरू। भूलवश चल्छन् भने तिनलाई बन्द गर्नुहोस्।"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
 msgstr "{variantName} कम्तीमा यति मात्रामा अर्डर गर्ने खरिदकर्ताहरूले यो तहको मूल्य तिर्छन्। तिनलाई नयाँ पङ्क्तिमा टाइप गर्नुहोस्।"
@@ -574,6 +578,10 @@ msgstr "ड्यासबोर्डमा जानुहोस्"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {{fulfilled} कार्य सफलतापूर्वक रद्द गरियो} other {{fulfilled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Single-key shortcuts"
+msgstr "एकल-कुञ्जी सर्टकटहरू"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -1805,6 +1813,13 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "यो रिफन्ड सेटलमेन्टको लागि लेनदेन ID प्रविष्ट गर्नुहोस्"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/nav-user.tsx
+msgid "Keyboard shortcuts"
+msgstr "किबोर्ड सर्टकटहरू"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "के तपाईं निश्चित हुनुहुन्छ कि तपाईं यो मस्यौदा अर्डर मेट्न चाहनुहुन्छ?"
@@ -2913,6 +2928,7 @@ msgstr "कुनै देशहरू फेला परेन"
 #: src/lib/components/layout/app-layout.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "साइडबार देखाउनुहोस् वा लुकाउनुहोस्"
@@ -3716,6 +3732,10 @@ msgstr "अघिल्लो"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "उत्पादन भेरियन्ट सफलतापूर्वक सिर्जना गरियो"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "The shortcuts that work on this page."
+msgstr "यस पृष्ठमा काम गर्ने सर्टकटहरू।"
 
 #: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
@@ -7025,6 +7045,10 @@ msgstr ""
 msgid "Load {0} more ({remaining} remaining)"
 msgstr "थप {0} लोड गर्नुहोस् ({remaining} बाँकी)"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Hold <0>G</0>, then press <1>{key}</1>"
+msgstr "पहिले <0>G</0> थिचिराख्नुहोस्, त्यसपछि <1>{key}</1> थिच्नुहोस्"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Not found"
 msgstr "फेला परेन"
@@ -7057,6 +7081,7 @@ msgstr "खरिदकर्ता"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -7774,6 +7799,10 @@ msgstr "छवि घुसाउनुहोस्"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
 msgstr "विक्रेता अपडेट गर्न असफल"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols are off."
+msgstr "अक्षर, अङ्क वा चिन्ह मात्र प्रयोग गर्ने सर्टकटहरू बन्द छन्।"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No payments"

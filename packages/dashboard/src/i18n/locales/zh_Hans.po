@@ -93,6 +93,10 @@ msgstr "客户 · {id}"
 msgid "Product options"
 msgstr "商品选项"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols. Turn them off if they start by accident."
+msgstr "仅使用字母、数字或符号的快捷键。如果经常误触，请将其关闭。"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
 msgstr "订购 {variantName} 至少达到此数量的买家按此阶梯的价格购买。请在新行中输入价格。"
@@ -574,6 +578,10 @@ msgstr "前往仪表盘"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, other {成功取消 {fulfilled} 个任务}}"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Single-key shortcuts"
+msgstr "单键快捷键"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -1805,6 +1813,13 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "输入此退款结算的交易 ID"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/nav-user.tsx
+msgid "Keyboard shortcuts"
+msgstr "键盘快捷键"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "确定要删除此草稿订单吗？"
@@ -2913,6 +2928,7 @@ msgstr "未找到国家"
 #: src/lib/components/layout/app-layout.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "切换侧边栏"
@@ -3716,6 +3732,10 @@ msgstr "上一页"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "已成功创建商品变体"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "The shortcuts that work on this page."
+msgstr "在此页面上可用的快捷键。"
 
 #: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
@@ -7025,6 +7045,10 @@ msgstr ""
 msgid "Load {0} more ({remaining} remaining)"
 msgstr "加载更多{0}个 (剩余{remaining}个)"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Hold <0>G</0>, then press <1>{key}</1>"
+msgstr "按住 <0>G</0>，然后按 <1>{key}</1>"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Not found"
 msgstr "未找到"
@@ -7057,6 +7081,7 @@ msgstr "买家"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -7774,6 +7799,10 @@ msgstr "插入图片"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
 msgstr "更新卖家失败"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols are off."
+msgstr "仅使用字母、数字或符号的快捷键已关闭。"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No payments"

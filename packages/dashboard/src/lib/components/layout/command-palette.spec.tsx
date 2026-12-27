@@ -4,6 +4,7 @@ import {
     DashboardCommandPaletteSourceDefinition,
 } from '@/vdb/framework/extension-api/types/command-palette.js';
 import { globalRegistry } from '@/vdb/framework/registry/global-registry.js';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -19,7 +20,10 @@ const { navigate, permissions, navMenu } = vi.hoisted(() => {
         navigate: vi.fn(),
         permissions: {
             held,
-            result: { hasPermissions: (names: string[]) => names.some(name => held.has(name)) },
+            result: {
+                hasPermissions: (names: string[]) => names.some(name => held.has(name)),
+                permissionsLoaded: true,
+            },
         },
         navMenu: [
             { id: 'products', title: 'Products', url: '/products', placement: 'top' },
@@ -40,7 +44,12 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({ usePermissions: () => permiss
 vi.mock('@/vdb/framework/extension-api/use-dashboard-extensions.js', () => ({
     useDashboardExtensions: () => ({ extensionsLoaded: true }),
 }));
-vi.mock('./use-resolved-nav-menu.js', () => ({ useResolvedNavMenu: () => navMenu }));
+vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({ settings: {} }) }));
+vi.mock('@/vdb/hooks/use-mobile.js', () => ({ useIsMobile: () => false }));
+vi.mock('./use-resolved-nav-menu.js', () => ({
+    useResolvedNavMenu: (_: unknown, options?: { whilePending?: string }) =>
+        permissions.result.permissionsLoaded || options?.whilePending !== 'none' ? navMenu : [],
+}));
 
 type Search = DashboardCommandPaletteSourceDefinition['search'];
 
@@ -137,6 +146,7 @@ describe('command palette sources', () => {
         Element.prototype.scrollIntoView = vi.fn();
         consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         permissions.held.clear();
+        permissions.result.permissionsLoaded = true;
         container = document.body.appendChild(document.createElement('div'));
         root = createRoot(container);
     });
@@ -553,5 +563,108 @@ describe('command palette sources', () => {
         expect(options).toHaveBeenCalledTimes(2);
         expect(radio('All')?.getAttribute('aria-checked')).toBe('true');
         expect(rows()).toEqual(['Products', 'Orders', 'Type any', 'Other']);
+    });
+
+    describe('Mod+K', () => {
+        const palette = () => document.querySelector('[data-command-palette][data-open]');
+        const render = (platform?: 'mac') =>
+            act(() =>
+                root.render(
+                    <HotkeysProvider defaultOptions={{ platform }}>
+                        <QueryClientProvider client={new QueryClient()}>
+                            <CommandPaletteProvider>
+                                <input id="field" />
+                            </CommandPaletteProvider>
+                        </QueryClientProvider>
+                    </HotkeysProvider>,
+                ),
+            );
+
+        beforeEach(() => {
+            globalRegistry.set('commandPaletteSourceRegistry', () => new Map());
+        });
+
+        it('takes only the key of the platform', async () => {
+            render('mac');
+            await press('k', { ctrlKey: true });
+            expect(palette()).toBeNull();
+            await press('k', { metaKey: true });
+            expect(palette()).not.toBeNull();
+
+            act(() => root.unmount());
+            root = createRoot(container);
+            render();
+            await press('k', { metaKey: true });
+            expect(palette()).toBeNull();
+            await press('k', { ctrlKey: true });
+            expect(palette()).not.toBeNull();
+        });
+
+        it('works from a text field and by key position on a layout without a K', async () => {
+            render();
+            act(() => document.querySelector<HTMLInputElement>('#field')?.focus());
+            await press('л', { ctrlKey: true, code: 'KeyK' });
+            expect(palette()).not.toBeNull();
+        });
+
+        it('returns the focus on close, to the page content when the element is gone', async () => {
+            render();
+            const main = container.appendChild(document.createElement('main'));
+            main.tabIndex = -1;
+            const field = document.querySelector<HTMLInputElement>('#field');
+            act(() => field?.focus());
+            await press('k', { ctrlKey: true });
+            expect(document.activeElement).toBe(input());
+            await press('Escape');
+            expect(document.activeElement).toBe(field);
+
+            const opener = container.appendChild(document.createElement('button'));
+            act(() => opener.focus());
+            await press('k', { ctrlKey: true });
+            opener.remove();
+            await press('Escape');
+            expect(document.activeElement).toBe(main);
+        });
+
+        it('changes the state once while the keys are held', async () => {
+            render();
+            await press('k', { ctrlKey: true });
+            await press('k', { ctrlKey: true, repeat: true });
+            await press('k', { ctrlKey: true, repeat: true });
+            expect(palette()).not.toBeNull();
+        });
+
+        it('does nothing during text composition', async () => {
+            render();
+            await press('k', { ctrlKey: true, isComposing: true });
+            expect(palette()).toBeNull();
+        });
+
+        it('does nothing but block the browser while another dialog is open', async () => {
+            render();
+            const dialog = container.appendChild(document.createElement('div'));
+            dialog.setAttribute('role', 'dialog');
+            const event = new KeyboardEvent('keydown', {
+                key: 'k',
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+            });
+            act(() => void document.body.dispatchEvent(event));
+            await wait();
+            expect(palette()).toBeNull();
+            expect(event.defaultPrevented).toBe(true);
+
+            // A popover is not a modal dialog
+            dialog.dataset.slot = 'popover-content';
+            await press('k', { ctrlKey: true });
+            expect(palette()).not.toBeNull();
+        });
+    });
+
+    it('lists no page while the permissions are unknown', async () => {
+        permissions.result.permissionsLoaded = false;
+        await open();
+        expect(rows()).toEqual([]);
     });
 });

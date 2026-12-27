@@ -93,6 +93,10 @@ msgstr "לקוח · {id}"
 msgid "Product options"
 msgstr "אפשרויות מוצר"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols. Turn them off if they start by accident."
+msgstr "קיצורים שמשתמשים רק באותיות, בספרות או בסמלים. יש לכבות אותם אם הם מופעלים בטעות."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
 msgstr "קונים שמזמינים לפחות כמות זו של {variantName} משלמים את מחירי המדרגה. יש להזין אותם בשורה החדשה."
@@ -574,6 +578,10 @@ msgstr "עבור ללוח הבקרה"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {{fulfilled} משימה בוטלה בהצלחה} other {{fulfilled} משימות בוטלו בהצלחה}}"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Single-key shortcuts"
+msgstr "קיצורים של מקש יחיד"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -1805,6 +1813,13 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "הזן את מזהה העסקה לסילוק החזר זה"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/nav-user.tsx
+msgid "Keyboard shortcuts"
+msgstr "קיצורי מקלדת"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "האם אתה בטוח שברצונך למחוק הזמנת טיוטה זו?"
@@ -2913,6 +2928,7 @@ msgstr "לא נמצאו מדינות"
 #: src/lib/components/layout/app-layout.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "פתיחה או סגירה של סרגל הצד"
@@ -3716,6 +3732,10 @@ msgstr "הקודם"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "גרסת המוצר נוצרה בהצלחה"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "The shortcuts that work on this page."
+msgstr "הקיצורים שפועלים בדף זה."
 
 #: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
@@ -7025,6 +7045,10 @@ msgstr ""
 msgid "Load {0} more ({remaining} remaining)"
 msgstr "טען עוד {0} ({remaining} נותרו)"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Hold <0>G</0>, then press <1>{key}</1>"
+msgstr "יש להחזיק את <0>G</0>, ואז ללחוץ על <1>{key}</1>"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Not found"
 msgstr "לא נמצא"
@@ -7057,6 +7081,7 @@ msgstr "קונה"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -7774,6 +7799,10 @@ msgstr "הוסף תמונה"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
 msgstr "עדכון המוכר נכשל"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols are off."
+msgstr "הקיצורים שמשתמשים רק באותיות, בספרות או בסמלים כבויים."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No payments"

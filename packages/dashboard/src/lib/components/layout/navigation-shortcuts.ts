@@ -19,7 +19,7 @@ export function buildShortcutMap(items: Array<NavMenuSection | NavMenuItem>) {
     }
     const grouped = new Map<string, NavMenuItem[]>();
     for (const item of candidates) {
-        if (!item.shortcut || !/^[a-z0-9]$/.test(item.shortcut)) {
+        if (!item.shortcut || !/^[a-fh-z0-9]$/.test(item.shortcut)) {
             if (item.shortcut && (import.meta as any).env?.DEV) {
                 console.warn(`Ignoring invalid navigation shortcut "${item.shortcut}" for "${item.id}"`);
             }

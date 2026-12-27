@@ -27,10 +27,13 @@ import {
     NavMenuSection,
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
+import { useOpenKeyboardShortcuts } from '@/vdb/hooks/use-open-keyboard-shortcuts.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
+import { KeyboardIcon } from 'lucide-react';
 import * as React from 'react';
 
 import {
@@ -48,17 +51,9 @@ import {
     useCommandPaletteSources,
     useSourcePlaces,
 } from './command-palette-sources.js';
+import { isModalOpen } from './shortcut-layers.js';
+import { useNavigationShortcutsEnabled } from './use-navigation-shortcuts.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
-
-/** Mod+K, with no other modifier, opens and closes the palette on every page. */
-function isPaletteShortcut(event: KeyboardEvent) {
-    return (
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'k'
-    );
-}
 
 // A stable empty list, so the memos below do not rerun on every render before extensions load.
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
@@ -91,29 +86,45 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
     const openRef = React.useRef(false);
     // Each open starts a new search.
     const [session, setSession] = React.useState(0);
+    const returnFocusRef = React.useRef<Element | null>(null);
 
     const change = React.useCallback((next: boolean) => {
         if (next && !openRef.current) {
             setSession(current => current + 1);
+            returnFocusRef.current = document.activeElement;
         }
         openRef.current = next;
         setOpen(next);
     }, []);
 
-    React.useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (!isPaletteShortcut(event)) {
-                return;
-            }
-            // Some browsers focus their own search on Mod+K.
-            event.preventDefault();
-            if (!event.repeat) {
+    useHotkey(
+        'Mod+K',
+        () => {
+            // With another dialog open, the palette would lead away from that dialog and its draft.
+            // The check is not in `enabled`: a disabled shortcut leaves the key to the browser, and
+            // some browsers focus their own search on Mod+K.
+            if (openRef.current || !isModalOpen()) {
                 change(!openRef.current);
             }
-        };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, [change]);
+        },
+        // One change for each press, also while the keys are held.
+        { requireReset: true },
+    );
+
+    // The dialog cannot return the focus: the search field takes it before the dialog reads which
+    // element had it. This runs before the action of a picked entry, so a dialog that the action
+    // opens returns the focus to the same element.
+    React.useLayoutEffect(() => {
+        const element = returnFocusRef.current;
+        if (open || !element) {
+            return;
+        }
+        returnFocusRef.current = null;
+        const target = element.isConnected ? element : document.querySelector('main');
+        if (target instanceof HTMLElement && target !== document.body) {
+            target.focus({ preventScroll: true });
+        }
+    }, [open]);
 
     const openPalette = React.useCallback(() => change(true), [change]);
 
@@ -169,25 +180,40 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
     const navigate = useNavigate();
     const { extensionsLoaded } = useDashboardExtensions();
     const sections = extensionsLoaded ? getNavMenuConfig().sections : NO_SECTIONS;
-    const resolved = useResolvedNavMenu(sections);
-    const { hasPermissions } = usePermissions();
+    const resolved = useResolvedNavMenu(sections, { whilePending: 'none' });
+    const { hasPermissions, permissionsLoaded } = usePermissions();
+    const showShortcuts = useNavigationShortcutsEnabled();
+    const openKeyboardShortcuts = useOpenKeyboardShortcuts();
+    const isReady = extensionsLoaded && permissionsLoaded;
     const [search, setSearch] = React.useState('');
     const query = search.trim();
-    const pages = React.useMemo(
-        () =>
-            buildCommandPaletteGroups(resolved, {
-                extensionItems: extensionsLoaded ? getCommandPaletteItems() : [],
-                hasPermissions,
-                sectionTitles: new Map(sections.map(section => [section.id, section.title])),
-            }),
-        [resolved, extensionsLoaded, hasPermissions, sections],
-    );
+    const pages = React.useMemo(() => {
+        const groups = buildCommandPaletteGroups(resolved, {
+            extensionItems: isReady ? getCommandPaletteItems() : [],
+            hasPermissions,
+            sectionTitles: new Map(sections.map(section => [section.id, section.title])),
+            showShortcuts,
+        });
+        if (openKeyboardShortcuts) {
+            groups.push({
+                id: 'command:app',
+                items: [
+                    {
+                        // Prefixed like the entries of extensions, so it never clashes with a page.
+                        id: 'command:keyboard-shortcuts',
+                        title: t`Keyboard shortcuts`,
+                        icon: KeyboardIcon,
+                        onSelect: openKeyboardShortcuts,
+                    },
+                ],
+            });
+        }
+        return groups;
+    }, [resolved, isReady, hasPermissions, sections, showShortcuts, openKeyboardShortcuts, t]);
     const sources = React.useMemo(
         () =>
-            extensionsLoaded
-                ? getCommandPaletteSources().filter(source => isPermitted(source, hasPermissions))
-                : [],
-        [extensionsLoaded, hasPermissions],
+            isReady ? getCommandPaletteSources().filter(source => isPermitted(source, hasPermissions)) : [],
+        [isReady, hasPermissions],
     );
     const { states, isFiltered } = useCommandPaletteSources(sources, query);
     // A picked filter narrows the palette to the results of its source.
@@ -197,7 +223,7 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
     const rootRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
     const places = useSourcePlaces(states, {
-        isReady: extensionsLoaded,
+        isReady,
         isEmptySearch: query === '' && !isFiltered,
     });
     const rowValues = places.isPending

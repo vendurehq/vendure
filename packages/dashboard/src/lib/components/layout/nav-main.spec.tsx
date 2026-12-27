@@ -60,6 +60,8 @@ vi.mock('@/vdb/components/ui/collapsible.js', () => {
     };
 });
 
+vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({ settings: {} }) }));
+
 vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
     useDashboardUserContext: useDashboardUserContextMock,
 }));
@@ -319,7 +321,7 @@ describe('NavMain', () => {
             const search = markup.indexOf('data-slot="search-trigger"');
             expect(search).toBeGreaterThan(-1);
             expect(search).toBeLessThan(markup.indexOf('>Insights<'));
-            expect(markup).toContain('aria-keyshortcuts="Meta+K Control+K"');
+            expect(markup).toContain('aria-keyshortcuts="Control+K"');
             expect(markup).toContain('<kbd');
         });
 
