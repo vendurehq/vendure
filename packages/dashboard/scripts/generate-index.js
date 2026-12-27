@@ -41,6 +41,7 @@ const EXCLUDED_PATHS = [
     'components/ui/issued-secret.tsx',
     'framework/dashboard-widget/widget-skeletons.tsx',
     'framework/layout-engine/page-actions-slot-context.ts',
+    'framework/nav-menu/navigation-shortcut-key.ts',
     'framework/nav-menu/remembered-nav-menu.ts',
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',

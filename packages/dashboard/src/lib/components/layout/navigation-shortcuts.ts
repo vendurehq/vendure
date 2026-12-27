@@ -1,4 +1,5 @@
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { isNavigationShortcutKey } from '@/vdb/framework/nav-menu/navigation-shortcut-key.js';
 
 export function isEditableTarget(target: EventTarget | null) {
     return (
@@ -19,7 +20,7 @@ export function buildShortcutMap(items: Array<NavMenuSection | NavMenuItem>) {
     }
     const grouped = new Map<string, NavMenuItem[]>();
     for (const item of candidates) {
-        if (!item.shortcut || !/^[a-fh-z0-9]$/.test(item.shortcut)) {
+        if (!item.shortcut || !isNavigationShortcutKey(item.shortcut)) {
             if (item.shortcut && (import.meta as any).env?.DEV) {
                 console.warn(`Ignoring invalid navigation shortcut "${item.shortcut}" for "${item.id}"`);
             }
