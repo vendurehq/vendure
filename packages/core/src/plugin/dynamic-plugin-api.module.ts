@@ -10,6 +10,11 @@ import { getModuleMetadata, graphQLResolversFor, isDynamicModule } from './plugi
 
 const dynamicApiModuleClassMap: { [name: string]: Type<any> } = {};
 const ROOT_TYPES = ['Query', 'Mutation', 'Subscription'];
+/**
+ * Set by `@Resolver()` of @nestjs/graphql 14.2 when the type was given as a class reference
+ * (`@Resolver(() => Type)`); not exported by the package.
+ */
+const RESOLVER_TYPE_REFERENCE_METADATA = 'graphql:resolver_type_reference';
 
 /**
  * This function dynamically creates a Nest module to house any GraphQL resolvers defined by
@@ -81,9 +86,9 @@ export function withPluginResolverOverrides(
  * The "Type.field" keys of the GraphQL handlers a resolver class declares, read the way
  * @nestjs/graphql reads them: the type from the method or else the class, the name from the
  * method's metadata or else the method name. A method without a decorator is a handler only in a
- * class resolving a root type.
+ * class resolving a root type given by name, not by a class reference.
  */
-function getResolvedFields(resolver: Type<any>): Array<{ field: string; methodName: string }> {
+export function getResolvedFields(resolver: Type<any>): Array<{ field: string; methodName: string }> {
     const classType = Reflect.getMetadata(RESOLVER_TYPE_METADATA, resolver);
     return new MetadataScanner()
         .getAllMethodNames(resolver.prototype)
@@ -92,7 +97,11 @@ function getResolvedFields(resolver: Type<any>): Array<{ field: string; methodNa
             const methodType = Reflect.getMetadata(RESOLVER_TYPE_METADATA, handler);
             const isField = !!Reflect.getMetadata(RESOLVER_PROPERTY_METADATA, handler);
             const type = methodType ?? classType;
-            if (!type || (!methodType && !isField && !ROOT_TYPES.includes(type))) {
+            const isTypeReference = !!Reflect.getMetadata(
+                RESOLVER_TYPE_REFERENCE_METADATA,
+                methodType ? handler : resolver,
+            );
+            if (!type || (!methodType && !isField && (isTypeReference || !ROOT_TYPES.includes(type)))) {
                 return;
             }
             const name = Reflect.getMetadata(RESOLVER_NAME_METADATA, handler) ?? methodName;

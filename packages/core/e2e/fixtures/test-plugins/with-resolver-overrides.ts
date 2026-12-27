@@ -40,9 +40,23 @@ export class ProductNameOverrideResolver {
     }
 }
 
+const QueryType = class {};
+Object.defineProperty(QueryType, 'name', { value: 'Query' });
+
+/**
+ * A resolver whose type is given by a class reference. NestJS does not register its undecorated
+ * methods, so `products` here overrides nothing and the built-in `products` query must stay.
+ */
+@Resolver(() => QueryType)
+export class ClassReferenceHelperResolver {
+    products() {
+        return { items: [], totalItems: 0 };
+    }
+}
+
 @VendurePlugin({
     shopApiExtensions: {
-        resolvers: [ShopFacetsOverrideResolver, ProductNameOverrideResolver],
+        resolvers: [ShopFacetsOverrideResolver, ProductNameOverrideResolver, ClassReferenceHelperResolver],
     },
     adminApiExtensions: {
         resolvers: [AdminFacetsOverrideResolver, ProductNameOverrideResolver],
