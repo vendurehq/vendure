@@ -1415,6 +1415,26 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="scopesummary"></a>
+
+## scopeSummary
+
+<GraphQLDoc
+  type="query"
+  typeName="scopeSummary"
+  typeLinks={{
+    ScopeSummary: '/reference/graphql-api/admin/object-types#scopesummary',
+  }}
+>
+{`"""
+The number of Stores, Markets and other entities which the active administrator can see, so that a
+client can leave out what an install does not use. Every administrator can read it. Since 4.0.0
+"""
+type Query {
+  scopeSummary: ScopeSummary!
+}`}
+</GraphQLDoc>
+
 <a name="search"></a>
 
 ## search
