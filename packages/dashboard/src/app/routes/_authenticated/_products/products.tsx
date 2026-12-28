@@ -11,9 +11,6 @@ import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -22,6 +19,7 @@ import { useCallback } from 'react';
 import { toast } from 'sonner';
 
 import { hiddenFilterColumn } from '../../../common/list-filter.js';
+import { useCatalogOwnerColumn } from '../../../common/owner/use-catalog-owner-column.js';
 import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
 import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
 import { useStoresColumn } from '../../../common/store-filter/use-stores-column.js';
@@ -71,14 +69,9 @@ function ProductListPage() {
 }
 
 function ProductList() {
-    const owner = useOwnerColumn();
+    const owner = useCatalogOwnerColumn();
     const storeFilter = useStoreFilter();
     const stores = useStoresColumn();
-    // Without a second Store, and no Seller but the default one that every shop has, there is no other
-    // owner to tell apart. The column is left out and not hidden, because the table settings would
-    // keep a hidden column hidden when a second Store comes.
-    const severalStores = useStoreCount() > 1;
-    const hasSeveralOwners = severalStores || useScope().sellers.totalItems > 1;
     const { t } = useLingui();
     // Links to a product, or to a new product, carry the Store of the filter. The product opens and
     // is created in that Store.
@@ -119,7 +112,6 @@ function ProductList() {
             skeletonCells={{ featuredAsset: thumbnail }}
             customizeColumns={{
                 ...owner.customizeColumns,
-                ...(hasSeveralOwners ? {} : { owner: { meta: { disabled: true } } }),
                 ...stores.customizeColumns,
                 featuredAsset: {
                     meta: { width: '5.5rem' },

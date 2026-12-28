@@ -22,6 +22,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { OrderSalesChannelLabel, OrderStoreCell } from '../../../common/orders/order-list-cells.js';
+import { useHasSellers } from '../../../common/owner/use-has-sellers.js';
 import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
 import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
@@ -48,18 +49,16 @@ function OrderListPage() {
 
 function OrderList() {
     const serverConfig = useServerConfig();
-    const { scope, sellers } = useScope();
+    const { scope } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
     const storeFilter = useStoreFilter();
     const severalStores = useStoreCount() > 1;
     // In a list of one Store's orders, the column says the same in every row
     const showStoreColumn = isSellerScope || (severalStores && scope?.kind !== 'STORE');
-    const canReadSellers = hasPermissions(['ReadSeller']);
-    const canFilterBySeller = !isSellerScope && canReadSellers;
-    // The server always has one Seller of its own. Without another one, no order has a Seller.
-    const hasNoSellers = canReadSellers && sellers.totalItems < 2;
-    const showSellerColumn = !isSellerScope && !hasNoSellers;
+    const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
+    const hasSellers = useHasSellers();
+    const showSellerColumn = !isSellerScope && hasSellers;
     const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
     const draftOrder = useCreateDraftOrder();
     const { t } = useLingui();

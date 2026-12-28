@@ -7,7 +7,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.j
 import { Button } from '@/vdb/components/ui/button.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { isWithoutListStore } from '@/vdb/utils/scope.js';
@@ -18,6 +17,7 @@ import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 
 import { hiddenFilterColumn } from '../../../common/list-filter.js';
+import { useCatalogOwnerColumn } from '../../../common/owner/use-catalog-owner-column.js';
 import { useBasePricesColumn } from '../../../common/prices/use-base-prices-column.js';
 import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
 import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
@@ -70,7 +70,7 @@ function ProductVariantList() {
     const { t } = useLingui();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
-    const owner = useOwnerColumn(variantOwnerColumn);
+    const owner = useCatalogOwnerColumn(variantOwnerColumn);
     const storeFilter = useStoreFilter();
     const stores = useStoresColumn();
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);

@@ -42,11 +42,11 @@ test.describe('the Store filter of the lists', () => {
                 await test.step(list.title, async () => {
                     await openList(page, list);
                     await expectNoStoreFilter(page);
-                    const columns = await headers(page);
-                    expect(columns).not.toContain(list.storeColumn);
-                    expect(columns).not.toContain('Owner');
+                    expect(await headers(page)).not.toContain(list.storeColumn);
+                    // On the first visit, the list does not know yet that there are no Sellers
+                    await expect.poll(() => headers(page)).not.toContain('Owner');
                     if (list.path === '/orders') {
-                        expect(columns).not.toContain('Seller');
+                        await expect.poll(() => headers(page)).not.toContain('Seller');
                     }
                 });
             }

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     scope: { kind: 'GLOBAL' } as undefined | { kind: string; storeId?: string; sellerId?: string },
     storeCount: 2,
     sellerCount: 1,
+    isGlobal: true,
     permissions: ['ReadOrder', 'ReadSettings'],
 }));
 
@@ -53,10 +54,10 @@ vi.mock('./hooks/use-create-draft-order.js', () => ({
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: mocks.scope,
-        coverage: { global: true, storeIds: [], sellerIds: [] },
+        coverage: { global: mocks.isGlobal, storeIds: [], sellerIds: [] },
         canUseGlobal: true,
         stores: { items: [], totalItems: mocks.storeCount, isLoading: false },
-        sellers: { items: [], totalItems: mocks.sellerCount, isLoading: false },
+        sellers: { items: [], totalItems: mocks.sellerCount },
     }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
@@ -95,6 +96,8 @@ describe('the order list', () => {
         mocks.scope = { kind: 'GLOBAL' };
         mocks.storeCount = 2;
         mocks.sellerCount = 1;
+        mocks.isGlobal = true;
+        localStorage.clear();
         mocks.permissions = ['ReadOrder', 'ReadSettings'];
     });
 
@@ -144,7 +147,7 @@ describe('the order list', () => {
     it('has no Store column in a list of the orders of one Store', async () => {
         mocks.scope = { kind: 'STORE', storeId: '2' };
         await renderPage();
-        expect(storeFilterOf()).toBeDefined();
+        expect(storeFilterOf().title).toBe('Store');
         expect(isStoreColumnVisible()).toBe(false);
     });
 
@@ -160,18 +163,29 @@ describe('the order list', () => {
         const isSellerColumnVisible = () =>
             mocks.listPage?.setTableOptions({ state: { columnVisibility: { seller: true } } }).state
                 .columnVisibility.seller;
-        mocks.permissions = ['ReadOrder', 'ReadSeller'];
+        // Until the Sellers load for the first time
+        mocks.sellerCount = 0;
+        await renderPage();
+        expect(isSellerColumnVisible()).toBe(true);
+
+        mocks.sellerCount = 1;
         await renderPage();
         // The server's own Seller sells nothing
         expect(isSellerColumnVisible()).toBe(false);
         expect(mocks.listPage?.customizeColumns.seller.enableHiding).toBe(false);
 
+        // On the next visit, the column stays out while the Sellers load
+        mocks.sellerCount = 0;
+        await renderPage();
+        expect(isSellerColumnVisible()).toBe(false);
+
         mocks.sellerCount = 2;
         await renderPage();
         expect(isSellerColumnVisible()).toBe(true);
 
+        // An administrator of some Stores can't list the Sellers
         mocks.sellerCount = 0;
-        mocks.permissions = ['ReadOrder'];
+        mocks.isGlobal = false;
         await renderPage();
         expect(isSellerColumnVisible()).toBe(true);
     });
