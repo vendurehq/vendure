@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "Verificiran"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "Prikazano {shownStores} od {totalStores} trgovina."
 
@@ -13313,6 +13313,7 @@ msgstr "Stvaranje API ključa nije uspjelo"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Nijedna trgovina nema ovu varijantu."

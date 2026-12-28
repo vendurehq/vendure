@@ -69,6 +69,7 @@ import {
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { BuyerPreview } from './components/buyer-preview.js';
+import { ShownStoresNote } from './components/show-all-stores.js';
 import { StoreCustomFields, useStoreScopedCustomFields } from './components/store-custom-fields.js';
 import { usePricesRevision } from './components/use-prices-revision.js';
 import { useStoreFieldDrafts } from './components/use-store-field-drafts.js';
@@ -659,6 +660,15 @@ function ProductVariantForm() {
     // for a new variant.
     const stockStores = sellingStores.length ? sellingStores : store ? [store] : [];
 
+    // Both the stock and the Store-scoped fields know the Stores of the first request only.
+    const shownStoresNote = (
+        <ShownStoresNote
+            shownStores={variantStores?.items.length ?? 0}
+            totalStores={variantStores?.totalItems ?? 0}
+            className="mt-3"
+        />
+    );
+
     const pricesIncludeTax = market?.pricesIncludeTax ?? store?.defaultMarket?.pricesIncludeTax;
     // The variant's prices are the base prices of the scope, one per currency: the Store's base
     // lists in a Store scope, the global default lists in a global one.
@@ -1047,6 +1057,7 @@ function ProductVariantForm() {
                         storesLoading={isScopeLoading}
                         isReadOnly={isReadOnly}
                     />
+                    {shownStoresNote}
                 </PageBlock>
                 {showsStoreFields && (
                     <PageBlock
@@ -1060,6 +1071,7 @@ function ProductVariantForm() {
                             drafts={storeFields}
                             disabled={!canUpdateVariant}
                         />
+                        {shownStoresNote}
                     </PageBlock>
                 )}
                 {entity && showsAvailability && (

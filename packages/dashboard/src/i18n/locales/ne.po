@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "प्रमाणित गरिएको"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "{totalStores} मध्ये {shownStores} स्टोरहरू देखाइँदै।"
 
@@ -13313,6 +13313,7 @@ msgstr "API Key सिर्जना गर्न असफल भयो"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "कुनै पनि स्टोरमा यो भेरियन्ट छैन।"

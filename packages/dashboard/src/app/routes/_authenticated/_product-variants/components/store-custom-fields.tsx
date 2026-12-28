@@ -4,6 +4,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { FieldError } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { getOperationVariablesFields } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import {
@@ -67,6 +68,10 @@ export function StoreCustomFields({
     const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
     const [showAll, setShowAll] = useState(false);
     const visible = many && !showAll ? stores.slice(0, MAX_PLAIN_ROWS) : stores;
+    if (!stores.length) {
+        // A Store reads and saves only the variants it has, so there is no value to edit yet.
+        return <EmptyState size="sm" title={<Trans>No Store has this variant.</Trans>} />;
+    }
     return (
         <>
             <fieldset

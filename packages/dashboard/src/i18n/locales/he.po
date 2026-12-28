@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "מאומת"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "מוצגות {shownStores} מתוך {totalStores} חנויות."
 
@@ -13313,6 +13313,7 @@ msgstr "יצירת מפתח ה-API נכשלה"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "לאף חנות אין את הגרסה הזו."

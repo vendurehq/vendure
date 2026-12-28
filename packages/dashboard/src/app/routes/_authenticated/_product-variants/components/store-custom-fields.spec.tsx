@@ -127,6 +127,12 @@ describe('StoreCustomFields', () => {
     }
     const sent = () => mutate.mock.calls.map(([, { input }, { store: id }]) => [id, input]);
 
+    it('says that no Store has the variant, when no Store sells it', async () => {
+        await render([]);
+        expect(container.textContent).toBe('No Store has this variant.');
+        expect(query).not.toHaveBeenCalled();
+    });
+
     it('reads the values of each Store through that Store', async () => {
         await render();
         await waitFor(() => expect(field('alpha', 'shelfCode').value).toBe('A-1'));

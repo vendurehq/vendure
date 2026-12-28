@@ -9486,7 +9486,7 @@ msgstr ""
 msgid "Verified"
 msgstr "Tasdiqlangan"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "{totalStores} ta do'kondan {shownStores} tasi ko'rsatilmoqda."
 
@@ -13161,6 +13161,7 @@ msgstr "API kalitini yaratish amalga oshmadi"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Hech bir do'konda bu variant yo'q."

@@ -9577,7 +9577,7 @@ msgstr ""
 msgid "Verified"
 msgstr "Ellenőrzött"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "{totalStores} áruházból {shownStores} látható."
 
@@ -13300,6 +13300,7 @@ msgstr "Nem sikerült létrehozni az API key-t"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Egyik áruházban sincs meg ez a termékváltozat."

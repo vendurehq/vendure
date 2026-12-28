@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "مُتحقق منه"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "عرض {shownStores} من {totalStores} متاجر."
 
@@ -13313,6 +13313,7 @@ msgstr "فشل في إنشاء مفتاح API"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "لا يوجد متجر يحتوي على هذا الشكل."

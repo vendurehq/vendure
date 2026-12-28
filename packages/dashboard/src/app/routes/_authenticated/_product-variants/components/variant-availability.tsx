@@ -29,7 +29,7 @@ import { BuyerPrice } from '../../../../common/prices/market-price/market-price-
 import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import { getMarketProblems } from '../utils/variant-stores.js';
 
-import { ShowAllStores } from './show-all-stores.js';
+import { ShowAllStores, ShownStoresNote } from './show-all-stores.js';
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
 import {
     hasMoreMarkets,
@@ -151,13 +151,7 @@ export function VariantAvailability({
                 )}
             </AvailabilityList>
             {hiddenStores > 0 && <ShowAllStores count={shownStores} onClick={() => setShowAll(true)} />}
-            {totalStores > shownStores && (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>
-                        Showing {shownStores} of {totalStores} Stores.
-                    </Trans>
-                </p>
-            )}
+            <ShownStoresNote shownStores={shownStores} totalStores={totalStores} />
         </div>
     );
 }

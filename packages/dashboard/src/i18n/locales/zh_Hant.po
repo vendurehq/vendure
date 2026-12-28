@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "已驗證"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "顯示 {totalStores} 間商店中的 {shownStores} 間。"
 
@@ -13313,6 +13313,7 @@ msgstr "建立 API Key 失敗"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "沒有商店包含此變體。"

@@ -9580,7 +9580,7 @@ msgstr ""
 msgid "Verified"
 msgstr "Geverifieerd"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "{shownStores} van {totalStores} winkels worden getoond."
 
@@ -13309,6 +13309,7 @@ msgstr "Aanmaken van API Key mislukt"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Geen enkele winkel heeft deze variant."

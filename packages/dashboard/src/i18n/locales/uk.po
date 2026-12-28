@@ -9587,7 +9587,7 @@ msgstr ""
 msgid "Verified"
 msgstr "Верифіковано"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "Показано {shownStores} з {totalStores} магазинів."
 
@@ -13313,6 +13313,7 @@ msgstr "Не вдалося створити API key"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Жоден магазин не має цього варіанта."

@@ -9587,7 +9587,7 @@ msgstr "Couleur 4"
 msgid "Verified"
 msgstr "Vérifié"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "{shownStores} boutiques affichées sur {totalStores}."
 
@@ -13313,6 +13313,7 @@ msgstr "Échec de la création de la clé API"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "Aucune boutique n’a cette variante."
