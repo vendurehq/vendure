@@ -72,10 +72,10 @@ export class VariantBasePriceSummaryAdminEntityResolver {
     constructor(private entityLoader: EntityLoaderService) {}
 
     @ResolveField()
-    async store(
+    store(
         @Ctx() ctx: RequestContext,
         @Parent() { storeId }: VariantBasePriceSummary,
-    ): Promise<Store | undefined> {
+    ): Promise<Store | undefined> | undefined {
         return storeId == null ? undefined : this.entityLoader.byId(ctx, Store).load(storeId);
     }
 }
