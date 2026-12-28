@@ -2,7 +2,6 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
-import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
@@ -17,7 +16,7 @@ import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import { NewListingDialog } from './components/new-listing-dialog.js';
-import { useListings } from './hooks/use-listings.js';
+import { useHasStoreAccess, useListings } from './hooks/use-listings.js';
 import { listingsListDocument } from './listings.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_listings/listings')({
@@ -39,10 +38,7 @@ function ListingsPage() {
 const getListingStoreIds = ({ storeId }: { storeId: string }) => [storeId];
 
 function ListingStoreCell({ row, table }: Readonly<RowStoreCellProps<{ storeId: string }>>) {
-    const { scopes } = useAuth();
-    // A Seller without a role in a Store cannot read its name
-    const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
-    const labelFor = useRowStoreLabels(table, getListingStoreIds, { enabled: hasStoreAccess });
+    const labelFor = useRowStoreLabels(table, getListingStoreIds, { enabled: useHasStoreAccess() });
     return <span>{labelFor(row.original.storeId)}</span>;
 }
 

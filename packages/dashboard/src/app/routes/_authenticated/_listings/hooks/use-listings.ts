@@ -78,9 +78,14 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
     };
 }
 
+/** A Seller without a role in a Store can't read the Stores, and so not their names. */
+export function useHasStoreAccess(): boolean {
+    const { scopes } = useAuth();
+    return (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
+}
+
 export function useListings() {
     const { scope } = useScope();
-    const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
     const { t } = useLingui();
@@ -89,7 +94,7 @@ export function useListings() {
     const [pendingOnly, setPendingOnly] = useState(false);
     const [newDialogOpen, setNewDialogOpen] = useState(false);
 
-    const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
+    const hasStoreAccess = useHasStoreAccess();
     const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess);
 
     const statusMutation = useSetListingStatus({
