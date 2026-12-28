@@ -6980,6 +6980,13 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
+  /**
+   * The base prices which apply to the ProductVariant, and those which are missing. A global context has
+   * the global default prices and the own prices of every Store. A Store context has the prices which
+   * the Store sells at, and a Seller context those of the Seller's own base lists. They are ordered by
+   * currency, with the global default price before those of the Stores. Since 4.0.0
+   */
+  basePriceSummaries: Array<VariantBasePriceSummary>;
   createdAt: Scalars['DateTime']['output'];
   /**
    * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
@@ -10267,6 +10274,34 @@ export type User = Node & {
   roles: Array<Role>;
   updatedAt: Scalars['DateTime']['output'];
   verified: Scalars['Boolean']['output'];
+};
+
+/**
+ * A base price of a ProductVariant, or a base price which a Store lacks.
+ *
+ * Since 4.0.0
+ */
+export type VariantBasePriceSummary = {
+  __typename?: 'VariantBasePriceSummary';
+  currencyCode: CurrencyCode;
+  /**
+   * The number of other entries which the variant has in this currency, in every PriceList the context
+   * can read: those of `priceListEntries` without the entry of this price.
+   */
+  otherEntryCount: Scalars['Int']['output'];
+  /**
+   * The price at quantity 1. Null if the Store sells the variant in this currency, and neither its base
+   * list nor the global default list has a price for it.
+   */
+  price?: Maybe<Scalars['Money']['output']>;
+  /** The list which holds the price, or for a missing price the Store's base list */
+  priceList: PriceList;
+  priceListId: Scalars['ID']['output'];
+  /** Whether `price` includes tax, as set on the list. Null means the Market's setting applies. */
+  pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  store?: Maybe<Store>;
+  /** The Store which owns the list. Null for a global default list and for the base list of a Seller. */
+  storeId?: Maybe<Scalars['ID']['output']>;
 };
 
 /**
