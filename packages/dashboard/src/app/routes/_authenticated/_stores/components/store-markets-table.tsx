@@ -87,7 +87,7 @@ export function StoreMarketsTable({
                             );
                             return (
                                 <TableRow key={market.id} className="group/row">
-                                    <TableCell className="whitespace-normal break-words">
+                                    <TableCell className="min-w-36 whitespace-normal break-words">
                                         <DataTableRowLink
                                             render={
                                                 <Link
@@ -100,10 +100,9 @@ export function StoreMarketsTable({
                                             }
                                         >
                                             {market.code}
-                                        </DataTableRowLink>
+                                        </DataTableRowLink>{' '}
                                         {market.id === defaultMarket.id && (
-                                            <span className="text-muted-foreground">
-                                                {' '}
+                                            <span className="whitespace-nowrap text-muted-foreground">
                                                 · <Trans>Default</Trans>
                                             </span>
                                         )}
@@ -122,12 +121,14 @@ export function StoreMarketsTable({
                                         )}
                                     </TableCell>
                                     <TableCell className="whitespace-normal break-words">
-                                        {market.pricesIncludeTax ? (
-                                            <Trans>Included</Trans>
-                                        ) : (
-                                            <Trans>Excluded</Trans>
-                                        )}
-                                        {market.taxCountryCode && ` · ${market.taxCountryCode}`}
+                                        <div className="whitespace-nowrap">
+                                            {market.pricesIncludeTax ? (
+                                                <Trans>Included</Trans>
+                                            ) : (
+                                                <Trans>Excluded</Trans>
+                                            )}
+                                            {market.taxCountryCode && ` · ${market.taxCountryCode}`}
+                                        </div>
                                         <div className="text-muted-foreground">
                                             {market.defaultTaxZone?.name ?? <Trans>No tax zone</Trans>}
                                         </div>

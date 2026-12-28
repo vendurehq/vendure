@@ -48,8 +48,8 @@ export function StoreOverviewTable({ dateRange }: Readonly<{ dateRange: DefinedD
             {!isLoading && rows.length === 0 ? (
                 <EmptyState size="sm" title={<Trans>No Stores found.</Trans>} />
             ) : (
-                // Fixed columns, so that the figures move nothing when they arrive
-                <Table className="lg:table-fixed">
+                // The columns of the figures have a width, so that nothing moves when they arrive
+                <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead>

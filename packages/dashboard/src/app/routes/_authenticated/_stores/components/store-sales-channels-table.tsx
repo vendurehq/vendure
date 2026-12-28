@@ -51,7 +51,7 @@ export function StoreSalesChannelsTable({
                     <TableBody>
                         {channels.items.map(channel => (
                             <TableRow key={channel.id} className="group/row">
-                                <TableCell className="whitespace-normal break-words">
+                                <TableCell className="min-w-36 whitespace-normal break-words">
                                     <DataTableRowLink
                                         render={
                                             <Link
@@ -64,10 +64,9 @@ export function StoreSalesChannelsTable({
                                         }
                                     >
                                         {channel.code}
-                                    </DataTableRowLink>
+                                    </DataTableRowLink>{' '}
                                     {channel.isDefault && (
-                                        <span className="text-muted-foreground">
-                                            {' '}
+                                        <span className="whitespace-nowrap text-muted-foreground">
                                             · <Trans>Default</Trans>
                                         </span>
                                     )}
