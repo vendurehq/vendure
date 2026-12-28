@@ -1,6 +1,6 @@
+import { useRememberedTotal } from '@/vdb/hooks/use-remembered-total.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
-import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
 
 /**
  * Whether the shop has a Seller next to the one that every server has, so that a list has something
@@ -10,9 +10,9 @@ import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data
 export function useHasSellers(): boolean {
     const { coverage, sellers } = useScope();
     // Without any Seller, the list has not loaded or could not be read
-    const total = coverage.global && sellers.totalItems > 0 ? sellers.totalItems : null;
-    const remembered = useRememberedListTotal('scope-sellers', total);
-    return !coverage.global || (total ?? remembered ?? Infinity) > 1;
+    const isKnown = coverage.global && sellers.totalItems > 0;
+    const total = useRememberedTotal('sellers', isKnown ? sellers.totalItems : undefined);
+    return !coverage.global || total === undefined || total > 1;
 }
 
 /** Whether a catalog has more than one owner, so that a list has something to show in an Owner column. */

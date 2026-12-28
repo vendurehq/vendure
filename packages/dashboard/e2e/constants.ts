@@ -26,3 +26,5 @@ export const DEFAULT_STORE_SALES_CHANNEL_TOKEN = 'e2e-default-channel';
 
 /** The id of the default Store. A page opens in it with the `store` search param. */
 export const DEFAULT_STORE_ID = 'T_1';
+/** The Seller that every server has. */
+export const DEFAULT_SELLER_ID = 'T_1';
