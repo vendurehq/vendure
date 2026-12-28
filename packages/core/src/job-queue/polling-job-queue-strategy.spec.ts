@@ -70,10 +70,10 @@ describe('PollingJobQueueStrategy', () => {
         let running = 0;
         let maxRunning = 0;
         let completed = 0;
-        const process = async () => {
+        const process = async (job: Job) => {
             running++;
             maxRunning = Math.max(maxRunning, running);
-            await new Promise(resolve => setTimeout(resolve, 3));
+            await new Promise(resolve => setTimeout(resolve, job.id === 'job-1' ? 2 : 30));
             running--;
             completed++;
             return true;
@@ -133,6 +133,352 @@ describe('PollingJobQueueStrategy', () => {
             await retryStrategy.stop('test', process);
             retryStrategy.destroy();
         }
+    });
+
+    it('does not retry a failed job early when another job completes', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 150);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        await retryStrategy.add(new Job({ id: 'ok', queueName: 'test', data: {} }));
+        const attemptTimes: number[] = [];
+        const process = async (job: Job) => {
+            if (job.id === 'ok') {
+                await new Promise(resolve => setTimeout(resolve, 20));
+                return true;
+            }
+            attemptTimes.push(Date.now());
+            if (attemptTimes.length === 1) {
+                throw new Error('fail');
+            }
+            return true;
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('does not postpone the retry poll each time another job fails', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 200);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'early', queueName: 'test', data: {}, retries: 1 }));
+        await retryStrategy.add(new Job({ id: 'late', queueName: 'test', data: {}, retries: 1 }));
+        const earlyAttempts: number[] = [];
+        const process = async (job: Job) => {
+            if (job.id === 'early') {
+                earlyAttempts.push(Date.now());
+            }
+            await new Promise(resolve => setTimeout(resolve, job.id === 'early' ? 1 : 150));
+            throw new Error('fail');
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(earlyAttempts.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(earlyAttempts[1] - earlyAttempts[0]).toBeLessThan(300);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('does not retry early a job which fails while a poll is still claiming', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 150);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        const originalNext = retryStrategy.next.bind(retryStrategy);
+        vi.spyOn(retryStrategy, 'next').mockImplementation(async (queueName: string) => {
+            const job = await originalNext(queueName);
+            await new Promise(resolve => setTimeout(resolve, 10));
+            return job;
+        });
+        const attemptTimes: number[] = [];
+        const process = () => {
+            attemptTimes.push(Date.now());
+            return attemptTimes.length === 1 ? Promise.reject(new Error('fail')) : Promise.resolve(true);
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('drains the backlog again once the retry poll has run', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(1, 200);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {}, retries: 1 }));
+        for (const id of ['job-2', 'job-3', 'job-4', 'job-5']) {
+            await retryStrategy.add(new Job({ id, queueName: 'test', data: {} }));
+        }
+        let attempts = 0;
+        const processed: string[] = [];
+        const process = (job: Job) => {
+            if (job.id === 'job-1' && ++attempts === 1) {
+                return Promise.reject(new Error('fail'));
+            }
+            processed.push(job.id as string);
+            return Promise.resolve(true);
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(processed.length).toBe(5), { timeout: 500, interval: 10 });
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('cancels a pending immediate poll when another job then fails', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 150);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        await retryStrategy.add(new Job({ id: 'ok', queueName: 'test', data: {} }));
+        let succeedOk: () => void = () => undefined;
+        let failFlaky: () => void = () => undefined;
+        const attemptTimes: number[] = [];
+        const process = (job: Job) => {
+            if (job.id === 'ok') {
+                return new Promise<void>(resolve => (succeedOk = resolve));
+            }
+            attemptTimes.push(Date.now());
+            if (attemptTimes.length > 1) {
+                return Promise.resolve();
+            }
+            return new Promise<void>((resolve, reject) => (failFlaky = () => reject(new Error('fail'))));
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await new Promise(resolve => setTimeout(resolve, 20));
+            succeedOk();
+            failFlaky();
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('stops claiming for a settled job when another job fails during the claim', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(3, 200);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        for (const id of ['quick-1', 'quick-2', 'pending-1', 'pending-2']) {
+            await retryStrategy.add(new Job({ id, queueName: 'test', data: {} }));
+        }
+        let failFlaky: () => void = () => undefined;
+        let claims = 0;
+        const originalNext = retryStrategy.next.bind(retryStrategy);
+        vi.spyOn(retryStrategy, 'next').mockImplementation(async (queueName: string) => {
+            const job = await originalNext(queueName);
+            if (++claims === 4) {
+                failFlaky();
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            return job;
+        });
+        const attemptTimes: number[] = [];
+        const process = (job: Job) => {
+            if (job.id !== 'flaky') {
+                return Promise.resolve(true);
+            }
+            attemptTimes.push(Date.now());
+            if (attemptTimes.length > 1) {
+                return Promise.resolve(true);
+            }
+            return new Promise((resolve, reject) => {
+                failFlaky = () => reject(new Error('fail'));
+            });
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('does not retry a failed job early while its failure is still being saved', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 150);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        await retryStrategy.add(new Job({ id: 'ok', queueName: 'test', data: {} }));
+        const originalUpdate = retryStrategy.update.bind(retryStrategy);
+        vi.spyOn(retryStrategy, 'update').mockImplementation(async (job: Job) => {
+            const isRetry = job.state === JobState.RETRYING;
+            await originalUpdate(job);
+            if (isRetry) {
+                await new Promise(resolve => setTimeout(resolve, 30));
+            }
+        });
+        const attemptTimes: number[] = [];
+        const process = async (job: Job) => {
+            if (job.id === 'ok') {
+                await new Promise(resolve => setTimeout(resolve, 10));
+                return true;
+            }
+            attemptTimes.push(Date.now());
+            if (attemptTimes.length === 1) {
+                throw new Error('fail');
+            }
+            return true;
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(2), { timeout: 1000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('does not back off after a job fails while an empty poll is in flight', async () => {
+        strategy = new InMemoryJobQueueStrategy({
+            concurrency: 2,
+            pollInterval: 100,
+            maxIdlePollInterval: 1000,
+            backoffStrategy: () => 0,
+        });
+        strategy.init({ get: () => ({ isWorker: false }) } as any);
+        vi.useFakeTimers();
+        await strategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        let failFlaky: () => void = () => undefined;
+        let claims = 0;
+        const originalNext = strategy.next.bind(strategy);
+        vi.spyOn(strategy, 'next').mockImplementation(async (queueName: string) => {
+            const job = await originalNext(queueName);
+            if (++claims === 3) {
+                failFlaky();
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            return job;
+        });
+        let attempts = 0;
+        activeProcess = () => {
+            if (++attempts > 1) {
+                return Promise.resolve(true);
+            }
+            return new Promise((resolve, reject) => (failFlaky = () => reject(new Error('fail'))));
+        };
+        await strategy.start('test', activeProcess);
+
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(attempts).toBe(2);
+    });
+
+    it('does not delay an already scheduled poll when a job fails', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(2, 400);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'flaky', queueName: 'test', data: {}, retries: 1 }));
+        await retryStrategy.add(new Job({ id: 'quick', queueName: 'test', data: {} }));
+        const startedAt = Date.now();
+        let lateStartedAfter: number | undefined;
+        const process = async (job: Job) => {
+            if (job.id === 'quick') {
+                return true;
+            }
+            if (job.id === 'late') {
+                lateStartedAfter = Date.now() - startedAt;
+                return true;
+            }
+            await new Promise(resolve => setTimeout(resolve, 300));
+            throw new Error('fail');
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            await retryStrategy.add(new Job({ id: 'late', queueName: 'test', data: {} }));
+            await vi.waitFor(() => expect(lateStartedAfter).toBeDefined(), { timeout: 1000, interval: 10 });
+            expect(lateStartedAfter).toBeLessThan(550);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
+    it('looks for only one more job after a settled job when the queue is empty', async () => {
+        const concurrentStrategy = new InMemoryJobQueueStrategy({ concurrency: 5, pollInterval: 500 });
+        concurrentStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await concurrentStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {} }));
+        const next = vi.spyOn(concurrentStrategy, 'next');
+        const process = () => Promise.resolve(true);
+        try {
+            await concurrentStrategy.start('test', process);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(next).toHaveBeenCalledTimes(6);
+        } finally {
+            await concurrentStrategy.stop('test', process);
+            concurrentStrategy.destroy();
+        }
+    });
+
+    it('keeps the normal poll interval after the backlog is drained', async () => {
+        strategy = new InMemoryJobQueueStrategy({
+            concurrency: 1,
+            pollInterval: 100,
+            maxIdlePollInterval: 1000,
+        });
+        strategy.init({ get: () => ({ isWorker: false }) } as any);
+        vi.useFakeTimers();
+        await strategy.add(new Job({ id: 'job-1', queueName: 'test', data: {} }));
+        const next = vi.spyOn(strategy, 'next');
+        activeProcess = () => Promise.resolve(true);
+        await strategy.start('test', activeProcess);
+
+        await vi.advanceTimersByTimeAsync(150);
+
+        expect(next).toHaveBeenCalledTimes(3);
+    });
+
+    it('lets timers run while draining a backlog of jobs which enqueue their successors', async () => {
+        const chainStrategy = new InMemoryJobQueueStrategy({ concurrency: 1, pollInterval: 500 });
+        chainStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await chainStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {} }));
+        let processed = 0;
+        let processedWhenTimerFired: number | undefined;
+        const process = async () => {
+            processed++;
+            if (processed === 1) {
+                setTimeout(() => (processedWhenTimerFired = processed), 0);
+            }
+            if (processed < 50) {
+                await chainStrategy.add(new Job({ id: `job-${processed + 1}`, queueName: 'test', data: {} }));
+            }
+            return true;
+        };
+        try {
+            await chainStrategy.start('test', process);
+            await vi.waitFor(() => expect(processed).toBe(50), { timeout: 400, interval: 10 });
+            expect(processedWhenTimerFired).toBeLessThan(50);
+        } finally {
+            await chainStrategy.stop('test', process);
+            chainStrategy.destroy();
+        }
+    });
+
+    it('keeps polling after next() rejects with a value which is not an Error', async () => {
+        await strategy.add(new Job({ id: 'job-1', queueName: 'test', data: {} }));
+        vi.spyOn(strategy, 'next').mockRejectedValueOnce(undefined);
+        const processed: string[] = [];
+        activeProcess = (job: Job) => {
+            processed.push(job.id as string);
+            return Promise.resolve(true);
+        };
+
+        await strategy.start('test', activeProcess);
+
+        await vi.waitFor(() => expect(processed).toEqual(['job-1']), { timeout: 500, interval: 10 });
     });
 
     it('releases the concurrency slot even when the settling update() throws', async () => {
@@ -271,31 +617,34 @@ describe('PollingJobQueueStrategy', () => {
 
     it('does not back off when one concurrency slot finds a job and another does not', async () => {
         strategy = new InMemoryJobQueueStrategy({
-            concurrency: 2,
+            concurrency: 100,
             pollInterval: 10,
             maxIdlePollInterval: 80,
         });
         strategy.init({ get: () => ({ isWorker: false }) } as any);
         vi.useFakeTimers();
-        let calls = 0;
+        let rounds = 0;
         let lastCallAt = 0;
-        // The first slot of each round finds a job and the second finds nothing. Calls in
+        // The first slot of each round finds a job and the others find nothing. Calls in
         // the same round are well under 5ms apart; rounds are at least pollInterval apart.
         vi.spyOn(strategy, 'next').mockImplementation(async () => {
-            calls++;
             const newRound = Date.now() - lastCallAt > 5;
             lastCallAt = Date.now();
-            return newRound ? new Job({ id: `job-${calls}`, queueName: 'test', data: {} }) : undefined;
+            return newRound ? new Job({ id: `job-${++rounds}`, queueName: 'test', data: {} }) : undefined;
         });
         vi.spyOn(strategy, 'update').mockResolvedValue(undefined);
-        const process = async () => undefined;
+        const releases: Array<() => void> = [];
+        const process = () => new Promise<void>(resolve => releases.push(resolve));
         activeProcess = process;
         await strategy.start('test', process);
 
         await vi.advanceTimersByTimeAsync(300);
 
-        // At 10ms per round this is ~50 calls; backing off to 80ms would give ~12.
-        expect(calls).toBeGreaterThan(25);
+        // At 10ms per round this is ~30 rounds; backing off to 80ms would give ~6.
+        const measuredRounds = rounds;
+        releases.forEach(release => release());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(measuredRounds).toBeGreaterThan(15);
     });
 
     // #4949 — a job claimed by an in-flight next() must not be left RUNNING by shutdown

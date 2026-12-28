@@ -100,9 +100,11 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     private claimingNext = false;
     private forceStopped = false;
     private polling = false;
-    private pollAgain = false;
     private settledSincePoll = false;
-    private pollNow: () => void = () => undefined;
+    private awaitingRetryPoll = false;
+    private immediatePollScheduled = false;
+    private retriesBeingSaved = 0;
+    private onJobSettled: (retrying: boolean) => void = () => undefined;
 
     private errorNotifier$ = new Subject<[string, string]>();
     private queueStopped$ = new Subject<typeof STOP_SIGNAL>();
@@ -143,14 +145,10 @@ class ActiveQueue<Data extends JobData<Data> = object> {
         });
         this.running = true;
         this.forceStopped = false;
-        const runNextJobs = async () => {
-            clearTimeout(this.timer);
-            if (this.polling) {
-                this.pollAgain = true;
-                return;
-            }
+        const runNextJobs = async (immediate = false) => {
             this.polling = true;
-            this.pollAgain = false;
+            this.immediatePollScheduled = false;
+            this.awaitingRetryPoll = false;
             const afterSettle = this.settledSincePoll;
             this.settledSincePoll = false;
             let idle = false;
@@ -160,7 +158,8 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                 for (let i = runningJobsCount; i < this.concurrency; i++) {
                     // Don't claim further jobs once stop() has been called, otherwise
                     // shutdown would have to wait for each of them as well.
-                    if (!this.running) {
+                    const retryPending = this.awaitingRetryPoll || this.retriesBeingSaved > 0;
+                    if (!this.running || (immediate && retryPending)) {
                         break;
                     }
                     // next() may already mark the job as RUNNING in the store (the SQL strategy
@@ -241,30 +240,56 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                                 Logger.warn(`Error updating job info: ${err?.message}`);
                                 Logger.debug(err?.stack);
                             });
+                    } else if (immediate) {
+                        break;
                     }
                 }
             } catch (e: any) {
                 this.errorNotifier$.next([
                     `Job queue "${
                         this.queueName
-                    }" encountered an error (set log level to Debug for trace): ${JSON.stringify(e.message)}`,
-                    e.stack,
+                    }" encountered an error (set log level to Debug for trace): ${JSON.stringify(e?.message)}`,
+                    e?.stack,
                 ]);
             }
             this.polling = false;
             if (this.running) {
                 this.delay =
-                    idle && !afterSettle && !this.pollAgain
+                    idle && !afterSettle && !this.settledSincePoll
                         ? Math.min(this.delay * 2, this.maxIdlePollInterval)
                         : this.pollInterval;
-                this.timer = setTimeout(runNextJobs, this.pollAgain ? 0 : this.delay);
+                if (this.settledSincePoll && !this.awaitingRetryPoll) {
+                    pollImmediately();
+                } else {
+                    this.timer = setTimeout(runNextJobs, this.delay);
+                }
             }
         };
 
-        this.pollNow = () => {
-            this.settledSincePoll = true;
-            void runNextJobs();
+        const pollImmediately = () => {
+            clearTimeout(this.timer);
+            this.immediatePollScheduled = true;
+            this.timer = setTimeout(() => void runNextJobs(true), 0);
         };
+
+        this.onJobSettled = retrying => {
+            this.settledSincePoll = true;
+            if (this.awaitingRetryPoll) {
+                return;
+            }
+            this.awaitingRetryPoll = retrying;
+            if (this.polling) {
+                return;
+            }
+            if (!this.awaitingRetryPoll) {
+                pollImmediately();
+            } else if (this.immediatePollScheduled) {
+                clearTimeout(this.timer);
+                this.immediatePollScheduled = false;
+                this.timer = setTimeout(runNextJobs, this.pollInterval);
+            }
+        };
+
         void runNextJobs();
     }
 
@@ -336,12 +361,19 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     }
 
     private async onFailOrComplete(job: Job<Data>) {
+        const retrying = job.state === JobState.RETRYING;
+        if (retrying) {
+            this.retriesBeingSaved++;
+        }
         try {
             await this.jobQueueStrategy.update(job);
         } finally {
+            if (retrying) {
+                this.retriesBeingSaved--;
+            }
             this.removeJobFromActive(job);
-            if (this.running && job.state !== JobState.RETRYING) {
-                this.pollNow();
+            if (this.running) {
+                this.onJobSettled(retrying);
             }
         }
     }
