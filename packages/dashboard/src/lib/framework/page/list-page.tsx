@@ -30,6 +30,7 @@ import {
     PageTitle,
 } from '../layout-engine/page-layout.js';
 
+import { useSessionCheck } from './session-check.js';
 import { useRememberedSearchTerm } from './use-remembered-search-term.js';
 import { useRowsScope } from './use-rows-scope.js';
 import { useUrlSearchTerm } from './use-url-search-term.js';
@@ -681,7 +682,8 @@ export function ListPage<
     const restores = restoreOnBack !== false;
     const searchInUrl = restoreOnBack === true || (restores && restoreOnBack.searchInUrl);
     const urlSearch = useUrlSearchTerm(route, searchInUrl);
-    const rememberedSearch = useRememberedSearchTerm(route, restores && !searchInUrl);
+    const sessionCheck = useSessionCheck();
+    const rememberedSearch = useRememberedSearchTerm(route, restores && !searchInUrl, sessionCheck);
     const rowFocus = useRowFocus(restores);
     const rowsScope = useRowsScope(restores);
 
@@ -820,6 +822,7 @@ export function ListPage<
         onSearchInputChange,
         onRefresh,
         ...(restores && { ...(searchInUrl ? urlSearch : rememberedSearch), rowFocus, rowsScope }),
+        ...(restores && sessionCheck.isWaiting && { queryEnabled: false, isLoading: true }),
     };
 
     return (

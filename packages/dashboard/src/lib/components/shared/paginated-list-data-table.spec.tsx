@@ -1,3 +1,4 @@
+import { CURRENT_USER_QUERY_KEY } from '@/vdb/providers/auth.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PaginatedListDataTable } from './paginated-list-data-table.js';
+import { PaginatedListDataTable, PaginatedListDataTableKey } from './paginated-list-data-table.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,7 +17,14 @@ vi.mock('virtual:admin-api-schema', () => {
 });
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
+const checkSession = vi.hoisted(() => vi.fn());
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: {
+        query: (document: DocumentNode, ...args: unknown[]) =>
+            print(document).includes('query SessionCheck') ? checkSession() : query(document, ...args),
+    },
+    WITHOUT_SCOPE_HEADERS: {},
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
 const localScope = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.value }));
@@ -102,9 +110,11 @@ describe('PaginatedListDataTable', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         query.mockReset().mockResolvedValue(empty);
+        checkSession.mockReset().mockResolvedValue({ me: { id: '1' } });
         localScope.value = undefined;
         onPageChange.mockClear();
         queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        queryClient.setQueryData(CURRENT_USER_QUERY_KEY, { me: { id: '1' } });
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -197,7 +207,7 @@ describe('PaginatedListDataTable', () => {
         // One entry for the Dashboard's scope and one for each page scope, each under its own key
         const scopeKeyParts = queryClient
             .getQueryCache()
-            .getAll()
+            .findAll({ queryKey: [PaginatedListDataTableKey] })
             .map(entry => entry.queryKey.at(-1));
         expect(scopeKeyParts).toHaveLength(3);
         expect(scopeKeyParts).toEqual(
@@ -431,6 +441,35 @@ describe('PaginatedListDataTable', () => {
             await renderTable({ rowsScope });
             await advance(1);
             expect(container.textContent).not.toContain('Fern');
+        });
+
+        it.each([
+            ['the session has expired', { error: forbidden }],
+            ['the session has no user', { value: { me: null } }],
+            ['another user is signed in', { value: { me: { id: '2' } } }],
+            ['the check has no answer', { error: failure }],
+        ])('forgets the rows of every list after a forbidden reply when %s', async (_, reply) => {
+            if ('error' in reply) checkSession.mockRejectedValue(reply.error);
+            else checkSession.mockResolvedValue(reply.value);
+            await refuseProductsAfterVariants(forbidden);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await advance(1);
+            expect(container.textContent).not.toContain('Oak');
+        });
+
+        // React Query calls a paused query inactive, but its open table keeps the last rows
+        it('shows no rows of a paused table as the placeholder after the session has expired', async () => {
+            const check = held();
+            checkSession.mockReturnValue(check.promise);
+            await refuseProductsAfterVariants(forbidden);
+            const variants = { rowsScope, listQuery: variantQuery };
+            await renderTable({ ...variants, queryEnabled: false, isLoading: true });
+            check.reject(forbidden);
+            await advance(1);
+            await renderTable({ ...variants, debouncedSearchTerm: 'other' });
+            await advance(1);
+            expect(container.textContent).not.toContain('Oak');
+            expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
         });
 
         it.each([

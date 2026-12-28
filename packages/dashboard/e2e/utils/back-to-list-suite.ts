@@ -65,6 +65,29 @@ async function switchToStore(page: Page, storeCode: string) {
     await expect(switcher).toContainText(storeCode);
 }
 
+/**
+ * Returns a wait until no API request has run for half a second. The `networkidle` state does not tell:
+ * a page that has loaded once keeps it, whatever the app requests afterwards.
+ */
+function trackRequests(page: Page) {
+    const running = new Set<Request>();
+    let lastChange = Date.now();
+    const end = (request: Request) => {
+        if (running.delete(request)) lastChange = Date.now();
+    };
+    page.on('request', request => {
+        if (!request.url().includes('/admin-api')) return;
+        running.add(request);
+        lastChange = Date.now();
+    });
+    page.on('requestfinished', end);
+    page.on('requestfailed', end);
+    return () =>
+        expect
+            .poll(() => running.size === 0 && Date.now() - lastChange > 500, { timeout: 15_000 })
+            .toBe(true);
+}
+
 /** Reports whether any frame showed `label` in `testId` together with a row of the list. */
 async function watchRowsUnder(page: Page, testId: string, label: string) {
     const watch = await page.evaluateHandle(
@@ -327,10 +350,11 @@ export function createBackToListSuite(config: BackToListConfig) {
                     await page.getByRole('menuitem', { name: 'Log out' }).click();
                     const login = new LoginPage(page);
                     await login.expectVisible();
+                    const requestsEnd = trackRequests(page);
                     await login.login(second, E2E_ADMIN_PASSWORD);
                     await expect(page).not.toHaveURL(isAt('/login'), { timeout: 15_000 });
                     // The sign-in opens the start page again after it has loaded all queries
-                    await page.waitForLoadState('networkidle');
+                    await requestsEnd();
 
                     const release = await holdList(page);
                     await goBackTo(page, entry);

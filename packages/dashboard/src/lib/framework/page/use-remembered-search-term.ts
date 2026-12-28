@@ -4,6 +4,7 @@ import { type AnyRoute, type AnyRouter, useNavigate, useRouter } from '@tanstack
 import { useEffect, useRef, useState } from 'react';
 
 import { getRememberedTerms, MAX_REMEMBERED_TERMS } from './remembered-search-terms.js';
+import type { useSessionCheck } from './session-check.js';
 import { useAccessKey } from './use-access-key.js';
 
 const DEBOUNCE_MS = 500;
@@ -13,11 +14,15 @@ const DEBOUNCE_MS = 500;
  * that must not be in a URL or in the browser history, such as the email address of a customer. It
  * ignores the `search` param, and a reload of the document forgets the terms.
  */
-export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
+export function useRememberedSearchTerm(
+    route: AnyRoute,
+    enabled: boolean,
+    { isWaiting, failedChecks }: ReturnType<typeof useSessionCheck>,
+) {
     const router: AnyRouter = useRouter();
     const navigate = useNavigate<AnyRouter>({ from: route.fullPath });
     const search = route.useSearch();
-    const accessKey = useAccessKey();
+    const accessKey = `${useAccessKey()}:${failedChecks}`;
     const scopeKey = getScopeKey(useScope().scope);
 
     const [initialTerm] = useState(() => {
@@ -42,7 +47,8 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
     };
     const [termAccessKey, setTermAccessKey] = useState(accessKey);
     if (enabled && termAccessKey !== accessKey) {
-        // The access changed while the list is open, such as after a sign-in in another tab
+        // The access changed while the list is open, such as after a sign-in in another tab, or the
+        // session expired
         setTermAccessKey(accessKey);
         setSearchTerm('');
         setApplied({ search, term: '' });
@@ -108,5 +114,9 @@ export function useRememberedSearchTerm(route: AnyRoute, enabled: boolean) {
         }, DEBOUNCE_MS);
     };
 
-    return { searchTerm, debouncedSearchTerm: applied.term, onSearchInputChange };
+    return {
+        searchTerm: isWaiting ? '' : searchTerm,
+        debouncedSearchTerm: applied.term,
+        onSearchInputChange,
+    };
 }

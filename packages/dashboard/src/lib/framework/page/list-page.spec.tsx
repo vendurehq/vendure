@@ -1,5 +1,7 @@
 import { getContentLanguageHeaders } from '@/vdb/graphql/content-language-headers.js';
+import { CURRENT_USER_QUERY_KEY } from '@/vdb/providers/auth.js';
 import { getScopeTargetKey } from '@/vdb/utils/scope.js';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
     createMemoryHistory,
     createRootRoute,
@@ -15,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ListPage } from './list-page.js';
 import { MAX_REMEMBERED_TERMS } from './remembered-search-terms.js';
+import { checkSession } from './session-check.js';
 
 // Capture the props ListPage forwards to PaginatedListDataTable.
 const captured: { props?: Record<string, any>; rerender?: () => void } = {};
@@ -33,6 +36,9 @@ vi.mock('@/vdb/components/shared/paginated-list-data-table.js', () => ({
         return null;
     },
 }));
+
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query }, WITHOUT_SCOPE_HEADERS: {} }));
 
 vi.mock('../layout-engine/page-layout.js', () => ({
     Page: ({ children }: any) => <>{children}</>,
@@ -54,9 +60,12 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
 
 describe('ListPage', () => {
     let root: ReturnType<typeof createRoot>;
+    let queryClient: QueryClient;
 
     beforeEach(() => {
         captured.props = undefined;
+        queryClient = new QueryClient();
+        queryClient.setQueryData(CURRENT_USER_QUERY_KEY, { me: { id: '1' } });
         vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
         root = createRoot(document.createElement('div'));
         setTableSettings.mockReset();
@@ -96,7 +105,13 @@ describe('ListPage', () => {
             component: () => null,
         });
         const router = createRouter({ routeTree: rootRoute.addChildren([route, detail]), history });
-        await act(async () => root.render(<RouterProvider router={router} />));
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={queryClient}>
+                    <RouterProvider router={router} />
+                </QueryClientProvider>,
+            ),
+        );
         return { history, router };
     }
 
@@ -372,6 +387,63 @@ describe('ListPage', () => {
                 expect(terms()).toEqual(['', '']);
                 await type('bob');
                 expect(terms()).toEqual(['bob', 'bob']);
+            });
+
+            it.each([
+                ['shows the term', 'the session is confirmed', '1'],
+                ['forgets the term', 'the session has expired', undefined],
+                ['forgets the term', 'another user is signed in', '2'],
+            ])('%s of a list that opened during a check when %s', async (_, __, userId) => {
+                const confirmed = userId === '1';
+                const { router, history } = await renderList('/products', withoutUrl);
+                await type('ann@example.com');
+                await openDetail(router);
+                let answer = () => {};
+                query.mockReturnValueOnce(
+                    new Promise((resolve, reject) => {
+                        answer = () =>
+                            userId ? resolve({ me: { id: userId } }) : reject(new Error('FORBIDDEN'));
+                    }),
+                );
+                const onUnconfirmed = vi.fn();
+                checkSession(queryClient, onUnconfirmed);
+                await act(async () => history.back());
+                expect(captured.props?.searchTerm).toBe('');
+                // The list sends no request, which could have the term, before the answer
+                expect(captured.props).toMatchObject({ queryEnabled: false, isLoading: true });
+
+                answer();
+                await act(async () => vi.advanceTimersByTimeAsync(1));
+                const term = confirmed ? 'ann@example.com' : '';
+                expect(terms()).toEqual([term, term]);
+                expect(captured.props).toMatchObject({ queryEnabled: undefined, isLoading: undefined });
+                expect(onUnconfirmed).toHaveBeenCalledTimes(confirmed ? 0 : 1);
+                await openDetail(router);
+                await act(async () => history.back());
+                expect(terms()).toEqual([term, term]);
+            });
+
+            it('does not pause a list again for a check that starts while it is open', async () => {
+                const { router, history } = await renderList('/products', withoutUrl);
+                await openDetail(router);
+                for (const paused of [true, false]) {
+                    query.mockRejectedValueOnce(new Error('FORBIDDEN'));
+                    checkSession(queryClient, () => {});
+                    if (paused) await act(async () => history.back());
+                    else await act(async () => vi.advanceTimersByTimeAsync(0));
+                    expect(captured.props?.queryEnabled).toBe(paused ? false : undefined);
+                    await act(async () => vi.advanceTimersByTimeAsync(1));
+                    expect(captured.props?.queryEnabled).toBeUndefined();
+                }
+            });
+
+            it('drops the term of the open list when the session has expired', async () => {
+                await renderList('/products', withoutUrl);
+                await type('ann@example.com');
+                query.mockRejectedValueOnce(new Error('FORBIDDEN'));
+                checkSession(queryClient, () => {});
+                await act(async () => vi.advanceTimersByTimeAsync(1));
+                expect(terms()).toEqual(['', '']);
             });
 
             it('forgets the oldest term when there are too many', async () => {

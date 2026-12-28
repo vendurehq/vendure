@@ -8,6 +8,7 @@ import { getObjectPathToPaginatedList } from '@/vdb/framework/document-introspec
 import { useListQueryFields } from '@/vdb/framework/document-introspection/hooks.js';
 import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
+import { checkSession } from '@/vdb/framework/page/session-check.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
@@ -506,29 +507,36 @@ interface RowsMeta extends Record<string, unknown> {
 }
 
 /**
- * Removes cached rows after the server refused to list them, so that no page of the list shows them
- * again. FORBIDDEN is about one list: its rows in this scope go, for each filter and column selection.
- * UNAUTHORIZED means that there is no session: the rows of all lists with a `rowsScope` go. A late
+ * Removes the cached rows of lists with a `rowsScope`, so that no page of these lists shows them again.
+ * With `refused`, only those of that list in that scope go, for each filter and column selection. A late
  * answer to a query that is removed here changes nothing.
  */
-function forgetRows(queryClient: QueryClient, error: unknown, refused: RowsMeta) {
-    const isSignedOut = getApiErrorCode(error) === 'UNAUTHORIZED';
+function forgetRows(queryClient: QueryClient, refused?: RowsMeta) {
     const queryCache = queryClient.getQueryCache();
     for (const query of queryCache.findAll({ queryKey: [PaginatedListDataTableKey] })) {
         const meta = query.meta as RowsMeta | undefined;
         if (!meta?.rowsScopeKey) {
             continue;
         }
-        const isRefused = meta.rowsScopeKey === refused.rowsScopeKey && meta.listPath === refused.listPath;
-        if (!isSignedOut && !isRefused) {
+        if (refused && (meta.rowsScopeKey !== refused.rowsScopeKey || meta.listPath !== refused.listPath)) {
             continue;
         }
-        if (query.isActive()) {
+        // Also a paused query, which is not active: its table would keep the rows as placeholder data
+        if (query.getObserversCount() > 0) {
             query.setState({ data: undefined });
         } else {
             queryCache.remove(query);
         }
     }
+}
+
+/**
+ * FORBIDDEN is about one list, unless the session has expired: the server gives the same code then, so
+ * the session is checked. UNAUTHORIZED means that there is no session.
+ */
+function handleRefusal(queryClient: QueryClient, error: unknown, refused: RowsMeta) {
+    forgetRows(queryClient, getApiErrorCode(error) === 'UNAUTHORIZED' ? undefined : refused);
+    checkSession(queryClient, () => forgetRows(queryClient));
 }
 
 /**
@@ -840,7 +848,7 @@ export function PaginatedListDataTable<
                 .query(minimalListQuery, transformedVariables, rowsRequest?.requestHeaders)
                 .catch(queryError => {
                     if (rowsMeta && isForbiddenError(queryError)) {
-                        forgetRows(queryClient, queryError, rowsMeta);
+                        handleRefusal(queryClient, queryError, rowsMeta);
                     }
                     throw queryError;
                 });
