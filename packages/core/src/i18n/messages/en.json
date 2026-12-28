@@ -4,6 +4,7 @@
     "active-user-does-not-have-sufficient-permissions": "Active user does not have sufficient permissions",
     "administrator-has-no-pending-invite": "This administrator has no pending invite",
     "administrator-invite-requires-email-address": "An administrator can only be invited with an email address",
+    "all-stores-with-store-id": "The arguments allStores and storeId contradict each other: pass only one of them",
     "api-key-cannot-hold-superadmin-role": "The SuperAdmin role cannot be granted to an API key",
     "api-key-impersonated-user-cannot-receive-roles": "Roles cannot be assigned through an ApiKey whose user is an existing user",
     "available-currency-codes-must-include-default": "availableCurrencyCodes must include the defaultCurrencyCode ({ defaultCurrencyCode })",
