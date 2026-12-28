@@ -179,13 +179,15 @@ function ProductVariantList() {
                     header: t`Product`,
                     meta: { width: '10rem' },
                     enableSorting: false,
-                    cell: ({ row: { original } }) => (
-                        <DetailPageButton
-                            href={`/products/${original.product.id}`}
-                            label={original.product.name}
-                            search={storeSearch}
-                        />
-                    ),
+                    cell: ({ row: { original } }) =>
+                        // The rows have no product until the list has loaded with this column
+                        original.product && (
+                            <DetailPageButton
+                                href={`/products/${original.product.id}`}
+                                label={original.product.name}
+                                search={storeSearch}
+                            />
+                        ),
                 },
                 currencyCode: hasNoStore
                     ? disabledColumn

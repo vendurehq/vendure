@@ -19,8 +19,12 @@ const getNamedStoreIds = ({ storeIds }: StoresRow) =>
 function StoresCell({ row, table }: Readonly<RowStoreCellProps<StoresRow>>) {
     const { t } = useLingui();
     const storeCount = useStoreCount();
-    const storeIds = row.original.storeIds ?? [];
+    const { storeIds } = row.original;
     const labelFor = useRowStoreLabels(table, getNamedStoreIds);
+    // The rows have no Stores until the list has loaded with this column
+    if (!storeIds) {
+        return null;
+    }
 
     let label: ReactNode;
     if (storeIds.length === 0) {

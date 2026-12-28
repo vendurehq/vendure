@@ -5,6 +5,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
+import { serveSettingsStore } from '../../utils/saved-views.js';
 import {
     ScopeFixtures,
     setDashboardScope,
@@ -819,17 +820,22 @@ test.describe('variant option group label link', () => {
     });
 });
 
-// product-variants-option-groups-ux PRD — the standalone Product Variants list must
-// show a parent product column (visible by default) linking to the product detail page.
+// The Product Variants list has a parent product column which links to the product detail page. It
+// is hidden by default, because the name of a variant starts with the name of its product.
 test.describe('product variants list parent product column', () => {
-    test('shows a linked parent product column by default', async ({ page }) => {
+    test('shows a linked parent product column when the user turns it on', async ({ page }) => {
+        await serveSettingsStore(page);
         await page.goto('/product-variants');
         await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
             timeout: 10_000,
         });
-
-        // The Product column header is visible without opening column settings.
-        await expect(page.getByRole('columnheader', { name: 'Product', exact: true })).toBeVisible();
+        const header = page.getByRole('columnheader', { name: 'Product', exact: true });
+        await expect(page.getByRole('columnheader', { name: 'SKU' })).toBeVisible();
+        await expect(header).toHaveCount(0);
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await page.getByRole('menuitemcheckbox', { name: 'Product', exact: true }).click();
+        await page.keyboard.press('Escape');
+        await expect(header).toBeVisible();
 
         // The first row links to the parent product detail page (href distinguishes it
         // from the variant-name column, which links to /product-variants/...).
@@ -989,6 +995,11 @@ test.describe('product variants list selected row cut product link focus ring', 
     });
 
     test('shows the whole focus ring on a cut product name in a selected row', async ({ page }) => {
+        // The Product column is hidden by default
+        const columnVisibility = { product: true };
+        await serveSettingsStore(page, {
+            [USER_SETTINGS_KEY]: { tableSettings: { 'product-variant-list': { columnVisibility } } },
+        });
         await page.goto('/product-variants');
         await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
             timeout: 10_000,

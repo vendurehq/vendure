@@ -22,7 +22,7 @@ describe('useStoresColumn', () => {
     });
 
     /** Renders the cell of the first row of a list. */
-    function renderCell(...rows: string[][]) {
+    function renderCell(...rows: Array<string[] | undefined>) {
         function Cell() {
             const Column = (useStoresColumn().customizeColumns.storeIds as { cell?: any }).cell;
             const items = rows.map(storeIds => ({ original: { storeIds } }));
@@ -51,6 +51,10 @@ describe('useStoresColumn', () => {
         expect(renderCell(['1', '2', '3'])).toBe('3 Stores');
         expect(renderCell(['1', '2', '3', '4'])).toBe('All Stores');
         expect(renderCell([])).toBe('No Store');
+    });
+
+    it('shows nothing until the list has loaded with the column', () => {
+        expect(renderCell(undefined)).toBe('');
     });
 
     it('looks up the names of all rows at once, without those it does not show', () => {

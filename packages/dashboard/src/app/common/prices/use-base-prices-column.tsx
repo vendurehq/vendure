@@ -31,9 +31,12 @@ function PriceRange({ price }: Readonly<{ price: CurrencyBasePrices }>) {
 /** The base prices of a variant in every currency it is sold in, and the ones a Store lacks. */
 function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
     const severalStores = useStoreCount() > 1;
-    const { prices, missing } = getBasePriceOverview(row.original.basePriceSummaries ?? [], {
-        severalStores,
-    });
+    const { basePriceSummaries } = row.original;
+    // The rows have no prices until the list has loaded with this column
+    if (!basePriceSummaries) {
+        return null;
+    }
+    const { prices, missing } = getBasePriceOverview(basePriceSummaries, { severalStores });
     const shown = prices.slice(0, MAX_CURRENCIES);
     const hiddenCount = prices.length - shown.length;
     if (prices.length === 0 && missing.length === 0) {
