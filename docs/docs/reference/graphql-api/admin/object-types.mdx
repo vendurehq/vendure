@@ -5018,6 +5018,7 @@ type ProductStoreListing {
     ProductVariantPrice: '/reference/graphql-api/admin/object-types#productvariantprice',
     PriceListEntryList: '/reference/graphql-api/admin/object-types#pricelistentrylist',
     PriceListEntryListOptions: '/reference/graphql-api/admin/input-types#pricelistentrylistoptions',
+    VariantBasePriceSummary: '/reference/graphql-api/admin/object-types#variantbasepricesummary',
     StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
     StockMovementListOptions: '/reference/graphql-api/admin/input-types#stockmovementlistoptions',
@@ -5083,6 +5084,13 @@ type ProductStoreListing {
   its prices can be compared across currencies and Markets. Since 4.0.0
   """
   priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
+  """
+  The base prices which apply to the ProductVariant, and those which are missing. A global context has
+  the global default prices and the own prices of every Store. A Store context has the prices which
+  the Store sells at, and a Seller context those of the Seller's own base lists. They are ordered by
+  currency, with the global default price before those of the Stores. Since 4.0.0
+  """
+  basePriceSummaries: [VariantBasePriceSummary!]!
   """
   The stock levels in the StockLocations which serve the active Store. A Seller context without a
   Store has those of the Seller's own locations, and a global context without a Store those of
@@ -7861,6 +7869,52 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   lastLogin: DateTime
   authenticationMethods: [AuthenticationMethod!]!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="variantbasepricesummary"></a>
+
+## VariantBasePriceSummary
+
+<GraphQLDoc
+  type="type"
+  typeName="VariantBasePriceSummary"
+  typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+A base price of a ProductVariant, or a base price which a Store lacks.
+
+Since 4.0.0
+"""
+type VariantBasePriceSummary {
+  currencyCode: CurrencyCode!
+  """
+  The price at quantity 1. Null if the price is missing: the variant is in the catalog of the Store,
+  listed or paused, a Market of the Store sells it in this currency, and neither the base list of the
+  Store nor the global default list has a price for it.
+  """
+  price: Money
+  """Whether \`price\` includes tax, as set on the list. Null means the Market's setting applies."""
+  pricesIncludeTax: Boolean
+  priceListId: ID!
+  """The list which holds the price, or for a missing price the Store's base list"""
+  priceList: PriceList!
+  """The Store which owns the list. Null for a global default list and for the base list of a Seller."""
+  storeId: ID
+  store: Store
+  """
+  The number of other entries which the variant has in this currency, in every PriceList the context
+  can read: those of \`priceListEntries\` without the entry of this price.
+  """
+  otherEntryCount: Int!
 }`}
 </GraphQLDoc>
 
