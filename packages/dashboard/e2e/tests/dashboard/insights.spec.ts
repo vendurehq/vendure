@@ -414,6 +414,21 @@ test.describe('Store of Home', () => {
         });
     });
 
+    test('has the date range above the table which it changes, also on a small screen', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await startInAllStores(page);
+            await mockStoreSummaries(page);
+            await page.goto('/');
+            await expect(selectedRow(page)).toHaveCount(1);
+            const dateRange = await page.locator('[data-slot="date-range-picker"]').boundingBox();
+            const table = await storeTable(page).boundingBox();
+            expect(dateRange!.y + dateRange!.height).toBeLessThan(table!.y);
+        });
+    });
+
     test('shows the first Store in the All Stores scope, as Home never adds up several Stores', async ({
         browser,
     }) => {

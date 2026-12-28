@@ -588,6 +588,15 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                 >
                     <PageLayout>
                         {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
+                        {/*
+                            The mobile action bar shows only its last item, so the filters get their own
+                            row, above everything they change.
+                        */}
+                        {isMobile && (
+                            <FullWidthPageBlock key="home-filters" blockId="filters">
+                                <div className="flex flex-wrap gap-2">{filterControls}</div>
+                            </FullWidthPageBlock>
+                        )}
                         {hasSeveralStores && (
                             <PageBlock
                                 key="home-stores"
@@ -610,8 +619,6 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                             </FullWidthPageBlock>
                         )}
                         <FullWidthPageBlock key="home-widgets" blockId="widgets">
-                            {/* The mobile action bar shows only its last item, so the filters get their own row. */}
-                            {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
                             {/* The widgets don't name the Store they show */}
                             {hasSeveralStores && (
                                 <h2 className="mb-3 text-style-section-title" data-testid="home-store">
