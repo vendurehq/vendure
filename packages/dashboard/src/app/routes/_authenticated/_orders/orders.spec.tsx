@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     listPage: undefined as undefined | Record<string, any>,
     scope: { kind: 'GLOBAL' } as undefined | { kind: string; storeId?: string; sellerId?: string },
     storeCount: 2,
+    sellerCount: 1,
     permissions: ['ReadOrder', 'ReadSettings'],
 }));
 
@@ -55,6 +56,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
         coverage: { global: true, storeIds: [], sellerIds: [] },
         canUseGlobal: true,
         stores: { items: [], totalItems: mocks.storeCount, isLoading: false },
+        sellers: { items: [], totalItems: mocks.sellerCount, isLoading: false },
     }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
@@ -92,6 +94,7 @@ describe('the order list', () => {
         mocks.navigate.mockReset();
         mocks.scope = { kind: 'GLOBAL' };
         mocks.storeCount = 2;
+        mocks.sellerCount = 1;
         mocks.permissions = ['ReadOrder', 'ReadSettings'];
     });
 
@@ -151,6 +154,26 @@ describe('the order list', () => {
         await renderPage();
         expect(storeFilterOf()).toBeUndefined();
         expect(isStoreColumnVisible()).toBe(true);
+    });
+
+    it('has a Seller column only when there are Sellers, or when it cannot know', async () => {
+        const isSellerColumnVisible = () =>
+            mocks.listPage?.setTableOptions({ state: { columnVisibility: { seller: true } } }).state
+                .columnVisibility.seller;
+        mocks.permissions = ['ReadOrder', 'ReadSeller'];
+        await renderPage();
+        // The server's own Seller sells nothing
+        expect(isSellerColumnVisible()).toBe(false);
+        expect(mocks.listPage?.customizeColumns.seller.enableHiding).toBe(false);
+
+        mocks.sellerCount = 2;
+        await renderPage();
+        expect(isSellerColumnVisible()).toBe(true);
+
+        mocks.sellerCount = 0;
+        mocks.permissions = ['ReadOrder'];
+        await renderPage();
+        expect(isSellerColumnVisible()).toBe(true);
     });
 
     it('hides the Sales Channel column from an administrator who cannot read Sales Channels', async () => {

@@ -48,14 +48,18 @@ function OrderListPage() {
 
 function OrderList() {
     const serverConfig = useServerConfig();
-    const { scope } = useScope();
+    const { scope, sellers } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
     const storeFilter = useStoreFilter();
     const severalStores = useStoreCount() > 1;
     // In a list of one Store's orders, the column says the same in every row
     const showStoreColumn = isSellerScope || (severalStores && scope?.kind !== 'STORE');
-    const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
+    const canReadSellers = hasPermissions(['ReadSeller']);
+    const canFilterBySeller = !isSellerScope && canReadSellers;
+    // The server always has one Seller of its own. Without another one, no order has a Seller.
+    const hasNoSellers = canReadSellers && sellers.totalItems < 2;
+    const showSellerColumn = !isSellerScope && !hasNoSellers;
     const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
     const draftOrder = useCreateDraftOrder();
     const { t } = useLingui();
@@ -101,7 +105,7 @@ function OrderList() {
                     ...options.state,
                     columnVisibility: {
                         ...options.state?.columnVisibility,
-                        ...(isSellerScope ? { seller: false } : {}),
+                        ...(showSellerColumn ? {} : { seller: false }),
                         ...(showStoreColumn ? {} : { storeId: false }),
                         ...(canReadSalesChannels ? {} : { salesChannelId: false }),
                     },
@@ -130,7 +134,7 @@ function OrderList() {
                 },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
-                    meta: { width: '7.5rem', dependencies: ['market'] },
+                    meta: { width: '9rem', dependencies: ['market'] },
                     enableHiding: showStoreColumn,
                     // The Store filter picks a Store by its name. A Seller has no Store filter.
                     enableColumnFilter: isSellerScope,
@@ -151,6 +155,7 @@ function OrderList() {
                 },
                 seller: {
                     header: () => <Trans>Seller</Trans>,
+                    enableHiding: showSellerColumn,
                     cell: ({ row }) => {
                         const seller = row.original.seller;
                         return seller ? <Badge variant="outline">{seller.name}</Badge> : null;

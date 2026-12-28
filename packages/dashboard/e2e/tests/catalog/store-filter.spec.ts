@@ -45,6 +45,9 @@ test.describe('the Store filter of the lists', () => {
                     const columns = await headers(page);
                     expect(columns).not.toContain(list.storeColumn);
                     expect(columns).not.toContain('Owner');
+                    if (list.path === '/orders') {
+                        expect(columns).not.toContain('Seller');
+                    }
                 });
             }
         });
