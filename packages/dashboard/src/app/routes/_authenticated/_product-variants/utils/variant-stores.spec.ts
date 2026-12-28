@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { StoreAvailability } from '../components/use-variant-availability.js';
 import type { AvailabilityOutcome } from '../components/variant-availability-model.js';
 
-import { getMarketProblems, getVariantStoreRow, storesToShowFirst } from './variant-stores.js';
+import {
+    getFirstStoreIds,
+    getMarketProblems,
+    getVariantStoreRow,
+    storesToShowFirst,
+} from './variant-stores.js';
 
 function listing(
     id: string,
@@ -134,5 +139,34 @@ describe('storesToShowFirst()', () => {
     it('keeps every Store with an exception', () => {
         const paused = Array.from({ length: 8 }, (_, index) => listing(`p${index}`, 'PAUSED'));
         expect(storesToShowFirst([listing('a'), ...paused], new Map())).toHaveLength(8);
+    });
+});
+
+describe('getFirstStoreIds()', () => {
+    const loaded = (count: number) => ({
+        isLoading: false,
+        totalItems: count,
+        items: Array.from({ length: count }, (_, index) => listing(`s${index}`)),
+    });
+
+    it('is not known until the listings and the prices have loaded', () => {
+        expect(getFirstStoreIds({ isLoading: true, totalItems: 0, items: [] }, new Map(), true)).toBeNull();
+        expect(getFirstStoreIds(loaded(8), new Map(), false)).toBeNull();
+        expect(getFirstStoreIds(loaded(8), new Map([['s7', ['CHF']]]), true)).toEqual([
+            's7',
+            's0',
+            's1',
+            's2',
+            's3',
+            's4',
+        ]);
+    });
+
+    it('does not wait for the prices when the page shows every Store', () => {
+        expect(getFirstStoreIds(loaded(6), new Map(), false)).toEqual([]);
+    });
+
+    it('names no Store when the listings fail to load', () => {
+        expect(getFirstStoreIds({ isLoading: false, totalItems: 0, items: [] }, new Map(), true)).toEqual([]);
     });
 });

@@ -445,6 +445,27 @@ describe('VariantAvailability', () => {
         ]);
     });
 
+    it('checks no Store until the page knows the first ones, and then no other', async () => {
+        listings = Array.from({ length: 8 }, (_, i) => ({
+            status: 'LISTED',
+            store: { id: `s${i}`, code: `store-${i}` },
+        }));
+        await render({ firstStoreIds: null });
+        await waitFor(() => expect(calls(variantAvailabilityStoresDocument)).toHaveLength(1));
+        expect(calls(variantAvailabilityStoreDocument)).toHaveLength(0);
+
+        await render({ firstStoreIds: ['s7', 's6'] });
+        await waitFor(() => expect(row('availability-row-store-7-sweden')).toBeTruthy());
+        expect(calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id)).toEqual([
+            's7',
+            's6',
+            's0',
+            's1',
+            's2',
+            's3',
+        ]);
+    });
+
     it('asks for the chosen customer and quantity', async () => {
         listings = [{ status: 'LISTED', store: { id: 'eu', code: 'europe' } }];
         await render({ buyer: { customerId: 'c1', quantity: 10 } });
