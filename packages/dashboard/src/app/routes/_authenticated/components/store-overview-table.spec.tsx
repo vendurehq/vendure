@@ -17,6 +17,8 @@ const makeStores = (count: number) => Array.from({ length: count }, (_, index) =
 const state = vi.hoisted(() => ({
     count: 3,
     selectedId: 1,
+    /** The Store of the scope, while its data loads. */
+    loadingId: undefined as number | undefined,
     permissions: ['ReadOrder'],
     /** A Store in which the administrator has no permissions. */
     closedStoreId: '',
@@ -29,7 +31,8 @@ vi.mock('@/vdb/graphql/api.js', () => ({
 }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
-        store: store(state.selectedId),
+        scope: { kind: 'STORE', storeId: String(state.loadingId ?? state.selectedId) },
+        store: state.loadingId ? undefined : store(state.selectedId),
         stores: { items: makeStores(state.count), totalItems: state.count, isLoading: false },
     }),
 }));
@@ -139,7 +142,13 @@ describe('StoreOverviewTable', () => {
     };
 
     beforeEach(() => {
-        Object.assign(state, { count: 3, selectedId: 1, permissions: ['ReadOrder'], closedStoreId: '' });
+        Object.assign(state, {
+            count: 3,
+            selectedId: 1,
+            loadingId: undefined,
+            permissions: ['ReadOrder'],
+            closedStoreId: '',
+        });
         dateRange = december;
         state.api.mockReset().mockImplementation(async ({ input }) => ({
             dashboardStoreSummaries: input.take
@@ -181,6 +190,14 @@ describe('StoreOverviewTable', () => {
         expect(container.querySelectorAll('a')[1].getAttribute('href')).toBe('?store=2');
         expect(container.querySelector('input')).toBeNull();
         expect(button('Show')).toBeUndefined();
+    });
+
+    it('marks the row of a Store while that Store loads', async () => {
+        await render();
+        state.loadingId = 2;
+        await render();
+        expect(container.querySelector('[data-state="selected"]')?.textContent).toContain('store-2');
+        expect(container.querySelector('[aria-current="true"]')?.textContent).toBe('store-2');
     });
 
     it('starts with the Stores with the most orders when there are more than six', async () => {

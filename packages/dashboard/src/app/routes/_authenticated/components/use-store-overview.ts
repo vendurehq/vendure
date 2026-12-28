@@ -43,7 +43,7 @@ function useShownStores(selectedStore: OverviewStore | undefined, isListed: bool
  * Stores these are the ones with the most orders, until the administrator searches or shows all.
  */
 export function useStoreOverview(dateRange: DefinedDateRange) {
-    const { stores, store: selectedStore } = useScope();
+    const { scope, stores, store: selectedStore } = useScope();
     const { scopes } = useAuth();
     const storeCount = useStoreCount();
     const isMany = storeCount > MAX_PLAIN_STORES;
@@ -120,7 +120,8 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
                 isLoadingSummary: !summary && isLoadingSummaries && canReadOrdersIn(store.id),
             };
         }),
-        selectedStoreId: selectedStore?.id,
+        // The scope names the Store at once, so a click marks its row before the Store has loaded
+        selectedStoreId: scope?.storeId ?? selectedStore?.id,
         /** Without it in any Store on screen, the figures have no column. */
         canReadOrders: rowStores.some(({ id }) => canReadOrdersIn(id)),
         storeCount,
