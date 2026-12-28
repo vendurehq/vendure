@@ -185,8 +185,9 @@ export class BasePriceService {
                 .andWhere('entry.minQuantity = 1')
                 .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
             if (ctx.isGlobal) {
-                // The candidate lists first, so that the entries are read from these lists only, rather
-                // than from the base list of every Store and Seller which prices the variants
+                // The candidate lists first, so that the entries are read from these lists only: those of
+                // the owners of the variants' Products, or with `withStorePrices` those of every Store,
+                // and not every list which prices the variants
                 const owners = (column: string) =>
                     qb
                         .subQuery()
