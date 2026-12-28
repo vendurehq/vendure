@@ -8,6 +8,7 @@ import {
     describeNeed,
     pluginProjectMismatch,
     previewForRun,
+    projectIsDirectory,
     reportErrors,
     resolveConsoleProject,
 } from './console-context.js';
@@ -26,20 +27,24 @@ function isAnswerable(need: CommandNeed): boolean {
  * Links the project, or repairs the link on disk, then runs the `afterConsoleLink` hooks of the
  * CLI plugins. A step only a person can take in Vendure Console, such as creating an account or a
  * Project, is always a need. Any other need, such as a missing login, a choice among several
- * Projects, a `--console-project` that matches none, or what a hook still needs, is a need only without a
+ * Projects, a `--project` that matches none, or what a hook still needs, is a need only without a
  * person, and only when a caller can answer it. Otherwise it is a notice: the
  * host would ask a person for fields this command does not take, and run the link and its hooks
  * again. A hook that failed leaves the link it ran after in place, and the result is failed.
  */
 export async function run(input: LinkInput, ctx: CommandContext) {
-    const { project: projectDir, ...rest } = input;
-    const project = resolveConsoleProject(['console', 'link'], ctx.cwd, projectDir, rest);
+    const refused = projectIsDirectory(input, ctx.cwd);
+    if (refused) {
+        return refused;
+    }
+    const { dir, ...rest } = input;
+    const project = resolveConsoleProject(['console', 'link'], ctx.cwd, dir, rest);
     if ('error' in project) {
         return project.error;
     }
-    // Only a project the caller gave can name another project than the one the plugins came from. Without
+    // Only a `dir` the caller gave can name another project than the one the plugins came from. Without
     // one, as from a workspace root, both are found from the working directory.
-    const mismatch = projectDir ? pluginProjectMismatch(project.projectRoot) : undefined;
+    const mismatch = dir ? pluginProjectMismatch(project.projectRoot) : undefined;
     if (mismatch) {
         ctx.notice('warning', mismatch);
     }

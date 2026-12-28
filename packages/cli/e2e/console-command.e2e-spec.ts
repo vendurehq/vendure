@@ -35,10 +35,38 @@ describe('CLI Console Command E2E', () => {
 
         const link = await testProject.runCliCommand(['console', 'link', '--help']);
         expect(link.exitCode).toBe(0);
-        expect(link.stdout).toContain('--project');
-        expect(link.stdout).toContain('--console-project <id|slug>');
+        expect(link.stdout).toContain('--dir');
+        expect(link.stdout).toContain('--project <id|slug>');
         expect(link.stdout).toContain('--organization');
         expect(link.stdout).toContain('--replace-link');
+        expect(link.stdout).not.toContain('--console-project');
+    });
+
+    // Vendure Console prints `npx @vendure/cli@latest console link --console-project <id>`.
+    it('takes --console-project of console link as a hidden alias of --project', async () => {
+        testProject = createTestProject('console-alias');
+        const link = async (...args: string[]) =>
+            envelopeOf(
+                (
+                    await testProject.runCliCommand(['console', 'link', ...args, '--json'], {
+                        expectError: true,
+                    })
+                ).stdout,
+            ).error;
+
+        // The check of `--project` for a directory runs before any request to Console.
+        expect((await link('--console-project', '.')).code).toBe('console.project-is-directory');
+        expect((await link('--console-project', '.', '--project', '.')).code).toBe(
+            'console.project-is-directory',
+        );
+        expect(await link('--console-project', 'one', '--project', 'two')).toMatchObject({
+            code: 'cli.usage',
+            message: expect.stringContaining('--console-project is another name of --project'),
+        });
+        expect(await link('--input', '{"consoleProject":"storefront"}')).toMatchObject({
+            code: 'cli.usage',
+            message: expect.stringContaining('Use the input "project"'),
+        });
     });
 
     it('reports an unlinked project without contacting Console', async () => {
@@ -78,8 +106,8 @@ describe('CLI Console Command E2E', () => {
         expect(testProject.readFile('.vendure/credentials.json')).toBe('machine-local');
     });
 
-    // The plugins of the project that --project names load, also from a working directory outside it.
-    it("runs the afterConsoleLink hook of the --project project's plugin, from outside the project", () => {
+    // The plugins of the project that --dir names load, also from a working directory outside it.
+    it("runs the afterConsoleLink hook of the --dir project's plugin, from outside the project", () => {
         testProject = createTestProject('console-hook');
         installCliPluginFixture(testProject, 'console-hook-cli-plugin');
         testProject.writeFile('.vendure/project.json', MANIFEST);
@@ -92,7 +120,7 @@ describe('CLI Console Command E2E', () => {
                     join(import.meta.dirname, '..', 'dist', 'cli.js'),
                     'console',
                     'link',
-                    '--project',
+                    '--dir',
                     testProject.projectDir,
                     '--json',
                 ],
@@ -119,7 +147,7 @@ describe('CLI Console Command E2E', () => {
             });
             expect(JSON.parse(testProject.readFile('console-hook-ran.json'))).toEqual({
                 outcome: 'repaired',
-                options: { project: testProject.projectDir },
+                options: { dir: testProject.projectDir },
             });
         } finally {
             rmSync(outside, { recursive: true, force: true });

@@ -16,12 +16,12 @@ import { cliNotInstalled, commandsListingFailed, notProjectCli, projectAmbiguous
  * The tool list comes from the manifests only. No command or plugin code is loaded here.
  *
  * MCP clients start the server in the folder they were opened in, so the project is found by
- * walking up from there, and `--project` overrides that. Stdout carries the protocol, so anything that
+ * walking up from there, and `--dir` overrides that. Stdout carries the protocol, so anything that
  * stops the server is written to stderr, with a code.
  */
-export async function runMcpCommand(options: { project?: string; mode?: string }): Promise<number> {
+export async function runMcpCommand(options: { dir?: string; mode?: string }): Promise<number> {
     const start = path.resolve(process.cwd());
-    const selected = options.project === undefined ? undefined : path.resolve(start, options.project);
+    const selected = options.dir === undefined ? undefined : path.resolve(start, options.dir);
     if (selected !== undefined && (!fs.existsSync(selected) || !fs.statSync(selected).isDirectory())) {
         process.stderr.write(`The project directory "${selected}" does not exist.\n`);
         return 1;
@@ -35,7 +35,7 @@ export async function runMcpCommand(options: { project?: string; mode?: string }
     const version = createRequire(import.meta.url)('../../../package.json').version as string;
 
     const project = resolveProjectRoot(start, {
-        project: options.project,
+        project: options.dir,
         stopAtGitRoot: true,
         workspaces: 'ancestors',
     });
@@ -65,7 +65,7 @@ export async function runMcpCommand(options: { project?: string; mode?: string }
     const cwd = project.kind === 'found' ? project.dir : start;
 
     // The commands come from the manifests of the project in the directory the tool calls run in,
-    // which `--project` can name. No plugin code runs, so the listing does not hold up `initialize`.
+    // which `--dir` can name. No plugin code runs, so the listing does not hold up `initialize`.
     const projectCommands = new ProjectCommandWatcher({
         cwd,
         onListingFailed: reason => writeNotice(commandsListingFailed, { project: cwd, reason }),

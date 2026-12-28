@@ -126,7 +126,7 @@ describe('vendure mcp install', () => {
     ])('writes the project config of %s', async (client, file) => {
         const root = singleProject();
 
-        const result = await install({ client, project: root });
+        const result = await install({ client, dir: root });
 
         expect(result.envelope.output).toMatchObject({ action: 'created', file: path.join(root, file) });
         expect(read(path.join(root, file))).toContain('@vendure/cli');
@@ -149,7 +149,7 @@ describe('vendure mcp install', () => {
     it('writes nothing with --print', async () => {
         const root = singleProject();
 
-        const result = await install({ client: 'claude', project: root, print: true });
+        const result = await install({ client: 'claude', dir: root, print: true });
 
         expect(result.envelope.output).toMatchObject({ action: 'printed' });
         expect(fs.existsSync(path.join(root, '.mcp.json'))).toBe(false);
@@ -202,7 +202,7 @@ describe('vendure mcp install', () => {
         expect(fs.existsSync(path.join(root, '.mcp.json'))).toBe(true);
     });
 
-    // The checked-in entry has no --project, and the server started at the root could not choose.
+    // The checked-in entry has no --dir, and the server started at the root could not choose.
     it('refuses to write a config the root cannot select the project from, and offers --scope local', async () => {
         const root = repo({
             'package.json': JSON.stringify({ private: true, workspaces: ['apps/*'] }),
@@ -211,11 +211,11 @@ describe('vendure mcp install', () => {
             'apps/two/package.json': vendureProject,
         });
 
-        const result = await install({ client: 'claude', project: path.join(root, 'apps/one') });
+        const result = await install({ client: 'claude', dir: path.join(root, 'apps/one') });
 
         expect(result.envelope.error).toMatchObject({
             code: 'mcp.root-cannot-select-project',
-            fixes: [{ input: { client: 'claude', project: path.join(root, 'apps/one'), scope: 'local' } }],
+            fixes: [{ input: { client: 'claude', dir: path.join(root, 'apps/one'), scope: 'local' } }],
         });
         expect(result.envelope.error?.message).toContain('finds more than one project');
         expect(fs.existsSync(path.join(root, '.mcp.json'))).toBe(false);
@@ -264,7 +264,7 @@ describe('vendure mcp install', () => {
             const calls: string[][] = [];
 
             const result = await install(
-                { client: 'claude', project: root, scope: 'local' },
+                { client: 'claude', dir: root, scope: 'local' },
                 () => ({ exitCode: 0, stdout: '', stderr: '' }),
                 calls,
             );
@@ -281,7 +281,7 @@ describe('vendure mcp install', () => {
                     process.execPath,
                     path.join(root, 'node_modules/@vendure/cli/dist/cli.js'),
                     'mcp',
-                    '--project',
+                    '--dir',
                     root,
                 ],
             ]);
@@ -293,7 +293,7 @@ describe('vendure mcp install', () => {
             let added = false;
 
             const result = await install(
-                { client: 'claude', project: root, scope: 'local' },
+                { client: 'claude', dir: root, scope: 'local' },
                 args => {
                     if (args[1] === 'add' && !added) {
                         added = true;
@@ -319,23 +319,20 @@ describe('vendure mcp install', () => {
         it('returns the command to run when claude is not on the PATH', async () => {
             const root = singleProject();
 
-            const result = await install(
-                { client: 'claude', project: root, scope: 'local' },
-                () => 'missing',
-            );
+            const result = await install({ client: 'claude', dir: root, scope: 'local' }, () => 'missing');
 
             expect(result.envelope.output).toMatchObject({
                 action: 'run-yourself',
                 command:
                     `cd ${root} && claude mcp add --scope local vendure -- ${process.execPath} ` +
-                    `${path.join(root, 'node_modules/@vendure/cli/dist/cli.js')} mcp --project ${root}`,
+                    `${path.join(root, 'node_modules/@vendure/cli/dist/cli.js')} mcp --dir ${root}`,
             });
         });
 
         it('is for Claude Code only', async () => {
             const root = singleProject();
 
-            const result = await install({ client: 'vscode', project: root, scope: 'local' });
+            const result = await install({ client: 'vscode', dir: root, scope: 'local' });
 
             expect(result.envelope.error).toMatchObject({ code: 'mcp.scope-local-unsupported' });
         });

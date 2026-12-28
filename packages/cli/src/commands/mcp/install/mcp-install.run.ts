@@ -26,7 +26,7 @@ interface Input {
     client: McpClient;
     scope?: 'project' | 'local';
     print?: boolean;
-    project?: string;
+    dir?: string;
 }
 
 type Result = { client: McpClient; scope: 'project' | 'local'; project: string };
@@ -60,10 +60,10 @@ export async function run(input: Input, ctx: CommandContext) {
     return writeProjectConfig(input, ctx, result, local, root ?? project);
 }
 
-/** The project to set up, from `--project` or the current directory, and the CLI it installs. */
+/** The project to set up, from `--dir` or the current directory, and the CLI it installs. */
 function findProject(input: Input, cwd: string): { project: string; local: ResolvedCli } | ErrorResult {
     const found = resolveProjectRoot(cwd, {
-        project: input.project,
+        project: input.dir,
         stopAtGitRoot: true,
         workspaces: 'ancestors',
     });
@@ -210,7 +210,7 @@ async function registerLocally(
         process.execPath,
         local.bin,
         'mcp',
-        '--project',
+        '--dir',
         result.project,
     ];
     // Local scope belongs to the folder `claude` is run in, so a printed command starts there.

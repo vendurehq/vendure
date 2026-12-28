@@ -49,14 +49,14 @@ describe('presentForPeople', () => {
             incompleteWith([
                 {
                     kind: 'input',
-                    field: 'consoleProject',
+                    field: 'project',
                     description: 'The Project to link',
                     fix: { description: 'List the Projects', path: ['acme', 'list'], input: { all: true } },
                 },
             ]),
         );
 
-        expect(text).toContain('  --console-project: The Project to link.');
+        expect(text).toContain('  --project: The Project to link.');
         expect(text).toContain('      List the Projects: vendure acme list --all');
     });
 

@@ -93,15 +93,15 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
             expect(files.find(f => f.includes('AddTestEntity'))).toBeDefined();
         });
 
-        // The project is selected with --project from the folder that holds it, and the paths the
+        // The project is selected with --dir from the folder that holds it, and the paths the
         // caller gives stay relative to that folder, not to the project.
-        it('generates in the project that --project selects, with --out relative to where it ran', async () => {
+        it('generates in the project that --dir selects, with --out relative to where it ran', async () => {
             const startedIn = path.dirname(TEST_PROJECT_DIR);
             process.chdir(startedIn);
 
             const result = await runCommandInHarness(
                 generateMigrationDefinition,
-                { name: 'FromTheParent', project: 'test-project', out: 'test-project/migrations' },
+                { name: 'FromTheParent', dir: 'test-project', out: 'test-project/migrations' },
                 { projectRoot: undefined, cwd: startedIn },
             );
 

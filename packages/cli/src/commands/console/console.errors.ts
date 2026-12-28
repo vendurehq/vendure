@@ -15,8 +15,22 @@ export const consoleErrors = {
             candidates.map(candidate => ({
                 description: `Select the Vendure project in ${candidate}`,
                 path: command,
-                input: { ...input, project: candidate },
+                input: { ...input, dir: candidate },
             })),
+    }),
+    projectIsDirectory: defineError<{ project: string; organization?: string }>({
+        code: 'console.project-is-directory',
+        exit: 1,
+        message: ({ project }) =>
+            `project names the Console Project to link, by its id or slug, but "${project}" is a Vendure project directory. ` +
+            'Pass the project directory as dir, and the Console Project as project.',
+        fix: ({ project, organization }) => [
+            {
+                description: 'Select the project directory',
+                path: ['console', 'link'],
+                input: { dir: project, ...(organization ? { organization } : {}) },
+            },
+        ],
     }),
     linkChanged: defineError<Record<string, never>>({
         code: 'console.link-changed',
@@ -34,15 +48,15 @@ export const consoleErrors = {
         exit: 1,
         message: ({ message }) => message,
     }),
-    manifestInvalid: defineError<{ manifestPath: string; reason: string; project?: string }>({
+    manifestInvalid: defineError<{ manifestPath: string; reason: string; dir?: string }>({
         code: 'console.manifest-invalid',
         exit: 1,
         message: ({ manifestPath, reason }) => `Invalid Project Link Manifest at ${manifestPath}: ${reason}`,
-        fix: ({ project }) => [
+        fix: ({ dir }) => [
             {
                 description: 'Remove the manifest, then link the project again',
                 path: ['console', 'unlink'],
-                input: project ? { project } : {},
+                input: dir ? { dir } : {},
             },
         ],
     }),

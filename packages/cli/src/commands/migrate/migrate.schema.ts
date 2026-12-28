@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { projectField } from '../../shared/project-field.js';
 
 export const input = z.object({
-    project: projectField,
+    dir: projectField,
     config: z.string().optional().describe('The path to a custom Vendure config file'),
 });
 

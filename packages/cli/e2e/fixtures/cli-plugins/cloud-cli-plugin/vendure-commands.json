@@ -38,6 +38,57 @@
                 "mcp": true
             },
             "hasPlan": false
+        },
+        {
+            "path": ["cloud", "context"],
+            "description": "Show the Cloud project that the commands use",
+            "keywords": [],
+            "behavior": "readonly",
+            "requires": {},
+            "consents": {},
+            "input": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "description": "The slug or id of the Cloud project",
+                        "type": "string"
+                    },
+                    "dir": {
+                        "description": "The directory to upload",
+                        "type": "string"
+                    },
+                    "config": {
+                        "description": "The name of the Cloud config",
+                        "type": "string"
+                    }
+                }
+            },
+            "output": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "project": {
+                        "type": "string"
+                    },
+                    "dir": {
+                        "type": "string"
+                    },
+                    "config": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "cli": {
+                "fields": {}
+            },
+            "errors": [],
+            "examples": [],
+            "expose": {
+                "mcp": true
+            },
+            "hasPlan": false
         }
     ]
 }
