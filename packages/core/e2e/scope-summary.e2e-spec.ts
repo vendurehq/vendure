@@ -52,6 +52,9 @@ const visibleRowsDocument = graphql(`
             items {
                 code
                 isBase
+                owner {
+                    kind
+                }
             }
         }
     }
@@ -208,6 +211,9 @@ describe('scopeSummary', () => {
         it('counts everything for a global administrator in a global context', async () => {
             expect(await getSummary()).toEqual(everything);
             const { stores, sellers, priceLists } = await adminClient.query(visibleRowsDocument);
+            // The prefix is reserved in global lists only, so a Store's list with it is counted
+            const isGlobalDefault = (list: (typeof priceLists.items)[number]) =>
+                list.owner?.kind === OwnerKind.GLOBAL && list.code.startsWith('default-');
             const markets = stores.items.flatMap(store => store.markets.items);
             expect(everything).toEqual({
                 storeCount: stores.totalItems,
@@ -215,7 +221,8 @@ describe('scopeSummary', () => {
                 currencyCount: new Set(markets.map(market => market.currencyCode)).size,
                 salesChannelCount: stores.items.reduce((sum, s) => sum + s.salesChannels.totalItems, 0),
                 sellerCount: sellers.totalItems,
-                priceListCount: priceLists.items.filter(l => !l.isBase && l.code !== 'default-usd').length,
+                priceListCount: priceLists.items.filter(list => !list.isBase && !isGlobalDefault(list))
+                    .length,
             });
         });
 
