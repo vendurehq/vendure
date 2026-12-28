@@ -134,13 +134,9 @@ export class SalesChannelService {
      * True if the SalesChannel is its Store's default SalesChannel.
      */
     async isDefault(ctx: RequestContext, salesChannel: SalesChannel): Promise<boolean> {
-        const store = await this.connection.getRepository(ctx, Store).findOne({
-            where: { id: salesChannel.storeId },
-            select: { id: true, defaultSalesChannelId: true },
-        });
-        return (
-            store?.defaultSalesChannelId != null && idsAreEqual(store.defaultSalesChannelId, salesChannel.id)
-        );
+        // Batched, so that a list of SalesChannels does not query their Store one by one
+        const store = await this.entityLoader.byId(ctx, Store).load(salesChannel.storeId);
+        return idsAreEqual(store?.defaultSalesChannelId, salesChannel.id);
     }
 
     /**
@@ -345,7 +341,11 @@ export class SalesChannelService {
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const salesChannel = await this.getReadableOrThrow(ctx, id);
-        if (await this.isDefault(ctx, salesChannel)) {
+        // Not isDefault(), which keeps the Store as it was when this context first read it
+        const isDefault = await this.connection.getRepository(ctx, Store).exists({
+            where: { id: salesChannel.storeId, defaultSalesChannelId: salesChannel.id },
+        });
+        if (isDefault) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-sales-channel', {
