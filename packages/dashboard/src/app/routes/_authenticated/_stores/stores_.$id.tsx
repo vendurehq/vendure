@@ -56,6 +56,8 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
             blocks: [
                 { column: 'main', blockId: 'main-form', rows: 3 },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Store' },
+                // The route does not know how much of the Store is set up. A small shop gets one line, and
+                // others a second table. Both change only the end of the main column.
                 { column: 'main', blockId: 'markets', content: 'list', rows: 2, title: true },
                 { column: 'side', blockId: 'stock', rows: 2, title: true },
             ],
