@@ -62,6 +62,10 @@ SalesChannel of the context's Store, or any SalesChannel in a global context.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<boolean>`}   />
 
 True if the SalesChannel is its Store's default SalesChannel.
+
+The Stores of a list of SalesChannels are loaded with one query, and kept for the
+[RequestContext](/reference/typescript-api/request/request-context#requestcontext). A later call with the same context does not see a change of the
+Store's default SalesChannel.
 ### getDefaultMarket
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}  since="4.0.0"  />
