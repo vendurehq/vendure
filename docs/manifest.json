@@ -4132,7 +4132,7 @@
                   "title": "BasePrice",
                   "slug": "base-price",
                   "file": "docs/reference/typescript-api/products-stock/base-price.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-28T10:50:26Z"
                 },
                 {
                   "title": "BuyerTargetStrategy",
@@ -6136,13 +6136,13 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-28T09:55:07Z"
+                  "lastModified": "2026-12-28T10:50:26Z"
                 },
                 {
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-28T10:26:59Z"
+                  "lastModified": "2026-12-28T10:50:26Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
