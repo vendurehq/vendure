@@ -93,7 +93,8 @@ describe('StoreOverviewTable', () => {
     let container: HTMLDivElement;
     let root: Root;
     let queryClient: QueryClient;
-    const dateRange = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-28T00:00:00Z') };
+    const december = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-28T00:00:00Z') };
+    let dateRange = december;
 
     /** The answers arrive in timers, and the most orders are known before the other figures load. */
     const settle = async () => {
@@ -139,6 +140,7 @@ describe('StoreOverviewTable', () => {
 
     beforeEach(() => {
         Object.assign(state, { count: 3, selectedId: 1, permissions: ['ReadOrder'], closedStoreId: '' });
+        dateRange = december;
         state.api.mockReset().mockImplementation(async ({ input }) => ({
             dashboardStoreSummaries: input.take
                 ? [summary(8, 5, [['EUR', 700]]), summary(2, 3, [['CHF', 40]])]
@@ -221,6 +223,21 @@ describe('StoreOverviewTable', () => {
         expect(names()).toEqual(['store-7']);
         await search('nothing');
         expect(container.textContent).toContain('No Stores found.');
+    });
+
+    it('asks for the Stores with the most orders only while it shows them', async () => {
+        state.count = 9;
+        await render();
+        await search('store-7');
+        state.api.mockClear();
+
+        dateRange = { from: new Date('2026-11-01T00:00:00Z'), to: new Date('2026-11-30T00:00:00Z') };
+        await render();
+        expect(state.api.mock.calls.map(([{ input }]) => input.storeIds)).toEqual([['7']]);
+
+        await search('');
+        expect(state.api.mock.calls.filter(([{ input }]) => input.take)).toHaveLength(1);
+        expect(names()[0]).toBe('store-8');
     });
 
     it('keeps the Stores when their orders do not load, and loads them again', async () => {

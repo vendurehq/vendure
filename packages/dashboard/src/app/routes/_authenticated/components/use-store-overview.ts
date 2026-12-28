@@ -26,6 +26,19 @@ export interface StoreOverviewRow {
 }
 
 /**
+ * The Stores which Home has shown. They keep their row, so no row goes away on a click. A search
+ * starts over with the selected Store, so the searches do not add one row after another.
+ */
+function useShownStores(selectedStore: OverviewStore | undefined, isListed: boolean) {
+    const [shownStores, setShownStores] = useState<OverviewStore[]>([]);
+    const isShown = shownStores.some(({ id }) => id === selectedStore?.id);
+    if (selectedStore && (!isShown || (isListed && shownStores.length > 1))) {
+        setShownStores(isListed ? [selectedStore] : [...shownStores, selectedStore]);
+    }
+    return shownStores;
+}
+
+/**
  * The Stores of the administrator with their orders in the period of Home. In a shop with many
  * Stores these are the ones with the most orders, until the administrator searches or shows all.
  */
@@ -39,13 +52,7 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
     const debouncedTerm = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
     const isListed = isMany && (showAll || debouncedTerm.length > 0);
 
-    // The Stores which Home has shown keep their row, so no row goes away on a click. A search starts
-    // over with the selected Store, so the searches do not add one row after another.
-    const [shownStores, setShownStores] = useState<OverviewStore[]>([]);
-    const isShown = shownStores.some(({ id }) => id === selectedStore?.id);
-    if (selectedStore && (!isShown || (isListed && shownStores.length > 1))) {
-        setShownStores(isListed ? [selectedStore] : [...shownStores, selectedStore]);
-    }
+    const shownStores = useShownStores(selectedStore, isListed);
 
     // As the list of the Stores, the figures do not depend on the Store which Home shows
     const headers = useStoreListHeaders();
@@ -63,7 +70,7 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
     const top = useQuery({
         queryKey: [...queryKey, { take: MAX_PLAIN_STORES }],
         queryFn: () => loadSummaries({ take: MAX_PLAIN_STORES }),
-        enabled: isMany,
+        enabled: isMany && !isListed,
     });
     const list = useScopeStoreList(isListed, debouncedTerm);
     const isLoading = stores.isLoading || (isListed ? list.isLoading : isMany && top.isPending);
