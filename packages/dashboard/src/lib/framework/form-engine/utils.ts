@@ -471,6 +471,25 @@ export function getChangedCustomFields(
 
 /**
  * @description
+ * Returns the custom fields whose value differs (deep) from `baseline`, with their values, or `undefined`
+ * when none does. As for {@link getChangedCustomFields}, pass the raw form values: before relation ids are
+ * stripped and empty strings become `null`.
+ *
+ * Use it when you call a mutation yourself, for example from a button, and not through the submit handler
+ * of {@link useGeneratedForm}. An untouched custom field then cannot overwrite a concurrent change.
+ *
+ * @since 4.0.0
+ */
+export function pickChangedCustomFields(
+    customFields: Record<string, any> | null | undefined,
+    baseline: Record<string, any> | null | undefined,
+): Record<string, any> | undefined {
+    const changed = getChangedCustomFields({ customFields: customFields ?? {} }, { customFields: baseline });
+    return changed?.size ? pickKeys(customFields ?? {}, changed) : undefined;
+}
+
+/**
+ * @description
  * Narrows an update payload down to the top-level fields the user actually changed, as computed by
  * {@link getChangedTopLevelFields}, and its `customFields` to the changed ones, as computed by
  * {@link getChangedCustomFields}, or leaves `customFields` out when none is left. When `sendAll` is

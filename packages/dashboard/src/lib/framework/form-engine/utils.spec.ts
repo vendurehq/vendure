@@ -13,6 +13,7 @@ import {
     isFieldNullable,
     isRedactedSecretValue,
     mergeStartingValues,
+    pickChangedCustomFields,
     pruneToChangedFields,
     removeEmptyIdFields,
     removeStoreScopedCustomFields,
@@ -1364,6 +1365,27 @@ describe('getChangedCustomFields', () => {
             ),
         ).toBeUndefined();
         expect(getChangedCustomFields({ customFields: null }, { customFields: null })).toEqual(new Set());
+    });
+});
+
+describe('pickChangedCustomFields', () => {
+    it('returns the changed custom fields with their values', () => {
+        const baseline = { color: 'red', note: 'a', sizes: [1], brandId: '7' };
+        expect(pickChangedCustomFields({ ...baseline, sizes: [1, 2], brandId: null }, baseline)).toEqual({
+            sizes: [1, 2],
+            brandId: null,
+        });
+    });
+
+    it('returns undefined when no custom field changed', () => {
+        expect(pickChangedCustomFields({ sizes: [1] }, { sizes: [1], color: 'red' })).toBeUndefined();
+        expect(pickChangedCustomFields(undefined, { color: 'red' })).toBeUndefined();
+        expect(pickChangedCustomFields({}, undefined)).toBeUndefined();
+    });
+
+    it('returns every custom field when there is no baseline', () => {
+        expect(pickChangedCustomFields({ color: 'red' }, undefined)).toEqual({ color: 'red' });
+        expect(pickChangedCustomFields({ color: 'red' }, null)).toEqual({ color: 'red' });
     });
 });
 
