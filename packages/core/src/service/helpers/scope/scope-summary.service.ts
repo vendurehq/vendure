@@ -14,7 +14,7 @@ import { Store } from '../../../entity/store/store.entity';
 import { ListingService } from '../../services/listing.service';
 import { RoleService } from '../../services/role.service';
 import { StoreService } from '../../services/store.service';
-import { GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX } from '../price-list/global-default-price-list';
+import { globalDefaultPriceListCondition } from '../price-list/store-price-lists';
 
 import { getReadScope } from './owner-scope';
 
@@ -137,12 +137,8 @@ export class ScopeSummaryService {
         const qb = this.connection
             .getRepository(ctx, PriceList)
             .createQueryBuilder('list')
-            .where('list.isBase = :isBase', { isBase: false })
-            // Only a global default list can have a global owner and this prefix
-            .andWhere(
-                'NOT (list.ownerStoreId IS NULL AND list.ownerSellerId IS NULL AND list.code LIKE :defaultCode)',
-                { defaultCode: `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%` },
-            );
+            .where('list.isBase = :isBase', { isBase: false });
+        qb.andWhere(`NOT ${globalDefaultPriceListCondition(qb, 'list')}`);
         const owners = getReadScope(ctx).owners;
         if (owners) {
             applyOwnerFilter(qb, owners);
