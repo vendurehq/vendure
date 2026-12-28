@@ -52,6 +52,20 @@ const variantOwnerColumn = {
 
 const disabledColumn = { meta: { disabled: true } };
 
+interface VariantProductCellProps {
+    row: { original: { product?: { id: string; name: string } } };
+}
+
+/** The link to the product of a variant. It opens in the Store of the list's Store filter. */
+function VariantProductCell({ row }: Readonly<VariantProductCellProps>) {
+    const storeSearch = useLocalStoreSearch();
+    const { product } = row.original;
+    // The rows have no product until the list has loaded with this column
+    return product ? (
+        <DetailPageButton href={`/products/${product.id}`} label={product.name} search={storeSearch} />
+    ) : null;
+}
+
 /**
  * The variant list works in the Store of its `store` search param, which its Store filter sets. It
  * then shows the price, the stock and the purchasable status in that Store. Without a Store it shows
@@ -179,15 +193,7 @@ function ProductVariantList() {
                     header: t`Product`,
                     meta: { width: '10rem' },
                     enableSorting: false,
-                    cell: ({ row: { original } }) =>
-                        // The rows have no product until the list has loaded with this column
-                        original.product && (
-                            <DetailPageButton
-                                href={`/products/${original.product.id}`}
-                                label={original.product.name}
-                                search={storeSearch}
-                            />
-                        ),
+                    cell: VariantProductCell,
                 },
                 currencyCode: hasNoStore
                     ? disabledColumn

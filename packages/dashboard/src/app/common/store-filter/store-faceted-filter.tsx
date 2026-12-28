@@ -49,7 +49,7 @@ export function StoreFacetedFilter<TData, TValue>({
     open = false,
     onOpenChange,
     onValueLabelChange,
-}: DataTableFacetedFilterProps<TData, TValue>) {
+}: Readonly<DataTableFacetedFilterProps<TData, TValue>>) {
     const { t } = useLingui();
     const ownAnchor = useComboboxAnchor();
     const anchor = chipAnchor ?? ownAnchor;
