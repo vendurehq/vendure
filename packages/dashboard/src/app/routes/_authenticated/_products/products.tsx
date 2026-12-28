@@ -125,7 +125,8 @@ function ProductList() {
                     cell: ProductNameCell,
                 },
                 slug: {
-                    meta: { width: '14rem' },
+                    // So the list with the Owner and Stores columns fits a 1280 px screen without a scroll
+                    meta: { width: '11rem' },
                     cell: SlugCell,
                 },
                 description: {
