@@ -227,9 +227,9 @@ describe('storesToCheck', () => {
             i % 4 === 3 ? ('NOT_LISTED' as const) : i % 4 === 2 ? ('PAUSED' as const) : ('LISTED' as const),
     }));
 
-    it('checks at most 5 Stores that have the variant when the card opens', () => {
-        expect(MAX_INITIAL_STORE_CHECKS).toBe(5);
-        expect([...storesToCheck(stores, new Set())]).toEqual(['s0', 's1', 's2', 's4', 's5']);
+    it('checks at most 6 Stores that have the variant when the card opens', () => {
+        expect(MAX_INITIAL_STORE_CHECKS).toBe(6);
+        expect([...storesToCheck(stores, new Set())]).toEqual(['s0', 's1', 's2', 's4', 's5', 's6']);
     });
 
     it('checks a further Store once the merchant opens it, and never one without the variant', () => {
@@ -239,6 +239,7 @@ describe('storesToCheck', () => {
             's2',
             's4',
             's5',
+            's6',
             's20',
         ]);
     });

@@ -189,6 +189,25 @@ export const createProductVariantDocument = graphql(`
     }
 `);
 
+const storeCustomFieldsFragment = graphql(`
+    fragment StoreCustomFields on ProductVariant {
+        id
+        customFields
+    }
+`);
+
+/** The Store-scoped custom fields of a variant. The request header names their Store. */
+export const storeCustomFieldsDocument = graphql(
+    `
+        query ProductVariantStoreCustomFields($id: ID!) {
+            productVariant(id: $id) {
+                ...StoreCustomFields
+            }
+        }
+    `,
+    [storeCustomFieldsFragment],
+);
+
 export const updateProductVariantDocument = graphql(`
     mutation UpdateProductVariant($input: UpdateProductVariantInput!) {
         updateProductVariant(input: $input) {

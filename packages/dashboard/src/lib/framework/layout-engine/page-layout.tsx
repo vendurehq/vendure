@@ -49,6 +49,7 @@ import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { filterCustomFieldsByScope } from '@/vdb/utils/filter-custom-fields-by-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { MoreHorizontalIcon } from 'lucide-react';
 import React, { ComponentProps, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1228,6 +1229,7 @@ export function CustomFieldsPageBlock({
     control,
     disabled,
     baseDataReadOnly,
+    fieldScope,
 }: Readonly<{
     column: 'main' | 'side';
     entityType: string;
@@ -1242,9 +1244,15 @@ export function CustomFieldsPageBlock({
      * Since 4.0.0
      */
     baseDataReadOnly?: boolean;
+    /**
+     * Shows only the custom fields of one scope. GLOBAL leaves out the Store-scoped custom fields,
+     * for a page which shows their values per Store in a block of its own.
+     * Since 4.0.0
+     */
+    fieldScope?: 'GLOBAL' | 'STORE';
 }>) {
     const { entity } = usePage();
-    const customFieldConfig = useCustomFieldConfig(entityType);
+    const customFieldConfig = filterCustomFieldsByScope(useCustomFieldConfig(entityType), fieldScope);
     const isServerConfigLoaded = useIsServerConfigLoaded();
 
     // Until the server config has resolved we don't know whether this entity
@@ -1274,6 +1282,7 @@ export function CustomFieldsPageBlock({
                 disabled={disabled}
                 baseDataReadOnly={baseDataReadOnly}
                 canPickStore={!!entity}
+                fieldScope={fieldScope}
             />
         </PageBlock>
     );

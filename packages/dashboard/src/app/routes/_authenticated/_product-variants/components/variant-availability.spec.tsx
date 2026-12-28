@@ -7,11 +7,16 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    useAvailabilityRechecks,
     variantAvailabilityPreviewDocument,
     variantAvailabilityStoreDocument,
     variantAvailabilityStoresDocument,
 } from './use-variant-availability.js';
-import { VariantAvailability } from './variant-availability.js';
+import {
+    OnlyStoreProblems,
+    VariantAvailability,
+    type VariantAvailabilityProps,
+} from './variant-availability.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -98,6 +103,12 @@ function forbidden() {
 
 const calls = (document: unknown) => query.mock.calls.filter(([d]) => d === document);
 
+/** The page, which checks the variant again after a save. */
+function Page({ revision, ...props }: VariantAvailabilityProps & { revision: number }) {
+    useAvailabilityRechecks(props.variantId, revision);
+    return <VariantAvailability {...props} />;
+}
+
 // OSS-2004: explain on the variant page why the variant cannot sell, and link to the fix
 describe('VariantAvailability', () => {
     let container: HTMLDivElement;
@@ -157,17 +168,19 @@ describe('VariantAvailability', () => {
         variantId = 'v1',
         revision = 0,
         purchasable = undefined as { isPurchasable: boolean; reason?: 'PRICE_MISSING' } | undefined,
-    } = {}) {
+        ...props
+    }: Partial<VariantAvailabilityProps> & { revision?: number } = {}) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={client}>
                     <I18nProvider i18n={i18n}>
-                        <VariantAvailability
+                        <Page
                             variantId={variantId}
                             productId="p1"
                             revision={revision}
                             unsaved={unsaved}
                             purchasable={purchasable}
+                            {...props}
                         />
                     </I18nProvider>
                 </QueryClientProvider>,
@@ -201,6 +214,29 @@ describe('VariantAvailability', () => {
             },
         ]);
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
+    });
+
+    it('names only the Markets with a problem on the card of the only Store', async () => {
+        listings = listings.slice(0, 1);
+        const renderProblems = () =>
+            act(async () => {
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <I18nProvider i18n={i18n}>
+                            <OnlyStoreProblems variantId="v1" productId="p1" />
+                        </I18nProvider>
+                    </QueryClientProvider>,
+                );
+            });
+        await renderProblems();
+        await waitFor(() => expect(row('availability-row-europe-switzerland')).toBeTruthy());
+        expect(screen.queryByTestId('availability-row-europe-france')).toBeNull();
+        expect(screen.queryByTestId('availability-row-europe-austria')).toBeNull();
+
+        listings = [{ ...listings[0], status: 'PAUSED' }];
+        client.clear();
+        await renderProblems();
+        await waitFor(() => expect(container.textContent).toBe(''));
     });
 
     it('links a missing price to the price card of the variant', async () => {
@@ -337,7 +373,7 @@ describe('VariantAvailability', () => {
         await render();
         await waitFor(() => expect(row('availability-not-listed')).toBeTruthy());
         expect(row('availability-not-listed').textContent).toContain('americas, asia');
-        expect(link('availability-not-listed', 'List it under Stores').getAttribute('href')).toBe(
+        expect(link('availability-not-listed', 'List it under Availability').getAttribute('href')).toBe(
             '/product-variants/v1#variant-stores',
         );
         const checked = calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id);
@@ -357,33 +393,71 @@ describe('VariantAvailability', () => {
         ).toHaveLength(1);
     });
 
-    it('checks 5 Stores at first, and another when the merchant asks for it', async () => {
-        listings = Array.from({ length: 7 }, (_, i) => ({
+    it('checks 6 Stores at first, and another when the merchant asks for it', async () => {
+        listings = Array.from({ length: 8 }, (_, i) => ({
             status: 'LISTED',
             store: { id: `s${i}`, code: `store-${i}` },
         }));
         await render();
-        await waitFor(() => expect(row('availability-row-store-4-sweden')).toBeTruthy());
-        expect(calls(variantAvailabilityStoreDocument)).toHaveLength(5);
-        expect(calls(variantAvailabilityPreviewDocument)).toHaveLength(5);
-        expect(row('availability-unchecked-store-5')).toBeTruthy();
+        await waitFor(() => expect(row('availability-row-store-5-sweden')).toBeTruthy());
+        expect(calls(variantAvailabilityStoreDocument)).toHaveLength(6);
+        expect(calls(variantAvailabilityPreviewDocument)).toHaveLength(6);
+        expect(screen.queryByTestId('availability-store-store-6')).toBeNull();
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Show all 8 Stores' }));
+        });
         expect(row('availability-unchecked-store-6')).toBeTruthy();
+        expect(row('availability-unchecked-store-7')).toBeTruthy();
 
         await act(async () => {
             fireEvent.click(
-                within(row('availability-unchecked-store-6')).getByRole('button', { name: 'Check store-6' }),
+                within(row('availability-unchecked-store-7')).getByRole('button', { name: 'Check store-7' }),
             );
         });
-        await waitFor(() => expect(row('availability-row-store-6-sweden')).toBeTruthy());
+        await waitFor(() => expect(row('availability-row-store-7-sweden')).toBeTruthy());
         expect(calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id)).toEqual([
             's0',
             's1',
             's2',
             's3',
             's4',
-            's6',
+            's5',
+            's7',
         ]);
-        expect(row('availability-unchecked-store-5')).toBeTruthy();
+        expect(row('availability-unchecked-store-6')).toBeTruthy();
+    });
+
+    it('checks the Stores the page names first before the others', async () => {
+        listings = Array.from({ length: 8 }, (_, i) => ({
+            status: 'LISTED',
+            store: { id: `s${i}`, code: `store-${i}` },
+        }));
+        await render({ firstStoreIds: ['s7', 's6'] });
+        await waitFor(() => expect(row('availability-row-store-7-sweden')).toBeTruthy());
+        expect(screen.getAllByTestId(/^availability-store-/).map(heading => heading.textContent)).toEqual([
+            'store-7',
+            'store-6',
+            'store-0',
+            'store-1',
+            'store-2',
+            'store-3',
+        ]);
+    });
+
+    it('asks for the chosen customer and quantity', async () => {
+        listings = [{ status: 'LISTED', store: { id: 'eu', code: 'europe' } }];
+        await render({ buyer: { customerId: 'c1', quantity: 10 } });
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        const [[, variables]] = calls(variantAvailabilityPreviewDocument);
+        expect(variables.input.selections[0]).toMatchObject({ buyer: { customerId: 'c1' }, quantity: 10 });
+    });
+
+    it('does not name the Store of a shop with one Store', async () => {
+        listings = [{ status: 'LISTED', store: { id: 'eu', code: 'europe' } }];
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        expect(screen.queryByTestId('availability-store-europe')).toBeNull();
     });
 
     it('reads in the Store of a Store scope, not in the global scope', async () => {
@@ -400,9 +474,6 @@ describe('VariantAvailability', () => {
         role.permissions = false;
         await render({ purchasable: { isPurchasable: true } });
         expect(screen.getByText('Your role cannot check where this variant sells.')).toBeTruthy();
-        expect(screen.getByTestId('pick-a-store-prompt').textContent).toBe(
-            'Pick a Store to see purchasable status',
-        );
         expect(query).not.toHaveBeenCalled();
     });
 

@@ -85,6 +85,7 @@ function ApiKeyDetailPage() {
                 id: t.id,
                 languageCode: t.languageCode,
                 name: t.name,
+                customFields: (t as any).customFields,
             })),
             customFields: entity.customFields,
         }),
