@@ -269,6 +269,10 @@ export class MarketService {
     /**
      * @description
      * True if the Market is its Store's default Market.
+     *
+     * The Stores of a list of Markets are loaded with one query, and kept for the
+     * {@link RequestContext}. A later call with the same context does not see a change of the
+     * Store's default Market.
      */
     async isDefault(ctx: RequestContext, market: Market): Promise<boolean> {
         // Batched, so that a list of Markets does not query their Store one by one

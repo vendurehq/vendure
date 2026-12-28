@@ -29,7 +29,7 @@ import {
 import gql from 'graphql-tag';
 import path from 'path';
 import { In } from 'typeorm';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
@@ -140,6 +140,17 @@ const salesChannelsDocument = graphql(
     `,
     [salesChannelFragment],
 );
+
+const salesChannelDefaultsDocument = graphql(`
+    query SalesChannelDefaults($options: SalesChannelListOptions) {
+        salesChannels(allStores: true, options: $options) {
+            items {
+                storeId
+                isDefault
+            }
+        }
+    }
+`);
 
 const storeIdsDocument = graphql(`
     query SalesChannelStoreIds {
@@ -394,6 +405,29 @@ describe('SalesChannels', () => {
             );
             // One query for the three Markets, not one per SalesChannel
             expect(marketQueries).toHaveLength(1);
+        });
+
+        it("can't be deleted once it is the default, also when the context read the Store before", async () => {
+            const service = server.app.get(SalesChannelService);
+            const connection = server.app.get(TransactionalConnection);
+            const requestCtx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+
+            await connection.withTransaction(requestCtx, async ctx => {
+                const further = await connection
+                    .getRepository(ctx, SalesChannel)
+                    .findOneOrFail({ where: { code: 'app' } });
+                const storeRepository = connection.getRepository(ctx, Store);
+                const { defaultSalesChannelId: originalId } = await storeRepository.findOneByOrFail({
+                    id: further.storeId,
+                });
+                expect(await service.isDefault(ctx, further)).toBe(false);
+
+                await storeRepository.update(further.storeId, { defaultSalesChannelId: further.id });
+                const { result } = await service.delete(ctx, further.id);
+                await storeRepository.update(further.storeId, { defaultSalesChannelId: originalId });
+
+                expect(result).toBe(DeletionResult.NOT_DELETED);
+            });
         });
 
         it('gets a generated token when none is given', async () => {
@@ -1050,6 +1084,37 @@ describe('SalesChannels', () => {
                     ofEachStore.sort((a, b) => a[0].localeCompare(b[0])),
                 );
                 expect(all.totalItems).toBe(ofEachStore.length);
+            });
+
+            it('reads isDefault with the same number of queries for one and for several Stores', async () => {
+                const { logger } = server.app.get(TransactionalConnection).rawConnection;
+                const read = async (options?: { filter: { storeId: { eq: string } } }) => {
+                    const logQuery = vi.spyOn(logger, 'logQuery');
+                    try {
+                        const { salesChannels } = await adminClient.query(salesChannelDefaultsDocument, {
+                            options,
+                        });
+                        return { items: salesChannels.items, queryCount: logQuery.mock.calls.length };
+                    } finally {
+                        logQuery.mockRestore();
+                    }
+                };
+                await read(); // Fills the caches which outlive a request
+                const ofOne = await read({ filter: { storeId: { eq: euStore.storeId } } });
+                const ofAll = await read();
+
+                expect(ofOne.items.map(s => s.storeId)).toEqual([euStore.storeId, euStore.storeId]);
+                const storeIds = [...new Set(ofAll.items.map(s => s.storeId))];
+                expect(storeIds).toHaveLength(4);
+                // Each Store has one default SalesChannel
+                expect(
+                    ofAll.items
+                        .filter(s => s.isDefault)
+                        .map(s => s.storeId)
+                        .sort(),
+                ).toEqual(storeIds.sort());
+                expect(ofOne.queryCount).toBeGreaterThan(0);
+                expect(ofAll.queryCount).toBe(ofOne.queryCount);
             });
 
             it('filters, sorts and pages them as one list', async () => {
