@@ -2744,13 +2744,9 @@ test.describe('Orders', () => {
             await historyTitle.scrollIntoViewIfNeeded();
             await expect(historyTitle).toBeVisible();
 
-            // The history should contain payment-related entries
-            await expect(
-                page
-                    .getByRole('main')
-                    .getByText(/Payment/i)
-                    .first(),
-            ).toBeVisible();
+            // The manual payment of the order settles at once, which the history shows as an entry
+            const historyCard = page.locator('[data-slot="card"]').filter({ has: historyTitle });
+            await expect(historyCard.getByText('Payment settled', { exact: true })).toBeVisible();
         });
 
         test('should cancel an order whose only payment is authorized', async ({ page }) => {
