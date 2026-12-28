@@ -2,6 +2,8 @@ import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-st
 import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 
 import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
+import type { BuyerPriceRow } from '../../../../common/prices/market-price/market-price.js';
+import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
 
 // The server evaluates at most 10 contexts in one preview. Each selection here is its own
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
@@ -11,9 +13,9 @@ export const MAX_PREVIEW_CONTEXTS = 10;
 // Store at the page limits of 50 Markets and 50 sales channels would otherwise need 250.
 export const MAX_STORE_PREVIEW_CONTEXTS = 50;
 
-// The Stores checked when the card opens. Each costs a request or more, so the others wait
+// The Stores checked when the page opens. Each costs a request or more, so the others wait
 // until the merchant asks for them.
-export const MAX_INITIAL_STORE_CHECKS = 5;
+export const MAX_INITIAL_STORE_CHECKS = MAX_PLAIN_STORES;
 
 export interface AvailabilityMarket {
     id: string;
@@ -41,15 +43,25 @@ export interface PreviewSelection {
     storeId: string;
     marketId: string;
     salesChannelId: string;
+    /** Left out for a guest. */
+    buyer?: { customerId: string };
+    /** Left out for one unit. */
+    quantity?: number;
 }
+
+/** Who the check is for. A guest who buys one unit when both are left out. */
+export interface PreviewBuyer {
+    customerId?: string;
+    quantity?: number;
+}
+
+/** The unit price a buyer pays, and the list it comes from. */
+export type BuyerPriceResult = BuyerPriceRow['current'];
 
 export interface PreviewResult {
     marketId: string;
     salesChannelId: string;
-    current: {
-        status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-        reason?: NotPurchasableCause | null;
-    };
+    current: Pick<BuyerPriceResult, 'status' | 'reason'> & Partial<BuyerPriceResult>;
 }
 
 /**
@@ -78,6 +90,8 @@ export interface AvailabilityRow {
     /** The sales channels this row covers. Empty for a row about the whole Store or Market. */
     channels: AvailabilitySalesChannel[];
     outcome: AvailabilityOutcome;
+    /** What the buyer pays in these sales channels, when the server knows a price. */
+    price?: BuyerPriceResult;
 }
 
 /**
@@ -115,7 +129,11 @@ export function limitPreview(store: AvailabilityStore): AvailabilityStore {
 }
 
 /** The Markets and sales channels to preview, in groups the server accepts in one request. */
-export function previewSelections(variantId: string, store: AvailabilityStore): PreviewSelection[][] {
+export function previewSelections(
+    variantId: string,
+    store: AvailabilityStore,
+    { customerId, quantity = 1 }: PreviewBuyer = {},
+): PreviewSelection[][] {
     if (store.status === 'NOT_LISTED') {
         return [];
     }
@@ -125,6 +143,8 @@ export function previewSelections(variantId: string, store: AvailabilityStore): 
             storeId: store.id,
             marketId: market.id,
             salesChannelId: channel.id,
+            ...(customerId ? { buyer: { customerId } } : {}),
+            ...(quantity > 1 ? { quantity } : {}),
         })),
     );
     const chunks: PreviewSelection[][] = [];
@@ -135,8 +155,8 @@ export function previewSelections(variantId: string, store: AvailabilityStore): 
 }
 
 /**
- * One row per Market. A Market whose sales channels give different answers gets one row per
- * answer, so each row names the sales channels it covers. A sales channel that does not offer
+ * One row per Market. A Market whose sales channels give different answers or prices gets one row
+ * per answer, so each row names the sales channels it covers. A sales channel that does not offer
  * the variant always gets a row of its own, since each has its own fix.
  */
 export function availabilityRows(store: AvailabilityStore, results: PreviewResult[]): AvailabilityRow[] {
@@ -157,8 +177,9 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
         for (const channel of channels) {
             const result = results.find(r => r.marketId === market.id && r.salesChannelId === channel.id);
             const outcome = toOutcome(store, result);
-            const id = groupId(outcome, channel);
-            const row = groups.get(id) ?? { key: `${market.id}:${id}`, market, channels: [], outcome };
+            const price = toPrice(result);
+            const id = groupId(outcome, channel, price);
+            const row = groups.get(id) ?? { key: `${market.id}:${id}`, market, channels: [], outcome, price };
             row.channels.push(channel);
             groups.set(id, row);
         }
@@ -169,8 +190,16 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
 
 // The sales channels of a Market that share an answer share a row. A sales channel that does not
 // offer the variant has a row of its own, since each has its own fix.
-function groupId(outcome: AvailabilityOutcome, channel: AvailabilitySalesChannel) {
+function groupId(
+    outcome: AvailabilityOutcome,
+    channel: AvailabilitySalesChannel,
+    price: BuyerPriceResult | undefined,
+) {
     switch (outcome.kind) {
+        case 'purchasable':
+            return price
+                ? `${outcome.kind}:${price.priceListId ?? ''}:${price.amount ?? ''}:${price.estimatedPriceWithTax ?? ''}`
+                : outcome.kind;
         case 'reason':
             return outcome.reason === 'NOT_IN_SALES_CHANNEL'
                 ? `${outcome.reason}:${channel.id}`
@@ -180,6 +209,10 @@ function groupId(outcome: AvailabilityOutcome, channel: AvailabilitySalesChannel
         default:
             return outcome.kind;
     }
+}
+
+function toPrice({ current }: Partial<PreviewResult> = {}) {
+    return current?.amount == null ? undefined : (current as BuyerPriceResult);
 }
 
 function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined): AvailabilityOutcome {

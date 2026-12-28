@@ -263,7 +263,7 @@ describe('variant price editor', () => {
             ],
         };
         client.setQueryDefaults(['variantPriceListEntries'], { initialData: entries });
-        client.setQueryDefaults(['variantPriceMarkets'], { initialData: stores });
+        client.setQueryDefaults(['productVariantStoreListings'], { initialData: stores });
         client.setQueryDefaults(['variantPriceOptions'], {
             initialData: { pageParams: [0], pages: [{ items: lists, totalItems: lists.length }] },
         });
@@ -360,10 +360,10 @@ describe('variant price editor', () => {
         expect(screen.getByRole('textbox', { name: 'Note' })).toBeTruthy();
     });
 
-    it('keeps the owner visible for partial coverage and hides optional blank fields on locked prices', async () => {
+    it('names no Store in a shop with one, asks before a price of unknown coverage changes, and hides optional blank fields on locked prices', async () => {
         role.customFields = true;
         await render([{ ...entry(base, 4900), customFields: { note: '' } }], [base], [markets[0]], 2);
-        expect(screen.getByText(/Europe.*Public/)).toBeTruthy();
+        expect(screen.queryByText(/Europe/)).toBeNull();
         expect(screen.getByText(/Check list settings/)).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Edit shared price' })).toBeTruthy();
         expect(screen.queryByRole('textbox')).toBeNull();
@@ -379,7 +379,7 @@ describe('variant price editor', () => {
         expect(screen.getByText('Regular')).toBeTruthy();
         expect(screen.getAllByRole('textbox')).toHaveLength(52);
         const last = screen.getByRole('textbox', { name: /quantity 52/ });
-        expect(screen.getByText('From 52').getAttribute('for')).toBe(last.id);
+        expect(screen.getByText('52+').getAttribute('for')).toBe(last.id);
         await act(async () => {
             editor.form.setError('rows.51.customFields.note', { message: 'A note is required' });
         });
@@ -389,10 +389,13 @@ describe('variant price editor', () => {
     it('edits the global default once with a Store selected and leaves the Austrian entry intact', async () => {
         const entries = [entry(shared, 10000), entry(local, 10900)];
         await render(entries);
-        const section = screen.getByText('Default').closest('section')!;
+        const section = screen
+            .getByText('Default')
+            .closest<HTMLElement>('[data-testid="variant-price-list"]')!;
         expect(section.textContent).toContain('DE, AT');
         expect(within(section).queryByRole('textbox')).toBeNull();
-        expect(screen.getByText(/Catalog inherits .* from Default/)).toBeTruthy();
+        // The Store has no price of its own, so its list is not a row.
+        expect(screen.queryByText('Regular')).toBeNull();
         await act(async () => {
             fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' }));
         });
@@ -493,12 +496,10 @@ describe('variant price editor', () => {
         role.global = false;
         role.globalProducts = true;
         await render([entry(shared, 10000), entry(base, 9000)]);
-        for (const name of ['Default', 'Regular']) {
-            const section = screen.getByText(name).closest('section')!;
-            await act(async () => {
-                fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' }));
-            });
-        }
+        // Only the price that other Stores may share asks before it changes.
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Edit shared price' }));
+        });
         await enter(/Price for Default/, '120');
         await enter(/Price for Regular/, '95');
         mutate.mockImplementation(async document => {
@@ -515,7 +516,7 @@ describe('variant price editor', () => {
         ]);
         expect(screen.getByText(/Not saved. Server unavailable/)).toBeTruthy();
         expect(screen.getAllByText(/Not saved/)).toHaveLength(1);
-        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '95');
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '95.00');
         expect(editor.isDirty).toBe(true);
     });
 
@@ -663,7 +664,7 @@ describe('variant price editor', () => {
         const retired = { ...base, id: 'legacy', name: 'Legacy prices', currencyCode: 'USD' as const };
         await render([entry(retired, 7500, 10)], [retired]);
         expect(screen.getByText('Legacy prices')).toBeTruthy();
-        expect(screen.getByText('No matching Markets')).toBeTruthy();
+        expect(screen.getByText(/No matching Markets/)).toBeTruthy();
         expect(screen.getByRole('textbox', { name: /Legacy prices.*quantity 10/ })).toHaveProperty(
             'value',
             '75.00',
@@ -796,10 +797,7 @@ describe('variant price editor', () => {
         const inherit = { ...base, pricesIncludeTax: null };
         role.market = { ...markets[0], defaultTaxZone: { id: 'de-zone' } };
         await render([entry(inherit, 4900)], [inherit]);
-        expect(screen.getByText('Uses the Market’s tax setting')).toBeTruthy();
-        await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Edit shared price' }));
-        });
+        expect(screen.getByText(/Uses the Market’s tax setting/)).toBeTruthy();
         expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toBeTruthy();
         expect(screen.queryByText(/Estimated|Tax estimate/)).toBeNull();
     });
@@ -807,7 +805,7 @@ describe('variant price editor', () => {
     it('names the inherited tax basis of a tier when its only Market is known', async () => {
         const inherit = { ...base, pricesIncludeTax: null };
         await render([entry(inherit, 4500, 5)], [inherit], [markets[0]]);
-        expect(screen.getByText('Excludes tax')).toBeTruthy();
+        expect(screen.getByText(/Excludes tax/)).toBeTruthy();
         expect(screen.queryByText(/Market’s tax setting/)).toBeNull();
     });
 

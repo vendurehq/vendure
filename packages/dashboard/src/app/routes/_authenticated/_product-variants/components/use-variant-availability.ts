@@ -10,6 +10,8 @@ import { hashKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-q
 import { useEffect, useRef, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
+import { buyerPriceResultFragment } from '../../../../common/prices/market-price/market-price.graphql.js';
+
 import {
     availabilityRows,
     limitPreview,
@@ -17,6 +19,7 @@ import {
     storesToCheck,
     type AvailabilityRow,
     type AvailabilityStore,
+    type PreviewBuyer,
     type PreviewResult,
 } from './variant-availability-model.js';
 
@@ -66,18 +69,20 @@ export const variantAvailabilityStoreDocument = graphql(`
     }
 `);
 
-export const variantAvailabilityPreviewDocument = graphql(`
-    query VariantAvailabilityPreview($input: BuyerPricePreviewInput!) {
-        previewBuyerPrices(input: $input) {
-            marketId
-            salesChannelId
-            current {
-                status
-                reason
+export const variantAvailabilityPreviewDocument = graphql(
+    `
+        query VariantAvailabilityPreview($input: BuyerPricePreviewInput!) {
+            previewBuyerPrices(input: $input) {
+                marketId
+                salesChannelId
+                current {
+                    ...BuyerPriceResult
+                }
             }
         }
-    }
-`);
+    `,
+    [buyerPriceResultFragment],
+);
 
 // What previewBuyerPrices checks before it answers. Without one of them it rejects the request.
 const PREVIEW_PERMISSIONS = [
@@ -89,7 +94,7 @@ const PREVIEW_PERMISSIONS = [
 ];
 
 export function variantAvailabilityQueryKey(productVariantId: string | undefined) {
-    // Starts like the Stores card's queries, so listing, pausing or unlisting there refreshes it.
+    // Starts like the query of the Store listings, so listing, pausing or unlisting refreshes it.
     return ['productVariantStoreListings', productVariantId, 'availability'];
 }
 
@@ -111,15 +116,44 @@ export interface StoreAvailability {
 }
 
 /**
- * Whether the variant can be bought, for a guest, in each Market and sales channel of the Stores
- * that have it. The answers are the server's previewBuyerPrices, one check per Store, so a Store
- * the role cannot check does not hide the others. A Store scope checks only its own Store. In the
- * global scope the first Stores are checked at once, and the others when the merchant opens them.
- *
- * `revision` changes when something the answers depend on is saved on the page (prices, stock,
- * the variant), so the checks run again.
+ * Checks the Stores of the variant again when `revision` changes: when the page saved something the
+ * answers depend on, such as prices, stock or the variant. The page calls it once, for all parts of
+ * the page that show the answers.
  */
-export function useVariantAvailability(productVariantId: string | undefined, revision: unknown) {
+export function useAvailabilityRechecks(productVariantId: string | undefined, revision: unknown) {
+    // A save checks every Store again, and the answers stay on screen until the new ones arrive.
+    // A check that is still running starts over, since it may have read the variant before the
+    // save. That costs a second request, which is better than a wrong answer. The check is
+    // cancelled first, because a refetch joins a running first check instead of restarting it.
+    const queryClient = useQueryClient();
+    const revisionHash = hashKey([revision]);
+    const checkedRevision = useRef(revisionHash);
+    useEffect(() => {
+        if (checkedRevision.current === revisionHash) {
+            return;
+        }
+        checkedRevision.current = revisionHash;
+        const checksKey = [...variantAvailabilityQueryKey(productVariantId), 'check'];
+        void queryClient
+            .cancelQueries({ queryKey: checksKey })
+            .then(() => queryClient.invalidateQueries({ queryKey: checksKey }));
+    }, [queryClient, revisionHash, productVariantId]);
+}
+
+/**
+ * Whether the variant can be bought, by a guest unless `buyer` names a customer, in each Market and
+ * sales channel of the Stores that have it. The answers are the server's previewBuyerPrices, one
+ * check per Store, so a Store the role cannot check does not hide the others. A Store scope checks
+ * only its own Store. In the global scope the first Stores are checked at once, and the others when
+ * the merchant opens them. The Stores of `firstStoreIds` come before the others.
+ *
+ * Every part of the page that asks about the same buyer shares the answers.
+ */
+export function useVariantAvailability(
+    productVariantId: string | undefined,
+    buyer: PreviewBuyer = {},
+    firstStoreIds: readonly string[] = [],
+) {
     const { user, scopes } = useAuth();
     const { scope, isLoading: scopeLoading } = useScope();
     const { hasPermissions, permissionsLoaded } = usePermissions();
@@ -141,30 +175,17 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
         // are not a placeholder for these.
         placeholderData: undefined,
     });
-    const items = (listings.data?.items ?? []).map(({ status, store }) => ({
+    const loaded = (listings.data?.items ?? []).map(({ status, store }) => ({
         id: store.id,
         code: store.code,
         status,
     }));
+    const items = [
+        ...[...new Set(firstStoreIds)].flatMap(id => loaded.find(item => item.id === id) ?? []),
+        ...loaded.filter(item => !firstStoreIds.includes(item.id)),
+    ];
     const toCheck = storesToCheck(items, opened);
     const listed = items.filter(item => item.status !== 'NOT_LISTED');
-    // A save checks every Store again, and the answers stay on screen until the new ones arrive.
-    // A check that is still running starts over, since it may have read the variant before the
-    // save. That costs a second request, which is better than a wrong answer. The check is
-    // cancelled first, because a refetch joins a running first check instead of restarting it.
-    const queryClient = useQueryClient();
-    const revisionHash = hashKey([revision]);
-    const checkedRevision = useRef(revisionHash);
-    useEffect(() => {
-        if (checkedRevision.current === revisionHash) {
-            return;
-        }
-        checkedRevision.current = revisionHash;
-        const checksKey = [...variantAvailabilityQueryKey(productVariantId), 'check'];
-        void queryClient
-            .cancelQueries({ queryKey: checksKey })
-            .then(() => queryClient.invalidateQueries({ queryKey: checksKey }));
-    }, [queryClient, revisionHash, productVariantId]);
     const checks = useQueries({
         queries: listed.map(item => ({
             // The listing status is part of the key, so pausing or resuming the variant checks
@@ -174,6 +195,8 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
                 'check',
                 item.id,
                 item.status,
+                buyer.customerId ?? null,
+                buyer.quantity ?? 1,
                 ...identity,
             ],
             queryFn: async () => {
@@ -186,7 +209,7 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
                 const results: PreviewResult[] = [];
                 // One group at a time: each is a separate request, and the first refusal ends the
                 // check of the Store without asking again under another identity.
-                for (const selections of previewSelections(productVariantId!, availabilityStore)) {
+                for (const selections of previewSelections(productVariantId!, availabilityStore, buyer)) {
                     const { previewBuyerPrices } = await api.query(
                         variantAvailabilityPreviewDocument,
                         { input: { selections } },

@@ -5,11 +5,12 @@ import {
     useNotPurchasableCauseLabels,
     type PurchasableStatusProps,
 } from '@/vdb/components/shared/purchasable-status.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import {
@@ -22,7 +23,10 @@ import {
 } from '@vendure-io/ui/components/molecules/list-row';
 import { SkeletonListRow } from '@vendure-io/ui/components/molecules/state-views/skeleton-parts';
 import { LockKeyhole, Store, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+
+import { BuyerPrice } from '../../../../common/prices/market-price/market-price-preview.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
 import {
@@ -31,7 +35,10 @@ import {
     type AvailabilityOutcome,
     type AvailabilityRow,
     type AvailabilityStore,
+    type PreviewBuyer,
 } from './variant-availability-model.js';
+
+const NO_LISTS = new Map<string, VariantPriceList>();
 
 /** The ids of the cards on the variant page that fix a reason here. */
 export const VARIANT_PRICES_ANCHOR = 'variant-prices';
@@ -41,8 +48,16 @@ export const VARIANT_STORES_ANCHOR = 'variant-stores';
 export interface VariantAvailabilityProps {
     variantId: string;
     productId: string;
-    /** Changes when the page saves something the answers depend on. */
-    revision: unknown;
+    /** Who buys. A guest who buys one unit when left out. */
+    buyer?: PreviewBuyer;
+    /** The Stores to show and to check first. */
+    firstStoreIds?: readonly string[];
+    /** Chooses the buyer. It shows above the answers, when the role can run the check. */
+    controls?: ReactNode;
+    /** The price lists of the page by id, which name the list a price comes from. */
+    lists?: Map<string, VariantPriceList>;
+    /** Shows the prices of the variant, when a link to them is clicked. */
+    onShowPrices?: () => void;
     /** The page holds changes that are not saved, which the answers do not include yet. */
     unsaved: boolean;
     /**
@@ -53,17 +68,22 @@ export interface VariantAvailabilityProps {
 }
 
 /**
- * Whether a guest can buy the variant in each Market of each Store, and, when not, why and where
- * to fix it. Every answer is the server's previewBuyerPrices for the saved variant.
+ * What a buyer pays for the variant in each Market of each Store or, when they cannot buy it, why
+ * and where to fix it. Every answer is the server's previewBuyerPrices for the saved variant.
  */
 export function VariantAvailability({
     variantId,
     productId,
-    revision,
+    buyer,
+    firstStoreIds,
+    controls,
+    lists = NO_LISTS,
+    onShowPrices,
     unsaved,
     purchasable,
 }: Readonly<VariantAvailabilityProps>) {
-    const availability = useVariantAvailability(variantId, revision);
+    const availability = useVariantAvailability(variantId, buyer, firstStoreIds);
+    const [showAll, setShowAll] = useState(false);
     if (availability.unavailable === 'seller') {
         return (
             <EmptyState
@@ -100,24 +120,45 @@ export function VariantAvailability({
     if (!stores.length && !notListed.length) {
         return <EmptyState size="sm" title={<Trans>No Store has this variant.</Trans>} />;
     }
+    // With many Stores, those without an answer wait behind "Show all".
+    const visible = showAll ? stores : stores.filter(store => store.checked);
+    const hiddenStores = stores.length - visible.length;
     return (
         <div className="flex flex-col gap-3" data-testid="variant-availability">
+            {controls}
             {unsaved && (
                 <p className="text-sm text-muted-foreground">
                     <Trans>This shows the saved variant. Save your changes to check them.</Trans>
                 </p>
             )}
             <AvailabilityList>
-                {stores.map(store => (
+                {visible.map(store => (
                     <StoreGroup
-                        key={store.id}
+                        key={`${variantId}:${store.id}`}
                         availability={store}
+                        // A shop with one Store does not name it.
+                        named={totalStores > 1}
+                        lists={lists}
                         variantId={variantId}
                         productId={productId}
+                        onShowPrices={onShowPrices}
                     />
                 ))}
-                {notListed.length > 0 && <NotListed stores={notListed} variantId={variantId} />}
+                {hiddenStores === 0 && notListed.length > 0 && (
+                    <NotListed stores={notListed} variantId={variantId} />
+                )}
             </AvailabilityList>
+            {hiddenStores > 0 && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ms-2.5 self-start"
+                    onClick={() => setShowAll(true)}
+                >
+                    <Plural value={shownStores} one="Show # Store" other="Show all # Stores" />
+                </Button>
+            )}
             {totalStores > shownStores && (
                 <p className="text-sm text-muted-foreground">
                     <Trans>
@@ -129,10 +170,7 @@ export function VariantAvailability({
     );
 }
 
-/**
- * For a role that cannot run the check: the answer of the detail query for the active Store, or a
- * prompt to pick a Store, where that answer exists.
- */
+/** For a role that cannot run the check: the answer of the detail query for the active Store. */
 function WithoutPermissions({
     purchasable,
 }: Readonly<{ purchasable: VariantAvailabilityProps['purchasable'] }>) {
@@ -154,9 +192,7 @@ function WithoutPermissions({
             icon={<LockKeyhole />}
             title={<Trans>Your role cannot check where this variant sells.</Trans>}
             description={needsPermission}
-        >
-            {!store && <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />}
-        </EmptyState>
+        />
     );
 }
 
@@ -171,76 +207,116 @@ function AvailabilityList({ children }: Readonly<{ children: ReactNode }>) {
     return <div className="-ms-(--card-ps) -me-(--card-px)">{children}</div>;
 }
 
-function StoreGroup({
-    availability,
-    variantId,
-    productId,
-}: Readonly<{ availability: StoreAvailability; variantId: string; productId: string }>) {
-    const { t } = useLingui();
-    const { code, store, rows, checked, check, isLoading, forbidden, error, refetch } = availability;
+interface StoreGroupProps {
+    availability: StoreAvailability;
+    named: boolean;
+    lists: Map<string, VariantPriceList>;
+    variantId: string;
+    productId: string;
+    onShowPrices?: () => void;
+}
+
+function StoreGroup({ availability, named, ...props }: Readonly<StoreGroupProps>) {
+    const storeCodeLabel = useStoreCodeLabel();
+    const { code } = availability;
     return (
         <>
-            <ListRowGroupHeading render={<h3 />} data-testid={`availability-store-${code}`}>
-                {code}
-            </ListRowGroupHeading>
-            {!checked ? (
-                <ListRow data-testid={`availability-unchecked-${code}`}>
-                    <ListRowContent>
-                        <ListRowTitle className="font-normal text-muted-foreground">
-                            <Trans>Not checked yet.</Trans>
-                        </ListRowTitle>
-                    </ListRowContent>
-                    <ListRowTrailing>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-label={t`Check ${code}`}
-                            onClick={check}
-                        >
-                            <Trans>Check</Trans>
-                        </Button>
-                    </ListRowTrailing>
-                </ListRow>
-            ) : isLoading ? (
-                <SkeletonListRow leading="none" action={false} />
-            ) : forbidden ? (
-                <ListRow data-testid={`availability-forbidden-${code}`}>
-                    <ListRowContent>
-                        <ListRowTitle>
-                            <Trans>Your role cannot check this Store.</Trans>
-                        </ListRowTitle>
-                    </ListRowContent>
-                </ListRow>
-            ) : error || !store ? (
-                <ListRow>
-                    <ListRowContent>
-                        <ListRowTitle>
-                            <Trans>We could not check this Store.</Trans>
-                        </ListRowTitle>
-                    </ListRowContent>
-                    <ListRowTrailing>
-                        <Button type="button" variant="outline" size="sm" onClick={refetch}>
-                            <Trans>Try again</Trans>
-                        </Button>
-                    </ListRowTrailing>
-                </ListRow>
-            ) : (
-                <>
-                    {rows.map(row => (
-                        <AvailabilityListRow
-                            key={row.key}
-                            testId={rowTestId(store, row, rows)}
-                            row={row}
-                            store={store}
-                            variantId={variantId}
-                            productId={productId}
-                        />
-                    ))}
-                    <MorePages store={store} variantId={variantId} />
-                </>
+            {named && (
+                <ListRowGroupHeading render={<h3 />} data-testid={`availability-store-${code}`}>
+                    {storeCodeLabel(code)}
+                </ListRowGroupHeading>
             )}
+            <StoreRows availability={availability} {...props} />
         </>
+    );
+}
+
+function StoreRows({
+    availability,
+    lists,
+    variantId,
+    productId,
+    onShowPrices,
+}: Readonly<Omit<StoreGroupProps, 'named'>>) {
+    const { t } = useLingui();
+    const storeCodeLabel = useStoreCodeLabel();
+    const { code, checked, check, isLoading, forbidden, error, refetch } = availability;
+    // The last answers stay while those for another buyer or quantity load, so the page keeps its
+    // height.
+    const [last, setLast] = useState(availability);
+    if (availability.store && availability.store !== last.store) {
+        setLast(availability);
+    }
+    const { store, rows } = isLoading ? last : availability;
+    const name = storeCodeLabel(code);
+    if (!checked) {
+        return (
+            <ListRow data-testid={`availability-unchecked-${code}`}>
+                <ListRowContent>
+                    <ListRowTitle className="font-normal text-muted-foreground">
+                        <Trans>Not checked yet.</Trans>
+                    </ListRowTitle>
+                </ListRowContent>
+                <ListRowTrailing>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={t`Check ${name}`}
+                        onClick={check}
+                    >
+                        <Trans>Check</Trans>
+                    </Button>
+                </ListRowTrailing>
+            </ListRow>
+        );
+    }
+    if (isLoading && !store) {
+        return <SkeletonListRow leading="none" action={false} />;
+    }
+    if (forbidden) {
+        return (
+            <ListRow data-testid={`availability-forbidden-${code}`}>
+                <ListRowContent>
+                    <ListRowTitle>
+                        <Trans>Your role cannot check this Store.</Trans>
+                    </ListRowTitle>
+                </ListRowContent>
+            </ListRow>
+        );
+    }
+    if (error || !store) {
+        return (
+            <ListRow>
+                <ListRowContent>
+                    <ListRowTitle>
+                        <Trans>We could not check this Store.</Trans>
+                    </ListRowTitle>
+                </ListRowContent>
+                <ListRowTrailing>
+                    <Button type="button" variant="outline" size="sm" onClick={refetch}>
+                        <Trans>Try again</Trans>
+                    </Button>
+                </ListRowTrailing>
+            </ListRow>
+        );
+    }
+    return (
+        <div aria-busy={isLoading} className={isLoading ? 'opacity-50' : undefined}>
+            {rows.map(row => (
+                <AvailabilityListRow
+                    key={row.key}
+                    testId={rowTestId(store, row, rows)}
+                    row={row}
+                    store={store}
+                    lists={lists}
+                    variantId={variantId}
+                    productId={productId}
+                    onShowPrices={onShowPrices}
+                />
+            ))}
+            <MorePages store={store} variantId={variantId} />
+        </div>
     );
 }
 
@@ -249,6 +325,7 @@ function NotListed({
     variantId,
 }: Readonly<{ stores: Array<{ id: string; code: string }>; variantId: string }>) {
     const { t } = useLingui();
+    const storeCodeLabel = useStoreCodeLabel();
     return (
         <>
             <ListRowGroupHeading render={<h3 />}>{t`Other Stores`}</ListRowGroupHeading>
@@ -256,19 +333,14 @@ function NotListed({
                 <ListRowContent>
                     {/* Every code, wrapped: a title would cut the list off. */}
                     <p className="text-sm font-medium break-words text-foreground">
-                        {stores.map(store => store.code).join(', ')}
+                        {stores.map(store => storeCodeLabel(store.code)).join(', ')}
                     </p>
                 </ListRowContent>
-                <ListRowTrailing>
-                    <StatusBadge appearance="icon" tone="neutral">
-                        {t`Not listed`}
-                    </StatusBadge>
-                </ListRowTrailing>
                 <p className={SENTENCE}>
                     <Trans>
                         The variant is not in these Stores.{' '}
                         <TextLink render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}>
-                            List it under Stores
+                            List it under Availability
                         </TextLink>
                         .
                     </Trans>
@@ -331,38 +403,47 @@ function rowTestId(store: AvailabilityStore, row: AvailabilityRow, rows: Availab
     return `availability-row-${store.code}-${market.code}${channels}`;
 }
 
-function AvailabilityListRow({
-    testId,
-    row,
-    store,
-    variantId,
-    productId,
-}: Readonly<{
-    testId: string;
+interface AvailabilityListRowProps {
     row: AvailabilityRow;
     store: AvailabilityStore;
     variantId: string;
     productId: string;
-}>) {
+    onShowPrices?: () => void;
+}
+
+function AvailabilityListRow({
+    testId,
+    lists,
+    ...props
+}: Readonly<AvailabilityListRowProps & { testId: string; lists: Map<string, VariantPriceList> }>) {
     const { t } = useLingui();
-    const reason = row.outcome.kind === 'reason' ? row.outcome.reason : undefined;
+    const { row, store } = props;
+    const { market, outcome, price } = row;
+    const reason = outcome.kind === 'reason' ? outcome.reason : undefined;
     const channelCodes = row.channels.map(channel => channel.code).join(', ');
     // Name the sales channels only when the Store has more than one.
-    const meta = row.market
+    const meta = market
         ? store.salesChannels.items.length > 1 && channelCodes
-            ? `${row.market.currencyCode} · ${channelCodes}`
-            : row.market.currencyCode
+            ? `${market.currencyCode} · ${channelCodes}`
+            : market.currencyCode
         : undefined;
+    const priced = outcome.kind === 'purchasable' && !!market && !!price;
     return (
-        <ListRow className={SENTENCE_ROW} data-testid={testId} data-outcome={reason ?? row.outcome.kind}>
+        <ListRow className={SENTENCE_ROW} data-testid={testId} data-outcome={reason ?? outcome.kind}>
             <ListRowContent>
-                <ListRowTitle>{row.market?.code ?? t`All Markets`}</ListRowTitle>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <ListRowTitle>{market?.code ?? t`All Markets`}</ListRowTitle>
+                    {/* A price says that the variant sells. Anything else says so in words. */}
+                    {!priced && <OutcomeBadge outcome={outcome} />}
+                </div>
                 {meta && <ListRowMeta className="whitespace-normal">{meta}</ListRowMeta>}
             </ListRowContent>
-            <ListRowTrailing>
-                <OutcomeBadge outcome={row.outcome} />
-            </ListRowTrailing>
-            <Explanation row={row} store={store} variantId={variantId} productId={productId} />
+            {priced && (
+                <ListRowTrailing className="max-w-[65%] shrink text-end text-foreground">
+                    <BuyerPrice result={price} currencyCode={market.currencyCode} lists={lists} />
+                </ListRowTrailing>
+            )}
+            <Explanation {...props} />
         </ListRow>
     );
 }
@@ -395,12 +476,8 @@ function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
     );
 }
 
-function Explanation({
-    row,
-    store,
-    variantId,
-    productId,
-}: Readonly<{ row: AvailabilityRow; store: AvailabilityStore; variantId: string; productId: string }>) {
+function Explanation(props: Readonly<AvailabilityListRowProps>) {
+    const { row, store, variantId } = props;
     const { outcome } = row;
     const help = useNotPurchasableCauseHelp();
     const sentence = (() => {
@@ -428,7 +505,7 @@ function Explanation({
                     <Trans>
                         The variant is paused in this Store.{' '}
                         <TextLink render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}>
-                            Resume it under Stores
+                            Resume it under Availability
                         </TextLink>
                         .
                     </Trans>
@@ -464,8 +541,7 @@ function Explanation({
             case 'reason':
                 return (
                     <>
-                        {help[outcome.reason]}{' '}
-                        <ReasonFix row={row} variantId={variantId} productId={productId} />
+                        {help[outcome.reason]} <ReasonFix {...props} />
                     </>
                 );
         }
@@ -477,12 +553,11 @@ function Explanation({
  * The link to the fix of a server reason. The reason itself is the sentence that
  * {@link PurchasableStatus} shows too, so the two never say different things.
  */
-function ReasonFix({
-    row,
-    variantId,
-    productId,
-}: Readonly<{ row: AvailabilityRow; variantId: string; productId: string }>) {
+function ReasonFix({ row, variantId, productId, onShowPrices }: Readonly<AvailabilityListRowProps>) {
     const { outcome, market, channels } = row;
+    const pricesLink = (
+        <PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} onClick={onShowPrices} />
+    );
     if (outcome.kind !== 'reason') {
         return null;
     }
@@ -494,11 +569,7 @@ function ReasonFix({
                     <TextLink render={<Link to="/products/$id" params={{ id: productId }} />}>
                         product
                     </TextLink>{' '}
-                    and the{' '}
-                    <TextLink render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}>
-                        prices
-                    </TextLink>
-                    .
+                    and the <TextLink render={pricesLink}>prices</TextLink>.
                 </Trans>
             );
         case 'NOT_IN_MARKET':
@@ -535,10 +606,7 @@ function ReasonFix({
             const currencyCode = market?.currencyCode;
             return (
                 <Trans>
-                    <TextLink render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}>
-                        Add a price in {currencyCode}
-                    </TextLink>
-                    .
+                    <TextLink render={pricesLink}>Add a price in {currencyCode}</TextLink>.
                 </Trans>
             );
         }

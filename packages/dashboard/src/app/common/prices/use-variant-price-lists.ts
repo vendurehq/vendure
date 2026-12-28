@@ -49,12 +49,12 @@ const entriesDocument = graphql(
     [entryFragment],
 );
 
-// One page of 20 Stores, and of 12 Markets in each. marketReach compares both totals with
+// One page of 100 Stores, and of 12 Markets in each. marketReach compares both totals with
 // the pages it got, and shows the reach of a list without a Market filter as unknown when
 // a page is short.
 const marketsDocument = graphql(`
     query VariantPriceMarkets($id: ID!) {
-        productVariantStoreListings(productVariantId: $id, options: { take: 20 }) {
+        productVariantStoreListings(productVariantId: $id, options: { take: 100 }) {
             totalItems
             items {
                 status
@@ -65,6 +65,8 @@ const marketsDocument = graphql(`
                 store {
                     id
                     code
+                    trackInventory
+                    outOfStockThreshold
                     markets(options: { take: 12, sort: { code: ASC } }) {
                         totalItems
                         items {
@@ -82,7 +84,16 @@ const marketsDocument = graphql(`
 
 export type VariantPriceList = ResultOf<typeof priceListFragment>;
 export type VariantPriceEntry = ResultOf<typeof entryFragment>;
-export type PriceStores = ResultOf<typeof marketsDocument>['productVariantStoreListings'];
+type StoreListings = ResultOf<typeof marketsDocument>['productVariantStoreListings'];
+type StoreListing = StoreListings['items'][number];
+/** What the prices need of the Stores. Their stock settings are for the stock of the variant page. */
+export type PriceStores = Omit<StoreListings, 'items'> & {
+    items: Array<
+        Omit<StoreListing, 'store'> & {
+            store: Omit<StoreListing['store'], 'trackInventory' | 'outOfStockThreshold'>;
+        }
+    >;
+};
 
 const groupsDocument = graphql(`
     query VariantPriceGroups($options: CustomerGroupListOptions) {
@@ -209,7 +220,8 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
         ...noPreviousData,
     });
     const stores = useQuery({
-        queryKey: ['variantPriceMarkets', productVariantId, ...identity],
+        // Starts like the query of the Store listings, so listing, pausing or unlisting refreshes it.
+        queryKey: ['productVariantStoreListings', productVariantId, 'markets', ...identity],
         queryFn: async () =>
             (await api.query(marketsDocument, { id: productVariantId! }, headers))
                 .productVariantStoreListings,
