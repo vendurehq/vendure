@@ -19,11 +19,8 @@ import { CustomFieldRelationService } from '../custom-field-relation/custom-fiel
 import { canActForSeller } from '../seller-access/seller-access';
 
 import { newGlobalDefaultPriceList } from './base-price-lists';
-import {
-    GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
-    globalDefaultPriceListCode,
-    isGlobalDefaultPriceList,
-} from './global-default-price-list';
+import { globalDefaultPriceListCode, isGlobalDefaultPriceList } from './global-default-price-list';
+import { globalDefaultPriceListCondition } from './store-price-lists';
 
 /**
  * @description
@@ -163,12 +160,13 @@ export class BasePriceService {
      * The base prices of the variants in the lists of the context, in every currency, in one query.
      * With `withGlobalDefaults`, a Store context also reads the global default lists for the
      * variants of global Products, in the currencies for which the Store's base list has no price:
-     * the prices which the Store's catalog falls back to.
+     * the prices which the Store's catalog falls back to. With `withStorePrices`, a global context
+     * also reads the base lists of every Store, so a currency can have several prices.
      */
     async getPrices(
         ctx: RequestContext,
         productVariantIds: ID[],
-        options: { withGlobalDefaults?: boolean } = {},
+        options: { withGlobalDefaults?: boolean; withStorePrices?: boolean } = {},
     ): Promise<Map<string, BasePrice[]>> {
         const result = new Map<string, BasePrice[]>(productVariantIds.map(id => [String(id), []]));
         if (!productVariantIds.length) {
@@ -184,8 +182,9 @@ export class BasePriceService {
                 .andWhere('entry.minQuantity = 1')
                 .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
             if (ctx.isGlobal) {
-                // The candidate lists first, so that the entries are read from these lists only, rather
-                // than from the base list of every Store and Seller which prices the variants
+                // The candidate lists first, so that the entries are read from these lists only: those of
+                // the owners of the variants' Products, or with `withStorePrices` those of every Store,
+                // and not every list which prices the variants
                 const owners = (column: string) =>
                     qb
                         .subQuery()
@@ -200,7 +199,9 @@ export class BasePriceService {
                     .from(PriceList, 'candidate')
                     .where(
                         baseListCondition(qb, 'candidate', {
-                            ownerStore: `IN ${owners('ownerStoreId')}`,
+                            ownerStore: options.withStorePrices
+                                ? 'IS NOT NULL'
+                                : `IN ${owners('ownerStoreId')}`,
                             ownerSeller: `IN ${owners('ownerSellerId')}`,
                         }),
                     )
@@ -212,7 +213,7 @@ export class BasePriceService {
                     .innerJoin('variant.product', 'product')
                     .andWhere(
                         baseListCondition(qb, 'list', {
-                            ownerStore: '= product.ownerStoreId',
+                            ownerStore: options.withStorePrices ? 'IS NOT NULL' : '= product.ownerStoreId',
                             ownerSeller: '= product.ownerSellerId',
                         }),
                     );
@@ -228,14 +229,8 @@ export class BasePriceService {
                     .andWhere(
                         '((list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId) OR ' +
                             '(product.ownerStoreId IS NULL AND product.ownerSellerId IS NULL AND ' +
-                            'list.ownerStoreId IS NULL AND list.ownerSellerId IS NULL AND list.isBase = :no AND ' +
-                            'list.code LIKE :defaultCode))',
-                        {
-                            yes: true,
-                            no: false,
-                            storeId: ctx.storeId,
-                            defaultCode: `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`,
-                        },
+                            `${globalDefaultPriceListCondition(qb, 'list')}))`,
+                        { yes: true, storeId: ctx.storeId },
                     );
             } else {
                 qb.andWhere(
@@ -437,11 +432,8 @@ function baseListCondition(
     { ownerStore, ownerSeller }: { ownerStore: string; ownerSeller: string },
 ): string {
     qb.setParameter('baseListIsBase', true);
-    qb.setParameter('baseListIsNotBase', false);
-    qb.setParameter('baseListDefaultCode', `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`);
     return (
-        `((${alias}.ownerStoreId IS NULL AND ${alias}.ownerSellerId IS NULL AND ` +
-        `${alias}.isBase = :baseListIsNotBase AND ${alias}.code LIKE :baseListDefaultCode) OR ` +
+        `(${globalDefaultPriceListCondition(qb, alias)} OR ` +
         `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerStoreId ${ownerStore}) OR ` +
         `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerSellerId ${ownerSeller}))`
     );

@@ -2,7 +2,7 @@
 title: "SalesChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) entities.
 
@@ -16,7 +16,7 @@ Each Store has a default SalesChannel, which is created and deleted with the Sto
 ```ts title="Signature"
 class SalesChannelService {
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, entityLoader: EntityLoaderService)
-    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
+    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>, { allStores }: { allStores?: boolean | null } = {}) => Promise<PaginatedList<SalesChannel>>;
     findByStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<SalesChannel | undefined>;
     isDefault(ctx: RequestContext, salesChannel: SalesChannel) => Promise<boolean>;
@@ -37,10 +37,13 @@ class SalesChannelService {
 
 ### findAll
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, { allStores }: { allStores?: boolean | null } = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}   />
 
 Returns the SalesChannels of a Store: the given Store in a global context, and otherwise the
-context's Store. The arguments are in the order of `MarketService.findAll()`.
+context's Store. With `allStores`, a global context gets the SalesChannels of every Store
+which the active user covers (see [StoreService](/reference/typescript-api/services/store-service#storeservice).getCoveredStoreIds()) in one list. It
+has no effect in another context, and fails with a `UserInputError` together with a
+`storeId`. The arguments are in the order of `MarketService.findAll()`.
 ### findByStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}  since="4.0.0"  />

@@ -33,6 +33,7 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
+import { BasePriceSummaryService } from './helpers/price-list/base-price-summary.service';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { PricePreview } from './helpers/price-preview/price-preview';
@@ -41,6 +42,7 @@ import { ProductPriceApplicator } from './helpers/product-price-applicator/produ
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
 import { RolePermissionResolver } from './helpers/role-permission-resolver/role-permission-resolver';
+import { ScopeSummaryService } from './helpers/scope/scope-summary.service';
 import { SeedSentinelService } from './helpers/seed-sentinel/seed-sentinel.service';
 import { SettingsStoreService } from './helpers/settings-store/settings-store.service';
 import { ShippingCalculator } from './helpers/shipping-calculator/shipping-calculator';
@@ -189,6 +191,7 @@ const helpers = [
     PriceResolver,
     PricePreview,
     BasePriceService,
+    BasePriceSummaryService,
     EntityHydrator,
     RequestContextService,
     RolePermissionResolver,
@@ -199,6 +202,7 @@ const helpers = [
     OwnerAccessChecker,
     EntityLoaderService,
     StoreAssignmentService,
+    ScopeSummaryService,
     TranslatorService,
     EntityDuplicatorService,
     FacetValueChecker,

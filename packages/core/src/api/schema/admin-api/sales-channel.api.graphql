@@ -3,7 +3,15 @@ type Query {
     Lists the SalesChannels of a Store: the given Store in a global context, and otherwise the
     context's Store. Since 4.0.0
     """
-    salesChannels(storeId: ID, options: SalesChannelListOptions): SalesChannelList!
+    salesChannels(
+        storeId: ID
+        """
+        In a global context, lists the SalesChannels of every Store. In any other context it has no
+        effect, and it can't be combined with a storeId. Since 4.0.0
+        """
+        allStores: Boolean
+        options: SalesChannelListOptions
+    ): SalesChannelList!
     "Since 4.0.0"
     salesChannel(id: ID!): SalesChannel
 }

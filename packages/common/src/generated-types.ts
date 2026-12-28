@@ -6980,6 +6980,13 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
+  /**
+   * The base prices which apply to the ProductVariant, and those which are missing. A global context has
+   * the global default prices and the own prices of every Store. A Store context has the prices which
+   * the Store sells at, and a Seller context those of the Seller's own base lists. They are ordered by
+   * currency, with the global default price before those of the Stores. Since 4.0.0
+   */
+  basePriceSummaries: Array<VariantBasePriceSummary>;
   createdAt: Scalars['DateTime']['output'];
   /**
    * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
@@ -7633,6 +7640,11 @@ export type Query = {
    */
   salesChannels: SalesChannelList;
   scheduledTasks: Array<ScheduledTask>;
+  /**
+   * The number of Stores, Markets and other entities which the active administrator can see, so that a
+   * client can leave out what an install does not use. Every administrator can read it. Since 4.0.0
+   */
+  scopeSummary: ScopeSummary;
   search: SearchResponse;
   seller?: Maybe<Seller>;
   sellers: SellerList;
@@ -7850,6 +7862,7 @@ export type QueryMarketArgs = {
 
 
 export type QueryMarketsArgs = {
+  allStores?: InputMaybe<Scalars['Boolean']['input']>;
   options?: InputMaybe<MarketListOptions>;
   sellerId?: InputMaybe<Scalars['ID']['input']>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
@@ -8010,6 +8023,7 @@ export type QuerySalesChannelArgs = {
 
 
 export type QuerySalesChannelsArgs = {
+  allStores?: InputMaybe<Scalars['Boolean']['input']>;
   options?: InputMaybe<SalesChannelListOptions>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
@@ -8616,6 +8630,42 @@ export type ScheduledTask = {
   schedule: Scalars['String']['output'];
   scheduleDescription: Scalars['String']['output'];
   timezone?: Maybe<Scalars['String']['output']>;
+};
+
+/**
+ * How much the active administrator can see of each entity. A count is 0 without the permission to read
+ * the entity, so 0 can also mean that there are some which the administrator can't see.
+ *
+ * Since 4.0.0
+ */
+export type ScopeSummary = {
+  __typename?: 'ScopeSummary';
+  /** The distinct currencies of the Markets of `marketCount` */
+  currencyCount: Scalars['Int']['output'];
+  /**
+   * The Markets of the request's Store, or without one those of every Store of `storeCount`. In a Seller
+   * context, the Markets of the Stores the Seller sells in, which need the ReadPriceList permission.
+   */
+  marketCount: Scalars['Int']['output'];
+  /**
+   * The PriceLists of `priceLists` without those which Vendure creates for the base prices: the base lists
+   * and the global default lists. Needs the ReadCatalog or ReadPriceList permission in the scope of the
+   * request.
+   */
+  priceListCount: Scalars['Int']['output'];
+  /**
+   * The SalesChannels of the request's Store, or without one those of every Store. Counts only the Stores
+   * in which the administrator holds the ReadSettings or ReadSalesChannel permission. 0 in a Seller
+   * context.
+   */
+  salesChannelCount: Scalars['Int']['output'];
+  /**
+   * The Sellers for which the administrator holds the ReadSeller permission, whatever the scope of the
+   * request. A permission in a Store counts none.
+   */
+  sellerCount: Scalars['Int']['output'];
+  /** The Stores the administrator holds any permission in, whatever the scope of the request, as in `stores` */
+  storeCount: Scalars['Int']['output'];
 };
 
 export type SearchInput = {
@@ -10267,6 +10317,35 @@ export type User = Node & {
   roles: Array<Role>;
   updatedAt: Scalars['DateTime']['output'];
   verified: Scalars['Boolean']['output'];
+};
+
+/**
+ * A base price of a ProductVariant, or a base price which a Store lacks.
+ *
+ * Since 4.0.0
+ */
+export type VariantBasePriceSummary = {
+  __typename?: 'VariantBasePriceSummary';
+  currencyCode: CurrencyCode;
+  /**
+   * The number of other entries which the variant has in this currency, in every PriceList the context
+   * can read: those of `priceListEntries` without the entry of this price.
+   */
+  otherEntryCount: Scalars['Int']['output'];
+  /**
+   * The price at quantity 1. Null if the price is missing: the variant is in the catalog of the Store,
+   * listed or paused, a Market of the Store sells it in this currency, and neither the base list of the
+   * Store nor the global default list has a price for it.
+   */
+  price?: Maybe<Scalars['Money']['output']>;
+  /** The list which holds the price, or for a missing price the Store's base list */
+  priceList: PriceList;
+  priceListId: Scalars['ID']['output'];
+  /** Whether `price` includes tax, as set on the list. Null means the Market's setting applies. */
+  pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  store?: Maybe<Store>;
+  /** The Store which owns the list. Null for a global default list and for the base list of a Seller. */
+  storeId?: Maybe<Scalars['ID']['output']>;
 };
 
 /**

@@ -36,7 +36,11 @@ import {
     getCatalogLinkIds,
     removeCatalogLinks,
 } from '../helpers/scope/catalog-links';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
+import {
+    canAccessStore,
+    resolveStoreOfInput,
+    resolveStoresOfListInput,
+} from '../helpers/scope/store-of-input';
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -73,21 +77,26 @@ export class SalesChannelService {
     /**
      * @description
      * Returns the SalesChannels of a Store: the given Store in a global context, and otherwise the
-     * context's Store. The arguments are in the order of `MarketService.findAll()`.
+     * context's Store. With `allStores`, a global context gets the SalesChannels of every Store
+     * which the active user covers (see {@link StoreService}.getCoveredStoreIds()) in one list. It
+     * has no effect in another context, and fails with a `UserInputError` together with a
+     * `storeId`. The arguments are in the order of `MarketService.findAll()`.
      */
     async findAll(
         ctx: RequestContext,
         storeId?: ID | null,
         options?: ListQueryOptions<SalesChannel>,
         relations?: RelationPaths<SalesChannel>,
+        { allStores }: { allStores?: boolean | null } = {},
     ): Promise<PaginatedList<SalesChannel>> {
-        const id = await resolveStoreOfInput(
+        const storeIds = await resolveStoresOfListInput(
             ctx,
             this.connection,
-            storeId,
+            this.storeService,
+            { storeId, allStores },
             'error.sales-channel-store-required',
         );
-        return this.findByStore(ctx, id, options, relations);
+        return this.findInStores(ctx, storeIds, options, relations);
     }
 
     /**
@@ -104,14 +113,7 @@ export class SalesChannelService {
         options?: ListQueryOptions<SalesChannel>,
         relations?: RelationPaths<SalesChannel>,
     ): Promise<PaginatedList<SalesChannel>> {
-        return this.listQueryBuilder
-            .build(SalesChannel, options, {
-                ctx,
-                relations: relations ?? ['defaultMarket'],
-                where: { storeId },
-            })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({ items, totalItems }));
+        return this.findInStores(ctx, [storeId], options, relations);
     }
 
     /**
@@ -130,15 +132,15 @@ export class SalesChannelService {
     /**
      * @description
      * True if the SalesChannel is its Store's default SalesChannel.
+     *
+     * The Stores of a list of SalesChannels are loaded with one query, and kept for the
+     * {@link RequestContext}. A later call with the same context does not see a change of the
+     * Store's default SalesChannel.
      */
     async isDefault(ctx: RequestContext, salesChannel: SalesChannel): Promise<boolean> {
-        const store = await this.connection.getRepository(ctx, Store).findOne({
-            where: { id: salesChannel.storeId },
-            select: { id: true, defaultSalesChannelId: true },
-        });
-        return (
-            store?.defaultSalesChannelId != null && idsAreEqual(store.defaultSalesChannelId, salesChannel.id)
-        );
+        // Batched, so that a list of SalesChannels does not query their Store one by one
+        const store = await this.entityLoader.byId(ctx, Store).load(salesChannel.storeId);
+        return idsAreEqual(store?.defaultSalesChannelId, salesChannel.id);
     }
 
     /**
@@ -343,7 +345,11 @@ export class SalesChannelService {
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const salesChannel = await this.getReadableOrThrow(ctx, id);
-        if (await this.isDefault(ctx, salesChannel)) {
+        // Not isDefault(), which keeps the Store as it was when this context first read it
+        const isDefault = await this.connection.getRepository(ctx, Store).exists({
+            where: { id: salesChannel.storeId, defaultSalesChannelId: salesChannel.id },
+        });
+        if (isDefault) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-sales-channel', {
@@ -428,6 +434,23 @@ export class SalesChannelService {
                 input.stockLocationIds,
             );
         }
+    }
+
+    /** The SalesChannels of the given Stores, or of every Store without them. */
+    private async findInStores(
+        ctx: RequestContext,
+        storeIds: ID[] | undefined,
+        options?: ListQueryOptions<SalesChannel>,
+        relations?: RelationPaths<SalesChannel>,
+    ): Promise<PaginatedList<SalesChannel>> {
+        const [items, totalItems] = await this.listQueryBuilder
+            .build(SalesChannel, options, {
+                ctx,
+                relations: relations ?? ['defaultMarket'],
+                where: storeIds && { storeId: In(storeIds) },
+            })
+            .getManyAndCount();
+        return { items, totalItems };
     }
 
     private async getMarketsOfStore(ctx: RequestContext, storeId: ID, ids: ID[]): Promise<Market[]> {

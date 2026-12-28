@@ -229,6 +229,7 @@ export const CacheKey = {
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreListingStatusLoader: 'ProductVariantAdminEntityResolver.storeListingStatusLoader',
+    ProductVariantBasePriceSummariesLoader: 'BasePriceSummaryService.summariesLoader',
     VariantPricedInStoreLoader: (storeId: ID) => `StoreEnabledChecker.pricedLoader:${storeId}`,
     CatalogGates: 'StoreEnabledChecker.catalogGates',
     CatalogGateReasonLoader: 'StoreEnabledChecker.catalogGateReasonLoader',

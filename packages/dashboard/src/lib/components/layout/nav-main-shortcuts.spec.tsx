@@ -71,8 +71,15 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         }),
         SidebarGroup: box,
         SidebarGroupLabel: box,
+        SidebarLevel: box,
+        SidebarLevelBack: box,
+        SidebarLevels: box,
         SidebarMenu: box,
         SidebarMenuButton: box,
+        SidebarMenuFlyout: box,
+        SidebarMenuFlyoutContent: box,
+        SidebarMenuFlyoutItem: box,
+        SidebarMenuFlyoutTrigger: box,
         SidebarMenuItem: box,
     };
 });
@@ -254,6 +261,25 @@ describe('navigation shortcuts', () => {
         expect(keytips()).toEqual([]);
         fire('keydown', 'p');
         expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the first Settings page with G S', () => {
+        render([
+            ...items,
+            {
+                id: 'settings',
+                title: 'Settings',
+                placement: 'bottom',
+                items: [
+                    { id: 'roles', title: 'Roles', url: '/roles' },
+                    { id: 'tax-rates', title: 'Tax Rates', url: '/tax-rates' },
+                ],
+            },
+        ]);
+        fire('keydown', 'g');
+        expect(keytips()).toEqual(['O', 'P', 'S']);
+        fire('keydown', 's');
+        expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/tax-rates' });
     });
 
     it('stops when the sidebar unmounts while G is held', () => {

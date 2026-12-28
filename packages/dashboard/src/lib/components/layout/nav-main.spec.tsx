@@ -16,6 +16,9 @@ import { NavMain } from './nav-main.js';
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
 const sidebarMock = vi.hoisted(() => ({ state: 'expanded' }));
+// One search object, as the router keeps it between renders. A new one on each render would
+// rerun the effect that remembers the Back target forever.
+const routerStateMock = vi.hoisted(() => ({ pathname: '/', search: {} }));
 
 // NavItemWrapper is a dev-mode-only decorator which returns its children unchanged in
 // production. Stubbing it as a marker element is what makes the resolved entry ids
@@ -36,14 +39,29 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         useSidebar: () => ({ state: sidebarMock.state, isMobile: false, setOpenMobile: () => undefined }),
         SidebarGroup: passThrough('div'),
         SidebarGroupLabel: passThrough('div'),
+        // The level that shows is observable as data-level.
+        SidebarLevels: ({ children, level }: { children?: React.ReactNode; level: string }) => (
+            <div data-level={level}>{children}</div>
+        ),
+        SidebarLevel: ({ children, value }: { children?: React.ReactNode; value: string }) => (
+            <div data-level-value={value}>{children}</div>
+        ),
+        SidebarLevelBack: passThrough('div'),
         SidebarMenu: passThrough('div'),
         SidebarMenuAction: passThrough('button'),
+        // Renders its `render` element, so the link a button opens is observable as href.
         SidebarMenuButton: ({
             children,
+            render,
             'aria-keyshortcuts': keys,
-        }: Pick<React.ComponentProps<'button'>, 'children' | 'aria-keyshortcuts'>) => (
-            <div aria-keyshortcuts={keys}>{children}</div>
-        ),
+        }: Pick<React.ComponentProps<'button'>, 'children' | 'aria-keyshortcuts'> & {
+            render?: React.ReactElement<{ children?: React.ReactNode }>;
+        }) =>
+            render ? (
+                React.cloneElement(render, undefined, children)
+            ) : (
+                <div aria-keyshortcuts={keys}>{children}</div>
+            ),
         SidebarMenuFlyout: passThrough('div'),
         SidebarMenuFlyoutContent: passThrough('div'),
         SidebarMenuFlyoutItem: passThrough('div'),
@@ -75,8 +93,10 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
     useRouter: () => ({ basepath: '' }),
-    useRouterState: () => ({ location: { pathname: '/' } }),
-    Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
+    useRouterState: () => ({
+        location: { pathname: routerStateMock.pathname, search: routerStateMock.search },
+    }),
+    Link: ({ children, to }: { children?: React.ReactNode; to?: string }) => <a href={to}>{children}</a>,
 }));
 
 // `_` serves the compiled `t` macro; the descriptor carries the source message.
@@ -108,9 +128,9 @@ function render(items: Array<NavMenuSection | NavMenuItem>, { ready = true } = {
 }
 
 /**
- * The ids of every rendered nav entry, in document order. Top-placement entries are
- * emitted before bottom-placement ones, and each section is immediately followed by
- * its own items.
+ * The ids of every rendered nav entry, in document order. The main level comes first: the
+ * top-placement entries, each section followed by its own items, then the Settings entry. The
+ * Settings level follows with the pages of every bottom-placement entry.
  */
 function getRenderedNavIds(markup: string): string[] {
     return Array.from(markup.matchAll(/data-nav-id="([^"]+)"/g)).map(match => match[1]);
@@ -155,6 +175,7 @@ const VANILLA_IDS = ['insights', 'sales', 'orders', 'catalog', 'products', 'face
 
 describe('NavMain', () => {
     beforeEach(() => {
+        routerStateMock.pathname = '/';
         useDashboardUserContextMock.mockReset();
         hasPermissionsMock.mockReset();
         hasPermissionsMock.mockReturnValue(true);
@@ -274,8 +295,8 @@ describe('NavMain', () => {
     describe('section links', () => {
         it('links a group title to its first item and keeps every item listed', () => {
             const markup = render(vanillaConfig());
-            // Catalog is the only group: Sales and Settings hold one item each.
-            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(1);
+            // Catalog is the only group: Sales holds one item. The other chevron is the Settings entry's.
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(2);
             expect(markup.match(/>Products</g)).toHaveLength(1);
             expect(getRenderedNavIds(markup)).toEqual(VANILLA_IDS);
         });
@@ -300,10 +321,102 @@ describe('NavMain', () => {
             });
             const markup = render(items);
             expect(markup.match(/>Customers</g)).toHaveLength(1);
-            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(2);
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(3);
             const ids = getRenderedNavIds(markup);
             expect(ids).not.toContain('customer-list');
             expect(ids).toContain('customer-groups');
+        });
+    });
+
+    // OSS-2047: Settings is a level of the sidebar, not a list of sections beside the main one.
+    describe('Settings level', () => {
+        function adminConfig(): Array<NavMenuSection | NavMenuItem> {
+            return [
+                ...vanillaConfig().filter(entry => entry.id !== 'settings'),
+                {
+                    id: 'settings',
+                    title: 'Settings',
+                    placement: 'bottom',
+                    order: 100,
+                    items: [
+                        { id: 'roles', title: 'Roles', url: '/roles', order: 500 },
+                        { id: 'stores', title: 'Stores', url: '/stores', order: 200 },
+                        { id: 'tax-rates', title: 'Tax Rates', url: '/tax-rates', order: 900 },
+                    ],
+                },
+                {
+                    id: 'system',
+                    title: 'System',
+                    placement: 'bottom',
+                    order: 200,
+                    items: [
+                        { id: 'job-queue', title: 'Job Queue', url: '/job-queue', order: 100 },
+                        { id: 'api-keys', title: 'API Keys', url: '/api-keys', order: 550 },
+                    ],
+                },
+            ];
+        }
+
+        it('replaces the bottom sections with one Settings entry that opens the first page', () => {
+            const markup = render(adminConfig());
+            const main = markup.slice(0, markup.indexOf('data-level-value="settings"'));
+            expect(main).toContain('href="/stores"');
+            expect(main).toContain('>Settings<');
+            expect(main).not.toContain('>Administration<');
+            expect(main).not.toContain('>Job Queue<');
+        });
+
+        it('lists the Settings pages by group, built-in groups first', () => {
+            const markup = render(adminConfig());
+            const level = markup.slice(markup.indexOf('data-level-value="settings"'));
+            const order = ['>Store<', '>Stores<', '>Selling<', '>Tax Rates<', '>Organization<', '>Roles<'];
+            const positions = order.map(text => level.indexOf(text));
+            expect(positions.every(position => position > -1)).toBe(true);
+            expect(positions).toEqual([...positions].sort((a, b) => a - b));
+            expect(level.indexOf('>System<')).toBeGreaterThan(level.indexOf('>Roles<'));
+            expect(level).toContain('>API Keys<');
+        });
+
+        it('shows the main level outside Settings', () => {
+            expect(render(adminConfig())).toContain('data-level="main"');
+        });
+
+        it('shows the Settings level on a Settings page and on its detail pages', () => {
+            routerStateMock.pathname = '/tax-rates';
+            expect(render(adminConfig())).toContain('data-level="settings"');
+            routerStateMock.pathname = '/job-queue/42';
+            expect(render(adminConfig())).toContain('data-level="settings"');
+        });
+
+        it('keeps the main level in the icon rail, where Settings is a flyout', () => {
+            routerStateMock.pathname = '/tax-rates';
+            sidebarMock.state = 'collapsed';
+            try {
+                const markup = render(adminConfig());
+                expect(markup).toContain('data-level="main"');
+                const main = markup.slice(0, markup.indexOf('data-level-value="settings"'));
+                expect(main).toContain('role="group" aria-label="Store"');
+                expect(main).toContain('role="group" aria-label="System"');
+            } finally {
+                sidebarMock.state = 'expanded';
+            }
+        });
+
+        it('draws no Settings entry when the admin may see no Settings page', () => {
+            hasPermissionsMock.mockReturnValue(false);
+            const items = adminConfig().map(entry =>
+                entry.placement === 'bottom' && 'items' in entry
+                    ? {
+                          ...entry,
+                          items: entry.items?.map(child => ({
+                              ...child,
+                              requiresPermission: 'ReadSettings',
+                          })),
+                      }
+                    : entry,
+            );
+            const markup = render(items);
+            expect(markup).not.toContain('>Settings<');
         });
     });
 

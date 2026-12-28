@@ -42,7 +42,12 @@ import {
     removeMarketsFromPriceLists,
 } from '../helpers/price-list/base-price-lists';
 import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/scope/catalog-links';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
+import {
+    assertNotAllStoresOfOneStore,
+    canAccessStore,
+    resolveStoreOfInput,
+    resolveStoresOfListInput,
+} from '../helpers/scope/store-of-input';
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -105,16 +110,25 @@ export class MarketService {
     /**
      * @description
      * Returns the Markets of a Store: the given Store in a global context, and otherwise the
-     * context's Store.
+     * context's Store. With `allStores`, a global context gets the Markets of every Store which the
+     * active user covers (see {@link StoreService}.getCoveredStoreIds()) in one list. It has no
+     * effect in another context, and fails with a `UserInputError` together with a `storeId`.
      */
     async findAll(
         ctx: RequestContext,
         storeId?: ID | null,
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
+        { allStores }: { allStores?: boolean | null } = {},
     ): Promise<PaginatedList<Market>> {
-        const id = await resolveStoreOfInput(ctx, this.connection, storeId, 'error.market-store-required');
-        return this.findByStore(ctx, id, options, relations);
+        const storeIds = await resolveStoresOfListInput(
+            ctx,
+            this.connection,
+            this.storeService,
+            { storeId, allStores },
+            'error.market-store-required',
+        );
+        return this.findInStores(ctx, storeIds, options, relations);
     }
 
     /**
@@ -123,12 +137,13 @@ export class MarketService {
      * Seller context lists the Markets of its own Seller only, and any other context needs the
      * `ReadSettings` or `ReadMarket` permission. Otherwise it fails with a `ForbiddenError`. The
      * Markets are those of findBySeller() when a `sellerId` is given, and those of findAll() if not.
+     * A list of a Seller already spans every Store of the context, so `allStores` adds nothing to it.
      *
      * @since 4.0.0
      */
     async findReadable(
         ctx: RequestContext,
-        args: { sellerId?: ID | null; storeId?: ID | null },
+        args: { sellerId?: ID | null; storeId?: ID | null; allStores?: boolean | null },
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
@@ -140,9 +155,10 @@ export class MarketService {
             throw new ForbiddenError();
         }
         if (args.sellerId != null) {
+            assertNotAllStoresOfOneStore(args);
             return this.findBySeller(ctx, args.sellerId, args.storeId, options, relations);
         }
-        return this.findAll(ctx, args.storeId, options, relations);
+        return this.findAll(ctx, args.storeId, options, relations, { allStores: args.allStores });
     }
 
     /**
@@ -234,14 +250,7 @@ export class MarketService {
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        return this.listQueryBuilder
-            .build(Market, options, {
-                ctx,
-                relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
-                where: { storeId },
-            })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({ items, totalItems }));
+        return this.findInStores(ctx, [storeId], options, relations);
     }
 
     /**
@@ -260,6 +269,10 @@ export class MarketService {
     /**
      * @description
      * True if the Market is its Store's default Market.
+     *
+     * The Stores of a list of Markets are loaded with one query, and kept for the
+     * {@link RequestContext}. A later call with the same context does not see a change of the
+     * Store's default Market.
      */
     async isDefault(ctx: RequestContext, market: Market): Promise<boolean> {
         // Batched, so that a list of Markets does not query their Store one by one
@@ -592,6 +605,23 @@ export class MarketService {
         await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
         await this.eventBus.publish(new MarketEvent(ctx, deletedMarket, 'deleted', id));
         return { result: DeletionResult.DELETED };
+    }
+
+    /** The Markets of the given Stores, or of every Store without them. */
+    private async findInStores(
+        ctx: RequestContext,
+        storeIds: ID[] | undefined,
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
+        const [items, totalItems] = await this.listQueryBuilder
+            .build(Market, options, {
+                ctx,
+                relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
+                where: storeIds && { storeId: In(storeIds) },
+            })
+            .getManyAndCount();
+        return { items, totalItems };
     }
 
     private async hasOrders(ctx: RequestContext, market: Market): Promise<boolean> {
