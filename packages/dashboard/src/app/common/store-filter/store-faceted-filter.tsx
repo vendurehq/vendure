@@ -107,7 +107,12 @@ export function StoreFacetedFilter<TData, TValue>({
             isLoading={stores.isLoading || stores.isFetchingNextPage || searchTerm !== debouncedTerm}
             loadingLabel={t`Loading...`}
         >
-            <ComboboxContent anchor={anchor} finalFocus={facetedFilterFinalFocus(anchor)}>
+            <ComboboxContent
+                anchor={anchor}
+                align="start"
+                className="w-64"
+                finalFocus={facetedFilterFinalFocus(anchor)}
+            >
                 <ComboboxInput aria-label={title} placeholder={t`Search Stores…`} showTrigger={false} />
                 <ComboboxEmpty>
                     <Trans>No results found</Trans>

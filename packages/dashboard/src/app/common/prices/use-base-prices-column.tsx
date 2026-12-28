@@ -15,7 +15,7 @@ import {
 type PricesRow = { basePriceSummaries?: BasePriceSummary[] | null };
 
 /** More currencies than this do not fit the column, so it shows how many there are. */
-const MAX_CURRENCIES = 3;
+const MAX_CURRENCIES = 2;
 
 function PriceRange({ price }: Readonly<{ price: CurrencyBasePrices }>) {
     const { formatCurrency } = useLocalFormat();
