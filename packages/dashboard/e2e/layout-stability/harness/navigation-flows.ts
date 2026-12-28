@@ -493,9 +493,9 @@ export interface TreeCounts {
     rowsMatchServer: boolean;
 }
 
-/** The text of the "Load more" row of a parent that shows its first page of children. */
-export function loadMoreLabel(childCount: number): string {
-    const remaining = childCount - CHILD_PAGE_SIZE;
+/** The text of the "Load more" row of a parent that shows its first `loaded` children. */
+export function loadMoreLabel(childCount: number, loaded = CHILD_PAGE_SIZE): string {
+    const remaining = childCount - loaded;
     return `Load ${Math.min(remaining, CHILD_PAGE_SIZE)} more (${remaining} remaining)`;
 }
 
@@ -516,10 +516,10 @@ export async function collectionJourney(
     const sameRows = (x: PageState, y: PageState) =>
         JSON.stringify(ownRows(x)) === JSON.stringify(ownRows(y));
     const label = (item: Named) => (scope.language === 'de' ? `${item.name} DE` : item.name);
-    const firstPage = (parent: Named, children: string[]) => [
+    const branch = (parent: Named, children: string[], loaded = CHILD_PAGE_SIZE) => [
         parent.id,
-        ...children.slice(0, CHILD_PAGE_SIZE),
-        `(${loadMoreLabel(children.length)})`,
+        ...children.slice(0, loaded),
+        ...(children.length > loaded ? [`(${loadMoreLabel(children.length, loaded)})`] : []),
     ];
     const tree = (rows: string[][], id: string, toast?: string): Expected => ({
         path: '/collections',
@@ -561,7 +561,7 @@ export async function collectionJourney(
         };
 
         await journey
-            .measure('Expand A (first)', 'click', tree([firstPage(parentA, a)], a[0]), () =>
+            .measure('Expand A (first)', 'click', tree([branch(parentA, a)], a[0]), () =>
                 toggle(parentA.id).click(),
             )
             .catch(error => {
@@ -569,7 +569,7 @@ export async function collectionJourney(
                     `${(error as Error).message}\nDoes the tree still load ${CHILD_PAGE_SIZE} children at a time? See CHILDREN_PAGE_SIZE in collections.tsx.`,
                 );
             });
-        await journey.measure('Expand B (first)', 'click', tree([firstPage(parentB, b)], b[0]), () =>
+        await journey.measure('Expand B (first)', 'click', tree([branch(parentB, b)], b[0]), () =>
             toggle(parentB.id).click(),
         );
         await journey.measure('Load more of A', 'click', tree([[parentA.id, ...a]], moved.id), () =>
@@ -587,7 +587,9 @@ export async function collectionJourney(
 
         const newA = a.slice(0, -1);
         const newB = [moved.id, ...b];
-        const afterMove = [firstPage(parentA, newA), firstPage(parentB, newB)];
+        // The loaded children stay, and the moved one joins those of parent B
+        const loadedB = CHILD_PAGE_SIZE + 1;
+        const afterMove = [branch(parentA, newA, newA.length), branch(parentB, newB, loadedB)];
         const move = await moveDown(
             'Move child from A to B',
             moved,
@@ -597,8 +599,8 @@ export async function collectionJourney(
         const serverA = await data.childIds(parentA.id);
         const serverB = await data.childIds(parentB.id);
         const shown = move.record.end.rows;
-        const rowsMatch = (parent: Named, children: string[]) => {
-            const expected = firstPage(parent, children);
+        const rowsMatch = (parent: Named, children: string[], loaded: number) => {
+            const expected = branch(parent, children, loaded);
             const first = shown.indexOf(parent.id);
             return JSON.stringify(shown.slice(first, first + expected.length)) === JSON.stringify(expected);
         };
@@ -611,7 +613,7 @@ export async function collectionJourney(
             matchesServer:
                 JSON.stringify(serverA) === JSON.stringify(newA) &&
                 JSON.stringify(serverB) === JSON.stringify(newB),
-            rowsMatchServer: rowsMatch(parentA, serverA) && rowsMatch(parentB, serverB),
+            rowsMatchServer: rowsMatch(parentA, serverA, newA.length) && rowsMatch(parentB, serverB, loadedB),
         };
         await tidy();
 
@@ -644,7 +646,7 @@ export async function collectionJourney(
             'Retry of the move',
             moved,
             b[0],
-            tree([firstPage(parentB, retriedB)], moved.id, 'Collection position updated'),
+            tree([branch(parentB, retriedB, loadedB)], moved.id, 'Collection position updated'),
         );
         const rejectedMove: RejectedMove = {
             toasts: toasts.map(t => t.trim().replace(/\s+/g, ' ')),

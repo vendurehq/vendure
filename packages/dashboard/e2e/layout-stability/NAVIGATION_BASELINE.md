@@ -154,3 +154,25 @@ Each return meets the first target. No return meets the second. The delay change
 - The product journey runs in All Stores in English only.
 - The fixture is small and the server is on the same machine. The numbers without delay do not show a real network.
 - The time of a request is the time that the page sees. It includes the time in which the page is busy.
+
+## Collection tree on 2026-12-27
+
+The tree keeps the loaded children of each parent in one query cache entry, and restores its state on Back. The results above are from `bea7d3be0c`, which does not do this. This table compares two other runs on the same machine, each with 10 samples for each condition and no failed samples: `a817c625c1` without it (before) and `67f6404358` with it (after). Each cell has the p50 in ms, before → after.
+
+| Step | All Stores, +0 ms | Store, +0 ms | All Stores, +750 ms | Store, +750 ms | Requests |
+| --- | --: | --: | --: | --: | --: |
+| Load more of A | 579 → 218 | 542 → 201 | 1299 → 965 | 1314 → 952 | 1 → 1 |
+| Move child from A to B | 847 → 580 | 884 → 559 | 2341 → 1244 | 2328 → 1209 | 4 → 4 |
+| Move child from A to B, first frame with the new rows | 725 → 201 | 756 → 194 | 2205 → 215 | 2237 → 199 | |
+| Retry of the move | 868 → 580 | 768 → 532 | 2422 → 1215 | 2297 → 1192 | 3 → 3 |
+| Rejected move | 367 → 479 | 318 → 461 | 854 → 891 | 863 → 884 | 1 → 3 |
+| Reopen tree with Back | 215 → 335 | 206 → 334 | 190 → 313 | 217 → 296 | 3 → 3 |
+
+The machine was busier in the first run (median load 5.41, then 1.91). The product steps, which did not change, were 1 to 19% faster in the second run. Do not read a difference of that size as an effect of the change.
+
+- **Tree after a move.** Parent A keeps all 24 children on screen, and parent B shows 21 with "Load 5 more".
+- **Requests of a move.** The number is the same. The page shows the new rows when the server accepts the move, and does not wait for the reload.
+- **Rejected move.** The page reloads the lists of the move after an error, because the server can have done the move when only its answer was lost. These are two of the three requests. It does not reload when the server refuses the permission, because the server then moved nothing.
+- **Back is slower.** The page draws the tree with all its children at once. `a817c625c1` draws the tree without them first. In the median trace, the requests start 180 ms after Back, and 42 ms after Back in `a817c625c1`. The shared table then renders all rows again before the first paint. A test left the children out of the first of these two renders. In 12 samples of Back only, the p50 went from 326 to 222 ms, but the page went to the top. The page thus keeps both renders.
+- **Index in a Store.** The runs in the table do not have these requests, and there are no timings for them. The index of a move counts the siblings that the Store does not list. A drop thus reads the siblings before the move, which is one more request. There is no such request for the first place when the administrator may edit all Stores, or when the page refuses the drop from what it already knows. All Stores makes this request only when there is one Store, or when the order of the rows around the place is not known. A drop that the page refuses reloads nothing, unless the page can be out of date.
+- **Scroll and focus.** Back restores the focus on the link of the row. The scroll position was the same or up to 26 px less, which is less than one row.
