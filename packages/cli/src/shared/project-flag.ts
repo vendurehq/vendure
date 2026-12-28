@@ -62,8 +62,8 @@ export function readProjectSelection(
     // The option of the command that runs wins over the same option of a command above it.
     const read = (name: string) =>
         parsed
-            .map(entry => entry.getOptionValue(name) as unknown)
-            .find(value => typeof value === 'string') as string | undefined;
+            .map((entry): unknown => entry.getOptionValue(name))
+            .find((value): value is string => typeof value === 'string');
     const project = read('project');
     const config = read('config');
     if (project !== undefined || config === undefined) {
