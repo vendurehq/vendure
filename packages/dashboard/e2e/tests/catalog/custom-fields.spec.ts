@@ -912,13 +912,6 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             read: product => product.customFields.infoUrl,
         },
         {
-            name: 'variant',
-            path: '/product-variants',
-            query: 'productVariant(id: $id) { sku customFields { storeNote } }',
-            field: 'SKU',
-            read: variant => variant.sku,
-        },
-        {
             name: 'collection',
             path: '/collections',
             query: 'collection(id: $id) { name customFields { storeNote } }',
@@ -1076,6 +1069,88 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         });
     }
 
+    // The variant page has a row per Store, so it needs no picked Store
+    test('saves the value of each Store on the variant page, and keeps one that a Store refuses', async ({
+        browser,
+    }) => {
+        const readNote = async (token: string) => {
+            const { productVariant } = await fixtures.gql(
+                `query ($id: ID!) { productVariant(id: $id) { sku customFields { storeNote } } }`,
+                { id: ids.variant },
+                token,
+            );
+            return productVariant.customFields.storeNote;
+        };
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await page.goto(`/product-variants/${ids.variant}`);
+            const block = page.getByTestId('store-custom-fields');
+            await expect(block).toBeVisible({ timeout: 15_000 });
+            // The field is not among the fields of the variant itself
+            await expect(noteItem(page).getByRole('button', { name: PROMPT })).toHaveCount(0);
+            const note = async (code: string) => {
+                const row = block.getByTestId(`store-custom-fields-${code}`);
+                if (!(await row.isVisible())) {
+                    await block
+                        .locator('..')
+                        .getByRole('button', { name: /^Show all \d+ Stores$/ })
+                        .click();
+                }
+                const showValues = row.getByRole('button', { name: `Show the values of ${code}` });
+                if (await showValues.isVisible()) {
+                    await showValues.click();
+                }
+                return row.getByRole('textbox');
+            };
+            const inDefaultStore = await note('default-store');
+            const inStore = await note(storeCode);
+            await expect(inStore).toHaveValue('Note in the Store');
+            await expect(inDefaultStore).toHaveValue('');
+
+            // The Store refuses its value, and the default Store saves its own
+            await page.route('**/admin-api**', route => {
+                const request = route.request();
+                return request.postData()?.includes('mutation UpdateProductVariant') &&
+                    request.headers()['vendure-store'] === storeId
+                    ? route.fulfill({
+                          json: {
+                              errors: [
+                                  {
+                                      message: 'The Store is closed',
+                                      extensions: { code: 'USER_INPUT_ERROR' },
+                                  },
+                              ],
+                          },
+                      })
+                    : route.fallback();
+            });
+            await inDefaultStore.fill('Note in the default Store');
+            await inStore.fill('Edited note');
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+            const row = block.getByTestId(`store-custom-fields-${storeCode}`);
+            await expect(row).toContainText('Not saved. The Store is closed');
+            await expect(inStore).toHaveValue('Edited note');
+            await expect
+                .poll(() => readNote(DEFAULT_STORE_SALES_CHANNEL_TOKEN))
+                .toBe('Note in the default Store');
+            expect(await readNote(storeCode)).toBe('Note in the Store');
+            await saveScreenshot(page, 'variant-page-store-refuses-value');
+
+            // Another save sends only the value that is not saved yet
+            await page.unroute('**/admin-api**');
+            const stores: string[] = [];
+            page.on('request', request => {
+                if (request.postData()?.includes('mutation UpdateProductVariant')) {
+                    stores.push(request.headers()['vendure-store']);
+                }
+            });
+            await save(page, 'Update', 'Successfully updated');
+            await expect(row).not.toContainText('Not saved');
+            expect(await readNote(storeCode)).toBe('Edited note');
+            expect(stores).toEqual([storeId]);
+        });
+    });
+
     test('asks before a picked Store drops unsaved changes of a collection, and goes back to All Stores', async ({
         browser,
     }) => {
@@ -1128,7 +1203,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         await save(page, 'Create', 'Successfully created collection');
         await expect(page).toHaveURL(/\/collections\/(?!new)[^/?]+/);
         const collectionId = idOf(page);
-        const collection = await readInStore(records[2], collectionId);
+        const collection = await readInStore(records[1], collectionId);
         expect(collection.customFields.storeNote).toBe('Default note');
         await fixtures.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
             id: collectionId,
@@ -1163,7 +1238,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             await noteInput(page).fill('Note of a new location');
             const storeLocationId = await create(`E2E Store Location ${stamp}`);
             locationIds.push(storeLocationId);
-            const location = await readInStore(records[4], storeLocationId);
+            const location = await readInStore(records[3], storeLocationId);
             expect(location.customFields.storeNote).toBe('Note of a new location');
 
             for (const id of locationIds) {
@@ -1191,7 +1266,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             await save(page, 'Create', 'Successfully created customer');
             await expect(page).toHaveURL(/\/customers\/(?!new)[^/?]+/);
             const customerId = idOf(page);
-            const customer = await readInStore(records[3], customerId);
+            const customer = await readInStore(records[2], customerId);
             expect(customer.customFields.storeNote).toBe('Note of a new customer');
             await fixtures.gql(`mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`, {
                 id: customerId,
