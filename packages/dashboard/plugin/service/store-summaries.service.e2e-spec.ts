@@ -103,11 +103,10 @@ describe('Dashboard Store summaries', () => {
     });
 
     it('refuses more Stores than one answer can have', async () => {
-        const storeIds = Array.from({ length: 101 }, (_, index) => index + 1);
-        await expect(service.getSummaries(ctx, { ...period, storeIds })).rejects.toThrow(
-            'storeIds can have at most 100 ids',
-        );
-        expect(await service.getSummaries(ctx, { ...period, storeIds: storeIds.slice(1) })).toHaveLength(2);
+        const askFor = (count: number) =>
+            service.getSummaries(ctx, { ...period, storeIds: Array<ID>(count).fill(second.id) });
+        await expect(askFor(101)).rejects.toThrow('storeIds can have at most 100 ids');
+        expect(await askFor(100)).toHaveLength(1);
     });
 
     // More Stores than one page of a list can have
