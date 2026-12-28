@@ -8,6 +8,13 @@ import {
     startInStore,
 } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import {
+    addStoreFilter,
+    changeStoreFilter,
+    openNewStoreFilter,
+    removeStoreFilter,
+    storeFilterChip,
+} from '../../utils/store-filter.js';
 
 test.describe('Listings', () => {
     test.describe.configure({ mode: 'serial' });
@@ -191,8 +198,8 @@ test.describe('Listings', () => {
         }
     });
 
-    // OSS-2005 — the Store picker of the Listings page sets the Store which the list shows and approves in
-    test('lets an administrator of all Stores pick the Store of the list', async ({ browser }) => {
+    // OSS-2005 — the Store filter of the Listings page sets the Store which the list shows and approves in
+    test('lets an administrator of all Stores filter the list by Store', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
             const suffix = Date.now();
@@ -217,19 +224,15 @@ test.describe('Listings', () => {
                 });
                 const rows = page.locator('tbody tr').filter({ hasText: variantName });
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
-                const picker = page.getByTestId('store-picker');
-                await expect(picker).toBeVisible();
+                await expect(storeFilterChip(page)).toContainText('default-store');
                 await saveScreenshot(page, 'oss-2005-7b-listings-default-store');
 
-                await picker.click();
-                await page.getByPlaceholder('Search Stores...').fill(storeCode);
-                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await changeStoreFilter(page, storeCode);
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                await expect(picker).toContainText(storeCode);
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
                 await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
 
-                // The approval runs in the picked Store, while the Dashboard stays on All Stores
+                // The approval runs in the Store of the filter, while the Dashboard stays on All Stores
                 const approval = page.waitForRequest(
                     request =>
                         request.url().includes('/admin-api') &&
@@ -241,9 +244,8 @@ test.describe('Listings', () => {
                 await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-7b-listings-picked-store');
 
-                await picker.click();
-                await page.getByRole('option', { name: 'All Stores', exact: true }).click();
-                await expect(page).toHaveURL(/[?&]store=all\b/);
+                await removeStoreFilter(page);
+                await expect(page).not.toHaveURL(/[?&]store=/);
                 await expect(rows).toHaveCount(2, { timeout: 15_000 });
                 await expect(rows.getByTestId('listing-status-listed')).toHaveCount(1);
                 await expect(rows.getByTestId('listing-status-pending')).toHaveCount(1);
@@ -254,8 +256,9 @@ test.describe('Listings', () => {
         }
     });
 
-    // OSS-2005 — an administrator of two Stores, without a global role assignment, picks between them
-    test('lets an administrator of two Stores pick between them', async ({ browser }) => {
+    // OSS-2005 — an administrator of two Stores, without a global role assignment, filters by
+    // the Store in which the Dashboard does not work
+    test('lets an administrator of two Stores filter by the other one', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
             const suffix = Date.now();
@@ -291,12 +294,12 @@ test.describe('Listings', () => {
                 const rows = page.locator('tbody tr').filter({ hasText: variantName });
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
 
-                const picker = page.getByTestId('store-picker');
-                await picker.click();
+                await openNewStoreFilter(page);
+                await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeVisible();
                 // Without a global role assignment there is no "All Stores"
                 await expect(page.getByRole('option', { name: 'All Stores', exact: true })).toHaveCount(0);
-                await page.getByPlaceholder('Search Stores...').fill(storeCode);
-                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await page.keyboard.press('Escape');
+                await addStoreFilter(page, storeCode);
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
 
