@@ -334,10 +334,6 @@ describe('Entity hydration', () => {
         it('Variant of orderLine 2 has a price', async () => {
             expect(order!.lines[1].productVariant.priceWithTax).toBeGreaterThan(0);
         });
-
-        it('Variant of orderLine 3 has a price', async () => {
-            expect(order!.lines[1].productVariant.priceWithTax).toBeGreaterThan(0);
-        });
     });
 
     // https://github.com/vendurehq/vendure/issues/4935
@@ -470,7 +466,9 @@ describe('Entity hydration', () => {
                 quantity: 1,
             });
             orderResultGuard.assertSuccess(addItemToOrder);
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const order = await server.app
                 .get(OrderService)

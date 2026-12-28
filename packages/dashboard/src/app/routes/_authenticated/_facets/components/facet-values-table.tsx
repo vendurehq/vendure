@@ -37,7 +37,13 @@ export interface FacetValuesTableProps {
     readOnly?: boolean;
 }
 
-export function FacetValuesTable({
+export function FacetValuesTable(props: Readonly<FacetValuesTableProps>) {
+    // The page can stay mounted when the facet changes. The key gives each facet its own component
+    // state: the selection, the page, the sorting and the rows shown while a query loads.
+    return <ValuesOfFacetTable key={props.facetId} {...props} />;
+}
+
+function ValuesOfFacetTable({
     facetId,
     registerRefresher,
     title,
@@ -65,6 +71,9 @@ export function FacetValuesTable({
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
+            // Draws as many loading rows as this facet had values at the last load
+            rowCountKey={`facet-values:${facetId}`}
             actions={
                 readOnly ? undefined : (
                     <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
@@ -74,6 +83,8 @@ export function FacetValuesTable({
                 )
             }
             listQuery={addCustomFields(facetValueListDocument)}
+            // The facet is in the filter only, which the default query key leaves out
+            transformQueryKey={queryKey => [...queryKey, facetId]}
             page={page}
             itemsPerPage={pageSize}
             sorting={sorting}

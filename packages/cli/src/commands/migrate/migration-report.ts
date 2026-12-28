@@ -10,21 +10,16 @@ export interface MigrationReport {
 }
 
 /**
- * Builds what `vendure migrate run` prints for a person: a one-line summary that does not claim
- * the database is up to date when it is not, and the diagnostics.
+ * Builds what `vendure migrate run` prints for a person: a one-line summary, and the diagnostics.
+ * A run whose migration patterns matched no file has already failed, so it never gets here.
  */
 export function buildMigrationReport(
     migrationsRan: string[],
     diagnostics: MigrationDiagnostic[],
 ): MigrationReport {
-    // "No pending migrations found" is false when the patterns stopped matching: migrations are
-    // pending, they just could not be loaded.
-    const patternsUnmatched = diagnostics.some(d => d.code === 'no-migrations-matched');
     const summary = migrationsRan.length
         ? `Successfully ran ${migrationsRan.length} migration${migrationsRan.length === 1 ? '' : 's'}`
-        : patternsUnmatched
-          ? 'No migration files could be loaded'
-          : 'No pending migrations found';
+        : 'No pending migrations found';
 
     const details = diagnostics.map(render).join('\n\n');
     return {

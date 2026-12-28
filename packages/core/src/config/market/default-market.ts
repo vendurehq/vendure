@@ -9,8 +9,8 @@ import { MarketResolutionInput } from './market-resolution-strategy';
  * The Market of a request which names none: the SalesChannel's default Market, else the Store's
  * default Market, else the first of the Markets, among the Markets the request may be in.
  *
- * Not exported from the package: it is shared by DefaultMarketResolutionStrategy and
- * RequestContextService only.
+ * Not exported from the package: it is shared by DefaultMarketResolutionStrategy,
+ * RequestContextService and SalesChannelService only.
  */
 export function getDefaultMarket({
     store,

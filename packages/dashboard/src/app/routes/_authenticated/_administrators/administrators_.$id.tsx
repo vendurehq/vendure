@@ -8,6 +8,7 @@ import { Label } from '@/vdb/components/ui/label.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -29,13 +31,17 @@ import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import {
+    RoleAssignmentValue,
+    toRoleAssignmentInputs,
+} from '../../../common/role-assignment/role-assignment-scopes.js';
+import { RolesPageBlock } from '../../../common/role-assignment/roles-page-block.js';
+
+import {
     administratorDetailDocument,
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
 import { AdministratorInviteCard, useAdministratorSignInOptions } from './components/administrator-invite.js';
-import { RolesPageBlock } from './components/roles-page-block.js';
-import { RoleAssignmentValue, toRoleAssignmentInputs } from './utils/role-assignment-scopes.js';
 
 type SignInMethod = 'invite' | 'password';
 
@@ -49,6 +55,7 @@ export const Route = createFileRoute('/_authenticated/_administrators/administra
         pendingSkeleton: {
             pageId,
             blocks: [
+                { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
                 { column: 'main', blockId: 'main-form', rows: 2 },
                 {
                     column: 'main',
@@ -109,6 +116,7 @@ function AdministratorDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const { user } = useAuth();
     const { canInvite, canSetPassword } = useAdministratorSignInOptions();
     const [chosenSignInMethod, setChosenSignInMethod] = useState<SignInMethod>('password');
     const signInMethod = getEffectiveSignInMethod(chosenSignInMethod, canInvite, canSetPassword);
@@ -130,32 +138,23 @@ function AdministratorDetailPage() {
                 lastName: entity.lastName,
                 emailAddress: entity.emailAddress,
                 password: '',
+                enabled: entity.user.enabled,
                 customFields: entity.customFields,
             };
         },
-        // The generated form seeds the deprecated roleIds list with []; sent as-is it would
-        // strip the roles on the active channel. roleIds is also mutually exclusive with
-        // roleAssignments on creation. Incomplete editor rows must not reach the input.
-        transformCreateInput: input => {
-            // With an invite, the server sends the link and the invitee chooses their own password.
-            const transformed = {
-                ...input,
-                password: invitingRef.current ? undefined : input.password || undefined,
-                roleAssignments: toRoleAssignmentInputs(
-                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
-                ),
-            };
-            delete transformed.roleIds;
-            return transformed;
-        },
-        transformUpdateInput: input => {
-            const transformed = {
-                ...input,
-                password: input.password || undefined,
-            };
-            delete transformed.roleIds;
-            return transformed;
-        },
+        // Incomplete editor rows must not reach the input. With an invite, the server sends the
+        // link and the invitee chooses their own password.
+        transformCreateInput: input => ({
+            ...input,
+            password: invitingRef.current ? undefined : input.password || undefined,
+            roleAssignments: toRoleAssignmentInputs(
+                input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
+            ),
+        }),
+        transformUpdateInput: input => ({
+            ...input,
+            password: input.password || undefined,
+        }),
         params: { id: params.id },
         onSuccess: async data => {
             if (creatingNewEntity && 'invite' in data && data.invite) {
@@ -202,6 +201,8 @@ function AdministratorDetailPage() {
     const passwordIncomplete = choosingPassword && (!password || password !== confirmPassword);
     const invite = entity?.invite;
     const firstName = entity?.firstName;
+    // The server refuses to let an Administrator disable themselves
+    const isOwnAccount = !!entity && entity.id === user?.id;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -224,6 +225,32 @@ function AdministratorDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {!creatingNewEntity && (
+                    <PageBlock column="side" blockId="enabled">
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="enabled"
+                            label={<Trans>Enabled</Trans>}
+                            description={
+                                isOwnAccount ? (
+                                    <Trans>You cannot disable your own account</Trans>
+                                ) : (
+                                    <Trans>
+                                        A disabled administrator cannot log in. API keys they created keep
+                                        working.
+                                    </Trans>
+                                )
+                            }
+                            render={({ field }) => (
+                                <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    disabled={isOwnAccount}
+                                />
+                            )}
+                        />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     <div className="md:grid md:grid-cols-2 gap-4">
                         <FormFieldWrapper
@@ -315,6 +342,7 @@ function AdministratorDetailPage() {
                         <AdministratorInviteCard
                             administratorId={entity.id}
                             invite={invite}
+                            enabled={entity.user.enabled}
                             onResent={() => refreshEntity()}
                             onRevoked={() => navigate({ to: '/administrators', ignoreBlocker: true })}
                         />

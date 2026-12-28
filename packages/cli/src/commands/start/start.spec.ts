@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getStartProcessDefinitions, getStartProcessesForTarget, normalizeStartTarget } from './start.js';
+import { getStartProcessDefinitions, getStartProcessesForTarget } from './start.js';
 
 describe('start command', () => {
     describe('getStartProcessDefinitions()', () => {
@@ -36,22 +36,6 @@ describe('start command', () => {
             const definitions = getStartProcessDefinitions();
 
             expect(getStartProcessesForTarget('worker', definitions)).toEqual([definitions.worker]);
-        });
-    });
-
-    describe('normalizeStartTarget()', () => {
-        it('defaults to all', () => {
-            expect(normalizeStartTarget()).toBe('all');
-        });
-
-        it('accepts known targets', () => {
-            expect(normalizeStartTarget('all')).toBe('all');
-            expect(normalizeStartTarget('server')).toBe('server');
-            expect(normalizeStartTarget('worker')).toBe('worker');
-        });
-
-        it('rejects unknown targets', () => {
-            expect(() => normalizeStartTarget('dashboard')).toThrow('Unknown start target');
         });
     });
 });

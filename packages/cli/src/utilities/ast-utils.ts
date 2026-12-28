@@ -7,9 +7,10 @@ import { EntityRef } from '../shared/entity-ref.js';
 import { PackageJson } from '../shared/package-json-ref.js';
 
 import { detectMonorepoStructure, findTsConfigInDir } from './monorepo-utils.js';
+import { getSolutionReferences } from './tsconfig-solution.js';
 
-export function selectTsConfigFile() {
-    const tsConfigFiles = fs.readdirSync(process.cwd()).filter(f => /^tsconfig.*\.json$/.test(f));
+export function selectTsConfigFile(cwd: string = process.cwd()) {
+    const tsConfigFiles = fs.readdirSync(cwd).filter(f => /^tsconfig.*\.json$/.test(f));
     if (tsConfigFiles.length === 0) {
         throw new Error('No tsconfig files found in current directory');
     }
@@ -25,22 +26,32 @@ export function selectTsConfigFile() {
 }
 
 // eslint-disable-next-line @typescript-eslint/require-await
-export async function getTsMorphProject(options: ProjectOptions = {}, providedTsConfigPath?: string) {
-    const tsConfigFile = providedTsConfigPath ?? selectTsConfigFile();
-    const tsConfigPath = path.isAbsolute(tsConfigFile)
-        ? tsConfigFile
-        : path.join(process.cwd(), tsConfigFile);
+export async function getTsMorphProject(
+    options: ProjectOptions = {},
+    providedTsConfigPath?: string,
+    cwd: string = process.cwd(),
+) {
+    const tsConfigFile = providedTsConfigPath ?? selectTsConfigFile(cwd);
+    const tsConfigPath = path.isAbsolute(tsConfigFile) ? tsConfigFile : path.join(cwd, tsConfigFile);
     if (!fs.existsSync(tsConfigPath)) {
         throw new Error(`No tsconfig.json found in current directory (looked for ${tsConfigPath})`);
     }
+    // A solution tsconfig lists no files, so the project is opened from the configs it references.
+    // The first holds the compiler options, and the source of the others is added to it.
+    const [projectTsConfigPath, ...otherTsConfigPaths] = getSolutionReferences(tsConfigPath) ?? [
+        tsConfigPath,
+    ];
     const project = new Project({
-        tsConfigFilePath: tsConfigPath,
+        tsConfigFilePath: projectTsConfigPath ?? tsConfigPath,
         manipulationSettings: defaultManipulationSettings,
         compilerOptions: {
             skipLibCheck: true,
         },
         ...options,
     });
+    for (const otherTsConfigPath of otherTsConfigPaths) {
+        project.addSourceFilesFromTsConfig(otherTsConfigPath);
+    }
     project.enableLogging(false);
 
     const { vendureTsConfig, rootTsConfig, isMonorepo } = detectTsConfigPaths(tsConfigPath, project);

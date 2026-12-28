@@ -2,10 +2,24 @@
 title: "EntityOwner"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/types.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/connection/types.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
 
-An owner of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, used to limit queries to entities with given owners:
-entities owned globally (both owner columns null), by a Store, or by a Seller.
+Global, a Store or a Seller. This one shape names each of:
+
+- the owner of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity: owned globally (both owner columns null), by a Store,
+  or by a Seller. Queries can be limited to entities with given owners;
+- the scope of a role assignment (see [RoleAssignmentPair](/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair));
+- the target of a permission check, such as `ctx.userHasPermissions(permissions, target)`.
+
+Its `kind` alone, `EntityOwner['kind']`, names the scopes at which a permission applies (see
+[PermissionDefinitionConfig](/reference/typescript-api/auth/permission-definition#permissiondefinitionconfig)). The Admin API spells the kind as the `OwnerKind` enum.
+
+*Example*
+
+```ts
+ctx.userHasPermissions([Permission.UpdateCatalog], { kind: 'store', storeId });
+ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' });
+```
 
 ```ts title="Signature"
 type EntityOwner = | { kind: 'global' }

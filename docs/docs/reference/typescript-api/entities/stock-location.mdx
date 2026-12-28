@@ -2,7 +2,7 @@
 title: "StockLocation"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/stock-location/stock-location.entity.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/stock-location/stock-location.entity.ts" sourceLine="26" packageName="@vendure/core" />
 
 A StockLocation represents a physical location where stock is held. For example, a warehouse or a shop.
 
@@ -24,7 +24,7 @@ class StockLocation extends VendureEntity implements HasCustomFields, Owned {
     description: string;
     @Column(type => CustomStockLocationFields)
     customFields: CustomStockLocationFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomStockLocationFields>) => Promise<Partial<CustomStockLocationFields> | undefined>;
+    getStoreCustomFields(ctx: RequestContext, options?: StoreCustomFieldsOptions<CustomStockLocationFields>) => Promise<Partial<CustomStockLocationFields> | undefined>;
     @OneToMany(type => StockMovement, movement => movement.stockLocation)
     stockMovements: StockMovement[];
 }
@@ -73,13 +73,13 @@ class StockLocation extends VendureEntity implements HasCustomFields, Owned {
 <MemberInfo kind="property" type={`CustomStockLocationFields`}   />
 
 
-### getChannelCustomFields
+### getStoreCustomFields
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomStockLocationFields>) => Promise<Partial<CustomStockLocationFields> | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/store-custom-fields-options#storecustomfieldsoptions'>StoreCustomFieldsOptions</a><CustomStockLocationFields>) => Promise<Partial<CustomStockLocationFields> | undefined>`}  since="4.0.0"  />
 
 Returns the values of the StockLocation's Store-scoped custom fields in a Store, or `undefined` if
 it is not assigned to that Store. A StockLocation loaded with a RequestContext already has the
-values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+values of its Store on `customFields`: see `StoreCustomFieldService.getStoreCustomFields`for when to use this method, and its options.
 ### stockMovements
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-movement#stockmovement'>StockMovement</a>[]`}   />

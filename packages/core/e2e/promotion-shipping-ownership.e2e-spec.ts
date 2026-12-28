@@ -3,15 +3,8 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import {
-    ID,
-    mergeConfig,
-    migratePromotionAndShippingOwners,
-    Order,
-    Promotion,
-    ShippingMethod,
-    TransactionalConnection,
-} from '@vendure/core';
+import { ID, mergeConfig, Order, Promotion, ShippingMethod, TransactionalConnection } from '@vendure/core';
+import { migratePromotionAndShippingOwners } from '@vendure/core/upgrade';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -28,10 +21,10 @@ import {
     writeV3ChannelOfStore,
     writeV3DefaultChannel,
 } from './fixtures/v3-channels/v3-channel-tables';
+import { graphql } from './graphql/graphql-admin';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
-
 /**
  * Promotions and ShippingMethods are owned by a Store or a Seller, never globally.
  */
@@ -56,13 +49,13 @@ const UPDATE_PROMOTION = gql`
         }
     }
 `;
-const DELETE_PROMOTION = gql`
+const DELETE_PROMOTION = graphql(`
     mutation ($id: ID!) {
         deletePromotion(id: $id) {
             result
         }
     }
-`;
+`);
 const PROMOTIONS = gql`
     query {
         promotions {
@@ -434,7 +427,7 @@ describe('Promotion and ShippingMethod owners', () => {
         `);
         await shopClient.query(gql`
             mutation {
-                setOrderShippingMethod(shippingMethodId: ["T_${methodId}"]) {
+                setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "T_${methodId}" }]) {
                     ... on Order {
                         id
                     }

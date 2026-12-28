@@ -116,14 +116,6 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
         return groupDiscounts(this.adjustments);
     }
 
-    addAdjustment(adjustment: Adjustment) {
-        this.adjustments = this.adjustments.concat(adjustment);
-    }
-
-    clearAdjustments() {
-        this.adjustments = [];
-    }
-
     /**
      * @description
      * The discounted price in the tax basis of `listPrice`. This is the value that the `amount` of

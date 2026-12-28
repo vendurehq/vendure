@@ -192,6 +192,75 @@ describe('form-schema-tools', () => {
         });
     });
 
+    // #5080 — fields with the `@nonBlank` directive
+    describe('createFormSchemaFromFields - @nonBlank fields', () => {
+        const nonBlank = (field: FieldInfo): FieldInfo => ({ ...field, nonBlank: true });
+        const translationFields = [
+            createMockField('id', 'ID', true),
+            createMockField('languageCode', 'LanguageCode'),
+            nonBlank(createMockField('name', 'String', true)),
+            createMockField('description', 'String', true),
+            createMockField('customFields', 'JSON', true),
+        ];
+        const fields = [
+            nonBlank(createMockField('code', 'String', true)),
+            createMockField('description', 'String', true),
+            createMockField('translations', 'Object', true, true, translationFields),
+            createMockField('values', 'Object', true, true, [nonBlank(createMockField('code', 'String'))]),
+        ];
+        const schema = createFormSchemaFromFields(fields);
+        const issuePaths = (data: Record<string, unknown>) => {
+            const result = schema.safeParse({ translations: [], values: [], ...data });
+            return result.success ? [] : result.error.issues.map(issue => issue.path.join('.'));
+        };
+        const row = (languageCode: string, values: Record<string, string> = {}) => ({
+            id: '',
+            languageCode,
+            name: '',
+            description: '',
+            ...values,
+        });
+
+        it('rejects an empty or whitespace-only top-level field, and accepts null or omission', () => {
+            expect(issuePaths({ code: '' })).toEqual(['code']);
+            expect(issuePaths({ code: '  ' })).toEqual(['code']);
+            expect(issuePaths({ code: 'a' })).toEqual([]);
+            expect(issuePaths({ code: null })).toEqual([]);
+            expect(issuePaths({ code: undefined })).toEqual([]);
+        });
+
+        it('does not check fields without the directive, or nested inputs other than translations', () => {
+            expect(issuePaths({ code: 'a', description: '', values: [{ code: '' }] })).toEqual([]);
+        });
+
+        it('checks only the translation rows which will be submitted', () => {
+            const translations = [row('en', { name: 'Name' }), row('de'), row('fr', { description: 'x' })];
+            expect(issuePaths({ code: 'a', translations })).toEqual(['translations.2.name']);
+        });
+
+        it('checks a translation row in which only a custom field was filled in', () => {
+            const translations = [
+                row('en', { name: 'Name' }),
+                { ...row('de'), customFields: { subtitle: 'Untertitel' } },
+                { ...row('fr'), customFields: {} },
+            ];
+            expect(issuePaths({ code: 'a', translations })).toEqual(['translations.1.name']);
+        });
+
+        it('checks a saved translation row', () => {
+            const translations = [row('en', { id: '1', name: ' ' }), row('de')];
+            expect(issuePaths({ code: 'a', translations })).toEqual(['translations.0.name']);
+        });
+
+        it('checks every translation row when none will be submitted', () => {
+            const translations = [row('en'), row('de')];
+            expect(issuePaths({ code: 'a', translations })).toEqual([
+                'translations.0.name',
+                'translations.1.name',
+            ]);
+        });
+    });
+
     describe('createFormSchemaFromFields - custom fields (root context)', () => {
         it('should apply string pattern validation for root custom fields', () => {
             const fields = [createMockField('customFields', 'Object', false, false, [])];

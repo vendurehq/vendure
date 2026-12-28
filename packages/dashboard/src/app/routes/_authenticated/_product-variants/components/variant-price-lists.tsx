@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -11,7 +12,6 @@ import {
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -24,16 +24,18 @@ import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
+import { SetMarketPrice } from '../../../../common/prices/market-price/set-market-price.js';
 import {
     PriceListAudience,
     PriceListStatus,
     PriceListTaxBasis,
-} from '../../_price-lists/components/price-list-labels.js';
+} from '../../../../common/prices/price-list-labels.js';
+import type { VariantPriceEditor } from '../../../../common/prices/use-variant-price-editor.js';
 import {
     usePriceAudiences,
     usePriceOptions,
     type VariantPriceList,
-} from '../../_price-lists/hooks/use-variant-price-lists.js';
+} from '../../../../common/prices/use-variant-price-lists.js';
 import {
     canPriceProduct,
     comparePrices,
@@ -45,11 +47,9 @@ import {
     priceKey,
     readableList,
     type MarketReach,
-} from '../utils/variant-prices.js';
+} from '../../../../common/prices/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
-import { SetMarketPrice } from './market-price/set-market-price.js';
-import type { VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceDetail } from './variant-price-detail.js';
 
 // Marks the `variant-price-lists` position for extension blocks that go before, after
@@ -168,28 +168,23 @@ function PriceField({
                                 name={`rows.${index}.value`}
                                 render={({ field }) => {
                                     const input = (
-                                        <InputGroup>
-                                            <InputGroupInput
-                                                {...field}
-                                                id={fieldId}
-                                                aria-label={name}
-                                                aria-invalid={value === undefined || !!failed}
-                                                aria-describedby={
-                                                    compactMarket || market ? `${fieldId}-tax` : undefined
-                                                }
-                                                inputMode="decimal"
-                                                className="tabular-nums"
-                                                onBlur={() => {
-                                                    if (value !== undefined) {
-                                                        field.onChange(editor.formatValue(value, type));
-                                                    }
-                                                    field.onBlur();
-                                                }}
-                                            />
-                                            <InputGroupAddon align="inline-end">
-                                                {percent ? t`% off` : list.currencyCode}
-                                            </InputGroupAddon>
-                                        </InputGroup>
+                                        <MoneyInput
+                                            {...field}
+                                            id={fieldId}
+                                            aria-label={name}
+                                            aria-invalid={value === undefined || !!failed}
+                                            aria-describedby={
+                                                compactMarket || market ? `${fieldId}-tax` : undefined
+                                            }
+                                            className="tabular-nums"
+                                            type={percent ? 'percentage' : 'money'}
+                                            currency={list.currencyCode}
+                                            allowEmpty
+                                            value={value}
+                                            onChange={next =>
+                                                field.onChange(editor.formatValue(next ?? null, type))
+                                            }
+                                        />
                                     );
                                     if (!priceField) return input;
                                     return (

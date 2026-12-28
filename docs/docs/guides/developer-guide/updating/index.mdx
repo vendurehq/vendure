@@ -77,6 +77,14 @@ npm install --save-dev vitest@^4 unplugin-swc@^2
 
 Older `unplugin-swc` versions only turn off esbuild, which Vite 8 no longer uses. Vite's own Oxc transform then compiles your TypeScript before SWC does, so SWC options such as `useDefineForClassFields: false` are no longer reliably applied. See the [Testing guide](/developer-guide/testing/) for a complete configuration.
 
+### Testing with Jest
+
+Vendure v4 uses NestJS 12, which ships as ES modules. A Jest test which imports `@vendure/core` then fails with `Cannot use import statement outside a module` or `Must use import to load ES Module`. Move the tests to Vitest (see the [Testing guide](/developer-guide/testing/)), or use Jest 30 on Node.js 24.9 or newer with its ES module support turned on:
+
+```bash
+NODE_OPTIONS=--experimental-vm-modules npx jest
+```
+
 ### TypeScript 7
 
 Vendure v4 recommends TypeScript 7, the native TypeScript compiler, which compiles projects many times faster.
@@ -184,7 +192,7 @@ stay on TypeScript 5.x. See [nestjs/nest-cli#3479](https://github.com/nestjs/nes
    errors when the server started. The new hook compiles each file without type checking, like ts-node's
    `transpileOnly` mode, so a type error no longer stops the server. Check types with your editor, with
    `npx tsc --noEmit --watch` in a separate terminal, or with `vendure build`, which type-checks before emitting.
-3. The `--experimental-tsgo` option of `vendure build` is deprecated and has no effect. `vendure build` runs your
+3. The `--experimental-tsgo` option of `vendure build` is removed. It had no effect. `vendure build` runs your
    project's own `tsc`, which is the native compiler from TypeScript 7 onwards.
 
 #### Staying on TypeScript 5.x

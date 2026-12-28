@@ -70,6 +70,9 @@ Notes for the remedies:
 
 - `vendure migrate --from-empty` is documented in the CLI guide. Check that
   `vendure migrate --help` lists it in the installed CLI.
+- In v4, `vendure migrate` has no flags of its own: run
+  `vendure migrate generate <name>`, `vendure migrate run`, and
+  `vendure migrate generate initial --from-empty`.
 - Since v3.7.4, `runMigrations()` reports the `schema-out-of-sync` and
   `no-migrations-matched` conditions. Older versions print only the
   out-of-sync message.

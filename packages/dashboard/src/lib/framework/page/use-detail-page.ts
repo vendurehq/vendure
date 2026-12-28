@@ -176,9 +176,9 @@ export interface DetailPageOptions<
     /**
      * @description
      * By default an update mutation sends only the top-level fields the user actually changed (plus
-     * non-nullable fields), so that an untouched field's stale page-load value cannot silently
-     * overwrite a concurrent change made by another admin or via the API. `transformUpdateInput`
-     * receives this partial input.
+     * non-nullable fields), and in `customFields` only the changed custom fields, so that an
+     * untouched field's stale page-load value cannot silently overwrite a concurrent change made by
+     * another admin or via the API. `transformUpdateInput` receives this partial input.
      *
      * This requires an update mutation which is patch-style: an absent field must be left unchanged,
      * and no persisted value may be *derived* from the (now partial) input. All of Vendure's
@@ -455,10 +455,13 @@ export function useDetailPage<
                 // Unless the page opts out via `sendOnlyChangedFields: false`, send only the fields the
                 // user actually changed (plus non-nullable fields, which `changedFields` always
                 // includes), so an untouched field's stale value cannot overwrite a concurrent edit.
+                // The custom fields are narrowed too: the server refuses an update of a shared record
+                // by the staff of a Store if it holds anything but the custom fields of their Store.
                 const prunedValues = pruneToChangedFields(
                     filteredValues,
                     meta?.changedFields,
                     !sendOnlyChangedFields,
+                    meta?.changedCustomFields,
                 );
                 const finalInput = transformUpdateInput?.(prunedValues) ?? prunedValues;
                 updateMutation.mutate({ input: finalInput } as VariablesOf<U>);

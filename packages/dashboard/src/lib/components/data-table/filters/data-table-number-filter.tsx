@@ -6,6 +6,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useEffect, useState } from 'react';
 
 import { HumanReadableOperator } from '../human-readable-operator.js';
+
 import { parseNumberFilter } from './filter-input-values.js';
 
 export interface DataTableNumberFilterProps {

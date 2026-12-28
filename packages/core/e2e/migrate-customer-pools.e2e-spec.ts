@@ -1,17 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    Customer,
-    CustomerGroup,
-    CustomerPool,
-    CustomerPoolsMigrationResult,
-    CustomerSplit,
-    CustomerStore,
-    migrateCustomersToPools,
-    Store,
-    V3Channel,
-} from '@vendure/core';
+import { Customer, CustomerGroup, CustomerPool, CustomerStore, Store } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     assertCustomerPoolsMigrated,
@@ -19,6 +9,12 @@ import {
     runCustomerPoolsMigration,
 } from '@vendure/core/dist/migration-utils/v4_0_customer_pools';
 import { SplitStopPoint } from '@vendure/core/dist/migration-utils/v4_0_customer_pools_split';
+import {
+    CustomerPoolsMigrationResult,
+    CustomerSplit,
+    migrateCustomersToPools,
+    V3Channel,
+} from '@vendure/core/upgrade';
 import { E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -718,4 +714,41 @@ describe('migrateCustomersToPools', () => {
             });
         },
     );
+
+    // OSS-2097 — with no statistics, as after a restore of a dump, PostgreSQL planned the search for
+    // shared email addresses as a nested loop that sorted every Customer again for each Customer
+    describe.runIf(process.env.DB === 'postgres')('a large table without statistics', () => {
+        let loaded: LoadedFixture;
+        let runner: CustomerPoolsMigrationRunner;
+
+        beforeAll(async () => {
+            loaded = await loadFixture(touchpoints, config);
+            runner = new CustomerPoolsMigrationRunner(loaded, migrationsDir('no-statistics'));
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await loaded?.server.destroy();
+            await runner?.cleanUp();
+        });
+
+        it('finds the Customers who share an email address in one pass', async () => {
+            await runner.toV3Shape();
+            await runner.runSchemaMigration();
+
+            const result = await runner.runInMigration(async qr => {
+                await qr.query(
+                    `INSERT INTO "customer" ("firstName", "lastName", "emailAddress")
+                     SELECT 'A', 'B', 'Shopper' || g || '@example.com' FROM generate_series(1, 10000) g
+                     UNION ALL SELECT 'A', 'B', 'shopper1@example.com'`,
+                );
+                await qr.query(`SET LOCAL statement_timeout = '5s'`);
+                return migrateCustomersToPools(qr, { dryRun: true });
+            });
+
+            const shared = result.duplicateEmails.filter(d => d.emailAddress.startsWith('shopper'));
+            expect(shared.map(d => [d.emailAddress, d.customerIds.length])).toEqual([
+                ['shopper1@example.com', 2],
+            ]);
+        });
+    });
 });

@@ -1,13 +1,13 @@
-import { isSharedDefault } from '../../_product-variants/utils/variant-prices.js';
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
-
-import { priceCell, type ColumnReach, type EditorVariant } from './price-editor-cells.js';
-import { parseValue, type Draft } from './price-editor-drafts.js';
 import {
     validatePriceEditorSearch,
     type PriceEditorFilter,
     type PriceEditorSearch,
-} from './price-editor-search.js';
+} from '../../../../common/prices/price-editor-search.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+import { isSharedDefault } from '../../../../common/prices/variant-prices.js';
+
+import { priceCell, type ColumnReach, type EditorVariant } from './price-editor-cells.js';
+import { parseValue, type Draft } from './price-editor-drafts.js';
 
 /**
  * The most variants a filter of stored prices reads. Up to this many, the filter covers the whole

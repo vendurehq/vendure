@@ -20,21 +20,19 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { globalDefaultPriceListCode } from '../../service/helpers/price-list/global-default-price-list';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { Collection } from '../collection/collection.entity';
 import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OrderLine } from '../order-line/order-line.entity';
+import { OwnedVia } from '../owner/owned-via.decorator';
 import { PriceListEntry } from '../price-list/price-list-entry.entity';
 import { PriceList } from '../price-list/price-list.entity';
 import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
 import { StockLevel } from '../stock-level/stock-level.entity';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { TaxCategory } from '../tax-category/tax-category.entity';
 import { TaxRate } from '../tax-rate/tax-rate.entity';
 
@@ -46,9 +44,8 @@ const PRICES_LIST_QUERY_ALIAS = 'productvariant__baseprice';
 
 /**
  * Joins the base price so that a list of variants can be sorted or filtered by price: the entry at
- * quantity 1 in a base list in the currency of the list's RequestContext, by the owner rule of
- * {@link BasePriceService}. In a Store that is the Store's base list, or else, for a global Product,
- * the global default list. In a global context it is the global default list for a global Product,
+ * quantity 1 in a base list in the currency of the list's RequestContext. The owner of the variant decides the list. In a Store that is the Store's base
+ * list, or else, for a global Product, the global default list. In a global context it is the global default list for a global Product,
  * and the owner Store's base list for a Store's Product, in the currency of the context or, without
  * one, of the owner Store's default Market. It is the base price, not the
  * price that the {@link PriceList}s resolve to in a Market: resolving every variant of a list to sort
@@ -133,6 +130,7 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
  *
  * @docsCategory entities
  */
+@OwnedVia(() => Product, 'product')
 @Entity()
 export class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>) {
@@ -256,8 +254,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
      *
      * @since 4.0.0 - The threshold is taken from the Store, not from the GlobalSettings
      */
-    @Column({ default: true })
-    useGlobalOutOfStockThreshold: boolean;
+    // Keeps the v3 column name, so existing databases need no migration.
+    @Column({ name: 'useGlobalOutOfStockThreshold', default: true })
+    useStoreOutOfStockThreshold: boolean;
 
     @Column({ type: 'varchar', default: GlobalFlag.INHERIT })
     trackInventory: GlobalFlag;
@@ -283,16 +282,16 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
      * @description
      * Returns the values of the ProductVariant's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A ProductVariant loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomProductVariantFields>,
+        options?: StoreCustomFieldsOptions<CustomProductVariantFields>,
     ): Promise<Partial<CustomProductVariantFields> | undefined> {
-        return readChannelCustomFields(ctx, ProductVariant, this, options);
+        return readStoreCustomFields(ctx, ProductVariant, this, options);
     }
 
     // Declared explicitly: TypeORM 1.1.1+ defaults an undeclared inverse junction FK rule to CASCADE (#5594).

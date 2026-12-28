@@ -18,8 +18,8 @@ import { firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import { deleteSellerDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
 // The generated admin types do not include the localized custom field `tagline` in list options.
 const sellerListOptions = (options: object) => options as never;
 
@@ -445,7 +445,7 @@ describe('Seller with localized custom fields', () => {
                 productVariantId: variant.id,
                 storeId: store.id,
                 sellerId: rawSellerId,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             }),
         );
 
@@ -515,15 +515,6 @@ const getSellerDocument = graphql(
     `,
     [sellerFieldsFragment],
 );
-
-const deleteSellerDocument = graphql(`
-    mutation DeleteSellerWithCustomFields($id: ID!) {
-        deleteSeller(id: $id) {
-            result
-            message
-        }
-    }
-`);
 
 const getSellerListDocument = graphql(`
     query GetSellerListWithCustomFields($options: SellerListOptions) {

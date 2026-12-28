@@ -1,11 +1,13 @@
-import { CREATE_RECORD_PATH } from '@vendure/common/lib/create-record';
+import { CREATE_RECORD_PATH, CreateRecordSeed } from '@vendure/common/lib/create-record';
 import fs from 'fs-extra';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
 import { AgentFilesResult, mcpInstallSteps, McpInstallUnavailable, writeAgentFiles } from './agent-files.js';
 import { SERVER_PORT, STOREFRONT_PORT } from './constants.js';
+import type { CreateExtension, ExtensionOutput } from './create-extension.js';
 import { CreateError } from './errors.js';
+import { refuseExistingProject } from './existing-project.js';
 import { getPackageManagerInfo, PackageManagerInfo } from './package-manager.js';
 import {
     buildCreateRecord,
@@ -15,11 +17,12 @@ import {
     getWorkspaceRootPackageJson,
     getYarnRcYml,
     renderReadme,
+    renderServerConfig,
+    seedFromPreset,
     SERVER_WORKSPACE_DIR,
     STOREFRONT_WORKSPACE_DIR,
     toPackageName,
 } from './project-files.js';
-import { findFeatureSets } from './registries.js';
 import { commitAll, GitInitResult, initGitRepository, installDependencies, runCommand } from './steps.js';
 import {
     configureStorefrontPackageJson,
@@ -43,6 +46,8 @@ export interface RunCreateContext {
     createVersion: string;
     /** The directory the templates were copied to by `build.cts`. */
     assetsDir: string;
+    /** The implementation compiled into this build, if any. */
+    extension?: CreateExtension;
     logLevel: CliLogLevel;
     reporter: Reporter;
     /** The project directory as the user typed it, for the `cd` in `next`. */
@@ -63,6 +68,7 @@ const ALLOWED_EXISTING_FILES = new Set([
 ]);
 
 export function checkProjectDirectory(projectDir: string): void {
+    refuseExistingProject(projectDir);
     if (!fs.existsSync(projectDir)) {
         return;
     }
@@ -99,6 +105,16 @@ export async function runCreate(options: CreateOptions, context: RunCreateContex
     }
 }
 
+/** The file in `src/` for the plugins that tools add. `vendure-config.ts` imports it. */
+const GENERATED_PLUGINS_FILE = 'generated-plugins.ts';
+
+/** The project's emails, relative to `src/`. Each is a template file in `assets/` with `.template` added. */
+const EMAIL_FILES = [
+    'email/index.ts',
+    'email/order-confirmation/definition.ts',
+    'email/order-confirmation/template.tsx',
+];
+
 /** What every step of {@link runSteps} needs. */
 interface Project {
     options: CreateOptions;
@@ -108,11 +124,22 @@ interface Project {
     root: string;
     /** The Vendure project: the root, or `apps/server` with a storefront. */
     serverDir: string;
+    /** What the extension adds to the project. */
+    added: ExtensionOutput;
+    seed: CreateRecordSeed;
 }
 
 async function runSteps(options: CreateOptions, context: RunCreateContext): Promise<CreateResult> {
     checkProjectDirectory(options.projectDir);
     const storefront = options.storefront ? getStorefrontStarter(options.storefront) : undefined;
+    // Before the first file is written, so an answer it refuses leaves nothing behind.
+    const added =
+        (await context.extension?.generate({
+            options,
+            createVersion: context.createVersion,
+            assetsDir: context.assetsDir,
+        })) ?? {};
+    refuseFilesOutsideProject(Object.keys(added.files ?? {}));
     const project: Project = {
         options,
         context,
@@ -120,6 +147,8 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
         storefront,
         root: options.projectDir,
         serverDir: storefront ? path.join(options.projectDir, SERVER_WORKSPACE_DIR) : options.projectDir,
+        added,
+        seed: added.seed ?? seedFromPreset(options.preset),
     };
 
     writeProjectFiles(project);
@@ -153,15 +182,34 @@ async function runSteps(options: CreateOptions, context: RunCreateContext): Prom
             failed: agentFiles.failed.map(({ client, reason }) => ({ client, reason })),
         },
         git,
+        message: [added.message, DASHBOARD_SIGN_IN].filter(Boolean).join('\n\n'),
         next: withBeforeLast(
             getNextCommands(options, context.projectDirArg),
-            // Only where running it again completes the config. The reason says what else to do.
             // Before `run dev`, which keeps running in the foreground.
-            agentFiles.failed
-                .filter(failure => failure.retryable)
-                .map(({ client }) => `${project.pmInfo.exec} vendure mcp install --client ${client}`),
+            [
+                // Only where running it again completes the config. The reason says what else to do.
+                ...agentFiles.failed
+                    .filter(failure => failure.retryable)
+                    .map(({ client }) => `${project.pmInfo.exec} vendure mcp install --client ${client}`),
+                ...(added.next ?? []),
+            ],
         ),
     };
+}
+
+/** A new project signs in with the local default of Vendure Cloud, which create does not change. */
+const DASHBOARD_SIGN_IN = [
+    `Dashboard: http://localhost:${SERVER_PORT}/dashboard, sign in as superadmin, password superadmin.`,
+    'This is the local default. SUPERADMIN_IDENTIFIER and SUPERADMIN_PASSWORD in the environment of `vendure dev` replace it.',
+].join('\n');
+
+function refuseFilesOutsideProject(files: string[]): void {
+    const outside = files.find(
+        file => path.isAbsolute(file) || path.normalize(file).split(path.sep)[0] === '..',
+    );
+    if (outside !== undefined) {
+        throw new Error(`The extension returned a file outside the project: ${outside}`);
+    }
 }
 
 /** The commands with `inserted` before the last one. */
@@ -173,7 +221,8 @@ function writeJson(file: string, value: unknown): void {
     fs.outputFileSync(file, JSON.stringify(value, null, 2) + '\n');
 }
 
-function writeProjectFiles({ options, context, pmInfo, storefront, root, serverDir }: Project): void {
+function writeProjectFiles(project: Project): void {
+    const { options, context, pmInfo, storefront, root, serverDir, added } = project;
     const asset = (file: string) => path.join(context.assetsDir, file);
     const packageName = toPackageName(options.name);
     context.reporter.start(`Writing the project in ${root}`);
@@ -190,8 +239,8 @@ function writeProjectFiles({ options, context, pmInfo, storefront, root, serverD
             name: storefront ? 'server' : packageName,
             vendureVersion: context.createVersion,
             packageManager: options.packageManager,
-            features: findFeatureSets(options.features),
-            scenario: options.scenario,
+            dependencies: added.dependencies,
+            devDependencies: added.devDependencies,
             isRoot: !storefront,
         }),
     );
@@ -204,7 +253,21 @@ function writeProjectFiles({ options, context, pmInfo, storefront, root, serverD
     if (pmInfo.name === 'yarn') {
         fs.outputFileSync(path.join(root, '.yarnrc.yml'), getYarnRcYml());
     }
-    fs.copySync(asset('vendure-config.ts.template'), path.join(serverDir, 'src/vendure-config.ts'));
+    fs.outputFileSync(
+        path.join(serverDir, 'src/vendure-config.ts'),
+        renderServerConfig(fs.readFileSync(asset('vendure-config.ts.template'), 'utf-8'), {
+            name: options.name,
+            storefront,
+        }),
+    );
+    fs.copySync(
+        asset(`${GENERATED_PLUGINS_FILE}.template`),
+        path.join(serverDir, 'src', GENERATED_PLUGINS_FILE),
+    );
+    // The emails the config sends: the order confirmation, with the project's own template.
+    for (const file of EMAIL_FILES) {
+        fs.copySync(asset(`${file}.template`), path.join(serverDir, 'src', file));
+    }
     // Git keeps no empty directory. The migrations glob matches no dotfile.
     fs.outputFileSync(path.join(serverDir, 'src/migrations/.gitkeep'), '');
     fs.copySync(asset('tsconfig.template.json'), path.join(serverDir, 'tsconfig.json'));
@@ -217,11 +280,14 @@ function writeProjectFiles({ options, context, pmInfo, storefront, root, serverD
             storefront,
         }),
     );
+    for (const [file, content] of Object.entries(added.files ?? {})) {
+        fs.outputFileSync(path.join(serverDir, file), content);
+    }
     // Written before the install, so the choices survive a failed install. It is written again
     // with the agent clients once their files are written.
     writeJson(
         path.join(serverDir, CREATE_RECORD_PATH),
-        buildCreateRecord(options, context.createVersion, { agents: [] }),
+        buildCreateRecord(options, context.createVersion, { seed: project.seed, agents: [] }),
     );
     context.reporter.stop('Wrote the project files');
 }
@@ -344,7 +410,7 @@ async function writeProjectAgentFiles(
     // whose MCP config is incomplete is still one, and `agentFiles.failed` says what is missing.
     writeJson(
         path.join(serverDir, CREATE_RECORD_PATH),
-        buildCreateRecord(options, context.createVersion, { agents: options.agents }),
+        buildCreateRecord(options, context.createVersion, { seed: project.seed, agents: options.agents }),
     );
     return agentFiles;
 }

@@ -661,6 +661,15 @@ export interface CommandDefinition {
         /** The host refuses to run the command outside a Vendure project. */
         project?: boolean;
         /**
+         * The command takes a `project` input that names the Vendure project to work on. The host
+         * runs the command in that project, so `ctx.cwd` is its directory, and resolves the path
+         * inputs `config`, `out` and `decisions` against the directory the CLI was started in. The
+         * command must declare the `project` input.
+         *
+         * @since 4.0.0
+         */
+        projectInput?: boolean;
+        /**
          * The command needs a Vendure Cloud credential. Before anything else runs, the host looks
          * for one: the stored login, then `VENDURE_CLOUD_TOKEN`, then a device login when a person
          * is at the terminal. Without one, the run is `incomplete` with an `input` need for the
@@ -696,7 +705,13 @@ export interface CommandDefinition {
     secretOutputs?: string[];
     run: () => Promise<{ run: CommandRunFn }>;
     plan?: () => Promise<{ plan: CommandPlanFn }>;
-    render?: () => Promise<{ render: CommandRenderFn }>;
+    /**
+     * `render` prints the output of a run that ended `ok` or `failed`. The module may also export
+     * `renderIncomplete`, which prints the output that an `incomplete` run reported, before its
+     * needs: for a command whose output is complete although it needs something, such as a
+     * preview that needs a person's decision.
+     */
+    render?: () => Promise<{ render: CommandRenderFn; renderIncomplete?: CommandRenderFn }>;
 }
 
 /**

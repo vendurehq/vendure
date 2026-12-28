@@ -190,7 +190,7 @@ describe('Stock control', () => {
     async function setFirstEligibleShippingMethod() {
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
     }
 
@@ -642,35 +642,35 @@ describe('Stock control', () => {
                         stockOnHand: 3,
                         outOfStockThreshold: 0,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                     {
                         id: 'T_2',
                         stockOnHand: 3,
                         outOfStockThreshold: 0,
                         trackInventory: GlobalFlag.FALSE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                     {
                         id: 'T_3',
                         stockOnHand: 3,
                         outOfStockThreshold: 2,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                     {
                         id: 'T_4',
                         stockOnHand: 3,
                         outOfStockThreshold: 0,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: true,
+                        useStoreOutOfStockThreshold: true,
                     },
                     {
                         id: 'T_5',
                         stockOnHand: 0,
                         outOfStockThreshold: 0,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                 ],
             });
@@ -989,7 +989,7 @@ describe('Stock control', () => {
                             stockOnHand: 0,
                             outOfStockThreshold: -20,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: false,
+                            useStoreOutOfStockThreshold: false,
                         },
                     ],
                 });
@@ -1036,21 +1036,21 @@ describe('Stock control', () => {
                             stockOnHand: 5,
                             outOfStockThreshold: -20,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: false,
+                            useStoreOutOfStockThreshold: false,
                         },
                         {
                             id: variant6Id,
                             stockOnHand: 3,
                             outOfStockThreshold: 0,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: false,
+                            useStoreOutOfStockThreshold: false,
                         },
                         {
                             id: variant7Id,
                             stockOnHand: 3,
                             outOfStockThreshold: 0,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: false,
+                            useStoreOutOfStockThreshold: false,
                         },
                     ],
                 });
@@ -1421,7 +1421,7 @@ describe('Stock control', () => {
                         id: variantId,
                         stockOnHand: 1,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 0,
                     },
                 ],
@@ -1470,7 +1470,7 @@ describe('Stock control', () => {
 
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[1].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
             });
             orderGuard.assertSuccess(setOrderShippingMethod as any);
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
@@ -1516,7 +1516,7 @@ describe('Stock control', () => {
                         id: variantId,
                         stockOnHand: 20,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 0,
                     },
                 ],
@@ -1615,7 +1615,7 @@ describe('Stock control', () => {
                             id: variantId,
                             stockOnHand,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: false,
+                            useStoreOutOfStockThreshold: false,
                             outOfStockThreshold: 0,
                         },
                     ],
@@ -1693,14 +1693,14 @@ describe('Stock control', () => {
                         id: inStockVariantId,
                         stockOnHand: inStockVariant.stockAllocated + 10,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 0,
                     },
                     {
                         id: depletedVariantId,
                         stockOnHand: depletedVariant.stockAllocated + 3,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 0,
                     },
                 ],
@@ -1898,7 +1898,7 @@ describe('Stock control', () => {
                     {
                         id: variantId,
                         trackInventory: GlobalFlag.TRUE,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 0,
                         stockLevels: [
                             { stockLocationId: defaultLocationId, stockOnHand: allocatedAtDefault + 1 },

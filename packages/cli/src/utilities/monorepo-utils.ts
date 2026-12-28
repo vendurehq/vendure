@@ -1,6 +1,8 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 
+import { walkUp } from '../shared/walk-up.js';
+
 /**
  * Common monorepo directory names (e.g., Nx, Turborepo, Lerna conventions)
  * - packages: Most common, used by most tools for shared libraries
@@ -152,78 +154,6 @@ export function findWorkspacePackageJsonsWithDependency(rootDir: string, depende
         }
     }
     return [...packages].sort((a, b) => a.localeCompare(b));
-}
-
-/**
- * Lists the directories under `cwd` that likely hold the Vendure project: workspace members
- * (the discovery `vendure dev` uses) and direct child directories with an `@vendure/core`
- * dependency. Returns paths relative to `cwd`, sorted and without duplicates.
- */
-export function findProjectDirectoryHints(cwd: string): string[] {
-    const directories = new Set(
-        findWorkspacePackageJsonsWithDependency(cwd, '@vendure/core').map(file => path.dirname(file)),
-    );
-    try {
-        for (const entry of fs.readdirSync(cwd, { withFileTypes: true })) {
-            const child = path.join(cwd, entry.name);
-            if (
-                entry.name !== 'node_modules' &&
-                !entry.name.startsWith('.') &&
-                entry.isDirectory() &&
-                hasNamedDependency(path.join(child, 'package.json'), '@vendure/core')
-            ) {
-                directories.add(child);
-            }
-        }
-    } catch {
-        // An unreadable directory has no hints.
-    }
-    return [...directories].map(dir => path.relative(cwd, dir)).sort((a, b) => a.localeCompare(b));
-}
-
-/** A workspace has multiple Core projects and needs an explicit selection. */
-export class AmbiguousVendureProjectError extends Error {}
-
-/**
- * Resolves a Core project from an explicit path, the current package, workspace members or
- * conventional monorepo directories. Rejects ambiguous workspace members.
- */
-/**
- * `projectFlag` is the option that selects the project in the command that asks, named in the
- * errors: `--dir` for `vendure dev`, `--project` for `vendure console`.
- */
-export function resolveCoreProjectDirectory(
-    cwd: string,
-    project?: string,
-    projectFlag = '--project',
-): string {
-    if (project !== undefined) {
-        const projectDir = path.resolve(cwd, project);
-        if (!hasNamedDependency(path.join(projectDir, 'package.json'), '@vendure/core')) {
-            throw new Error(
-                `Invalid ${projectFlag} directory "${projectDir}". Expected a package.json with an @vendure/core dependency.`,
-            );
-        }
-        return projectDir;
-    }
-    if (hasNamedDependency(path.join(cwd, 'package.json'), '@vendure/core')) {
-        return cwd;
-    }
-
-    const workspacePackages = findWorkspacePackageJsonsWithDependency(cwd, '@vendure/core');
-    if (workspacePackages.length > 1) {
-        const candidates = workspacePackages.map(file => path.relative(cwd, path.dirname(file)));
-        throw new AmbiguousVendureProjectError(
-            `Multiple Vendure projects found in "${cwd}": ${candidates.join(', ')}. Use ${projectFlag} <dir> to select one.`,
-        );
-    }
-    const packageJsonPath = workspacePackages[0] ?? findPackageJsonWithDependency(cwd, '@vendure/core');
-    if (!packageJsonPath) {
-        throw new Error(
-            `No Vendure project found in "${cwd}". Use ${projectFlag} <dir> to select a project directory.`,
-        );
-    }
-    return path.dirname(packageJsonPath);
 }
 
 /**

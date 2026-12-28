@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { findVendureProjectRoot } from './project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
 
 /**
  * Loads a package from the project the CLI is being run against, rather than
@@ -21,7 +21,9 @@ import { findVendureProjectRoot } from './project-validation.js';
  * see the project's copy.
  */
 export function requireFromProject<T = unknown>(packageName: string, cwd?: string): T {
-    const projectRoot = findVendureProjectRoot(cwd) ?? path.resolve(cwd ?? process.cwd());
+    const projectRoot =
+        projectRootDir(resolveProjectRoot(cwd ?? process.cwd(), INSIDE_VENDURE_PROJECT)) ??
+        path.resolve(cwd ?? process.cwd());
     const requireFromProjectRoot = createRequire(path.join(projectRoot, 'package.json'));
     try {
         return requireFromProjectRoot(packageName) as T;
@@ -43,7 +45,9 @@ export function requireFromProject<T = unknown>(packageName: string, cwd?: strin
  * when a second copy sits at the project root.
  */
 export function requireFromProjectCore<T = unknown>(packageName: string, cwd?: string): T {
-    const projectRoot = findVendureProjectRoot(cwd) ?? path.resolve(cwd ?? process.cwd());
+    const projectRoot =
+        projectRootDir(resolveProjectRoot(cwd ?? process.cwd(), INSIDE_VENDURE_PROJECT)) ??
+        path.resolve(cwd ?? process.cwd());
     const requireFromProjectRoot = createRequire(path.join(projectRoot, 'package.json'));
     let corePackageJson: string;
     try {
@@ -75,6 +79,14 @@ function projectLoadError(packageName: string, projectRoot: string, cause: unkno
  */
 export function requireProjectCore(cwd?: string): typeof import('@vendure/core') {
     return requireFromProject<typeof import('@vendure/core')>('@vendure/core', cwd);
+}
+
+/**
+ * The project's `@vendure/core/upgrade`, the entry point of the upgrade from v3, which only a v4
+ * core has. See {@link requireProjectCore}.
+ */
+export function requireProjectCoreUpgrade(cwd?: string): typeof import('@vendure/core/upgrade') {
+    return requireFromProject<typeof import('@vendure/core/upgrade')>('@vendure/core/upgrade', cwd);
 }
 
 let runningInCliDepth = 0;

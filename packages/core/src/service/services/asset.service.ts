@@ -31,7 +31,8 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { getDataSource } from '../../connection/get-data-source';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
+import { getStoreScope } from '../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { AssetTranslation } from '../../entity/asset/asset-translation.entity';
 import { AssetUsage } from '../../entity/asset/asset-usage';
@@ -47,18 +48,17 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/owner-assignment';
+import {
+    getReadScope,
+    getDefaultCreateOwner,
+    isReadableOwned,
+    readableOrUndefined,
+} from '../helpers/scope/owner-scope';
 import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import {
-    getDefaultCreateOwner,
-    getReadableOwners,
-    isReadableOwned,
-    readableOrUndefined,
-} from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getReadStoreId, getStoreScope } from '../helpers/utils/store-scope';
 
 import { RoleService } from './role.service';
 import { TagService } from './tag.service';
@@ -133,7 +133,6 @@ export class AssetService {
         const qb = this.listQueryBuilder.build(Asset, options, {
             ctx,
             relations: [...(relations ?? []), 'tags'],
-            owners: getReadableOwners(ctx),
         });
         qb.andWhere('asset.usage = :usage', { usage: AssetUsage.LIBRARY });
         const tags = options?.tags;
@@ -172,8 +171,8 @@ export class AssetService {
         const storeScope = getStoreScope(this.connection.rawConnection.getMetadata(entityType));
         const isStoreScoped = storeScope === 'storeAware' || storeScope === 'storeRecord';
         // A global admin context reads StoreAware entities and Store records of every Store
-        const readStoreId = isStoreScoped ? getReadStoreId(ctx) : undefined;
-        // A Seller context reads its own rows, with or without a Store (see getStoreIdOfRead())
+        const readStoreId = isStoreScoped ? getReadScope(ctx).filterStoreId : undefined;
+        // A Seller context reads its own rows, with or without a Store (see `ReadScope.storeId`)
         if (readStoreId != null || (isStoreScoped && readsSellerRowsOnly(ctx))) {
             entityWithFeaturedAsset = await this.connection.findOneInStore(
                 ctx,

@@ -17,15 +17,18 @@ import path from 'path';
 import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createTagDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    deleteVariantDocument,
 } from './graphql/shared-definitions';
 import { createPriceListDocument, createSellerDocument } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
-
+import { wait } from './utils/wait';
 /**
  * savePriceListEntryChanges saves changes to the entries of several PriceLists together, and
  * validatePriceListEntryChanges checks them without saving. Each change states the entry it is
@@ -94,7 +97,7 @@ const validateDocument = gql`
     }
 `;
 
-const entriesDocument = gql`
+const entriesDocument = graphql(`
     query BatchPriceListEntries($priceListId: ID!) {
         priceListEntries(priceListId: $priceListId) {
             items {
@@ -116,29 +119,9 @@ const entriesDocument = gql`
             }
         }
     }
-`;
+`);
 
-const upsertDocument = gql`
-    mutation BatchUpsertPriceListEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-            type
-            price
-            percentage
-            updatedAt
-        }
-    }
-`;
-
-const deleteEntriesDocument = gql`
-    mutation BatchDeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
-        deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
-            result
-        }
-    }
-`;
-
-const baseListsDocument = gql`
+const baseListsDocument = graphql(`
     query BatchBaseLists {
         priceLists(options: { filter: { isBase: { eq: true } } }) {
             items {
@@ -151,24 +134,7 @@ const baseListsDocument = gql`
             }
         }
     }
-`;
-
-const createTagDocument = gql`
-    mutation BatchCreateTag($input: CreateTagInput!) {
-        createTag(input: $input) {
-            id
-            value
-        }
-    }
-`;
-
-const softDeleteVariantDocument = gql`
-    mutation BatchDeleteVariant($id: ID!) {
-        deleteProductVariant(id: $id) {
-            result
-        }
-    }
-`;
+`);
 
 interface Entry {
     id: string;
@@ -206,8 +172,6 @@ const asRead = ({ id, updatedAt, type, price, percentage }: ReadEntry) => ({
 });
 /** The database id of an e2e id such as T_12. */
 const dbId = (id: string) => Number(id.replace('T_', ''));
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 describe('PriceList entry changes across lists', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -289,9 +253,13 @@ describe('PriceList entry changes across lists', () => {
         );
     }
 
+    /** Creates or replaces entries of one list without stating what they replace, as an import does */
     async function upsert(priceListId: string, entries: object[]) {
-        const { upsertPriceListEntries } = await adminClient.query(upsertDocument, { priceListId, entries });
-        return upsertPriceListEntries as ReadEntry[];
+        const result = await save({ upserts: entries.map(entry => ({ priceListId, entry })) });
+        if (!result.saved) {
+            throw new Error(result.failures.map(failure => failure.message).join('; '));
+        }
+        return result.entries as ReadEntry[];
     }
 
     /** Waits for an event of a marker write, so that any earlier event has been delivered too. */
@@ -387,7 +355,7 @@ describe('PriceList entry changes across lists', () => {
         const { priceLists } = await adminClient.query(baseListsDocument);
         storeABaseId = priceLists.items.find(
             (l: any) => l.owner?.kind === 'STORE' && l.owner.storeId === storeAId && l.currencyCode === 'USD',
-        ).id;
+        )!.id;
 
         await asSuperAdminIn(null);
         const { createSeller } = await adminClient.query(createSellerDocument, {
@@ -435,7 +403,7 @@ describe('PriceList entry changes across lists', () => {
         tagId = createTag.id;
 
         await asSuperAdminIn(STORE_A_TOKEN);
-        await adminClient.query(softDeleteVariantDocument, { id: deletedVariantId });
+        await adminClient.query(deleteVariantDocument, { id: deletedVariantId });
 
         server.app.get(EventBus).registerBlockingEventHandler({
             event: PriceListEntryEvent,
@@ -453,8 +421,8 @@ describe('PriceList entry changes across lists', () => {
         await server.destroy();
     });
 
-    describe('the partial save which one list per call allows', () => {
-        it('leaves the first list changed when the second call fails', async () => {
+    describe('separate saves', () => {
+        it('leaves the first list changed when the second save fails', async () => {
             await asStoreAAdmin();
             await upsert(listA1, [fixed('T_1', 1500)]);
             await expect(upsert(storeABaseId, [percentageOff('T_1', 10)])).rejects.toThrow(
@@ -605,7 +573,7 @@ describe('PriceList entry changes across lists', () => {
             await flushEvents();
         });
 
-        it('validates the custom fields of each entry as upsertPriceListEntries does', async () => {
+        it('validates the custom fields of each entry, and reports a failure per change', async () => {
             await asStoreAAdmin();
             const before = await cells(listA1);
             await asStoreAAdmin();
@@ -632,6 +600,57 @@ describe('PriceList entry changes across lists', () => {
             expect(result.failures[0].message).toMatch(/erpCode/);
             expect(result.failures[1].message).toMatch(/internalCode/);
             expect(await cells(listA1)).toEqual(before);
+        });
+
+        it('creates, replaces and removes entries for changes which state no entry', async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const [replaced] = await upsert(listA2, [fixed('T_3', 300, 300)]);
+            await upsert(listA2, [fixed('T_3', 310, 310)]);
+            await flushEvents();
+
+            await asStoreAAdmin();
+            const result = await save({
+                upserts: [
+                    { priceListId: listA2, entry: percentageOff('T_3', 15, 300) },
+                    { priceListId: listA2, entry: fixed('T_3', 320, 320) },
+                ],
+                removals: [{ priceListId: listA2, productVariantId: 'T_3', minQuantity: 310 }],
+            });
+
+            expect(result).toMatchObject({
+                saved: true,
+                entries: [
+                    { id: replaced.id, type: 'PERCENTAGE_DISCOUNT', price: null, percentage: 15 },
+                    { type: 'FIXED_PRICE', price: 320, minQuantity: 320 },
+                ],
+                failures: [],
+            });
+            const after = await cells(listA2);
+            expect(after.get('T_3:300')).toMatchObject({ id: replaced.id, percentage: 15 });
+            expect(after.get('T_3:320')?.price).toBe(320);
+            expect(after.has('T_3:310')).toBe(false);
+            await flushEvents();
+        });
+
+        it('fails a removal which states no entry when the list has none, and saves nothing', async () => {
+            await asStoreAAdmin();
+            const before = await cells(listA2);
+            const change = {
+                upserts: [{ priceListId: listA2, entry: fixed('T_3', 330, 330) }],
+                removals: [{ priceListId: listA2, productVariantId: 'T_3', minQuantity: 331 }],
+            };
+
+            expect(await validate(change)).toEqual({
+                valid: false,
+                failures: [expect.objectContaining({ kind: 'REMOVAL', index: 0, code: 'ENTRY_MISSING' })],
+            });
+            const result = await save(change);
+            expect(result).toMatchObject({
+                saved: false,
+                entries: [],
+                failures: [{ kind: 'REMOVAL', index: 0, code: 'ENTRY_MISSING' }],
+            });
+            expect(await cells(listA2)).toEqual(before);
         });
     });
 
@@ -778,10 +797,14 @@ describe('PriceList entry changes across lists', () => {
                 fixed('T_1', 710, 5),
                 fixed('T_1', 715, 6),
             ]);
-            await adminClient.query(deleteEntriesDocument, {
-                priceListId: listA1,
-                ids: [gone.id, replaced.id, removed.id],
+            const removal = await save({
+                removals: [4, 5, 6].map(minQuantity => ({
+                    priceListId: listA1,
+                    productVariantId: 'T_1',
+                    minQuantity,
+                })),
             });
+            expect(removal.saved).toBe(true);
             const [recreated] = await upsert(listA1, [fixed('T_1', 720, 5)]);
 
             await asStoreAAdmin();
@@ -883,7 +906,7 @@ describe('PriceList entry changes across lists', () => {
             expect(result.saved).toBe(false);
         });
 
-        it('rejects invalid amounts and quantities as a single-list upsert does', async () => {
+        it('rejects invalid amounts and quantities', async () => {
             await asStoreAAdmin();
             const result = await save({
                 upserts: [
@@ -1051,6 +1074,48 @@ describe('PriceList entry changes across lists', () => {
         });
 
         it.skipIf(!locksRows)(
+            'replaces an entry which a concurrent writer created, for a change which states no entry',
+            async () => {
+                await flushEvents();
+                const connection = server.app.get(TransactionalConnection).rawConnection;
+                const queryRunner = connection.createQueryRunner();
+                await queryRunner.startTransaction('READ COMMITTED');
+                let settled = false;
+                let pending: ReturnType<typeof save> | undefined;
+                try {
+                    await queryRunner.manager.insert(PriceListEntry, {
+                        priceListId: dbId(listA1),
+                        productVariantId: dbId('T_2'),
+                        minQuantity: 240,
+                        type: 'FIXED_PRICE' as any,
+                        price: 1400,
+                        percentage: null,
+                    });
+                    await asStoreAAdmin();
+                    pending = save({
+                        upserts: [{ priceListId: listA1, entry: fixed('T_2', 1410, 240) }],
+                    });
+                    pending.finally(() => (settled = true)).catch(() => undefined);
+                    await wait(500);
+                    // The save waits for the uncommitted entry. On Postgres it waits at its insert,
+                    // which then conflicts, so the save runs again and updates the entry. On MySQL
+                    // and MariaDB it waits at its locking read, which then finds the entry.
+                    expect(settled).toBe(false);
+                    await queryRunner.commitTransaction();
+                } finally {
+                    if (queryRunner.isTransactionActive) {
+                        await queryRunner.rollbackTransaction();
+                    }
+                    await queryRunner.release();
+                }
+                const result = await pending;
+                expect(result).toMatchObject({ saved: true, failures: [], entries: [{ price: 1410 }] });
+                expect((await cells(listA1)).get('T_2:240')?.price).toBe(1410);
+                await flushEvents();
+            },
+        );
+
+        it.skipIf(!locksRows)(
             'waits for a concurrent creator of the same cell, then saves nothing',
             async () => {
                 await flushEvents();
@@ -1113,7 +1178,7 @@ describe('PriceList entry changes across lists', () => {
                 let settled = false;
                 let pending: ReturnType<typeof save> | undefined;
                 try {
-                    // The statement which upsertPriceListEntries runs
+                    // Another writer's upsert of the entry, in a transaction which is still open
                     await queryRunner.manager.upsert(
                         PriceListEntry,
                         {

@@ -219,15 +219,6 @@ export interface ShippingMethodSelection {
 }
 
 /**
- * The shipping method selections of a ModifyOrderInput, whichever of its two fields holds them.
- */
-export function getShippingSelections(
-    input: Pick<ModifyOrderInput, 'shippingMethods' | 'shippingMethodIds'>,
-): ShippingMethodSelection[] | undefined {
-    return input.shippingMethods ?? input.shippingMethodIds?.map(shippingMethodId => ({ shippingMethodId }));
-}
-
-/**
  * The option the server uses for a selection: the one with the given code or, without a code,
  * the cheapest, which is listed first.
  */
@@ -306,7 +297,7 @@ export function computePendingOrder(
         })
         .filter(x => x != null);
 
-    const shippingSelections = getShippingSelections(input);
+    const shippingSelections = input.shippingMethods;
 
     return {
         ...order,

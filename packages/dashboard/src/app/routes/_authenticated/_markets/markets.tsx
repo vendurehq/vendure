@@ -7,10 +7,11 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
-import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
-import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
+import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
+import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
+import { SettingsPageStore } from '../../../common/store-settings-page/settings-page-store.js';
 
 import { DeleteMarketsBulkAction } from './components/market-bulk-actions.js';
 import { marketListQuery } from './markets.graphql.js';
@@ -18,27 +19,26 @@ import { marketListQuery } from './markets.graphql.js';
 export const Route = createFileRoute('/_authenticated/_markets/markets')({
     component: MarketListPage,
     // The Store whose items an administrator of all Stores lists
-    validateSearch: validateStoreIdSearch,
+    validateSearch: validateSettingsPageSearch,
     loader: () => ({ breadcrumb: () => <Trans>Markets</Trans> }),
 });
 
 function MarketListPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
-            {settingsStore => <MarketList settingsStore={settingsStore} />}
-        </SettingsStoreScope>
+        <SettingsPageStoreScope record="Market" pickedStoreId={search.store}>
+            {settingsPageStore => <MarketList settingsPageStore={settingsPageStore} />}
+        </SettingsPageStoreScope>
     );
 }
 
 // The server lists the Markets of the active Store, or for an administrator of all Stores those
 // of the Store picked on the page
-function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+function MarketList({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
     const { t } = useLingui();
-    const navigate = Route.useNavigate();
-    const { storeId } = settingsStore;
+    const { storeId } = settingsPageStore;
     const { formatLanguageName } = useLocalFormat();
-    if (!settingsStore.ready) {
+    if (!settingsPageStore.ready) {
         return null;
     }
     return (
@@ -61,7 +61,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                 defaultShippingZone: false,
                 storeId: false,
             }}
-            searchPlaceholder={t`Search markets...`}
+            searchPlaceholder={t`Search Markets...`}
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {
@@ -70,7 +70,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                         <DetailPageButton
                             id={row.original.id}
                             label={row.original.code}
-                            search={storeId ? { storeId } : undefined}
+                            search={storeId ? { store: storeId } : undefined}
                         />
                     ),
                 },
@@ -82,29 +82,17 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
             }}
             bulkActions={[{ component: DeleteMarketsBulkAction }]}
         >
-            {settingsStore.needsStore ? (
+            {settingsPageStore.needsStore ? (
                 <ActionBarItem itemId="store-picker">
-                    <StorePicker
-                        value={storeId}
-                        onChange={id =>
-                            navigate({
-                                to: '.',
-                                search: (prev: Record<string, unknown>) => ({
-                                    ...prev,
-                                    storeId: id,
-                                    page: undefined,
-                                }),
-                            })
-                        }
-                    />
+                    <SettingsPageStorePicker value={storeId} />
                 </ActionBarItem>
-            ) : settingsStore.storeId ? (
+            ) : settingsPageStore.storeId ? (
                 <ActionBarItem itemId="store-label">
-                    <SettingsStoreLabel storeId={settingsStore.storeId} withHeading />
+                    <SettingsPageStoreLabel storeId={settingsPageStore.storeId} withHeading />
                 </ActionBarItem>
             ) : null}
             <ActionBarItem itemId="create-button" requiresPermission={['CreateSettings', 'CreateMarket']}>
-                <Button render={<Link to="./new" search={{ storeId }} />}>
+                <Button render={<Link to="./new" search={{ store: storeId }} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Market</Trans>
                 </Button>

@@ -25,7 +25,7 @@ import { createFileRoute, ParsedLocation, useNavigate } from '@tanstack/react-ro
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
+import { SharedOptionGroupWarning } from '../../../common/option-groups/shared-option-group-warning.js';
 import {
     createProductOptionDocument,
     productIdNameDocument,

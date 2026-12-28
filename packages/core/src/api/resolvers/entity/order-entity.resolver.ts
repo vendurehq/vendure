@@ -10,7 +10,9 @@ import { GraphQLResolveInfo } from 'graphql';
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { getDryRunLineGroups } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
@@ -23,6 +25,8 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
+import { assertCanReadSalesChannelsOfStore } from './store-entity.resolver';
+
 @Resolver('Order')
 export class OrderEntityResolver {
     constructor(
@@ -31,6 +35,7 @@ export class OrderEntityResolver {
         private historyService: HistoryService,
         private translator: TranslatorService,
         private idArgumentDecoder: IdArgumentDecoder,
+        private storeService: StoreService,
     ) {}
 
     @ResolveField()
@@ -126,6 +131,19 @@ export class OrderEntityResolver {
         }
         return this.orderService.getOrderPromotions(ctx, order.id);
     }
+
+    @ResolveField()
+    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
+        if (order.market) {
+            return order.market;
+        }
+        if (order.marketId == null || order.storeId == null) {
+            return null;
+        }
+        // Cached per process, so a list of Orders does not query them one by one
+        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
+        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
+    }
 }
 
 @Resolver('Order')
@@ -150,15 +168,27 @@ export class OrderAdminEntityResolver {
     }
 
     @ResolveField()
-    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
-        if (order.market) {
-            return order.market;
+    async store(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Store | undefined> {
+        if (order.storeId == null) {
+            return undefined;
         }
-        if (order.marketId == null || order.storeId == null) {
-            return null;
+        return (await this.storeService.getStoreScope(ctx, order.storeId)).store;
+    }
+
+    /**
+     * The permission is checked in the Store of the Order, since a SalesChannel carries its token.
+     */
+    @ResolveField()
+    async salesChannel(
+        @Ctx() ctx: RequestContext,
+        @Parent() order: Order,
+    ): Promise<SalesChannel | undefined> {
+        if (order.salesChannelId == null || order.storeId == null) {
+            return undefined;
         }
-        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
-        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
+        assertCanReadSalesChannelsOfStore(ctx, order.storeId);
+        const salesChannels = await this.storeService.getStoreSalesChannels(ctx, order.storeId);
+        return salesChannels.find(salesChannel => idsAreEqual(salesChannel.id, order.salesChannelId));
     }
 
     @ResolveField()
@@ -181,7 +211,7 @@ export class OrderAdminEntityResolver {
         // only, with ReadOrder for that Seller, and any other context those of a Store or Seller
         // where the user holds ReadOrder
         if (ctx.isSellerContext) {
-            if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
+            if (!ctx.userHasPermissions([Permission.ReadOrder], { kind: 'seller', sellerId: ctx.sellerId })) {
                 return [];
             }
             return sellerOrders.filter(
@@ -210,9 +240,9 @@ export class OrderAdminEntityResolver {
     private canReadOrder(ctx: RequestContext, order: Order): boolean {
         return (
             (order.storeId != null &&
-                ctx.userHasPermissions([Permission.ReadOrder], { storeId: order.storeId })) ||
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'store', storeId: order.storeId })) ||
             (order.sellerId != null &&
-                ctx.userHasPermissions([Permission.ReadOrder], { sellerId: order.sellerId }))
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'seller', sellerId: order.sellerId }))
         );
     }
 }

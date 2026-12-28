@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'path';
 import { ConfigEnv, Plugin, UserConfig } from 'vite';
 
-import { reactRuntimeDepNames, singletonSharedDepNames } from './lib-externals.js';
+import { reactRuntimeDepNames, sharedPackageNames, singletonSharedDepNames } from './lib-externals.js';
 import { DashboardMode } from './types.js';
 
 export interface ViteConfigPluginOptions {
@@ -60,6 +60,11 @@ export function viteConfigPlugin({
             }
 
             config.resolve = {
+                // The dev server serves one pre-bundled copy of these packages (see
+                // `optimizeDeps.include` below). A production build would resolve them from each
+                // importer, and bundle a second copy when a plugin finds another version.
+                // `dedupe` resolves them from the root, which is the dashboard package.
+                dedupe: [...(config.resolve?.dedupe ?? []), ...sharedPackageNames],
                 alias: {
                     ...(gqlOutputPath ? { '@/gql': path.resolve(gqlOutputPath, 'graphql.ts') } : {}),
                     ...(config.resolve?.alias ?? {}),

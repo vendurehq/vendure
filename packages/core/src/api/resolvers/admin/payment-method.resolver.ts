@@ -72,7 +72,7 @@ export class PaymentMethodResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeletePaymentMethodArgs,
     ): Promise<DeletionResponse> {
-        return this.paymentMethodService.delete(ctx, args.id, args.force);
+        return this.paymentMethodService.delete(ctx, args.id);
     }
 
     @Transaction()
@@ -82,7 +82,7 @@ export class PaymentMethodResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeletePaymentMethodsArgs,
     ): Promise<DeletionResponse[]> {
-        return Promise.all(args.ids.map(id => this.paymentMethodService.delete(ctx, id, args.force)));
+        return Promise.all(args.ids.map(id => this.paymentMethodService.delete(ctx, id)));
     }
 
     @Query()

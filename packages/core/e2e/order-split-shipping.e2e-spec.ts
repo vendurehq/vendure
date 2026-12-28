@@ -16,7 +16,9 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { createPromotionIdNameDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -31,8 +33,7 @@ import {
 } from './graphql/shop-definitions';
 import { createSellerDocument } from './utils/marketplace-fixture';
 import { listSellerOffers } from './utils/seller-offers';
-
-const GET_SHIPPING_METHODS = gql`
+const GET_SHIPPING_METHODS = graphql(`
     query {
         shippingMethods {
             items {
@@ -41,31 +42,16 @@ const GET_SHIPPING_METHODS = gql`
             }
         }
     }
-`;
+`);
 
-const MAKE_AVAILABLE_TO_SELLERS = gql`
+const MAKE_AVAILABLE_TO_SELLERS = graphql(`
     mutation ($id: ID!) {
         updateShippingMethod(input: { id: $id, availableToSellers: true, translations: [] }) {
             id
             availableToSellers
         }
     }
-`;
-
-const CREATE_PROMOTION = gql`
-    mutation ($input: CreatePromotionInput!) {
-        createPromotion(input: $input) {
-            ... on Promotion {
-                id
-                name
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`;
+`);
 
 const GET_SELLER_ORDER_SHIPPING = gql`
     query ($id: ID!) {
@@ -191,7 +177,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
 
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
         expect(setOrderShippingMethod.shippingWithTax).toBeGreaterThan(0);
@@ -226,7 +212,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
     // The seller Order belongs to the Store of the aggregate Order, so a shipping Promotion of that
     // Store discounts its shipping as it does the aggregate's.
     it("a shipping Promotion of the aggregate's Store discounts the seller Order too", async () => {
-        const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
+        const { createPromotion } = await adminClient.query(createPromotionIdNameDocument, {
             input: {
                 enabled: true,
                 conditions: [
@@ -242,8 +228,10 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
                 translations: [{ languageCode: 'en', name: 'default store free shipping' }],
             },
         });
-        expect(createPromotion.errorCode, createPromotion.message).toBeUndefined();
-        expect(createPromotion.name).toBe('default store free shipping');
+        // The typed document unions the error results, so view the result as an error and a Promotion.
+        const result = createPromotion as { errorCode?: string; message?: string; name?: string };
+        expect(result.errorCode, result.message).toBeUndefined();
+        expect(result.name).toBe('default store free shipping');
 
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
@@ -256,7 +244,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
         // Guard against a false pass: the Promotion must actually be discounting the aggregate

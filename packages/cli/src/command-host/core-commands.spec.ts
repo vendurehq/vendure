@@ -18,6 +18,7 @@ describe('core command definitions', () => {
         const manifest = await buildCommandManifest('@vendure/cli', '0.0.0', coreCommandDefinitions);
         const merged = mergeManifests([manifest]);
         expect(merged.map(c => c.path.join(' ')).sort()).toEqual([
+            'add',
             'add api-extension',
             'add codegen',
             'add dashboard',
@@ -30,6 +31,8 @@ describe('core command definitions', () => {
             'auth logout',
             'auth status',
             'auth wait',
+            'build',
+            'codemod',
             'commands',
             'console link',
             'console status',
@@ -44,13 +47,26 @@ describe('core command definitions', () => {
             'explain',
             'guide',
             'mcp install',
-            'migrate channels',
+            'migrate',
             'migrate generate',
             'migrate revert',
             'migrate run',
+            'migrate upgrade finish',
+            'migrate upgrade generate',
+            'migrate upgrade preview',
+            'migrate upgrade rehearse',
+            'migrate upgrade run',
+            'migrate upgrade status',
+            'migrate upgrade verify',
+            'plugins',
+            'plugins add',
+            'plugins remove',
+            'schema',
             'seed',
+            'start',
             'store check',
             'store merge',
+            'superadmin restore',
         ]);
     });
 

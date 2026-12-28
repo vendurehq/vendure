@@ -28,9 +28,34 @@ export class PluginListNotEditableError extends Error {
         /** `file:line` of the call or property, relative to the project's root. */
         readonly location: string,
         readonly reason: string,
+        /**
+         * The ids of the calls to choose from, when the error is that nothing says which call to use.
+         * `--extension` takes one of them.
+         */
+        readonly choices?: string[],
     ) {
         super(`${location}: ${reason}`);
         this.name = 'PluginListNotEditableError';
+    }
+}
+
+/**
+ * Thrown by {@link findPluginList} when `options.extension` is the id of no call the descriptors
+ * match. Its message says which ids were found.
+ */
+export class PluginListIdNotFoundError extends Error {
+    constructor(
+        /** The id that was asked for. */
+        readonly id: string,
+        /** The ids the calls have, without repeats. A call with no readable id is not in it. */
+        readonly found: string[],
+    ) {
+        super(
+            found.length
+                ? `the ids found are ${found.map(f => `"${f}"`).join(', ')}`
+                : 'the project has no call to a plugin list function that has an id, and --extension only chooses between such calls',
+        );
+        this.name = 'PluginListIdNotFoundError';
     }
 }
 
@@ -71,34 +96,64 @@ export function declaredPluginLists(plugins: ResolvedCommandManifest[]): Declare
  * `idProperty` is the descriptor's `defaultId`. `configFile`, an absolute path, limits the search to
  * that one file.
  *
- * It throws {@link PluginListNotEditableError} for a match it cannot edit safely, and changes
- * nothing.
+ * With `extension`, it picks the call whose `idProperty` is that id instead, whatever the number of
+ * calls and the default, and looks in every descriptor that matches a call. It then never returns
+ * `undefined`.
+ *
+ * It throws {@link PluginListNotEditableError} for a match it cannot edit safely, and
+ * {@link PluginListIdNotFoundError} for an `extension` no call has. It changes nothing.
  */
 export function findPluginList(
     project: Project,
     lists: DeclaredPluginList[],
-    options: { configFile?: string } = {},
+    options: { configFile?: string; extension?: string } = {},
 ): PluginListRef | undefined {
-    if (lists.length === 0) {
-        return undefined;
-    }
     const root = project.getRootDirectories()[0]?.getPath() ?? process.cwd();
     const sourceFiles = project
         .getSourceFiles()
         .filter(sf => !options.configFile || sf.getFilePath() === options.configFile);
-    for (const list of lists) {
-        const calls = sourceFiles.flatMap(sf => matchingCalls(sf, list.descriptor));
-        if (calls.length) {
-            return pickList(calls, list, root);
-        }
+    const matches = lists
+        .map(list => ({ list, calls: sourceFiles.flatMap(sf => matchingCalls(sf, list.descriptor)) }))
+        .filter(match => match.calls.length > 0);
+    if (options.extension !== undefined) {
+        return pickExtension(matches, options.extension, root);
     }
-    return undefined;
+    return matches.length ? pickList(matches[0].calls, matches[0].list, root) : undefined;
+}
+
+interface ListMatch {
+    list: DeclaredPluginList;
+    calls: CallExpression[];
+}
+
+function locationOf(node: Node, root: string): string {
+    return `${path.relative(root, node.getSourceFile().getFilePath())}:${node.getStartLineNumber()}`;
+}
+
+/** The call with the id `extension`, in any descriptor's calls. */
+function pickExtension(matches: ListMatch[], extension: string, root: string): PluginListRef {
+    const chosen = matches.flatMap(({ list, calls }) =>
+        calls.filter(call => listIdOf(call, list.descriptor) === extension).map(call => ({ list, call })),
+    );
+    if (chosen.length === 0) {
+        const found = matches.flatMap(({ list, calls }) =>
+            calls.map(call => listIdOf(call, list.descriptor)).filter((id): id is string => id !== undefined),
+        );
+        throw new PluginListIdNotFoundError(extension, [...new Set(found)]);
+    }
+    if (chosen.length > 1) {
+        const where = chosen.map(({ call }) => locationOf(call, root)).join(', ');
+        throw new PluginListNotEditableError(
+            locationOf(chosen[0].call, root),
+            `there are ${chosen.length} calls with the id "${extension}" (${where})`,
+        );
+    }
+    return listRefOf(chosen[0].call, chosen[0].list.descriptor, root);
 }
 
 function pickList(calls: CallExpression[], list: DeclaredPluginList, root: string): PluginListRef {
     const { descriptor } = list;
-    const where = (node: Node) =>
-        `${path.relative(root, node.getSourceFile().getFilePath())}:${node.getStartLineNumber()}`;
+    const where = (node: Node) => locationOf(node, root);
     const idOf = (c: CallExpression) => listIdOf(c, descriptor);
 
     let call = calls[0];
@@ -111,17 +166,31 @@ function pickList(calls: CallExpression[], list: DeclaredPluginList, root: strin
                     return id !== undefined ? `"${id}" (${where(c)})` : where(c);
                 })
                 .join(', ');
+            // The ids are a choice only when each call has its own.
+            const ids = calls.map(idOf);
+            const choices =
+                defaults.length === 0 &&
+                ids.every((id): id is string => id !== undefined) &&
+                new Set(ids).size === ids.length
+                    ? ids
+                    : undefined;
             throw new PluginListNotEditableError(
                 where(calls[0]),
                 `there are ${calls.length} ${descriptor.function}() calls (${found}), and ` +
                     (descriptor.defaultId
                         ? `${defaults.length === 0 ? 'none' : 'more than one'} has the ${descriptor.idProperty} "${descriptor.defaultId}"`
                         : 'nothing says which one to add the plugin to'),
+                choices,
             );
         }
         call = defaults[0];
     }
+    return listRefOf(call, descriptor, root);
+}
 
+/** The array of the call's `property`, or an error when the call cannot be edited. */
+function listRefOf(call: CallExpression, descriptor: PluginListDescriptor, root: string): PluginListRef {
+    const where = (node: Node) => locationOf(node, root);
     const arg = call.getArguments()[0];
     if (!Node.isObjectLiteralExpression(arg)) {
         throw new PluginListNotEditableError(

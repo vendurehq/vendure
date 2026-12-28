@@ -48,7 +48,7 @@ function needLines(need: CommandNeed): string[] {
  * command's `render()` decides how its output looks. Without one, the output is printed as JSON.
  *
  * `runAgainAs` is the command line to run again after `incomplete`, when the person did not type
- * the command's own path, such as `vendure add -e Review` for `vendure add entity`. The missing
+ * the command's own path, such as `vendure add` with `entity` chosen from its menu. The missing
  * flags belong to that command line, not to the one the person typed.
  */
 export async function presentForPeople(
@@ -68,6 +68,13 @@ export async function presentForPeople(
             process.stdout.write(`${JSON.stringify(envelope.output, null, 2)}\n`);
         }
     } else if (envelope.status === 'incomplete') {
+        if (def.render && envelope.output !== undefined) {
+            const { renderIncomplete } = await def.render();
+            const text = renderIncomplete?.(envelope.output, result.input ?? {});
+            if (typeof text === 'string') {
+                process.stdout.write(`${text}\n`);
+            }
+        }
         process.stderr.write(
             runAgainAs
                 ? `This command needs more before it can run. Run it as\n  ${formatFix(runAgainAs)}\nwith:\n`

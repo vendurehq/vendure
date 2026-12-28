@@ -8,7 +8,8 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomPaymentMethodFields } from '../custom-entity-fields';
 import { Market } from '../market/market.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
+import { SalesChannel } from '../sales-channel/sales-channel.entity';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -20,17 +21,15 @@ import { PaymentMethodTranslation } from './payment-method-translation.entity';
  * in the {@link PaymentOptions} config.
  *
  * A PaymentMethod is owned by one Store, and only that Store offers it. It can be restricted to
- * some of the Store's Markets. A `code` can be used by several Stores, each with its own method.
+ * some of the Store's Markets, and to some of its SalesChannels: it is offered where both allow
+ * it. A `code` can be used by several Stores, each with its own method.
  * A Seller does not own PaymentMethods.
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
-export class PaymentMethod
-    extends VendureEntity
-    implements Translatable, HasCustomFields, Owned
-{
+export class PaymentMethod extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<PaymentMethod>) {
         super(input);
     }
@@ -65,7 +64,17 @@ export class PaymentMethod
     @JoinTable()
     markets: Market[];
 
+    /**
+     * @description
+     * The SalesChannels through which the method is offered. Empty means every SalesChannel of its
+     * Store.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => SalesChannel)
+    @JoinTable()
+    salesChannels: SalesChannel[];
+
     @Column(type => CustomPaymentMethodFields)
     customFields: CustomPaymentMethodFields;
-
 }

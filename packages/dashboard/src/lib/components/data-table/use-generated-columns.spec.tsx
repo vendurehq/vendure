@@ -91,8 +91,8 @@ function generateColumn(
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
     columnFields = fields,
-): { id?: string; cell?: any } {
-    const captured: { columns?: Array<{ id?: string; cell?: any }> } = {};
+): { id?: string; cell?: any; meta?: any } {
+    const captured: { columns?: Array<{ id?: string; cell?: any; meta?: any }> } = {};
 
     function Harness() {
         const { columns } = useGeneratedColumns({
@@ -213,6 +213,19 @@ describe('useGeneratedColumns display component precedence', () => {
     });
 });
 
+describe('useGeneratedColumns meta for the loading cells', () => {
+    it('says which columns have a cell of their own, and the key of the display component of each', () => {
+        const pageId = 'test-page-meta';
+        expect(generateColumn(pageId, 'price').meta).toMatchObject({
+            hasCustomCell: true,
+            displayComponentId: `${pageId}_${BLOCK_ID}_price`,
+        });
+        const { meta } = generateColumn(pageId, 'sku');
+        expect(meta).toMatchObject({ displayComponentId: `${pageId}_${BLOCK_ID}_sku` });
+        expect(meta).not.toHaveProperty('hasCustomCell');
+    });
+});
+
 describe('useGeneratedColumns empty cells', () => {
     function renderEmptyCell(name: string, type: string): string {
         const field = { name, type, nullable: true, list: false, isPaginatedList: false, isScalar: false };
@@ -229,6 +242,13 @@ describe('useGeneratedColumns empty cells', () => {
         const markup = renderEmptyCell('featuredAsset', 'Asset');
         expect(markup).toContain('lucide-image');
         expect(markup).toContain('width:50px;height:50px');
+    });
+
+    it('keeps the two lines of a date without a value, with nothing to read', () => {
+        const markup = renderEmptyCell('startsAt', 'DateTime');
+        expect(markup.match(/h-lh/g)).toHaveLength(2);
+        expect(markup).toContain('aria-hidden="true"');
+        expect(markup.replace(/<[^>]*>/g, '')).toBe('');
     });
 
     it('leaves the cell of any other field without a value blank', () => {
@@ -510,6 +530,39 @@ describe('useGeneratedColumns mounted table', () => {
         insideBlock.unmount();
         noRegistryKey.unmount();
     });
+});
+
+// OSS-2112 — a touch screen has no hover, so the selection checkboxes must show without one
+it('shows the selection checkboxes on a device without hover', () => {
+    function SelectionColumn() {
+        const { columns } = useGeneratedColumns({ fields: [], includeActionsColumn: false });
+        const column = columns.find(c => c.id === 'selection')!;
+        const table = { getIsAllPageRowsSelected: () => false, getIsSomePageRowsSelected: () => false };
+        const row = { getIsSelected: () => false, getCanSelect: () => true };
+        return (
+            <>
+                <div>{flexRender(column.header, { table } as any)}</div>
+                <div>{flexRender(column.cell, { row } as any)}</div>
+            </>
+        );
+    }
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(
+        <I18nProvider i18n={i18n}>
+            <PageContext.Provider value={{ pageId: 'test-selection-without-hover' }}>
+                <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                    <SelectionColumn />
+                </PageBlockContext.Provider>
+            </PageContext.Provider>
+        </I18nProvider>,
+    );
+
+    expect(getByRole(container, 'checkbox', { name: 'Select all rows' }).classList).toContain(
+        '[@media(hover:none)]:opacity-100',
+    );
+    expect(getByRole(container, 'checkbox', { name: 'Select row' }).classList).toContain(
+        'not-data-disabled:[@media(hover:none)]:opacity-100',
+    );
 });
 
 // #5853 — shared row-action triggers must have a screen-reader name.

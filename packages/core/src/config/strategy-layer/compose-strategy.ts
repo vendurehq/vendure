@@ -113,7 +113,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * ```ts
  * config.catalogOptions.stockLocationStrategy = replaceBase(
  *     config.catalogOptions.stockLocationStrategy,
- *     new MultiChannelStockLocationStrategy(),
+ *     new MultiStoreStockLocationStrategy(),
  * );
  * ```
  *

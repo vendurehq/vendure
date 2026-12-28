@@ -40,17 +40,17 @@ const priced = reconcileGrossAmounts(rateBasedLine, erpTaxLines, {
 ```
 
 ```ts title="Signature"
-function reconcileGrossAmounts(line: OrderLinePriceResult, taxLines: SnapshotTaxLine[], options: ReconcileGrossAmountsOptions): OrderLinePriceResult
+function reconcileGrossAmounts(line: OrderLinePriceResult, taxLines: PricedTaxLine[], options: ReconcileGrossAmountsOptions): OrderLinePriceResult
 ```
 Parameters
 
 ### line
 
-<MemberInfo kind="parameter" type={`OrderLinePriceResult`} />
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#orderlinepriceresult'>OrderLinePriceResult</a>`} />
 
 ### taxLines
 
-<MemberInfo kind="parameter" type={`SnapshotTaxLine[]`} />
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#pricedtaxline'>PricedTaxLine</a>[]`} />
 
 ### options
 
@@ -84,7 +84,7 @@ interface ReconcileGrossAmountsOptions {
 
 ### charges
 
-<MemberInfo kind="property" type={`ChargeTaxLines[]`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/tax-line-calculation-strategy#chargetaxlines'>ChargeTaxLines</a>[]`}   />
 
 
 

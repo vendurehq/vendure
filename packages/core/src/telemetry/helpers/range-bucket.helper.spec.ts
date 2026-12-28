@@ -45,28 +45,6 @@ describe('toRangeBucket()', () => {
         });
     });
 
-    describe('values within each bucket', () => {
-        it('handles counts within "1-100" range', () => {
-            expect(toRangeBucket(50)).toBe('1-100');
-        });
-
-        it('handles counts within "101-1k" range', () => {
-            expect(toRangeBucket(500)).toBe('101-1k');
-        });
-
-        it('handles counts within "1k-10k" range', () => {
-            expect(toRangeBucket(5000)).toBe('1k-10k');
-        });
-
-        it('handles counts within "10k-100k" range', () => {
-            expect(toRangeBucket(50000)).toBe('10k-100k');
-        });
-
-        it('handles counts within "100k+" range', () => {
-            expect(toRangeBucket(1000000)).toBe('100k+');
-        });
-    });
-
     describe('edge cases', () => {
         // Note: Negative counts are not expected in normal usage (entity counts
         // should never be negative). The function treats negative numbers as

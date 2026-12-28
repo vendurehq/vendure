@@ -4,6 +4,7 @@ import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage
 import { DEFAULT_STORE_ID } from '../constants.js';
 import { LoginPage } from '../page-objects/login-page.js';
 
+import { attemptAll } from './clean-up.js';
 import { VendureAdminClient } from './vendure-admin-client.js';
 
 /** The password of the administrators that {@link ScopeFixtures.createAdministrator} creates. */
@@ -38,6 +39,50 @@ export class ScopeFixtures {
         return this.client.gql(...args);
     }
 
+    /**
+     * Creates or replaces entries of a price list, without stating the entries they replace.
+     * Throws with the failure messages if the server saved none of them.
+     */
+    async upsertPriceListEntries(
+        priceListId: string,
+        entries: Array<Record<string, unknown>>,
+        salesChannelToken?: string,
+    ): Promise<void> {
+        await this.saveEntryChanges(
+            { upserts: entries.map(entry => ({ priceListId, entry })) },
+            salesChannelToken,
+        );
+    }
+
+    /** Removes entries of a price list by their variant and minimum quantity. */
+    async removePriceListEntries(
+        priceListId: string,
+        entries: Array<{ productVariantId: string; minQuantity: number }>,
+        salesChannelToken?: string,
+    ): Promise<void> {
+        await this.saveEntryChanges(
+            { removals: entries.map(entry => ({ priceListId, ...entry })) },
+            salesChannelToken,
+        );
+    }
+
+    private async saveEntryChanges(input: Record<string, unknown>, salesChannelToken?: string) {
+        const { savePriceListEntryChanges } = await this.gql(
+            `mutation ($input: PriceListEntryChangesInput!) {
+                savePriceListEntryChanges(input: $input) { saved failures { message } }
+            }`,
+            { input },
+            salesChannelToken,
+        );
+        if (!savePriceListEntryChanges.saved) {
+            throw new Error(
+                savePriceListEntryChanges.failures
+                    .map((failure: { message: string }) => failure.message)
+                    .join('; '),
+            );
+        }
+    }
+
     /** The id of the default Store. */
     async defaultStoreId(): Promise<string> {
         const { stores } = await this.gql(
@@ -52,7 +97,7 @@ export class ScopeFixtures {
      */
     async createStore(
         code: string,
-        settings: { currencyCode?: string; globalCatalog?: 'ALL' | 'SELECTED'; poolId?: string } = {},
+        settings: { currencyCode?: string; globalCatalog?: 'ALL_EXCEPT' | 'ONLY'; poolId?: string } = {},
     ): Promise<string> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
@@ -246,34 +291,33 @@ export class ScopeFixtures {
         return { page, close: () => context.close() };
     }
 
-    /** Deletes everything created, then closes the API client's browser context. */
+    /**
+     * Deletes everything created, then closes the API client's browser context. A deletion that
+     * fails does not stop the others: the errors are thrown at the end.
+     */
     async cleanUp() {
-        for (const product of this.products) {
-            await this.gql(
-                `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
-                { id: product.id },
-                product.salesChannelToken,
-            );
-        }
-        const deletions: Array<[string, string[]]> = [
-            ['deleteAdministrators', this.administratorIds],
-            ['deleteRoles', this.roleIds],
-        ];
-        for (const [mutation, ids] of deletions) {
-            if (ids.length) {
-                await this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids });
-            }
-        }
-        for (const id of this.storeIds) {
-            await this.gql(`mutation ($id: ID!) { deleteStore(id: $id) { result } }`, { id });
-        }
-        for (const id of this.customerPoolIds) {
-            await this.gql(`mutation ($id: ID!) { deleteCustomerPool(id: $id) { result } }`, { id });
-        }
-        for (const id of this.sellerIds) {
-            await this.gql(`mutation ($id: ID!) { deleteSeller(id: $id) { result } }`, { id });
-        }
-        await this.close();
+        const deleteEach = (mutation: string, ids: string[]) =>
+            ids.map(id => () => this.gql(`mutation ($id: ID!) { ${mutation}(id: $id) { result } }`, { id }));
+        const deleteAll = (mutation: string, ids: string[]) =>
+            ids.length
+                ? [() => this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids })]
+                : [];
+        await attemptAll([
+            ...this.products.map(
+                product => () =>
+                    this.gql(
+                        `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
+                        { id: product.id },
+                        product.salesChannelToken,
+                    ),
+            ),
+            ...deleteAll('deleteAdministrators', this.administratorIds),
+            ...deleteAll('deleteRoles', this.roleIds),
+            ...deleteEach('deleteStore', this.storeIds),
+            ...deleteEach('deleteCustomerPool', this.customerPoolIds),
+            ...deleteEach('deleteSeller', this.sellerIds),
+            () => this.close(),
+        ]);
     }
 }
 

@@ -4,9 +4,10 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { restrictToReadPool } from '../../../connection/scope/pool-scope';
+import type { EntityOwner } from '../../../connection/types';
+import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
 import type { StoreLink } from '../../../entity/store-link/store-link.entity';
-import { restrictToReadPool } from '../utils/pool-scope';
 
 /**
  * Which roots of a kind of {@link StoreLink} a context may see, within its pool:
@@ -21,12 +22,8 @@ export type StoreLinkVisibility = { kind: 'all' } | { kind: 'linked'; storeId: I
 
 /**
  * The kind of scope of a context, as far as the visibility of linked roots goes.
- *
- * @internal
  */
-export type StoreLinkVisibilityScope = 'global' | 'store' | 'seller';
-
-function getVisibilityScope(ctx: RequestContext): StoreLinkVisibilityScope {
+function getVisibilityScope(ctx: RequestContext): EntityOwner['kind'] {
     if (ctx.isSellerContext) {
         return 'seller';
     }
@@ -48,7 +45,7 @@ function getVisibilityScope(ctx: RequestContext): StoreLinkVisibilityScope {
 export function getStoreLinkVisibility(
     ctx: RequestContext,
     readPoolPermission: Permission,
-    scope: StoreLinkVisibilityScope = getVisibilityScope(ctx),
+    scope: EntityOwner['kind'] = getVisibilityScope(ctx),
 ): StoreLinkVisibility {
     if (scope === 'seller') {
         return { kind: 'none' };
@@ -68,7 +65,7 @@ export function getStoreLinkVisibility(
  * @internal
  */
 export function getStoreLinkOptions(linkEntity: Type<StoreLink>) {
-    const options = getChannelAssignmentEntities().get(linkEntity);
+    const options = getStoreAssignmentEntities().get(linkEntity);
     if (!options || options.storage !== 'entity') {
         throw new InternalServerError(
             `${linkEntity.name} is not declared with @StoreAssignmentEntity() and storage: 'entity'`,

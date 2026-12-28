@@ -18,13 +18,14 @@ import {
     requireProjectModule,
 } from './load-vendure-config-file.js';
 import { resolveCommandManifests, ResolvedCommandManifest } from './resolve-cli-plugins.js';
+import { VendureConfigRef } from './vendure-config-ref.js';
 
 vi.mock('./resolve-cli-plugins.js', async importOriginal => ({
     ...(await importOriginal<typeof import('./resolve-cli-plugins.js')>()),
     resolveCommandManifests: vi.fn(() => ({ manifests: [], failures: [], scopeErrors: [] })),
 }));
 vi.mock('./open-project.js', () => ({
-    openProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: '/project/tsconfig.json' })),
+    openConfigProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: '/project/tsconfig.json' })),
 }));
 vi.mock('./vendure-config-ref.js', () => ({
     VendureConfigRef: vi.fn(function (this: Record<string, unknown>) {
@@ -125,6 +126,19 @@ describe('loadProjectConfig()', () => {
         });
 
         expect(calls[0].configFile).toBe(path.join(dir, 'cloud.json'));
+    });
+
+    it('uses the config that the opener has found, and does not look for it again', async () => {
+        const ref = { sourceFile: { getFilePath: () => '/project/src/found.ts' } } as never;
+
+        const result = await loadProjectConfig({
+            projectDir: dir,
+            plugins: [],
+            openProject: () => Promise.resolve({ project: {} as never, ref }),
+        });
+
+        expect((result as SourceProjectConfig).ref).toBe(ref);
+        expect(VendureConfigRef).not.toHaveBeenCalled();
     });
 
     it('opens the project with the given opener to find a config in the source', async () => {

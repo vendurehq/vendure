@@ -2,17 +2,13 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { largestRemainder } from '../../../common/order-pricing/group-rounded-tax';
+import { largestRemainder } from '../../../common/order-pricing/largest-remainder';
 import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
-import { recordQuotedParts } from '../../../common/order-pricing/strategy-parts';
 import { roundMoney } from '../../../common/round-money';
 import { AppliedPriceList, PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
-import {
-    LinePriceCalculationInput,
-    LinePriceResult,
-    OrderItemPriceCalculationStrategy,
-} from '../../../config/order/order-item-price-calculation-strategy';
+import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
+import { ExternalLinePrice } from '../../../config/order/order-pricing-strategy';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -49,23 +45,29 @@ export interface SetOrderLinePricesOptions {
      * `initialListPrice`.
      */
     beforePriceComparison?: (line: OrderLine, price: PriceCalculationResult) => Promise<void>;
+    /**
+     * The prices of whole lines from an outer layer, by OrderLine ID (`OrderPricingInput.linePrices`).
+     * When given, each priced line takes the discounts and charges of its entry, and a line priced
+     * without an entry has none. When missing, a priced line loses the parts of its earlier entry.
+     */
+    linePrices?: ReadonlyMap<string, ExternalLinePrice>;
 }
 
 /**
  * @description
- * Prices the given OrderLines. The lines that `calculateLinePrices` quotes are priced from their
- * quote, with a single call for all of them. The others are priced by `calculateUnitPrice`, through
- * {@link calculateOrderLineUnitPrice}: a line already in the Order that has no buyer price now keeps
- * its current price.
+ * Prices the given OrderLines. A line with an entry in `options.linePrices` is priced from it, its
+ * quote. The others are priced by `calculateUnitPrice`, through {@link calculateOrderLineUnitPrice}:
+ * a line already in the Order that has no buyer price now keeps its current price.
  *
  * Each priced line records the `metadata.appliedPriceList` of the result that sets its price: the
  * buyer price, the quote, or the result of the ChangedPriceHandlingStrategy. A line that keeps its
  * current price keeps its attribution.
  *
- * When the strategy has `calculateLinePrices`, a priced line's own discounts and charges are those
- * of its quote, replacing the previous ones. A line priced without a quote, or whose quote a
- * changed price replaced, has none. The adjustments of Vendure's promotions stay for the
- * promotions step.
+ * With `options.linePrices`, a priced line's own discounts and charges are those of its quote,
+ * replacing the previous ones. A line priced without a quote, or whose quote a changed price
+ * replaced, has none. Without `options.linePrices`, a priced line loses the parts that an earlier
+ * quote gave it, which are marked `keep`, and keeps its others. The adjustments of Vendure's
+ * promotions stay for the promotions step.
  */
 export async function setOrderLinePrices(
     ctx: RequestContext,
@@ -80,31 +82,14 @@ export async function setOrderLinePrices(
     // ProductVariant, then spread over them (see spreadKitPrice()).
     const ownEntries = toPrice.filter(entry => !entry.kit);
     const kits = kitEntriesOf(toPrice);
-    const quotable = [...ownEntries, ...kits.map(kit => kit.entry)].filter(({ line }) => line.quantity > 0);
-    const quotes = new Map<OrderLine, LinePriceResult>();
-    if (strategy.calculateLinePrices && quotable.length) {
-        const inputs: LinePriceCalculationInput[] = quotable.map(({ line, variant }) => ({
-            orderLine: line,
-            productVariant: variant,
-            orderLineCustomFields: line.customFields || {},
-            quantity: line.quantity,
-        }));
-        const results = await strategy.calculateLinePrices(ctx, order, inputs);
-        if (!Array.isArray(results) || results.length !== inputs.length) {
-            throw new InternalServerError(
-                'calculateLinePrices must return one result, or undefined, for each line it is given',
-            );
+    const quotes = new Map<OrderLine, ExternalLinePrice>();
+    const quoting = options.linePrices != null;
+    for (const { line } of ownEntries) {
+        const quote =
+            line.quantity > 0 && line.id != null ? options.linePrices?.get(String(line.id)) : undefined;
+        if (quote) {
+            quotes.set(line, quote);
         }
-        results.forEach((quote, i) => {
-            if (quote == null) {
-                return;
-            }
-            if (!Number.isSafeInteger(quote.price) || quote.price < 0) {
-                throw new InternalServerError('calculateLinePrices must return non-negative integer prices');
-            }
-            checkLineParts(quote);
-            quotes.set(quotable[i].line, quote);
-        });
     }
     const activeKits = kits.filter(kit => kit.entry.line.quantity > 0);
     const currencyChanged = options.currencyChanged ?? false;
@@ -135,11 +120,11 @@ export async function setOrderLinePrices(
         const entry = ownEntries[i];
         await applyCalculatedPrice(
             ctx,
-            strategy,
             order,
             entry,
             resolution.value,
             quotes.get(entry.line),
+            quoting,
             options,
         );
     }
@@ -149,16 +134,10 @@ export async function setOrderLinePrices(
             throw resolution.error;
         }
         const kit = activeKits[i];
-        await applyCalculatedPrice(
-            ctx,
-            strategy,
-            order,
-            kit.entry,
-            resolution.value,
-            quotes.get(kit.entry.line),
-            { currencyChanged: options.currencyChanged },
-        );
-        spreadKitPrice(strategy, kit.entry.line, kit.lines);
+        await applyCalculatedPrice(ctx, order, kit.entry, resolution.value, undefined, quoting, {
+            currencyChanged: options.currencyChanged,
+        });
+        spreadKitPrice(kit.entry.line, kit.lines, quoting);
     }
 }
 
@@ -210,11 +189,7 @@ function kitEntriesOf(entries: OrderLinePriceEntry[]): KitToPrice[] {
  * cancellation, gets the share of its units. When no component has a price, the units of the
  * components are the weights.
  */
-function spreadKitPrice(
-    strategy: OrderItemPriceCalculationStrategy,
-    kitLine: OrderLine,
-    entries: OrderLinePriceEntry[],
-) {
+function spreadKitPrice(kitLine: OrderLine, entries: OrderLinePriceEntry[], quoting: boolean) {
     const kitPrice = kitLine.quotedLinePrice ?? kitLine.listPrice * kitLine.quantity;
     const priced = entries.filter(({ line }) => line.quantity > 0);
     const perKit = ({ line }: OrderLinePriceEntry) => line.groupQuantity ?? 1;
@@ -237,8 +212,10 @@ function spreadKitPrice(
         line.initialListPrice ??= line.listPrice;
         line.quotedLinePrice = shares[i];
         line.quotedQuantity = line.quantity;
-        if (strategy.calculateLinePrices) {
+        if (quoting) {
             setLineParts(line, undefined);
+        } else {
+            dropKeptParts(line);
         }
     });
 }
@@ -252,7 +229,7 @@ async function resolveEntryPrice(
     strategy: OrderItemPriceCalculationStrategy,
     order: Order,
     { line, variant, isNewLine = true }: OrderLinePriceEntry,
-    quote: LinePriceResult | undefined,
+    quote: ExternalLinePrice | undefined,
     currencyChanged: boolean,
 ): Promise<PriceResolution> {
     if (quote) {
@@ -278,11 +255,11 @@ async function resolveEntryPrice(
 
 async function applyCalculatedPrice(
     ctx: RequestContext,
-    strategy: OrderItemPriceCalculationStrategy,
     order: Order,
     { line }: OrderLinePriceEntry,
     calculated: PriceCalculationResult | undefined,
-    quote: LinePriceResult | undefined,
+    quote: ExternalLinePrice | undefined,
+    quoting: boolean,
     { changedPriceHandling, beforePriceComparison }: SetOrderLinePricesOptions,
 ) {
     if (!calculated) {
@@ -305,8 +282,10 @@ async function applyCalculatedPrice(
     const keepQuote = quote && price.price === unitPrice && price.priceIncludesTax === quote.priceIncludesTax;
     line.quotedLinePrice = keepQuote ? quote.price : null;
     line.quotedQuantity = keepQuote ? line.quantity : null;
-    if (strategy.calculateLinePrices) {
+    if (quoting) {
         setLineParts(line, keepQuote ? quote : undefined);
+    } else {
+        dropKeptParts(line);
     }
 }
 
@@ -329,11 +308,19 @@ function appliedPriceListOf(result: PriceCalculationResult): AppliedPriceList | 
 }
 
 /**
+ * Removes the discounts and charges that a line price gave the line, marked `keep`: they belong to
+ * that price, and the line has a new one.
+ */
+function dropKeptParts(line: OrderLine) {
+    line.adjustments = (line.adjustments ?? []).filter(a => !(a as { keep?: true }).keep);
+    line.charges = (line.charges ?? []).filter(c => !c.keep);
+}
+
+/**
  * Replaces the line's own discounts and charges with those of its quote. The amounts are in the
  * basis of the line's price; the step that prices the line works out the other basis and the tax.
  */
-function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
-    recordQuotedParts(line, quote ?? {});
+function setLineParts(line: OrderLine, quote: ExternalLinePrice | undefined) {
     line.adjustments = [
         ...(line.adjustments ?? []).filter(isPromotionAdjustment),
         ...(quote?.adjustments ?? []).map(a => ({
@@ -360,44 +347,4 @@ function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
               }
             : {}),
     }));
-}
-
-function checkLineParts(quote: LinePriceResult) {
-    for (const adjustment of quote.adjustments ?? []) {
-        if (isPromotionAdjustment(adjustment)) {
-            throw new InternalServerError(
-                `calculateLinePrices must not return an adjustment with a promotion's source (${adjustment.adjustmentSource})`,
-            );
-        }
-        if (
-            adjustment.type !== AdjustmentType.PROMOTION &&
-            adjustment.type !== AdjustmentType.DISTRIBUTED_ORDER_PROMOTION
-        ) {
-            throw new InternalServerError(
-                `calculateLinePrices must return adjustments of type PROMOTION or DISTRIBUTED_ORDER_PROMOTION, not ${String(adjustment.type)}`,
-            );
-        }
-        if (!Number.isSafeInteger(adjustment.amount) || adjustment.amount > 0) {
-            throw new InternalServerError(
-                'calculateLinePrices must return zero or negative integer adjustments',
-            );
-        }
-    }
-    const sources = new Set<string>();
-    for (const charge of quote.charges ?? []) {
-        if (!Number.isSafeInteger(charge.amount) || charge.amount <= 0) {
-            throw new InternalServerError('calculateLinePrices must return positive integer charges');
-        }
-        if ((charge.taxLines ?? []).some(t => !Number.isFinite(t.taxRate) || t.taxRate < 0)) {
-            throw new InternalServerError(
-                `calculateLinePrices must return finite, non-negative tax rates for the charge ${charge.adjustmentSource}`,
-            );
-        }
-        if (sources.has(charge.adjustmentSource)) {
-            throw new InternalServerError(
-                `calculateLinePrices returned the charge ${charge.adjustmentSource} more than once for a line`,
-            );
-        }
-        sources.add(charge.adjustmentSource);
-    }
 }

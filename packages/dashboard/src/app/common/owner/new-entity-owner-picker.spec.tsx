@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: ({ message }: { message?: string }) => message ?? null }));
-vi.mock('../../routes/_authenticated/_roles/components/role-owner-picker.js', () => ({
+vi.mock('./role-owner-picker.js', () => ({
     RoleOwnerPicker: () => null,
 }));
 

@@ -2,6 +2,7 @@ import {
     Coordinate,
     CurrencyCode,
     PriceRange,
+    PurchasableStatus,
     SearchResult,
     SearchResultAsset,
     SearchResultSortParameter,
@@ -11,10 +12,10 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { NotPurchasableReason } from '../../../common/error/errors';
+import { NotPurchasableCause } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { getReadScope } from '../../../service/helpers/scope/owner-scope';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
-import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
 
 /**
  * The reasons which the index records, from the closest to being purchasable. A grouped result
@@ -23,7 +24,7 @@ import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
 export const NOT_PURCHASABLE_RANKS = [
     'OUT_OF_STOCK',
     'PRICE_MISSING',
-    'MARKET_EXCLUDED',
+    'NOT_IN_MARKET',
     'NOT_LISTED',
 ] as const;
 
@@ -59,7 +60,7 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
     };
     const storeIds = splitIds(raw.storeIds);
     // Without a Market, nothing can be bought. A grouped result can be bought when a variant can.
-    const reason: NotPurchasableReason | null =
+    const reason: NotPurchasableCause | null =
         raw.purchasable == null
             ? 'NOT_LISTED'
             : toBoolean(raw.purchasable)
@@ -84,16 +85,37 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         productAsset: assetOf('product'),
         productVariantAsset: assetOf('productVariant'),
         score: Number(raw.score) || 0,
-        purchasable: {
-            isPurchasable: reason == null,
-            reason: reason == null ? null : toApiNotPurchasableReason(ctx, reason),
-        },
+        purchasable: toSearchPurchasableStatus(ctx, [reason]),
         offerPriceRange: rangeOf(raw.offerMinPrice, raw.offerMaxPrice),
         offerPriceRangeWithTax: rangeOf(raw.offerMinPriceWithTax, raw.offerMaxPriceWithTax),
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         inStock: raw.inStock == null ? null : toBoolean(raw.inStock),
     } as SearchResult;
+}
+
+/**
+ * @description
+ * The `SearchResult.purchasable` of a result, from the reason of each of its variants, which is
+ * `null` for a variant that can be bought. A grouped result can be bought when one of its variants
+ * can. Otherwise it has the reason closest to being purchasable, in the form which the API of the
+ * context gives: the Shop API does not say why a variant is unavailable.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export function toSearchPurchasableStatus(
+    ctx: RequestContext,
+    reasons: Array<NotPurchasableCause | null>,
+): { isPurchasable: boolean; reason: PurchasableStatus['reason'] | null } {
+    if (reasons.includes(null)) {
+        return { isPurchasable: true, reason: null };
+    }
+    const closest = NOT_PURCHASABLE_RANKS.find(reason => reasons.includes(reason)) ?? 'NOT_LISTED';
+    return {
+        isPurchasable: false,
+        reason: toApiNotPurchasableReason(ctx, closest) as PurchasableStatus['reason'],
+    };
 }
 
 /**
@@ -120,9 +142,9 @@ export function parseCountPairs(value: unknown): Map<ID, number> {
     return result;
 }
 
-/** Whether the context sees an Asset of the given owner: see `getReadableOwners()` */
+/** Whether the context sees an Asset of the given owner: see `ReadScope.owners` */
 function isVisibleTo(ctx: RequestContext, ownerStoreId: ID | null, ownerSellerId: ID | null): boolean {
-    const owners = getReadableOwners(ctx);
+    const owners = getReadScope(ctx).owners;
     if (!owners) {
         return true;
     }

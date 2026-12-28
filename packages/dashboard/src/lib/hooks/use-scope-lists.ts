@@ -1,18 +1,18 @@
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoresDocument } from '@/vdb/graphql/scope.graphql.js';
 import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/use-paged-list.js';
 import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import type { ScopeSeller, ScopeStore } from '@/vdb/providers/scope-provider.js';
 import type { ScopeCoverage } from '@/vdb/utils/scope.js';
+import { storeSearchFilter } from '@/vdb/utils/store-listings.js';
 import { useCallback } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 /**
  * @description
  * The Stores the administrator covers, one page at a time, filtered by code. The default Store
- * has no code to show, so it also matches when `defaultStoreLabel` (its label, such as
- * "Default store") contains the search term.
+ * is shown as "Default Store", so it also matches when that label contains the search term.
  *
  * The list doesn't depend on the active scope. A global admin reads it without scope headers, as a
  * refused scope would fail it. Any other admin reads it in the first Store they cover.
@@ -21,20 +21,12 @@ import { uiConfig } from 'virtual:vendure-ui-config';
  * @docsPage useScope
  * @since 4.0.0
  */
-export function useScopeStoreList(
-    enabled: boolean,
-    searchTerm = '',
-    defaultStoreLabel?: string,
-): PagedListState<ScopeStore> {
+export function useScopeStoreList(enabled: boolean, searchTerm = ''): PagedListState<ScopeStore> {
     const storeHeaders = useStoreListHeaders();
+    const storeCodeLabel = useStoreCodeLabel();
     const fetchPage = useCallback(
         async (skip: number, term: string) => {
-            const matchesDefault = !!term && !!defaultStoreLabel?.toLowerCase().includes(term.toLowerCase());
-            const filter = term
-                ? matchesDefault
-                    ? { _or: [{ code: { contains: term } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
-                    : { code: { contains: term } }
-                : undefined;
+            const filter = storeSearchFilter(term, storeCodeLabel);
             const result = await api.query(
                 scopeStoresDocument,
                 { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
@@ -42,7 +34,7 @@ export function useScopeStoreList(
             );
             return result.stores;
         },
-        [defaultStoreLabel, storeHeaders],
+        [storeCodeLabel, storeHeaders],
     );
     return usePagedList<ScopeStore>(['scopeStores', enabled, storeHeaders], fetchPage, enabled, searchTerm);
 }

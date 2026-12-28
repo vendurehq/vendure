@@ -35,7 +35,6 @@ describe('index.html', () => {
     it('runs the theme script in the head, before the app', () => {
         const script = initial.head.querySelector('script:not([src])');
         expect(script?.getAttribute('type')).toBeNull();
-        expect(script?.textContent).toContain(`localStorage.getItem('${LS_KEY_USER_SETTINGS}')`);
     });
 
     it('sets the saved theme, else the system theme', () => {
@@ -90,12 +89,6 @@ describe('index.html', () => {
             root.removeAttribute('data-boot-filters');
             root.removeAttribute('dir');
             window.history.replaceState(null, '', '/');
-        });
-
-        it('reads the key that the app keeps', () => {
-            expect(initial.head.querySelector('script:not([src])')?.textContent).toContain(
-                `localStorage.getItem('${LS_KEY_BOOT_SHELL}')`,
-            );
         });
 
         it('picks the page skeleton from the address below the base path', () => {

@@ -8,7 +8,7 @@ Contains methods relating to [FacetValue](/reference/typescript-api/entities/fac
 
 ```ts title="Signature"
 class FacetValueService {
-    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, configService: ConfigService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, requestCache: RequestContextCacheService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, configService: ConfigService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, requestCache: RequestContextCacheService, ownerAccessChecker: OwnerAccessChecker, storeAssignmentService: StoreAssignmentService)
     findAll(ctx: RequestContext, lang: LanguageCode) => Promise<Array<Translated<FacetValue>>>;
     findAllList(ctx: RequestContext, options?: ListQueryOptions<FacetValue>, relations?: RelationPaths<FacetValue>) => Promise<PaginatedList<Translated<FacetValue>>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Translated<FacetValue> | undefined>;

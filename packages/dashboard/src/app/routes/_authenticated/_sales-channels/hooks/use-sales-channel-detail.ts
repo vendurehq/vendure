@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { useChannelMarketOptions } from '../../_stores/hooks/use-store-settings-lists.js';
+import { useChannelMarketOptions } from '../../../../common/market-setup/use-store-settings-lists.js';
 import {
     addToSalesChannelAssortmentDocument,
     createSalesChannelDocument,
@@ -56,13 +56,19 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             defaultMarketId: input.defaultMarketId || undefined,
         }),
         extendSchema: schema =>
-            schema.extend({ code: z.string().min(1, { message: t`This field is required` }) }),
+            schema.extend({
+                code: z.string().regex(/\S/, { message: t`This field is required` }),
+                // A blank token on create asks the server to generate one, see transformCreateInput
+                ...(creatingNewEntity
+                    ? { token: z.string().refine(value => value === '' || /\S/.test(value)) }
+                    : {}),
+            }),
         params: { id },
         onSuccess: async data => {
             toast.success(
                 creatingNewEntity
-                    ? t`Successfully created sales channel`
-                    : t`Successfully updated sales channel`,
+                    ? t`Successfully created Sales Channel`
+                    : t`Successfully updated Sales Channel`,
             );
             detail.resetForm();
             if (creatingNewEntity) {
@@ -70,13 +76,13 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
                 await navigate({
                     to: '/sales-channels/$id',
                     params: { id: data.id },
-                    search: { variantId, storeId: storeIdOfNew },
+                    search: { variantId, store: storeIdOfNew },
                 });
             }
         },
         onError: err => {
             toast.error(
-                creatingNewEntity ? t`Failed to create sales channel` : t`Failed to update sales channel`,
+                creatingNewEntity ? t`Failed to create Sales Channel` : t`Failed to update Sales Channel`,
                 {
                     description: err instanceof Error ? err.message : undefined,
                 },

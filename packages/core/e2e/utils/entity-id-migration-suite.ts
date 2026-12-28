@@ -12,14 +12,18 @@ import {
     VendureConfig,
     VendurePlugin,
 } from '@vendure/core';
+import { getV4UpgradeSchemaMigration } from '@vendure/core/dist/migrate';
 import { createTestEnvironment } from '@vendure/testing';
+import fs from 'fs-extra';
 import path from 'path';
-import { DataSource, Entity, PrimaryColumn, QueryRunner } from 'typeorm';
+import { DataSource, Entity, MigrationInterface, PrimaryColumn, QueryRunner } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
     assertEntityIdColumnsMigrated,
+    filterEntityIdColumnStatements,
+    findUuidIdColumns,
     prepareEntityIdForeignKeys,
 } from '../../src/migration-utils/v4_0_entity_id_foreign_keys';
 import { reindexDocument } from '../graphql/admin-definitions';
@@ -85,13 +89,14 @@ export function entityIdMigrationConfig(
 }
 
 /**
- * #2318: tests the v4.0 entity id migration as the upgrade guide describes it, on a database rolled
- * back to the pre-v4 schema of the columns it touches and holding rows which refer to deleted rows:
- * generate the migration, delete the statements the guide names, call the helper, then run the
- * remaining statements. Run with both id strategies.
+ * #2318: tests the v4.0 entity id migration as the upgrade runs it, on a database rolled back to the
+ * pre-v4 schema of the columns it touches and holding rows which refer to deleted rows: generate
+ * the schema migration of the upgrade, which leaves out the statements that would delete the data
+ * of the converted columns, call the helper as the `1-prepare` migration does, then run the schema
+ * migration. Run with both id strategies.
  *
- * The "generated" schema migration is produced the same way `generateMigration()` does it
- * (`createSchemaBuilder().log()`), so this works on every driver the e2e suite runs on.
+ * The schema migration is written by the generator of `vendure migrate upgrade run`
+ * (`getV4UpgradeSchemaMigration()`), so this works on every driver the e2e suite runs on.
  */
 export function entityIdMigrationSuite(
     { server, adminClient, shopClient }: ReturnType<typeof createTestEnvironment>,
@@ -111,6 +116,8 @@ export function entityIdMigrationSuite(
     let esc: (name: string) => string;
     let typesChange: boolean;
     let generated: Query[];
+    let schemaMigrationFile: string;
+    let schemaMigrationStatements: string[];
     let validOrderId: string | number;
     let validTaxZoneId: string | number;
     let orphanedOrderId: string | number;
@@ -137,8 +144,9 @@ export function entityIdMigrationSuite(
             .sort((a, b) => a.productVariantId.localeCompare(b.productVariantId));
 
     /**
-     * The statements the upgrade guide says to delete from the generated migration: those which drop
-     * and re-add a converted column, and the primary key changes around one which is part of the key.
+     * The statements the upgrade guide names as deleting the data of the converted columns: those
+     * which drop and re-add a converted column, and the primary key changes around one which is
+     * part of the key. The generator must leave out exactly these.
      */
     function isDeletedByGuide(query: string): boolean {
         if (!typesChange) {
@@ -271,7 +279,8 @@ export function entityIdMigrationSuite(
             expect(sql).toMatch(foreignKey('taxZoneId', 'zone'));
             // The search index keeps varchar ids, so it is not part of the migration
             expect(SEARCH_INDEX_TABLES.filter(name => sql.includes(esc(table(name))))).toEqual([]);
-            if (isUuid && rawConnection.options.type === 'postgres') {
+            // PostgreSQL, and the MariaDB versions the e2e suite runs on (10.7+), have a native uuid type
+            if (isUuid && ['postgres', 'mariadb'].includes(rawConnection.options.type)) {
                 expect(typesChange).toBe(true);
             }
             if (typesChange) {
@@ -282,6 +291,54 @@ export function entityIdMigrationSuite(
                 expect(generated.filter(q => isDeletedByGuide(q.query)).map(q => q.query)).toHaveLength(
                     columnsToConvert.length * 2 + 4,
                 );
+            }
+        });
+
+        // The generator of the upgrade leaves out the statements which would delete the converted data
+        it('the schema migration of the upgrade leaves out the drop and re-add of the converted columns', async () => {
+            const filtered = filterEntityIdColumnStatements(
+                generated,
+                q => q.query,
+                await findUuidIdColumns(queryRunner),
+            );
+            expect(filtered.removed.map(q => q.query)).toEqual(
+                generated.filter(q => isDeletedByGuide(q.query)).map(q => q.query),
+            );
+            expect(filtered.unmatched).toEqual([]);
+
+            const dir = path.join(
+                __dirname,
+                '..',
+                '__data__',
+                `entity-id-migration-${process.env.DB ?? 'sqljs'}-${options.entityIdStrategy.primaryKeyType}`,
+            );
+            await fs.remove(dir);
+            schemaMigrationFile = path.join(dir, '1700000000002-v4-upgrade-2-schema.ts');
+            // Without the v3 Channels, no 1-prepare migration converts the columns, so the statements stay
+            const withoutChannels = await getV4UpgradeSchemaMigration(rawConnection, {
+                file: schemaMigrationFile,
+                v4Upgrade: {},
+            });
+            expect(filtered.removed.filter(q => !withoutChannels.content.includes(q.query))).toEqual([]);
+            // The upgrade of a v3 database, which has the v3 `channel` table until its last migration
+            await queryRunner.query(`CREATE TABLE ${esc(table('channel'))} (${esc('id')} integer)`);
+            let migration: Awaited<ReturnType<typeof getV4UpgradeSchemaMigration>>;
+            try {
+                migration = await getV4UpgradeSchemaMigration(rawConnection, {
+                    file: schemaMigrationFile,
+                    v4Upgrade: {},
+                });
+            } finally {
+                await queryRunner.query(`DROP TABLE ${esc(table('channel'))}`);
+            }
+            await fs.outputFile(schemaMigrationFile, migration.content);
+            schemaMigrationStatements = migration.statements;
+
+            expect(filtered.removed.filter(q => migration.content.includes(q.query))).toEqual([]);
+            expect(migration.content).not.toContain('VENDURE_UPGRADE_CHECK');
+            if (typesChange) {
+                expect(migration.content).toMatch(/FOREIGN KEY/);
+                expect(migration.content).not.toMatch(/DROP COLUMN/);
             }
         });
 
@@ -306,13 +363,16 @@ export function entityIdMigrationSuite(
             await expect(assertEntityIdColumnsMigrated(queryRunner)).resolves.toBeUndefined();
         });
 
-        // #2318 — the rest of the generated migration applies, keeps the data and leaves no further diff
-        it('the rest of the generated migration applies and leaves no further diff', async () => {
+        // #2318 — the schema migration of the upgrade runs, keeps the data and leaves no further diff
+        it('the schema migration of the upgrade runs and leaves no further diff', async () => {
+            expect(schemaMigrationStatements.length).toBeGreaterThan(0);
+            const module = await import(schemaMigrationFile);
+            const MigrationClass = Object.values(module)[0] as new () => MigrationInterface;
             await withSqliteForeignKeysOff(async () => {
-                for (const q of generated.filter(g => !isDeletedByGuide(g.query))) {
-                    await queryRunner.query(q.query, q.parameters);
-                }
+                await new MigrationClass().up(queryRunner);
             });
+            await fs.remove(path.dirname(schemaMigrationFile));
+            expect(String(await orderTaxZoneId(validOrderId))).toBe(String(validTaxZoneId));
             const after = await rawConnection.driver.createSchemaBuilder().log();
             expect(after.upQueries.map(q => q.query)).toEqual([]);
             expect(await Promise.all(SEARCH_INDEX_TABLES.map(name => count(name)))).toEqual(

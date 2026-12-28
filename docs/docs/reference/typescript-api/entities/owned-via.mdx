@@ -1,0 +1,35 @@
+---
+title: "OwnedVia"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/owner/owned-via.decorator.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+Declares that an entity has no owner columns of its own and belongs to the owner of a parent
+[Owned](/reference/typescript-api/entities/interfaces#owned) entity, through a many-to-one relation. A ProductVariant follows its Product, and a
+ProductOption its ProductOptionGroup. The relation's foreign key is `<relation>Id`.
+
+A Seller context reads such an entity where it reads the parent, and the Store catalog rules
+take the parent's owner as its owner.
+
+```ts
+@OwnedVia(() => Brand, 'brand')
+@Entity()
+export class BrandLogo extends VendureEntity {
+    @ManyToOne(() => Brand) brand: Brand;
+    @EntityId() brandId: ID;
+}
+```
+
+```ts title="Signature"
+function OwnedVia(entity: () => Type<any>, relation: string): void
+```
+Parameters
+
+### entity
+
+<MemberInfo kind="parameter" type={`() => Type<any>`} />
+
+### relation
+
+<MemberInfo kind="parameter" type={`string`} />
+

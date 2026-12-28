@@ -77,9 +77,9 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  * @example
  * ```ts title=src/config/custom-collection-duplicator.ts
  * import { Collection, LanguageCode, Permission
- *   EntityDuplicator, TransactionalConnection, CollectionService, ChannelAssignmentService } from '\@vendure/core';
+ *   EntityDuplicator, TransactionalConnection, CollectionService, StoreCustomFieldService } from '\@vendure/core';
  *
- * let channelAssignmentService: ChannelAssignmentService;
+ * let storeCustomFieldService: StoreCustomFieldService;
  * let collectionService: CollectionService;
  * let connection: TransactionalConnection;
  *
@@ -96,7 +96,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *     forEntities: ['Collection'],
  *     requiresPermission: [Permission.UpdateCollection],
  *     init(injector) {
- *         channelAssignmentService = injector.get(ChannelAssignmentService);
+ *         storeCustomFieldService = injector.get(StoreCustomFieldService);
  *         collectionService = injector.get(CollectionService);
  *         connection = injector.get(TransactionalConnection);
  *     },
@@ -115,7 +115,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *         const newCollection = await collectionService.create(ctx, {
  *             isPrivate: original.isPrivate,
  *             // Includes the original's Store-scoped custom fields in the active Store
- *             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Collection, original),
+ *             customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, Collection, original),
  *             assetIds: original.assets.map(a => a.id),
  *             featuredAssetId: original.featuredAsset?.id,
  *             parentId: original.parentId,

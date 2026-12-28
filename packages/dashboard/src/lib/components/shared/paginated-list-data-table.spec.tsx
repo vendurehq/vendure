@@ -1,3 +1,4 @@
+import { CURRENT_USER_QUERY_KEY } from '@/vdb/providers/auth.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PaginatedListDataTable } from './paginated-list-data-table.js';
+import { PaginatedListDataTable, PaginatedListDataTableKey } from './paginated-list-data-table.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,7 +17,14 @@ vi.mock('virtual:admin-api-schema', () => {
 });
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
+const checkSession = vi.hoisted(() => vi.fn());
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: {
+        query: (document: DocumentNode, ...args: unknown[]) =>
+            print(document).includes('query SessionCheck') ? checkSession() : query(document, ...args),
+    },
+    WITHOUT_SCOPE_HEADERS: {},
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
 const localScope = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.value }));
@@ -102,9 +110,11 @@ describe('PaginatedListDataTable', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         query.mockReset().mockResolvedValue(empty);
+        checkSession.mockReset().mockResolvedValue({ me: { id: '1' } });
         localScope.value = undefined;
         onPageChange.mockClear();
         queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        queryClient.setQueryData(CURRENT_USER_QUERY_KEY, { me: { id: '1' } });
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -197,7 +207,7 @@ describe('PaginatedListDataTable', () => {
         // One entry for the Dashboard's scope and one for each page scope, each under its own key
         const scopeKeyParts = queryClient
             .getQueryCache()
-            .getAll()
+            .findAll({ queryKey: [PaginatedListDataTableKey] })
             .map(entry => entry.queryKey.at(-1));
         expect(scopeKeyParts).toHaveLength(3);
         expect(scopeKeyParts).toEqual(
@@ -322,6 +332,221 @@ describe('PaginatedListDataTable', () => {
         retry();
         await expectText('No results');
         expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    describe('with rows that are kept apart by scope', () => {
+        const rowsScope = { requestHeaders: {}, queryKey: 'rows-scope:1' };
+        const forbidden = Object.assign(new Error('Forbidden'), { extensions: { code: 'FORBIDDEN' } });
+        const fern = { products: { items: [{ id: '2', name: 'Fern' }], totalItems: 30 } };
+        const ivy = { products: { items: [{ id: '3', name: 'Ivy' }], totalItems: 30 } };
+        const unauthorized = Object.assign(new Error('Unauthorized'), {
+            extensions: { code: 'UNAUTHORIZED' },
+        });
+        const variantQuery = parse(`
+            query VariantList($options: ProductVariantListOptions) {
+                product(id: "1") { variantList(options: $options) { items { id name } totalItems } }
+            }
+        `);
+        const oak = { product: { variantList: { items: [{ id: '9', name: 'Oak' }], totalItems: 1 } } };
+        const held = () => {
+            let resolve!: (value: unknown) => void;
+            let reject!: (error: unknown) => void;
+            const promise = new Promise((res, rej) => ([resolve, reject] = [res, rej]));
+            return { promise, resolve, reject };
+        };
+        /** Another page than the list, and the list again, as Back does. */
+        const leave = () => act(async () => root.render(null));
+
+        /** Shows page 1, then page 2, whose refresh the server refuses. */
+        async function refusePageTwo() {
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope, page: 1 });
+            await expectText('Fern');
+            await leave();
+            query.mockResolvedValueOnce(ivy);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText('Ivy');
+            query.mockRejectedValueOnce(forbidden);
+            await act(async () => queryClient.refetchQueries({ type: 'active' }));
+            await expectText("We couldn't load this list");
+        }
+
+        it('hides the rows after a refused refresh, and shows them again after a retry', async () => {
+            await refusePageTwo();
+            expect(container.textContent).not.toContain('Ivy');
+            query.mockResolvedValueOnce(ivy);
+            retry();
+            await expectText('Ivy');
+        });
+
+        it.each([1, 2])('shows no cached rows on a slow visit to page %i after a refusal', async page => {
+            await refusePageTwo();
+            await leave();
+            const answer = held();
+            query.mockReturnValueOnce(answer.promise);
+            await renderTable({ rowsScope, page });
+            await advance(1);
+            expect(container.textContent).not.toMatch(/Ivy|Fern/);
+            expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+            answer.resolve(cactus);
+            await expectText('Spiky Cactus');
+        });
+
+        it('shows no rows from before a refusal as the placeholder of a new search', async () => {
+            await refusePageTwo();
+            query.mockReturnValue(new Promise(() => undefined));
+            await search('fern');
+            expect(container.textContent).not.toMatch(/Ivy|Fern/);
+        });
+
+        it('forgets the rows when the refusal comes after the user left the list', async () => {
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope });
+            await expectText('Fern');
+            const answer = held();
+            query.mockReturnValueOnce(answer.promise);
+            act(() => void queryClient.refetchQueries({ type: 'active' }));
+            await advance(1);
+            await leave();
+            answer.reject(forbidden);
+            await advance(1);
+            query.mockReturnValue(new Promise(() => undefined));
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        /** Shows the variant list, then lets the server refuse the product list with `error`. */
+        async function refuseProductsAfterVariants(error: Error) {
+            query.mockResolvedValueOnce(oak);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await expectText('Oak');
+            await leave();
+            query.mockResolvedValueOnce(fern);
+            await renderTable({ rowsScope });
+            await expectText('Fern');
+            query.mockRejectedValueOnce(error);
+            await act(async () => queryClient.refetchQueries({ type: 'active' }));
+            await expectText("We couldn't load this list");
+            await leave();
+            query.mockReturnValue(new Promise(() => undefined));
+        }
+
+        it('keeps the rows of another list in the scope when one list is forbidden', async () => {
+            await refuseProductsAfterVariants(forbidden);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await advance(1);
+            expect(container.textContent).toContain('Oak');
+            await leave();
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        it.each([
+            ['the session has expired', { error: forbidden }],
+            ['the session has no user', { value: { me: null } }],
+            ['another user is signed in', { value: { me: { id: '2' } } }],
+            ['the check has no answer', { error: failure }],
+        ])('forgets the rows of every list after a forbidden reply when %s', async (_, reply) => {
+            if ('error' in reply) checkSession.mockRejectedValue(reply.error);
+            else checkSession.mockResolvedValue(reply.value);
+            await refuseProductsAfterVariants(forbidden);
+            await renderTable({ rowsScope, listQuery: variantQuery });
+            await advance(1);
+            expect(container.textContent).not.toContain('Oak');
+        });
+
+        // React Query calls a paused query inactive, but its open table keeps the last rows
+        it('shows no rows of a paused table as the placeholder after the session has expired', async () => {
+            const check = held();
+            checkSession.mockReturnValue(check.promise);
+            await refuseProductsAfterVariants(forbidden);
+            const variants = { rowsScope, listQuery: variantQuery };
+            await renderTable({ ...variants, queryEnabled: false, isLoading: true });
+            check.reject(forbidden);
+            await advance(1);
+            await renderTable({ ...variants, debouncedSearchTerm: 'other' });
+            await advance(1);
+            expect(container.textContent).not.toContain('Oak');
+            expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+        });
+
+        it.each([
+            ['a forbidden', forbidden],
+            ['an unauthorized', unauthorized],
+        ])('forgets each filter and column selection of the list after %s reply', async (_, error) => {
+            const views: TableProps[] = [
+                { defaultVisibility: { name: true, sku: true } },
+                { columnFilters: [{ id: 'name', value: { contains: 'F' } }] },
+            ];
+            for (const view of views) {
+                query.mockResolvedValueOnce(fern);
+                await renderTable({ rowsScope, ...view });
+                await expectText('Fern');
+                await leave();
+            }
+            query.mockRejectedValueOnce(error);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText("We couldn't load this list");
+            query.mockReturnValue(new Promise(() => undefined));
+            for (const view of views) {
+                await leave();
+                await renderTable({ rowsScope, ...view });
+                await advance(1);
+                expect(container.textContent).not.toContain('Fern');
+            }
+        });
+
+        // The server has no session for the request, so no list may show its rows
+        it('forgets the rows of every list and scope after an unauthorized reply', async () => {
+            const otherScope = { ...rowsScope, queryKey: 'rows-scope:2' };
+            query.mockResolvedValueOnce(ivy);
+            await renderTable({ rowsScope: otherScope });
+            await expectText('Ivy');
+            await leave();
+            await refuseProductsAfterVariants(unauthorized);
+            for (const props of [
+                { rowsScope, listQuery: variantQuery },
+                { rowsScope },
+                { rowsScope: otherScope },
+            ]) {
+                await renderTable(props);
+                await advance(1);
+                expect(container.textContent).not.toMatch(/Oak|Fern|Ivy/);
+                await leave();
+            }
+        });
+
+        it('ignores a late answer from before the refusal', async () => {
+            const late = held();
+            query.mockReturnValueOnce(late.promise);
+            await renderTable({ rowsScope });
+            await leave();
+            query.mockRejectedValueOnce(forbidden);
+            await renderTable({ rowsScope, page: 2 });
+            await expectText("We couldn't load this list");
+            late.resolve(fern);
+            await advance(1);
+            await leave();
+            query.mockReturnValue(new Promise(() => undefined));
+            await renderTable({ rowsScope });
+            await advance(1);
+            expect(container.textContent).not.toContain('Fern');
+        });
+
+        it('keeps the rows of another scope and of a refresh that failed for another reason', async () => {
+            query.mockResolvedValueOnce(cactus);
+            await renderTable({ rowsScope: { ...rowsScope, queryKey: 'rows-scope:2' } });
+            await expectText('Spiky Cactus');
+            await leave();
+            await refusePageTwo();
+            await leave();
+            query.mockRejectedValueOnce(failure);
+            await renderTable({ rowsScope: { ...rowsScope, queryKey: 'rows-scope:2' } });
+            await expectText('Showing the previous results');
+            expect(container.textContent).toContain('Spiky Cactus');
+        });
     });
 
     it('lets an explicit error renderer replace the table and retry', async () => {

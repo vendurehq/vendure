@@ -12,6 +12,10 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
  * 1. User-saved settings (column visibility / column order)
  * 2. Extension API defaults registered via `viewOptionDefaults`
  * 3. Code defaults supplied by the data table component
+ *
+ * The saved column visibility is returned on its own. Pass it to `getColumnVisibility()` as the
+ * fourth argument, next to the defaults, which decide on the columns that the user's settings do not
+ * name. A caller that leaves out the fourth argument ignores the columns that the user has saved.
  */
 export function useViewOptionDefaults<T extends string | number | symbol>(
     defaultColumnVisibility: Partial<Record<T, boolean>> | undefined,
@@ -28,8 +32,8 @@ export function useViewOptionDefaults<T extends string | number | symbol>(
         defaultColumnVisibility: {
             ...(defaultColumnVisibility ?? {}),
             ...(viewOptionDefaults?.columnVisibility ?? {}),
-            ...(userTableSettings?.columnVisibility ?? {}),
         },
+        savedColumnVisibility: userTableSettings?.columnVisibility,
         // Order is positional and can't be spread-merged: a saved user order wins outright,
         // else extension order leads, followed by code-default columns not already placed.
         defaultColumnOrder: userTableSettings?.columnOrder ?? [

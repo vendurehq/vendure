@@ -149,7 +149,7 @@ export function ScopeSwitcher() {
                                             <Plus className="size-4" />
                                         </div>
                                         <div className="text-muted-foreground font-medium">
-                                            <Trans>Add store</Trans>
+                                            <Trans>Add Store</Trans>
                                         </div>
                                     </DropdownMenuItem>
                                 </PermissionGuard>

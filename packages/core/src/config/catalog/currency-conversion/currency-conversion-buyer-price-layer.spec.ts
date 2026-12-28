@@ -10,7 +10,7 @@ import { composeStrategy } from '../../strategy-layer/compose-strategy';
 import { ProductVariantBuyerPriceStrategy } from '../product-variant-buyer-price-strategy';
 
 import { CurrencyConversionBuyerPriceLayer } from './currency-conversion-buyer-price-layer';
-import { FixedExchangeRateProvider } from './fixed-exchange-rate-provider';
+import { FixedExchangeRateStrategy } from './fixed-exchange-rate-strategy';
 
 describe('CurrencyConversionBuyerPriceLayer', () => {
     beforeAll(async () => {
@@ -40,7 +40,7 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
         const layer = composeStrategy<ProductVariantBuyerPriceStrategy>(
             CurrencyConversionBuyerPriceLayer.with({
                 sourceCurrencyCode: CurrencyCode.EUR,
-                exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 2 } }),
+                exchangeRateStrategy: new FixedExchangeRateStrategy({ EUR: { CHF: 2 } }),
             }),
             { calculateUnitPrice },
         );
@@ -106,9 +106,9 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
     });
 });
 
-describe('FixedExchangeRateProvider', () => {
+describe('FixedExchangeRateStrategy', () => {
     it.each([0, -1, NaN, Infinity])('throws for a rate of %s', rate => {
-        expect(() => new FixedExchangeRateProvider({ EUR: { CHF: rate } })).toThrow(
+        expect(() => new FixedExchangeRateStrategy({ EUR: { CHF: rate } })).toThrow(
             'The exchange rate from EUR to CHF must be a positive number',
         );
     });

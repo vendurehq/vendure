@@ -1,10 +1,10 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 
-import { StoreAssignmentEntity } from '../channel-assignment/channel-assignment';
 import { CustomCustomerFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
+import { StoreAssignmentEntity } from '../store-assignment/store-assignment';
 import { StoreLink } from '../store-link/store-link.entity';
 import { Store } from '../store/store.entity';
 

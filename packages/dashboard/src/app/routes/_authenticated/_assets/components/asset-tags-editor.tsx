@@ -20,6 +20,7 @@ import { useId, useState } from 'react';
 import { toast } from 'sonner';
 
 import { createTagDocument, tagListDocument } from '../assets.graphql.js';
+import { useTagSearch } from '../hooks/use-tag-search.js';
 
 import { ManageTagsDialog } from './manage-tags-dialog.js';
 
@@ -43,19 +44,28 @@ export function AssetTagsEditor({
     const inputId = useId();
     const anchor = useComboboxAnchor();
 
-    // Fetch available tags
-    const { data: tagsData, isLoading } = useQuery({
-        queryKey: ['tags'],
-        queryFn: () => api.query(tagListDocument, { options: { take: 100 } }),
+    const { tags, isLoading, isSettled, fetchNextPage, hasNextPage, debouncedSearch } =
+        useTagSearch(searchValue);
+
+    // The matches come a page at a time, so the exact tag can be on a page that is not loaded
+    const newTag = searchValue.trim();
+    const { data: exactMatches } = useQuery({
+        queryKey: ['tags', 'exact', newTag],
+        queryFn: () =>
+            api.query(tagListDocument, { options: { take: 1, filter: { value: { eq: newTag } } } }),
+        enabled: !!newTag && searchValue === debouncedSearch,
+        // The answer for one tag must not show for another, also not one from before a tag was created
+        placeholderData: undefined,
+        gcTime: 0,
     });
 
     // Create new tag mutation
     const createTagMutation = useMutation({
         mutationFn: (tagValue: string) => api.mutate(createTagDocument, { input: { value: tagValue } }),
         onSuccess: data => {
-            const newTag = data.createTag.value;
-            onTagsChange([...selectedTags, newTag]);
-            toast.success(`Created tag "${newTag}"`);
+            const createdTag = data.createTag.value;
+            onTagsChange([...selectedTags, createdTag]);
+            toast.success(`Created tag "${createdTag}"`);
             setSearchValue('');
             // Invalidate and refetch tags list
             queryClient.invalidateQueries({ queryKey: ['tags'] });
@@ -67,13 +77,14 @@ export function AssetTagsEditor({
         },
     });
 
-    const availableTags = (tagsData?.tags.items ?? []).map(tag => tag.value);
+    const availableTags = tags.map(tag => tag.value);
 
     // A search that matches no tag exactly is offered as a new tag, first in the list.
     const isNewTag =
-        !!searchValue.trim() &&
-        !availableTags.some(tag => tag.toLowerCase() === searchValue.trim().toLowerCase());
-    const items = isNewTag ? [searchValue.trim(), ...availableTags] : availableTags;
+        isSettled &&
+        exactMatches?.tags.totalItems === 0 &&
+        !availableTags.some(tag => tag.toLowerCase() === newTag.toLowerCase());
+    const items = isNewTag ? [newTag, ...availableTags] : availableTags;
 
     return (
         <div className="space-y-3">
@@ -83,15 +94,13 @@ export function AssetTagsEditor({
 
             <Combobox
                 items={items}
+                filter={null}
                 multiple
                 value={selectedTags}
                 onValueChange={(next: string[]) => {
-                    const created = next.find(
-                        tag => !selectedTags.includes(tag) && !availableTags.includes(tag),
-                    );
-                    if (created) {
+                    if (isNewTag && next.includes(newTag)) {
                         if (!createTagMutation.isPending) {
-                            createTagMutation.mutate(created);
+                            createTagMutation.mutate(newTag);
                         }
                         return;
                     }
@@ -100,7 +109,10 @@ export function AssetTagsEditor({
                 }}
                 inputValue={searchValue}
                 onInputValueChange={setSearchValue}
+                onLoadMore={() => void fetchNextPage()}
+                hasMore={hasNextPage}
                 isLoading={isLoading || createTagMutation.isPending}
+                loadingLabel={t`Loading tags...`}
                 disabled={disabled}
             >
                 <ComboboxChips ref={anchor} className="w-full">
@@ -124,8 +136,8 @@ export function AssetTagsEditor({
                     </ComboboxEmpty>
                     <ComboboxList>
                         {(tag: string) => (
-                            <ComboboxItem key={tag} value={tag}>
-                                {isNewTag && tag === searchValue.trim() ? (
+                            <ComboboxItem key={tag} value={tag} className="wrap-anywhere">
+                                {isNewTag && tag === newTag ? (
                                     <Trans>Create "{searchValue.trim()}"</Trans>
                                 ) : (
                                     tag

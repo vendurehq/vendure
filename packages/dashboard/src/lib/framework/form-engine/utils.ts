@@ -292,6 +292,31 @@ function isPersisted(entry: any): boolean {
 }
 
 /**
+ * Whether a translation row will be submitted, read from its values alone, for the form schema,
+ * which has no dirty state. It is the value-based counterpart of the rule in
+ * `stripUntouchedTranslations`: a row is saved, or the user entered a value in it, also in a
+ * custom field. The rows which the form seeds for other languages hold only empty values.
+ */
+export function isSubmittedTranslationRow(row: unknown): boolean {
+    return isPersisted(row) || hasEnteredValue(row, ['id', 'languageCode']);
+}
+
+function hasEnteredValue(value: unknown, ignoredKeys: string[] = []): boolean {
+    if (value == null || value === '' || value === false) {
+        return false;
+    }
+    if (Array.isArray(value)) {
+        return value.some(item => hasEnteredValue(item));
+    }
+    if (typeof value === 'object') {
+        return Object.entries(value).some(
+            ([key, item]) => !ignoredKeys.includes(key) && hasEnteredValue(item),
+        );
+    }
+    return true;
+}
+
+/**
  * @description
  * Merges `setValuesForCreate` values into the form's default values. Objects such as `customFields`
  * are merged key by key. Each translation row is merged onto the default row of the same language,
@@ -420,25 +445,63 @@ export function getChangedTopLevelFields(
 
 /**
  * @description
+ * Returns the input names of the custom fields whose value differs (deep) from the form's baseline,
+ * such as `color` or `brandId`. As for {@link getChangedTopLevelFields}, compare the raw form values.
+ *
+ * A custom field missing from the submitted values is disabled, so it is not a change. One that the
+ * user emptied is still there, with an empty value. Returns `undefined` for a form without top-level
+ * `customFields`.
+ *
+ * @since 4.0.0
+ */
+export function getChangedCustomFields(
+    submitted: Record<string, any>,
+    baseline: Record<string, any>,
+): Set<string> | undefined {
+    if (submitted?.customFields === undefined && baseline?.customFields === undefined) {
+        return undefined;
+    }
+    const customFields = submitted.customFields ?? {};
+    return new Set(
+        Object.keys(customFields).filter(
+            name => !deepEqual(customFields[name], baseline.customFields?.[name]),
+        ),
+    );
+}
+
+/**
+ * @description
  * Narrows an update payload down to the top-level fields the user actually changed, as computed by
- * {@link getChangedTopLevelFields}. When `sendAll` is `true` (the default), or when no change set is
- * available, the payload is returned unchanged. Detail pages narrow the payload unless they set
- * `sendOnlyChangedFields: false`; they pass `sendAll: false` here.
+ * {@link getChangedTopLevelFields}, and its `customFields` to the changed ones, as computed by
+ * {@link getChangedCustomFields}, or leaves `customFields` out when none is left. When `sendAll` is
+ * `true`, or when no change set is available, the payload is returned unchanged. Detail pages narrow
+ * the payload unless they set `sendOnlyChangedFields: false`; they pass `sendAll: false` here.
  */
 export function pruneToChangedFields<T extends Record<string, any>>(
     values: T,
     changedFields: ReadonlySet<string> | undefined,
     sendAll = false,
+    changedCustomFields?: ReadonlySet<string>,
 ): T {
     if (sendAll || !changedFields) {
         return values;
     }
-    return Object.fromEntries(Object.entries(values).filter(([key]) => changedFields.has(key))) as T;
+    const pruned = pickKeys(values, changedFields);
+    if (!changedCustomFields || !isObject(pruned.customFields)) {
+        return pruned;
+    }
+    const { customFields, ...rest } = pruned;
+    const changed = pickKeys(customFields, changedCustomFields);
+    return (Object.keys(changed).length ? { ...rest, customFields: changed } : rest) as T;
+}
+
+function pickKeys<T extends Record<string, any>>(values: T, keys: ReadonlySet<string>): T {
+    return Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key))) as T;
 }
 
 /**
  * @description
- * Removes the Store-scoped custom fields (`scope: 'store'`) from the `customFields` of form values.
+ * Removes the Store-scoped custom fields (`scope: 'STORE'`) from the `customFields` of form values.
  * Their values are kept per Store, so the server refuses any value for them, also `null`, in a
  * request without a Store. A relation is removed under its input name too (`<name>Id` or
  * `<name>Ids`), which for another type can be the name of a field of its own.
@@ -452,7 +515,7 @@ export function removeStoreScopedCustomFields<T extends Record<string, any>>(
     }
     const storeScopedNames = new Set(
         customFieldConfig
-            .filter(field => field.scope === 'store')
+            .filter(field => field.scope === 'STORE')
             .flatMap(({ name, type }) => (type === 'relation' ? [name, `${name}Id`, `${name}Ids`] : [name])),
     );
     const customFields = Object.fromEntries(

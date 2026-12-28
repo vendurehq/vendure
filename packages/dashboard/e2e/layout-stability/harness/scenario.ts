@@ -39,6 +39,13 @@ export interface RunResult {
 const MAX_SETTLE_ROUNDS = 50;
 
 /**
+ * The browser counts a layout shift in the first 500 ms after an input as caused by the user, and
+ * such a shift does not fail a test. An answer that a fast machine gets in this time would hide the
+ * shift, so the first answer waits until the time is over.
+ */
+const INPUT_SHIFT_WINDOW_MS = 500;
+
+/**
  * Waits until the page has finished reacting: released responses handed over,
  * no DOM mutation for three frames, eager images decoded, fonts loaded, and no
  * new request in the meantime. Signals only, no fixed sleep.
@@ -141,6 +148,7 @@ export async function runScenario(
     await startRecorder(page, `held: ${network.describeHeld()}`, true);
     await settle(ctx);
 
+    if (network.pending().length) await page.waitForTimeout(INPUT_SHIFT_WINDOW_MS);
     const released: string[] = [];
     const rank = (name: string) => {
         const i = order.indexOf(name);

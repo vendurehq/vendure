@@ -18,6 +18,7 @@ class UserService {
     createInvitedAdminUser(ctx: RequestContext, identifier: string) => Promise<User>;
     createApiKeyUser(ctx: RequestContext, identifier: string) => Promise<User>;
     softDelete(ctx: RequestContext, userId: ID) => ;
+    setEnabled(ctx: RequestContext, userId: ID, enabled: boolean) => Promise<void>;
     setVerificationToken(ctx: RequestContext, user: User) => Promise<User>;
     verifyUserByToken(ctx: RequestContext, verificationToken: string, password?: string) => Promise<ErrorResultUnion<VerifyCustomerAccountResult, User>>;
     getUserByVerificationToken(ctx: RequestContext, verificationToken: string) => Promise<User | undefined>;
@@ -116,6 +117,17 @@ IMPORTANT: The caller is responsible for granting the User its Roles via
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
 
 
+### setEnabled
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, enabled: boolean) => Promise<void>`}  since="4.0.0"  />
+
+Enables or disables the User. A disabled User cannot log in. Disabling also deletes the
+User's sessions, so that it is logged out at once. ApiKeys are not affected, as for a
+soft-deleted User.
+
+This method does not check that the User is not the active user, or that an enabled
+SuperAdmin remains. To disable an Administrator, use `AdministratorService.update`,
+which checks both.
 ### setVerificationToken
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, user: <a href='/reference/typescript-api/entities/user#user'>User</a>) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a>>`}   />
@@ -161,7 +173,8 @@ route is therefore only safe behind the `UpdateCustomer` permission.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, emailAddress: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />
 
 Sets the [NativeAuthenticationMethod](/reference/typescript-api/entities/authentication-method#nativeauthenticationmethod) `passwordResetToken` as part of the User password reset
-flow.
+flow. Returns `undefined` and sets no token if no User has the email address, or the User is
+disabled.
 ### setPasswordResetTokenForUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, user: <a href='/reference/typescript-api/entities/user#user'>User</a>) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}  since="3.9.0"  />

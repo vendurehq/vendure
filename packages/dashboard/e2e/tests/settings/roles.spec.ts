@@ -2,7 +2,12 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
+import {
+    chooseOption,
+    expectDisabledOptions,
+    expectPopupClosed,
+    expectPopupOpen,
+} from '../../utils/base-ui-popups.js';
 import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -506,9 +511,8 @@ test.describe('Role owners and assignment scopes', () => {
     test('a Store-owned role cannot be assigned at another Store', async ({ page }) => {
         await pickRole(page, storeRole);
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
-        await expect(scopeSelect).toHaveValue('STORE');
-        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
-        await expect(scopeSelect.locator('option[value="SELLER"]')).toBeDisabled();
+        await expect(scopeSelect).toHaveText(/^Stores/);
+        await expectDisabledOptions(scopeSelect, ['All Stores', 'Sellers']);
         // The owner Store is picked, and is the only Store offered
         await expect(page.getByTestId('add-role-assignment')).toContainText(ownerStoreCode);
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
@@ -519,9 +523,8 @@ test.describe('Role owners and assignment scopes', () => {
     test('a Seller-owned role is assigned for its Seller only', async ({ page }) => {
         await pickRole(page, sellerRole);
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
-        await expect(scopeSelect).toHaveValue('SELLER');
-        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
-        await expect(scopeSelect.locator('option[value="STORE"]')).toBeDisabled();
+        await expect(scopeSelect).toHaveText(/^Sellers/);
+        await expectDisabledOptions(scopeSelect, ['All Stores', 'Stores']);
         await page.getByRole('button', { name: 'Assign role', exact: true }).click();
         await expect(
             page
@@ -548,15 +551,16 @@ test.describe('Role owners and assignment scopes', () => {
             .getByRole('listitem')
             .filter({ hasText: /Global ?settings/i });
         await globalSettings.getByRole('switch').last().click();
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
+        await saveScreenshot(page, 'role-owner-picker', { fullPage: false });
         await expect(globalSettings).toHaveCount(0);
         // Every Store can own a role, the default one too
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Store');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
         await expect(page.getByRole('option', { name: 'default-store' })).toBeVisible();
         await page.keyboard.press('Escape');
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
         await page.getByRole('combobox', { name: 'Select Sellers' }).click();
         await page.getByRole('option', { name: sellerName, exact: true }).click();
         await expect(page.getByTestId('role-owner-picked')).toHaveText(sellerName);
@@ -579,8 +583,8 @@ test.describe('Role owners and assignment scopes', () => {
         // It can only be assigned for its Seller
         await pickRole(page, description);
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
-        await expect(scopeSelect).toHaveValue('SELLER');
-        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(scopeSelect).toHaveText(/^Sellers/);
+        await expectDisabledOptions(scopeSelect, ['All Stores']);
         await expect(page.getByTestId('add-role-assignment')).toContainText(sellerName);
     });
 });

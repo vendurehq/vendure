@@ -12,7 +12,6 @@ import {
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import * as fs from 'node:fs';
-import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { adminApiExtensions } from './api/api-extensions.js';
@@ -21,6 +20,7 @@ import { loggerCtx, manageDashboardGlobalViews } from './constants.js';
 import { MetricsService } from './service/metrics.service.js';
 import { createDashboardStaticServer, isStaticAssetRequest } from './static-server.js';
 import { legacyChannelColorsSettingsStoreField, storeColorsSettingsStoreField } from './store-colors.js';
+import { isViteDevServerRunning } from './vite-dev-server-check.js';
 
 /**
  * @description
@@ -193,34 +193,6 @@ export class DashboardPlugin implements NestModule {
         return createDashboardStaticServer(dashboardPath, this.rateLimitRequests);
     }
 
-    private async checkViteDevServer(port: number): Promise<boolean> {
-        return new Promise(resolve => {
-            const req = http.request(
-                {
-                    hostname: 'localhost',
-                    port,
-                    path: '/',
-                    method: 'HEAD',
-                    timeout: 1000,
-                },
-                (res: http.IncomingMessage) => {
-                    resolve(res.statusCode !== undefined && res.statusCode < 400);
-                },
-            );
-
-            req.on('error', () => {
-                resolve(false);
-            });
-
-            req.on('timeout', () => {
-                req.destroy();
-                resolve(false);
-            });
-
-            req.end();
-        });
-    }
-
     private checkBuiltFiles(appDir: string): boolean {
         try {
             const indexPath = path.join(appDir, 'index.html');
@@ -302,7 +274,7 @@ export class DashboardPlugin implements NestModule {
             },
             async (req, res) => {
                 try {
-                    const isViteRunning = await this.checkViteDevServer(viteDevServerPort);
+                    const isViteRunning = await isViteDevServerRunning(viteDevServerPort);
                     const hasBuiltFiles = this.checkBuiltFiles(appDir);
                     const mode = isViteRunning ? 'vite' : hasBuiltFiles ? 'built' : 'default';
                     res.json({
@@ -321,7 +293,7 @@ export class DashboardPlugin implements NestModule {
         dynamicRouter.use(async (req, res, next) => {
             try {
                 // Check for Vite dev server first (highest priority)
-                const isViteRunning = await this.checkViteDevServer(viteDevServerPort);
+                const isViteRunning = await isViteDevServerRunning(viteDevServerPort);
                 const hasBuiltFiles = this.checkBuiltFiles(appDir);
 
                 // Determine new mode

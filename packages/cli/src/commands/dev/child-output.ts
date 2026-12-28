@@ -24,7 +24,7 @@ export type ChildOutputLine =
  * Reads one line of a child's output. A JSON log line written by the `json` format of the
  * `DefaultLogger` is kept as it is. A startup-error event becomes an error line with the event's
  * code. A ready event becomes an info line. Any other line is wrapped as a log line, `info` from
- * stdout and `error` from stderr, so the dev log is always valid JSONL. ANSI colours are removed
+ * stdout, and `error` or `warn` from stderr, so the dev log is always valid JSONL. ANSI colours are removed
  * from the wrapped text.
  */
 export function readChildOutputLine(
@@ -68,12 +68,28 @@ export function readChildOutputLine(
         kind: 'log',
         line: {
             ts: now().toISOString(),
-            level: stream === 'stderr' ? 'error' : 'info',
+            level: plainLineLevel(stream, stripAnsi(raw)),
             msg: stripAnsi(raw),
             process: processName,
         },
         json: false,
     };
+}
+
+// The lines of a crash or a failed compile: an error class or word, a stack frame, or the code
+// frame that Node prints above an uncaught error, and the properties and version it prints below it.
+const errorLinePattern =
+    /error|exception|fatal|unhandled|uncaught|failed|cannot|^\s+at |^\s*\^+\s*$|^Node\.js v|^\s+(errno|code|syscall|address|port|hostname|path):|^\s*\}$/i;
+
+/**
+ * The level of a line that is not a JSON log line. Libraries write plain notes, such as startup
+ * banners, to stderr with `console.warn`, so a line there is only an error when it reads like one.
+ */
+function plainLineLevel(stream: 'stdout' | 'stderr', text: string): LogLevelName {
+    if (stream === 'stdout') {
+        return 'info';
+    }
+    return errorLinePattern.test(text) ? 'error' : 'warn';
 }
 
 function parseJson(raw: string): unknown {

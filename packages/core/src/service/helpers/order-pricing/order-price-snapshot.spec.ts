@@ -1,4 +1,5 @@
 import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import { describe, expect, it } from 'vitest';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -290,6 +291,37 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.totalWithTax).toBe(2939 - 294 + 595 + 119);
     });
 
+    it('stores the parts by ID when the result lists them in another order than the Order', () => {
+        const twoOfEach = () => {
+            const withTwo = order();
+            withTwo.lines.push(new OrderLine({ ...withTwo.lines[0], id: 2, adjustments: [], taxLines: [] }));
+            withTwo.shippingLines.push(
+                new ShippingLine({ ...withTwo.shippingLines[0], id: 2, adjustments: [], taxLines: [] }),
+            );
+            return withTwo;
+        };
+        const o = twoOfEach();
+        const priced = result({
+            lines: [
+                line({ orderLineId: 2, linePrice: 1000, linePriceWithTax: 1190, taxLines: vat(190) }),
+                line(),
+            ],
+            shippingLines: [
+                { shippingLineId: 2, price: 300, priceWithTax: 357, discounts: [], taxLines: vat(57) },
+                { shippingLineId: 1, price: 500, priceWithTax: 595, discounts: [], taxLines: vat(95) },
+            ],
+        });
+        storeOrderPriceSnapshot(o, twoOfEach(), snapshotOf(priced));
+        expect(o.lines.map(l => [l.id, l.linePrice])).toEqual([
+            [1, 2470],
+            [2, 1000],
+        ]);
+        expect(o.shippingLines.map(s => [s.id, s.priceWithTax])).toEqual([
+            [1, 595],
+            [2, 357],
+        ]);
+    });
+
     it('stores the line custom fields that the steps wrote on the working copy', () => {
         const o = order();
         const persistedCustomFields = { giftWrap: true, appliedPriceRule: null };
@@ -311,25 +343,35 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.lines[0].linePrice).toBe(2470);
     });
 
-    it('stores the line custom fields that calculateLinePrices writes for a quoted line', async () => {
+    it('stores the line custom fields that a layer writes for a quoted line', async () => {
         await ensureConfigLoaded();
         const o = order();
         o.lines[0].customFields = { appliedPriceRule: null };
         const copy = createPricingWorkingCopy(o);
         const strategy: OrderItemPriceCalculationStrategy = {
             calculateUnitPrice: () => ({ price: 1235, priceIncludesTax: false }),
-            calculateLinePrices: (ctx, _order, lines) =>
-                lines.map(input => {
-                    input.orderLineCustomFields.appliedPriceRule = 'erp';
-                    return { price: 2470, priceIncludesTax: false };
-                }),
         };
-        await setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, copy, [
+        // A layer that passes a line price records its rule on the line of the working copy
+        (copy.lines[0].customFields as Record<string, unknown>).appliedPriceRule = 'erp';
+        await setOrderLinePrices(
+            createRequestContext({ pricesIncludeTax: false }),
+            strategy,
+            copy,
+            [
+                {
+                    line: copy.lines[0],
+                    variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+                },
+            ],
             {
-                line: copy.lines[0],
-                variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+                linePrices: new Map([
+                    [
+                        String(copy.lines[0].id),
+                        { orderLineId: copy.lines[0].id, price: 2470, priceIncludesTax: false },
+                    ],
+                ]),
             },
-        ]);
+        );
         expect(copy.lines[0].quotedLinePrice).toBe(2470);
         expect(o.lines[0].customFields).toEqual({ appliedPriceRule: null });
 
@@ -344,7 +386,8 @@ describe('storeOrderPriceSnapshot()', () => {
             lines: [line({ orderLineId: undefined })],
             shippingLines: [
                 {
-                    shippingLineId: undefined,
+                    // A mock Order has no ID to match on
+                    shippingLineId: undefined as unknown as ID,
                     price: 500,
                     priceWithTax: 595,
                     discounts: [],

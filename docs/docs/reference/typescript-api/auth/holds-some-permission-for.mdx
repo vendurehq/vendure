@@ -2,7 +2,7 @@
 title: "HoldsSomePermissionFor"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/common/permission-coverage.ts" sourceLine="174" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-coverage.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
 
 Whether the source holds any permission at all for the target, such as an administrator who may
 see that a Store exists. The source is usually the session user of a [RequestContext](/reference/typescript-api/request/request-context#requestcontext):
@@ -11,11 +11,11 @@ see that a Store exists. The source is usually the session user of a [RequestCon
 
 ```ts
 const user = ctx.session?.user;
-const canSeeStore = !!user && holdsSomePermissionFor(user, { storeId });
+const canSeeStore = !!user && holdsSomePermissionFor(user, { kind: 'store', storeId });
 ```
 
 ```ts title="Signature"
-function holdsSomePermissionFor(source: ScopedPermissions, target: PermissionTarget): boolean
+function holdsSomePermissionFor(source: ScopedPermissions, target: EntityOwner): boolean
 ```
 Parameters
 
@@ -25,5 +25,5 @@ Parameters
 
 ### target
 
-<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`} />
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>`} />
 

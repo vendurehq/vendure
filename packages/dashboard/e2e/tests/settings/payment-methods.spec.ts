@@ -205,6 +205,74 @@ test.describe('Payment method eligibility checker', () => {
     });
 });
 
+// A payment method can be limited to Markets and to Sales Channels; empty lists offer it everywhere
+test.describe('Payment method availability', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const methodName = 'Availability Payment';
+
+    const detailPage = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: `/payment-methods/new?store=${DEFAULT_STORE_ID}`,
+            pathPrefix: '/payment-methods/',
+            newTitle: 'New payment method',
+        });
+
+    test('limits a new payment method to a Sales Channel and a Market', async ({ page }) => {
+        const dp = detailPage(page);
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Name', methodName);
+        await dp.fillInput('Code', 'e2e-availability-payment');
+        await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+        await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+        await saveScreenshot(page, 'payment-method-availability-empty');
+
+        await page.getByRole('combobox', { name: 'Select sales channels' }).click();
+        const salesChannel = page
+            .getByRole('dialog', { name: 'Search sales channels...' })
+            .getByRole('option')
+            .first();
+        const salesChannelCode = (await salesChannel.innerText()).trim();
+        await salesChannel.click();
+        await page.keyboard.press('Escape');
+        await page.getByRole('combobox', { name: 'Select markets' }).click();
+        const market = page.getByRole('dialog', { name: 'Search markets...' }).getByRole('option').first();
+        const marketCode = (await market.innerText()).trim();
+        await market.click();
+        await page.keyboard.press('Escape');
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created payment method/);
+        await dp.expectNavigatedToExisting();
+
+        await page.reload();
+        // The chosen Market and Sales Channel each show as a chip; their codes may be the same
+        const form = page.locator('form');
+        const chosen = [salesChannelCode, marketCode];
+        for (const code of new Set(chosen)) {
+            await expect(form.getByText(code, { exact: true })).toHaveCount(
+                chosen.filter(c => c === code).length,
+            );
+        }
+        await saveScreenshot(page, 'payment-method-availability-limited');
+    });
+
+    test('deletes the payment method', async ({ page }) => {
+        const lp = new BaseListPage(page, {
+            path: '/payment-methods',
+            title: 'Payment Methods',
+            newButtonLabel: 'New Payment Method',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(methodName);
+        await lp.expectOnlyRows(methodName);
+        await lp.bulkDelete('all');
+        await lp.expectSuccessToast();
+    });
+});
+
 // OSS-2005 — a global administrator picks the Store of a new payment method on its page
 test.describe('The Store of a new payment method', () => {
     const stamp = Date.now();
@@ -221,7 +289,7 @@ test.describe('The Store of a new payment method', () => {
     test.afterAll(async () => {
         if (paymentMethodId) {
             await fixtures.gql(
-                `mutation ($id: ID!) { deletePaymentMethod(id: $id, force: true) { result } }`,
+                `mutation ($id: ID!) { deletePaymentMethod(id: $id) { result } }`,
                 { id: paymentMethodId },
                 storeCode,
             );

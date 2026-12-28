@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import { sharedDefaultCode } from '../../../../common/prices/price-list-input.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import {
     columnCells,
@@ -19,7 +20,6 @@ import {
     type EditorVariant,
 } from './price-editor-cells.js';
 import { cellKey, type Draft } from './price-editor-drafts.js';
-import { sharedDefaultCode } from './price-list-input.js';
 
 const eu = { kind: 'STORE', storeId: 'eu', sellerId: null } as const;
 const global = { kind: 'GLOBAL', storeId: null, sellerId: null } as const;

@@ -8,7 +8,7 @@ describe('resolveEffectiveStockSettings', () => {
     it('resolves INHERIT to the Store track-inventory value', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
-            useGlobalOutOfStockThreshold: false,
+            useStoreOutOfStockThreshold: false,
             outOfStockThreshold: 0,
             ...loaded,
         });
@@ -19,7 +19,7 @@ describe('resolveEffectiveStockSettings', () => {
     it('resolves INHERIT to the Store value when the Store does not track', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
-            useGlobalOutOfStockThreshold: false,
+            useStoreOutOfStockThreshold: false,
             outOfStockThreshold: 0,
             storeTrackInventory: false,
             storeOutOfStockThreshold: 5,
@@ -31,7 +31,7 @@ describe('resolveEffectiveStockSettings', () => {
         expect(
             resolveEffectiveStockSettings({
                 trackInventory: 'TRUE',
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: 0,
                 storeTrackInventory: false,
                 storeOutOfStockThreshold: 5,
@@ -40,7 +40,7 @@ describe('resolveEffectiveStockSettings', () => {
         expect(
             resolveEffectiveStockSettings({
                 trackInventory: 'FALSE',
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: 0,
                 ...loaded,
             }).effectiveTrackInventory,
@@ -50,7 +50,7 @@ describe('resolveEffectiveStockSettings', () => {
     it('leaves the inherited value undefined until the Store loads', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
-            useGlobalOutOfStockThreshold: false,
+            useStoreOutOfStockThreshold: false,
             outOfStockThreshold: 3,
             storeTrackInventory: undefined,
             storeOutOfStockThreshold: undefined,
@@ -62,7 +62,7 @@ describe('resolveEffectiveStockSettings', () => {
     it('displays the variant threshold and enables the input when not inheriting', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
-            useGlobalOutOfStockThreshold: false,
+            useStoreOutOfStockThreshold: false,
             outOfStockThreshold: 12,
             ...loaded,
         });
@@ -73,7 +73,7 @@ describe('resolveEffectiveStockSettings', () => {
     it("displays the Store's threshold and disables the input when inheriting", () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
-            useGlobalOutOfStockThreshold: true,
+            useStoreOutOfStockThreshold: true,
             // The variant's own value is preserved but not shown while inheriting.
             outOfStockThreshold: 12,
             ...loaded,
@@ -86,7 +86,7 @@ describe('resolveEffectiveStockSettings', () => {
         expect(
             resolveEffectiveStockSettings({
                 trackInventory: 'INHERIT',
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: null,
                 ...loaded,
             }).displayedThreshold,
@@ -94,7 +94,7 @@ describe('resolveEffectiveStockSettings', () => {
         expect(
             resolveEffectiveStockSettings({
                 trackInventory: 'INHERIT',
-                useGlobalOutOfStockThreshold: true,
+                useStoreOutOfStockThreshold: true,
                 outOfStockThreshold: 12,
                 storeTrackInventory: undefined,
                 storeOutOfStockThreshold: undefined,
@@ -111,7 +111,7 @@ describe('effectiveThreshold', () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
-                useGlobalOutOfStockThreshold: true,
+                useStoreOutOfStockThreshold: true,
                 storeOutOfStockThreshold: 3,
             }).effectiveThreshold,
         ).toBe(3);
@@ -121,7 +121,7 @@ describe('effectiveThreshold', () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
-                useGlobalOutOfStockThreshold: true,
+                useStoreOutOfStockThreshold: true,
                 storeOutOfStockThreshold: undefined,
             }).effectiveThreshold,
         ).toBeUndefined();
@@ -131,7 +131,7 @@ describe('effectiveThreshold', () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 storeOutOfStockThreshold: undefined,
             }).effectiveThreshold,
         ).toBe(7);
@@ -143,7 +143,7 @@ describe('effectiveThreshold', () => {
                 resolveEffectiveStockSettings({
                     ...base,
                     outOfStockThreshold,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     storeOutOfStockThreshold: 3,
                 }).effectiveThreshold,
             ).toBe(0);

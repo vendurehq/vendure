@@ -18,7 +18,7 @@ export type StoreStockSetting = 'trackInventory' | 'outOfStockThreshold';
  * This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
  * {@link Store} changes. `trackInventory` is the default for every ProductVariant and StockLevel
  * set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
- * `useGlobalOutOfStockThreshold`, so which of the Store's variants are in stock can change.
+ * `useStoreOutOfStockThreshold`, so which of the Store's variants are in stock can change.
  * Search plugins subscribe to it to reindex the Store.
  *
  * It is only fired when a value actually changes. `changed` lists the settings which changed;

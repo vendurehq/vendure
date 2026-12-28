@@ -18,6 +18,7 @@ import {
     deleteProductVariantDocument,
     removeOptionGroupFromProductDocument,
     updateProductVariantsDocument,
+    deleteProductOptionDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
@@ -727,15 +728,6 @@ const updateProductOptionDocument = graphql(`
             code
             name
             groupId
-        }
-    }
-`);
-
-const deleteProductOptionDocument = graphql(`
-    mutation DeleteProductOption($id: ID!) {
-        deleteProductOption(id: $id) {
-            result
-            message
         }
     }
 `);

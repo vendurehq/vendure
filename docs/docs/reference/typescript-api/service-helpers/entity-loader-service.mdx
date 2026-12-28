@@ -1,0 +1,37 @@
+---
+title: "EntityLoaderService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/entity-loader/entity-loader.service.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+
+Loads entities by id in a batch. The ids requested in the same tick of the event loop are
+fetched with one query, and the entities are cached for the lifetime of the [RequestContext](/reference/typescript-api/request/request-context#requestcontext),
+so that a list of N parents costs one query and not N.
+
+The loader reads the entity as the repository finds it. It applies no channel, Store or owner
+scope, so the caller checks that the current context may read what it returns.
+
+*Example*
+
+```ts
+const seller = await this.entityLoader.byId(ctx, Seller).load(sellerId);
+```
+
+```ts title="Signature"
+class EntityLoaderService {
+    constructor(connection: TransactionalConnection, requestContextCache: RequestContextCacheService)
+    byId(ctx: RequestContext, entity: Type<T>, options: EntityLoaderOptions<T> = {}) => DataLoader<ID, T | undefined, string>;
+}
+```
+
+<div className="members-wrapper">
+
+### byId
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, options: <a href='/reference/typescript-api/service-helpers/entity-loader-options#entityloaderoptions'>EntityLoaderOptions</a><T> = {}) => DataLoader<<a href='/reference/typescript-api/common/id#id'>ID</a>, T | undefined, string>`}   />
+
+Returns the request-cached loader of an entity type. `load(id)` resolves to the entity, or to
+`undefined` if no entity has the id.
+
+
+</div>

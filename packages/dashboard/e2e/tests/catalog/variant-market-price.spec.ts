@@ -1,6 +1,7 @@
 import { type Browser, type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
+import { chooseOption } from '../../utils/base-ui-popups.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -60,18 +61,9 @@ test.describe('Market price of a variant', () => {
     }
 
     async function setSharedPrice(price: number) {
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                upsertPriceListEntries(priceListId: $id, entries: $entries) { id }
-            }`,
-            {
-                id: sharedListId,
-                entries: [variantId, raceVariantId].map(id => ({
-                    productVariantId: id,
-                    type: 'FIXED_PRICE',
-                    price,
-                })),
-            },
+        await fixtures.upsertPriceListEntries(
+            sharedListId,
+            [variantId, raceVariantId].map(id => ({ productVariantId: id, type: 'FIXED_PRICE', price })),
         );
     }
 
@@ -89,15 +81,9 @@ test.describe('Market price of a variant', () => {
                 },
             },
         );
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                upsertPriceListEntries(priceListId: $id, entries: $entries) { id }
-            }`,
-            {
-                id: createPriceList.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price }],
-            },
-        );
+        await fixtures.upsertPriceListEntries(createPriceList.id, [
+            { productVariantId: variantId, type: 'FIXED_PRICE', price },
+        ]);
         return createPriceList.id as string;
     }
 
@@ -112,13 +98,13 @@ test.describe('Market price of a variant', () => {
         return dialog;
     }
 
-    async function chooseMarket(page: Page, marketId: string, store = storeId) {
+    async function chooseMarket(page: Page, marketCode: string, store = storeCode) {
         const dialog = page.getByTestId('market-price-dialog');
         const storeSelect = dialog.getByLabel('Store', { exact: true });
         if (await storeSelect.isVisible()) {
-            await storeSelect.selectOption(store);
+            await chooseOption(storeSelect, store);
         }
-        await dialog.getByLabel('Market', { exact: true }).selectOption(marketId);
+        await chooseOption(dialog.getByLabel('Market', { exact: true }), new RegExp(`^${marketCode} · `));
     }
 
     const destination = (page: Page, name: string) =>
@@ -293,7 +279,7 @@ test.describe('Market price of a variant', () => {
 
     test('sets an Austrian price and keeps Germany on the shared price', async ({ page }) => {
         const dialog = await openDialog(page);
-        await chooseMarket(page, markets.at);
+        await chooseMarket(page, `${storeCode}-at`);
         await expect(dialog.getByTestId('market-price-reach')).toContainText(
             'Only buyers in Austria pay this price',
         );
@@ -316,6 +302,18 @@ test.describe('Market price of a variant', () => {
         await expect(dialog.getByTestId('market-price-assumptions')).toContainText(
             'It does not check which Market a storefront sends buyers to',
         );
+        // The amount is read as the other price inputs read it: a decimal comma, and thousands
+        // separators in either style
+        for (const [typed, estimate] of [
+            ['12,50', '€12.50'],
+            ['1,234.50', '€1,234.50'],
+            ['1.234,50', '€1,234.50'],
+        ]) {
+            await dialog.getByLabel(/^Price in /).fill(typed);
+            await expect(austria.getByTestId('buyer-price').nth(1)).toContainText(estimate);
+        }
+        await dialog.getByLabel(/^Price in /).fill('109');
+        await expect(austria.getByTestId('buyer-price').nth(1)).toContainText('€109.00');
         await saveScreenshot(page, 'oss-2001-market-price-before-save', { fullPage: false });
 
         await dialog.getByRole('button', { name: 'Save Market price' }).click();
@@ -344,7 +342,7 @@ test.describe('Market price of a variant', () => {
     test('keeps the Austrian price when the shared price goes up', async ({ page }) => {
         await setSharedPrice(12000);
         const dialog = await openDialog(page);
-        await chooseMarket(page, markets.at);
+        await chooseMarket(page, `${storeCode}-at`);
         await expect(dialog.getByLabel(/^Price in /)).toHaveValue('109.00');
         const austria = destination(page, 'Austria').getByTestId('buyer-price').first();
         await expect(austria).toContainText('€109.00');
@@ -358,12 +356,12 @@ test.describe('Market price of a variant', () => {
 
     test('links to separate Market setup when the Market sells to several countries', async ({ page }) => {
         const dialog = await openDialog(page);
-        await chooseMarket(page, markets.dach, sharedStoreId);
+        await chooseMarket(page, `${sharedStoreCode}-dach`, sharedStoreCode);
         const shared = dialog.getByTestId('market-price-shared-market');
         await expect(shared).toContainText('A price for this Market applies in all of them');
         await expect(shared.getByRole('link', { name: 'Add a Market' })).toHaveAttribute(
             'href',
-            new RegExp(`/markets/new\\?storeId=${sharedStoreId}&variantId=${variantId}`),
+            new RegExp(`/markets/new\\?store=${sharedStoreId}&variantId=${variantId}`),
         );
         await expect(shared.getByRole('link', { name: `Markets of ${sharedStoreCode}` })).toHaveAttribute(
             'href',
@@ -395,7 +393,7 @@ test.describe('Market price of a variant', () => {
         );
         try {
             const dialog = await openDialog(page);
-            await chooseMarket(page, markets.at);
+            await chooseMarket(page, `${storeCode}-at`);
             const conflicts = dialog.getByTestId('market-price-conflict');
             await expect(conflicts).toHaveCount(2);
             await expect(conflicts.nth(0)).toContainText(`e2e-wholesale-${suffix}`);
@@ -438,13 +436,13 @@ test.describe('Market price of a variant', () => {
     }) => {
         // Germany has no Market price yet: both saves create its list, and only one keeps the price.
         const dialog = await openDialog(page, raceVariantId);
-        await chooseMarket(page, markets.de);
+        await chooseMarket(page, `${storeCode}-de`);
         await dialog.getByLabel(/^Price in /).fill('98');
         await expect(dialog.getByRole('button', { name: 'Save Market price' })).toBeEnabled();
 
         await inSecondPage(browser, async other => {
             const otherDialog = await openDialog(other, raceVariantId);
-            await chooseMarket(other, markets.de);
+            await chooseMarket(other, `${storeCode}-de`);
             await otherDialog.getByLabel(/^Price in /).fill('99');
             await otherDialog.getByRole('button', { name: 'Save Market price' }).click();
             await expect(other.getByText('Market price saved')).toBeVisible();
@@ -468,7 +466,7 @@ test.describe('Market price of a variant', () => {
 
     test('shows the fallback before the Austrian price is removed', async ({ page }) => {
         const dialog = await openDialog(page);
-        await chooseMarket(page, markets.at);
+        await chooseMarket(page, `${storeCode}-at`);
         await dialog.getByRole('button', { name: 'Remove Market price' }).click();
         await expect(dialog.getByTestId('market-price-removal')).toBeVisible();
         const austria = destination(page, 'Austria').getByTestId('buyer-price');
@@ -492,7 +490,7 @@ test.describe('Market price of a variant', () => {
         const { page, close } = await fixtures.signIn(browser, email);
         try {
             const dialog = await openDialog(page);
-            await chooseMarket(page, markets.gb);
+            await chooseMarket(page, `${storeCode}-gb`);
             await expect(dialog).toContainText('Your role cannot create price lists');
             await expect(dialog).toContainText(`Ask an administrator who manages prices in ${storeCode}`);
             await dialog.getByLabel(/^Price in /).fill('95');

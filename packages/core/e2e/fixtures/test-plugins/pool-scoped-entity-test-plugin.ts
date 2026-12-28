@@ -10,7 +10,7 @@ import {
     PermissionDefinition,
     PluginCommonModule,
     PoolScoped,
-    PoolScopedColumn,
+    PoolScopedColumns,
     RequestContext,
     restrictToVisibleInStore,
     Store,
@@ -28,7 +28,7 @@ export const readPoolBuyerAccounts = new PermissionDefinition({ name: 'ReadPoolB
 /**
  * A pool-scoped plugin entity.
  */
-@PoolScopedColumn()
+@PoolScopedColumns()
 @Entity()
 export class BuyerAccount extends VendureEntity implements PoolScoped {
     constructor(input?: DeepPartial<BuyerAccount>) {

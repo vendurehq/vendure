@@ -28,10 +28,6 @@ Promise.all([downloadIntrospectionSchema('admin'), downloadIntrospectionSchema('
                 Money: 'number',
             },
         };
-        const e2eConfig = {
-            ...config,
-            skipTypename: true,
-        };
         const disableEsLintPlugin = { add: { content: '/* eslint-disable */' } };
         const graphQlErrorsPlugin = path.join(__dirname, './plugins/graphql-errors-plugin.js');
         const commonPlugins = [disableEsLintPlugin, 'typescript'];

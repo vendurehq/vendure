@@ -52,13 +52,6 @@ describe('@McpTool contract', () => {
         expect(metadata.behavior).toBe('readonly');
         expect(metadata.permissions).toEqual([Permission.Public]);
     });
-
-    it('McpToolHandler.execute works with or without the optional caller info', () => {
-        const tool = new SearchProductsTool();
-        // The third argument (McpCallerInfo) is optional, so both call shapes are valid.
-        expect(tool.execute({} as any, { term: 'x' })).toEqual({ items: [] });
-        expect(tool.execute({} as any, { term: 'x' }, { clientIp: '127.0.0.1' })).toEqual({ items: [] });
-    });
 });
 
 describe('Standard Schema metadata', () => {

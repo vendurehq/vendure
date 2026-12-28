@@ -5,11 +5,15 @@ import pc from 'picocolors';
 import semver from 'semver';
 
 import { OLDEST_NON_EOL_NODE_MAJOR, REQUIRED_NODE_VERSION, SELF_HOSTING_GUIDE_URL } from './constants.js';
+import type { CreateExtension } from './create-extension.js';
 import { CreateError, toCreateError } from './errors.js';
+import { refuseExistingProject } from './existing-project.js';
 import {
     buildProgram,
     isInteractive,
+    parseSetFlags,
     RawCreateFlags,
+    refuseExtensionFlags,
     resolveCreateOptions,
     resolveLogLevel,
 } from './options.js';
@@ -21,6 +25,8 @@ import { CliLogLevel } from './types.js';
 export interface MainContext {
     version: string;
     assetsDir: string;
+    /** The implementation compiled into this build, if any. */
+    extension?: CreateExtension;
     cwd?: string;
     env?: NodeJS.ProcessEnv;
     stdout?: NodeJS.WritableStream;
@@ -35,8 +41,10 @@ export async function main(argv: string[], context: MainContext): Promise<number
     const stdout = context.stdout ?? process.stdout;
     const stderr = context.stderr ?? process.stderr;
     const env = context.env ?? process.env;
+    const cwd = context.cwd ?? process.cwd();
+    const { extension } = context;
     const json = argv.includes('--json');
-    const program = buildProgram(context.version)
+    const program = buildProgram(context.version, { hasExtension: !!extension })
         .exitOverride()
         .configureOutput({
             writeOut: text => (json ? stderr : stdout).write(text),
@@ -70,20 +78,35 @@ export async function main(argv: string[], context: MainContext): Promise<number
         logLevel = resolveLogLevel(flags);
         checkNodeVersion(process.version, stderr);
 
+        if (!extension) {
+            refuseExtensionFlags(flags);
+        } else if (flags.list) {
+            stdout.write(JSON.stringify((await extension.list?.()) ?? {}, null, 2) + '\n');
+            return 0;
+        }
+        // Before the prompts, so nobody answers them for nothing.
+        refuseExistingProject(path.resolve(cwd, projectDirectory ?? '.'));
+        let answers = extension?.parseAnswers(parseSetFlags(flags.set)) ?? {};
+
         const presets = readPresetCatalog(context.assetsDir);
         interactive = isInteractive(flags);
         if (interactive) {
             intro(`Let's create a ${pc.blue(pc.bold('Vendure App'))} ✨ ${pc.dim(`v${context.version}`)}`);
-            ({ projectDirectory, flags } = await promptForMissing(projectDirectory, flags, presets));
+            ({ projectDirectory, flags, answers } = await promptForMissing(projectDirectory, flags, presets, {
+                extension,
+                answers,
+            }));
         }
         const options = resolveCreateOptions(projectDirectory, flags, {
-            cwd: context.cwd ?? process.cwd(),
+            cwd,
             userAgent: env.npm_config_user_agent,
             presets,
+            answers,
         });
         const result = await runCreate(options, {
             createVersion: context.version,
             assetsDir: context.assetsDir,
+            extension,
             logLevel,
             reporter: interactive ? clackReporter() : streamReporter(stderr, logLevel),
             projectDirArg: projectDirectory ?? options.projectDir,
@@ -92,10 +115,15 @@ export async function main(argv: string[], context: MainContext): Promise<number
         if (json) {
             stdout.write(JSON.stringify(result, null, 2) + '\n');
         } else if (interactive) {
+            if (result.message) {
+                note(result.message);
+            }
             note(result.next.map(line => pc.cyan(line)).join('\n'), 'Next steps');
             outro(`Created ${pc.green(options.name)}. Happy hacking!`);
         } else if (logLevel !== 'silent') {
-            stderr.write(`\nCreated ${options.name}. Next:\n${result.next.map(l => `  ${l}`).join('\n')}\n`);
+            const message = result.message ? `\n\n${result.message}\n\n` : ' ';
+            const next = result.next.map(line => '  ' + line).join('\n');
+            stderr.write(`\nCreated ${options.name}.${message}Next:\n${next}\n`);
         }
         return 0;
     } catch (e) {

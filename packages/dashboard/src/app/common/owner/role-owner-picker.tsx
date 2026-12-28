@@ -1,0 +1,89 @@
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
+
+import { EnumSelect } from '../enum-select.js';
+import { scopeKey } from '../role-assignment/role-assignment-scopes.js';
+
+import { RoleOwnerLabel } from './role-owner-label.js';
+import { RoleOwnerKind } from './role-owner.js';
+import { ScopeEntityCombobox } from './scope-entity-combobox.js';
+import { useScopeEntityPages } from './use-scope-entity-pages.js';
+
+export interface RoleOwnerPickerProps {
+    owner: RoleScope | undefined;
+    onKindChange: (kind: RoleOwnerKind) => void;
+    onChange: (owner: RoleScope) => void;
+    /** The owner kinds offered, in this order. All three by default. One kind needs no kind select. */
+    kinds?: readonly RoleOwnerKind[];
+    /** The Stores offered: every Store by default, or these ids. */
+    storeIds?: 'ALL' | string[];
+    /** The Sellers offered: every Seller by default, or these ids. */
+    sellerIds?: 'ALL' | string[];
+}
+
+const ALL_OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE', 'SELLER'];
+
+/**
+ * Picks the owner of a new Role, or of another new record: shared, a Store or a Seller. A select
+ * picks the kind and a searchable, paged list picks the Store or Seller.
+ */
+export function RoleOwnerPicker({
+    owner,
+    onKindChange,
+    onChange,
+    kinds = ALL_OWNER_KINDS,
+    storeIds = 'ALL',
+    sellerIds = 'ALL',
+}: Readonly<RoleOwnerPickerProps>) {
+    const { t } = useLingui();
+    const [search, setSearch] = useState('');
+    const kind = owner?.kind ?? kinds[0];
+    const kindLabels: Record<RoleOwnerKind, string> = {
+        GLOBAL: t`Shared`,
+        STORE: t`A Store`,
+        SELLER: t`A Seller`,
+    };
+    const entityKind = kind === 'GLOBAL' ? undefined : kind;
+    const ids = entityKind === 'SELLER' ? sellerIds : storeIds;
+    const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids, search });
+    const picked = owner && (owner.storeId || owner.sellerId) ? owner : undefined;
+
+    return (
+        <div className="flex flex-col gap-2" data-testid="role-owner-picker">
+            {kinds.length > 1 && (
+                <EnumSelect
+                    ariaLabel={t`Owner`}
+                    value={kind}
+                    options={
+                        Object.fromEntries(kinds.map(option => [option, kindLabels[option]])) as Record<
+                            RoleOwnerKind,
+                            string
+                        >
+                    }
+                    onChange={next => {
+                        setSearch('');
+                        onKindChange(next);
+                    }}
+                />
+            )}
+            {entityKind && (
+                <div className="flex items-center gap-2">
+                    <ScopeEntityCombobox
+                        kind={entityKind}
+                        options={items}
+                        pickedKeys={new Set(picked ? [scopeKey(picked)] : [])}
+                        onSelect={onChange}
+                        search={search}
+                        onSearchChange={setSearch}
+                        closeOnSelect
+                        {...list}
+                    />
+                    <span className="text-sm" data-testid="role-owner-picked">
+                        {picked ? <RoleOwnerLabel owner={picked} /> : <Trans>None picked</Trans>}
+                    </span>
+                </div>
+            )}
+        </div>
+    );
+}

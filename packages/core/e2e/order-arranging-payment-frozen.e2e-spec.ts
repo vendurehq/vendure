@@ -119,7 +119,9 @@ describe('An Order in ArrangingPayment', () => {
             input: { firstName: 'Frozen', lastName: 'Checkout', emailAddress },
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-        await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         // A surcharge added in the cart, to check that it can't be removed in ArrangingPayment
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const withSurcharge = await server.app
@@ -281,7 +283,9 @@ describe('An Order in ArrangingPayment', () => {
             input: { streetLine1: '4 Guest Street', countryCode: 'GB' },
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-        await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });

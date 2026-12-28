@@ -2,13 +2,13 @@
 title: "TaxCategoryService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/tax-category.service.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/tax-category.service.ts" sourceLine="30" packageName="@vendure/core" />
 
 Contains methods relating to [TaxCategory](/reference/typescript-api/entities/tax-category#taxcategory) entities.
 
 ```ts title="Signature"
 class TaxCategoryService {
-    constructor(connection: TransactionalConnection, eventBus: EventBus, listQueryBuilder: ListQueryBuilder)
+    constructor(connection: TransactionalConnection, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, customFieldRelationService: CustomFieldRelationService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<TaxCategory>) => Promise<PaginatedList<TaxCategory>>;
     findOne(ctx: RequestContext, taxCategoryId: ID) => Promise<TaxCategory | undefined>;
     create(ctx: RequestContext, input: CreateTaxCategoryInput) => Promise<TaxCategory>;

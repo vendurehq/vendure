@@ -11,7 +11,7 @@ when an explicit buyer is checked outside the Shop API.
 ```ts title="Signature"
 interface PurchasableStatus {
     isPurchasable: boolean;
-    reason?: NotPurchasableReason;
+    reason?: NotPurchasableCause;
     detail?: string;
 }
 ```
@@ -25,7 +25,7 @@ interface PurchasableStatus {
 
 ### reason
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablecause'>NotPurchasableCause</a>`}   />
 
 
 ### detail

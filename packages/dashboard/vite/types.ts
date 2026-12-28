@@ -54,9 +54,8 @@ export type TransformTsConfigPathMappingsFn = (params: {
  *             // "loading" phase is when the compiled Vendure code is being loaded by
  *             // the plugin, in order to introspect the configuration of your app.
  *             if (phase === 'loading') {
- *                 return patterns.map((p) =>
- *                     p.replace('libs/', '').replace(/.ts$/, '.js'),
- *                 );
+ *                 // Targets that name a `.ts` file are renamed to the compiled `.js` file for you.
+ *                 return patterns.map((p) => p.replace('libs/', ''));
  *             }
  *             return patterns;
  *         },

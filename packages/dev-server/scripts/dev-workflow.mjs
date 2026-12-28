@@ -279,7 +279,7 @@ async function buildPrerequisites(env) {
         '@vendure/core',
         '@vendure/cli',
         '@vendure/asset-server-plugin',
-        '@vendure/email-plugin',
+        '@vendure/email',
         '@vendure/mcp-plugin',
     ];
 

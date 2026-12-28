@@ -10,7 +10,7 @@ export const revertMigrationDefinition = defineCommand({
     description: 'Revert the last applied database migration',
     keywords: ['undo', 'rollback', 'database'],
     behavior: 'destructive',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     consents: {
         revertMigration:
             'Revert the last applied migration. This can drop columns and tables, and the data in them.',

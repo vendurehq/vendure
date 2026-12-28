@@ -1,4 +1,6 @@
-import { marketPriceListCodes } from '../../_product-variants/components/market-price/dedicated-list.js';
+import { marketPriceListCodes } from '../../../../common/prices/market-price/dedicated-list.js';
+import { MAX_PRICE_COLUMNS } from '../../../../common/prices/price-editor-search.js';
+import type { PriceStores, VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import {
     comparePrices,
     type EntryRead,
@@ -7,11 +9,9 @@ import {
     marketReach,
     type MarketReach,
     type PriceRow,
-} from '../../_product-variants/utils/variant-prices.js';
-import type { PriceStores, VariantPriceList } from '../hooks/use-variant-price-lists.js';
+} from '../../../../common/prices/variant-prices.js';
 
 import { cellKey, parseValue, type Draft } from './price-editor-drafts.js';
-import { MAX_PRICE_COLUMNS } from './price-editor-search.js';
 
 /** A stored entry of a variant, as the editor reads it. */
 export interface EditorEntry {

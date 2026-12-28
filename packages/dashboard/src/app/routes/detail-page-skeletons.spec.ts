@@ -158,9 +158,25 @@ function jsxAttribute(node: ts.JsxOpeningLikeElement, name: string): string | un
 }
 
 /**
+ * Whether an `&&` only asks for a saved entity (`!creatingNewEntity && entity && ...`), which
+ * every page with a skeleton has: a create page loads no entity.
+ */
+function onlyAsksForEntity(node: ts.Node): boolean {
+    const isEntityCheck = (condition: ts.Node): boolean =>
+        isAnd(condition)
+            ? isEntityCheck(condition.left) && isEntityCheck(condition.right)
+            : ['!creatingNewEntity', 'entity'].includes(condition.getText());
+    return isAnd(node) && isEntityCheck(node.left);
+}
+
+function isAnd(node: ts.Node): node is ts.BinaryExpression {
+    return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+}
+
+/**
  * The `PageBlock`s a source file renders, in source order. A block is
- * conditional when anything but JSX lies between it and its parent element
- * (`{cond && <PageBlock>}`, a ternary, a render prop).
+ * conditional when anything but JSX or a check for the entity lies between it and
+ * its parent element (`{cond && <PageBlock>}`, a ternary, a render prop).
  */
 function pageBlocks(source: ts.SourceFile): Block[] {
     const blocks: Block[] = [];
@@ -177,7 +193,11 @@ function pageBlocks(source: ts.SourceFile): Block[] {
                 let parent = node.parent;
                 let conditional = false;
                 while (parent && !ts.isJsxElement(parent) && !ts.isJsxFragment(parent)) {
-                    if (!ts.isParenthesizedExpression(parent)) {
+                    if (
+                        !ts.isParenthesizedExpression(parent) &&
+                        !ts.isJsxExpression(parent) &&
+                        !onlyAsksForEntity(parent)
+                    ) {
                         conditional = true;
                     }
                     parent = parent.parent;

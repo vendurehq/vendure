@@ -55,8 +55,7 @@ function optionsFor(name: string, overrides: Partial<CreateOptions> = {}): Creat
         packageManager: 'npm',
         storefront: null,
         preset: { name: 'uk', options: {} },
-        scenario: null,
-        features: [],
+        answers: {},
         // Agent files have their own spec; these tests cover the project files.
         agents: [],
         install: true,
@@ -112,6 +111,10 @@ describe('runCreate() with a storefront', () => {
             "VENDURE_SHOP_API_URL='http://localhost:3000/shop-api'",
         );
         expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf-8')).toContain('.env.local');
+        expect(fs.readFileSync(path.join(root, 'apps/server/.gitignore'), 'utf-8')).toContain(
+            '**/.vendure-cloud/*\n!**/.vendure-cloud/project.json',
+        );
+        expect(fs.readFileSync(path.join(root, 'README.md'), 'utf-8')).toContain('SUPERADMIN_PASSWORD');
     });
 });
 
@@ -138,7 +141,7 @@ describe('runCreate() when the install fails', () => {
         expect(error?.fix).toContain('Your choices are kept in .vendure/create.json.');
         expect(error?.fix).not.toContain('agent files');
         expect(readJson(path.join(options.projectDir, CREATE_RECORD_PATH))).toMatchObject({
-            preset: { name: 'uk', options: {} },
+            seed: { regions: [{ preset: 'uk', options: {} }] },
         });
         expect(events.slice(0, 3)).toEqual([
             'start: Writing the project in ' + options.projectDir,

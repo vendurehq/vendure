@@ -135,3 +135,46 @@ export function getSettingsLevelGroups(
 export function getSettingsLandingItem(groups: SettingsLevelGroup[]): NavMenuItem | undefined {
     return groups[0]?.entries[0]?.item;
 }
+
+/** G S opens Settings. The Settings entry is drawn by the sidebar, not registered in the nav config. */
+export const SETTINGS_SHORTCUT = 's';
+
+/**
+ * The Settings entry of the main level as a nav item: it opens the first Settings page the admin
+ * may see, and G S opens it. Undefined when the admin may see no Settings page.
+ */
+export function getSettingsEntryItem(
+    groups: SettingsLevelGroup[],
+    title = /* i18n*/ 'Settings',
+): NavMenuItem | undefined {
+    const landing = getSettingsLandingItem(groups);
+    return (
+        landing && {
+            id: BUILT_IN_NAV_SECTION_IDS.Settings,
+            title,
+            url: landing.url,
+            shortcut: SETTINGS_SHORTCUT,
+        }
+    );
+}
+
+/**
+ * The entries whose shortcuts work with G: the main level, the Settings entry and the pages of the
+ * Settings level. `resolved` has the permissions applied, `registered` is the nav config.
+ */
+export function getNavigationShortcutEntries(
+    resolved: ReadonlyArray<NavMenuSection | NavMenuItem>,
+    registered: ReadonlyArray<NavMenuSection | NavMenuItem>,
+): Array<NavMenuSection | NavMenuItem> {
+    const groups = getSettingsLevelGroups(
+        resolved.filter(entry => entry.placement === 'bottom'),
+        registered,
+    );
+    const settingsSection = resolved.find(entry => entry.id === BUILT_IN_NAV_SECTION_IDS.Settings);
+    const settingsEntry = getSettingsEntryItem(groups, settingsSection?.title);
+    return [
+        ...resolved.filter(entry => entry.placement === 'top'),
+        ...(settingsEntry ? [settingsEntry] : []),
+        ...groups.flatMap(group => group.entries.map(({ item }) => item)),
+    ];
+}

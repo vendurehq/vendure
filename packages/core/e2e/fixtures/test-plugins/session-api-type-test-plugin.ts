@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { Mutation, Resolver } from '@nestjs/graphql';
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     Allow,
     ApiKeyService,
@@ -144,7 +144,12 @@ export class SessionApiTypeTestController {
         const result = await this.apiKeyService.create(
             ctx,
             {
-                roleIds: [(await this.roleService.getRoleEditorRole(ctx)).id],
+                roleAssignments: [
+                    {
+                        roleId: (await this.roleService.getRoleEditorRole(ctx)).id,
+                        scope: { kind: OwnerKind.GLOBAL },
+                    },
+                ],
                 translations: [{ languageCode: LanguageCode.en, name }],
             },
             ctx.activeUserId,
@@ -192,7 +197,12 @@ export class ShopApiKeyTestResolver {
         const result = await this.apiKeyService.create(
             ctx,
             {
-                roleIds: [(await this.roleService.getRoleEditorRole(ctx)).id],
+                roleAssignments: [
+                    {
+                        roleId: (await this.roleService.getRoleEditorRole(ctx)).id,
+                        scope: { kind: OwnerKind.GLOBAL },
+                    },
+                ],
                 translations: [{ languageCode: LanguageCode.en, name: 'Shop-context key' }],
             },
             ctx.activeUserId,

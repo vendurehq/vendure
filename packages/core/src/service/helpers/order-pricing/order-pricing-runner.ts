@@ -1,20 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { idKey } from '@vendure/common/lib/shared-utils';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
 import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
-import { applyRoundingPartLimit } from '../../../common/order-pricing/rounding-part-limit';
 import {
     addStrategyPartsToUnitPrices,
     markStrategyDiscounts,
     markStrategyParts,
     OwnedParts,
     ownedParts,
-    quotedParts,
     strategyPartViolations,
     withoutStrategyParts,
 } from '../../../common/order-pricing/strategy-parts';
@@ -57,6 +56,7 @@ import {
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
 import { createPricingWorkingCopy } from './order-pricing-working-copy';
+import { applyRoundingPartLimit } from './rounding-part-limit';
 
 /**
  * @description
@@ -69,10 +69,6 @@ export interface OrderPricingRun {
     workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
-    /**
-     * `false` when the caller has set the list prices of the lines already.
-     */
-    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
@@ -86,8 +82,6 @@ export interface OrderPricingRun {
 interface UncheckedRun {
     runResult: OrderPricingRunResult;
     violations: OrderPricingViolation[];
-    /** Caches the run, once it is checked. */
-    remember?: () => void;
 }
 
 /**
@@ -106,11 +100,10 @@ export interface OrderPricingRunResult {
  * snapshot from its result and checks the invariants. A snapshot that
  * breaks an invariant throws {@link OrderPricingValidationError}.
  *
- * Within one request, an Order is priced once per fingerprint: a second run with the same inputs
- * returns a copy of the first result. A run with its own working copy is never cached.
- *
  * `priceOrder()` doesn't change the Order. `priceAndStore()` writes the result to it, for the
  * caller to save.
+ *
+ * @internal
  */
 @Injectable()
 export class OrderPricingRunner {
@@ -155,8 +148,7 @@ export class OrderPricingRunner {
     }
 
     /**
-     * Runs the strategy, or takes the run from the request cache, and assembles the snapshot. The
-     * result isn't checked yet: see `checked()`.
+     * Runs the strategy and assembles the snapshot. The result isn't checked yet: see `checked()`.
      */
     private async runStrategy(
         ctx: RequestContext,
@@ -165,18 +157,6 @@ export class OrderPricingRunner {
         strategy: OrderPricingStrategy,
     ): Promise<UncheckedRun> {
         const fingerprint = orderPricingFingerprint(ctx, run.workingCopy ?? order, run);
-        // A caller that brings its own working copy needs that copy priced, so it isn't cached.
-        const cache =
-            strategy === this.configService.orderOptions.orderPricingStrategy &&
-            order.id != null &&
-            !run.workingCopy
-                ? requestPricingCache(ctx)
-                : undefined;
-        const cacheKey = `${String(order.id)}:${fingerprint}`;
-        const cached = cache?.get(cacheKey);
-        if (cached) {
-            return { runResult: copyRunResult(cached), violations: [] };
-        }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(order);
         // What the lines own before the run: anything else on them after it is the strategy's own
         const ownedBefore = ownedPartsOf(workingCopy);
@@ -184,7 +164,6 @@ export class OrderPricingRunner {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
             shippingSelectionChanged: run.shippingSelectionChanged,
-            priceLines: run.priceLines,
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
@@ -196,16 +175,16 @@ export class OrderPricingRunner {
             ...orderScope(ctx, order),
             ...(order.sellerId != null ? { seller: await this.findSeller(ctx, order.sellerId) } : {}),
         });
-        result.lines = markStrategyParts(result.lines, orderLineId => {
-            const line = workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId));
-            const quote = line && quotedParts(line);
-            const before = ownedBefore.lines.get(String(orderLineId));
-            return [...(before ? [before] : []), ...(quote ? [quote] : [])];
-        });
+        result.lines = markStrategyParts(result.lines, orderLineId =>
+            ownedBefore.lines.get(String(orderLineId)),
+        );
         // The prorated unit prices include the strategy's parts, by their per-unit value
+        const quantities = new Map(
+            (workingCopy.lines ?? []).filter(l => l.id != null).map(l => [idKey(l.id), l.quantity]),
+        );
         result.lines = addStrategyPartsToUnitPrices(
             result.lines,
-            orderLineId => workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId))?.quantity ?? 0,
+            orderLineId => quantities.get(idKey(orderLineId)) ?? 0,
         );
         result.shippingLines = markStrategyDiscounts(result.shippingLines, shippingLineId =>
             ownedBefore.shippingLines.get(String(shippingLineId)),
@@ -218,17 +197,16 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot);
+        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot, strategy);
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
         return {
             runResult,
             violations: [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)],
-            remember: cache ? () => cache.set(cacheKey, copyRunResult(runResult)) : undefined,
         };
     }
 
     /**
-     * Over `orderOptions.roundingPartLimit`, the snapshot becomes an estimate with a
+     * Over the rounding part limit, the snapshot becomes an estimate with a
      * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
      * explained.
      */
@@ -236,11 +214,13 @@ export class OrderPricingRunner {
         ctx: RequestContext,
         pricedOrder: Order,
         snapshot: OrderPriceSnapshot,
+        strategy: OrderPricingStrategy,
     ) {
         // The priced working copy: its currency is the snapshot's, including a change in this run.
         const exceeded = await applyRoundingPartLimit(ctx, pricedOrder, snapshot, {
             moneyPrecision: () => getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
             limit: this.configService.orderOptions.roundingPartLimit,
+            strategy,
         });
         if (exceeded) {
             Logger.error(`Order ${String(pricedOrder.id)}: ${exceeded}`, 'OrderPricing');
@@ -255,12 +235,11 @@ export class OrderPricingRunner {
         return seller ?? undefined;
     }
 
-    /** Throws when the run broke an invariant, and caches a good run. */
-    private checked({ runResult, violations, remember }: UncheckedRun): OrderPricingRunResult {
+    /** Throws when the run broke an invariant. */
+    private checked({ runResult, violations }: UncheckedRun): OrderPricingRunResult {
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
-        remember?.();
         return runResult;
     }
 
@@ -492,44 +471,6 @@ function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult 
 }
 
 /**
- * A copy of a run result: the priced parts are cloned, apart from the shared Promotion entities,
- * and the working copy is copied again. Like the first working copy, that copy has its own parts
- * and custom fields, and shares the entities of relations, such as the variants and the entities
- * of relation custom fields.
- */
-function copyRunResult({ result, snapshot, workingCopy }: OrderPricingRunResult): OrderPricingRunResult {
-    const { promotions: resultPromotions, ...resultParts } = result;
-    const { promotions: snapshotPromotions, ...snapshotParts } = snapshot;
-    return {
-        result: { ...structuredClone(resultParts), promotions: [...resultPromotions] },
-        snapshot: { ...structuredClone(snapshotParts), promotions: [...snapshotPromotions] },
-        workingCopy: createPricingWorkingCopy(workingCopy),
-    };
-}
-
-const requestCaches = new WeakMap<object, Map<string, OrderPricingRunResult>>();
-
-/**
- * @description
- * The pricing results of the current request, keyed on the order ID and the fingerprint. It's held
- * on the underlying request, not on the RequestContext, because `withTransaction` and the seller
- * contexts copy the context, and a cache keyed on the context would miss. A
- * context without a request (a job, a script) isn't cached.
- */
-function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunResult> | undefined {
-    const req = ctx.req as object | undefined;
-    if (!req) {
-        return undefined;
-    }
-    let cache = requestCaches.get(req);
-    if (!cache) {
-        cache = new Map();
-        requestCaches.set(req, cache);
-    }
-    return cache;
-}
-
-/**
  * @description
  * A stable hash of everything a pricing run reads: the lines with their
  * prices, quotes, adjustments, charges, tax lines and custom fields; the shipping lines and surcharges with
@@ -546,7 +487,6 @@ export function orderPricingFingerprint(
         | 'options'
         | 'changedLineIds'
         | 'shippingSelectionChanged'
-        | 'priceLines'
         | 'promotions'
         | 'keptLines'
         | 'previous'
@@ -586,7 +526,7 @@ export function orderPricingFingerprint(
         }),
         couponCodes: order.couponCodes ?? [],
         // The run writes the applied Promotions to the Order, so an Order loaded without them
-        // must not share a cached run with one that has them
+        // has another fingerprint than one with them
         appliedPromotionIds: order.promotions ? order.promotions.map(p => id(p.id)) : null,
         shippingLines: (order.shippingLines ?? []).map(s => [
             id(s.id),
@@ -631,7 +571,6 @@ export function orderPricingFingerprint(
         keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
         previousLines: run.previous ? run.previous.lines : null,
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
-        priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { JobState, LanguageCode } from '@vendure/common/lib/generated-types';
+import { JobState, LanguageCode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
 import {
@@ -17,33 +18,31 @@ import {
 
 import { RequestContextScope, SerializedRequestContext } from '../../../api/common/request-context';
 import { AsyncQueue } from '../../../common/async-queue';
-import { InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation } from '../../../common/types/locale-types';
 import { asyncObservable, idsAreEqual } from '../../../common/utils';
-import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { isPostgresDialect } from '../../../connection/database-type';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
+import { variantOfferedInStoreCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { variantOfferedInStoreCondition } from '../../../service/helpers/channel-assignment/store-catalog-membership';
 import {
-    catalogGateFailsCondition,
-    findCatalogGates,
-} from '../../../service/helpers/channel-enabled-checker/catalog-gates';
-import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
-import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
+    isNoActiveTaxZoneError,
+    MarketOfferResolver,
+    StoreListings,
+} from '../../../service/helpers/market-offer-resolver/market-offer-resolver';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { StoreService } from '../../../service/services/store.service';
-import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
 import { SearchItemFacet } from '../entities/search-item-facet.entity';
@@ -91,14 +90,8 @@ interface IndexWrite {
     prices?: { storeIds?: ID[]; marketIds?: ID[] };
 }
 
-/** The Store-specific status of the variants of a batch, keyed by Store id */
-interface ListedInStores {
-    listedProducts: Map<string, Set<string>>;
-    listedVariants: Map<string, Set<string>>;
-}
-
 /** An IN list stays well within the bound-parameter limits of all supported drivers */
-const ID_CHUNK_SIZE = 500;
+const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** About 25 parameters per row: 500 rows per statement stay within SQLite's 32766 */
 const UPSERT_CHUNK_SIZE = 500;
 
@@ -108,10 +101,9 @@ export class IndexerController {
 
     constructor(
         private connection: TransactionalConnection,
-        private productPriceApplicator: ProductPriceApplicator,
+        private marketOfferResolver: MarketOfferResolver,
         private configService: ConfigService,
-        private productVariantService: ProductVariantService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private requestContextService: RequestContextService,
         private storeService: StoreService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
@@ -379,7 +371,7 @@ export class IndexerController {
     /**
      * The variants which are not deleted, of Products which are not deleted. With a `storeId`,
      * only those indexed in the Store: its members, with or without a Listing, and the variants
-     * with an `APPROVED` Seller Listing there.
+     * with a `LISTED` Seller Listing there.
      */
     private variantsQueryBuilder(
         ctx: MutableRequestContext,
@@ -461,7 +453,8 @@ export class IndexerController {
         }
         if (storeId != null) {
             qb.andWhere(
-                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
@@ -491,11 +484,11 @@ export class IndexerController {
 
     /**
      * The Stores in which each variant is indexed, keyed by variant id: those of which it is a member,
-     * with or without a Listing, and those in which a Seller has an `APPROVED` Listing of it. A
+     * with or without a Listing, and those in which a Seller has a `LISTED` Listing of it. A
      * Seller sells in a Store through its Listing alone, also a variant the shop does not list.
      */
     private async getIndexedStoreIds(ctx: MutableRequestContext, variantIds: ID[]) {
-        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+        const storeIdsOf = await this.storeAssignmentService.getStoreIdsOfMembers(
             ctx,
             ProductVariant,
             variantIds,
@@ -506,7 +499,7 @@ export class IndexerController {
                 where: {
                     productVariantId: In(ids),
                     sellerId: Not(IsNull()),
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 },
             });
             for (const { productVariantId, storeId } of sellerListings) {
@@ -515,43 +508,6 @@ export class IndexerController {
             }
         }
         return storeIdsOf;
-    }
-
-    /**
-     * The Products and variants which each Store lists, keyed by Store id. A Product is listed when
-     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `APPROVED`
-     * Listing of one of its variants, so that the Sellers' offers are on sale where the shop does
-     * not sell the Product. The shop's own offer still needs its variant's Listing.
-     */
-    private async getListedInStores(
-        ctx: MutableRequestContext,
-        productIds: ID[],
-        variantIds: ID[],
-        storeIds: string[],
-    ): Promise<ListedInStores> {
-        const listed = await Promise.all(
-            storeIds.map(storeId =>
-                Promise.all([
-                    this.channelAssignmentService.getIdsListedInStore(
-                        ctx,
-                        Product,
-                        productIds,
-                        storeId,
-                        'offered',
-                    ),
-                    this.channelAssignmentService.getIdsListedInStore(
-                        ctx,
-                        ProductVariant,
-                        variantIds,
-                        storeId,
-                    ),
-                ]),
-            ),
-        );
-        return {
-            listedProducts: new Map(storeIds.map((id, i) => [id, listed[i][0]])),
-            listedVariants: new Map(storeIds.map((id, i) => [id, listed[i][1]])),
-        };
     }
 
     /**
@@ -584,11 +540,22 @@ export class IndexerController {
             );
             const only = write.prices.storeIds?.map(String);
             const storeIds = unique([...storeIdsOf.values()].flat()).filter(id => !only || only.includes(id));
-            const listed = await this.getListedInStores(
-                ctx,
-                productIds,
-                variants.map(v => v.id),
-                storeIds,
+            const variantIds = variants.map(v => v.id);
+            const listings = new Map(
+                await Promise.all(
+                    storeIds.map(
+                        async storeId =>
+                            [
+                                storeId,
+                                await this.marketOfferResolver.getStoreListings(
+                                    ctx,
+                                    storeId,
+                                    productIds,
+                                    variantIds,
+                                ),
+                            ] as const,
+                    ),
+                ),
             );
             await this.forEachMarket(
                 ctx,
@@ -596,7 +563,14 @@ export class IndexerController {
                 async (storeId, market) => {
                     const members = variants.filter(v => storeIdsOf.get(String(v.id))?.includes(storeId));
                     rows.prices.push(
-                        ...(await this.getPriceRows(ctx, storeId, market, members, products, listed)),
+                        ...(await this.getPriceRows(
+                            ctx,
+                            storeId,
+                            market,
+                            members,
+                            products,
+                            listings.get(storeId) as StoreListings,
+                        )),
                     );
                 },
                 write.prices.marketIds,
@@ -619,7 +593,7 @@ export class IndexerController {
         const rows: IndexRows = { items: [], facets: [], collections: [], prices: [] };
         this.addTextRows(rows, product, undefined);
         const storeIds = (
-            await this.channelAssignmentService.getStoreIdsOfMembers(ctx, Product, [product.id])
+            await this.storeAssignmentService.getStoreIdsOfMembers(ctx, Product, [product.id])
         ).get(String(product.id));
         await this.forEachMarket(ctx, storeIds ?? [], async (storeId, market) => {
             rows.prices.push(
@@ -676,7 +650,7 @@ export class IndexerController {
                         await fn(storeId, market);
                     } catch (e) {
                         // One Market which cannot be priced does not stop the others
-                        if (!(e instanceof InternalServerError) || e.message !== 'error.no-active-tax-zone') {
+                        if (!isNoActiveTaxZoneError(e)) {
                             throw e;
                         }
                         Logger.warn(
@@ -756,11 +730,8 @@ export class IndexerController {
     }
 
     /**
-     * The price rows of the variants in the Market of the context. The price is the buy box: the
-     * default offer, which the configured OfferSelectionStrategy selects with no buyer among the
-     * shop's offer, if the Store sells the variant itself, and the offers of the Sellers with an
-     * `APPROVED` Listing. Tax is that of the Market's default tax zone, as for any price without
-     * an Order.
+     * The price rows of the variants in the Market of the context, with the price of the buy box:
+     * see {@link MarketOfferResolver}.
      */
     private async getPriceRows(
         ctx: MutableRequestContext,
@@ -768,137 +739,28 @@ export class IndexerController {
         market: Market,
         variants: ProductVariant[],
         products: Map<string, Product>,
-        { listedProducts, listedVariants }: ListedInStores,
+        listings: StoreListings,
     ): Promise<SearchPrice[]> {
-        if (!variants.length) {
-            return [];
-        }
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
-        const excluded = await this.getExcludedInMarket(ctx, variants);
-        const { offerSelectionStrategy } = this.configService.catalogOptions;
-        return Promise.all(
-            variants.map(async variant => {
-                const product = products.get(String(variant.productId)) as Product;
-                const productListed = !!listedProducts.get(storeId)?.has(String(product.id));
-                const shopSells =
-                    product.enabled &&
-                    productListed &&
-                    isEnabledInChannel(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
-                const { shop, sellers } = await this.getOffers(ctx, variant);
-                const offers = shopSells ? [shop, ...sellers] : sellers;
-                // A variant which no offer sells, such as a disabled one, keeps the shop's price, as
-                // the Admin API shows it
-                const buyBox = sellers.length
-                    ? await offerSelectionStrategy.selectOffer(ctx, variant, offers)
-                    : shopSells
-                      ? shop
-                      : undefined;
-                const shown = buyBox ?? (offers.length ? undefined : shop);
-                const priced = offers.filter(offer => offer.price != null && offer.priceWithTax != null);
-                const isExcluded = excluded.has(String(variant.id));
-                const enabled = productListed && (shopSells || 0 < sellers.length) && !isExcluded;
-                return new SearchPrice({
-                    marketId: market.id,
-                    productId: variant.productId,
-                    productVariantId: variant.id,
-                    storeId,
-                    enabled,
-                    currencyCode: market.currencyCode,
-                    price: shown?.price ?? null,
-                    priceWithTax: shown?.priceWithTax ?? null,
-                    minPrice: minOf(priced.map(o => o.price as number)),
-                    maxPrice: maxOf(priced.map(o => o.price as number)),
-                    minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
-                    maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
-                    sellerId: shown?.sellerId ?? null,
-                    inStock: 0 < (shown ?? shop).saleableStock,
-                    // Without a buy box, no offer has a price which can be bought
-                    notPurchasableReason: enabled
-                        ? buyBox
-                            ? (buyBox.purchasable.reason ?? null)
-                            : 'PRICE_MISSING'
-                        : isExcluded
-                          ? 'MARKET_EXCLUDED'
-                          : 'NOT_LISTED',
-                });
-            }),
-        );
-    }
-
-    /**
-     * The offers of the variant in the Market of the context, without buyer: the shop's, whether or
-     * not the Store sells the variant itself, and those of the Sellers with an `APPROVED` Listing in
-     * the Store.
-     */
-    private async getOffers(
-        ctx: MutableRequestContext,
-        variant: ProductVariant,
-    ): Promise<{ shop: ProductVariantOffer; sellers: ProductVariantOffer[] }> {
-        const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, variant);
-        await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
-        const shop = this.toOffer(
-            variant,
-            null,
-            null,
-            await this.productVariantService.getSaleableStockLevel(ctx, variant),
-        );
-        const sellers: ProductVariantOffer[] = [];
-        for (const { sellerId, listingId } of catalogOffers?.sellers.values() ?? []) {
-            const offerVariant = await this.productPriceApplicator.copyWithOfferPrice(ctx, variant, sellerId);
-            const stock = await this.productVariantService.getSaleableStockLevel(ctx, offerVariant, {
-                sellerId,
+        const resolved = await this.marketOfferResolver.resolve(ctx, variants, products, listings);
+        return resolved.map(({ variant, enabled, shown, priced, inStock, notPurchasableReason }) => {
+            return new SearchPrice({
+                marketId: market.id,
+                productId: variant.productId,
+                productVariantId: variant.id,
+                storeId,
+                enabled,
+                currencyCode: market.currencyCode,
+                price: shown?.price ?? null,
+                priceWithTax: shown?.priceWithTax ?? null,
+                minPrice: minOf(priced.map(o => o.price as number)),
+                maxPrice: maxOf(priced.map(o => o.price as number)),
+                minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
+                maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
+                sellerId: shown?.sellerId ?? null,
+                inStock,
+                notPurchasableReason,
             });
-            sellers.push(this.toOffer(offerVariant, sellerId, listingId, stock));
-        }
-        return { shop, sellers };
-    }
-
-    private toOffer(
-        variant: ProductVariant,
-        sellerId: ID | null,
-        listingId: ID | null,
-        saleableStock: number,
-    ): ProductVariantOffer {
-        const price = variant.listPrice == null ? null : variant.price;
-        const priceWithTax = variant.listPrice == null ? null : variant.priceWithTax;
-        const reason = price == null ? 'PRICE_MISSING' : saleableStock <= 0 ? 'OUT_OF_STOCK' : undefined;
-        return {
-            sellerId,
-            listingId,
-            price,
-            priceWithTax,
-            saleableStock,
-            purchasable: reason ? { isPurchasable: false, reason } : { isPurchasable: true },
-        };
-    }
-
-    /** The ids of the variants which the Market of the context excludes, or whose Product it excludes */
-    private async getExcludedInMarket(
-        ctx: MutableRequestContext,
-        variants: ProductVariant[],
-    ): Promise<Set<string>> {
-        const repository = this.connection.getRepository(ctx, ProductVariant);
-        const gates = await findCatalogGates(repository.manager, ctx);
-        if (gates.marketId == null) {
-            return new Set();
-        }
-        const excluded = new Set<string>();
-        for (const ids of chunk(
-            variants.map(v => v.id),
-            ID_CHUNK_SIZE,
-        )) {
-            const qb = repository
-                .createQueryBuilder('variant')
-                .select('variant.id', 'id')
-                .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: ids });
-            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
-            if (!condition) {
-                return excluded;
-            }
-            const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
-            rows.forEach(row => excluded.add(String(row.id)));
-        }
-        return excluded;
+        });
     }
 
     /**
@@ -1087,7 +949,7 @@ export class IndexerController {
 
     private isPostgres(): boolean {
         const { type } = this.connection.rawConnection.options;
-        return type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
+        return isPostgresDialect(type);
     }
 
     /**
@@ -1097,14 +959,6 @@ export class IndexerController {
     private constrainIndexedText(text: string): string {
         return this.isPostgres() ? truncateToUtf8Bytes(text, POSTGRES_MAX_INDEXED_TEXT_BYTES) : text;
     }
-}
-
-function chunk<T>(values: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < values.length; i += size) {
-        chunks.push(values.slice(i, i + size));
-    }
-    return chunks;
 }
 
 function minOf(values: number[]): number | null {

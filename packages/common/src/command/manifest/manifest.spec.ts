@@ -54,6 +54,16 @@ describe('mergeManifests', () => {
         ).toThrow(/reserves/);
     });
 
+    it('lets only the commands of the CLI itself use "yes"', () => {
+        const yes = entry(['x'], { input: { properties: { yes: { type: 'boolean' } } } });
+        expect(mergeManifests([manifest('@vendure/cli', yes)])).toHaveLength(1);
+        const asConsent = entry(['x'], {
+            input: { properties: { yes: { type: 'string' } } },
+            consents: { yes: 'Delete it' },
+        });
+        expect(() => mergeManifests([manifest('@vendure/cli', asConsent)])).toThrow(/reserves/);
+    });
+
     // `add_codegen` and `add codegen` would both be the MCP tool `add_codegen`.
     it.each([['add_codegen'], ['Add'], ['']])('refuses the path segment %j', segment => {
         expect(() => mergeManifests([manifest('@a/one', entry([segment]))])).toThrow(

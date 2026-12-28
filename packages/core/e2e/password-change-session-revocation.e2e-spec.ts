@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ApiKeyService,
@@ -136,7 +136,7 @@ describe('Sessions are revoked when a password changes', () => {
                 firstName: 'Test',
                 lastName: 'Admin',
                 password,
-                roleIds: [superAdminRole.id],
+                roleAssignments: [{ roleId: superAdminRole.id, scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
         return createAdministrator.id;
@@ -329,7 +329,7 @@ describe('Sessions are revoked when a password changes', () => {
                         [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
                     },
                     body: JSON.stringify({ query: '{ me { identifier } }' }),
-                }).then(res => res.json());
+                }).then(res => res.json() as Promise<{ data?: { me?: { identifier?: string } } }>);
             expect((await queryWithApiKey()).data?.me?.identifier).toBe(emailAddress);
 
             await currentDevice.query(UPDATE_ACTIVE_ADMINISTRATOR, { input: { password: 'new-password' } });

@@ -21,6 +21,7 @@ import { queryClient as appQueryClient } from '../../app/app-providers.js';
 import { Route as AuthenticatedRoute } from '../../app/routes/_authenticated.js';
 import { Route as LoginRoute } from '../../app/routes/login.js';
 import { NavigationConfirmation } from '../components/shared/navigation-confirmation.js';
+import { getRememberedTerms } from '../framework/page/remembered-search-terms.js';
 import { useAuth } from '../hooks/use-auth.js';
 import { useUserSettings } from '../hooks/use-user-settings.js';
 
@@ -634,6 +635,31 @@ describe('Dashboard logout', () => {
         expect(text()).not.toContain(names.first);
         expect(queryClient.getQueryData(CURRENT_USER_QUERY_KEY)).toEqual(currentUserReply('second'));
         expect(settings.displayLanguage).toBe('fr');
+    });
+
+    it('forgets the search terms at the end of the session, when no list is open', async () => {
+        const terms = getRememberedTerms('first');
+        terms.set('entry', { term: 'ann@example.com', scopeKey: 'global' });
+        logout = 'failure';
+        fireEvent.click(button('Log out'));
+        await waitUntil(expectLogoutSettled);
+        expect(terms.size).toBe(1);
+
+        logout = 'success';
+        fireEvent.click(button('Log out'));
+        await waitUntil(expectSignedOut);
+        expect(terms.size).toBe(0);
+    });
+
+    it.each([
+        ['another administrator', () => currentUserReply('second')],
+        ['no administrator', () => ({ me: null, activeAdministrator: null })],
+    ])('forgets the search terms when the session turns out to have %s', async (_, reply) => {
+        const terms = getRememberedTerms('first');
+        terms.set('entry', { term: 'ann@example.com', scopeKey: 'global' });
+        // As after a sign-in or a sign-out in another tab
+        queryClient.setQueryData(CURRENT_USER_QUERY_KEY, reply());
+        await waitUntil(() => expect(terms.size).toBe(0));
     });
 
     it('ends a session without Store access and shows no administrator while it is signed out', async () => {

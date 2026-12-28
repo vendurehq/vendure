@@ -14,7 +14,12 @@ describe('normalizeStructCustomFieldValue()', () => {
             { name: 'tags', type: 'string', list: true },
         ],
     };
-    const listFieldDef: StructCustomFieldConfig = { ...fieldDef, list: true };
+    const listFieldDef: StructCustomFieldConfig = {
+        name: 'dimensions',
+        type: 'struct',
+        list: true,
+        fields: fieldDef.fields,
+    };
     const tagsOf = (storedTags: unknown) =>
         (normalizeStructCustomFieldValue(fieldDef, { tags: storedTags }) as { tags: unknown }).tags;
 

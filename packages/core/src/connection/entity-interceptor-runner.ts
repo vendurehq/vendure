@@ -10,7 +10,6 @@ import {
     QueryRunner,
     Repository,
     EntityTarget as TypeOrmEntityTarget,
-    UpdateOptions,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { OrmUtils } from 'typeorm/util/OrmUtils';
@@ -26,6 +25,10 @@ import { VendureEntity } from '../entity/base/base.entity';
 import { TransactionStorage } from './transaction-storage';
 
 const loggerCtx = 'EntityInterceptor';
+
+// The options of EntityManager.update(). TypeORM 0.3 exports a different `UpdateOptions` (MongoDB's)
+// from the package root, so the type is taken from the method rather than imported.
+type UpdateRest = [options?: Parameters<EntityManager['update']>[3]];
 
 type EntityTarget = EntityMetadata['target'];
 type EntityClass = Exclude<EntityTarget, string>;
@@ -141,7 +144,7 @@ export class EntityInterceptorRunner {
                             entity: Target,
                             criteria: WriteCriteria,
                             values: Values,
-                            ...rest: [options?: UpdateOptions]
+                            ...rest: UpdateRest
                         ) =>
                             this.intercepted(
                                 () =>
@@ -151,7 +154,7 @@ export class EntityInterceptorRunner {
                                 () => target.update(entity, criteria, values, ...rest),
                             );
                     case 'updateAll':
-                        return (entity: Target, values: Values, ...rest: [options?: UpdateOptions]) =>
+                        return (entity: Target, values: Values, ...rest: UpdateRest) =>
                             this.intercepted(
                                 () => this.runUpdateHooks(target, entity, {}, () => values),
                                 () => target.updateAll(entity, values, ...rest),

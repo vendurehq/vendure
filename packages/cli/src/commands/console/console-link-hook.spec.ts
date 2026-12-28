@@ -7,8 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CliCommandExit } from '../../shared/cli-command-exit.js';
 import { CLI_PLUGIN_EXTENSION_POINTS, defineCliPlugin } from '../../shared/cli-plugin.js';
-import { CommandRegistry } from '../../shared/command-registry-store.js';
-import { builtinCommandDefs } from '../builtins.js';
+import { CliPluginExtensions } from '../../shared/plugin-extensions.js';
 
 import { ConsoleLinkContext, ConsoleLinkHook, ConsoleLinkHookRegistration } from './console-link-hook.js';
 import { ConsoleReporter } from './console-reporter.js';
@@ -200,28 +199,18 @@ describe('console link hooks', () => {
         expect(hook).not.toHaveBeenCalled();
     });
 
-    it('registers no hook for a plugin the registry rejected', () => {
-        const registry = registryWith();
-        const rejected = defineCliPlugin({
-            id: FIRST_PLUGIN,
-            // `--help` is reserved by the CLI, so the whole plugin is refused.
-            rootOptions: [{ long: '--help', description: 'Custom help' }],
-            afterConsoleLink: async () => undefined,
-        });
+    it('registers no hook for a plugin whose id is taken', () => {
+        const registry = registryWith(plugin(FIRST_PLUGIN, async () => undefined));
+        const rejected = defineCliPlugin({ id: FIRST_PLUGIN, afterConsoleLink: async () => undefined });
 
-        expect(() => registry.applyPlugin(rejected)).toThrow();
-        expect(registry.getPluginExtensions('afterConsoleLink')).toEqual([]);
+        expect(() => registry.add(rejected)).toThrow(`already registered under the id "${FIRST_PLUGIN}"`);
+        expect(registry.get('afterConsoleLink')).toHaveLength(1);
     });
 
     it('names afterConsoleLink as a supported extension point at runtime', () => {
         // A plugin resolving an older CLI gets `undefined` here, which is how
         // it tells that its hook would be accepted and then never run.
-        expect(CLI_PLUGIN_EXTENSION_POINTS).toEqual([
-            'rootOptions',
-            'extendCommands',
-            'afterConsoleLink',
-            'commandManifest',
-        ]);
+        expect(CLI_PLUGIN_EXTENSION_POINTS).toEqual(['afterConsoleLink', 'commandManifest']);
         expect(Object.isFrozen(CLI_PLUGIN_EXTENSION_POINTS)).toBe(true);
     });
 
@@ -325,9 +314,9 @@ describe('console link hooks', () => {
         expect(test.messages.join('\n')).toContain('context.isNonInteractive');
     });
 
-    // Zero as well as non-zero: `exitCliCommand(0)` is how every built-in
-    // prompt reports a cancellation, so a hook driving one unwinds through here
-    // with a code that means "stopped", not "nothing happened".
+    // Zero as well as non-zero: a hook that throws `CliCommandExit(0)` to
+    // report a cancellation unwinds through here with a code that means
+    // "stopped", not "nothing happened".
     it.each([
         { exitCode: 0, level: 'warn' as const },
         { exitCode: 2, level: 'error' as const },
@@ -385,7 +374,7 @@ describe('console link hooks', () => {
         const registration = { hook, requiresSession: true } as const;
         const registry = registryWith(plugin(FIRST_PLUGIN, registration));
 
-        expect(registry.getPluginExtensions('afterConsoleLink')).toEqual([
+        expect(registry.get('afterConsoleLink')).toEqual([
             { pluginId: FIRST_PLUGIN, extension: registration },
         ]);
         expect(consoleLinkHooks(registry)).toEqual([{ pluginId: FIRST_PLUGIN, hook, requiresSession: true }]);
@@ -413,15 +402,11 @@ function manifestForConsole(appOrigin: string, apiOrigin: string) {
     };
 }
 
-/**
- * A registry holding the real built-in commands, so `console` is registered the
- * way the host registers it and a plugin meets the same collision rules.
- */
-function registryWith(...plugins: Array<ReturnType<typeof plugin>>): CommandRegistry {
-    const registry = new CommandRegistry();
-    registry.registerAll(builtinCommandDefs);
+/** The extensions of `plugins`, collected the way the CLI collects them as it loads plugins. */
+function registryWith(...plugins: Array<ReturnType<typeof plugin>>): CliPluginExtensions {
+    const registry = new CliPluginExtensions();
     for (const entry of plugins) {
-        registry.applyPlugin(entry);
+        registry.add(entry);
     }
     return registry;
 }
@@ -432,7 +417,7 @@ function registryWith(...plugins: Array<ReturnType<typeof plugin>>): CommandRegi
  */
 async function runLink(
     root: string,
-    registry: CommandRegistry,
+    registry: CliPluginExtensions,
     overrides: Partial<ConsoleCommandDependencies> = {},
 ): Promise<{ exitCode: number; messages: string[]; requestPaths: string[]; apiUrl: string }> {
     const requestPaths: string[] = [];
@@ -484,9 +469,9 @@ function recordingReporter(
     }
 }
 
-function consoleLinkHooks(registry: CommandRegistry) {
+function consoleLinkHooks(registry: CliPluginExtensions) {
     return registry
-        .getPluginExtensions<ConsoleLinkHookRegistration>('afterConsoleLink')
+        .get<ConsoleLinkHookRegistration>('afterConsoleLink')
         .map(({ pluginId, extension }) =>
             typeof extension === 'function'
                 ? { pluginId, hook: extension, requiresSession: false }

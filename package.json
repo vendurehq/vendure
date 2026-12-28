@@ -79,9 +79,10 @@
     "@swc/core-darwin-arm64": "1.7.19",
     "@swc/core-linux-x64-gnu": "1.16.1"
   },
-  "//overrides": "Force a single graphql version across the monorepo install. Without this, transitive deps (e.g. @types/graphql-upload) keep an older nested graphql alongside the hoisted copy, which breaks TS type portability (TS2742) when building @vendure/core. Mirrors the ^16.14.2 dependency ranges. Relates to #4701.",
+  "//overrides": "Force a single graphql version across the monorepo install. Without this, transitive deps (e.g. @types/graphql-upload) keep an older nested graphql alongside the hoisted copy, which breaks TS type portability (TS2742) when building @vendure/core. Mirrors the ^16.14.2 dependency ranges. Relates to #4701. Also force a single lucide-react version: @vendure-io/ui depends on ^0.575.0, so its icons would come from a second copy next to the ^0.577.0 one of the dashboard.",
   "overrides": {
-    "graphql": "^16.14.2"
+    "graphql": "^16.14.2",
+    "lucide-react": "^0.577.0"
   },
   "trustedDependencies": [
     "husky",

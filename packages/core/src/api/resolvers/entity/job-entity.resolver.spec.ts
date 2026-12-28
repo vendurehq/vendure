@@ -112,8 +112,10 @@ describe('JobEntityResolver', () => {
         // A context with a Store and no Channel is serialized without a `_channel` key
         it('removes the session token and the request of a context without a Channel', async () => {
             const job = sendEmailJob();
-            const { _channel, ...ctx } = job.data.ctx;
-            job.data.ctx = { ...ctx, _store: { id: 1, code: 'default' } } as any;
+            job.data.ctx = {
+                ...job.data.ctx,
+                _store: { id: 1, code: 'default' },
+            } as typeof job.data.ctx;
             const data = await resolver.data(job);
 
             expect(data.ctx._session.token).toBeUndefined();

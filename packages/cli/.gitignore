@@ -2,3 +2,6 @@ dist/
 dist-e2e/
 node_modules/ 
 e2e/fixtures/.tmp-*
+
+.vendure/*
+!.vendure/project.json

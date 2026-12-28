@@ -93,13 +93,13 @@ import { MultivendorPluginOptions } from './types';
  *   createListing(input: { productVariantId: "42", storeId: "1", sellerId: "2" }) { id }
  * }
  * mutation {
- *   setListingStatus(id: "1", status: APPROVED) { id }
+ *   setListingStatus(id: "1", status: LISTED) { id }
  * }
  * ```
  *
  * The Seller's offer is priced from the Seller's own price lists. When a Store approves a Listing,
  * the plugin copies the shop's price of the variant into the Seller's base list, unless the Seller
- * already priced it there. The Seller can change its prices with `upsertPriceListEntries`, and its
+ * already priced it there. The Seller can change its prices with `savePriceListEntryChanges`, and its
  * stock is held at its own StockLocation.
  *
  * ## Storefront
@@ -129,7 +129,7 @@ import { MultivendorPluginOptions } from './types';
  *
  * ```graphql
  * mutation {
- *   setOrderShippingMethod(shippingMethodId: ["3", "4"]) {
+ *   setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "3" }, { shippingMethodId: "4" }]) {
  *     ... on Order {
  *       id
  *     }
@@ -207,7 +207,7 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
 
     async onApplicationBootstrap() {
         await this.ensureConnectedPaymentMethodExists();
-        // A Seller's offer is priced from the Seller's own lists: an approved Listing gets the
+        // A Seller's offer is priced from the Seller's own lists: a LISTED Listing gets the
         // shop's price there, so that the offer can be bought without more setup
         this.eventBus.ofType(ListingEvent).subscribe(event => {
             this.multivendorService

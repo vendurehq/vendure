@@ -6,18 +6,17 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql as adminGraphql } from './graphql/graphql-admin';
-import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { updateProductVariantsDocument } from './graphql/shared-definitions';
-import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
+import {
+    updateProductVariantsDocument,
+    createDraftOrderDocument,
+    deleteMarketResultDocument,
+} from './graphql/shared-definitions';
+import {
+    addItemToOrderDocument,
+    getActiveOrderDocument,
+    getPurchasableDocument,
+} from './graphql/shop-definitions';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
-
-const deleteMarketDocument = adminGraphql(`
-    mutation DeleteMarketForPurchasable($id: ID!) {
-        deleteMarket(id: $id) {
-            result
-        }
-    }
-`);
 
 const adminPurchasableDocument = adminGraphql(`
     query GetAdminPurchasable($id: ID!) {
@@ -29,28 +28,6 @@ const adminPurchasableDocument = adminGraphql(`
                 isPurchasable
                 reason
             }
-        }
-    }
-`);
-
-const shopPurchasableDocument = shopGraphql(`
-    query GetShopPurchasable($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                purchasable {
-                    isPurchasable
-                    reason
-                }
-            }
-        }
-    }
-`);
-
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForPurchasable {
-        createDraftOrder {
-            id
         }
     }
 `);
@@ -99,7 +76,7 @@ describe('ProductVariant.purchasable', () => {
     }
 
     async function shopPurchasable(variantId: string) {
-        const { product } = await shopClient.query(shopPurchasableDocument, { id: 'T_1' });
+        const { product } = await shopClient.query(getPurchasableDocument, { id: 'T_1' });
         return product?.variants.find(v => v.id === variantId)?.purchasable;
     }
 
@@ -129,7 +106,7 @@ describe('ProductVariant.purchasable', () => {
                 purchasable: { isPurchasable: false, reason: 'PRICE_MISSING' },
             });
         } finally {
-            await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
+            await adminClient.query(deleteMarketResultDocument, { id: gbpMarket.id });
         }
     });
 

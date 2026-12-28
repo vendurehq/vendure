@@ -80,17 +80,17 @@ This ensures reliable, asynchronous synchronization with built-in retry capabili
 First, let's use the Vendure CLI to scaffold the basic plugin structure:
 
 ```bash
-npx vendure add -p CmsPlugin
+npx vendure add plugin CmsPlugin
 ```
 
 This command will create the basic plugin structure. Next, we'll generate the required services:
 
 ```bash
 # Generate the main sync service
-npx vendure add -s CmsSyncService --selected-plugin CmsPlugin
+npx vendure add service CmsSyncService --plugin CmsPlugin
 
 # Generate the CMS-specific service (replace with your CMS)
-npx vendure add -s CmsSpecificService --selected-plugin CmsPlugin
+npx vendure add service CmsSpecificService --plugin CmsPlugin
 # Explained later in the Event-Driven Synchronization Section
 ```
 
@@ -172,7 +172,7 @@ In the [onModuleInit](/developer-guide/events/#subscribing-to-events) lifecycle 
 You can also scaffold job queue handlers using the CLI:
 
 ```bash
-npx vendure add -j CmsProductSync --name productSyncQueue --selected-service CmsSyncService
+npx vendure add job-queue --plugin CmsPlugin --name productSyncQueue --service CmsSyncService
 ```
 
 This creates a `productSyncQueue ` in the `CmsSyncService`. The service will be responsible for setting up the queues and processing the jobs. It will expose public methods to trigger new jobs.
@@ -2001,7 +2001,7 @@ To allow for manual synchronization through graphQL mutations, we can extend the
 
 ```bash
 # Generate API extensions for the CMS plugin
-npx vendure add -a CmsSyncAdminResolver --selected-plugin CmsPlugin
+npx vendure add api-extension --plugin CmsPlugin --service CmsSyncService --mutation-name syncProductToCms
 ```
 
 ### Extending the GraphQL API

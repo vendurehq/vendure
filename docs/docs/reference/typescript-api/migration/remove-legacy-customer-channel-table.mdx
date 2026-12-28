@@ -2,7 +2,7 @@
 title: "RemoveLegacyCustomerChannelTable"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="221" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="221" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Drops the v3 `customer_channels_channel` table, which held the Channel memberships of Customers.
 Call it from a migration once [migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks) has copied the memberships and
@@ -15,7 +15,7 @@ pool. Run it again when the table does not exist, and it does nothing.
 *Example*
 
 ```ts
-import { removeLegacyCustomerChannelTable } from '@vendure/core';
+import { removeLegacyCustomerChannelTable } from '@vendure/core/upgrade';
 
 export class RemoveV3Tables implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

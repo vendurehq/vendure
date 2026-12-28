@@ -4,6 +4,7 @@ import {
     DeletionResult,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 import { createTestEnvironment } from '@vendure/testing';
@@ -11,6 +12,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import { createAdministratorDocument, setAdministratorEnabledDocument } from './graphql/shared-definitions';
 
 describe('ApiKey resolver', () => {
     const config = testConfig();
@@ -54,7 +56,7 @@ describe('ApiKey resolver', () => {
     it('createApiKey', async ({ expect }) => {
         const result = await adminClient.query(CREATE_API_KEY, {
             input: {
-                roleIds: [fullAccessRoleId],
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
             },
         });
@@ -105,7 +107,7 @@ describe('ApiKey resolver', () => {
     it('rotateApiKey', async ({ expect }) => {
         const apiKey = await adminClient.query(CREATE_API_KEY, {
             input: {
-                roleIds: [fullAccessRoleId],
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
             },
         });
@@ -118,7 +120,7 @@ describe('ApiKey resolver', () => {
         const { apiKey, entityId } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [fullAccessRoleId],
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
                 },
             })
@@ -176,7 +178,7 @@ describe('ApiKey resolver', () => {
         const { apiKey } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [fullAccessRoleId],
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Audit trail key' }],
                 },
             })
@@ -246,7 +248,7 @@ describe('ApiKey resolver', () => {
         const { apiKey } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Restricted key' }],
                 },
             })
@@ -293,6 +295,53 @@ describe('ApiKey resolver', () => {
         const { activeAdministrator: afterReAuthentication } =
             await adminClient.query(GET_ACTIVE_ADMINISTRATOR);
         expect(afterReAuthentication?.id).toBeDefined();
+    });
+
+    // Disabling an Administrator does not affect the API keys they created. A key is
+    // treated as a credential of the store, not as a personal token of its owner.
+    it('API-Key keeps working while its owner is disabled', async ({ expect }) => {
+        await adminClient.asSuperAdmin();
+        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: 'key-owner@test.com',
+                firstName: 'Key',
+                lastName: 'Owner',
+                password: 'test',
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
+            },
+        });
+        await adminClient.asUserWithCredentials('key-owner@test.com', 'test');
+        const { apiKey } = (
+            await adminClient.query(CREATE_API_KEY, {
+                input: {
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Key of a disabled owner' }],
+                },
+            })
+        ).createApiKey;
+
+        const readActiveStore = async () =>
+            (await fetch(adminApiUrl(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
+                },
+                body: '{ "query": "query { activeScope { store { code } } }" }',
+            }).then(res => res.json())) as {
+                data?: { activeScope?: { store?: { code?: string } | null } };
+                errors?: any[];
+            };
+
+        // Used once first, so that the key's session is in the session cache
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: false,
+        });
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
     });
 });
 

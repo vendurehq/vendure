@@ -1,9 +1,85 @@
 # Email sending problems
 
-Applies to: Vendure 3.x with `@vendure/email-plugin`. The admin password
-reset email is a default handler since v3.8.0.
+Applies to: Vendure 4 with `@vendure/email`, the email package of projects
+made with `@vendure/create`. A Vendure 3 project, or a v4 project that still
+uses `@vendure/email-plugin`, is covered at the end.
+
+## How a project made with `@vendure/create` sends email
+
+- `src/vendure-config.ts` declares `CloudEmailPlugin.init({ emails, defaultFrom,
+  globalTemplateVars })` in the `store` extension. It does not declare
+  `EmailPlugin`, `transport`, `devMode`, `route` or `outputPath`: Vendure Cloud
+  refuses them, and the Cloud runtime supplies them.
+- `src/email/index.ts` exports `emails`, the list of emails the server sends.
+  `src/email/order-confirmation/` is the project's own copy of the order
+  confirmation, a `definition.ts` and a `template.tsx`.
+- `vendure dev` keeps every email in a local mailbox at
+  `http://localhost:3000/mailbox` and sends nothing. When deployed, Vendure
+  Cloud sends the email.
 
 ## Symptoms
+
+- Order confirmation, verification or password reset emails do not arrive.
+- The local mailbox, or System > Emails in the Dashboard, shows no email.
+- Links in emails point to the wrong URL.
+- A template error, or a preview that does not render.
+- The server refuses to start with a message about `EmailPlugin`.
+
+## Checks
+
+1. **Start-up refusal.** "EmailPlugin ... is supplied by Vendure Cloud" means
+   the config declares `EmailPlugin` directly. Use `CloudEmailPlugin.init`
+   with `emails`, `defaultFrom` and `globalTemplateVars`, and optionally
+   `templateLoader` and `orderHistory`.
+   "The email options set options the platform supplies" means it sets
+   `transport`, `emailSender`, `devMode`, `outputPath` or `route`. Remove them.
+2. **Emails listed.** Run `vendure email list`. An email that is missing is
+   not in `emails` in `src/email/index.ts`.
+3. **Worker.** The plugin sends emails through the job queue. When the worker
+   does not run, no email is sent. Do the worker checks in `startup.md`.
+4. **Render.** `vendure email check` renders every email and fails on a
+   template that throws. The failing stage is in the message: `sample` (no
+   data to preview: place, ship or refund an order, or pass `--arg
+   order=CODE`), `filter`, `data`, `recipient`, `render` or `queue`.
+5. **Sent or not.** `vendure email send <type> --to you@example.com` sends
+   through the real pipeline. `vendure email outbox --since 5m --wait 15`
+   shows what the server has sent. If an action should have sent an email, run
+   the action, then the outbox command.
+6. **Filter.** An email's `filter` can skip an event. The order confirmation
+   is sent only on the transition to `PaymentSettled`, and only when the order
+   has a customer.
+7. **Text edited in the Dashboard.** Text saved in System > Emails beats the
+   default in `template.tsx`. `vendure email render` prints an `Edited:` line
+   for it. Use "Use default" in the Dashboard, or edit the text there.
+8. **Links.** The links in the account emails come from `globalTemplateVars`
+   in `src/vendure-config.ts`. They are built from the `STOREFRONT_URL` and
+   `SERVER_URL` environment variables, which default to `http://localhost:3001`
+   and `http://localhost:3000`. Set both for a deployed environment.
+9. **Both packages.** A project that configures `@vendure/email-plugin` as
+   well as `@vendure/email` refuses to start, because every email would be
+   sent twice. Keep one.
+
+## Remedies
+
+| Cause                                  | Remedy                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `EmailPlugin` declared in a Cloud app  | Use `CloudEmailPlugin.init({ emails, defaultFrom, globalTemplateVars })`      |
+| Worker not running or in-memory queue  | Start the worker with a shared job queue strategy (`cases/startup.md`)        |
+| Email missing from the list            | Add it to `emails` in `src/email/index.ts`                                    |
+| Template throws                        | Fix `template.tsx`, then run `vendure email check`                            |
+| No sample data for a preview           | Place, ship or refund an order, or pass `--arg order=CODE`                    |
+| Wrong links in emails                  | Set `STOREFRONT_URL` and `SERVER_URL`, or the URLs in `globalTemplateVars`    |
+| A text change in code has no effect    | The text was edited in the Dashboard. Use "Use default" there                 |
+
+Docs: `https://docs.vendure.io/guides/core-concepts/email/`. The agent guide
+of the package is `node_modules/@vendure/email/AGENTS.md`.
+
+## Vendure 3, or `@vendure/email-plugin`
+
+The rest of this file is for a project that uses `@vendure/email-plugin`.
+The admin password reset email is a default handler since v3.8.0.
+
+### Symptoms (`@vendure/email-plugin`)
 
 - Order confirmation, verification or password reset emails do not arrive.
 - No email is sent in development, or the dev mailbox is empty.
@@ -11,7 +87,7 @@ reset email is a default handler since v3.8.0.
 - Links in emails point to the wrong URL.
 - A template error, or a template is not found.
 
-## Checks
+### Checks (`@vendure/email-plugin`)
 
 1. **Plugin present.** The context inventory lists `@vendure/email-plugin`,
    and the config `plugins` array has `EmailPlugin.init(...)`.
@@ -48,7 +124,7 @@ reset email is a default handler since v3.8.0.
    output with credentials removed.
    Doc: `reference/core-plugins/email-plugin#troubleshooting-smtp-connections`
 
-## Remedies
+### Remedies (`@vendure/email-plugin`)
 
 | Cause                                 | Remedy                                                                      | Reference                                                              |
 | ------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

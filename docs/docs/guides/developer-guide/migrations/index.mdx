@@ -52,6 +52,64 @@ Instead of diffing against your configured database, `--from-empty` diffs your c
 For PostgreSQL and MySQL/MariaDB, `--from-empty` creates and drops a temporary database on the same server, so the configured database user must have permission to create databases. For SQLite an in-memory database is used.
 :::
 
+### Replacing the migration history with a baseline
+
+The migrations of a project should build its schema from an empty database. That is how CI, a new environment and a hosting platform create one. In an old project this may no longer work:
+
+- `synchronize` created the first tables, so no migration does.
+- Old migration files were deleted, but the `migrations` table of the database still lists them.
+
+In that case, replace all migrations with one baseline migration, and record it in each existing database as already run. The data and the schema of the database do not change. Only the rows of its `migrations` table do.
+
+:::caution
+The baseline creates every table, so it must never run on a database that already has them. Follow the steps in this order, and rehearse them on a copy of the production database first.
+:::
+
+1. Run all pending migrations on every database of the project, such as production and staging.
+
+2. Check that the schema matches your configuration. Generate a migration against a copy of each database:
+
+   ```bash
+   npx vendure migrate generate drift-check
+   ```
+
+   It should find no changes and write no file. If it writes one, the database differs from what the baseline will create. Run that migration, or fix the cause, and check again.
+
+3. Move all files out of the migrations folder, and generate the baseline:
+
+   ```bash
+   npx vendure migrate generate baseline --from-empty
+   ```
+
+   On Vendure v3 (3.8 or later), the commands are `npx vendure migrate --generate drift-check` and `npx vendure migrate --generate baseline --from-empty`.
+
+4. Read the old files for statements that the baseline does not have. It has the tables, columns, indexes and constraints of your entities. It does not have triggers, views, extensions, indexes written by hand, or rows that a migration inserted. Add the ones that a new database needs.
+
+5. Run the migrations on an empty database, then generate again as in step 2 against that database. It should find no changes.
+
+6. Stop the servers and workers, and back up the database. If your server runs the migrations when it starts, the old code would run its old migrations again after the next step.
+
+7. Replace the rows of the `migrations` table. Take the name from the class in the baseline file, and the timestamp from the end of that name. For `export class Baseline1767225600000`:
+
+   ```sql
+   START TRANSACTION;
+   DELETE FROM migrations;
+   INSERT INTO migrations (timestamp, name) VALUES (1767225600000, 'Baseline1767225600000');
+   COMMIT;
+   ```
+
+   On SQLite, write `BEGIN` instead of `START TRANSACTION`. If you set `migrationsTableName` or a PostgreSQL `schema` in your `dbConnectionOptions`, use that table.
+
+8. Deploy the code with the baseline, and run the migrations. None should run, as the baseline is recorded:
+
+   ```bash
+   npx vendure migrate run
+   ```
+
+Do steps 6 to 8 for each existing database. A new, empty database needs only `npx vendure migrate run`.
+
+**Done when:** `migrate run` runs nothing on the existing databases, and builds the whole schema on an empty one.
+
 ## Migration workflow
 
 This section assumes a standard Vendure installation based on `@vendure/create`. 

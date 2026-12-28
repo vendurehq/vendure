@@ -1,0 +1,26 @@
+{
+    "defaultLanguage": "en",
+    "defaultZone": "Europe",
+    "taxRates": [
+        { "name": "Standard Tax", "percentage": 20 },
+        { "name": "Reduced Tax", "percentage": 10 },
+        { "name": "Zero Tax", "percentage": 0 }
+    ],
+    "shippingMethods": [
+        { "name": "Standard Shipping", "price": 500 },
+        { "name": "Express Shipping", "price": 1000 }
+    ],
+    "paymentMethods": [{ "name": "Standard Payment", "handler": { "code": "v3fx-payment", "arguments": [] } }],
+    "countries": [
+        { "name": "United Kingdom", "code": "GB", "zone": "Europe" },
+        { "name": "Austria", "code": "AT", "zone": "Europe" },
+        { "name": "Germany", "code": "DE", "zone": "Germany" },
+        { "name": "Switzerland", "code": "CH", "zone": "Switzerland" },
+        { "name": "United States of America", "code": "US", "zone": "Americas" }
+    ],
+    "collections": [
+        { "name": "Kitchen", "filters": [{ "code": "facet-value-filter", "args": { "facetValueNames": ["kitchen"], "containsAny": false } }] },
+        { "name": "Decor", "filters": [{ "code": "facet-value-filter", "args": { "facetValueNames": ["decor"], "containsAny": false } }] },
+        { "name": "Lumen", "filters": [{ "code": "facet-value-filter", "args": { "facetValueNames": ["lumen"], "containsAny": false } }] }
+    ]
+}

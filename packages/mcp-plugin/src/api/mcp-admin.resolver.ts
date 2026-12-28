@@ -177,7 +177,10 @@ export class McpAdminResolver {
         // Tool toggles are stored globally for the entire MCP server, so only an administrator
         // holding UpdateMcpServer through a global role assignment may change them.
         // Checking isSellerContext as well guards direct callers whose context was mocked.
-        if (ctx.isSellerContext || !ctx.userHasPermissions([mcpServerPermission.Update], 'global')) {
+        if (
+            ctx.isSellerContext ||
+            !ctx.userHasPermissions([mcpServerPermission.Update], { kind: 'global' })
+        ) {
             throw new ForbiddenError();
         }
         const tool = this.registry

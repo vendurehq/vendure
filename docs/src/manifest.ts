@@ -334,6 +334,11 @@ const manifestInput: DocsPackageManifestInput = {
                             slug: 'channels',
                             file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
                         },
+                        {
+                            title: 'Upgrade Steps for Plugin Authors',
+                            slug: 'plugin-upgrade-steps',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps.mdx'),
+                        },
                     ],
                 },
                 {
@@ -652,11 +657,6 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Navigation',
                     slug: 'navigation',
                     file: file('docs/guides/extending-the-dashboard/navigation/index.mdx'),
-                },
-                {
-                    title: 'Alerts',
-                    slug: 'alerts',
-                    file: file('docs/guides/extending-the-dashboard/alerts/index.mdx'),
                 },
                 {
                     title: 'Hotspot Editor',
@@ -1119,9 +1119,9 @@ const manifestInput: DocsPackageManifestInput = {
                             file: file('docs/user-guide/settings/administrators-roles.mdx'),
                         },
                         {
-                            title: 'Channels',
-                            slug: 'channels',
-                            file: file('docs/user-guide/settings/channels.mdx'),
+                            title: 'Stores, Markets and Sales Channels',
+                            slug: 'stores',
+                            file: file('docs/user-guide/settings/stores.mdx'),
                         },
                         {
                             title: 'Countries & Zones',

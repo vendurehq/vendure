@@ -4,6 +4,13 @@ import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { markChangedOrders, readUpgradeState, upgradeTablePath } from './v4_0_order_pricing_backfill';
 import { BackfillTables } from './v4_0_order_pricing_backfill_tables';
+import {
+    type LayoutEntity,
+    V4_UPGRADE_LAYOUT_1_COLUMNS,
+    V4_UPGRADE_LAYOUT_INDEX,
+    V4_UPGRADE_LAYOUT_TABLES,
+    type V4UpgradeLayoutColumn,
+} from './v4_0_order_pricing_preview';
 import { temporaryColumn, withTemporaryColumns } from './v4_0_order_pricing_v39_columns';
 
 // The v4 migration of a database that `@vendure/v4-upgrade-plugin` prepared on 3.x (Linear
@@ -11,89 +18,6 @@ import { temporaryColumn, withTemporaryColumns } from './v4_0_order_pricing_v39_
 // and may fill them ahead of the upgrade. The generated schema migration keeps them (see
 // withV4UpgradeLayoutNames), then applyV4UpgradeLayout() gives them their v4 names, before the
 // backfill converts the orders that are left.
-
-/** The core entity whose table holds a staging column, as the plugin names it. */
-type LayoutEntity = 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'OrderLineReference';
-
-/** A staging column of the plugin's layout. */
-export interface V4UpgradeLayoutColumn {
-    entity: LayoutEntity;
-    /** The property name in the plugin, from which the naming strategy makes the column name. */
-    propertyName: string;
-    /** The v4 property that the column becomes. */
-    v4Name: string;
-    /** 3.x has a column named `v4Name` on the same table, which still holds v3 values. */
-    replacesV3Column: boolean;
-    /**
-     * v4 has no `v4Name` column: the staging column is dropped. Its definition is that of the
-     * `definedAs` column.
-     */
-    dropped?: { definedAs: { entity: LayoutEntity; v4Name: string } };
-}
-
-/** The plugin's unique index on the order and the staging `pricingKey`. */
-export const V4_UPGRADE_LAYOUT_INDEX = 'IDX_v4_order_line_pricing_key';
-/** The plugin's tables. */
-export const V4_UPGRADE_LAYOUT_TABLES = ['v4_staged_surcharge', 'v4_upgrade_state'] as const;
-
-const columns = (
-    entity: LayoutEntity,
-    v4Names: string[],
-    replacesV3Column = false,
-): V4UpgradeLayoutColumn[] =>
-    v4Names.map(v4Name => ({
-        entity,
-        propertyName: 'v4' + v4Name[0].toUpperCase() + v4Name.slice(1),
-        v4Name,
-        replacesV3Column,
-    }));
-
-/**
- * Layout 1 of `@vendure/v4-upgrade-plugin`. Published layouts never change. Core can't import the plugin,
- * which depends on it, so this is a copy; `v4_0_upgrade_layout.spec.ts` pins it, with the index and
- * the table names, so that a change to it is deliberate.
- */
-export const V4_UPGRADE_LAYOUT_1_COLUMNS: readonly V4UpgradeLayoutColumn[] = [
-    ...columns('OrderLine', [
-        'linePrice',
-        'linePriceWithTax',
-        'discountedLinePrice',
-        'discountedLinePriceWithTax',
-        'proratedLinePrice',
-        'proratedLinePriceWithTax',
-        'unitPrice',
-        'unitPriceWithTax',
-        'discountedUnitPrice',
-        'discountedUnitPriceWithTax',
-        'proratedUnitPrice',
-        'proratedUnitPriceWithTax',
-        'unitPriceChangeSinceAdded',
-        'unitPriceWithTaxChangeSinceAdded',
-        'charges',
-        'pricingKey',
-    ]),
-    ...columns('OrderLine', ['adjustments', 'taxLines'], true),
-    ...columns('ShippingLine', ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax']),
-    {
-        ...columns('ShippingLine', ['charges'])[0],
-        dropped: { definedAs: { entity: 'OrderLine', v4Name: 'charges' } },
-    },
-    ...columns('ShippingLine', ['adjustments', 'taxLines'], true),
-    ...columns('Surcharge', ['type', 'source', 'price', 'priceWithTax']),
-    ...columns('Surcharge', ['taxLines'], true),
-    ...columns('Order', [
-        'surchargeTotal',
-        'surchargeTotalWithTax',
-        'total',
-        'totalWithTax',
-        'pricingStatus',
-        'pricingMeta',
-        'pricingProblems',
-        'taxSummary',
-    ]),
-    ...columns('Order', ['subTotal', 'subTotalWithTax', 'shipping', 'shippingWithTax'], true),
-    ...columns('OrderLineReference', ['linePrice', 'linePriceWithTax', 'adjustments', 'charges', 'taxLines']),
-];
 
 /** The v4 entity metadata of a layout entity: the cancellation columns are on `CancellationLine`. */
 function metadataOf(t: BackfillTables, entity: LayoutEntity): EntityMetadata {
@@ -589,3 +513,10 @@ export async function dropV4UpgradeTables(queryRunner: QueryRunner): Promise<voi
     }
     forgetLoadedTables(queryRunner);
 }
+
+export {
+    V4_UPGRADE_LAYOUT_1_COLUMNS,
+    V4_UPGRADE_LAYOUT_INDEX,
+    V4_UPGRADE_LAYOUT_TABLES,
+    type V4UpgradeLayoutColumn,
+} from './v4_0_order_pricing_preview';

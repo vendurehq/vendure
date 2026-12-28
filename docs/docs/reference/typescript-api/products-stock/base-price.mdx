@@ -1,0 +1,50 @@
+---
+title: "BasePrice"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/price-list/base-price.service.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+
+A base price of a ProductVariant: its entry at quantity 1 in a base list, which the Admin API
+shows as a `ProductVariantPrice`. [ProductVariantService](/reference/typescript-api/services/product-variant-service#productvariantservice)`.getProductVariantPrices()`
+returns them.
+
+```ts title="Signature"
+interface BasePrice {
+    productVariantId: ID;
+    currencyCode: CurrencyCode;
+    price: number;
+    customFields: CustomFieldsObject;
+    entry: PriceListEntry;
+}
+```
+
+<div className="members-wrapper">
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### price
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`CustomFieldsObject`}   />
+
+
+### entry
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>`}   />
+
+
+
+
+</div>

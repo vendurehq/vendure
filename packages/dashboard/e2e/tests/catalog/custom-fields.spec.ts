@@ -3,8 +3,11 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
+import { emulateTouchScreen } from '../../utils/touch-screen.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Custom fields are configured in global-setup.ts on the Product entity.
@@ -517,6 +520,31 @@ test.describe('Custom Fields', () => {
         await expect(dimField.locator('dd').filter({ hasText: 'cm' })).toBeVisible();
     });
 
+    // OSS-2110 — the remove button showed on hover only
+    test('should show the remove button of a list item on keyboard focus and on a touch screen', async ({
+        page,
+    }) => {
+        await goToFirstProduct(page);
+        await page.locator('[data-slot="tabs-trigger"]', { hasText: 'Struct' }).click();
+        const dimField = detailPage(page).formItem('Dimensions');
+        const addButton = dimField.getByRole('button', { name: /Add item/i });
+        await addButton.click();
+        const removeButton = dimField.getByRole('button', { name: 'Remove item' });
+
+        await page.mouse.move(0, 0);
+        await expect(removeButton).toHaveCSS('opacity', '0');
+
+        await addButton.focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(removeButton).toBeFocused();
+        await expect(removeButton).toHaveCSS('opacity', '1');
+
+        await addButton.focus();
+        await expect(removeButton).toHaveCSS('opacity', '0');
+        await emulateTouchScreen(page);
+        await expect(removeButton).toHaveCSS('opacity', '1');
+    });
+
     test('should save struct list and persist after reload', async ({ page }) => {
         await goToFirstProduct(page);
         const dp = detailPage(page);
@@ -674,6 +702,43 @@ test.describe('Custom Fields', () => {
     });
 });
 
+test.describe('Price list custom fields', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    // A price list has custom fields like the other entities, so its detail page shows and saves them
+    test('shows and saves a custom field on the price list page', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { priceLists } = await client.gql(`query { priceLists { items { id } } }`);
+        const priceListId = priceLists.items[0].id;
+
+        await page.goto(`/price-lists/${priceListId}`);
+        const dp = detailPage(page);
+        const noteInput = dp.formItem('Internal Note').getByRole('textbox');
+        await expect(noteInput).toBeVisible({ timeout: 10_000 });
+        await noteInput.fill('Checked by finance');
+        await saveScreenshot(page, 'price-list-custom-field');
+        await Promise.all([
+            page.waitForResponse(
+                response =>
+                    response.url().includes('/admin-api') &&
+                    response.request().postData()?.includes('UpdatePriceList') === true &&
+                    response.status() === 200,
+            ),
+            page.getByRole('button', { name: 'Update', exact: true }).click(),
+        ]);
+        const { priceList } = await client.gql(
+            `query ($id: ID!) { priceList(id: $id) { customFields { internalNote } } }`,
+            { id: priceListId },
+        );
+        expect(priceList.customFields.internalNote).toBe('Checked by finance');
+        await client.gql(
+            `mutation ($input: UpdatePriceListInput!) { updatePriceList(input: $input) { id } }`,
+            { input: { id: priceListId, customFields: { internalNote: null } } },
+        );
+    });
+});
+
 // #490 — a Store-scoped custom field shows and saves the value of the active Store
 test.describe('Store-scoped custom fields', () => {
     test.describe.configure({ mode: 'serial' });
@@ -784,6 +849,42 @@ test.describe('Store-scoped custom fields', () => {
     });
 });
 
+// The server refuses an update of a shared product by the staff of a Store if it holds anything but the
+// custom fields of their Store. This product has no value in its list and struct fields.
+test('saves the value of the Store of a staff member on a shared product', async ({ browser }) => {
+    const name = `e2e-store-staff-${Date.now()}`;
+    const fixtures = await ScopeFixtures.open(browser);
+    try {
+        const { productId } = await fixtures.createProduct(name);
+        const username = await fixtures.createAdministratorWithRole(name, ['ReadCatalog', 'UpdateCatalog'], {
+            kind: 'STORE',
+            storeId: DEFAULT_STORE_ID,
+        });
+        const { page, close } = await fixtures.signIn(browser, username);
+        try {
+            await page.goto(`/products/${productId}`);
+            await detailPage(page)
+                .formItem('Store Note')
+                .getByRole('textbox')
+                .fill('Note of the staff member');
+            const [response] = await Promise.all([
+                page.waitForResponse(r => !!r.request().postData()?.includes('mutation UpdateProduct')),
+                page.getByRole('button', { name: 'Update', exact: true }).click(),
+            ]);
+            expect((await response.json()).errors).toBeUndefined();
+            expect(response.request().postDataJSON().variables.input).toEqual({
+                id: productId,
+                customFields: { storeNote: 'Note of the staff member' },
+            });
+            await expect(page.getByText('Successfully updated product')).toBeVisible();
+        } finally {
+            await close();
+        }
+    } finally {
+        await fixtures.cleanUp();
+    }
+});
+
 // OSS-2005 — a Store-scoped custom field has no value in All Stores, where the server refuses any input for it
 test.describe('Store-scoped custom fields in All Stores', () => {
     test.describe.configure({ mode: 'serial' });
@@ -871,7 +972,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
-        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
         sellerName = `E2E Store Note Seller ${stamp}`;
         await fixtures.createSeller(sellerName);
         const customFields = { storeNote: 'Note in the Store' };
@@ -967,7 +1068,10 @@ test.describe('Store-scoped custom fields in All Stores', () => {
                 await expect(noteItem(page).getByTestId('store-scoped-hint')).toContainText(storeCode);
                 await noteInput(page).fill('Edited note');
                 await save(page, 'Update', 'Successfully updated');
-                expect((await readInStore(record, id)).customFields.storeNote).toBe('Edited note');
+                // The message of the first save can still be on screen, so it does not show the end of this one
+                await expect
+                    .poll(async () => (await readInStore(record, id)).customFields.storeNote)
+                    .toBe('Edited note');
             });
         });
     }
@@ -1045,7 +1149,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             const locationIds: string[] = [];
 
             await page.goto('/stock-locations/new');
-            await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+            await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
             await page.getByRole('combobox', { name: 'Select Sellers' }).click();
             await page.getByRole('option', { name: sellerName, exact: true }).click();
             await expect(noteInput(page)).toBeDisabled();

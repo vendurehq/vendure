@@ -32,7 +32,7 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     ID,
     PriceList,
-    PriceListResolver,
+    PriceResolver,
     PriceListTarget,
     Product,
     ProductVariant,
@@ -117,7 +117,7 @@ describe('Price-list resolution bench', () => {
     const engine =
         dbType === 'postgres' ? 'postgres' : dbType === 'mysql' || dbType === 'mariadb' ? 'mysql' : 'sqlite';
     let dataSource: DataSource;
-    let resolver: PriceListResolver;
+    let resolver: PriceResolver;
     let ctx: RequestContext;
     const results: Result[] = [];
 
@@ -440,7 +440,7 @@ describe('Price-list resolution bench', () => {
         });
         await adminClient.asSuperAdmin();
         dataSource = server.app.get(TransactionalConnection).rawConnection;
-        resolver = server.app.get(PriceListResolver);
+        resolver = server.app.get(PriceResolver);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
     }, TEST_SETUP_TIMEOUT_MS);
 

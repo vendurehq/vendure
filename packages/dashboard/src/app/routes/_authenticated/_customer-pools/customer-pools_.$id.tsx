@@ -26,7 +26,8 @@ import {
 import { customerPoolDetailDocument } from './customer-pools.graphql.js';
 import { CUSTOMER_POOL_DETAIL_PAGE_ID, useCustomerPoolDetail } from './hooks/use-customer-pool-detail.js';
 
-const pageId = CUSTOMER_POOL_DETAIL_PAGE_ID;
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof CUSTOMER_POOL_DETAIL_PAGE_ID = 'customer-pool-detail';
 
 const loadCustomerPool = detailPageRouteLoader({
     pageId,
@@ -57,6 +58,15 @@ export const Route = createFileRoute('/_authenticated/_customer-pools/customer-p
             <CustomerPoolDetailPage />
         </CustomerPoolsGlobalScope>
     ),
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 1 },
+                { column: 'main', blockId: 'stores', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: loadCustomerPoolPage,
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
@@ -92,7 +102,7 @@ function CustomerPoolDetailPage() {
                     </DetailFormGrid>
                 </PageBlock>
                 {entity ? (
-                    <PageBlock column="main" blockId="customer-pool-stores" title={<Trans>Stores</Trans>}>
+                    <PageBlock column="main" blockId="stores" title={<Trans>Stores</Trans>}>
                         <CustomerPoolStores poolId={entity.id} />
                     </PageBlock>
                 ) : null}

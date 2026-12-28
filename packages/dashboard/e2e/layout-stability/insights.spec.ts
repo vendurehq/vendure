@@ -1,7 +1,6 @@
 import { test } from './harness/fixtures.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
-import { WITH_TWO_STORES } from './harness/variants.js';
 
 /**
  * The Insights page must not move while its widgets load: each widget draws a
@@ -59,8 +58,6 @@ test.describe('Insights layout at 1440', () => {
     test.describe.configure({ timeout: 300_000 });
 
     test('cold reload', async ({ layout }) => {
-        // With several Stores, the page actions start with the Store picker
-        layout.network.rewrite('ScopeStores', WITH_TWO_STORES);
         await forEachOrder(layout, {
             name: 'cold reload (insights)',
             prepare: async ctx => {

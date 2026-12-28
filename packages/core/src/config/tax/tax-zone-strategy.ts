@@ -106,6 +106,25 @@ export interface TaxZoneStrategy extends InjectableStrategy {
         order?: Order,
         origin?: TaxOrigin,
     ): string | undefined | Promise<string | undefined>;
+
+    /**
+     * @description
+     * Where `determineTaxZone()` takes the Zone from: `'market'` is always the default tax Zone of
+     * the Market, and `'shipping-country'` is the Zone of the country of the Order's shipping
+     * address. A strategy that sets either reads nothing else of the Order, in either method, than
+     * the country of its shipping address, as {@link defaultTaxCountryCode} does. When it is not
+     * set, the strategy may read anything.
+     *
+     * Vendure uses it to estimate the tax of a price preview for a destination country, which it
+     * does only when this is set, and to skip the store readiness check of overlapping zone rates,
+     * which matter only when the Zone depends on the address, for `'market'`.
+     *
+     * A layer over a strategy that sets it has it too, and so does a subclass, unless it sets its
+     * own value. One that reads more of the Order sets it to `undefined`.
+     *
+     * @since 4.0.0
+     */
+    readonly taxZoneSource?: 'market' | 'shipping-country';
 }
 
 /**

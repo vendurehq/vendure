@@ -23,7 +23,6 @@ import type { TaxOrigin } from '../../config/tax/tax-zone-strategy';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
-import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { SellerTranslation } from '../../entity/seller/seller-translation.entity';
@@ -31,9 +30,10 @@ import { Seller } from '../../entity/seller/seller.entity';
 import { EventBus, SellerEvent } from '../../event-bus/index';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { canAccessStore } from '../helpers/scope/store-of-input';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { canAccessStore } from '../helpers/utils/store-of-input';
+import { checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
 import { MarketService } from './market.service';
 import { RoleAssignmentService } from './role-assignment.service';
@@ -65,35 +65,24 @@ export class SellerService {
         await this.ensureDefaultSellerExists();
     }
 
-    findAll(
-        ctx: RequestContext,
-        options?: ListQueryOptions<Seller>,
-    ): Promise<PaginatedList<Translated<Seller>>> {
-        return this.listQueryBuilder
-            .build(Seller, options, { ctx })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({
-                items: items.map(seller => this.translator.translate(seller, ctx)),
-                totalItems,
-            }));
-    }
-
     /**
      * @description
      * Lists the Sellers the active user may see: every Seller for a user who holds one of the
-     * `permissions` globally, and otherwise the Sellers they hold one for, and those of the
-     * Stores they hold one on. The totals and the pagination count only the
-     * visible rows. A context with no active user is not restricted.
-     *
-     * @since 4.0.0
+     * `permissions` globally, and otherwise the Sellers they hold one for. Without `permissions`,
+     * any permission counts. The totals and the pagination count only the visible rows. As in
+     * `findOne()`, the list is restricted on the Admin API or when `permissions` are given, and a
+     * context with no active user is not restricted.
      */
-    async findAllVisible(
+    async findAll(
         ctx: RequestContext,
-        options: ListQueryOptions<Seller> | undefined,
-        permissions: Permission[],
+        options?: ListQueryOptions<Seller>,
+        findOptions: { permissions?: Permission[] } = {},
     ): Promise<PaginatedList<Translated<Seller>>> {
         const qb = this.listQueryBuilder.build(Seller, options, { ctx });
-        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        const restricted = findOptions.permissions != null || ctx.apiType === 'admin';
+        const visible = restricted
+            ? await this.roleService.getActiveUserVisibleScopes(ctx, findOptions.permissions)
+            : undefined;
         if (visible && !visible.all) {
             qb.andWhere(
                 new Brackets(visibleQb => {
@@ -115,7 +104,7 @@ export class SellerService {
      * Returns the Seller with the given id if visible in the current context.
      *
      * On the Admin API (or when `options.permissions` is specified), visibility follows the same
-     * scope rules as {@link findAllVisible}: global permission or permission on the Seller itself.
+     * scope rules as {@link findAll}: global permission or permission on the Seller itself.
      * Pass `{ includeListedStores: true }`
      * for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
      * `taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
@@ -146,7 +135,9 @@ export class SellerService {
 
     async create(ctx: RequestContext, input: CreateSellerInput): Promise<Translated<Seller>> {
         const { taxOrigins, countryCode, ...rest } = input;
-        const validCountryCode = (await this.validCountryCode(ctx, countryCode)) ?? null;
+        const validCountryCode =
+            (await checkedCountryCode(ctx, this.connection, countryCode, 'error.country-code-not-valid')) ??
+            null;
         const seller = await this.translatableSaver.create({
             ctx,
             input: { ...rest, translations: this.withoutBlankTranslations(input.translations) },
@@ -167,7 +158,12 @@ export class SellerService {
         await this.assertCanUpdate(ctx, input.id, input);
         const existing = await this.connection.getEntityOrThrow(ctx, Seller, input.id);
         const { taxOrigins, countryCode, ...rest } = input;
-        const validCountryCode = await this.validCountryCode(ctx, countryCode);
+        const validCountryCode = await checkedCountryCode(
+            ctx,
+            this.connection,
+            countryCode,
+            'error.country-code-not-valid',
+        );
         const seller = await this.translatableSaver.update({
             ctx,
             input: {
@@ -193,7 +189,7 @@ export class SellerService {
 
     /**
      * Whether the Seller is within the active user's visible scopes for the given permissions.
-     * Matches `findAllVisible()`: global permission or permission on the Seller itself. When `includeListedStores` is true
+     * Matches `findAll()`: global permission or permission on the Seller itself. When `includeListedStores` is true
      * (used by entity field resolvers such as `Listing.seller` and `Order.seller`, and for
      * Store-scoped `taxOrigins` updates), a Store where the Seller has a Listing also counts.
      */
@@ -282,7 +278,7 @@ export class SellerService {
             };
         }
         // The assignment and Role foreign keys use NO ACTION, so they go first, each with its event
-        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { sellerId: id });
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { kind: 'seller', sellerId: id });
         await this.roleService.deleteRolesOwnedBySeller(ctx, id);
         await this.connection.getRepository(ctx, Seller).remove(seller);
         const deletedSeller = new Seller(seller);
@@ -418,7 +414,12 @@ export class SellerService {
                 throw new UserInputError('error.seller-tax-origin-market-repeated', { marketId: market.id });
             }
             seen.add(String(market.id));
-            const countryCode = await this.validCountryCode(ctx, input.countryCode);
+            const countryCode = await checkedCountryCode(
+                ctx,
+                this.connection,
+                input.countryCode,
+                'error.country-code-not-valid',
+            );
             const existing = await repository.findOne({ where: { sellerId, marketId: market.id } });
             if (!countryCode) {
                 if (existing) {
@@ -432,29 +433,6 @@ export class SellerService {
                 );
             }
         }
-    }
-
-    /**
-     * A country code is stored with no foreign key, so it is checked to be the code of a Country.
-     * `null` or an empty string clears it, and `undefined` leaves it unchanged.
-     */
-    private async validCountryCode(
-        ctx: RequestContext,
-        countryCode?: string | null,
-    ): Promise<string | null | undefined> {
-        if (countryCode === undefined) {
-            return undefined;
-        }
-        if (!countryCode) {
-            return null;
-        }
-        const country = await this.connection
-            .getRepository(ctx, Country)
-            .findOne({ where: { code: countryCode } });
-        if (!country) {
-            throw new UserInputError('error.country-code-not-valid', { countryCode });
-        }
-        return countryCode;
     }
 
     // Needed only because a SellerTranslation holds nothing but custom field values for now. A row with

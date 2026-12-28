@@ -1,6 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { Order } from '../../entity/order/order.entity';
@@ -33,7 +34,7 @@ export class DefaultOrderItemPriceCalculationStrategy implements OrderItemPriceC
         this.productVariantService = injector.get(ProductVariantService);
     }
 
-    calculateUnitPrice(
+    async calculateUnitPrice(
         ctx: RequestContext,
         productVariant: ProductVariant,
         orderLineCustomFields: { [key: string]: any },
@@ -41,6 +42,12 @@ export class DefaultOrderItemPriceCalculationStrategy implements OrderItemPriceC
         quantity: number,
         options?: { buyer?: Buyer; sellerId?: ID | null },
     ): Promise<PriceCalculationResult> {
+        if (!this.productVariantService) {
+            throw new InternalServerError(
+                'DefaultOrderItemPriceCalculationStrategy has not been initialized. A strategy which wraps ' +
+                    'it must implement init(injector) and pass it on to the wrapped strategy',
+            );
+        }
         return this.productVariantService.calculateBuyerPriceForOrder(ctx, productVariant, order, {
             quantity,
             orderLineCustomFields,

@@ -16,6 +16,7 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -64,9 +65,9 @@ export interface CustomerSelectorProps {
 
 const createCustomerFormSchema = z.object({
     title: z.string().optional(),
-    firstName: z.string().min(1, { message: 'First name is required' }),
+    firstName: z.string().regex(/\S/, { message: 'First name is required' }),
     lastName: z.string().min(1, { message: 'Last name is required' }),
-    emailAddress: z.string().min(1, { message: 'Email address is required' }).email(),
+    emailAddress: z.string().regex(/\S/, { message: 'Email address is required' }).email(),
     phoneNumber: z.string().optional(),
     customFields: z.any().optional(),
 });
@@ -136,7 +137,7 @@ function CustomerSearch({
             onOpenChange={setOpen}
             inputValue={searchTerm}
             onInputValueChange={setSearchTerm}
-            itemToStringLabel={(customer: Customer) => `${customer.firstName} ${customer.lastName}`}
+            itemToStringLabel={getCustomerName}
             isItemEqualToValue={(a: Customer, b: Customer) => a.id === b.id}
             isLoading={isFetching || searchTerm !== debouncedSearchTerm}
             disabled={disabled}
@@ -163,12 +164,12 @@ function CustomerSearch({
                     {(customer: Customer) => (
                         <ComboboxItem key={customer.id} value={customer}>
                             <span className="flex min-w-0 flex-col">
-                                <span className="font-medium">
-                                    {customer.firstName} {customer.lastName}
-                                </span>
-                                <span className="truncate text-xs text-muted-foreground">
-                                    {customer.emailAddress}
-                                </span>
+                                <span className="font-medium wrap-anywhere">{getCustomerName(customer)}</span>
+                                {getCustomerName(customer) !== customer.emailAddress && (
+                                    <span className="truncate text-xs text-muted-foreground">
+                                        {customer.emailAddress}
+                                    </span>
+                                )}
                             </span>
                         </ComboboxItem>
                     )}
@@ -233,7 +234,15 @@ function CreateCustomerForm({
                         control={form.control}
                         name="phoneNumber"
                         label={<Trans>Phone number</Trans>}
-                        render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} value={field.value || ''} />}
+                        render={({ field }) => (
+                            <Input
+                                type="tel"
+                                dir="ltr"
+                                className="text-left rtl:text-right"
+                                {...field}
+                                value={field.value || ''}
+                            />
+                        )}
                     />
                 </div>
                 <CustomFieldsForm entityType="Customer" control={form.control} />

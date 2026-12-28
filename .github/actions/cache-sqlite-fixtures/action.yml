@@ -1,0 +1,31 @@
+name: 'Cache SQLite fixtures'
+description: 'Restore the SQLite databases that Vendure 3 releases wrote, and save the ones that the job builds'
+runs:
+    using: 'composite'
+    steps:
+        # A job builds only the fixtures that its specs need (tools/e2e/v3-fixtures), and a saved cache
+        # never changes. Thus each release has its own cache: one job cannot save a cache that lacks
+        # the releases of another job. Add a step for each new release in versions.json
+        # (cache-sqlite-fixtures.test.js checks this). The keys hash the files of getHarnessHash().
+        # The paths match the dump and the manifest of the base fixture, not those of a variant.
+        - name: Cache the v3.7 fixture
+          uses: actions/cache@v6.1.0
+          with:
+              path: |
+                  tools/e2e/v3-fixtures/__cache__/v3-3.7.*-sqlite-????????????.sqlite
+                  tools/e2e/v3-fixtures/__cache__/v3-3.7.*-sqlite-????????????.json
+              key: v3-fixtures-sqlite-3.7-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+        - name: Cache the v3.8 fixture
+          uses: actions/cache@v6.1.0
+          with:
+              path: |
+                  tools/e2e/v3-fixtures/__cache__/v3-3.8.*-sqlite-????????????.sqlite
+                  tools/e2e/v3-fixtures/__cache__/v3-3.8.*-sqlite-????????????.json
+              key: v3-fixtures-sqlite-3.8-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+        - name: Cache the v3.9 fixture
+          uses: actions/cache@v6.1.0
+          with:
+              path: |
+                  tools/e2e/v3-fixtures/__cache__/v3-3.9.*-sqlite-????????????.sqlite
+                  tools/e2e/v3-fixtures/__cache__/v3-3.9.*-sqlite-????????????.json
+              key: v3-fixtures-sqlite-3.9-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}

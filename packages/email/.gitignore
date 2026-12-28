@@ -1,0 +1,3 @@
+lib
+.outbox
+e2e/__data__/*.sqlite

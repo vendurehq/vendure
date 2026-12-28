@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { OnApplicationBootstrap } from '@nestjs/common';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
@@ -18,19 +20,21 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reindexDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
     requestAdminPasswordResetDocument,
+    customersDocument,
 } from './graphql/shared-definitions';
 import { requestPasswordResetDocument } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
-
+import { waitForJobToComplete } from './utils/wait-for-job';
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
  *
@@ -45,7 +49,7 @@ import { globalScope } from './utils/role-scope';
  */
 const activeConfig = testConfig();
 
-const getJobDataDocument = gql`
+const getJobDataDocument = graphql(`
     query GetJobData($jobId: ID!) {
         job(jobId: $jobId) {
             id
@@ -54,17 +58,9 @@ const getJobDataDocument = gql`
             data
         }
     }
-`;
+`);
 
-const reindexDocument = gql`
-    mutation Reindex {
-        reindex {
-            id
-        }
-    }
-`;
-
-const getJobsDataDocument = gql`
+const getJobsDataDocument = graphql(`
     query GetJobsData($options: JobListOptions) {
         jobs(options: $options) {
             items {
@@ -77,9 +73,9 @@ const getJobsDataDocument = gql`
             }
         }
     }
-`;
+`);
 
-const getJobsByIdDataDocument = gql`
+const getJobsByIdDataDocument = graphql(`
     query GetJobsByIdData($jobIds: [ID!]!) {
         jobsById(jobIds: $jobIds) {
             id
@@ -89,9 +85,9 @@ const getJobsByIdDataDocument = gql`
             error
         }
     }
-`;
+`);
 
-const cancelJobDataDocument = gql`
+const cancelJobDataDocument = graphql(`
     mutation CancelJobData($jobId: ID!) {
         cancelJob(jobId: $jobId) {
             id
@@ -99,17 +95,7 @@ const cancelJobDataDocument = gql`
             data
         }
     }
-`;
-
-const getCustomerEmailsDocument = gql`
-    query GetCustomerEmails {
-        customers(options: { take: 1 }) {
-            items {
-                emailAddress
-            }
-        }
-    }
-`;
+`);
 
 /**
  * Enqueues `send-email` jobs the way the EmailPlugin default handlers do: the password reset
@@ -170,8 +156,8 @@ class ContextPermissionsQueuePlugin implements OnApplicationBootstrap {
                 const ctx = await this.requestContextService.deserialize(job.data.ctx);
                 ContextPermissionsQueuePlugin.results.push({
                     inStore: ctx.userHasPermissions([Permission.ReadCatalog]),
-                    globally: ctx.userHasPermissions([Permission.ReadCatalog], 'global'),
-                    globalOnly: ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global'),
+                    globally: ctx.userHasPermissions([Permission.ReadCatalog], { kind: 'global' }),
+                    globalOnly: ctx.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' }),
                 });
             },
         });
@@ -180,7 +166,7 @@ class ContextPermissionsQueuePlugin implements OnApplicationBootstrap {
 
 /** Reads one job through each of `job`, `jobs` and `jobsById`. */
 async function readJobThroughAllQueries(client: SimpleGraphQLClient, jobId: string) {
-    const { job } = await client.query(getJobDataDocument, { jobId });
+    const job = (await client.query(getJobDataDocument, { jobId })).job!;
     const { jobs } = await client.query(getJobsDataDocument, {
         options: { filter: { id: { eq: jobId } } },
     });
@@ -245,7 +231,7 @@ describe('Serialized RequestContext in job data', () => {
         jobId = reindex.id;
         // Waiting for the job to complete proves that the worker can still rebuild a usable
         // context and index the catalogue.
-        await waitForJobToComplete();
+        await waitForJobToComplete(adminClient, jobId);
 
         const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
         restrictedClient = new SimpleGraphQLClient(activeConfig, `http://localhost:${port}/${adminApiPath}`);
@@ -256,22 +242,8 @@ describe('Serialized RequestContext in job data', () => {
         await server.destroy();
     });
 
-    async function waitForJobToComplete() {
-        for (let i = 0; i < 100; i++) {
-            const { job } = await adminClient.query(getJobDataDocument, { jobId });
-            if (job.state === JobState.COMPLETED) {
-                return;
-            }
-            if (job.state === JobState.FAILED || job.state === JobState.CANCELLED) {
-                throw new Error(`The reindex job ended in state ${job.state as string}`);
-            }
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        throw new Error('The reindex job did not complete');
-    }
-
     it('the `job` query does not expose another administrator session token', async () => {
-        const { job } = await restrictedClient.query(getJobDataDocument, { jobId });
+        const job = (await restrictedClient.query(getJobDataDocument, { jobId })).job!;
 
         expect(job.state).toBe(JobState.COMPLETED);
         expect(job.data.ctx).toBeDefined();
@@ -311,9 +283,11 @@ describe('Serialized RequestContext in job data', () => {
             },
         });
 
-        const { job } = await restrictedClient.query(getJobDataDocument, {
-            jobId: `T_${String(legacyRecordId)}`,
-        });
+        const job = (
+            await restrictedClient.query(getJobDataDocument, {
+                jobId: `T_${String(legacyRecordId)}`,
+            })
+        ).job!;
 
         expect(job.queueName).toBe('legacy-queue');
         expect(job.data.ctx._session.token).toBeUndefined();
@@ -466,7 +440,7 @@ describe('Serialized RequestContext in job data', () => {
         });
 
         it('requestPasswordReset does not expose the reset token through the jobs query', async () => {
-            const { customers } = await adminClient.query(getCustomerEmailsDocument);
+            const { customers } = await adminClient.query(customersDocument);
             const emailAddress: string = customers.items[0].emailAddress;
             const { requestPasswordReset } = await shopClient.query(requestPasswordResetDocument, {
                 identifier: emailAddress,

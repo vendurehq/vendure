@@ -4,7 +4,7 @@ generated: true
 ---
 ## vendureDashboardPlugin
 
-<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-vendure-dashboard.ts" sourceLine="206" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-vendure-dashboard.ts" sourceLine="208" packageName="@vendure/dashboard" since="3.4.0" />
 
 This is the Vite plugin which powers the Vendure Dashboard, including:
 
@@ -23,7 +23,7 @@ Parameters
 
 ## VitePluginVendureDashboardOptions
 
-<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-vendure-dashboard.ts" sourceLine="41" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-vendure-dashboard.ts" sourceLine="42" packageName="@vendure/dashboard" since="3.4.0" />
 
 Options for the [vendureDashboardPlugin](/reference/dashboard/vite-plugin/vendure-dashboard-plugin#venduredashboardplugin) Vite plugin.
 
@@ -140,6 +140,7 @@ type VitePluginVendureDashboardOptions = {
         tailwindcss?: boolean;
         configLoader?: boolean;
         viteConfig?: boolean;
+        dependencyFallback?: boolean;
         chunkHash?: boolean;
         bundleEntry?: boolean;
         adminApiSchema?: boolean;
@@ -171,7 +172,7 @@ type VitePluginVendureDashboardOptions = {
 ```
 ## PathAdapter
 
-<GenerationInfo sourceFile="packages/dashboard/vite/types.ts" sourceLine="72" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/types.ts" sourceLine="71" packageName="@vendure/dashboard" since="3.4.0" />
 
 The PathAdapter interface allows customization of how paths are handled
 when compiling the Vendure config and its imports.
@@ -201,9 +202,8 @@ vendureDashboardPlugin({
             // "loading" phase is when the compiled Vendure code is being loaded by
             // the plugin, in order to introspect the configuration of your app.
             if (phase === 'loading') {
-                return patterns.map((p) =>
-                    p.replace('libs/', '').replace(/.ts$/, '.js'),
-                );
+                // Targets that name a `.ts` file are renamed to the compiled `.js` file for you.
+                return patterns.map((p) => p.replace('libs/', ''));
             }
             return patterns;
         },
@@ -319,7 +319,6 @@ interface ApiConfig {
     adminApiPath?: string;
     tokenMethod?: 'cookie' | 'bearer';
     authTokenHeaderKey?: string;
-    channelTokenKey?: string;
     storeHeaderKey?: string;
     sellerHeaderKey?: string;
     marketCodeKey?: string;
@@ -360,12 +359,6 @@ option.
 
 The header used when using the 'bearer' auth method. Should match the
 setting of the server's `authOptions.authTokenHeaderKey` config option.
-### channelTokenKey
-
-<MemberInfo kind="property" type={`string`} default={`'vendure-token'`}   />
-
-The name of the header which contains the channel token. Should match the
-setting of the server's `apiOptions.channelTokenKey` config option.
 ### storeHeaderKey
 
 <MemberInfo kind="property" type={`string`} default={`'vendure-store'`}  since="4.0.0"  />
@@ -389,7 +382,7 @@ of the server's `apiOptions.marketCodeKey` config option, which is read by defau
 </div>
 ## I18nConfig
 
-<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="114" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="104" packageName="@vendure/dashboard" since="3.4.0" />
 
 Options used by the [vendureDashboardPlugin](/reference/dashboard/vite-plugin/vendure-dashboard-plugin#venduredashboardplugin) to configure aspects of the
 Dashboard UI behaviour.
@@ -435,7 +428,7 @@ An array of locales to be used on Admin UI.
 </div>
 ## OrdersConfig
 
-<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="157" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="147" packageName="@vendure/dashboard" since="3.4.0" />
 
 Options used by the [vendureDashboardPlugin](/reference/dashboard/vite-plugin/vendure-dashboard-plugin#venduredashboardplugin) to configure order-related
 Dashboard UI behaviour.
@@ -460,7 +453,7 @@ If not provided, default reasons will be used.
 </div>
 ## UiConfigPluginOptions
 
-<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="176" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/vite/vite-plugin-ui-config.ts" sourceLine="166" packageName="@vendure/dashboard" since="3.4.0" />
 
 Options used by the [vendureDashboardPlugin](/reference/dashboard/vite-plugin/vendure-dashboard-plugin#venduredashboardplugin) to configure aspects of the
 Dashboard UI behaviour.

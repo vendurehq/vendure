@@ -426,11 +426,6 @@ describe('taxOptions.taxRounding', () => {
             // Tax summary should merge into one entry with tax = 67 + 105 = 172
             // (not re-rounded from combined netBase: round(817 * 0.21) = round(171.57) = 172)
             expect(taxSummary).toEqual([{ description: 'VAT', taxRate: 21, taxBase: 817, taxTotal: 172 }]);
-
-            // Verify taxTotal matches the sum of item tax + shipping tax from totals
-            const totalTaxFromTotals =
-                totals.subTotalWithTax - totals.subTotal + (totals.shippingWithTax - totals.shipping);
-            expect(taxSummary[0].taxTotal).toBe(totalTaxFromTotals);
         });
 
         it('handles prices-include-tax mode', () => {

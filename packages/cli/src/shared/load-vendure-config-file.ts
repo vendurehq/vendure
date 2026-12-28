@@ -4,6 +4,7 @@ import path from 'node:path';
 import { register as registerTsConfigPaths } from 'tsconfig-paths';
 
 import { selectTsConfigFile } from '../utilities/ast-utils.js';
+import { resolveSolutionTsConfig } from '../utilities/tsconfig-solution.js';
 
 import {
     findNearestTsConfig,
@@ -21,10 +22,19 @@ export async function loadVendureConfigFile(
     await prepareToRequireConfig(configFilePath, providedTsConfigPath);
     const exportedVarName = vendureConfig.getConfigObjectVariableName();
     if (!exportedVarName) {
-        throw new Error('Could not find the exported variable name in the VendureConfig file');
+        throw new Error(
+            `${configFilePath} declares no variable of the type VendureConfig. ` +
+                `Annotate the exported config: "export const config: VendureConfig = { ... }".`,
+        );
     }
     // The TypeScript hook registered above applies to `require` only, not to `import()`.
     const configModule = createRequire(import.meta.url)(configFilePath);
+    if (configModule[exportedVarName] === undefined) {
+        throw new Error(
+            `${configFilePath} declares the VendureConfig "${exportedVarName}", but does not export it ` +
+                `under that name. Change the declaration to "export const ${exportedVarName}: VendureConfig = ...".`,
+        );
+    }
     return configModule[exportedVarName];
 }
 
@@ -53,8 +63,8 @@ export async function requireProjectModule(filePath: string): Promise<Record<str
 }
 
 /**
- * Loads the Vendure config from a known file, without parsing the project with ts-morph, which
- * takes seconds. The config is the export named `config`, or else the only export that has
+ * Loads the Vendure config from a known file, without parsing the project with ts-morph, which can
+ * take seconds. The config is the export named `config`, or else the only export that has
  * `dbConnectionOptions`. Returns `undefined` when that does not identify one export, so the caller
  * can fall back to {@link loadVendureConfigFile}.
  */
@@ -92,15 +102,16 @@ async function prepareToRequireConfig(configFilePath: string, providedTsConfigPa
 
     let tsConfigPath: string;
     if (nearestTsConfig) {
-        // Prefer the nearest tsconfig (package-level config)
-        tsConfigPath = nearestTsConfig;
+        // Prefer the nearest tsconfig (package-level config). A solution tsconfig has no compiler
+        // options or path mappings of its own: they are in the config it references.
+        tsConfigPath = resolveSolutionTsConfig(nearestTsConfig, configFilePath);
     } else if (providedTsConfigPath) {
         // Fall back to provided path
         tsConfigPath = path.resolve(providedTsConfigPath);
     } else {
-        // Last resort: select from cwd
-        const tsConfigFile = selectTsConfigFile();
-        tsConfigPath = path.join(process.cwd(), tsConfigFile);
+        // Last resort: select from the config file's directory
+        const configDir = path.dirname(configFilePath);
+        tsConfigPath = path.join(configDir, selectTsConfigFile(configDir));
     }
 
     // Each registration of tsconfig-paths wraps the module resolver once more, so a tsconfig is

@@ -67,6 +67,14 @@ export interface UserSettings {
      * newly registered widgets are visible by default with no migration needed.
      */
     hiddenWidgets?: string[];
+    /**
+     * @description
+     * Whether the shortcuts that use only character keys work, such as `?` and holding `G`
+     * with a letter. They are on by default.
+     *
+     * @since 4.0.0
+     */
+    singleKeyShortcuts?: boolean;
 }
 
 const defaultSettings: UserSettings = {
@@ -157,6 +165,13 @@ export interface UserSettingsContextType {
         config: Record<string, unknown>;
     }) => void;
     setHiddenWidgets: (widgetIds: string[]) => void;
+    /**
+     * @description
+     * Turns the shortcuts that use only character keys on or off.
+     *
+     * @since 4.0.0
+     */
+    setSingleKeyShortcuts: (enabled: boolean) => void;
 }
 
 /**
@@ -445,6 +460,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
             });
         },
         setHiddenWidgets: widgetIds => updateSetting('hiddenWidgets', widgetIds),
+        setSingleKeyShortcuts: enabled => updateSetting('singleKeyShortcuts', enabled),
     };
 
     return <UserSettingsContext.Provider value={contextValue}>{children}</UserSettingsContext.Provider>;

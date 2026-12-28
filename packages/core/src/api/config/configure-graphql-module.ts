@@ -1,13 +1,13 @@
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { DynamicModule } from '@nestjs/common';
 import { GraphQLModule, GraphQLTypesLoader } from '@nestjs/graphql';
-import { GraphQLSchema, printSchema, ValidationContext } from 'graphql';
+import { GraphQLSchema, ValidationContext } from 'graphql';
 
 import { ConfigModule } from '../../config/config.module';
 import { ConfigService } from '../../config/config.service';
 import { I18nModule } from '../../i18n/i18n.module';
 import { I18nService } from '../../i18n/i18n.service';
-import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreCustomFieldService } from '../../service/helpers/store-custom-field/store-custom-field.service';
 import { ServiceModule } from '../../service/service.module';
 import { ApiSharedModule } from '../api-internal-modules';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
@@ -19,6 +19,7 @@ import { TranslateErrorsPlugin } from '../middleware/translate-errors-plugin';
 import { createFormatGraphQLError } from './format-graphql-error';
 import { generateResolvers } from './generate-resolvers';
 import { getFinalVendureSchema, isUsingDefaultEntityIdStrategy } from './get-final-vendure-schema';
+import { printSchemaWithDirectives } from './print-schema-with-directives';
 
 export interface GraphQLApiOptions {
     apiType: 'shop' | 'admin';
@@ -43,7 +44,7 @@ export function configureGraphQLModule(
             idCodecService: IdCodecService,
             typesLoader: GraphQLTypesLoader,
             customFieldRelationResolverService: CustomFieldRelationResolverService,
-            channelAssignmentService: ChannelAssignmentService,
+            storeCustomFieldService: StoreCustomFieldService,
         ) => {
             return createGraphQLOptions(
                 i18nService,
@@ -51,7 +52,7 @@ export function configureGraphQLModule(
                 idCodecService,
                 typesLoader,
                 customFieldRelationResolverService,
-                channelAssignmentService,
+                storeCustomFieldService,
                 getOptions(configService),
             );
         },
@@ -61,7 +62,7 @@ export function configureGraphQLModule(
             IdCodecService,
             GraphQLTypesLoader,
             CustomFieldRelationResolverService,
-            ChannelAssignmentService,
+            StoreCustomFieldService,
         ],
         imports: [ConfigModule, I18nModule, ApiSharedModule, ServiceModule],
     });
@@ -73,14 +74,14 @@ async function createGraphQLOptions(
     idCodecService: IdCodecService,
     typesLoader: GraphQLTypesLoader,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
-    channelAssignmentService: ChannelAssignmentService,
+    storeCustomFieldService: StoreCustomFieldService,
     options: GraphQLApiOptions,
 ): Promise<ApolloDriverConfig> {
     const builtSchema = await buildSchemaForApi(options.apiType);
     const resolvers = await generateResolvers(
         configService,
         customFieldRelationResolverService,
-        channelAssignmentService,
+        storeCustomFieldService,
         options.apiType,
         builtSchema,
     );
@@ -100,7 +101,8 @@ async function createGraphQLOptions(
 
     return {
         path: '/' + options.apiPath,
-        typeDefs: printSchema(builtSchema),
+        // Keeps `@nonBlank` on input fields, which the InputValidationInterceptor reads.
+        typeDefs: printSchemaWithDirectives(builtSchema),
         include: [options.resolverModule],
         inheritResolversFromInterfaces: true,
         fieldResolverEnhancers: ['guards'],

@@ -9,6 +9,8 @@ import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+const USER_SETTINGS_KEY = 'vendure.dashboard.userSettings';
+
 const productDetailConfig = {
     newPath: '/products/new',
     pathPrefix: '/products/',
@@ -17,9 +19,9 @@ const productDetailConfig = {
 
 async function pickStore(page: Page, picker: Locator, storeCode: string) {
     await picker.click();
-    await page.getByPlaceholder('Search stores...').fill(storeCode);
+    await page.getByPlaceholder('Search Stores...').fill(storeCode);
     await page.getByRole('option', { name: storeCode, exact: true }).click();
-    await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+    await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 }
 
 async function pickAllStores(page: Page, picker: Locator) {
@@ -418,7 +420,7 @@ test.describe('remove option group from product detail (#4703)', () => {
         await expect(
             page
                 .locator('[data-sonner-toast]')
-                .filter({ hasText: /created/i })
+                .filter({ hasText: /created option group/i })
                 .first(),
         ).toBeVisible({ timeout: 10_000 });
     });
@@ -1165,7 +1167,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                         // shows the Store's value while the switch is on and the variant's own
                         // value reappears when it is off.
                         outOfStockThreshold: 7,
-                        useGlobalOutOfStockThreshold: true,
+                        useStoreOutOfStockThreshold: true,
                         trackInventory: 'INHERIT',
                         translations: [{ languageCode: 'en', name: 'E2E Variant Options Product Small' }],
                     },
@@ -1969,7 +1971,7 @@ test.describe('purchasable status of variants', () => {
                 trackInventory: true,
             });
             await fixtures.gql(
-                `mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }`,
+                `mutation ($input: MarketAssortmentInput!) { addToMarketAssortment(input: $input) { id } }`,
                 { input: { marketId: chfId, productVariantIds: [variantId] } },
                 storeCode,
             );
@@ -2021,13 +2023,13 @@ test.describe('purchasable status of variants', () => {
                     row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
                 ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
 
-                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'NOT_IN_MARKET');
                 await saveScreenshot(page, 'oss-2004-variant-availability');
                 await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
                 await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));
                 await page.getByRole('link', { name: 'Return to variant' }).first().click();
                 await expect(page).toHaveURL(new RegExp(`/product-variants/${variantId}$`));
-                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'NOT_IN_MARKET');
             } finally {
                 await close();
             }
@@ -2232,7 +2234,7 @@ test.describe('purchasable status of variants', () => {
 
                 const secondStoreCode = `e2e-purch-store-b-${stamp}`;
                 const secondStoreId = await fixtures.createStore(secondStoreCode, {
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                 });
                 await fixtures.gql(
                     `mutation ($input: SetProductVariantsStoreListingInput!) {
@@ -2414,6 +2416,102 @@ test.describe('the Store whose prices the variants show', () => {
         } finally {
             await fixtures.cleanUp();
         }
+    });
+
+    test.describe('columns', () => {
+        // In the order of the alphabet, as the column order is not part of these tests
+        const DEFAULT_COLUMNS = [
+            'Actions',
+            'Featured asset',
+            'Name',
+            'Price with tax',
+            'Product',
+            'Purchasable',
+            'SKU',
+            'Status',
+            'Stock levels',
+        ];
+
+        /**
+         * Opens the list with the given saved columns. The user settings belong to the administrator,
+         * so the changes of a test are not sent to the server.
+         */
+        async function openWithSavedColumns(
+            page: Page,
+            store: string,
+            columnVisibility?: Record<string, boolean>,
+        ) {
+            const settings = { tableSettings: { 'product-variant-list': { columnVisibility } } };
+            await page.route('**/admin-api**', async route => {
+                const request = route.request();
+                const body = request.postData() ?? '';
+                const { variables } = body.includes('SettingsStoreValue') ? request.postDataJSON() : {};
+                const key = variables?.key ?? variables?.input?.key;
+                if (key !== USER_SETTINGS_KEY) {
+                    return route.continue();
+                }
+                return route.fulfill({
+                    json: {
+                        data: body.includes('SetSettingsStoreValue')
+                            ? { setSettingsStoreValue: { key, result: true, error: null } }
+                            : { getSettingsStoreValue: settings },
+                    },
+                });
+            });
+            await page.goto(`/product-variants?store=${store}`);
+        }
+
+        async function expectStoreColumns(page: Page, columns: string[]) {
+            await expect(page.locator('tbody tr').first()).toContainText('$');
+            const headers = page.locator('thead th').filter({ hasText: /\S/ });
+            await expect
+                .poll(async () => (await headers.allInnerTexts()).sort((a, b) => a.localeCompare(b)))
+                .toEqual(columns);
+        }
+
+        test('shows the default columns of a Store after All Stores, and the column which the user adds', async ({
+            page,
+        }) => {
+            const picker = page.getByTestId('store-picker');
+            const prompt = page.getByTestId('pick-a-store-prompt').first();
+            await openWithSavedColumns(page, 'all');
+            await expect(prompt).toBeVisible();
+            await pickStore(page, picker, 'default-store');
+            await expectStoreColumns(page, DEFAULT_COLUMNS);
+
+            await page.getByTestId('dt-column-settings-trigger').click();
+            await page.getByRole('menuitemcheckbox', { name: 'Currency code' }).click();
+            await page.keyboard.press('Escape');
+            await pickAllStores(page, picker);
+            await expect(prompt).toBeVisible();
+            await pickStore(page, picker, 'default-store');
+            const [actions, ...others] = DEFAULT_COLUMNS;
+            await expectStoreColumns(page, [actions, 'Currency code', ...others]);
+        });
+
+        test('shows the default of each column which the saved settings do not name', async ({ page }) => {
+            // Saved in All Stores, where the list has no price columns. The user has hidden the SKU.
+            await openWithSavedColumns(page, DEFAULT_STORE_ID, {
+                id: false,
+                createdAt: false,
+                updatedAt: false,
+                featuredAsset: true,
+                name: true,
+                product: true,
+                sku: false,
+                enabled: true,
+                pricePrompt: true,
+                stockPrompt: true,
+                purchasablePrompt: true,
+                trackInventory: false,
+                outOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
+            });
+            await expectStoreColumns(
+                page,
+                DEFAULT_COLUMNS.filter(name => name !== 'SKU'),
+            );
+        });
     });
 
     test("picks the Store of the variants table on the product page, not the Dashboard's", async ({

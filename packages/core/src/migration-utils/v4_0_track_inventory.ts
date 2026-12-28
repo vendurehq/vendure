@@ -7,7 +7,7 @@ import { qualifiedTableName } from './v4_0_role_assignments';
 
 /**
  * @description
- * The result of {@link migrateTrackInventoryToChannels}.
+ * The result of {@link migrateTrackInventoryToStores}.
  *
  * @docsCategory migration
  * @since 4.0.0
@@ -26,10 +26,11 @@ export interface TrackInventoryMigrationResult {
  * v4.0 data migration for granular inventory tracking (#2908).
  *
  * Before v4, `GlobalSettings.trackInventory` was the default for every ProductVariant set to
- * `INHERIT`, and `Channel.trackInventory` existed but was never read. From v4 the Channel value
- * is the default, and `GlobalSettings.trackInventory` is removed from the API. This helper copies
- * the global value to every Channel, so that every variant keeps its current behaviour, then sets
- * the `global_settings.trackInventory` column to `NULL` to record that the copy has been done.
+ * `INHERIT`, and `Channel.trackInventory` existed but was never read. From v4 the value of the
+ * Store is the default, and `GlobalSettings.trackInventory` is removed from the API. This helper
+ * copies the global value to every v3 Channel, whose Store takes it over (see
+ * `migrateChannelsToStores`), so that every variant keeps its current behaviour, then sets the
+ * `global_settings.trackInventory` column to `NULL` to record that the copy has been done.
  * It then fills the new `StockMovement.tracked` for the stock movements recorded before v4.0,
  * with the rule that applied when they were recorded (see below).
  * The column itself is kept (see `GlobalSettings.legacyTrackInventory`), so neither
@@ -53,7 +54,7 @@ export interface TrackInventoryMigrationResult {
  * @docsCategory migration
  * @since 4.0.0
  */
-export async function migrateTrackInventoryToChannels(
+export async function migrateTrackInventoryToStores(
     queryRunner: QueryRunner,
 ): Promise<TrackInventoryMigrationResult> {
     const result = await copyGlobalTrackInventoryToChannels(queryRunner);
@@ -81,7 +82,7 @@ async function copyGlobalTrackInventoryToChannels(
  * allocated by. StockAdjustments always changed `stockOnHand`, so they are set to `TRUE`.
  *
  * The former global value is read from the default Channel, which the copy has set to it. Only
- * rows still `NULL` are touched. Part of {@link migrateTrackInventoryToChannels}; exported for
+ * rows still `NULL` are touched. Part of {@link migrateTrackInventoryToStores}; exported for
  * tests only.
  *
  * @internal
@@ -95,7 +96,7 @@ export async function backfillStockMovementTracking(queryRunner: QueryRunner): P
     if (!(await queryRunner.hasColumn(movementTable, 'tracked'))) {
         throw new Error(
             `[v4 trackInventory] Column "tracked" not found on "${movementTable}". Call ` +
-                'migrateTrackInventoryToChannels() after the generated statements of your v4 migration.',
+                'migrateTrackInventoryToStores() after the generated statements of your v4 migration.',
         );
     }
     // The outer table is referenced by its name without the schema, which every supported

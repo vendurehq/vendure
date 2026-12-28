@@ -49,7 +49,7 @@ export interface StockLocationStoresMigrationResult {
  *
  * @example
  * ```ts
- * import { migrateChannelsToStores, migrateStockLocationsToStores } from '\@vendure/core';
+ * import { migrateChannelsToStores, migrateStockLocationsToStores } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

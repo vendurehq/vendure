@@ -49,7 +49,7 @@ interface CreateStoreHelperInput {
     availableLanguageCodes?: LanguageCode[];
     poolId?: string;
     customerPoolId?: string;
-    globalCatalog?: StoreGlobalCatalog | 'ALL' | 'SELECTED';
+    globalCatalog?: AssortmentMode | 'ALL_EXCEPT' | 'ONLY';
     taxCountryCode?: string;
     trackInventory?: boolean;
     outOfStockThreshold?: number;
@@ -116,7 +116,7 @@ interface CreateStoreHelperInput {
 
 ### globalCatalog
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store-global-catalog#storeglobalcatalog'>StoreGlobalCatalog</a> | 'ALL' | 'SELECTED'`}   />
+<MemberInfo kind="property" type={`AssortmentMode | 'ALL_EXCEPT' | 'ONLY'`}   />
 
 
 ### taxCountryCode

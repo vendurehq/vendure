@@ -29,6 +29,9 @@ export interface UnchangedTranslationRowsOptions {
  *   dirty, so an edit made with `setValue` but without `shouldDirty` still counts as a change;
  * - `transformUpdateInput` did not add or change it.
  *
+ * In a row that stays, `customFields` keeps only the custom fields that changed, by the same rules:
+ * the server leaves a custom field which is absent from the input unchanged.
+ *
  * Only the top-level `translations` array is handled. This module is internal and is not exported
  * from the package entry point. Built-in detail pages apply it through
  * {@link dropUnchangedTranslationRows}.
@@ -46,19 +49,40 @@ export function stripUnchangedTranslationRows<T>(input: T, options: UnchangedTra
     const untransformed = rowsByLanguage(options.untransformedRows);
     const dirtyRows = Array.isArray(options.dirtyRows) ? options.dirtyRows : [];
 
-    const kept = translations.filter(row => {
+    const kept = translations.flatMap(row => {
         const languageCode = row?.languageCode;
         const loaded = baseline.get(languageCode);
         const inForm = current.get(languageCode);
         const beforeTransform = untransformed.get(languageCode);
         if (!loaded || !inForm || !beforeTransform) {
-            return true;
+            return [row];
         }
-        const changedInForm = isDirty(dirtyRows[inForm.index]) || !deepEqual(inForm.row, loaded.row);
+        const dirtyRow = dirtyRows[inForm.index];
+        const changedInForm = isDirty(dirtyRow) || !deepEqual(inForm.row, loaded.row);
         const changedByTransform = !deepEqual(beforeTransform.row, row);
-        return changedInForm || changedByTransform;
+        if (!changedInForm && !changedByTransform) {
+            return [];
+        }
+        return [
+            withChangedCustomFields(
+                row,
+                name =>
+                    isDirty(dirtyRow?.customFields?.[name]) ||
+                    !deepEqual(inForm.row.customFields?.[name], loaded.row.customFields?.[name]) ||
+                    !deepEqual(beforeTransform.row.customFields?.[name], row.customFields[name]),
+            ),
+        ];
     });
     return { ...(input as any), translations: kept };
+}
+
+function withChangedCustomFields(row: any, isChanged: (name: string) => boolean): any {
+    if (row.customFields == null || typeof row.customFields !== 'object') {
+        return row;
+    }
+    const { customFields, ...rest } = row;
+    const changed = Object.entries(customFields).filter(([name]) => isChanged(name));
+    return changed.length ? { ...rest, customFields: Object.fromEntries(changed) } : rest;
 }
 
 /**
@@ -87,8 +111,8 @@ export function dropUnchangedTranslationRows(
     };
 }
 
-function rowsByLanguage(rows: unknown): Map<unknown, { row: unknown; index: number }> {
-    const result = new Map<unknown, { row: unknown; index: number }>();
+function rowsByLanguage(rows: unknown): Map<unknown, { row: any; index: number }> {
+    const result = new Map<unknown, { row: any; index: number }>();
     if (!Array.isArray(rows)) {
         return result;
     }

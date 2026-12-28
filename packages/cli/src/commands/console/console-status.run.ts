@@ -5,13 +5,13 @@ import { authEnvironment } from '../../auth/startup-environment.js';
 import { resolveConsoleProject } from './console-context.js';
 import { consoleErrors } from './console.errors.js';
 import { assertNoRemovedConsoleEnvironment, ConsoleStatus, readConsoleStatus } from './console.js';
-import { DirInput, StatusOutput } from './console.schema.js';
+import { ProjectInput, StatusOutput } from './console.schema.js';
 
 const LOGIN_STATUS_HINT = 'Login: run vendure auth status';
 
 /** Reads the Project Link of the project, without calling Console. */
-export async function run(input: DirInput, ctx: CommandContext) {
-    const project = resolveConsoleProject(['console', 'status'], ctx.cwd, input.dir);
+export async function run(input: ProjectInput, ctx: CommandContext) {
+    const project = resolveConsoleProject(['console', 'status'], ctx.cwd, input.project);
     if ('error' in project) {
         return project.error;
     }
@@ -29,7 +29,7 @@ export async function run(input: DirInput, ctx: CommandContext) {
         return fail(consoleErrors.manifestInvalid, {
             manifestPath: status.manifestPath,
             reason: status.reason,
-            ...(input.dir ? { dir: input.dir } : {}),
+            ...(input.project ? { project: input.project } : {}),
         });
     }
     return statusOutput(status);

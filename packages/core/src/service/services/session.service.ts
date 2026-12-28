@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { BeforeApplicationShutdown, Injectable, OnModuleInit } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
 import crypto from 'crypto';
 import ms, { type StringValue } from 'ms';
@@ -32,9 +32,11 @@ import {
     SessionCacheStrategy,
 } from '../../config/session-cache/session-cache-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
+import { getActiveQueryRunner } from '../../connection/transaction-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Order } from '../../entity/order/order.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
@@ -46,9 +48,9 @@ import { Store } from '../../entity/store/store.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerImpersonationEvent } from '../../event-bus/events/customer-impersonation-event';
-import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { RoleEvent } from '../../event-bus/events/role-event';
+import { StoreLinkEvent } from '../../event-bus/events/store-link-event';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -64,12 +66,18 @@ import { OrderService } from './order.service';
  */
 @Injectable()
 @Instrument()
-export class SessionService implements EntitySubscriberInterface, OnModuleInit {
+export class SessionService implements EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown {
     private sessionCacheStrategy: SessionCacheStrategy;
     private cleanSessionsJobQueue: JobQueue<{ batchSize: number }>;
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
     private readonly pendingSessionCacheInvalidations = new WeakMap<QueryRunner, Set<string>>();
+    /**
+     * The cache evictions that an event started and that nothing awaits. Shutdown waits for them,
+     * so that none of them queries the database after it was closed. That matters for a
+     * short-lived app, such as one a CLI command bootstraps, which closes right after its work.
+     */
+    private readonly unawaitedEvictions = new Set<Promise<unknown>>();
     private readonly pendingSessionCacheWrites = new WeakMap<QueryRunner, Set<string>>();
 
     constructor(
@@ -89,7 +97,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // for the full sessionCacheTTL. The EventBus delivers RoleAssignmentEvent after the
         // transaction has committed, so this second eviction removes such an entry.
         this.eventBus.ofType(RoleAssignmentEvent).subscribe(event => {
-            void this.clearSessionCacheForUser(event.user.id);
+            this.trackEviction(this.clearSessionCacheForUser(event.user.id));
         });
         // The same applies to a Role whose permissions changed, which the entity subscriber
         // below answers by clearing the whole cache before commit. RoleEvent is also delivered
@@ -98,14 +106,17 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .ofType(RoleEvent)
             .pipe(filter(event => event.type === 'updated' || event.type === 'deleted'))
             .subscribe(() => {
-                void this.withTimeout(this.sessionCacheStrategy.clear());
+                this.trackEviction(this.withTimeout(this.sessionCacheStrategy.clear()));
             });
         // A Customer holds Authenticated in the Stores it is linked to, so a link adds or removes a
         // permission. The entity subscriber below does not observe links, so the Customer's cached
         // sessions are evicted here.
-        this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
-            void this.clearSessionCacheForCustomer(event.customerId);
-        });
+        this.eventBus
+            .ofType(StoreLinkEvent)
+            .pipe(filter(event => event.linkEntity === CustomerStore))
+            .subscribe(event => {
+                this.trackEviction(this.clearSessionCacheForCustomer(event.rootId));
+            });
 
         const { sessionDuration } = this.configService.authOptions;
         this.sessionDurationInMs =
@@ -114,6 +125,25 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // This allows us to register this class as a TypeORM Subscriber while also allowing
         // the injection on dependencies. See https://docs.nestjs.com/techniques/database#subscribers
         this.connection.rawConnection.subscribers.push(this);
+    }
+
+    /**
+     * Waits for the evictions that events started. The database connection is closed later, in
+     * `onApplicationShutdown`.
+     */
+    async beforeApplicationShutdown() {
+        // The EventBus delivers the event of a committed transaction after a `delay(0)` timer in
+        // TransactionSubscriber.awaitTransactionEvent, so its eviction may not have started yet.
+        // That timer was set before the one below, so the event is delivered and its eviction
+        // tracked before `unawaitedEvictions` is read.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.allSettled(this.unawaitedEvictions);
+    }
+
+    private trackEviction(eviction: Promise<unknown>): void {
+        this.unawaitedEvictions.add(eviction);
+        // A failed eviction is not handled here, so it is still reported as before.
+        void eviction.finally(() => this.unawaitedEvictions.delete(eviction));
     }
 
     async onModuleInit() {
@@ -160,20 +190,12 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         this.takePendingAfterTransaction(this.pendingSessionCacheWrites, event.queryRunner);
     }
 
-    /**
-     * The QueryRunner of the transaction which the context is in, if any.
-     */
-    private getActiveQueryRunner(ctx: RequestContext): QueryRunner | undefined {
-        const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
-        return queryRunner?.isTransactionActive ? queryRunner : undefined;
-    }
-
     private deferUntilTransactionEnds(
         pending: WeakMap<QueryRunner, Set<string>>,
         ctx: RequestContext,
         token: string,
     ): boolean {
-        const queryRunner = this.getActiveQueryRunner(ctx);
+        const queryRunner = getActiveQueryRunner(ctx);
         if (!queryRunner) {
             return false;
         }

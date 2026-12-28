@@ -31,8 +31,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Bookmark } from 'lucide-react';
 import { useState } from 'react';
 
+import type { PriceEditorSearch } from '../../../../../common/prices/price-editor-search.js';
 import { selectionFilters, selectionSearch } from '../../utils/price-editor-filters.js';
-import type { PriceEditorSearch } from '../../utils/price-editor-search.js';
 
 /** Saving or deleting a selection shows one toast, which the next one replaces. */
 const TOAST_ID = 'price-editor-selection';

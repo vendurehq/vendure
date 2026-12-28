@@ -2,19 +2,19 @@
 title: "PurchasableStatus"
 generated: true
 ---
-## NotPurchasableReason
+## NotPurchasableCause
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/purchasable-status.tsx" sourceLine="12" packageName="@vendure/dashboard" since="4.0.0" />
 
-Why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` names it.
+Why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableCause` names it.
 
 ```ts title="Signature"
-type NotPurchasableReason = | 'NOT_LISTED'
-    | 'MARKET_EXCLUDED'
+type NotPurchasableCause = | 'NOT_LISTED'
+    | 'NOT_IN_MARKET'
     | 'NOT_IN_SALES_CHANNEL'
     | 'NOT_VISIBLE_TO_BUYER'
     | 'PRICE_MISSING'
-    | 'NO_BUYER_PRICE'
+    | 'PRICE_ON_REQUEST'
     | 'OUT_OF_STOCK'
 ```
 ## PurchasableStatusProps
@@ -25,7 +25,7 @@ The props of [PurchasableStatus](/reference/dashboard/components/purchasable-sta
 
 ```ts title="Signature"
 interface PurchasableStatusProps {
-    status: { isPurchasable: boolean; reason?: NotPurchasableReason | null } | null | undefined;
+    status: { isPurchasable: boolean; reason?: NotPurchasableCause | null } | null | undefined;
     compact?: boolean;
 }
 ```
@@ -34,7 +34,7 @@ interface PurchasableStatusProps {
 
 ### status
 
-<MemberInfo kind="property" type={`{ isPurchasable: boolean; reason?: <a href='/reference/dashboard/components/purchasable-status#notpurchasablereason'>NotPurchasableReason</a> | null } | null | undefined`}   />
+<MemberInfo kind="property" type={`{ isPurchasable: boolean; reason?: <a href='/reference/dashboard/components/purchasable-status#notpurchasablecause'>NotPurchasableCause</a> | null } | null | undefined`}   />
 
 
 ### compact
@@ -45,25 +45,25 @@ interface PurchasableStatusProps {
 
 
 </div>
-## useNotPurchasableReasonLabels
+## useNotPurchasableCauseLabels
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/purchasable-status.tsx" sourceLine="44" packageName="@vendure/dashboard" since="4.0.0" />
 
-The short, translated label of each [NotPurchasableReason](/reference/dashboard/components/purchasable-status#notpurchasablereason), as the badge of
+The short, translated label of each [NotPurchasableCause](/reference/dashboard/components/purchasable-status#notpurchasablecause), as the badge of
 [PurchasableStatus](/reference/dashboard/components/purchasable-status#purchasablestatus) shows it.
 
 ```ts title="Signature"
-function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, string>
+function useNotPurchasableCauseLabels(): Record<NotPurchasableCause, string>
 ```
-## useNotPurchasableReasonHelp
+## useNotPurchasableCauseHelp
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/purchasable-status.tsx" sourceLine="66" packageName="@vendure/dashboard" since="4.0.0" />
 
-One sentence for each [NotPurchasableReason](/reference/dashboard/components/purchasable-status#notpurchasablereason) in the active language, which says what stops
+One sentence for each [NotPurchasableCause](/reference/dashboard/components/purchasable-status#notpurchasablecause) in the active language, which says what stops
 the sale in this Store and Market. [PurchasableStatus](/reference/dashboard/components/purchasable-status#purchasablestatus) shows it under its badge.
 
 ```ts title="Signature"
-function useNotPurchasableReasonHelp(): Record<NotPurchasableReason, string>
+function useNotPurchasableCauseHelp(): Record<NotPurchasableCause, string>
 ```
 ## PurchasableStatus
 

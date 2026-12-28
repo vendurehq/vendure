@@ -7,12 +7,6 @@ import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Dashboard Insights', () => {
-    test('should display the insights page', async ({ page }) => {
-        await page.goto('/');
-
-        await expect(page.getByTestId('page-heading')).toBeVisible();
-    });
-
     // OSS-1767: SVG text anchors follow the reading direction, even on a physical left axis.
     // The e2e server has no DashboardPlugin, so the chart data is mocked.
     test('keeps the metric labels as clear of the Y-axis in Arabic as in English', async ({ page }) => {
@@ -217,7 +211,7 @@ test.describe('Setup checklist', () => {
         // Opened on purpose, it says that the server cannot check the setup.
         await page.goto('/?setup=true');
         await expect(page.getByTestId('setup-checklist')).toContainText(
-            'This server cannot check the store setup.',
+            'This server cannot check the Store setup.',
         );
     });
 
@@ -226,7 +220,7 @@ test.describe('Setup checklist', () => {
         const checklist = page.getByTestId('setup-checklist');
         // The e2e suite signs in as the superadmin with the default password.
         await expect(checklist.getByText('Default superadmin password')).toBeVisible();
-        await expect(checklist).not.toContainText('This server cannot check the store setup.');
+        await expect(checklist).not.toContainText('This server cannot check the Store setup.');
     });
 
     // #5945 — the storeReadiness query needs ReadSettings, so an administrator without it gets
@@ -364,7 +358,7 @@ test.describe('Store of Home', () => {
 
             const pickedStoreRequest = widgetRequest(page);
             await picker.click();
-            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByPlaceholder('Search Stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
             await expect(picker).toContainText(storeCode);

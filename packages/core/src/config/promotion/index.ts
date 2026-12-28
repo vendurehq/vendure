@@ -9,6 +9,7 @@ import { buyXGetYFreeCondition } from './conditions/buy-x-get-y-free-condition';
 import { containsProducts } from './conditions/contains-products-condition';
 import { customerGroup } from './conditions/customer-group-condition';
 import { hasFacetValues } from './conditions/has-facet-values-condition';
+import { marketCondition } from './conditions/market-condition';
 import { minimumOrderAmount } from './conditions/min-order-amount-condition';
 import { salesChannelCondition } from './conditions/sales-channel-condition';
 
@@ -26,6 +27,7 @@ export * from './conditions/contains-products-condition';
 export * from './conditions/customer-group-condition';
 export * from './conditions/buy-x-get-y-free-condition';
 export * from './conditions/sales-channel-condition';
+export * from './conditions/market-condition';
 
 export const defaultPromotionActions = [
     orderFixedDiscount,
@@ -43,4 +45,5 @@ export const defaultPromotionConditions = [
     customerGroup,
     buyXGetYFreeCondition,
     salesChannelCondition,
+    marketCondition,
 ];

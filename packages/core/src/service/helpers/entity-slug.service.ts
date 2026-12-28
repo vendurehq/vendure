@@ -5,7 +5,7 @@ import { EntityMetadata, ObjectLiteral, Repository } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { getStoreAssignmentOf } from '../../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentOf } from '../../entity/store-assignment/store-assignment-registry';
 
 import { SlugScope, SlugValidator } from './slug-validator/slug-validator';
 import { SlugService } from './slug.service';

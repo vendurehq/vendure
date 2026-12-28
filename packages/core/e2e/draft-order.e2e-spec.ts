@@ -393,7 +393,7 @@ describe('Draft Orders resolver', () => {
     it('setDraftOrderShippingMethod', async () => {
         const { setDraftOrderShippingMethod } = await adminClient.query(setDraftOrderShippingMethodDocument, {
             orderId: draftOrder.id,
-            shippingMethodId: 'T_2',
+            shippingMethods: [{ shippingMethodId: 'T_2' }],
         });
 
         orderGuard.assertSuccess(setDraftOrderShippingMethod);
@@ -803,8 +803,11 @@ const draftOrderEligibleShippingMethodsDocument = graphql(`
 
 const setDraftOrderShippingMethodDocument = graphql(
     `
-        mutation SetDraftOrderShippingMethod($orderId: ID!, $shippingMethodId: ID!) {
-            setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $shippingMethodId) {
+        mutation SetDraftOrderShippingMethod(
+            $orderId: ID!
+            $shippingMethods: [ShippingMethodSelectionInput!]!
+        ) {
+            setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
                 ...OrderWithLines
                 ... on ErrorResult {
                     errorCode

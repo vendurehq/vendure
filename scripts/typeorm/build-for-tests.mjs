@@ -16,6 +16,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,10 +37,17 @@ const binDirs = [
 
 const notBuilt = [];
 
+// Packages without a `ci` target whose e2e suite reads their build output. Their `build` target
+// runs here, as the `ci` target of the others does.
+const buildWithoutCi = new Set(['@vendure/email']);
+
 for (const { name, location } of order) {
     const manifest = JSON.parse(fs.readFileSync(path.join(location, 'package.json'), 'utf8'));
     const targets = targetsByRoot.get(path.relative(repoRoot, location).split(path.sep).join('/')) ?? {};
-    const stages = resolveBuildStages(targets, manifest);
+    const stages = resolveBuildStages(
+        buildWithoutCi.has(name) ? { ...targets, ci: targets.build } : targets,
+        manifest,
+    );
     if (stages.length === 0) {
         notBuilt.push({ name, hasE2e: Boolean(targets.e2e) });
         continue;
@@ -89,7 +97,7 @@ process.exit(0);
 function readProjectTargets() {
     const graphFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nx-graph-')), 'graph.json');
     // Run the Nx entry point under the current Node binary, as run-db-tests.mjs does.
-    const nxCli = path.join(repoRoot, 'node_modules', 'nx', 'bin', 'nx.js');
+    const nxCli = createRequire(path.join(repoRoot, 'package.json')).resolve('nx/bin/nx.js');
     const result = spawnSync(process.execPath, [nxCli, 'graph', `--file=${graphFile}`], {
         cwd: repoRoot,
         stdio: 'inherit',
@@ -136,6 +144,10 @@ function resolveBuildStages(targets, manifest) {
  * path, or undefined if it is not installed.
  */
 function resolveLocalBin(command) {
+    // `node` is not a package binary, so it is never in a `.bin` directory.
+    if (command === 'node') {
+        return process.execPath;
+    }
     const candidates =
         process.platform === 'win32' ? [`${command}.cmd`, `${command}.exe`, command] : [command];
     for (const dir of binDirs) {

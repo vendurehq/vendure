@@ -47,7 +47,7 @@ export type BulkActionContext<Item extends { id: string } & Record<string, any>>
     /**
      * @description
      * The id of every selected row, loaded or not. An action that needs only ids
-     * (delete, assign to a channel) runs on these.
+     * (delete, assign to a Sales Channel) runs on these.
      *
      * @since 4.0.0
      */

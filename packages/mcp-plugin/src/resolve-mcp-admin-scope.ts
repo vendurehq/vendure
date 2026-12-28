@@ -17,7 +17,7 @@ export function resolveMcpAdminScope(ctx: RequestContext, globalPermission: Perm
     if (ctx.store?.id != null) {
         return { kind: 'store', storeId: ctx.store.id };
     }
-    if (ctx.isGlobal && ctx.userHasPermissions([globalPermission], 'global')) {
+    if (ctx.isGlobal && ctx.userHasPermissions([globalPermission], { kind: 'global' })) {
         return { kind: 'global' };
     }
     return { kind: 'forbidden' };

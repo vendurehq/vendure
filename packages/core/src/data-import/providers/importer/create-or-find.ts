@@ -1,4 +1,4 @@
-import { isUniqueConstraintViolationError } from '../../../service/helpers/utils/db-errors';
+import { isUniqueViolation } from '../../../connection/db-errors';
 
 /**
  * Creates an entity which has a unique code. If another import created one with the same code
@@ -14,7 +14,7 @@ export async function createOrFindConcurrent<T>(
     try {
         return await create();
     } catch (e) {
-        if (!isUniqueConstraintViolationError(e)) {
+        if (!isUniqueViolation(e)) {
             throw e;
         }
         const existing = await findExisting();

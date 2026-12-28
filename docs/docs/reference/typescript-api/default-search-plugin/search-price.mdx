@@ -47,7 +47,7 @@ class SearchPrice {
     @Column({ default: true })
     inStock: boolean;
     @Column('varchar', { length: 32, nullable: true })
-    notPurchasableReason: NotPurchasableReason | null;
+    notPurchasableReason: NotPurchasableCause | null;
     @Column({ precision: 6 })
     indexedAt: Date;
 }
@@ -127,7 +127,7 @@ class SearchPrice {
 
 ### notPurchasableReason
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablecause'>NotPurchasableCause</a> | null`}   />
 
 
 ### indexedAt

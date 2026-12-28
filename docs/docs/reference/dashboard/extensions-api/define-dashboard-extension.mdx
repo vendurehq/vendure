@@ -4,7 +4,7 @@ generated: true
 ---
 ## defineDashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="116" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="117" packageName="@vendure/dashboard" since="3.3.0" />
 
 The main entry point for extensions to the React-based dashboard. Every dashboard extension
 must contain a call to this function, usually in the entry point file that is referenced by
@@ -41,6 +41,7 @@ defineDashboardExtension({
     toolbarItems: [],
     refundDestinations: [],
     commandPaletteItems: [],
+    commandPaletteSources: [],
 });
 ```
 
@@ -55,7 +56,7 @@ Parameters
 
 ## DashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="45" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="44" packageName="@vendure/dashboard" since="3.3.0" />
 
 This is the main interface for defining _all_ extensions to the dashboard.
 
@@ -68,7 +69,6 @@ Every type of customisation of the dashboard can be defined here, including:
 - Data tables
 - Detail forms
 - Login page customisation
-- Alerts
 - History entries
 - Toolbar items
 - Command palette entries
@@ -79,7 +79,6 @@ interface DashboardExtension {
     navSections?: DashboardNavSectionDefinition[] | ((config: NavMenuConfig) => NavMenuConfig);
     pageBlocks?: DashboardPageBlockDefinition[];
     actionBarItems?: DashboardActionBarItem[];
-    alerts?: DashboardAlertDefinition[];
     insights?: DashboardInsightsExtensionDefinition;
     customFormComponents?: DashboardCustomFormComponents;
     dataTables?: DashboardDataTableExtensionDefinition[];
@@ -90,6 +89,7 @@ interface DashboardExtension {
     priceListTargetInputs?: DashboardPriceListTargetInputDefinition[];
     toolbarItems?: DashboardToolbarItemDefinition[];
     commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
+    commandPaletteSources?: DashboardCommandPaletteSourceDefinition[];
     customProviders?: DashboardCustomProviderDefinition[];
 }
 ```
@@ -149,11 +149,6 @@ Allows you to define custom page blocks for any page in the dashboard.
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/action-bar#dashboardactionbaritem'>DashboardActionBarItem</a>[]`}   />
 
 Allows you to define custom action bar items for any page in the dashboard.
-### alerts
-
-<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/alerts#dashboardalertdefinition'>DashboardAlertDefinition</a>[]`}   />
-
-Allows you to define custom alerts that can be displayed in the dashboard.
 ### insights
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/define-dashboard-extension#dashboardinsightsextensiondefinition'>DashboardInsightsExtensionDefinition</a>`}  since="3.8.0"  />
@@ -222,6 +217,12 @@ Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
 
 Adds entries to the ⌘K command palette, next to the pages of the nav menu. An entry
 opens a page or runs an action, and can be restricted by permission.
+### commandPaletteSources
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#dashboardcommandpalettesourcedefinition'>DashboardCommandPaletteSourceDefinition</a>[]`}  since="4.0.0"  />
+
+Adds sources of live results to the ⌘K command palette, for example to search records on
+the server.
 ### customProviders
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/custom-providers#dashboardcustomproviderdefinition'>DashboardCustomProviderDefinition</a>[]`}  since="3.7.0"  />

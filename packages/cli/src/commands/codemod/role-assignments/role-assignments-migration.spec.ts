@@ -1,23 +1,14 @@
-import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { report } from '../shared/report.js';
 
 import { Messages } from './core-entities.js';
 import { FLAG_PREFIX, transformSourceFile } from './role-assignments-migration.js';
 import { stripRoleChannelsFromGraphql } from './transforms/graphql-documents.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /**
@@ -105,7 +96,7 @@ function todo(message: string) {
 }
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 // ─── relations options ───────────────────────────────────────────────
@@ -419,5 +410,18 @@ const b = graphql(\`query { roles { items { id channels { id } } } }\`);
             `        role(id: 1) {\n            ...F\n        }\n    }\n    \${FRAGMENT}\n\``,
         );
         expect(text).toContain('graphql(`query { roles { items { id } } }`)');
+    });
+});
+
+// OSS-2095: a User is not always the User of an Administrator
+describe('the note on User.roles', () => {
+    it('names how to grant Roles to an Administrator, and to the User of a Customer', () => {
+        const { text } = transform(`
+declare const customer: Customer;
+const roles = customer.user!.roles;
+`);
+        expect(text).toContain(`${todo(Messages.UserRoles)}\nconst roles`);
+        expect(text).toMatch(/assign\(\) \/ remove\(\) for an Administrator or an API key/);
+        expect(text).toMatch(/createAssignments\(\) \/ deleteAssignments\(\) for the User of a Customer/);
     });
 });

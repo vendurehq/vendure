@@ -41,6 +41,38 @@ generated: true
 {`union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError`}
 </GraphQLDoc>
 
+<a name="activescope"></a>
+
+## ActiveScope
+
+<GraphQLDoc
+  type="type"
+  typeName="ActiveScope"
+  typeLinks={{
+    Store: '/reference/graphql-api/shop/object-types#store',
+    Market: '/reference/graphql-api/shop/object-types#market',
+    SalesChannel: '/reference/graphql-api/shop/object-types#saleschannel',
+  }}
+>
+{`"""
+The scope of a Shop API request. The Admin API's ActiveScope adds the Seller and the global scope,
+which a Shop API request never has.
+
+Since 4.0.0
+"""
+type ActiveScope {
+  store: Store!
+  market: Market!
+  salesChannel: SalesChannel!
+  """
+  The Markets which a request through the SalesChannel may name in the Market header: its allowed
+  Markets, or every Market of the Store when it has none. The default Market comes first, and the
+  others follow in the order of their ids
+  """
+  availableMarkets: [Market!]!
+}`}
+</GraphQLDoc>
+
 <a name="addpaymenttoorderresult"></a>
 
 ## AddPaymentToOrderResult
@@ -1805,6 +1837,7 @@ type InvalidImpersonationCodeError {
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
     DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    Store: '/reference/graphql-api/shop/object-types#store',
     String: '/reference/graphql-api/shop/object-types#string',
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
@@ -1815,14 +1848,16 @@ type InvalidImpersonationCodeError {
   }}
 >
 {`"""
-A region which a Store sells into, with exactly one currency. See the Market entity.
+The commercial terms which a Store sells under: one currency, prices, languages, tax settings and
+countries. Usually one per region and currency. See the Market entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type Market {
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
+  store: Store!
   storeId: ID!
   """Identifies the Market within its Store, for example in the Market header of a request"""
   code: String!
@@ -1990,7 +2025,7 @@ type NotVerifiedError {
 >
 {`"""
 An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
-an approved Listing. Since 4.0.0
+a LISTED Listing. Since 4.0.0
 """
 type Offer {
   """The Seller of the offer. Null for the shop's own offer"""
@@ -2035,6 +2070,7 @@ type Offer {
     Int: '/reference/graphql-api/shop/object-types#int',
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    Market: '/reference/graphql-api/shop/object-types#market',
     ShippingLine: '/reference/graphql-api/shop/object-types#shippingline',
     Charge: '/reference/graphql-api/shop/object-types#charge',
     OrderPricingStatus: '/reference/graphql-api/shop/enums#orderpricingstatus',
@@ -2097,6 +2133,12 @@ type Offer {
   """Same as surchargeTotal, but inclusive of tax"""
   surchargeTotalWithTax: Money!
   currencyCode: CurrencyCode!
+  """
+  The Market whose prices, currency and taxes the Order has. An Order with lines keeps its Market
+  when a request names another one. Null for an Order from before v4 which got no Market in the
+  upgrade. Since 4.0.0
+  """
+  market: Market
   shippingLines: [ShippingLine!]!
   shipping: Money!
   shippingWithTax: Money!
@@ -2211,10 +2253,10 @@ type OrderLimitError {
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     Order: '/reference/graphql-api/shop/object-types#order',
     FulfillmentLine: '/reference/graphql-api/shop/object-types#fulfillmentline',
-    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
     String: '/reference/graphql-api/shop/object-types#string',
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     OrderLineGroup: '/reference/graphql-api/shop/object-types#orderlinegroup',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2290,13 +2332,6 @@ type OrderLimitError {
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
-  """
-  Why the line can't be bought, as found by the last check of the line, or null when it can. It is
-  not a live value: a change of stock or prices shows at the next check. A line with a reason stays
-  in the Order until it is removed, and blocks the checkout with an \`OrderLinesNotPurchasableError\`.
-  Since 4.0.0
-  """
-  notPurchasableReason: NotPurchasableReason
   """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
   sellerId: ID
   """
@@ -2315,6 +2350,13 @@ type OrderLimitError {
   group: OrderLineGroup
   """For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0"""
   groupQuantity: Int
+  """
+  Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+  not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+  in the Order until it is removed, and blocks the checkout with an \`OrderLinesNotPurchasableError\`.
+  Since 4.0.0
+  """
+  notPurchasableReason: NotPurchasableReason
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -3059,7 +3101,7 @@ type PriceRange {
   priceWithTax: Money
   """
   The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
-  sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+  sells it, and one for each Seller with a LISTED Listing of it there. Since 4.0.0
   """
   offers: [Offer!]!
   """
@@ -3621,6 +3663,7 @@ type PurchasableStatus {
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
     DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    Store: '/reference/graphql-api/shop/object-types#store',
     String: '/reference/graphql-api/shop/object-types#string',
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     Market: '/reference/graphql-api/shop/object-types#market',
@@ -3630,12 +3673,13 @@ type PurchasableStatus {
 {`"""
 Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type SalesChannel {
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
+  store: Store!
   storeId: ID!
   """Identifies the SalesChannel within its Store"""
   code: String!
@@ -3760,7 +3804,7 @@ type SearchResponsePriceData {
   purchasable: PurchasableStatus!
   """
   The lowest and highest price of all offers of the result with a price in the Market: the shop's and
-  those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+  those of the Sellers with a LISTED Listing. Null when no offer has a price. Since 4.0.0
   """
   offerPriceRange: PriceRange
   """As offerPriceRange, with tax. Since 4.0.0"""
@@ -4101,7 +4145,7 @@ One priced option offered by a ShippingMethod, such as a carrier service ("UPS G
 "UPS Next Day Air") returned by a carrier API.
 """
 type ShippingOptionQuote {
-  """Identifies the option within its ShippingMethod. Pass it as \`shippingOptionCode\` to select this option."""
+  """Identifies the option within its ShippingMethod. Pass it as the \`shippingOptionCode\` of a ShippingMethodSelectionInput to select this option."""
   code: String
   name: String
   price: Money!
@@ -4165,7 +4209,7 @@ A brand's or tenant's order book, team and merchandising. It sells into one or m
 through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
 entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type Store {
   id: ID!
@@ -4177,7 +4221,7 @@ type Store {
   defaultLanguageCode: LanguageCode!
   """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
   trackInventory: Boolean!
-  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  """The stock level below which a variant with useStoreOutOfStockThreshold may not be sold"""
   outOfStockThreshold: Int!
   """The Market of requests which name none"""
   defaultMarket: Market!
@@ -4768,6 +4812,12 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   updatedAt: DateTime!
   identifier: String!
   verified: Boolean!
+  """
+  A disabled User cannot log in. ApiKeys it created are not affected.
+  
+  Since 4.0.0
+  """
+  enabled: Boolean!
   roles: [Role!]!
   lastLogin: DateTime
   authenticationMethods: [AuthenticationMethod!]!

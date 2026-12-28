@@ -48,6 +48,27 @@ describe('getColumnVisibility', () => {
             code: false,
         });
     });
+
+    it('gives a column that the saved settings do not name its default', () => {
+        expect(getColumnVisibility(columns, { name: true }, undefined, { name: false })).toMatchObject({
+            name: false,
+            code: false,
+        });
+        expect(getColumnVisibility(columns, { name: false }, undefined, { name: true })).toMatchObject({
+            name: true,
+            code: true,
+        });
+    });
+
+    it('keeps the columns that the saved settings name', () => {
+        const saved = { name: false, code: true, customField: true };
+        expect(getColumnVisibility(columns, { name: true }, ['customField'], saved)).toMatchObject({
+            updatedAt: false,
+            name: false,
+            code: true,
+            customField: true,
+        });
+    });
 });
 
 // A click on a sortable header sorts ascending first, also before any row has loaded
@@ -77,9 +98,5 @@ describe('SORTING_TABLE_OPTIONS', () => {
         ['for a number column with rows', [{ quantity: 3 }]],
     ])('sorts ascending first %s', (_, data) => {
         expect(nextSortingOrder(data, SORTING_TABLE_OPTIONS)).toBe('asc');
-    });
-
-    it('is needed: TanStack sorts a number column descending first without it', () => {
-        expect(nextSortingOrder([], { manualSorting: true })).toBe('desc');
     });
 });

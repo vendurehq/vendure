@@ -29,19 +29,10 @@ type Mutation {
     removeFromSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
 }
 
-"""
-Which of its Store's products a SalesChannel offers. Since 4.0.0
-"""
-enum SalesChannelAssortment {
-    "Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once"
-    ALL_EXCEPT
-    "Only the Products and ProductVariants of its assortment list. A new product waits until it is added"
-    ONLY
-}
 
 extend type SalesChannel {
     "Which of the Store's products the SalesChannel offers"
-    assortment: SalesChannelAssortment!
+    assortment: AssortmentMode!
     """
     The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
     only ones offered under ONLY
@@ -66,9 +57,9 @@ input SalesChannelListOptions
 input CreateSalesChannelInput {
     "The Store of the SalesChannel, in a global context. Defaults to the context's Store"
     storeId: ID
-    code: String!
+    code: String! @nonBlank
     "A random token is generated when none is given"
-    token: String
+    token: String @nonBlank
     """
     One of the allowed Markets. Defaults to the Store's default Market if it is allowed, and
     otherwise to the first allowed Market
@@ -77,20 +68,20 @@ input CreateSalesChannelInput {
     "Markets of the Store. Empty or not given means every Market of the Store"
     allowedMarketIds: [ID!]
     "Defaults to ALL_EXCEPT"
-    assortment: SalesChannelAssortment
+    assortment: AssortmentMode
     "Stock locations of the Store. Empty or not given means all of the Store's"
     stockLocationIds: [ID!]
 }
 
 input UpdateSalesChannelInput {
     id: ID!
-    code: String
-    token: String
+    code: String @nonBlank
+    token: String @nonBlank
     defaultMarketId: ID
     "Markets of the Store. Empty means every Market of the Store"
     allowedMarketIds: [ID!]
     "Changing it empties the assortment list, whose meaning it reverses"
-    assortment: SalesChannelAssortment
+    assortment: AssortmentMode
     "Stock locations of the Store. Empty means all of the Store's"
     stockLocationIds: [ID!]
 }

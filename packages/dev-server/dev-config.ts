@@ -3,6 +3,7 @@ import { OnApplicationBootstrap } from '@nestjs/common';
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';
 import { ADMIN_API_PATH, API_PORT, SHOP_API_PATH } from '@vendure/common/lib/shared-constants';
 import {
+    DefaultCustomerImpersonationStrategy,
     DefaultJobQueuePlugin,
     DefaultLogger,
     DefaultPasswordValidationStrategy,
@@ -18,14 +19,14 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import { DashboardPlugin } from '@vendure/dashboard/plugin';
-import { defaultEmailHandlers, EmailPlugin, FileBasedTemplateLoader } from '@vendure/email-plugin';
+import { defaultEmails, EmailPlugin } from '@vendure/email';
 import { McpPlugin } from '@vendure/mcp-plugin';
 import 'dotenv/config';
 import { createRequire } from 'node:module';
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
-import { DEV_SCENARIOS, getScenarioById } from './scenarios';
+import { DEV_SCENARIO_PACKS, getScenarioConfigCustomizer, getScenarioPack } from './scenarios';
 import { NavModifierPlugin } from './test-plugins/nav-modifier-plugin/nav-modifier-plugin';
 // import { FieldTestPlugin } from './test-plugins/field-test/field-test-plugin';
 import { InsightsTestPlugin } from './test-plugins/insights-test/insights-test-plugin';
@@ -37,6 +38,7 @@ const SERVE_STATIC_DASHBOARD = process.env.VENDURE_SERVE_STATIC_DASHBOARD !== 'f
 const ACTIVE_SCENARIO = process.env.VENDURE_SCENARIO?.trim() || undefined;
 const loadPackage = createRequire(__filename);
 const dashboardUrl = process.env.VENDURE_DASHBOARD_URL || 'http://localhost:3000/dashboard';
+
 const dashboardAppDir =
     path.basename(__dirname) === 'dist'
         ? path.join(__dirname, './dashboard')
@@ -99,7 +101,9 @@ const baseDevConfig: VendureConfig = {
             secret: 'abc',
         },
         customerImpersonation: {
-            getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy({
+                getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
+            }),
         },
     },
     dbConnectionOptions: {
@@ -150,10 +154,11 @@ const baseDevConfig: VendureConfig = {
         EmailPlugin.init({
             devMode: true,
             route: 'mailbox',
-            handlers: defaultEmailHandlers,
-            templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../email-plugin/templates')),
+            emails: defaultEmails,
             outputPath: path.join(__dirname, 'test-emails'),
+            defaultFrom: '"Vendure Dev Store" <noreply@vendure.io>',
             globalTemplateVars: {
+                branding: { name: 'Vendure Dev Store', footerText: 'Vendure Dev Store, 1 Example Street' },
                 verifyEmailAddressUrl: `${dashboardUrl}/verify`,
                 passwordResetUrl: `${dashboardUrl}/reset-password`,
                 changeEmailAddressUrl: `${dashboardUrl}/change-email-address`,
@@ -175,15 +180,19 @@ const baseDevConfig: VendureConfig = {
     ],
 };
 
+/**
+ * The config of the dev server. With a scenario, it uses the database of that scenario and adds the
+ * plugins and strategies the scenario needs.
+ */
 export function getDevConfig(scenarioId?: string): VendureConfig {
     const activeScenarioId = scenarioId?.trim() || ACTIVE_SCENARIO;
     if (!activeScenarioId) {
         return baseDevConfig;
     }
-    const scenario = getScenarioById(activeScenarioId);
+    const scenario = getScenarioPack(activeScenarioId);
     if (!scenario) {
         throw new Error(
-            `Unknown VENDURE_SCENARIO="${activeScenarioId}". Available scenarios: ${DEV_SCENARIOS.map(s => s.id).join(', ')}`,
+            `Unknown VENDURE_SCENARIO="${activeScenarioId}". Available scenarios: ${DEV_SCENARIO_PACKS.map(s => s.name).join(', ')}`,
         );
     }
     const config: VendureConfig = {
@@ -191,10 +200,11 @@ export function getDevConfig(scenarioId?: string): VendureConfig {
         dbConnectionOptions: {
             synchronize: false,
             logging: false,
-            ...getDbConfig(scenario.id),
+            ...getDbConfig(scenario.name),
         },
     };
-    return scenario.customizeConfig ? scenario.customizeConfig(config) : config;
+    const customize = getScenarioConfigCustomizer(scenario.name);
+    return customize ? customize(config) : config;
 }
 
 /**

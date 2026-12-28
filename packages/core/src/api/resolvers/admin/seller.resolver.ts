@@ -29,7 +29,9 @@ export class SellerResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySellersArgs,
     ): Promise<PaginatedList<Translated<Seller>>> {
-        return this.sellerService.findAllVisible(ctx, args.options || undefined, [Permission.ReadSeller]);
+        return this.sellerService.findAll(ctx, args.options || undefined, {
+            permissions: [Permission.ReadSeller],
+        });
     }
 
     @Query()

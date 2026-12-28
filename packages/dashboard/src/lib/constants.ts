@@ -17,7 +17,7 @@ export const NEW_ENTITY_PATH = 'new';
 export const AUTHENTICATED_ROUTE_PREFIX = '/_authenticated';
 /**
  * The code of the Store which the default Channel of a v3 database became. Dashboard labels it
- * "Default store". A fresh install has no Store with this code.
+ * "Default Store". A fresh install has no Store with this code.
  */
 export const V3_DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';

@@ -16,6 +16,9 @@ export const SORTING_TABLE_OPTIONS = {
 /**
  * Returns the default column visibility configuration.
  *
+ * `savedVisibility` holds the columns the user has shown or hidden. A column it does not name, such
+ * as one which a list only has in a Store, gets its default.
+ *
  * @example
  * ```ts
  * const columnVisibility = getColumnVisibility(fields, {
@@ -29,6 +32,7 @@ export function getColumnVisibility(
     columns: Array<AccessorKeyColumnDef<any> | AccessorFnColumnDef<any>>,
     defaultVisibility?: Record<string, boolean | undefined>,
     customFieldColumnNames?: string[],
+    savedVisibility?: Record<string, boolean | undefined>,
 ): Record<string, boolean> {
     // An empty map passes both `every` checks, so it must count as no defaults.
     const defaults = Object.values(defaultVisibility ?? {});
@@ -45,6 +49,7 @@ export function getColumnVisibility(
             ? { ...Object.fromEntries(customFieldColumnNames.map(f => [f, false])) }
             : {}),
         ...defaultVisibility,
+        ...savedVisibility,
         selection: true,
         actions: true,
     };

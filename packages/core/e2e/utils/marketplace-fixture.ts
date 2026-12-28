@@ -15,6 +15,7 @@ import {
     updateProductVariantsDocument,
 } from '../graphql/shared-definitions';
 
+import { upsertPriceListEntries } from './price-list-entries';
 import { setProductsStoreListingDocument } from './store-catalog-listing';
 import { assignStockLocationsToStores } from './store-stock-locations';
 
@@ -24,7 +25,7 @@ import { assignStockLocationsToStores } from './store-stock-locations';
  * - Store MegaMart sells a kettle from its own warehouse at €30: a global Product, listed by the
  *   shop, with €30 in MegaMart's base list.
  * - Sellers Acme and Bolt each have a stock location and a base list in EUR, pricing the kettle at
- *   €27 and €29, and an APPROVED Listing of the kettle in MegaMart.
+ *   €27 and €29, and a LISTED Listing of the kettle in MegaMart.
  * - A second Store, Outlet, sells only global products it selects, and not the kettle. It is where
  *   "a seller in two Stores" is tested.
  *
@@ -73,14 +74,6 @@ const createStockLocationDocument = graphql(`
 export const createPriceListDocument = graphql(`
     mutation MarketplaceCreatePriceList($input: CreatePriceListInput!) {
         createPriceList(input: $input) {
-            id
-        }
-    }
-`);
-
-export const upsertEntriesDocument = graphql(`
-    mutation MarketplaceUpsertEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id
         }
     }
@@ -210,15 +203,12 @@ async function createSeller(
     const { createListing } = await adminClient.query(createListingDocument, {
         input: { productVariantId: kettleVariantId, storeId: megaMartId, sellerId: seller.id },
     });
-    await adminClient.query(upsertEntriesDocument, {
-        priceListId: createPriceList.id,
-        entries: [
-            { productVariantId: kettleVariantId, type: PriceListEntryType.FIXED_PRICE, price: kettlePrice },
-        ],
-    });
+    await upsertPriceListEntries(adminClient, createPriceList.id, [
+        { productVariantId: kettleVariantId, type: PriceListEntryType.FIXED_PRICE, price: kettlePrice },
+    ]);
     await adminClient.query(setListingStatusDocument, {
         id: createListing.id,
-        status: ListingStatus.APPROVED,
+        status: ListingStatus.LISTED,
     });
     adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     return {

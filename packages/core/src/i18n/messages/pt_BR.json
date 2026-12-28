@@ -58,7 +58,6 @@
     "missing-password-on-registration": "Uma senha deve ser fornecida quando` authOptions.requireVerification` estiver definido como\"false\"",
     "no-active-tax-zone": "Não foi possível determinar a zona tributária ativa. Verifique se uma zona tributária padrão está definida para o canal atual.",
     "no-search-plugin-configured": "Nenhum plug-in de pesquisa foi configurado",
-    "no-valid-channel-specified": "Nenhum canal válido foi especificado (verifique se o cabeçalho 'token' foi especificado na solicitação)",
     "order-contents-may-only-be-modified-in-addingitems-state": "O conteúdo do pedido pode ser modificado apenas no estado \"AddingItems\"",
     "order-does-not-contain-line-with-id": "Este pedido não contém um OrderLine com o ID { id }",
     "order-item-quantity-must-be-positive": "não é uma quantidade válida para um OrderItem",

@@ -80,7 +80,10 @@ function resolveWatchFieldPath(
  * @since 3.8.0
  */
 export function requireGeneratedCode(schema: ZodObject<any>) {
-    return schema.extend({ code: z.string().min(1, { message: i18n._(msg`This field is required`) }) });
+    return schema.extend({
+        // Like `@nonBlank` on the server, a whitespace-only code is rejected
+        code: z.string().regex(/\S/, { message: i18n._(msg`This field is required`) }),
+    });
 }
 
 /**

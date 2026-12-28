@@ -27,7 +27,7 @@ type CustomerGroupList implements PaginatedList {
 input CustomerGroupListOptions
 
 input CreateCustomerGroupInput {
-    name: String!
+    name: String! @nonBlank
     customerIds: [ID!]
     "The CustomerPool of the group. Defaults to the pool of the active Store. Only a global context may name another pool. Since 4.0.0"
     poolId: ID
@@ -35,5 +35,5 @@ input CreateCustomerGroupInput {
 
 input UpdateCustomerGroupInput {
     id: ID!
-    name: String
+    name: String @nonBlank
 }

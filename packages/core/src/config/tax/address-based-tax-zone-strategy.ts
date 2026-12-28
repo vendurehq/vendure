@@ -37,6 +37,7 @@ const loggerCtx = 'AddressBasedTaxZoneStrategy';
  * @docsCategory tax
  */
 export class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
+    readonly taxZoneSource: TaxZoneStrategy['taxZoneSource'] = 'shipping-country';
     determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Zone | undefined {
         const countryCode = order?.shippingAddress?.countryCode;
         if (order && countryCode) {

@@ -184,7 +184,7 @@ describe('StoreScope', () => {
         expect(marketCalls()).toEqual([{ storeId: '2', header: '2' }]);
         expect(screen.getByText('market-of-2')).toBeTruthy();
         // The Market page reads the Market in the Store of the page
-        expect(screen.getByRole('link', { name: 'market-of-2' }).getAttribute('href')).toContain('storeId=');
+        expect(screen.getByRole('link', { name: 'market-of-2' }).getAttribute('href')).toContain('store=');
         // The price lists page works in the Dashboard's Store
         expect(screen.queryByRole('link', { name: 'Price lists' })).toBeNull();
     });

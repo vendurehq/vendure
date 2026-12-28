@@ -239,6 +239,14 @@ export const e2eCustomFields: CustomFields = {
     // Has a value in every Store from the start, so the create page has one to leave out in All Stores
     Collection: [{ ...storeNoteField, nullable: false, defaultValue: 'Default note' }],
     Customer: [storeNoteField],
+    PriceList: [
+        {
+            name: 'internalNote',
+            type: 'string',
+            nullable: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Internal Note' }],
+        },
+    ],
     StockLocation: [storeNoteField],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
     Address: [

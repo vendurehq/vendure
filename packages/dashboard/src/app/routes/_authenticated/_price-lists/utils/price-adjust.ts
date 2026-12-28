@@ -1,6 +1,8 @@
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import { DECIMAL_NUMBER, decimalText } from '@/vdb/utils/parse-price-text.js';
 
-import { DECIMAL_NUMBER, decimalText, parseValue, type DraftChange } from './price-editor-drafts.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+
+import { parseValue, type DraftChange } from './price-editor-drafts.js';
 
 /** How Adjust prices changes each fixed price: up or down, by a percentage or by an amount. */
 export type AdjustMode = 'increasePercent' | 'decreasePercent' | 'increaseAmount' | 'decreaseAmount';

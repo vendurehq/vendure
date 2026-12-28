@@ -34,9 +34,10 @@ import {
     getProductListDocument,
     removeRolesFromUserDocument,
     updateProductDocument,
+    createApiKeyDocument,
 } from './graphql/shared-definitions';
+import { isRedisAvailable } from './utils/redis-available';
 import { globalScope, storeScope } from './utils/role-scope';
-
 const MeDocument = graphql(`
     query SessionCacheMe {
         me {
@@ -50,45 +51,10 @@ const MeDocument = graphql(`
     }
 `);
 
-/**
- * Permission changes take effect on the next request of a live session. The
- * RoleAssignment security matrix checks this with the default session cache (the
- * DefaultSessionCacheStrategy over the in-memory CacheStrategy). This suite runs the same
- * scenarios against the other session caches a deployment can use: the
- * InMemorySessionCacheStrategy, the SQL CacheStrategy of the DefaultCachePlugin, and Redis.
- */
-
-async function isRedisAvailable(host: string, port: number): Promise<boolean> {
-    try {
-        const IORedis = await import('ioredis').then(m => m.default);
-        const testClient = new IORedis.Redis({
-            host,
-            port,
-            connectTimeout: 2000,
-            lazyConnect: true,
-            maxRetriesPerRequest: 1,
-        });
-        await testClient.ping();
-        await testClient.quit();
-        return true;
-    } catch (error) {
-        return false;
-    }
-}
-
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
 const PASSWORD = 'test';
 const FORBIDDEN = 'You are not currently authorized to perform this action';
-
-const createApiKeyDocument = graphql(`
-    mutation SessionCacheCreateApiKey($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
 
 const roleAssignmentsOfUserDocument = graphql(`
     query SessionCacheRoleAssignments($options: RoleAssignmentListOptions) {

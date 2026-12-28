@@ -1,4 +1,6 @@
+import { addDisplayComponent } from '@/vdb/framework/extension-api/display-component-extensions.js';
 import { ColumnDef } from '@tanstack/react-table';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { listSkeletonCells, sizeListColumns } from './list-column-sizing.js';
@@ -120,5 +122,35 @@ describe('listSkeletonCells', () => {
     it('draws a thumbnail for each image column', () => {
         const cells = listSkeletonCells([field('featuredAsset', 'Asset'), field('name', 'String')]);
         expect(Object.keys(cells)).toEqual(['featuredAsset']);
+    });
+
+    /** The text sizes of the lines in a loading cell. */
+    const lines = (cell: React.ReactNode) =>
+        Array.from(
+            renderToStaticMarkup(cell).matchAll(/data-skeleton="line"[^>]*/g),
+            ([line]) => /text-(?:sm|xs)/.exec(line)?.[0],
+        );
+
+    it('draws a date and its time for each date column without a cell of its own', () => {
+        const cells = listSkeletonCells([
+            field('createdAt', 'DateTime'),
+            field('lastUsedAt', 'DateTime', { hasCustomCell: true }),
+        ]);
+        expect(Object.keys(cells)).toEqual(['createdAt']);
+        expect(lines(cells.createdAt)).toEqual(['text-sm', 'text-xs']);
+    });
+
+    it('draws one line for a date column once an extension has registered its display component', () => {
+        const displayComponentId = 'sizing-page_list-table_createdAt';
+        const { createdAt } = listSkeletonCells([field('createdAt', 'DateTime', { displayComponentId })]);
+        expect(lines(createdAt)).toHaveLength(2);
+
+        addDisplayComponent({
+            pageId: 'sizing-page',
+            blockId: 'list-table',
+            field: 'createdAt',
+            component: () => <span>2 hours ago</span>,
+        });
+        expect(lines(createdAt)).toHaveLength(1);
     });
 });

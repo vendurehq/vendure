@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { createRequestContext } from '../../../testing/order-test-utils';
 
 import { productsPercentageDiscount } from './product-percentage-discount-action';
@@ -41,7 +42,7 @@ function line(variantId: ID, unitPrice: number, groupId: ID | null = null): Orde
 }
 
 function execute(orderLine: OrderLine, args: ConfigArg[]) {
-    return productsPercentageDiscount.execute(ctx, orderLine, args, undefined as any);
+    return productsPercentageDiscount.execute(ctx, orderLine, args, undefined as any, {} as Promotion);
 }
 
 describe('productsPercentageDiscount', () => {

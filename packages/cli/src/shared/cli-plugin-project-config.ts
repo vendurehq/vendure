@@ -50,28 +50,6 @@ export function readCliProjectPackageJson(
 }
 
 /**
- * Merges an interactive selection into the current allowlist without losing
- * entries that were not offered for toggling (e.g. plugins that currently
- * fail to resolve). Preserves the order of existing entries because allowlist
- * order determines command override precedence.
- */
-export function mergeEnabledPluginSelection(
-    currentPlugins: string[],
-    toggleablePlugins: string[],
-    selectedPlugins: string[],
-): string[] {
-    const toggleable = new Set(toggleablePlugins);
-    const selected = new Set(selectedPlugins);
-    const next = currentPlugins.filter(name => !toggleable.has(name) || selected.has(name));
-    for (const name of selectedPlugins) {
-        if (!next.includes(name)) {
-            next.push(name);
-        }
-    }
-    return next;
-}
-
-/**
  * Updates `vendure.cli.plugins` while preserving package.json indentation,
  * line endings and trailing-newline convention.
  */

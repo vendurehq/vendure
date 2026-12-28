@@ -1,4 +1,5 @@
-import { log, spinner } from '@clack/prompts';
+import { UPGRADE_ENTITY_MAPPING_FILE } from '@vendure/common/lib/upgrade-steps';
+import fs from 'fs-extra';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
@@ -6,25 +7,32 @@ import { coreSymbolName } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { report } from '../shared/report.js';
+import { applyEdits, shiftPosition, TextEdit } from '../shared/text-edits.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
+import {
+    planApiBreaks,
+    planApiOptionsRenames,
+    planPriceApiRenames,
+    renameOutOfStockField,
+} from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
 import {
     EntityMessages,
     EntityShapePlan,
+    mappedEntity,
     planEntityShapes,
     PlannedFlag,
     removeStaleFlags,
     updateCoreImports,
 } from './entity-shapes.js';
 import { findChannelExtensionPoints } from './extension-points.js';
-import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
+import { EntityShape, readMappingFile, writeStarterMapping } from './mapping-file.js';
 import {
     ChannelReadIntent,
     decideChannelRead,
     isRequestContextType,
-    TextEdit,
     UNINFERRED_SCOPE,
     unwrap,
 } from './rules.js';
@@ -40,6 +48,28 @@ export const LEGACY_FLAG_PREFIXES = [
     '// TODO(v4-channels P1-1):',
     '// TODO(v4-channels P1-6):',
 ];
+
+/** The comments of all v4 codemods: they share a prefix, so the summary does not claim them as its own. */
+const TODO_COMMENT = /^[ \t]*(?:\/\/|#) TODO\((?:vendure-v4|v4-channels)[^)]*\):/gm;
+
+/**
+ * Matches a file which may hold something for the rules: each name they look for contains one of
+ * these. A file without a match is skipped, since walking and type checking every file of a large
+ * project takes more memory than Node.js has by default. A rule for another name adds it here.
+ */
+const NAMES_OF_RULES = new RegExp(
+    [
+        'channel',
+        'deserialize',
+        'userHasPermissions',
+        'userHasAllPermissions',
+        'createAdministratorAndUser',
+        'SessionCacheStrategy',
+        'applyPriceAdjustmentsIfStale',
+        'useGlobalOutOfStockThreshold',
+    ].join('|'),
+    'i',
+);
 
 const CHANNEL_PROPERTIES = new Set(['channel', 'channelId']);
 
@@ -100,11 +130,14 @@ export interface ChannelsTransformOptions {
  *
  * Each `ChannelAware` entity of the project gets the shape that `vendure-v4-entities.json` in the
  * project root names: its `implements` clause, its `channels` relation and its
- * `findOneInChannel()` / `findInChannel()` reads are rewritten. An entity without a shape is
- * flagged and added to the file with a `null` shape, which the user then fills in.
+ * `findOneInChannel()` / `findInChannel()` / `findByIdsInChannel()` reads are rewritten. An entity
+ * without a shape is flagged and added to the file with a `null` shape, which the user then fills in.
+ * The same reads of a core entity become the Store reads when v4 scopes it to Stores, and are
+ * flagged otherwise.
  *
  * The permission checks take a Store target instead of a Channel id, and the other changed role
- * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents.
+ * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents. The static
+ * `RequestContext.deserialize()` becomes `RequestContextService.deserialize()`, or is flagged.
  *
  * Running the codemod twice adds nothing, and a comment written by an earlier version with the
  * `// TODO(v4-channels):` prefix counts as present.
@@ -113,103 +146,118 @@ export interface ChannelsTransformOptions {
  *                     If omitted, uses the current working directory.
  */
 export async function channelsMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
 
     let loaded: LoadedProject;
     try {
         loaded = loadProject(targetPath);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         throw e;
     }
     const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
     const mapping = readMappingFile(projectDir);
     const graphqlFiles = await findGraphqlFiles(projectDir);
-    s.stop(
+    report.info(
         `Found ${sourceFiles.length} TypeScript and ${graphqlFiles.length} GraphQL files (using ${tsConfigPath})`,
     );
     warnIfRequestContextLacksScopes(project, projectDir);
     for (const name of mapping.invalid) {
-        log.warn(
-            `${MAPPING_FILE_NAME}: "${name}" has no valid shape, so it is treated as unmapped. ` +
+        report.warn(
+            `${UPGRADE_ENTITY_MAPPING_FILE}: "${name}" has no valid shape, so it is treated as unmapped. ` +
                 'Use StoreAware, StoreRecord, Owned, PoolScoped or Child.',
         );
     }
 
     let rewritten = 0;
-    let flagged = 0;
     let comments = 0;
+    let todoComments = 0;
+    let filesWithTodo = 0;
+    const countTodoComments = (text: string) => {
+        const count = text.match(TODO_COMMENT)?.length ?? 0;
+        todoComments += count;
+        filesWithTodo += count ? 1 : 0;
+    };
     let filesRewritten = 0;
-    let filesFlagged = 0;
     const unmapped: string[] = [];
-    const transform = (sourceFile: SourceFile) =>
-        transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
+    const transform = (sourceFile: SourceFile) => {
+        const result = transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
+        // The syntax tree wrappers of all files together take much memory
+        sourceFile.forgetDescendants();
+        return result;
+    };
     for (const { sourceFile, result, error } of transformFiles(sourceFiles, transform)) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
             const message = error instanceof Error ? error.message : String(error);
-            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            report.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
             continue;
         }
         rewritten += result.rewritten;
-        flagged += result.flagged;
         unmapped.push(...result.unmapped);
         comments += result.comments;
         if (result.rewritten > 0) {
             filesRewritten++;
         }
-        if (result.flagged > 0) {
-            filesFlagged++;
-        }
         if (result.rewritten + result.comments > 0) {
-            log.info(
+            report.info(
                 `Updated: ${filePath} (${result.rewritten} places rewritten, ${result.flagged} flagged)`,
             );
         }
     }
 
+    for (const sourceFile of sourceFiles) {
+        countTodoComments(sourceFile.getFullText());
+    }
+
     for (const filePath of graphqlFiles) {
+        const source = await fs.readFile(filePath, 'utf-8');
+        const renamed = renameOutOfStockField(source);
+        if (renamed !== source) {
+            await fs.writeFile(filePath, renamed, 'utf-8');
+            rewritten++;
+            filesRewritten++;
+            report.info(`Updated: ${filePath} (useGlobalOutOfStockThreshold renamed)`);
+        }
         const added = await flagCurrentUserChannelsInFile(filePath).catch((e: unknown) => {
-            log.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
+            report.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
             return 0;
         });
         if (added) {
             comments += added;
-            flagged += added;
-            filesFlagged++;
-            log.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
+            report.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
         }
+        countTodoComments(await fs.readFile(filePath, 'utf-8'));
     }
     const addedToMapping = writeStarterMapping(projectDir, mapping, unmapped);
     if (addedToMapping.length) {
-        log.warn(
-            `${mapping.exists ? 'Added' : `Wrote ${MAPPING_FILE_NAME} with`} ${addedToMapping.length} unmapped ` +
-                `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${MAPPING_FILE_NAME}, ` +
+        report.warn(
+            `${mapping.exists ? 'Added' : `Wrote ${UPGRADE_ENTITY_MAPPING_FILE} with`} ${addedToMapping.length} unmapped ` +
+                `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${UPGRADE_ENTITY_MAPPING_FILE}, ` +
                 'then run the codemod again.',
         );
     }
 
     if (rewritten + comments === 0) {
-        log.info(
-            flagged > 0
-                ? `Nothing to change. ${flagged} places flagged on an earlier run are marked "TODO(vendure-v4)", ` +
-                      'or "TODO(v4-channels)" by an earlier version, until updated by hand.'
+        report.info(
+            todoComments > 0
+                ? `Nothing to change. ${filesWithTodo} files still have ${todoComments} TODO comments of the v4 codemods. ${SEARCH_HINT}`
                 : 'Nothing to change: no channel reads, ChannelAware entities or changed APIs found.',
         );
         return;
     }
-    const saveSpinner = spinner();
-    saveSpinner.start('Saving changes...');
+    report.progress('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
-    if (flagged > 0) {
-        log.warn(
-            `${flagged} places in ${filesFlagged} files need a manual update. ` +
-                'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.',
+    report.info(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
+    if (todoComments > 0) {
+        report.warn(
+            `${todoComments} TODO comments of the v4 codemods in ${filesWithTodo} files need a manual update, ${comments} of them new. ${SEARCH_HINT}`,
         );
     }
 }
+
+const SEARCH_HINT =
+    'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.';
 
 export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
 
@@ -238,13 +286,13 @@ const REWRITE_ACCESSORS = ['store', 'market', 'storeId', 'marketId'];
 function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
     const check = checkRequestContextScopes(project, projectDir);
     if (check === 'missing') {
-        log.warn(
+        report.warn(
             'The RequestContext of the installed @vendure/core lacks `store`, ' +
                 '`market`, `storeId` or `marketId`, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
                 'will not compile until you upgrade to a version that has them.',
         );
     } else if (check === 'unresolved') {
-        log.warn(
+        report.warn(
             'Could not resolve RequestContext from @vendure/core, so it cannot ' +
                 'check that ctx.store, ctx.market, ctx.storeId and ctx.marketId exist. Only reads on a resolved RequestContext are changed.',
         );
@@ -259,6 +307,9 @@ export function transformSourceFile(
     sourceFile: SourceFile,
     options: ChannelsTransformOptions = {},
 ): ChannelsTransformResult {
+    if (!NAMES_OF_RULES.test(sourceFile.getFullText())) {
+        return { rewritten: 0, flagged: 0, comments: 0, reads: [], unmapped: [] };
+    }
     const reads: ChannelRead[] = [];
     const edits: TextEdit[] = [];
     const {
@@ -318,12 +369,19 @@ export function transformSourceFile(
             // and the generic flag of an earlier run is removed
             const uninferred = new RegExp(`^(\\w+): ${UNINFERRED_SCOPE}`).exec(decision.message);
             const entityName = uninferred?.[1];
-            const shape = entityName ? options.entityShapes?.get(entityName) : undefined;
+            const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
+            const entity = entityName
+                ? mappedEntity(
+                      statement
+                          ?.getDescendantsOfKind(SyntaxKind.Identifier)
+                          .find(identifier => identifier.getText() === entityName),
+                      options.entityShapes ?? new Map(),
+                  )
+                : undefined;
             let message = decision.message;
-            if (entityName && shape) {
-                message = EntityMessages.query[shape](entityName);
+            if (entity) {
+                message = EntityMessages.query[entity.shape](entity.name);
                 const staleFlag = [`${entityName}: ${UNINFERRED_SCOPE}`];
-                const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
                 for (const edit of [
                     ...removeStaleFlags(access, staleFlag),
                     ...(statement ? removeStaleFlags(statement, staleFlag) : []),
@@ -365,7 +423,20 @@ export function transformSourceFile(
         });
     }
 
-    edits.push(...planRestrictToChannelRenames(sourceFile));
+    edits.push(
+        ...planPriceApiRenames(sourceFile, () =>
+            report.info(
+                `${sourceFile.getFilePath()}: renamed useGlobalOutOfStockThreshold by its name only, ` +
+                    'since the type of the object is not known. Check that it is a ProductVariant field.',
+            ),
+        ),
+        ...planApiOptionsRenames(sourceFile, line =>
+            report.warn(
+                `${sourceFile.getFilePath()}:${line}: apiOptions.channelTokenKey is left, since salesChannelTokenKey ` +
+                    'is set too. Remove channelTokenKey: v4 does not read it.',
+            ),
+        ),
+    );
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }
@@ -562,27 +633,6 @@ function isDestructuringTarget(target: Node): boolean {
         return false;
     }
     return false;
-}
-
-function applyEdits(text: string, edits: TextEdit[]): string {
-    let out = text;
-    for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
-        out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
-    }
-    return out;
-}
-
-/** Maps a position in the original text to the text after the edits. */
-function shiftPosition(position: number, edits: TextEdit[]): number {
-    let shifted = position;
-    for (const edit of edits) {
-        // An insertion at the position, such as a class decorator, goes after it: the flag stays above it
-        const isInsertionAt = edit.start === edit.end && edit.end === position;
-        if (edit.end <= position && !isInsertionAt) {
-            shifted += edit.text.length - (edit.end - edit.start);
-        }
-    }
-    return shifted;
 }
 
 /**

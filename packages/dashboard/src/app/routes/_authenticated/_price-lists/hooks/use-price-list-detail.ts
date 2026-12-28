@@ -7,19 +7,19 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 
+import { ownerFromActiveScope } from '../../../../common/owner/role-owner.js';
 import { NewEntityOwner } from '../../../../common/owner/use-new-entity-owner.js';
-import { ownerFromActiveScope } from '../../_roles/utils/role-owner.js';
-import {
-    createPriceListDocument,
-    priceListDetailDocument,
-    updatePriceListDocument,
-} from '../price-lists.graphql.js';
 import {
     canEditPriceList,
     newListFormPatch,
     priceListFieldRules,
     toTargetInputs,
-} from '../utils/price-list-input.js';
+} from '../../../../common/prices/price-list-input.js';
+import {
+    createPriceListDocument,
+    priceListDetailDocument,
+    updatePriceListDocument,
+} from '../price-lists.graphql.js';
 
 import { usePriceListMarkets } from './use-price-list-markets.js';
 
@@ -58,6 +58,7 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: true,
             percentageAdjustment: null,
             targets: [{ type: 'public', targetId: null }],
+            customFields: {},
         }),
         setValuesForUpdate: entity => ({
             id: entity.id,
@@ -71,6 +72,8 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: entity.enabled,
             percentageAdjustment: entity.percentageAdjustment,
             targets: entity.targets,
+            // useDetailPage adds customFields to the document, which the generated types do not know
+            customFields: (entity as { customFields?: unknown }).customFields,
         }),
         transformCreateInput: input => ({
             ...input,
@@ -100,7 +103,7 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
 
     // An administrator who can't pick the owner creates the list in the page's scope
     const owner = isNew ? (newOwner.owner ?? ownerFromActiveScope(scope, isGlobal)) : detail.entity?.owner;
-    const { markets, currencies } = usePriceListMarkets(owner);
+    const { markets, currencies, currenciesLoading } = usePriceListMarkets(owner);
     const { form } = detail;
     const currencyCode: string | undefined = isNew
         ? form.watch('currencyCode' as any)
@@ -157,5 +160,6 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
         markets: markets.filter(m => m.currencyCode === currencyCode),
         /** The currencies a new list can have: those of the owner's Markets. */
         currencies,
+        currenciesLoading,
     };
 }

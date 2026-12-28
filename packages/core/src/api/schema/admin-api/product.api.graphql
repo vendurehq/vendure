@@ -90,16 +90,14 @@ input ProductVariantFilterParameter {
 input ProductTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
-    slug: String
+    name: String @nonBlank
+    slug: String @nonBlank
     description: String
 }
 
 input CreateProductInput {
     featuredAssetId: ID
     enabled: Boolean
-    "Sets whether it is enabled in the active Store. Defaults to `true`."
-    enabledInChannel: Boolean
     assetIds: [ID!]
     facetValueIds: [ID!]
     translations: [ProductTranslationInput!]!
@@ -110,8 +108,6 @@ input CreateProductInput {
 input UpdateProductInput {
     id: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Store. If not set, it is left unchanged."
-    enabledInChannel: Boolean
     featuredAssetId: ID
     assetIds: [ID!]
     facetValueIds: [ID!]
@@ -121,13 +117,13 @@ input UpdateProductInput {
 input ProductVariantTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
 }
 
 input ProductOptionTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
 }
 
 input CreateProductVariantOptionInput {
@@ -164,11 +160,9 @@ input UpdateProductVariantPriceInput {
 input CreateProductVariantInput {
     productId: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Store. Defaults to `true`."
-    enabledInChannel: Boolean
     translations: [ProductVariantTranslationInput!]!
     facetValueIds: [ID!]
-    sku: String!
+    sku: String! @nonBlank
     """
     The price in the active Market's currency. In a global context without a Store, it is in the
     currency of the default Market of the Store which owns the Product, and it is refused for a
@@ -194,19 +188,17 @@ input CreateProductVariantInput {
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
-    useGlobalOutOfStockThreshold: Boolean
+    useStoreOutOfStockThreshold: Boolean
     trackInventory: GlobalFlag
 }
 
 input UpdateProductVariantInput {
     id: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Store. If not set, it is left unchanged."
-    enabledInChannel: Boolean
     translations: [ProductVariantTranslationInput!]
     facetValueIds: [ID!]
     optionIds: [ID!]
-    sku: String
+    sku: String @nonBlank
     taxCategoryId: ID
     """
     The price in the active Market's currency. In a global context without a Store, it is in the
@@ -228,7 +220,7 @@ input UpdateProductVariantInput {
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
-    useGlobalOutOfStockThreshold: Boolean
+    useStoreOutOfStockThreshold: Boolean
     trackInventory: GlobalFlag
 }
 
@@ -240,3 +232,13 @@ type ProductOptionInUseError implements ErrorResult {
 }
 
 union RemoveOptionGroupFromProductResult = Product | ProductOptionInUseError
+
+"The buyer to check `purchasable` for. Since 4.0.0"
+input PurchasableBuyerInput {
+    customerId: ID!
+    """
+    The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+    which must check that the Customer belongs to it
+    """
+    companyId: ID
+}

@@ -329,7 +329,7 @@ export const extensions = [
             return { order, loaded: await merged.loadCommand(commandAt(merged.commands, 'tools sync')) };
         }
 
-        // Each extension wraps those enabled before it, as `extendCommands` wrappers do.
+        // Each extension wraps those enabled before it.
         it('runs the extension of the last enabled package outermost', async () => {
             const { order, loaded } = await loadTwoExtensions({
                 first: wrapper('first', ['alpha']),

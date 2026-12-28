@@ -3,8 +3,7 @@ import { Index, ManyToOne } from 'typeorm';
 
 import { StoreRecord } from '../../common/types/common-types';
 import { EntityId } from '../entity-id.decorator';
-
-import { registerStoreRecordEntity } from './store-record-registry';
+import { registerScopedEntity } from '../scoped-entity-registry';
 
 /**
  * @description
@@ -31,13 +30,15 @@ import { registerStoreRecordEntity } from './store-record-registry';
  * @since 4.0.0
  */
 export function StoreRecordColumns() {
-    return (target: Type<StoreRecord>) => {
+    // `abstract new`, so that the abstract base of a single-table inheritance hierarchy is accepted
+    return (target: abstract new (...args: any[]) => StoreRecord) => {
         const proto = target.prototype;
-        // The target is named, not imported, as in OwnerColumns: Store imports entities which may
+        // The target is named, not imported, as in OwnedColumns: Store imports entities which may
         // use this decorator.
         ManyToOne('Store', { nullable: false, onDelete: 'RESTRICT' })(proto, 'store');
         Index()(proto, 'store');
         EntityId({ nullable: false })(proto, 'storeId');
-        registerStoreRecordEntity(target);
+        // The registry uses the class only as an identity, and never constructs it
+        registerScopedEntity('storeRecord', target as Type<StoreRecord>);
     };
 }

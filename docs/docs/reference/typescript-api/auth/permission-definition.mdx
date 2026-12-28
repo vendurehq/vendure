@@ -4,7 +4,7 @@ generated: true
 ---
 ## PermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="170" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="163" packageName="@vendure/core" />
 
 Defines a new Permission with which to control access to GraphQL resolvers & REST controllers.
 Used in conjunction with the [Allow](/reference/typescript-api/request/allow-decorator#allow) decorator (see example below).
@@ -60,7 +60,7 @@ Returns the permission defined by this definition, for use in the
 </div>
 ## CrudPermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="239" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="232" packageName="@vendure/core" />
 
 Defines a set of CRUD Permissions for the given name, i.e. a `name` of 'Wishlist' will create
 4 Permissions: 'CreateWishlist', 'ReadWishlist', 'UpdateWishlist' & 'DeleteWishlist'.
@@ -143,7 +143,7 @@ Returns the 'Delete' CRUD permission defined by this definition, for use in the
 </div>
 ## RwPermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="341" packageName="@vendure/core" since="3.5.0" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="334" packageName="@vendure/core" since="3.5.0" />
 
 Defines a set of Read-Write Permissions for the given name, i.e. a `name` of 'DashboardSavedViews' will create
 2 Permissions: 'ReadDashboardSavedViews' and 'WriteDashboardSavedViews'.
@@ -210,26 +210,18 @@ Returns the 'Write' permission defined by this definition, for use in the
 
 
 </div>
-## PermissionScope
-
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
-
-The kind of scope at which a role can be assigned: `global` (the whole installation),
-`store` (one Store) or `seller` (one Seller).
-
-```ts title="Signature"
-type PermissionScope = 'global' | 'store' | 'seller'
-```
 ## CrudPermissionDefinitionOptions
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="16" packageName="@vendure/core" since="4.0.0" />
 
 Options of a [CrudPermissionDefinition](/reference/typescript-api/auth/permission-definition#crudpermissiondefinition).
 
 ```ts title="Signature"
 interface CrudPermissionDefinitionOptions {
     description?: (operation: 'create' | 'read' | 'update' | 'delete') => string;
-    scopes?: PermissionScope[] | Partial<Record<'create' | 'read' | 'update' | 'delete', PermissionScope[]>>;
+    scopes?:
+        | Array<EntityOwner['kind']>
+        | Partial<Record<'create' | 'read' | 'update' | 'delete', Array<EntityOwner['kind']>>>;
 }
 ```
 
@@ -242,7 +234,7 @@ interface CrudPermissionDefinitionOptions {
 Returns the description of each of the permissions.
 ### scopes
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[] | Partial<Record<'create' | 'read' | 'update' | 'delete', <a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]>>`} default={`['global', 'store', 'seller']`}   />
+<MemberInfo kind="property" type={`| Array<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>['kind']>         | Partial<Record<'create' | 'read' | 'update' | 'delete', Array<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>['kind']>>>`} default={`['global', 'store', 'seller']`}   />
 
 The scopes at which the permissions apply: either one list for all operations, or a list
 per operation. An operation which is left out applies at all scopes. See
@@ -252,14 +244,14 @@ per operation. An operation which is left out applies at all scopes. See
 </div>
 ## RwPermissionDefinitionOptions
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
 
 Options of a [RwPermissionDefinition](/reference/typescript-api/auth/permission-definition#rwpermissiondefinition).
 
 ```ts title="Signature"
 interface RwPermissionDefinitionOptions {
     description?: (operation: 'read' | 'write') => string;
-    scopes?: PermissionScope[] | Partial<Record<'read' | 'write', PermissionScope[]>>;
+    scopes?: Array<EntityOwner['kind']> | Partial<Record<'read' | 'write', Array<EntityOwner['kind']>>>;
 }
 ```
 
@@ -272,7 +264,7 @@ interface RwPermissionDefinitionOptions {
 Returns the description of each of the permissions.
 ### scopes
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[] | Partial<Record<'read' | 'write', <a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]>>`} default={`['global', 'store', 'seller']`}   />
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>['kind']> | Partial<Record<'read' | 'write', Array<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>['kind']>>>`} default={`['global', 'store', 'seller']`}   />
 
 The scopes at which the permissions apply: either one list for both operations, or a list
 per operation. An operation which is left out applies at all scopes. See
@@ -282,7 +274,7 @@ per operation. An operation which is left out applies at all scopes. See
 </div>
 ## PermissionDefinitionConfig
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="82" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="75" packageName="@vendure/core" />
 
 Configures a [PermissionDefinition](/reference/typescript-api/auth/permission-definition#permissiondefinition)
 
@@ -292,7 +284,7 @@ interface PermissionDefinitionConfig {
     description?: string;
     assignable?: boolean;
     internal?: boolean;
-    scopes?: PermissionScope[];
+    scopes?: Array<EntityOwner['kind']>;
 }
 ```
 
@@ -323,7 +315,7 @@ Internal permissions are not exposed via the API and are reserved for
 special use-cases such at the `Owner` or `Public` permissions.
 ### scopes
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]`} default={`['global', 'store', 'seller']`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>['kind']>`} default={`['global', 'store', 'seller']`}  since="4.0.0"  />
 
 The scopes at which this permission applies. A role assigned to a Store or a Seller only
 grants the permission if the list includes `store` or `seller` respectively. A global

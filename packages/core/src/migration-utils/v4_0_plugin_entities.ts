@@ -1,22 +1,21 @@
 import { Type } from '@vendure/common/lib/shared-types';
-import { DataSource, EntityMetadata, QueryRunner } from 'typeorm';
+import { chunk, compareIds } from '@vendure/common/lib/shared-utils';
+import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from './seller-channel-record';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
+import { getScopedEntities } from '../entity/scoped-entity-registry';
 
-import { escTable, MigrationSql } from './migration-sql';
+import { findDefaultStore } from './default-store';
+import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
-    chunks,
     defaultChannelJoinTableName,
-    findDefaultStore,
     readChannelJoinTable,
     readSellerChannels,
 } from './plugin-entity-channels';
+import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 
 type RawId = string | number;
 
@@ -214,7 +213,7 @@ function storeRecordColumns(
     dataSource: DataSource,
 ): Array<{ metadata: EntityMetadata; column: ColumnMetadata }> {
     const result: Array<{ metadata: EntityMetadata; column: ColumnMetadata }> = [];
-    for (const target of getStoreRecordEntities()) {
+    for (const target of getScopedEntities('storeRecord')) {
         if (!dataSource.hasMetadata(target)) {
             continue;
         }
@@ -230,12 +229,22 @@ function storeRecordColumns(
 /**
  * The storeId columns of StoreRecord tables which exist without one: plugin tables from before v4.
  */
-async function storeRecordColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetadata[]> {
+async function storeRecordColumnsMissing(
+    queryRunner: QueryRunner,
+    includeNullable = false,
+): Promise<ColumnMetadata[]> {
     const missing: ColumnMetadata[] = [];
     for (const { metadata, column } of storeRecordColumns(queryRunner.connection)) {
+        if (!(await queryRunner.hasTable(metadata.tablePath))) {
+            continue;
+        }
+        const existing = includeNullable
+            ? (await queryRunner.getTable(metadata.tablePath))?.findColumnByName(column.databaseName)
+            : undefined;
         if (
-            (await queryRunner.hasTable(metadata.tablePath)) &&
-            !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
+            existing
+                ? existing.isNullable
+                : !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
         ) {
             missing.push(column);
         }
@@ -247,18 +256,21 @@ async function storeRecordColumnsMissing(queryRunner: QueryRunner): Promise<Colu
  * Runs `fn` with the `storeId` columns of StoreRecord entities which the database lacks declared
  * nullable, as the v4 schema migration must add them to a v3 database before
  * {@link migrateStoreRecordEntity} fills them. Columns which already exist keep their definition,
- * so a NOT NULL column is never relaxed. The metadata is restored afterwards.
+ * so a NOT NULL column is never relaxed. With `includeNullable`, the columns which exist and are
+ * nullable stay nullable too, as a schema migration which stopped part way on MySQL or MariaDB left
+ * them. The metadata is restored afterwards.
  *
  * @internal
  */
 export async function withMissingStoreRecordColumnsNullable<T>(
     dataSource: DataSource,
     fn: (columnsAdded: number) => Promise<T>,
+    { includeNullable = false }: { includeNullable?: boolean } = {},
 ): Promise<T> {
     const queryRunner = dataSource.createQueryRunner();
     let columns: ColumnMetadata[];
     try {
-        columns = await storeRecordColumnsMissing(queryRunner);
+        columns = await storeRecordColumnsMissing(queryRunner, includeNullable);
     } finally {
         await queryRunner.release();
     }
@@ -344,6 +356,38 @@ export async function migrateStoreRecordEntity(
     }
     const migrated = await idsByStore.update(sql, table, storeColumn, `${storeColumn} IS NULL`);
     return report(helper, entity, 'rows given their Store', { migrated, conflicts }, options);
+}
+
+/**
+ * Makes the `storeId` column of a StoreRecord plugin entity NOT NULL, as its entity declares it,
+ * once every row has a Store. The v4 schema migration adds the column nullable, and
+ * {@link migrateStoreRecordEntity} fills it. While a row has no Store, such as a conflict of that
+ * helper, the column stays nullable and this returns the number of such rows.
+ *
+ * @internal
+ */
+export async function requireStoreRecordStores(queryRunner: QueryRunner, entity: Type<any>): Promise<number> {
+    const metadata = queryRunner.connection.getMetadata(entity);
+    const column = metadata.findColumnWithPropertyName('storeId');
+    const table = await queryRunner.getTable(metadata.tablePath);
+    const oldColumn = column && table?.findColumnByName(column.databaseName);
+    if (!column || !table || !oldColumn?.isNullable || column.isNullable) {
+        return 0;
+    }
+    const sql = new MigrationSql(queryRunner);
+    const [{ n }] = await sql.rows<{ n: unknown }>(
+        `SELECT COUNT(*) AS ${sql.esc('n')} FROM ${escTable(queryRunner, metadata.tablePath)}
+         WHERE ${sql.esc(column.databaseName)} IS NULL`,
+    );
+    if (Number(n) > 0) {
+        return Number(n);
+    }
+    // On MySQL and MariaDB this re-declares the column with its type; on SQLite it rebuilds the table
+    const newColumn = new TableColumn(
+        TableUtils.createTableColumnOptions(column, queryRunner.connection.driver),
+    );
+    await withSqliteForeignKeysOff(queryRunner, () => queryRunner.changeColumn(table, oldColumn, newColumn));
+    return 0;
 }
 
 /**
@@ -453,10 +497,10 @@ class IdsByOwner {
     async update(sql: MigrationSql, table: string, column: string, condition: string): Promise<number> {
         let updated = 0;
         for (const { ownerId, ids } of this.groups.values()) {
-            for (const chunk of chunks(ids)) {
+            for (const idChunk of chunk(ids, IN_LIST_CHUNK_SIZE)) {
                 updated += await sql.run(
                     `UPDATE ${table} SET ${column} = :ownerId WHERE ${sql.esc('id')} IN (:...ids) AND ${condition}`,
-                    { ownerId, ids: chunk },
+                    { ownerId, ids: idChunk },
                 );
             }
         }
@@ -481,7 +525,10 @@ async function readPluginEntity(
         );
         return undefined;
     }
-    const defaultStore = await findDefaultStore(sql, helper);
+    const defaultStore = await findDefaultStore(sql, helper, metadata.tablePath);
+    if (!defaultStore) {
+        return undefined;
+    }
     const memberships = await sql.rows<{ rootId: RawId; channelId: RawId; storeId: RawId | null }>(
         `SELECT m.${join.rootColumn} AS ${e('rootId')}, m.${e('channelId')} AS ${e('channelId')},
                 s.${e('id')} AS ${e('storeId')}
@@ -553,11 +600,6 @@ function storesJunction(queryRunner: QueryRunner, metadata: EntityMetadata, help
         entityId: esc(junction.ownerColumns[0].databaseName),
         storeId: esc(junction.inverseColumns[0].databaseName),
     };
-}
-
-/** Numeric ids in numeric order, uuids in text order. */
-function compareIds(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { numeric: true });
 }
 
 function conflict(id: RawId, reason: PluginEntityConflictReason, channelIds: RawId[]): PluginEntityConflict {

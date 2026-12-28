@@ -2,16 +2,10 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
-import {
-    mergeConfig,
-    Order,
-    revertTimestamptzMigration,
-    TransactionalConnection,
-    V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
-    VendureConfig,
-} from '@vendure/core';
+import { mergeConfig, Order, TransactionalConnection, VendureConfig } from '@vendure/core';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
 import { restoreV39QuoteColumns } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_v39_columns';
+import { revertTimestamptzMigration, V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from '@vendure/core/upgrade';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'fs-extra';
 import path from 'path';

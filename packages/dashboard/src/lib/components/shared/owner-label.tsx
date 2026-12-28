@@ -1,7 +1,7 @@
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
@@ -29,6 +29,7 @@ const emptyScopes: readonly RoleScope[] = [];
  */
 export function OwnerLabel({ owner, globalLabel }: Readonly<OwnerLabelProps>) {
     const { t } = useLingui();
+    const storeCodeLabel = useStoreCodeLabel();
     const { stores, sellers, seller: activeSeller } = useScope();
 
     const cachedLabel = useMemo(() => {
@@ -38,7 +39,7 @@ export function OwnerLabel({ owner, globalLabel }: Readonly<OwnerLabelProps>) {
         if (owner.kind === 'STORE' && owner.storeId) {
             const store = stores.items.find(s => s.id === owner.storeId);
             if (store) {
-                return store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code;
+                return storeCodeLabel(store.code);
             }
         }
         if (owner.kind === 'SELLER' && owner.sellerId) {

@@ -1,32 +1,15 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { VendureEntity } from '../base/base.entity';
-import { StoreAssignmentEntity } from '../channel-assignment/channel-assignment';
 import { CustomListingFields, CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
-import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
+import { StoreAssignmentEntity } from '../store-assignment/store-assignment';
 import { Store } from '../store/store.entity';
-
-/**
- * @description
- * The status of a {@link Listing}.
- *
- * - `PENDING`: waiting for approval. The variant is not on sale in the Store.
- * - `APPROVED`: the variant is on sale in the Store, if it is also enabled.
- * - `PAUSED`: taken off sale in the Store.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-export enum ListingStatus {
-    PENDING = 'PENDING',
-    APPROVED = 'APPROVED',
-    PAUSED = 'PAUSED',
-}
 
 /**
  * @description
@@ -36,11 +19,11 @@ export enum ListingStatus {
  *
  * A Store lists some variants without a row:
  *
- * - the variants of a global Product, in a Store whose `globalCatalog` is `ALL`;
+ * - the variants of a global Product, in a Store whose `globalCatalog` is `ALL_EXCEPT`;
  * - the variants of a Product the Store owns, in that Store.
  *
- * Such a variant is listed as if it had an `APPROVED` Listing. Pausing it there writes a row with
- * `PAUSED`. In a Store whose `globalCatalog` is `SELECTED`, a global variant is listed only with a
+ * Such a variant is listed as if it had a `LISTED` Listing. Pausing it there writes a row with
+ * `PAUSED`. In a Store whose `globalCatalog` is `ONLY`, a global variant is listed only with a
  * Listing row.
  *
  * The shop's Listing also holds the values of the variant's Store-scoped custom fields in the
@@ -57,14 +40,13 @@ export enum ListingStatus {
     rowFilter: { sellerId: null },
     listedWhen: {
         property: 'status',
-        listed: ListingStatus.APPROVED,
+        listed: ListingStatus.LISTED,
         offSale: ListingStatus.PAUSED,
     },
-    ownerVia: { entity: () => Product, idProperty: 'productId' },
 })
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])
-// For StoreService.sellerSellsInStore(): Listing exists({ sellerId, storeId, status: APPROVED })
+// For the Stores a Seller sells in: StoreService.sellerSellsInStore() and getStoreIdsOfSeller()
 @Index(['sellerId', 'status', 'storeId'])
 export class Listing extends VendureEntity {
     constructor(input?: DeepPartial<Listing>) {
@@ -104,12 +86,16 @@ export class Listing extends VendureEntity {
 
     /**
      * @description
-     * Whether the variant is on sale in the Store. It is available there only if it is also enabled
-     * globally (`ProductVariant.enabled`).
+     * Whether the variant is on sale in the Store:
      *
-     * @default ListingStatus.APPROVED
+     * - `PENDING`: a Seller's Listing waiting for the Store's approval. Not on sale.
+     * - `LISTED`: on sale in the Store, if the variant is also enabled globally
+     *   (`ProductVariant.enabled`).
+     * - `PAUSED`: taken off sale in the Store.
+     *
+     * @default LISTED
      */
-    @Column('varchar', { length: 16, default: ListingStatus.APPROVED })
+    @Column('varchar', { length: 16, default: ListingStatus.LISTED })
     status: ListingStatus;
 
     /**

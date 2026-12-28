@@ -1,8 +1,7 @@
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import type { DashboardScope, ScopeCoverage } from '@/vdb/utils/scope.js';
 import type { ReactNode } from 'react';
-
-import { StorePicker } from './settings-store/store-picker.js';
 
 /**
  * True when a list of a Store's records offers its {@link ScopeStorePicker}: to an administrator of
@@ -25,7 +24,7 @@ export function ScopeStorePicker({ label }: Readonly<{ label?: ReactNode }>) {
         return null;
     }
     return (
-        <StorePicker
+        <StoreSelector
             value={scope?.kind === 'STORE' ? scope.storeId : undefined}
             onChange={storeId => setScope({ kind: 'STORE', storeId })}
             label={label}

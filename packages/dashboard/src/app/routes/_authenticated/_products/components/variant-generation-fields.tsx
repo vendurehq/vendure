@@ -1,5 +1,6 @@
 import { MoneyInput, type MoneyInputProps } from '@/vdb/components/data-input/money-input.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -15,8 +16,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { Control, Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { StorePicker } from '../../../../common/settings-store/store-picker.js';
-import { GeneratedVariant } from '../utils/variant-combinations.js';
+import { GeneratedVariant } from '../../../../common/variants/variant-combinations.js';
 
 import {
     type CreateProductVariantInput,
@@ -148,7 +148,7 @@ function PriceTargetPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
                     <span className="sr-only">
                         <Trans>Store</Trans>
                     </span>
-                    <StorePicker value={target.storeId} onChange={pricing.setStore} />
+                    <StoreSelector value={target.storeId} onChange={pricing.setStore} />
                 </FieldLabel>
             )}
         </>

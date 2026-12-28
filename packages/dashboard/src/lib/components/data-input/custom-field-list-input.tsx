@@ -92,7 +92,7 @@ function SortableItem({
                         variant="ghost"
                         size="icon-xs"
                         onClick={() => onRemove(itemWithId._id)}
-                        className="opacity-0 group-hover:opacity-100"
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                         aria-label={t`Remove item`}
                     />
                 }

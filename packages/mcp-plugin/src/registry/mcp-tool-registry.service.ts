@@ -537,8 +537,7 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
     // stale cart, and would do so in the request's currency, converting the cart before it is read.
     private async findCart(ctx: RequestContext): Promise<Order | undefined> {
         const { activeOrderStrategy } = this.configService.orderOptions;
-        const strategies = Array.isArray(activeOrderStrategy) ? activeOrderStrategy : [activeOrderStrategy];
-        for (const strategy of strategies) {
+        for (const strategy of activeOrderStrategy) {
             const order = await strategy.determineActiveOrder(ctx, {});
             if (order) {
                 return order;

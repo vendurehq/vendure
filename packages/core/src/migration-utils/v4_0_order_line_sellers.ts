@@ -1,11 +1,13 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { idColumnOptions, MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
-import { chunks } from './plugin-entity-channels';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { ORDER_LINE_SELLER_WORK_TABLE } from './v4_0_order_counts';
 
 /**
  * @description
@@ -27,8 +29,6 @@ export interface OrderLineSellersMigrationResult {
 }
 
 const LEGACY_COLUMN = 'sellerChannelId';
-/** Holds the Seller of each v3 seller line between the two helpers. @internal */
-export const ORDER_LINE_SELLER_WORK_TABLE = 'v4_order_line_seller';
 
 /**
  * @description
@@ -98,7 +98,7 @@ export async function prepareOrderLineSellers(queryRunner: QueryRunner): Promise
  *
  * @example
  * ```ts
- * import { migrateOrderLineSellers, migrateOrdersToStores, prepareOrderLineSellers } from '\@vendure/core';
+ * import { migrateOrderLineSellers, migrateOrdersToStores, prepareOrderLineSellers } from '\@vendure/core/upgrade';
  *
  * // In the v4 migration
  * await prepareOrderLineSellers(queryRunner);
@@ -158,7 +158,7 @@ export async function migrateOrderLineSellers(
         bySeller.set(String(sellerId), group);
     }
     for (const group of bySeller.values()) {
-        for (const ids of chunks(group.ids)) {
+        for (const ids of chunk(group.ids, IN_LIST_CHUNK_SIZE)) {
             await sql.run(
                 `UPDATE ${tbl('order')} SET ${esc('sellerId')} = :sellerId WHERE ${esc('id')} IN (:...ids)`,
                 { sellerId: group.sellerId, ids },
@@ -182,3 +182,5 @@ export async function migrateOrderLineSellers(
         sellerOrdersWithoutSeller: withoutSeller.map(o => o.code),
     };
 }
+
+export { ORDER_LINE_SELLER_WORK_TABLE };

@@ -6,9 +6,9 @@ import { describe, expect } from 'vitest';
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
+import { updateStoreIdDocument } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';
-
 const storeCodesDocument = graphql(`
     query MigratedStoreCodes {
         stores {
@@ -16,14 +16,6 @@ const storeCodesDocument = graphql(`
                 code
             }
             totalItems
-        }
-    }
-`);
-
-const updateStoreCodeDocument = graphql(`
-    mutation MigratedUpdateStoreCode($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
         }
     }
 `);
@@ -90,7 +82,7 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
                 `SELECT ${q.e('id')} AS ${q.e('id')} FROM ${q.e('store')} WHERE ${q.e('code')} = '__default_channel__'`,
             );
 
-            // Bob's Products are the Seller's, with APPROVED Listings in the default Store
+            // Bob's Products are the Seller's, with LISTED Listings in the default Store
             const owners =
                 await q(`SELECT t.${q.e('slug')} AS ${q.e('slug')}, p.${q.e('ownerStoreId')} AS ${q.e('ownerStoreId')},
                     p.${q.e('ownerSellerId')} AS ${q.e('ownerSellerId')}
@@ -109,11 +101,11 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
                 INNER JOIN ${q.e('product_variant')} v ON v.${q.e('id')} = l.${q.e('productVariantId')}
                 WHERE l.${q.e('sellerId')} IS NOT NULL ORDER BY v.${q.e('sku')}, l.${q.e('storeId')}`);
             expect(listings.map(l => [l.sku, String(l.storeId), String(l.sellerId), l.status])).toEqual([
-                ['MUG', String(defaultStore.id), String(bob.sellerId), 'APPROVED'],
-                ['POSTER', String(defaultStore.id), String(alice.sellerId), 'APPROVED'],
-                ['POSTER', String(alice.id), String(alice.sellerId), 'APPROVED'],
-                ['TSHIRT', String(defaultStore.id), String(bob.sellerId), 'APPROVED'],
-                ['TSHIRT-L', String(defaultStore.id), String(bob.sellerId), 'APPROVED'],
+                ['MUG', String(defaultStore.id), String(bob.sellerId), 'LISTED'],
+                ['POSTER', String(defaultStore.id), String(alice.sellerId), 'LISTED'],
+                ['POSTER', String(alice.id), String(alice.sellerId), 'LISTED'],
+                ['TSHIRT', String(defaultStore.id), String(bob.sellerId), 'LISTED'],
+                ['TSHIRT-L', String(defaultStore.id), String(bob.sellerId), 'LISTED'],
             ]);
             // Bob's base list holds the prices of his v3 Channel
             const bobPrices =
@@ -209,7 +201,7 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
             // Nor can it be updated, nor named as a Store
             const bobId = `T_${String(bob.id)}`;
             await expect(
-                adminClient.query(updateStoreCodeDocument, { input: { id: bobId, code: 'renamed' } }),
+                adminClient.query(updateStoreIdDocument, { input: { id: bobId, code: 'renamed' } }),
             ).rejects.toThrow('No Store with the id');
             adminClient.setStoreHeader(bobId);
             try {

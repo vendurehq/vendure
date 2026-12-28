@@ -2,7 +2,7 @@
 title: "OrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="804" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="771" packageName="@vendure/core" />
 
 
 
@@ -12,9 +12,7 @@ interface OrderOptions {
     orderLineItemsLimit?: number;
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
     orderPricingStrategy?: OrderPricingStrategy;
-    roundingPartLimit?:
-        | number
-        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
+    roundingPartLimit?: number;
     process?: Array<OrderProcess<any>>;
     stockAllocationStrategy?: StockAllocationStrategy;
     stockReservationStrategy?: StockReservationStrategy;
@@ -25,7 +23,7 @@ interface OrderOptions {
     changedPriceHandlingStrategy?: ChangedPriceHandlingStrategy;
     orderLineDiscountDistributionStrategy?: OrderLineDiscountDistributionStrategy;
     orderPlacedStrategy?: OrderPlacedStrategy;
-    activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
+    activeOrderStrategy?: Array<ActiveOrderStrategy<any>>;
     orderSellerStrategy?: OrderSellerStrategy;
     guestCheckoutStrategy?: GuestCheckoutStrategy;
     orderInterceptors?: OrderInterceptor[];
@@ -73,20 +71,17 @@ with their discounts and tax) that Vendure adds up and stores. The default is
 It runs its pricing steps over a working copy of the Order.
 ### roundingPartLimit
 
-<MemberInfo kind="property" type={`| number         | ((ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, defaultLimit: number) => number | Promise<number>)`} default={`(ctx, order, defaultLimit) => defaultLimit`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
 
 The largest total of the `rounding` surcharges that a pricing run may return, in stored
 money units. Over it, Vendure stores the prices as an `estimate` with a
 `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
 `ArrangingPayment` until the difference is explained.
 
-The default is one of the currency's smallest units (such as one cent) per tax line on the
-Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
-larger limit. A function gets the RequestContext, the Order as priced and the default
-limit, and may return a Promise, so the limit can depend on the Store or the currency.
-The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
-and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
-Read the Store from the RequestContext.
+When it is not set, the limit is one of the currency's smallest units (such as one cent)
+per tax line on the Order. A store with cash rounding, or an external price service that
+rounds to 0.05, sets a larger limit. A limit that depends on the Order, such as on its
+currency, comes from the `roundingPartLimit()` method of the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy).
 ### process
 
 <MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/orders/order-process#orderprocess'>OrderProcess</a><any>>`} default={`[]`}   />
@@ -158,16 +153,13 @@ custom strategy can keep each line's share stable across refunds.
 Defines the point of the order process at which the Order is set as "placed".
 ### activeOrderStrategy
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any> | Array<<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any>>`} default={`<a href='/reference/typescript-api/orders/default-active-order-strategy#defaultactiveorderstrategy'>DefaultActiveOrderStrategy</a>`}  since="1.9.0"  />
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/orders/active-order-strategy#activeorderstrategy'>ActiveOrderStrategy</a><any>>`} default={`[<a href='/reference/typescript-api/orders/default-active-order-strategy#defaultactiveorderstrategy'>DefaultActiveOrderStrategy</a>]`}  since="1.9.0"  />
 
-Defines the strategy used to determine the active Order when interacting with Shop API operations
+Defines the strategies used to determine the active Order when interacting with Shop API operations
 such as `activeOrder` and `addItemToOrder`. By default, the strategy uses the active Session.
 
-Note that if multiple strategies are defined, they will be checked in order and the first one that
-returns an Order will be used.
-
-A plugin adds an entry with [addStrategyToList](/reference/typescript-api/configuration/add-strategy-to-list#addstrategytolist), and a project removes an entry with
-[removeStrategyFromList](/reference/typescript-api/configuration/add-strategy-to-list#removestrategyfromlist). Core then sorts the list by priority.
+The strategies are checked in array order, and the first one that returns an Order is used.
+A plugin adds a strategy by assigning a new array that contains the existing entries.
 ### orderSellerStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy'>OrderSellerStrategy</a>`} default={`<a href='/reference/typescript-api/orders/order-seller-strategy#defaultordersellerstrategy'>DefaultOrderSellerStrategy</a>`}  since="2.0.0"  />

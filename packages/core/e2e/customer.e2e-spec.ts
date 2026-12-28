@@ -6,6 +6,7 @@ import {
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
@@ -56,6 +57,7 @@ import {
     updateCustomerDocument,
     updateCustomerNoteDocument,
     verifyCustomerAccountDocument,
+    createCustomerPoolIdDocument,
 } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
@@ -112,8 +114,8 @@ describe('Customer resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -157,7 +159,7 @@ describe('Customer resolver', () => {
                 firstName: 'First',
                 lastName: 'Last',
                 password: '123',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
 
@@ -994,7 +996,7 @@ describe('Customer resolver', () => {
             // on a Store with its own pool must not be able to reach it by id.
             // A customer pool and a Store of another pool are created in a global context
             adminClient.setSalesChannelToken(null);
-            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolIdDocument, {
                 input: { code: 'verify-scope-pool' },
             });
             const { token } = await createStore(adminClient, {
@@ -1009,13 +1011,13 @@ describe('Customer resolver', () => {
             });
             expect(token).toBe('verify-scope-channel-token');
 
-            adminClient.setChannelToken('verify-scope-channel-token');
+            adminClient.setSalesChannelToken('verify-scope-channel-token');
             try {
                 await expect(
                     adminClient.query(verifyCustomerAccountDocument, { id: unverifiedCustomerId }),
                 ).rejects.toThrow('No Customer with the id');
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
 
@@ -1033,7 +1035,9 @@ describe('Customer resolver', () => {
                     firstName: 'Read',
                     lastName: 'Only',
                     password: 'test-password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                    ],
                 },
             });
 
@@ -1272,7 +1276,9 @@ describe('Customer resolver', () => {
                     firstName: 'Read',
                     lastName: 'Only',
                     password: 'test-password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                    ],
                 },
             });
 
@@ -1287,11 +1293,3 @@ describe('Customer resolver', () => {
         });
     });
 });
-
-const createCustomerPoolDocument = graphql(`
-    mutation CreateCustomerPoolForVerify($input: CreateCustomerPoolInput!) {
-        createCustomerPool(input: $input) {
-            id
-        }
-    }
-`);

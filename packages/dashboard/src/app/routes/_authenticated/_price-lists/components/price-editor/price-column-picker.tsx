@@ -5,10 +5,10 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { MultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
 import { useMemo, useState } from 'react';
 
-import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import { MAX_PRICE_COLUMNS } from '../../../../../common/prices/price-editor-search.js';
+import type { VariantPriceList } from '../../../../../common/prices/use-variant-price-lists.js';
 import { priceListListDocument } from '../../price-lists.graphql.js';
 import type { EditorStores } from '../../utils/price-editor-cells.js';
-import { MAX_PRICE_COLUMNS } from '../../utils/price-editor-search.js';
 
 /**
  * Picks the lists shown as columns. It searches the lists by name or code, 50 at a time, grouped

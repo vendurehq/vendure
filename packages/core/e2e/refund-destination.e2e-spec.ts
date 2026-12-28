@@ -586,7 +586,7 @@ describe('Refund destinations', () => {
         const SECOND_CHANNEL_TOKEN = 'refund-destination-second-channel';
 
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it('does not return refund destinations for an Order in another Channel', async () => {
@@ -599,7 +599,7 @@ describe('Refund destinations', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             await assertThrowsWithMessage(
                 () => adminClient.query(refundDestinationsDocument, { orderId }),

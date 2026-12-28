@@ -218,35 +218,29 @@ describe('vendure add subcommands', { timeout: 120_000 }, () => {
         expect(existingFile.envelope.error).toMatchObject({ code: 'add.file-exists' });
     });
 
-    it('still runs the subcommands for the older flags', async () => {
+    it('names the add commands when no person can choose one', async () => {
+        const { envelope, exitCode } = await add();
+
+        expect(exitCode).toBe(1);
+        expect(envelope.error).toMatchObject({ code: 'add.no-command' });
+        expect(envelope.error.fixes.map((fix: { path: string[] }) => fix.path.join(' '))).toContain(
+            'add entity',
+        );
+    });
+
+    // The add commands replace the flags of `vendure add` itself, such as `-e` for `add entity`.
+    it('refuses the flags that the add commands replace', async () => {
         const { exitCode, stderr } = await runCli(dir, [
             'add',
             '-e',
-            'ReviewVote',
+            'Review',
             '--selected-plugin',
             'ReviewsPlugin',
         ]);
 
-        expect(exitCode, stderr).toBe(0);
-        expect(existsSync(join(dir, pluginDir, 'entities', 'review-vote.entity.ts'))).toBe(true);
-    });
-
-    // The CLI guide shows `vendure add -p MyPlugin`, a name `add plugin` would not take as typed.
-    it('takes the plugin names the older flag took', async () => {
-        const { exitCode, stderr } = await runCli(dir, ['add', '-p', 'ExtraPlugin']);
-
-        expect(exitCode, stderr).toBe(0);
-        expect(existsSync(join(dir, 'src/plugins/extra/extra.plugin.ts'))).toBe(true);
-        expect(read('src/plugins/extra/extra.plugin.ts')).toContain('class ExtraPlugin');
-    });
-
-    // On `vendure add`, `--plugin` creates a plugin, so the text names the subcommand to run.
-    it('names the subcommand to run when an older flag lacks an input', async () => {
-        const { exitCode, stderr } = await runCli(dir, ['add', '-e', 'Review']);
-
-        expect(exitCode).toBe(COMMAND_EXIT_CODES.incomplete);
-        expect(stderr).toContain('vendure add entity --name "Review"');
-        expect(stderr).toContain('--plugin');
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain("unknown option '-e'");
+        expect(existsSync(join(dir, pluginDir, 'entities', 'review.entity.ts'))).toBe(false);
     });
 });
 
@@ -379,6 +373,108 @@ describe('vendure add plugin with a plugin list a package describes', { timeout:
                 },
             });
             expect(project.readFile('src/vendure-config.ts')).toBe(extensionConfig('someOtherPlugins'));
+            expect(project.fileExists('src/plugins')).toBe(false);
+        } finally {
+            project.cleanup();
+        }
+    });
+});
+
+// Several extensions, none with the default id: `--extension` says which one gets the plugin.
+describe('vendure add plugin with several extensions and no default', { timeout: 120_000 }, () => {
+    const twoExtensions = [
+        "import { defineShopConfig, defineShopExtension } from '@vendure-e2e/plugin-list-cli-plugin';",
+        '',
+        "const erp = defineShopExtension({ id: 'erp', plugins: [] });",
+        "const crm = defineShopExtension({ id: 'crm', plugins: [] });",
+        '',
+        'export const config = defineShopConfig({ plugins: [erp, crm] });',
+        '',
+    ].join('\n');
+
+    function projectWithTwoExtensions() {
+        const project = createTestProject('add-plugin-extension');
+        installCliPluginFixture(project, 'plugin-list-cli-plugin');
+        project.writeFile('tsconfig.json', readFileSync(join(FIXTURE_DIR, 'tsconfig.json'), 'utf-8'));
+        rmSync(join(project.projectDir, 'vendure-config.ts'));
+        project.writeFile('src/vendure-config.ts', twoExtensions);
+        return project;
+    }
+
+    it('adds the plugin to the extension that --extension names', async () => {
+        const project = projectWithTwoExtensions();
+        try {
+            const { envelope, exitCode, stderr } = await runCli(project.projectDir, [
+                'add',
+                'plugin',
+                'reviews',
+                '--extension',
+                'crm',
+                '--json',
+            ]);
+
+            expect(exitCode, stderr).toBe(0);
+            expect(envelope).toMatchObject({ status: 'ok', output: { plugin: 'ReviewsPlugin' } });
+            const config = project.readFile('src/vendure-config.ts');
+            expect(config).toContain("defineShopExtension({ id: 'erp', plugins: [] })");
+            expect(config).toContain("id: 'crm', plugins: [ReviewsPlugin.init({})]");
+            expect(project.fileExists('src/plugins/reviews/reviews.plugin.ts')).toBe(true);
+        } finally {
+            project.cleanup();
+        }
+    });
+
+    it('stops under --json without --extension, and the fixes name the flag', async () => {
+        const project = projectWithTwoExtensions();
+        try {
+            const { envelope, exitCode, stderr } = await runCli(project.projectDir, [
+                'add',
+                'plugin',
+                'reviews',
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(1);
+            expect(envelope).toMatchObject({
+                status: 'error',
+                error: {
+                    code: 'add.plugin-list-not-editable',
+                    fixes: [
+                        { path: ['add', 'plugin'], input: { name: 'reviews', extension: 'erp' } },
+                        { path: ['add', 'plugin'], input: { name: 'reviews', extension: 'crm' } },
+                    ],
+                },
+            });
+            expect(project.readFile('src/vendure-config.ts')).toBe(twoExtensions);
+            expect(project.fileExists('src/plugins')).toBe(false);
+        } finally {
+            project.cleanup();
+        }
+    });
+
+    it('names the extensions found for an id that matches none, and writes nothing', async () => {
+        const project = projectWithTwoExtensions();
+        try {
+            const { envelope, exitCode } = await runCli(project.projectDir, [
+                'add',
+                'plugin',
+                'reviews',
+                '--extension',
+                'nope',
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(1);
+            expect(envelope).toMatchObject({
+                status: 'error',
+                error: {
+                    code: 'add.extension-not-found',
+                    message:
+                        'Could not find the extension "nope" to add the plugin to: the ids found are "erp", ' +
+                        '"crm". Nothing was written.',
+                },
+            });
+            expect(project.readFile('src/vendure-config.ts')).toBe(twoExtensions);
             expect(project.fileExists('src/plugins')).toBe(false);
         } finally {
             project.cleanup();

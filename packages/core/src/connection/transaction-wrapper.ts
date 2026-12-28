@@ -15,8 +15,8 @@ import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { getDatabaseType } from './database-type';
+import { isDeadlockOrSerializationFailure } from './db-errors';
 import { EntityInterceptorRunner } from './entity-interceptor-runner';
-import { isRetriableTransactionError } from './is-retriable-transaction-error';
 import { RunningTransaction, TransactionStorage } from './transaction-storage';
 import { TransactionSubscriber } from './transaction-subscriber';
 
@@ -180,7 +180,7 @@ export class TransactionWrapper {
                 attempts++;
                 if (
                     !restartTransaction ||
-                    !isRetriableTransactionError(err) ||
+                    !isDeadlockOrSerializationFailure(err) ||
                     attempts > maxRetries ||
                     // The attempt did something a rollback cannot undo, such as calling a payment
                     // provider, so running it again would repeat that. See

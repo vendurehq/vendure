@@ -29,7 +29,7 @@ function createTool(
         product: vi.fn().mockReturnValue({ id: '42', slug: 'test-product', name: 'Test Product' }),
         variant: vi.fn().mockReturnValue({ id: '101', sku: 'SKU-1', name: 'Default' }),
     };
-    const channelEnabledChecker = {
+    const storeEnabledChecker = {
         isOffered: vi.fn().mockResolvedValue(overrides.isOffered ?? true),
         passesCatalogGates: vi.fn().mockResolvedValue(overrides.passesCatalogGates ?? true),
     };
@@ -43,7 +43,7 @@ function createTool(
         productService as any,
         productVariantService as any,
         serializer as any,
-        channelEnabledChecker as any,
+        storeEnabledChecker as any,
         buyerVisibilityService as any,
     );
 
@@ -51,7 +51,7 @@ function createTool(
         tool,
         productService,
         productVariantService,
-        channelEnabledChecker,
+        storeEnabledChecker,
         buyerVisibilityService,
     };
 }
@@ -60,29 +60,29 @@ describe('ShopGetProductTool visibility and catalog gates', () => {
     const ctx = { apiType: 'shop' } as RequestContext;
 
     it('returns { product: null } when the product is not offered in the active Store', async () => {
-        const { tool, productVariantService, channelEnabledChecker, buyerVisibilityService } = createTool({
+        const { tool, productVariantService, storeEnabledChecker, buyerVisibilityService } = createTool({
             isOffered: false,
         });
 
         expect(await tool.execute(ctx, { id: '42' })).toEqual({ product: null });
-        expect(channelEnabledChecker.isOffered).toHaveBeenCalledWith(
+        expect(storeEnabledChecker.isOffered).toHaveBeenCalledWith(
             ctx,
             Product,
             expect.objectContaining({ id: 42 }),
         );
-        expect(channelEnabledChecker.passesCatalogGates).not.toHaveBeenCalled();
+        expect(storeEnabledChecker.passesCatalogGates).not.toHaveBeenCalled();
         expect(buyerVisibilityService.isProductVisibleToActiveBuyer).not.toHaveBeenCalled();
         expect(productVariantService.getVariantsByProductId).not.toHaveBeenCalled();
     });
 
     it('returns { product: null } when the product fails Market or SalesChannel catalog gates', async () => {
-        const { tool, productVariantService, channelEnabledChecker, buyerVisibilityService } = createTool({
+        const { tool, productVariantService, storeEnabledChecker, buyerVisibilityService } = createTool({
             isOffered: true,
             passesCatalogGates: false,
         });
 
         expect(await tool.execute(ctx, { slug: 'test-product' })).toEqual({ product: null });
-        expect(channelEnabledChecker.passesCatalogGates).toHaveBeenCalledWith(ctx, Product, 42);
+        expect(storeEnabledChecker.passesCatalogGates).toHaveBeenCalledWith(ctx, Product, 42);
         expect(buyerVisibilityService.isProductVisibleToActiveBuyer).not.toHaveBeenCalled();
         expect(productVariantService.getVariantsByProductId).not.toHaveBeenCalled();
     });
@@ -100,7 +100,7 @@ describe('ShopGetProductTool visibility and catalog gates', () => {
     });
 
     it('returns the product and its variants when offered, passing catalog gates, and visible to the buyer', async () => {
-        const { tool, productVariantService, channelEnabledChecker, buyerVisibilityService } = createTool({
+        const { tool, productVariantService, storeEnabledChecker, buyerVisibilityService } = createTool({
             isOffered: true,
             passesCatalogGates: true,
             isProductVisibleToActiveBuyer: true,
@@ -112,8 +112,8 @@ describe('ShopGetProductTool visibility and catalog gates', () => {
             slug: 'test-product',
             variants: [{ id: '101', sku: 'SKU-1', name: 'Default' }],
         });
-        expect(channelEnabledChecker.isOffered).toHaveBeenCalledOnce();
-        expect(channelEnabledChecker.passesCatalogGates).toHaveBeenCalledWith(ctx, Product, 42);
+        expect(storeEnabledChecker.isOffered).toHaveBeenCalledOnce();
+        expect(storeEnabledChecker.passesCatalogGates).toHaveBeenCalledWith(ctx, Product, 42);
         expect(buyerVisibilityService.isProductVisibleToActiveBuyer).toHaveBeenCalledWith(ctx, 42);
         expect(productVariantService.getVariantsByProductId).toHaveBeenCalledOnce();
     });

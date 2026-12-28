@@ -29,7 +29,7 @@ export default function () {
     setShippingAddressAndCustomer();
     const { data: shippingMethods } = getShippingMethodsQuery.post();
     const { data: order } = completeOrderMutation.post({
-        id: [shippingMethods.eligibleShippingMethods.at(0).id],
+        shippingMethods: [{ shippingMethodId: shippingMethods.eligibleShippingMethods.at(0).id }],
     });
     check(order, {
         'Order completed': o => o.addPaymentToOrder.state === 'PaymentAuthorized',

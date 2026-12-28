@@ -301,6 +301,50 @@ const customerGroupSummaryDocument = graphql(`
     }
 `);
 
+const marketSummaryDocument = graphql(`
+    query MarketSummary($options: MarketListOptions) {
+        markets(options: $options) {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+function MarketSummary({ value }: Readonly<DashboardFormComponentSummaryProps>) {
+    return (
+        <EntityNamesSummary
+            ids={toIdArray(value)}
+            queryKey="MarketSummary"
+            fetch={ids => api.query(marketSummaryDocument, idFilter(ids))}
+            names={data => data.markets.items.map(item => item.code)}
+        />
+    );
+}
+
+const salesChannelSummaryDocument = graphql(`
+    query SalesChannelSummary($options: SalesChannelListOptions) {
+        salesChannels(options: $options) {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+function SalesChannelSummary({ value }: Readonly<DashboardFormComponentSummaryProps>) {
+    return (
+        <EntityNamesSummary
+            ids={toIdArray(value)}
+            queryKey="SalesChannelSummary"
+            fetch={ids => api.query(salesChannelSummaryDocument, idFilter(ids))}
+            names={data => data.salesChannels.items.map(item => item.code)}
+        />
+    );
+}
+
 function CustomerGroupSummary({ value }: Readonly<DashboardFormComponentSummaryProps>) {
     return (
         <EntityNamesSummary
@@ -429,4 +473,6 @@ const BUILT_IN_SUMMARIES: Record<string, ComponentType<DashboardFormComponentSum
     'facet-value-input': FacetValueSummary,
     'product-selector-form-input': ProductVariantSummary,
     'customer-group-form-input': CustomerGroupSummary,
+    'market-form-input': MarketSummary,
+    'sales-channel-form-input': SalesChannelSummary,
 };

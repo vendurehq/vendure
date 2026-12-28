@@ -7,7 +7,6 @@ import ms, { type StringValue } from 'ms';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError, UserInputError } from '../../../common/error/errors';
 import { Injector } from '../../../common/injector';
-import { PermissionTarget } from '../../../common/permission-coverage';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import {
@@ -20,6 +19,7 @@ import {
     SettingsStoreScopes,
 } from '../../../config/settings-store/settings-store-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { EntityOwner } from '../../../connection/types';
 import { SettingsStoreEntry } from '../../../entity/settings-store-entry/settings-store-entry.entity';
 
 /**
@@ -484,8 +484,10 @@ export class SettingsStoreService implements OnModuleInit {
             const requiredPermissions = fieldConfig.requiresPermission;
             // A global value is shared by every Store and Seller, so only a global role assignment
             // may change it
-            const target =
-                this.getScopeType(fieldConfig) === SettingsStoreScopeType.GLOBAL ? 'global' : undefined;
+            const target: EntityOwner | undefined =
+                this.getScopeType(fieldConfig) === SettingsStoreScopeType.GLOBAL
+                    ? { kind: 'global' }
+                    : undefined;
 
             if (requiredPermissions) {
                 if (this.isReadWritePermissionObject(requiredPermissions)) {
@@ -533,7 +535,7 @@ export class SettingsStoreService implements OnModuleInit {
     private checkSimplePermissions(
         ctx: RequestContext,
         permissions: Array<Permission | string> | Permission | string,
-        target?: PermissionTarget,
+        target?: EntityOwner,
     ): boolean {
         const permissionArray = Array.isArray(permissions) ? permissions : [permissions];
         return ctx.userHasPermissions(permissionArray as Permission[], target);

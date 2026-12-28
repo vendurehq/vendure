@@ -45,6 +45,8 @@ export interface CommandPaletteExtensionOptions {
      * is a section the administrator cannot see still gets that section's heading.
      */
     sectionTitles?: ReadonlyMap<string, string>;
+    /** Whether the pages show their `G` shortcut. On by default. */
+    showShortcuts?: boolean;
 }
 
 /**
@@ -57,18 +59,124 @@ export interface CommandPaletteExtensionOptions {
  */
 export function buildCommandPaletteGroups(
     resolved: Array<NavMenuSection | NavMenuItem>,
-    { extensionItems = [], hasPermissions = () => true, sectionTitles }: CommandPaletteExtensionOptions = {},
+    {
+        extensionItems = [],
+        hasPermissions = () => true,
+        sectionTitles,
+        showShortcuts = true,
+    }: CommandPaletteExtensionOptions = {},
 ): CommandPaletteGroup[] {
-    const groups = buildNavGroups(resolved);
-    const permitted = extensionItems.filter(item => {
-        if (!item.requiresPermission) {
-            return true;
-        }
-        return hasPermissions(
-            Array.isArray(item.requiresPermission) ? item.requiresPermission : [item.requiresPermission],
-        );
-    });
+    const groups = buildNavGroups(resolved, showShortcuts);
+    const permitted = extensionItems.filter(item => isPermitted(item, hasPermissions));
     return addExtensionItems(groups, permitted, sectionTitles);
+}
+
+/** Whether the administrator holds ANY of the permissions an entry or a source requires. */
+export function isPermitted(
+    { requiresPermission }: { requiresPermission?: string | string[] },
+    hasPermissions: (permissions: string[]) => boolean,
+) {
+    if (!requiresPermission) {
+        return true;
+    }
+    return hasPermissions(Array.isArray(requiresPermission) ? requiresPermission : [requiresPermission]);
+}
+
+/** Scripts whose words are not separated by spaces, or are too short for {@link MIN_PART_LENGTH}. */
+const DENSE_SCRIPT =
+    /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
+
+/** The shortest search word that also matches inside a word, not only at its start. */
+const MIN_PART_LENGTH = 3;
+
+/** The words of a text, without case, accents and full-width forms. */
+function toWords(text: string): string[] {
+    const normalized = text
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '');
+    return normalized.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+}
+
+/** Whether the search word starts a word of the text. "pricelist" also starts "Price lists". */
+function startsWord(words: string[], searchWord: string) {
+    return words.some((_, index) => words.slice(index).join('').startsWith(searchWord));
+}
+
+function isPartOfWord(words: string[], searchWord: string) {
+    return (
+        (searchWord.length >= MIN_PART_LENGTH || DENSE_SCRIPT.test(searchWord)) &&
+        words.some(word => word.includes(searchWord))
+    );
+}
+
+/**
+ * How well an item matches the words of a search, or 0 when one of them does not match. Each
+ * word must start a word of the title, a keyword or the section title, or be a part of a word
+ * of the title or a keyword. The words can be in any order.
+ *
+ * For a search of one word, the scores are, best first:
+ * - 6: the search is the whole title
+ * - 5: the title starts with the search
+ * - 4, 3, 2: the search starts a word of the title, of a keyword, of the section title
+ * - 1: the search is a part of a word of the title or of a keyword
+ *
+ * For more words, the scores of the words (4 to 1) are added up. The extra 2 or 1 for the
+ * title is added once, when the words together are the title or its start.
+ */
+function scoreItem(item: CommandPaletteItem, searchWords: string[], translate: (id: string) => string) {
+    const title = toWords(translate(item.title));
+    const keywords = (item.keywords ?? []).map(keyword => toWords(translate(keyword)));
+    const section = toWords(item.sectionTitle ? translate(item.sectionTitle) : '');
+    const scores = searchWords.map((word): number => {
+        if (startsWord(title, word)) {
+            return 4;
+        }
+        if (keywords.some(keyword => startsWord(keyword, word))) {
+            return 3;
+        }
+        if (startsWord(section, word)) {
+            return 2;
+        }
+        return [title, ...keywords].some(words => isPartOfWord(words, word)) ? 1 : 0;
+    });
+    if (scores.length === 0 || scores.includes(0)) {
+        return 0;
+    }
+    const wholeTitle = title.join('');
+    const wholeSearch = searchWords.join('');
+    const bonus = wholeTitle === wholeSearch ? 2 : wholeTitle.startsWith(wholeSearch) ? 1 : 0;
+    return scores.reduce((sum, score) => sum + score, bonus);
+}
+
+/**
+ * Keeps the items that match the search closely (see {@link scoreItem}), best match first, and
+ * orders the groups by their best match. The filter built into cmdk's `Command` accepts letters
+ * that are far apart, and would filter and reorder the results of the command palette sources.
+ */
+export function filterCommandPaletteGroups(
+    groups: CommandPaletteGroup[],
+    search: string,
+    translate: (messageId: string) => string,
+): CommandPaletteGroup[] {
+    if (!search) {
+        return groups;
+    }
+    const searchWords = toWords(search);
+    return groups
+        .map(group => {
+            const matches = group.items
+                .map(item => ({ item, score: scoreItem(item, searchWords, translate) }))
+                .filter(match => match.score > 0)
+                .sort((a, b) => b.score - a.score);
+            return {
+                group: { ...group, items: matches.map(match => match.item) },
+                score: matches[0]?.score ?? 0,
+            };
+        })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ group }) => group);
 }
 
 /** Sorts by `order` ascending, entries without one last, then by title. */
@@ -127,7 +235,10 @@ function addExtensionItems(
     return groups;
 }
 
-function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandPaletteGroup[] {
+function buildNavGroups(
+    resolved: Array<NavMenuSection | NavMenuItem>,
+    showShortcuts: boolean,
+): CommandPaletteGroup[] {
     // The sidebar order: the top placement, then the bottom one. Entries with neither
     // do not show in the sidebar, so they do not show here.
     const ordered = [
@@ -137,7 +248,7 @@ function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandP
     // The same shortcut map as the chord handler in the sidebar.
     const shortcutMap = buildShortcutMap(ordered);
     const shortcutOf = (item: NavMenuItem) =>
-        item.shortcut && shortcutMap.get(item.shortcut) === item ? item.shortcut : undefined;
+        showShortcuts && item.shortcut && shortcutMap.get(item.shortcut) === item ? item.shortcut : undefined;
     const topLevel: CommandPaletteItem[] = [];
     const sections: CommandPaletteGroup[] = [];
     for (const entry of ordered) {

@@ -1,9 +1,9 @@
-import { log, spinner } from '@clack/prompts';
 import { SourceFile } from 'ts-morph';
 
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
 import { transformFindOptions } from './transforms/find-options.js';
@@ -36,19 +36,18 @@ export const FLAG_PREFIX = '// TODO(vendure-v4):';
  *                     If omitted, uses the current working directory.
  */
 export async function roleAssignmentsMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
 
     let loaded: LoadedProject;
     try {
         loaded = loadProject(targetPath);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         throw e;
     }
     const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
     const graphqlFiles = await findGraphqlFiles(projectDir);
-    s.stop(
+    report.info(
         `Found ${sourceFiles.length} TypeScript and ${graphqlFiles.length} GraphQL files (using ${tsConfigPath})`,
     );
 
@@ -62,11 +61,11 @@ export async function roleAssignmentsMigration(targetPath?: string) {
             if (changes > 0) {
                 totalChanges += changes;
                 filesChanged++;
-                log.info(`Updated: ${filePath} (${changes} changes)`);
+                report.info(`Updated: ${filePath} (${changes} changes)`);
             }
         } catch (e: unknown) {
             const message = e instanceof Error ? e.message : String(e);
-            log.warn(`Error processing ${filePath}: ${message}`);
+            report.warn(`Error processing ${filePath}: ${message}`);
         }
     }
 
@@ -75,7 +74,7 @@ export async function roleAssignmentsMigration(targetPath?: string) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
             const message = error instanceof Error ? error.message : String(error);
-            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            report.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
             continue;
         }
         const { changes, flagged } = result;
@@ -83,22 +82,21 @@ export async function roleAssignmentsMigration(targetPath?: string) {
             totalChanges += changes;
             totalFlags += flagged;
             filesChanged++;
-            log.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
+            report.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
         }
     }
 
     if (totalChanges + totalFlags === 0) {
-        log.info(
+        report.info(
             'Nothing to change. Places flagged on an earlier run are marked "TODO(vendure-v4)" until updated by hand.',
         );
         return;
     }
-    const saveSpinner = spinner();
-    saveSpinner.start('Saving changes...');
+    report.progress('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${totalChanges} changes across ${filesChanged} files`);
+    report.info(`Done! ${totalChanges} changes across ${filesChanged} files`);
     if (totalFlags > 0) {
-        log.warn(`${totalFlags} places need a manual update. Search for "TODO(vendure-v4)" to find them.`);
+        report.warn(`${totalFlags} places need a manual update. Search for "TODO(vendure-v4)" to find them.`);
     }
 }
 

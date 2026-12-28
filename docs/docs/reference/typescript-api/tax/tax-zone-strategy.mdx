@@ -50,6 +50,7 @@ interface TaxZoneStrategy extends InjectableStrategy {
         order?: Order,
         origin?: TaxOrigin,
     ): string | undefined | Promise<string | undefined>;
+    readonly taxZoneSource?: 'market' | 'shipping-country';
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -113,12 +114,28 @@ export class ReverseChargeTaxZoneStrategy implements TaxZoneStrategy {
     }
 }
 ```
+### taxZoneSource
+
+<MemberInfo kind="property" type={`'market' | 'shipping-country'`}  since="4.0.0"  />
+
+Where `determineTaxZone()` takes the Zone from: `'market'` is always the default tax Zone of
+the Market, and `'shipping-country'` is the Zone of the country of the Order's shipping
+address. A strategy that sets either reads nothing else of the Order, in either method, than
+the country of its shipping address, as [defaultTaxCountryCode](/reference/typescript-api/tax/default-tax-country-code#defaulttaxcountrycode) does. When it is not
+set, the strategy may read anything.
+
+Vendure uses it to estimate the tax of a price preview for a destination country, which it
+does only when this is set, and to skip the store readiness check of overlapping zone rates,
+which matter only when the Zone depends on the address, for `'market'`.
+
+A layer over a strategy that sets it has it too, and so does a subclass, unless it sets its
+own value. One that reads more of the Order sets it to `undefined`.
 
 
 </div>
 ## TaxOrigin
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-zone-strategy.ts" sourceLine="141" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-zone-strategy.ts" sourceLine="160" packageName="@vendure/core" since="4.0.0" />
 
 Where a [Seller](/reference/typescript-api/entities/seller#seller)'s goods are taxed from, passed to the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) for the
 Seller's OrderLines. `countryCode` is the Seller's tax origin in the Market: its

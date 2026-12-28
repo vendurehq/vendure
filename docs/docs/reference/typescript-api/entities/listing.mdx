@@ -2,7 +2,7 @@
 title: "Listing"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/listing/listing.entity.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/listing/listing.entity.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
 An offer of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store): one row per (variant, Store, Seller).
 A Listing with no Seller is the shop's own offer. Its `status` says whether the variant is on
@@ -10,11 +10,11 @@ sale in the Store.
 
 A Store lists some variants without a row:
 
-- the variants of a global Product, in a Store whose `globalCatalog` is `ALL`;
+- the variants of a global Product, in a Store whose `globalCatalog` is `ALL_EXCEPT`;
 - the variants of a Product the Store owns, in that Store.
 
-Such a variant is listed as if it had an `APPROVED` Listing. Pausing it there writes a row with
-`PAUSED`. In a Store whose `globalCatalog` is `SELECTED`, a global variant is listed only with a
+Such a variant is listed as if it had a `LISTED` Listing. Pausing it there writes a row with
+`PAUSED`. In a Store whose `globalCatalog` is `ONLY`, a global variant is listed only with a
 Listing row.
 
 The shop's Listing also holds the values of the variant's Store-scoped custom fields in the
@@ -38,7 +38,7 @@ class Listing extends VendureEntity {
     sellerId: ID | null;
     @ScopeKeyColumn(['sellerId'])
     readonly sellerScopeKey: string;
-    @Column('varchar', { length: 16, default: ListingStatus.APPROVED })
+    @Column('varchar', { length: 16, default: ListingStatus.LISTED })
     status: ListingStatus;
     @Column(type => CustomListingFields)
     customFields: CustomListingFields & Partial<CustomProductVariantFields>;
@@ -88,10 +88,14 @@ The Seller as one key, so that a Listing is unique per (variant, Store, Seller),
 Seller. See [ScopeKeyColumn](/reference/typescript-api/entities/scope-key-column#scopekeycolumn).
 ### status
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>`} default={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED`}   />
+<MemberInfo kind="property" type={`ListingStatus`} default={`LISTED`}   />
 
-Whether the variant is on sale in the Store. It is available there only if it is also enabled
-globally (`ProductVariant.enabled`).
+Whether the variant is on sale in the Store:
+
+- `PENDING`: a Seller's Listing waiting for the Store's approval. Not on sale.
+- `LISTED`: on sale in the Store, if the variant is also enabled globally
+  (`ProductVariant.enabled`).
+- `PAUSED`: taken off sale in the Store.
 ### customFields
 
 <MemberInfo kind="property" type={`CustomListingFields &#38; Partial<CustomProductVariantFields>`}   />

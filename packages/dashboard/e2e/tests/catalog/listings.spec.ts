@@ -12,7 +12,7 @@ import { saveScreenshot } from '../../utils/screenshot.js';
 test.describe('Listings', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('a Seller admin creates a Listing, a Store admin approves it, and it shows Approved', async ({
+    test('a Seller admin creates a Listing, a Store admin approves it, and it shows Listed', async ({
         browser,
     }) => {
         const fixtures = await ScopeFixtures.open(browser);
@@ -56,7 +56,7 @@ test.describe('Listings', () => {
                 {
                     code: 'b3-seller-listings-role',
                     description: 'B3 seller listings role',
-                    permissions: ['ReadCatalog', 'ReadProduct', 'UpdateListing'],
+                    permissions: ['ReadCatalog', 'ReadProduct', 'CreateListing', 'UpdateListing'],
                 },
                 { sellerId },
             );
@@ -139,7 +139,7 @@ test.describe('Listings', () => {
                         await saveScreenshot(storePage, 'b3-listings-pending');
 
                         await row.getByRole('button', { name: 'Approve' }).click();
-                        // After approval the row leaves the Pending preset; turn off Pending to confirm Approved.
+                        // After approval the row leaves the Pending preset; turn off Pending to confirm Listed.
                         await expect(row).toBeHidden({ timeout: 10_000 });
 
                         await storePage.getByTestId('listings-pending-preset').click();
@@ -147,7 +147,7 @@ test.describe('Listings', () => {
                             .locator('tbody tr')
                             .filter({ hasText: 'B3 Listing Mug' });
                         await expect(approvedRow).toBeVisible({ timeout: 15_000 });
-                        await expect(approvedRow.getByTestId('listing-status-approved')).toBeVisible();
+                        await expect(approvedRow.getByTestId('listing-status-listed')).toBeVisible();
 
                         // Pause and resume
                         await approvedRow.getByRole('button', { name: 'Pause' }).click();
@@ -155,7 +155,7 @@ test.describe('Listings', () => {
                             timeout: 10_000,
                         });
                         await approvedRow.getByRole('button', { name: 'Resume' }).click();
-                        await expect(approvedRow.getByTestId('listing-status-approved')).toBeVisible({
+                        await expect(approvedRow.getByTestId('listing-status-listed')).toBeVisible({
                             timeout: 10_000,
                         });
                     },
@@ -222,7 +222,7 @@ test.describe('Listings', () => {
                 await saveScreenshot(page, 'oss-2005-7b-listings-default-store');
 
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
@@ -237,7 +237,7 @@ test.describe('Listings', () => {
                 );
                 await rows.getByRole('button', { name: 'Approve' }).click();
                 expect((await approval).headers()['vendure-store']).toBe(storeId);
-                await expect(rows.getByTestId('listing-status-approved')).toBeVisible({ timeout: 10_000 });
+                await expect(rows.getByTestId('listing-status-listed')).toBeVisible({ timeout: 10_000 });
                 await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-7b-listings-picked-store');
 
@@ -245,7 +245,7 @@ test.describe('Listings', () => {
                 await page.getByRole('option', { name: 'All Stores', exact: true }).click();
                 await expect(page).toHaveURL(/[?&]store=all\b/);
                 await expect(rows).toHaveCount(2, { timeout: 15_000 });
-                await expect(rows.getByTestId('listing-status-approved')).toHaveCount(1);
+                await expect(rows.getByTestId('listing-status-listed')).toHaveCount(1);
                 await expect(rows.getByTestId('listing-status-pending')).toHaveCount(1);
                 await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
             });
@@ -295,7 +295,7 @@ test.describe('Listings', () => {
                 await picker.click();
                 // Without a global role assignment there is no "All Stores"
                 await expect(page.getByRole('option', { name: 'All Stores', exact: true })).toHaveCount(0);
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
@@ -307,7 +307,7 @@ test.describe('Listings', () => {
                 );
                 await rows.getByRole('button', { name: 'Approve' }).click();
                 expect((await approval).headers()['vendure-store']).toBe(storeId);
-                await expect(rows.getByTestId('listing-status-approved')).toBeVisible({ timeout: 10_000 });
+                await expect(rows.getByTestId('listing-status-listed')).toBeVisible({ timeout: 10_000 });
                 await saveScreenshot(page, 'oss-2005-7b-listings-two-store-admin');
             } finally {
                 await close();

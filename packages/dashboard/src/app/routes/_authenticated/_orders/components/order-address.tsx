@@ -47,10 +47,22 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
             {company && <p className="text-sm text-muted-foreground">{company}</p>}
 
             <div>
-                {streetLine1 && <p><bdi>{streetLine1}</bdi></p>}
-                {streetLine2 && <p><bdi>{streetLine2}</bdi></p>}
+                {streetLine1 && (
+                    <p>
+                        <bdi>{streetLine1}</bdi>
+                    </p>
+                )}
+                {streetLine2 && (
+                    <p>
+                        <bdi>{streetLine2}</bdi>
+                    </p>
+                )}
                 <p>{[city, province].filter(Boolean).join(', ')}</p>
-                {postalCode && <p><bdi>{postalCode}</bdi></p>}
+                {postalCode && (
+                    <p>
+                        <bdi>{postalCode}</bdi>
+                    </p>
+                )}
                 {country && (
                     <div className="flex items-center gap-1.5">
                         <Globe className="h-3 w-3 text-muted-foreground" />
@@ -64,7 +76,9 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
                     <>
                         <div className="flex items-center gap-1.5">
                             <Phone className="h-3 w-3 text-muted-foreground" />
-                            <bdi dir="ltr" className="text-sm">{phoneNumber}</bdi>
+                            <bdi dir="ltr" className="text-sm">
+                                {phoneNumber}
+                            </bdi>
                         </div>
                     </>
                 )}

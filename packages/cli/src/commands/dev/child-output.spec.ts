@@ -49,6 +49,25 @@ describe('readChildOutputLine()', () => {
         expect(stderr.line.level).toBe('error');
     });
 
+    it('does not count a plain startup line on stderr as an error', () => {
+        const level = (text: string) => readChildOutputLine(text, 'stderr', 'server', now).line.level;
+
+        expect(level('Vendure Cloud local substitutes are active; no cloud infrastructure is in use.')).toBe(
+            'warn',
+        );
+        expect(level('  database: PostgreSQL at 127.0.0.1:5432/vendure')).toBe('warn');
+        expect(level('Error: connect ECONNREFUSED 127.0.0.1:5432')).toBe('error');
+        expect(level('    at Server.listen (node:net:1)')).toBe('error');
+        const crash = [
+            '  errno: -111,',
+            "  code: 'ECONNREFUSED',",
+            "  syscall: 'connect',",
+            '}',
+            'Node.js v22.1.0',
+        ];
+        expect(crash.map(level)).toEqual(crash.map(() => 'error'));
+    });
+
     it('wraps JSON that is not a log line', () => {
         const read = readChildOutputLine('{"hello":"world"}', 'stdout', 'server', now);
 

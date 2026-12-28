@@ -1,3 +1,6 @@
+import { Provider, Scope } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +11,7 @@ import {
     ConfigurableOperationTranslator,
     LocalizedStringArray,
 } from './configurable-operation';
+import { CONFIGURABLE_OPERATION_TRANSLATOR } from './constants';
 import { Injector } from './injector';
 
 /**
@@ -473,5 +477,46 @@ describe('ConfigurableOperationDef', () => {
 
             expect(operation.getTranslationKeys()).toEqual([]);
         });
+    });
+});
+
+// OSS-2096: a unit test of a handler has no I18nService to provide the translator
+describe('ConfigurableOperationDef.init() without a translator', () => {
+    async function injectorWith(providers: Provider[] = []) {
+        const moduleRef = await Test.createTestingModule({ providers }).compile();
+        return new Injector(moduleRef as unknown as ModuleRef);
+    }
+
+    it('runs the init function of the operation and uses the inline strings', async () => {
+        let initialized = false;
+        const operation = new ConfigurableOperationDef({
+            code: 'test-calculator',
+            description: inlineDescription,
+            args: {},
+            init: () => {
+                initialized = true;
+            },
+        });
+
+        await operation.init(await injectorWith());
+
+        expect(initialized).toBe(true);
+        expect(operation.toGraphQlType(createRequestContext(LanguageCode.de)).description).toBe(
+            'Inline German',
+        );
+    });
+
+    it('does not hide another error of the lookup', async () => {
+        // A transient provider cannot be read with get()
+        const injector = await injectorWith([
+            { provide: CONFIGURABLE_OPERATION_TRANSLATOR, useFactory: () => ({}), scope: Scope.TRANSIENT },
+        ]);
+        const operation = new ConfigurableOperationDef({
+            code: 'test-calculator',
+            description: [],
+            args: {},
+        });
+
+        await expect(operation.init(injector)).rejects.toThrow(/marked as a scoped provider/);
     });
 });

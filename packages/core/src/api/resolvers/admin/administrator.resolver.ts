@@ -1,7 +1,6 @@
 import { Args, Mutation, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
-    MutationAssignRoleToAdministratorArgs,
     MutationCreateAdministratorArgs,
     MutationDeleteAdministratorArgs,
     MutationDeleteAdministratorsArgs,
@@ -117,16 +116,6 @@ export class AdministratorResolver {
             throw new ForbiddenError();
         }
         return this.administratorService.setAvatar(ctx, administrator.id, file ?? null);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateAdministrator)
-    assignRoleToAdministrator(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignRoleToAdministratorArgs,
-    ): Promise<Administrator> {
-        return this.administratorService.assignRole(ctx, args.administratorId, args.roleId);
     }
 
     @Transaction()

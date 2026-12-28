@@ -14,14 +14,6 @@ type Mutation {
     deleteCustomerPool(id: ID!): DeletionResponse!
 }
 
-"The customer accounts which one or more Stores share. Since 4.0.0"
-type CustomerPool implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    code: String!
-}
-
 type CustomerPoolList implements PaginatedList {
     items: [CustomerPool!]!
     totalItems: Int!
@@ -30,10 +22,10 @@ type CustomerPoolList implements PaginatedList {
 input CustomerPoolListOptions
 
 input CreateCustomerPoolInput {
-    code: String!
+    code: String! @nonBlank
 }
 
 input UpdateCustomerPoolInput {
     id: ID!
-    code: String
+    code: String @nonBlank
 }

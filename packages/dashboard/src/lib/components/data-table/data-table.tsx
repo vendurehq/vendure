@@ -185,6 +185,14 @@ interface DataTableProps<TData> {
     onSearchTermChange?: (searchTerm: string) => void;
     /**
      * @description
+     * Use as the current text of the search input. Handle edits and any pagination
+     * reset in `onSearchTermChange`. Without it, the table keeps the text itself.
+     *
+     * @since 4.0.0
+     */
+    searchTerm?: string;
+    /**
+     * @description
      * Placeholder text for the search input. Should say what the search targets,
      * e.g. "Search products...". Defaults to a generic "Search...".
      *
@@ -232,8 +240,10 @@ interface DataTableProps<TData> {
      * Remembers the list's total item count, in local storage under this key. The
      * next first load draws as many skeleton rows as the page will have, so the
      * table keeps its height when the rows arrive, also after a reload. The total
-     * is read once, when the table mounts, so the key must be known then: name the
-     * list, and leave out anything that loads later, such as the active scope.
+     * is read when the table mounts and when the key changes. Name the list, and the
+     * Store of the page when the total depends on it (`queryKey` of
+     * {@link useLocalScope}). Leave out anything that loads later, such as the active
+     * scope of the Dashboard.
      * Without it the first load draws one full page of skeleton rows.
      *
      * @since 4.0.0
@@ -367,6 +377,7 @@ export function DataTable<TData>({
     onSortChange,
     onFilterChange,
     onSearchTermChange,
+    searchTerm: controlledSearchTerm,
     searchPlaceholder,
     onColumnVisibilityChange,
     defaultColumnVisibility,
@@ -399,7 +410,8 @@ export function DataTable<TData>({
     const columnFilters = controlledColumnFilters
         ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
         : localColumnFilters;
-    const [searchTerm, setSearchTerm] = React.useState<string>('');
+    const [localSearchTerm, setSearchTerm] = React.useState<string>('');
+    const searchTerm = controlledSearchTerm ?? localSearchTerm;
     const { market, store } = useScope();
     const { pageId } = usePage();
     const { t } = useLingui();
@@ -556,7 +568,13 @@ export function DataTable<TData>({
     }, [columnVisibility]);
 
     useEffect(() => {
-        if (page && page > 1 && itemsPerPage && prevSearchTermRef.current !== searchTerm) {
+        if (
+            controlledSearchTerm === undefined &&
+            page &&
+            page > 1 &&
+            itemsPerPage &&
+            prevSearchTermRef.current !== searchTerm
+        ) {
             // Set the page back to 1 when searchTerm changes
             setPagination({
                 ...pagination,

@@ -1,6 +1,6 @@
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/scope-permissions.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
 import { ReactNode } from 'react';

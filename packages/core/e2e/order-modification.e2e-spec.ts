@@ -35,6 +35,7 @@ import {
     ShippingLine,
     StockLevelService,
     TransactionalConnection,
+    UnpurchasableVariantError,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -81,35 +82,11 @@ import {
     setShippingMethodDocument,
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
+    addItemWithFieldsDocument,
 } from './graphql/shop-definitions';
 import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
-
-// The generated shop types declare no fields for OrderLineCustomFieldsInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
-
-const addItemToOrderWithCustomFieldsDocument = graphql(`
-    mutation AddItemToOrder(
-        $productVariantId: ID!
-        $quantity: Int!
-        $customFields: OrderLineCustomFieldsInput
-    ) {
-        addItemToOrder(
-            productVariantId: $productVariantId
-            quantity: $quantity
-            customFields: $customFields
-        ) {
-            ... on Order {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
+import { customFieldsInput } from './utils/untyped-input';
 const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     mutation ModifyOrderWithLineCustomFields($input: ModifyOrderInput!) {
         modifyOrder(input: $input) {
@@ -134,6 +111,45 @@ const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     }
 `);
 
+const variantPriceDocument = adminGraphql(`
+    query VariantPrice($id: ID!) {
+        productVariant(id: $id) {
+            id
+            price
+        }
+    }
+`);
+const orderMarketDocument = adminGraphql(`
+    query OrderMarket($id: ID!) {
+        order(id: $id) {
+            marketId
+        }
+    }
+`);
+const addToMarketAssortmentDocument = adminGraphql(`
+    mutation AddToOrderMarketAssortment($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
+            id
+        }
+    }
+`);
+const removeFromMarketAssortmentDocument = adminGraphql(`
+    mutation RemoveFromOrderMarketAssortment($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
+            id
+        }
+    }
+`);
+const modifyOrderWithReasonDocument = adminGraphql(`
+    mutation ModifyOrderWithReason($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on VariantNotPurchasableError {
+                errorCode
+                reason
+            }
+        }
+    }
+`);
 // Local document with extended refund fields for testing
 const modifyOrderForTestDocument = adminGraphql(`
     mutation ModifyOrderForTest($input: ModifyOrderInput!) {
@@ -304,7 +320,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
             };
         }
         return {
-            price: productVariant.listPrice,
+            price: productVariant.listPrice!,
             priceIncludesTax: productVariant.listPriceIncludesTax,
         };
     }
@@ -398,7 +414,7 @@ describe('Order modification', () => {
     // Type aliases for fragment types
     type OrderWithLinesFragment = FragmentOf<typeof orderWithLinesFragment>;
     type TestOrderWithPaymentsFragment = FragmentOf<typeof testOrderWithPaymentsFragment>;
-    type AddItemInput = VariablesOf<typeof addItemToOrderWithCustomFieldsDocument> & { customFields?: any };
+    type AddItemInput = VariablesOf<typeof addItemWithFieldsDocument> & { customFields?: any };
 
     beforeAll(async () => {
         await server.init({
@@ -497,14 +513,14 @@ describe('Order modification', () => {
 
         // create an order and check out
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
             customFields: customFieldsInput({
                 color: 'green',
             }),
         });
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_4',
             quantity: 2,
         });
@@ -671,6 +687,93 @@ describe('Order modification', () => {
             }
         });
 
+        // A modification adds items in the Market of the Order, as addItemToOrder does
+        it("addItems variant on the assortment list of the Order's Market", async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const { order: withMarket } = await adminClient.query(orderMarketDocument, { id: orderId });
+            const input = { marketId: withMarket!.marketId!, productVariantIds: ['T_4'] };
+            await adminClient.query(addToMarketAssortmentDocument, { input });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderWithReasonDocument, {
+                    input: { dryRun: false, orderId, addItems: [{ productVariantId: 'T_4', quantity: 1 }] },
+                });
+                expect(modifyOrder).toEqual({
+                    errorCode: ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR,
+                    reason: 'NOT_IN_MARKET',
+                });
+                await assertOrderIsUnchanged(order!);
+            } finally {
+                await adminClient.query(removeFromMarketAssortmentDocument, { input });
+            }
+        });
+
+        // A line that an earlier modification added can have no initialListPrice. It is still a
+        // line of the Order: without a buyer price it keeps its price, rather than being refused.
+        it('adjustOrderLines keeps the price of a line without an initial price that has no buyer price', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const line = order!.lines[0];
+            const lines = server.app.get(TransactionalConnection).rawConnection.getRepository(OrderLine);
+            const stored = await lines.findOneOrFail({ where: { id: line.id.replace('T_', '') } });
+            await lines.update(stored.id, { initialListPrice: null as any });
+            const { orderOptions } = server.app.get(ConfigService);
+            const configured = orderOptions.orderItemPriceCalculationStrategy;
+            orderOptions.orderItemPriceCalculationStrategy = {
+                calculateUnitPrice: (ctx, variant) => {
+                    throw new UnpurchasableVariantError(variant.id, 'PRICE_ON_REQUEST');
+                },
+            };
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [{ orderLineId: line.id, quantity: line.quantity + 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.find(l => l.id === line.id)?.unitPriceWithTax).toBe(
+                    line.unitPriceWithTax,
+                );
+            } finally {
+                orderOptions.orderItemPriceCalculationStrategy = configured;
+                await lines.update(stored.id, { initialListPrice: stored.initialListPrice });
+            }
+        });
+
+        // A variant without any price in the Store has no buyer price either: its line keeps the
+        // price it was bought at, as a line without a buyer price does
+        it('adjustOrderLines keeps the price of a line whose variant has no price left', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const line = order!.lines[0];
+            const entries = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
+            const prices = await entries.find({
+                where: { productVariantId: line.productVariant.id.replace('T_', '') as any },
+            });
+            expect(prices.length).toBeGreaterThan(0);
+            await entries.remove(prices.map(price => entries.create({ ...price })));
+            try {
+                const { productVariant } = await adminClient.query(variantPriceDocument, {
+                    id: line.productVariant.id,
+                });
+                expect(productVariant?.price).toBeNull();
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [{ orderLineId: line.id, quantity: line.quantity + 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                const modified = modifyOrder.lines.find(l => l.id === line.id);
+                expect(modified?.quantity).toBe(line.quantity + 1);
+                expect(modified?.unitPriceWithTax).toBe(line.unitPriceWithTax);
+            } finally {
+                await entries.save(prices);
+            }
+        });
+
         it('adjustOrderLines insufficient stock', async () => {
             const { order } = await adminClient.query(getOrderDocument, {
                 id: orderId,
@@ -721,6 +824,34 @@ describe('Order modification', () => {
             expect(modifyOrder.errorCode).toBe(ErrorCode.ORDER_LIMIT_ERROR);
             await assertOrderIsUnchanged(order!);
         });
+
+        it('adjustOrderLines counts only the added units of each line against the order limit', async () => {
+            const { order } = await adminClient.query(getOrderDocument, {
+                id: orderId,
+            });
+            const [first, second] = order!.lines;
+            const total = order!.lines.reduce((sum, line) => sum + line.quantity, 0);
+            const { orderOptions } = server.app.get(ConfigService);
+            const configuredLimit = orderOptions.orderItemsLimit;
+            orderOptions.orderItemsLimit = total + 2;
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [
+                            { orderLineId: first.id, quantity: first.quantity + 1 },
+                            { orderLineId: second.id, quantity: second.quantity + 1 },
+                        ],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.reduce((sum, line) => sum + line.quantity, 0)).toBe(total + 2);
+            } finally {
+                orderOptions.orderItemsLimit = configuredLimit;
+            }
+            await assertOrderIsUnchanged(order!);
+        });
     });
 
     describe('dry run', () => {
@@ -741,6 +872,30 @@ describe('Order modification', () => {
             expect(modifyOrder.totalWithTax).toBe(expectedTotal);
             expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
             await assertOrderIsUnchanged(order!);
+        });
+
+        // An Administrator may replace an item with a variant that the Store no longer sells
+        it('addItems variant that is disabled in the Store', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_5', enabled: false }],
+            });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        addItems: [{ productVariantId: 'T_5', quantity: 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
+                expect(modifyOrder.lines.some(l => l.productVariant.id === 'T_5')).toBe(true);
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: 'T_5', enabled: true }],
+                });
+            }
         });
 
         it('addItems with existing variant id increments existing OrderLine', async () => {
@@ -954,7 +1109,7 @@ describe('Order modification', () => {
                 input: {
                     dryRun: true,
                     orderId,
-                    shippingMethodIds: [testExpressShippingMethodId],
+                    shippingMethods: [{ shippingMethodId: testExpressShippingMethodId }],
                 },
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
@@ -1682,7 +1837,7 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_5',
                 quantity: 1,
             });
@@ -1826,7 +1981,7 @@ describe('Order modification', () => {
         });
 
         await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+        await shopClient.query(addItemWithFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
         });
@@ -1891,7 +2046,7 @@ describe('Order modification', () => {
 
         it('without promotion', async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -1922,7 +2077,7 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -1961,7 +2116,7 @@ describe('Order modification', () => {
             });
 
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 2,
             });
@@ -2045,7 +2200,7 @@ describe('Order modification', () => {
                 });
                 const football = productVariants.items[0];
 
-                await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+                await shopClient.query(addItemWithFieldsDocument, {
                     productVariantId: football.id,
                     quantity: 2,
                 });
@@ -2057,7 +2212,7 @@ describe('Order modification', () => {
                 expect(order.discounts.length).toBe(1);
                 expect(order.discounts[0].amountWithTax).toBe(-promoDiscount);
                 const shippingPrice = order.shippingWithTax;
-                const expectedTotal = football.priceWithTax * 2 + shippingPrice - promoDiscount;
+                const expectedTotal = football.priceWithTax! * 2 + shippingPrice - promoDiscount;
                 expect(order.totalWithTax).toBe(expectedTotal);
 
                 const originalTotalWithTax = order.totalWithTax;
@@ -2602,14 +2757,14 @@ describe('Order modification', () => {
 
             // create an order and check out
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
                 customFields: {
                     color: 'green',
                 },
             } as any);
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 2,
             });
@@ -2748,7 +2903,7 @@ describe('Order modification', () => {
         });
 
         it('correct refund for free shipping couponCode', async () => {
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -2802,11 +2957,11 @@ describe('Order modification', () => {
                 },
             });
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
             });
@@ -2956,7 +3111,7 @@ describe('Order modification', () => {
 
             // 1. Place an order with an order-level promotion applied
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
             });
@@ -3099,7 +3254,7 @@ describe('Order modification', () => {
             await createItemPromotion('HALF_5127_MODIFY', '50% off T_1 (#5127 modify)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
@@ -3142,7 +3297,7 @@ describe('Order modification', () => {
             await createItemPromotion('HALF_5127_CANCEL', '50% off T_1 (#5127 cancel)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
@@ -3190,11 +3345,11 @@ describe('Order modification', () => {
             await createOrderPromotion('ORDER_5127_COMBO_MODIFY', '$5 off order (#5127 combo modify)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
             });
@@ -3249,11 +3404,11 @@ describe('Order modification', () => {
             await createOrderPromotion('ORDER_5127_COMBO_CANCEL', '$5 off order (#5127 combo cancel)');
 
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
             });
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+            await shopClient.query(addItemWithFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
             });
@@ -3606,7 +3761,7 @@ describe('Order modification', () => {
     async function createOrderAndCheckout(items: AddItemInput[], couponCodes: string[] = []) {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         for (const itemInput of items) {
-            await shopClient.query(addItemToOrderWithCustomFieldsDocument, itemInput);
+            await shopClient.query(addItemWithFieldsDocument, itemInput);
         }
         for (const couponCode of couponCodes) {
             await shopClient.query(applyCouponCodeDocument, { couponCode });
@@ -3623,7 +3778,7 @@ describe('Order modification', () => {
         });
 
         await shopClient.query(setShippingMethodDocument, {
-            id: [testShippingMethodId],
+            shippingMethods: [{ shippingMethodId: testShippingMethodId }],
         });
 
         await shopClient.query(transitionToStateDocument, {

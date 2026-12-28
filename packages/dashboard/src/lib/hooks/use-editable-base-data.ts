@@ -1,7 +1,7 @@
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { canEditBaseData } from '@/vdb/utils/editable-base-data.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useMemo } from 'react';
 
 /**

@@ -1,0 +1,61 @@
+type BuyerPricePreview {
+    productVariantId: ID!
+    storeId: ID!
+    marketId: ID!
+    salesChannelId: ID!
+    sellerId: ID
+    quantity: Int!
+    currencyCode: CurrencyCode!
+    destinationCountryCode: String
+    current: BuyerPricePreviewResult!
+    "Null when the request contains no changes."
+    proposed: BuyerPricePreviewResult
+}
+
+enum BuyerPricePreviewStatus {
+    "The buyer can buy the ProductVariant at the price."
+    PRICED
+    "The ProductVariant has no price in the currency: reason is PRICE_MISSING."
+    MISSING
+    "The buyer cannot buy the ProductVariant: reason says why."
+    UNAVAILABLE
+    "The configured calculation could not be simulated reliably."
+    UNKNOWN
+}
+
+enum BuyerPricePreviewSource {
+    PRICE_LIST_ENTRY
+    PRICE_LIST_ADJUSTMENT
+    NEW_MARKET_PRICE
+    UNKNOWN
+}
+
+enum BuyerPricePreviewTaxStatus {
+    "estimatedPriceWithTax applies the tax rate of taxCountryCode. The tax of an Order can differ."
+    ESTIMATE
+    "The tax could not be worked out, so the result has no price with tax."
+    UNKNOWN
+}
+
+type BuyerPricePreviewResult {
+    status: BuyerPricePreviewStatus!
+    "Why the buyer cannot buy the ProductVariant. Null when the status is PRICED or UNKNOWN."
+    reason: NotPurchasableCause
+    source: BuyerPricePreviewSource!
+    priceListId: ID
+    "The winning entry's tier, or null for a list-wide adjustment or unknown source."
+    minQuantity: Int
+    "The resolved unit amount before the configured tax calculation."
+    amount: Money
+    "Whether the resolved amount includes tax, taking the Market default into account."
+    pricesIncludeTax: Boolean
+    "Net buyer unit price, when known."
+    price: Money
+    taxStatus: BuyerPricePreviewTaxStatus!
+    "The country used to look up the applicable tax rate, if any."
+    taxCountryCode: String
+    taxZoneId: ID
+    includedTaxRate: Float
+    applicableTaxRate: Float
+    estimatedPriceWithTax: Money
+}

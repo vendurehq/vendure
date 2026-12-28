@@ -1,7 +1,9 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 
+import type { EntityOwner } from '../connection/types';
+
 import { getAllPermissionsMetadata } from './constants';
-import { ALL_PERMISSION_SCOPES, PermissionDefinition, PermissionScope } from './permission-definition';
+import { ALL_PERMISSION_SCOPES, PermissionDefinition } from './permission-definition';
 
 /**
  * Each of these stands in for a number of specific permissions in `@Allow()` lists.
@@ -24,7 +26,7 @@ const NON_OPERATION_PERMISSIONS: string[] = ['Authenticated', 'SuperAdmin', 'Own
 export function getPermissionScopes(
     permission: Permission | string,
     customPermissions: PermissionDefinition[],
-): readonly PermissionScope[] {
+): ReadonlyArray<EntityOwner['kind']> {
     return getScopesByName(customPermissions).get(permission) ?? ALL_PERMISSION_SCOPES;
 }
 
@@ -35,10 +37,12 @@ export function getPermissionScopes(
  */
 const scopesByNameCache = new WeakMap<
     PermissionDefinition[],
-    { length: number; scopes: Map<string, readonly PermissionScope[]> }
+    { length: number; scopes: Map<string, ReadonlyArray<EntityOwner['kind']>> }
 >();
 
-function getScopesByName(customPermissions: PermissionDefinition[]): Map<string, readonly PermissionScope[]> {
+function getScopesByName(
+    customPermissions: PermissionDefinition[],
+): Map<string, ReadonlyArray<EntityOwner['kind']>> {
     const cached = scopesByNameCache.get(customPermissions);
     if (cached && cached.length === customPermissions.length) {
         return cached.scopes;
@@ -59,7 +63,7 @@ function getScopesByName(customPermissions: PermissionDefinition[]): Map<string,
  */
 export function permissionAppliesAt(
     permission: Permission | string,
-    kind: PermissionScope,
+    kind: EntityOwner['kind'],
     customPermissions: PermissionDefinition[],
 ): boolean {
     return kind === 'global' || getPermissionScopes(permission, customPermissions).includes(kind);
@@ -78,7 +82,7 @@ export function permissionAppliesAt(
  */
 export function allowedPermissionsAt(
     allowList: Permission[],
-    kind: PermissionScope,
+    kind: EntityOwner['kind'],
     customPermissions: PermissionDefinition[],
 ): Permission[] {
     const appliesAt = (permission: Permission) => permissionAppliesAt(permission, kind, customPermissions);

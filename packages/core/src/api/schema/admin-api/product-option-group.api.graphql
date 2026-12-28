@@ -40,11 +40,11 @@ type ProductOptionList implements PaginatedList {
 input ProductOptionGroupTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
 }
 
 input CreateProductOptionGroupInput {
-    code: String!
+    code: String! @nonBlank
     translations: [ProductOptionGroupTranslationInput!]!
     options: [CreateGroupOptionInput!]
     "The owner of the ProductOptionGroup. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
@@ -53,29 +53,29 @@ input CreateProductOptionGroupInput {
 
 input UpdateProductOptionGroupInput {
     id: ID!
-    code: String
+    code: String @nonBlank
     translations: [ProductOptionGroupTranslationInput!]
 }
 
 input ProductOptionTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
 }
 
 input CreateGroupOptionInput {
-    code: String!
+    code: String! @nonBlank
     translations: [ProductOptionGroupTranslationInput!]!
 }
 
 input CreateProductOptionInput {
     productOptionGroupId: ID!
-    code: String!
+    code: String! @nonBlank
     translations: [ProductOptionGroupTranslationInput!]!
 }
 
 input UpdateProductOptionInput {
     id: ID!
-    code: String
+    code: String @nonBlank
     translations: [ProductOptionGroupTranslationInput!]
 }

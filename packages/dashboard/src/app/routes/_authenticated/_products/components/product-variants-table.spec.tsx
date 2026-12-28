@@ -38,6 +38,8 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal 
         return props.children;
     },
 }));
+const localScope = vi.hoisted(() => ({ current: undefined as unknown }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.current }));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ setTableSettings: () => undefined }),
@@ -59,10 +61,15 @@ vi.mock('@/vdb/components/data-table/use-generated-columns.js', () => ({
 // Stands in for DataTable. Like DataTable, it owns the row selection and draws a skeleton
 // while `data` is undefined.
 vi.mock('@/vdb/components/data-table/data-table.js', () => ({
-    DataTable: ({ data, page, onPageChange }: any) => {
+    DataTable: ({ data, page, onPageChange, rowCountKey }: any) => {
         const [selected, setSelected] = useState<string[]>([]);
         return (
-            <div data-testid="table" data-selected={selected.join()} data-page={page}>
+            <div
+                data-testid="table"
+                data-selected={selected.join()}
+                data-page={page}
+                data-row-count-key={rowCountKey}
+            >
                 {data ? data.map((row: any) => <p key={row.id}>{row.name}</p>) : 'loading'}
                 <button data-testid="select" onClick={() => setSelected([data[0].id])} />
                 <button data-testid="next" onClick={() => onPageChange({}, 2, 10)} />
@@ -109,6 +116,7 @@ describe('ProductVariantsTable', () => {
         act(() => root.unmount());
         container.remove();
         query.mockReset();
+        localScope.current = undefined;
     });
 
     const show = (productId: string) =>
@@ -213,6 +221,15 @@ describe('ProductVariantsTable', () => {
 
         show(TABLET);
         expect(localScopeProps.current.scope).toBeUndefined();
+    });
+
+    it('remembers the number of variants for each product and Store', () => {
+        show(LAPTOP);
+        expect(table()?.dataset.rowCountKey).toBe('product-variants:1');
+
+        localScope.current = { scope: { kind: 'STORE', storeId: '2' }, queryKey: 'local-scope:STORE:2' };
+        show(LAPTOP);
+        expect(table()?.dataset.rowCountKey).toBe('product-variants:1:local-scope:STORE:2');
     });
 
     it('clears the selection and the page when the product changes', async () => {

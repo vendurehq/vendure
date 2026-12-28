@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/ui/status-badge.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
@@ -9,6 +10,7 @@ import { isFieldDisabled, isRelationCustomFieldConfig } from '@/vdb/framework/fo
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -99,6 +101,28 @@ function EntityLabel({
     );
 }
 
+function StoreEntityLabel({ item, texts }: Readonly<{ item: any; texts: EntityTexts }>) {
+    const storeCodeLabel = useStoreCodeLabel();
+    const currencyCode = item.defaultMarket?.currencyCode;
+    const taxLabel =
+        item.defaultMarket != null
+            ? item.defaultMarket.pricesIncludeTax
+                ? texts.pricesIncludeTax
+                : texts.pricesExcludeTax
+            : undefined;
+    const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
+    const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
+    return (
+        <EntityLabel
+            title={storeCodeLabel(item.code)}
+            subtitle={subtitle}
+            placeholderLetter="ST"
+            rounded
+            tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
+        />
+    );
+}
+
 function createBaseEntityConfig(
     placeholder: string,
     labelKey: 'name' | 'code' | 'emailAddress' = 'name',
@@ -133,7 +157,7 @@ function useEntityTexts() {
                 Order: t`Search orders...`,
                 ShippingMethod: t`Search shipping methods...`,
                 PaymentMethod: t`Search payment methods...`,
-                Store: t`Search stores...`,
+                Store: t`Search Stores...`,
                 CustomerGroup: t`Search customer groups...`,
                 Promotion: t`Search promotions...`,
                 Administrator: t`Search administrators...`,
@@ -151,7 +175,7 @@ function useEntityTexts() {
                 Order: { single: t`Select order`, multiple: t`Select orders` },
                 ShippingMethod: { single: t`Select shipping method`, multiple: t`Select shipping methods` },
                 PaymentMethod: { single: t`Select payment method`, multiple: t`Select payment methods` },
-                Store: { single: t`Select store`, multiple: t`Select stores` },
+                Store: { single: t`Select Store`, multiple: t`Select Stores` },
                 CustomerGroup: { single: t`Select customer group`, multiple: t`Select customer groups` },
                 Promotion: { single: t`Select promotion`, multiple: t`Select promotions` },
                 Administrator: { single: t`Select administrator`, multiple: t`Select administrators` },
@@ -231,24 +255,30 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => (
-            <EntityLabel
-                title={`${item.firstName} ${item.lastName}`}
-                subtitle={[item.emailAddress, item.phoneNumber].filter(Boolean).join(' • ')}
-                placeholderLetter={
-                    item.firstName?.[0]?.toUpperCase() || item.emailAddress?.[0]?.toUpperCase() || 'U'
-                }
-                rounded
-                statusIndicator={
-                    <EntityStatusBadge
-                        condition={!item.user?.verified}
-                        text={<Trans>Unverified</Trans>}
-                        tone="warning"
-                    />
-                }
-                tooltipText={`${item.firstName} ${item.lastName} (${item.emailAddress})`}
-            />
-        ),
+        label: (item: any) => {
+            const name = getCustomerName(item);
+            // A customer without a name has the email address as the title already
+            const email = name === item.emailAddress ? undefined : item.emailAddress;
+
+            return (
+                <EntityLabel
+                    title={name}
+                    subtitle={[email, item.phoneNumber].filter(Boolean).join(' • ')}
+                    placeholderLetter={
+                        item.firstName?.[0]?.toUpperCase() || item.emailAddress?.[0]?.toUpperCase() || 'U'
+                    }
+                    rounded
+                    statusIndicator={
+                        <EntityStatusBadge
+                            condition={!item.user?.verified}
+                            text={<Trans>Unverified</Trans>}
+                            tone="warning"
+                        />
+                    }
+                    tooltipText={email ? `${name} (${email})` : name}
+                />
+            );
+        },
     }),
 
     ProductVariant: createRelationSelectorConfig({
@@ -454,9 +484,7 @@ const createEntityConfigs = (
         `),
         label: (item: any) => {
             // An order can have no customer, so the name and its separators are optional.
-            const customerName = [item.customer?.firstName, item.customer?.lastName]
-                .filter(Boolean)
-                .join(' ');
+            const customerName = getCustomerName(item.customer);
             const total = formatCurrency(item.totalWithTax, item.currencyCode);
 
             return (
@@ -559,26 +587,7 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => {
-            const currencyCode = item.defaultMarket?.currencyCode;
-            const taxLabel =
-                item.defaultMarket != null
-                    ? item.defaultMarket.pricesIncludeTax
-                        ? texts.pricesIncludeTax
-                        : texts.pricesExcludeTax
-                    : undefined;
-            const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
-            const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
-            return (
-                <EntityLabel
-                    title={item.code}
-                    subtitle={subtitle}
-                    placeholderLetter="ST"
-                    rounded
-                    tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
-                />
-            );
-        },
+        label: (item: any) => <StoreEntityLabel item={item} texts={texts} />,
     }),
 
     CustomerGroup: createRelationSelectorConfig({

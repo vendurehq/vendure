@@ -1,11 +1,16 @@
-import { log } from '@clack/prompts';
 import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 
-import { pipePrefixedOutput, waitForChildProcesses } from '../../shared/cli-process-utils.js';
+import {
+    forEachLine,
+    getProcessPrefix,
+    waitForChildProcesses,
+    writePrefixedLines,
+} from '../../shared/cli-process-utils.js';
 import { withoutLocalTrustSecret } from '../../shared/local-trust-env.js';
+import type { DevIo } from '../dev/dev.js';
 import { resolveVendureProjectDirectory } from '../dev/dev.js';
 
 export type StartTarget = 'all' | 'server' | 'worker';
@@ -22,28 +27,50 @@ export interface StartOptions {
     workerEntry?: string;
 }
 
-const validTargets: StartTarget[] = ['all', 'server', 'worker'];
+/** How a start run ended. */
+export interface StartRunResult {
+    exitCode: number;
+    /** The run was stopped from outside, by `signal`, not by a process ending. */
+    stopped: boolean;
+    /** Why the run could not start its processes, such as a missing entry file. */
+    startError?: string;
+}
 
-export async function startCommand(targetArg?: string, options: StartOptions = {}): Promise<number> {
+export interface RunStartOptions {
+    io: Pick<DevIo, 'write' | 'error'>;
+    /** Stops the processes with SIGINT when it aborts, as Ctrl+C does. */
+    signal: AbortSignal;
+    /** The directory the project is resolved from. */
+    cwd: string;
+}
+
+/** Runs the compiled server and worker of a project until they end or the run is stopped. */
+export async function runStart(
+    target: StartTarget,
+    options: StartOptions,
+    { io, signal, cwd }: RunStartOptions,
+): Promise<StartRunResult> {
+    let children: ChildProcess[];
     try {
-        const target = normalizeStartTarget(targetArg);
-        const projectDir = resolveVendureProjectDirectory(process.cwd());
-        const startProcessDefinitions = getStartProcessDefinitions(options);
-        const processes = getStartProcessesForTarget(target, startProcessDefinitions);
+        const projectDir = resolveVendureProjectDirectory(cwd);
+        const processes = getStartProcessesForTarget(target, getStartProcessDefinitions(options));
         const prefixOutput = processes.length > 1;
 
         validateProjectFiles(projectDir, processes);
 
-        const children = processes.map(processDefinition =>
-            startProcess(projectDir, processDefinition, { prefixOutput }),
+        children = processes.map(processDefinition =>
+            startProcess(projectDir, processDefinition, { prefixOutput, io }),
         );
-        return await waitForChildProcesses(children, {
-            onError: error => log.error(error.message),
-        });
     } catch (e: unknown) {
-        log.error(e instanceof Error ? e.message : String(e));
-        return 1;
+        return { exitCode: 1, stopped: false, startError: e instanceof Error ? e.message : String(e) };
     }
+    let stopped = false;
+    const exitCode = await waitForChildProcesses(children, {
+        onError: error => io.error(error.message),
+        onShutdownSignal: () => (stopped = true),
+        signal,
+    });
+    return { exitCode, stopped };
 }
 
 export function getStartProcessDefinitions(
@@ -78,18 +105,10 @@ export function getStartProcessesForTarget(
     return [startProcessDefinitions[target]];
 }
 
-export function normalizeStartTarget(targetArg?: string): StartTarget {
-    const target = (targetArg ?? 'all').trim();
-    if (validTargets.includes(target as StartTarget)) {
-        return target as StartTarget;
-    }
-    throw new Error(`Unknown start target "${target}". Expected one of: ${validTargets.join(', ')}`);
-}
-
 function startProcess(
     projectDir: string,
     processDefinition: StartProcessDefinition,
-    options: { prefixOutput: boolean },
+    options: { prefixOutput: boolean; io: RunStartOptions['io'] },
 ): ChildProcess {
     const child = spawn(process.execPath, processDefinition.args, {
         cwd: projectDir,
@@ -99,11 +118,18 @@ function startProcess(
             ...withoutLocalTrustSecret(process.env),
             FORCE_COLOR: process.env.FORCE_COLOR ?? '1',
         },
-        stdio: options.prefixOutput ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+        // The output goes through the command host, so that `--json` keeps stdout for the envelope.
+        stdio: [options.prefixOutput ? 'ignore' : 'inherit', 'pipe', 'pipe'],
     });
-    if (options.prefixOutput) {
-        pipePrefixedOutput(child.stdout, process.stdout, processDefinition);
-        pipePrefixedOutput(child.stderr, process.stderr, processDefinition);
+    for (const stream of ['stdout', 'stderr'] as const) {
+        const write = (text: string) => options.io.write(stream, text);
+        if (options.prefixOutput) {
+            const prefix = `${getProcessPrefix(processDefinition)} `;
+            forEachLine(child[stream], line => writePrefixedLines({ write }, prefix, line));
+        } else {
+            child[stream]?.setEncoding('utf8');
+            child[stream]?.on('data', write);
+        }
     }
     return child;
 }

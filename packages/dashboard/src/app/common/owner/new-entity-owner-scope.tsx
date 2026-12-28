@@ -6,11 +6,11 @@ import { Trans } from '@lingui/react/macro';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { ReactNode } from 'react';
 
-import { RoleOwnerKind } from '../../routes/_authenticated/_roles/utils/role-owner.js';
 import { useSetStoreSearch } from '../store-search-scope.js';
 import { validateStoreSearch } from '../store-search.js';
 
 import { NewEntityOwnerPicker } from './new-entity-owner-picker.js';
+import { RoleOwnerKind } from './role-owner.js';
 import { NewEntityOwner, useNewEntityOwner, withRefusedPageScope } from './use-new-entity-owner.js';
 
 /**

@@ -209,6 +209,11 @@ jobs:
               if: steps.eligibility.outputs.should-review == 'true'
               id: nigel
               timeout-minutes: 17
+              env:
+                  # The action keeps only the first result message. When Nigel runs in the
+                  # background, that result comes before his review. This makes every subagent
+                  # run in the foreground.
+                  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
               # The action installs its own pinned Claude Code version.
               uses: anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507 # main (untagged), Claude Code 2.1.280
               with:
@@ -234,8 +239,9 @@ jobs:
 
                       Pull request comments and reviews are not part of the review target.
 
-                      Give Nigel only that review target. Do not review the change yourself. After
-                      Nigel returns, return his findings as your structured output. A later
+                      Give Nigel only that review target. Do not review the change yourself. Run
+                      Nigel in the foreground (`run_in_background: false`) and wait for his result.
+                      After Nigel returns, return his findings as your structured output. A later
                       workflow step publishes the review.
 
                       The output is one JSON object with a `body` string and a `comments` array:
@@ -291,6 +297,27 @@ jobs:
                   # A fresh directory, so the upload holds only the two files written here.
                   out_dir=$(mktemp -d "${RUNNER_TEMP}/nigel-output.XXXXXX")
                   echo "dir=${out_dir}" >> "$GITHUB_OUTPUT"
+
+                  # The action keeps the first result message only. Fail unless Nigel ran and every
+                  # subagent finished before it, so that output written while he was still running is
+                  # never published. Only counts leave the job.
+                  tasks=$(jq -ce '
+                    first(range(length) as $i | select(.[$i].type == "result") | $i) as $end
+                    | .[:$end] | map(select(.type == "system"))
+                    | map(select(.subtype == "task_started" and .subagent_type != null)) as $started
+                    | [.[] | select(.subtype == "task_notification" and .status == "completed") | .task_id] as $completed
+                    | {nigel: [$started[] | select(.subagent_type | test("(^|:)nigel$"))] | length,
+                       subagents: ($started | length),
+                       unfinished: ([$started[].task_id] - $completed | length)}
+                  ' "${EXECUTION_FILE}") || {
+                    echo "::error::Could not read the subagent runs from the Claude execution log"
+                    exit 1
+                  }
+                  echo "::notice::Subagent runs before the result: ${tasks}"
+                  if ! jq -e '.nigel > 0 and .unfinished == 0' <<<"${tasks}" >/dev/null; then
+                    echo "::error::Nigel did not finish before the agent returned its output; nothing was published"
+                    exit 1
+                  fi
 
                   # Keep only the fields the publish job uses, so nothing else reaches the artifact.
                   review=$(jq -ce '

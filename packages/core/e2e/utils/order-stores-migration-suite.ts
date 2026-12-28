@@ -1,10 +1,11 @@
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
-import { migrateOrdersToStores, TransactionalConnection, VendureConfig } from '@vendure/core';
+import { TransactionalConnection, VendureConfig } from '@vendure/core';
 import {
     assertOrderStoresMigrated,
     requireOrderStores,
     withPendingOrderStoreColumnNullable,
 } from '@vendure/core/dist/migration-utils/v4_0_order_stores';
+import { migrateOrdersToStores } from '@vendure/core/upgrade';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

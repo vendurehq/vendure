@@ -1,18 +1,9 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 
-/**
- * @description
- * The kind of scope at which a role can be assigned: `global` (the whole installation),
- * `store` (one Store) or `seller` (one Seller).
- *
- * @docsCategory auth
- * @docsPage PermissionDefinition
- * @since 4.0.0
- */
-export type PermissionScope = 'global' | 'store' | 'seller';
+import type { EntityOwner } from '../connection/types';
 
 /** @internal */
-export const ALL_PERMISSION_SCOPES: readonly PermissionScope[] = ['global', 'store', 'seller'];
+export const ALL_PERMISSION_SCOPES: ReadonlyArray<EntityOwner['kind']> = ['global', 'store', 'seller'];
 
 /**
  * @description
@@ -36,7 +27,9 @@ export interface CrudPermissionDefinitionOptions {
      *
      * @default ['global', 'store', 'seller']
      */
-    scopes?: PermissionScope[] | Partial<Record<'create' | 'read' | 'update' | 'delete', PermissionScope[]>>;
+    scopes?:
+        | Array<EntityOwner['kind']>
+        | Partial<Record<'create' | 'read' | 'update' | 'delete', Array<EntityOwner['kind']>>>;
 }
 
 /**
@@ -61,13 +54,13 @@ export interface RwPermissionDefinitionOptions {
      *
      * @default ['global', 'store', 'seller']
      */
-    scopes?: PermissionScope[] | Partial<Record<'read' | 'write', PermissionScope[]>>;
+    scopes?: Array<EntityOwner['kind']> | Partial<Record<'read' | 'write', Array<EntityOwner['kind']>>>;
 }
 
 function scopesFor<T extends string>(
-    scopes: PermissionScope[] | Partial<Record<T, PermissionScope[]>> | undefined,
+    scopes: Array<EntityOwner['kind']> | Partial<Record<T, Array<EntityOwner['kind']>>> | undefined,
     operation: T,
-): PermissionScope[] {
+): Array<EntityOwner['kind']> {
     const value = Array.isArray(scopes) ? scopes : scopes?.[operation];
     return [...(value ?? ALL_PERMISSION_SCOPES)];
 }
@@ -118,7 +111,7 @@ export interface PermissionDefinitionConfig {
      * @default ['global', 'store', 'seller']
      * @since 4.0.0
      */
-    scopes?: PermissionScope[];
+    scopes?: Array<EntityOwner['kind']>;
 }
 
 /**

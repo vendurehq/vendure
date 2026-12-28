@@ -1,9 +1,10 @@
-import { type Page, type Response, expect, test } from '@playwright/test';
+import { type Locator, type Page, type Response, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { createBackToListSuite } from '../../utils/back-to-list-suite.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
@@ -23,6 +24,38 @@ function mutationResponse(page: Page, name: string) {
             (resp.request().postData() ?? '').includes(`mutation ${name}(`),
     );
 }
+
+// The route of an order redirects to the page of the draft
+createBackToListSuite({
+    title: 'Orders',
+    path: '/orders',
+    searchPlaceholder: 'Search orders...',
+    query: 'GetOrders',
+    search: { sort: 'code', filters: JSON.stringify([{ id: 'state', value: ['Draft'] }]) },
+    detailPath: /\/orders\/draft\/[^/]+$/,
+    permissions: ['ReadOrder', 'ReadCustomer'],
+    create: async (fixtures, customerId) => {
+        const { createDraftOrder } = await fixtures.gql(
+            `mutation { createDraftOrder { id } }`,
+            undefined,
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        );
+        await fixtures.gql(
+            `mutation ($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) { __typename }
+            }`,
+            { orderId: createDraftOrder.id, customerId },
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        );
+        return createDraftOrder.id;
+    },
+    remove: (fixtures, id) =>
+        fixtures.gql(
+            `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
+            { id },
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        ),
+});
 
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an
@@ -2506,8 +2539,7 @@ test.describe('Orders', () => {
 
             // Read the auto-calculated total from the payment row
             const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-            const paymentAmountStr = await paymentRow.getByTestId('refund-target-amount').inputValue();
-            const fullAmount = Number.parseFloat(paymentAmountStr);
+            const fullAmount = Number.parseFloat(await readRefundAmount(paymentRow));
 
             // Split: half to original payment, half to store credit
             const halfAmount = (Math.floor((fullAmount * 100) / 2) / 100).toFixed(2);
@@ -2556,9 +2588,7 @@ test.describe('Orders', () => {
             await page.getByRole('option').first().click();
 
             const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-            const fullAmount = Number.parseFloat(
-                await paymentRow.getByTestId('refund-target-amount').inputValue(),
-            );
+            const fullAmount = Number.parseFloat(await readRefundAmount(paymentRow));
             const halfAmount = (Math.floor((fullAmount * 100) / 2) / 100).toFixed(2);
             const remainingAmount = (fullAmount - Number.parseFloat(halfAmount)).toFixed(2);
 
@@ -3277,7 +3307,7 @@ async function createDraftOrderWithVariant(
         );
         await client.gql(
             `mutation ($orderId: ID!, $methodId: ID!) {
-                setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+                setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: $methodId }]) {
                     ... on Order { id } ... on ErrorResult { errorCode message }
                 }
             }`,
@@ -3437,7 +3467,7 @@ async function createNewOrder(client: VendureAdminClient) {
     await client.gql(
         `
         mutation ($orderId: ID!, $methodId: ID!) {
-            setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+            setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: $methodId }]) {
                 ... on Order { id } ... on ErrorResult { errorCode message }
             }
         }
@@ -3656,7 +3686,7 @@ async function createAuthorizedOrder(
             // Other tests add Stores, so the request names the default SalesChannel (the default
             // Channel token of the e2e config)
             headers: {
-                'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                'vendure-sales-channel-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
                 ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
             },
             data: { query, variables },
@@ -3699,12 +3729,12 @@ async function createAuthorizedOrder(
     );
     const { eligibleShippingMethods } = await shopGql(`query { eligibleShippingMethods { id } }`);
     await shopGql(
-        `mutation ($ids: [ID!]!) {
-            setOrderShippingMethod(shippingMethodId: $ids) {
+        `mutation ($shippingMethods: [ShippingMethodSelectionInput!]!) {
+            setOrderShippingMethod(shippingMethods: $shippingMethods) {
                 ... on Order { id } ... on ErrorResult { errorCode message }
             }
         }`,
-        { ids: [eligibleShippingMethods[0].id] },
+        { shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }] },
     );
     await shopGql(
         `mutation {
@@ -3802,6 +3832,13 @@ async function getOrderLineQuantities(client: VendureAdminClient, orderId: strin
     return order.lines as Array<{ id: string; quantity: number }>;
 }
 
+/** Reads the refund amount of a payment, which stays empty until the server has calculated the total. */
+async function readRefundAmount(paymentRow: Locator) {
+    const amount = paymentRow.getByTestId('refund-target-amount');
+    await expect(amount).not.toHaveValue('');
+    return amount.inputValue();
+}
+
 /**
  * Opens the refund dialog, refunds one unit of the first line with "cancel" left checked, and moves
  * the whole refund from the original payment to the given destination.
@@ -3816,7 +3853,7 @@ async function allocateWholeRefundToDestination(page: Page, destinationCode: str
     await page.getByRole('option').first().click();
 
     const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-    const fullAmount = await paymentRow.getByTestId('refund-target-amount').inputValue();
+    const fullAmount = await readRefundAmount(paymentRow);
     await paymentRow.getByRole('checkbox').uncheck();
     await dialog
         .getByTestId(`refund-target-${destinationCode}`)

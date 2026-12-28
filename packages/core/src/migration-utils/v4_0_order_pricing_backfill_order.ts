@@ -1,8 +1,7 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { PricedAdjustment, SnapshotTaxLine } from '../common/order-pricing/order-price-snapshot-types';
-import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
+import { PricedAdjustment, PricedTaxLine } from '../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../common/round-money';
 import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
 import { splitTax } from '../config/order/default-order-pricing-strategy';
@@ -17,6 +16,7 @@ import {
     OrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from '../service/helpers/order-pricing/order-price-snapshot';
+import { countTaxLines } from '../service/helpers/order-pricing/rounding-part-limit';
 
 import { hasTaxAmounts, V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v3_arithmetic';
 
@@ -293,7 +293,7 @@ export const V3_BACKFILL_SURCHARGE_SKUS: readonly string[] = Object.values(DIFFE
  * The tax lines of a part whose tax is `tax`. v3.9's stored amounts are kept when they add up to
  * it, which they do on the prorated value; otherwise the tax is split over the rates.
  */
-function snapshotTaxLines(taxLines: StoredTaxLine[], tax: number): SnapshotTaxLine[] {
+function snapshotTaxLines(taxLines: StoredTaxLine[], tax: number): PricedTaxLine[] {
     if (hasTaxAmounts(taxLines) && sumTaxAmounts(taxLines) === tax) {
         return taxLines.map(t => ({ description: t.description, taxRate: t.taxRate, amount: t.amount ?? 0 }));
     }
@@ -384,6 +384,55 @@ export function v3ShippingLinePrice(row: V3ShippingLineRow): ShippingLinePriceRe
         discounts: steppedAdjustments(adjustments, net, gross),
         taxLines: snapshotTaxLines(taxLines, gross[last] - net[last]),
     };
+}
+
+/**
+ * The v4 columns of a shipping line that belongs to no order. v3 can leave such a line behind
+ * when it replaces the shipping lines of an order with several (TypeORM sets the `orderId` of the
+ * replaced line to NULL). No order sums it, so it gets the prices v3 showed for it, and the
+ * constraints of the snapshot columns can be set.
+ */
+export function v4DetachedShippingLineValues(row: V3ShippingLineRow): Record<string, unknown> & { id: ID } {
+    const priced = v3ShippingLinePrice(row);
+    return {
+        id: row.id,
+        price: priced.price,
+        priceWithTax: priced.priceWithTax,
+        discountedPrice: priced.price + sumOf(priced.discounts.map(d => d.amount)),
+        discountedPriceWithTax: priced.priceWithTax + sumOf(priced.discounts.map(d => d.amountWithTax)),
+        adjustments: priced.discounts,
+        taxLines: priced.taxLines,
+    };
+}
+
+/**
+ * The v4 columns of an order line or a surcharge that belongs to no order: those of an order that
+ * has only this row. See {@link v4DetachedShippingLineValues}.
+ */
+function valuesOfOrderWith(rows: Pick<V3OrderRows, 'lines' | 'surcharges'>): V4OrderColumnValues {
+    return v4ColumnValues(
+        backfillV3Order({
+            order: { id: 0, subTotal: 0, subTotalWithTax: 0, shipping: 0, shippingWithTax: 0 },
+            ...rows,
+            shippingLines: [],
+            cancellationLines: [],
+            imported: false,
+            placed: false,
+            modified: false,
+            // Without the order's history, nothing tells whether the 3.8 migration missed the line
+            v38MigrationRan: true,
+        }),
+    );
+}
+
+/** The v4 columns of an order line that belongs to no order, with the prices v3 showed for it. */
+export function v4DetachedOrderLineValues(row: V3OrderLineRow): Record<string, unknown> & { id: ID } {
+    return valuesOfOrderWith({ lines: [row], surcharges: [] }).lines[0];
+}
+
+/** The v4 columns of a surcharge that belongs to no order, with the prices v3 showed for it. */
+export function v4DetachedSurchargeValues(row: V3SurchargeRow): Record<string, unknown> & { id: ID } {
+    return { ...valuesOfOrderWith({ lines: [], surcharges: [row] }).surcharges[0], id: row.id };
 }
 
 /**

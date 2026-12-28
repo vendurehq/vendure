@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +16,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
-import { PriceListResolver } from '../../service/helpers/price-list-resolver/price-list-resolver';
+import { PriceResolver } from '../../service/helpers/price-resolver/price-resolver';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { BuyerTargetService } from '../../service/services/buyer-target.service';
 
@@ -134,18 +136,23 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
             invalidateTags: cacheInvalidateTags,
         };
         const requestCache = new RequestContextCacheService();
-        const resolveBuyerPrices = vi.fn(async (_ctx, items: Array<{ productVariantId: unknown }>) =>
-            items.map(
-                (_, i) =>
-                    options.resolvedPrices?.[i] ?? {
-                        price: 750,
-                        pricesIncludeTax: false,
-                        priceListId: 200,
-                        priceListCode: 'vip-usd',
-                    },
-            ),
+        const resolveBuyerPrices = vi.fn(
+            async (
+                _ctx: unknown,
+                items: Array<{ productVariantId: unknown }>,
+                _options?: { targetKeys: BuyerTargetKey[] },
+            ) =>
+                items.map(
+                    (_, i) =>
+                        options.resolvedPrices?.[i] ?? {
+                            price: 750,
+                            pricesIncludeTax: false,
+                            priceListId: 200,
+                            priceListCode: 'vip-usd',
+                        },
+                ),
         );
-        const priceListResolver = { resolveBuyerPrices };
+        const priceResolver = { resolveBuyerPrices };
         const productPriceApplicator = {
             calculateResolvedPrice: vi.fn(async (_ctx, _variant, resolved) => ({
                 price: resolved.price,
@@ -164,7 +171,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
                 if (token === TransactionalConnection) return connection;
                 if (token === CacheService) return cacheService;
                 if (token === RequestContextCacheService) return requestCache;
-                if (token === PriceListResolver) return priceListResolver;
+                if (token === PriceResolver) return priceResolver;
                 if (token === ProductPriceApplicator) return productPriceApplicator;
                 if (token === BuyerTargetService) return buyerTargetService;
                 if (token === EventBus) return eventBus;
@@ -338,7 +345,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
         // Both variants resolved in a single batched resolveBuyerPrices call with only the matched key
         expect(resolveBuyerPrices).toHaveBeenCalledTimes(1);
         expect(resolveBuyerPrices.mock.calls[0][1]).toHaveLength(2);
-        expect(resolveBuyerPrices.mock.calls[0][2].targetKeys).toEqual([
+        expect(resolveBuyerPrices.mock.calls[0][2]!.targetKeys).toEqual([
             { type: 'customerGroup', targetId: '7' },
         ]);
 

@@ -26,7 +26,6 @@ declare module 'virtual:vendure-ui-config' {
         adminApiPath: string;
         tokenMethod: 'cookie' | 'bearer';
         authTokenHeaderKey: string;
-        channelTokenKey: string;
         storeHeaderKey: string;
         sellerHeaderKey: string;
         marketCodeKey: string;

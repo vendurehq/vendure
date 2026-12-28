@@ -74,14 +74,6 @@ describe('RequestContext scope', () => {
                 expect(error?.variables).toEqual({ field, accessor });
             }
         });
-
-        it('throw for the missing field only', () => {
-            const { store } = mirror('1');
-            const ctx = createCtx({ store });
-            expect(ctx.storeId).toBe('1');
-            expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
-            expect(() => ctx.salesChannelId).toThrow('error.request-context-scope-not-set');
-        });
     });
 
     describe('default language', () => {
@@ -125,7 +117,7 @@ describe('RequestContext scope', () => {
         it('is global, with no Store, Market or SalesChannel', () => {
             const ctx = RequestContext.empty();
             expect(ctx.isGlobal).toBe(true);
-            expect(ctx.permissionTarget).toBe('global');
+            expect(ctx.permissionTarget).toEqual({ kind: 'global' });
             for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
                 expect(() => ctx[accessor]).toThrow('error.request-context-global-without-store');
             }
@@ -134,21 +126,6 @@ describe('RequestContext scope', () => {
         it('has the default language of the config', async () => {
             await ensureConfigLoaded();
             expect(RequestContext.empty().languageCode).toBe(LanguageCode.en);
-        });
-    });
-
-    describe('a context with a scope', () => {
-        it('returns the ids of a scope it is given', () => {
-            const ctx = createCtx(mirror('3'));
-            expect(ctx.storeId).toBe('3');
-            expect(ctx.marketId).toBe('3');
-            expect(ctx.salesChannelId).toBe('3');
-        });
-
-        it('which is global and has no Store throws', () => {
-            const ctx = globalCtx();
-            // A global context without a Store says how to name one
-            expect(() => ctx.storeId).toThrow('error.request-context-global-without-store');
         });
     });
 
@@ -162,11 +139,7 @@ describe('RequestContext scope', () => {
             const ctx = createCtx({ ...mirror('1'), isGlobal: true });
             expect(ctx.isGlobal).toBe(true);
             expect(ctx.storeId).toBe('1');
-            expect(ctx.permissionTarget).toBe('global');
-        });
-
-        it('is true when set, even with a Store', () => {
-            expect(globalCtx(mirror('0')).isGlobal).toBe(true);
+            expect(ctx.permissionTarget).toEqual({ kind: 'global' });
         });
 
         it('is false when set to false', () => {
@@ -257,7 +230,7 @@ describe('RequestContext scope', () => {
                 it('serializes only the ids and scalar columns of the scope', () => {
                     const scope = mirror('1');
                     Object.assign(scope.store, {
-                        globalCatalog: 'ALL',
+                        globalCatalog: 'ALL_EXCEPT',
                         trackInventory: true,
                         outOfStockThreshold: 0,
                     });

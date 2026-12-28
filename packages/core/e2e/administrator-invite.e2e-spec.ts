@@ -2,7 +2,12 @@
 import { OnModuleInit } from '@nestjs/common';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { AdministratorInviteStatus, DeletionResult, ErrorCode } from '@vendure/common/lib/generated-types';
+import {
+    AdministratorInviteStatus,
+    DeletionResult,
+    ErrorCode,
+    OwnerKind,
+} from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
     AdministratorInvitedEvent,
@@ -166,12 +171,12 @@ describe('Administrator invites', () => {
         }),
     );
 
-    const currentUserGuard: ErrorResultGuard<FragmentOf<typeof currentUserFragment>> = createErrorResultGuard(
-        input => !!input.identifier,
-    );
-    const invitedAdministratorGuard: ErrorResultGuard<{ emailAddress: string }> = createErrorResultGuard(
-        input => !!input.emailAddress,
-    );
+    const currentUserGuard: ErrorResultGuard<
+        Extract<ResultOf<typeof acceptInviteDocument>['acceptAdministratorInvite'], { identifier: string }>
+    > = createErrorResultGuard(input => !!input.identifier);
+    const invitedAdministratorGuard: ErrorResultGuard<
+        Extract<ResultOf<typeof administratorInviteDocument>['administratorInvite'], { emailAddress: string }>
+    > = createErrorResultGuard(input => !!input.emailAddress);
 
     beforeAll(async () => {
         await server.init({
@@ -214,7 +219,12 @@ describe('Administrator invites', () => {
     async function invite(emailAddress: string) {
         const eventPromise = nextEvent(AdministratorInvitedEvent);
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-            input: { emailAddress, firstName: 'Ana', lastName: 'Novak', roleIds: ['1'] },
+            input: {
+                emailAddress,
+                firstName: 'Ana',
+                lastName: 'Novak',
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
+            },
         });
         const event = await eventPromise;
         return { administrator: createAdministrator, event, token: inviteToken(event) };
@@ -375,7 +385,7 @@ describe('Administrator invites', () => {
                     firstName: 'Sam',
                     lastName: 'Lee',
                     password: 'sam-password-1',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             expect(createAdministrator.invite).toBeNull();
@@ -441,6 +451,96 @@ describe('Administrator invites', () => {
             expect(acceptAdministratorInvite.errorCode).toBe(
                 ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
             );
+        });
+    });
+
+    describe('a disabled invited administrator', () => {
+        it('cannot look up or accept the invite until enabled again', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token } = await invite('disabled-invite@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+
+            await adminClient.asAnonymousUser();
+            const { administratorInvite } = await adminClient.query(administratorInviteDocument, { token });
+            expect(administratorInvite).toMatchObject({
+                errorCode: ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            });
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertErrorResult(acceptAdministratorInvite);
+            expect(acceptAdministratorInvite.errorCode).toBe(
+                ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            );
+
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: true },
+            });
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite: afterEnable } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertSuccess(afterEnable);
+            expect(afterEnable.identifier).toBe('disabled-invite@shop.example');
+        });
+
+        it('cannot be sent the invite again while disabled', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator } = await invite('disabled-resend@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            await assertThrowsWithMessage(
+                () => adminClient.query(resendInviteDocument, { administratorId: administrator.id }),
+                'A disabled administrator cannot be sent an invite',
+            )();
+        });
+
+        it('changing the email address sends no invite, and the old link stops working', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token } = await invite('disabled-old@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            const sent = vi.fn();
+            onEvent.mockImplementation(event => {
+                if (event instanceof AdministratorInvitedEvent) {
+                    sent();
+                }
+            });
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, emailAddress: 'disabled-new@shop.example' },
+            });
+            expect(sent).not.toHaveBeenCalled();
+
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: true },
+            });
+            expect(sent).not.toHaveBeenCalled();
+            const resent = nextEvent(AdministratorInvitedEvent);
+            await adminClient.query(resendInviteDocument, { administratorId: administrator.id });
+            const newToken = inviteToken(await resent);
+
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertErrorResult(acceptAdministratorInvite);
+            expect(acceptAdministratorInvite.errorCode).toBe(
+                ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            );
+            const { acceptAdministratorInvite: withNew } = await adminClient.query(acceptInviteDocument, {
+                token: newToken,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertSuccess(withNew);
+            expect(withNew.identifier).toBe('disabled-new@shop.example');
         });
     });
 
@@ -640,7 +740,7 @@ describe('Administrator invites', () => {
                                 emailAddress: 'no-strategy@shop.example',
                                 firstName: 'No',
                                 lastName: 'Strategy',
-                                roleIds: ['1'],
+                                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                             },
                         }),
                     'A password is required',
@@ -658,7 +758,7 @@ describe('Administrator invites', () => {
                             emailAddress: 'not-an-email',
                             firstName: 'No',
                             lastName: 'Email',
-                            roleIds: ['1'],
+                            roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                         },
                     }),
                 'An administrator can only be invited with an email address',

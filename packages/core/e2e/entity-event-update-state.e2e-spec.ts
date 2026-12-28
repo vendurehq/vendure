@@ -1,5 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     AdministratorEvent,
     defaultShippingCalculator,
@@ -22,6 +23,7 @@ import { filter, firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+    assignRolesToUserDocument,
     createAdministratorDocument,
     createPromotionDocument,
     createRoleDocument,
@@ -256,6 +258,7 @@ describe('Entity event updated state', () => {
 
     describe('AdministratorEvent', () => {
         let administratorId: string;
+        let administratorUserId: string;
         let testRoleId: string;
 
         it('setup: create role and administrator', async () => {
@@ -274,10 +277,11 @@ describe('Entity event updated state', () => {
                     lastName: 'TestAdmin',
                     emailAddress: 'event-test-admin@test.com',
                     password: 'test123',
-                    roleIds: [testRoleId],
+                    roleAssignments: [{ roleId: testRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             administratorId = createAdministrator.id;
+            administratorUserId = createAdministrator.user.id;
             expect(administratorId).toBeDefined();
         });
 
@@ -298,9 +302,9 @@ describe('Entity event updated state', () => {
         });
 
         // OSS-751 — since the RoleAssignment model the User entity no longer carries a `roles`
-        // relation, so the role change cannot be read off the AdministratorEvent entity. The
-        // change itself is reported by the channel-scoped RoleAssignmentEvent.
-        it('emits post-update entity when roles are changed', async () => {
+        // relation, so a role change cannot be read off the AdministratorEvent entity. It is
+        // reported by the scoped RoleAssignmentEvent.
+        it('emits a RoleAssignmentEvent when roles are assigned', async () => {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'event-test-role-2',
@@ -310,32 +314,25 @@ describe('Entity event updated state', () => {
             });
             const secondRoleId = createRole.id;
 
-            const eventPromise = firstValueFrom(eventBus.ofType(AdministratorEvent));
             const assignedPromise = firstValueFrom(
-                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'assigned')),
+                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'created')),
             );
 
-            await adminClient.query(updateAdministratorDocument, {
+            await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    id: administratorId,
-                    roleIds: [testRoleId, secondRoleId],
+                    userId: administratorUserId,
+                    assignments: [{ roleId: secondRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 
-            const event = await eventPromise;
-
-            expect(event.type).toBe('updated');
-            expect(`T_${event.entity.id}`).toBe(administratorId);
-
             const assigned = await assignedPromise;
-            expect(assigned.user.id).toEqual(event.entity.user.id);
+            expect(`T_${assigned.user.id}`).toBe(administratorUserId);
             expect(
-                assigned.assignments.map(a => ({
+                assigned.entity.map(a => ({
                     roleId: `T_${a.roleId}`,
-                    storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
-                    sellerId: a.scope.sellerId,
+                    storeId: a.storeId != null ? `T_${a.storeId}` : null,
+                    sellerId: a.sellerId ?? null,
                 })),
-                // roleIds assign globally in the default Channel
             ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);
         });
     });

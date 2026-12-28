@@ -28,7 +28,7 @@ Search your project and plugins for each pattern:
 rg -n "orderTaxCalculationStrategy|OrderTaxCalculationStrategy|calculateOrderTotals\(|calculateTaxSummary\("
 rg -n "calculateShippingLineTaxLines|calculateSurchargeTaxLines|calculateLinePrices\("
 rg -n "\.listPrice =|\.listPriceIncludesTax =|addAdjustment\(|clearAdjustments\(|\.adjustments ="
-rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\("
+rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\(|applyPriceAdjustmentsIfStale"
 rg -n "subTotal|surcharges" -g "*.ts" -g "*.sql" -g "*.graphql"
 rg -n "shippingMethod\." -g "*.ts" -g "*.tsx" -g "*.graphql"
 rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
@@ -38,10 +38,11 @@ rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
 |---|---|
 | `orderTaxCalculationStrategy`, `OrderTaxCalculationStrategy`, `calculateOrderTotals(`, `calculateTaxSummary(` | See [Order totals and tax strategies](#order-totals-and-tax-strategies). Vendure refuses to start until it is changed. |
 | `calculateShippingLineTaxLines`, `calculateSurchargeTaxLines`, an `amount` returned from `TaxLineCalculationStrategy.calculate()` | See [Tax amounts from 3.9](#tax-amounts-from-39). |
-| `calculateLinePrices(` | It is now called with every line of the Order. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| `calculateLinePrices(` | Move it into an `OrderPricingStrategy` layer that passes the prices to the default strategy as `linePrices`. See [Line prices from an external system](#line-prices-from-an-external-system). |
 | Writes to `listPrice`, `adjustments` or a price field, `addAdjustment(`, `clearAdjustments(` | See [Code that writes prices](#code-that-writes-prices). |
 | `itemDistribution`, `OrderCalculator`, `ApplyPriceAdjustmentsOptions` | See [Promotions](/developer-guide/migrating-from-v3/breaking-api-changes#promotions) and [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals). |
 | `applyPriceAdjustments(` | `OrderService.applyPriceAdjustments()` still works, but is deprecated. Call `OrderService.repriceOrder()` with the reason for the run, as in [Code that writes prices](#code-that-writes-prices). |
+| `applyPriceAdjustmentsIfStale(` | Renamed to `OrderService.repriceOrderIfStale()`, with the same arguments. |
 | `subTotal` in code, reports or SQL on Orders with surcharges | See [`subTotal` no longer includes surcharges](#subtotal-no-longer-includes-surcharges). |
 | `shippingMethod.` on a ShippingLine | It can be `null`. See [Shipping options](/developer-guide/migrating-from-v3/breaking-api-changes#shipping-options). |
 | An `OrderProcess` that refuses `ArrangingPayment` for a tax line without an `amount` | Remove it. See [Checkout](#checkout). |
@@ -169,17 +170,33 @@ Code that sums the adjustments or the tax of a line keeps working. If you show a
 
 ## Code that writes prices
 
-In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. TypeScript doesn't catch this, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
+In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. `OrderLine.addAdjustment()` and `ShippingLine.addAdjustment()` are removed in v4, so a call to them fails to compile. TypeScript doesn't catch a write to a field such as `listPrice` or `adjustments`, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
 
 Change what the customer asked for instead, and let Vendure price the Order:
 
 | v3 code | v4 |
 |---|---|
 | Sets `line.listPrice` to a custom price | Return the price from an [`OrderItemPriceCalculationStrategy`](/reference/typescript-api/orders/order-item-price-calculation-strategy/), for example from a custom field of the line. |
-| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or return the discount from `calculateLinePrices()` as a line adjustment. |
-| Adds a fee or a deposit to a line | Return it as a charge from `calculateLinePrices()`, or add it from an `OrderPricingStrategy` layer. |
+| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or pass the discount as an adjustment of the line's entry in `linePrices`. |
+| Adds a fee or a deposit to a line | Pass it as a charge of the line's entry in `linePrices`, or add it from an `OrderPricingStrategy` layer. |
 | Adds a fee to the Order | `OrderService.addSurchargeToOrder()`, before the Order moves to `ArrangingPayment`. |
-| Changes an input and saves the Order | Change the input, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves it. |
+| Changes an input and saves the Order | Change the input and save it, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves the prices. It does not save the Order's custom fields, addresses or Customer, and returns the Order as loaded from the database, so an unsaved change to one of these is lost without an error. |
+
+## Line prices from an external system
+
+In 3.9, an OrderItemPriceCalculationStrategy could implement `calculateLinePrices()` to price whole lines in an external system. v4 removes that method, with its types `LinePriceCalculationInput`, `LinePriceResult`, `LinePriceAdjustment` and `LinePriceCharge`. The OrderItemPriceCalculationStrategy prices units only. Ask the external system in an `OrderPricingStrategy` layer instead, and pass its answers to the default strategy as `OrderPricingInput.linePrices`:
+
+| 3.9 | v4 |
+|---|---|
+| `calculateLinePrices(ctx, order, lines)` | `priceOrder(ctx, input)` of a layer, which calls `this.inner.priceOrder(ctx, { ...input, linePrices })` |
+| A result per line, in the order of `lines`, or `undefined` | An [`ExternalLinePrice`](/reference/typescript-api/orders/external-line-price/) per line that the system prices, with the `orderLineId` of the line. A line without one is priced by `calculateUnitPrice()`. |
+| `LinePriceResult` with `adjustments` and `charges` | The same fields on `ExternalLinePrice` |
+
+The default strategy decides which lines it prices: every line of an Order that isn't placed, every line of a placed Order whenever a line changes, and only the changed lines in an order modification. A layer can pass the prices of every line. The discounts and charges of an entry stay on the line until the line is priced again, also through a modification that doesn't change the line. A line priced again without an entry, for example while the system is unavailable, loses them.
+
+The orders that 3.9 priced keep their line prices. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system) for an example.
+
+Vendure runs the pricing strategy on every pricing run, and one request can price an Order more than once with the same inputs. A layer that asks an external system should cache the answers, for example in the `RequestContextCacheService` with `input.fingerprint` as the key. See [`OrderPricingInput.fingerprint`](/reference/typescript-api/orders/order-pricing-strategy/#orderpricinginput) for an example.
 
 ## Checkout
 
@@ -201,7 +218,7 @@ Storefronts can read `Order.pricingStatus` and `Order.pricingProblems` to tell t
 
 ## Migrating the order data
 
-The v4 migration adds the new price columns and fills them for every existing Order. It's done by [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot/), which `vendure migrate generate` writes into a migration of its own. See [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations) for the order of the generated migrations.
+The v4 migration adds the new price columns and fills them for every existing Order. It's done by [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot/), which `npx vendure migrate upgrade run` writes into a migration of its own. See [Database migration](/developer-guide/migrating-from-v3/database-migration#the-migrations-the-command-writes) for the order of the generated migrations.
 
 ### What the backfill writes
 
@@ -210,32 +227,56 @@ The v4 migration adds the new price columns and fills them for every existing Or
 - **`subTotal` gets the v4 meaning** on every Order: the lines only.
 - **The Orders are marked.** Their `pricingStatus` is `final`, and their `pricingMeta` is `{ source: 'v3-backfill' }`, or `{ source: 'v3-import' }` for an imported Order.
 - **Cancellations get a value.** 3.9's `CancellationLine` rows get their v4 values, and rows are created for units cancelled before 3.9.
-- **Broken data is written as it is, and counted.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result.
+- **Broken data is written as it is, and reported.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result. A warning lists each rule that is broken, how often, some of the Orders, and what it means. See [Orders that break a rule of the snapshot](#orders-that-break-a-rule-of-the-snapshot).
+- **Rows of no Order get their values too.** v3 can leave an order line, a shipping line or a surcharge behind whose `orderId` is NULL, for example when a line is removed from a cart. The backfill computes their price columns from the row's own list price, adjustments and tax lines, so that the constraints migration can make the columns NOT NULL. The result counts them in `detachedOrderLines`, `detachedShippingLines` and `detachedSurcharges`. The upgrade never deletes such rows. If you don't need them, delete them yourself.
+
+### Orders that break a rule of the snapshot
+
+The backfill reports the rules by a code:
+
+| Code | The stored values |
+| --- | --- |
+| `I1` | An amount is not a whole number of minor units. |
+| `I2` | The tax lines do not add up to the difference between the net and the gross price. |
+| `I3` | A promotion raises the price: its action returned a positive amount. |
+| `I4` | The total is not the sum of its parts. |
+| `I5` | The tax summary does not add up to the tax of the Order. |
+| `I7` | A line, or the whole Order, is worth less than 0. |
+| `C1`, `C2` | A cancellation is worth less than 0, or its parts do not add up to its value. |
+
+v4 can read these Orders. It checks the rules `I1` to `I7` again each time it prices an Order, and stores nothing when one is broken: the request fails with an `OrderPricingValidationError`. A placed Order is only priced again when you modify it. An open cart is priced on every change, so what matters is whether your config still causes the problem:
+
+- **`I3`** needs a change before v4 takes orders. Look for a promotion action whose `execute()` can return a positive amount, such as one that adds a fee. v3 accepted that. In v4, every change of a cart that the action applies to fails. Return 0 or a negative amount, and add a fee as a surcharge, or as a charge in an [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy).
+- **`I7`** on an open cart comes from a surcharge or a price that takes off more than the cart is worth. v4 refuses it in the same way.
+- **The others** come from how v3 rounded or stored the values. v4 computes these values again when it prices the Order.
 
 ### Imported orders
 
-An Order imported from another platform often has a stored `shipping` and no shipping line. Pass `isImportedOrder` to the backfill to say which Orders are imported, for example from a custom field. Without it, an Order with a stored `shipping` and no shipping line counts as imported. An imported Order:
+An Order imported from another platform often has a stored `shipping` and no shipping line. Pass `isImportedOrder` to the backfill to say which Orders are imported, for example from a custom field. Set `"importedOrders": "none"` in `vendure-v4-upgrade.json` if none is imported, and the generated migration passes `isImportedOrder: () => false`. For a rule, edit the call in the generated migration. Without it, an Order with a stored `shipping` and no shipping line counts as imported. An imported Order:
 
 - gets a shipping line with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Its price is fixed: later pricing runs keep it. The GraphQL field `ShippingLine.shippingMethod` is nullable for this reason;
 - puts any other difference into one "Imported order difference" surcharge, never a rounding one.
 
 ### The 3.8 rescale check
 
-Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the item promotions of lines that were partly cancelled before 3.8. The data can't show whether it ran. When the database has such a line, the backfill stops until you pass `v38RescaleRan: true` or `false`. The generated migration includes the option, commented out, when it is needed. On a shop that never ran 3.8, pass `false`.
+Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the item promotions of lines that were partly cancelled before 3.8. The data can't show whether it ran. When the database has such a line, the backfill stops until you pass `v38RescaleRan: true` or `false`. `npx vendure migrate upgrade preview` reports it as the decision `decision-v38-rescale-ran`, and `generate` and `run` write nothing until you set `v38RescaleRan` in `vendure-v4-upgrade.json`. On a shop that never ran 3.8, set `false`.
 
 ### Previewing the backfill
 
-Before you migrate production, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
+`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the order lines, shipping lines and surcharges of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
+
+To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
 
 - the number of Orders to backfill, and of imported Orders;
+- the number of order lines, shipping lines and surcharges that belong to no Order, which the backfill also fills (`result.detachedOrderLines`, `result.detachedShippingLines` and `result.detachedSurcharges`);
 - each Order that would get a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge, with counts by size;
-- each Order whose stored values break a rule of the snapshot;
+- each Order whose stored values break a rule of the snapshot, in `result.violationOrders`, with counts in `result.violations`;
 - the estimated time of the backfill, measured on a sample of 20,000 Orders that it writes and rolls back.
 
-The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, change the generated backfill migration to call the preview and stop:
+The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, run `npx vendure migrate upgrade generate`, then change the generated backfill migration to call the preview and stop:
 
 ```ts
-import { previewOrderPricingBackfill } from '@vendure/core';
+import { previewOrderPricingBackfill } from '@vendure/core/upgrade';
 
 // In the up() of <timestamp>-v4-upgrade-order-pricing-backfill.ts, on the copy only
 const preview = await previewOrderPricingBackfill(queryRunner, { v38RescaleRan: true });
@@ -244,7 +285,7 @@ console.log(preview.result.differenceSurcharges, preview.result.violationOrders)
 throw new Error('Preview only');
 ```
 
-Then run `npx vendure migrate run` against the copy. The migrations before the backfill run, the preview prints its report, and the run stops. Throw the copy away afterwards, and undo the change to the migration.
+Then run `npx vendure migrate upgrade run` against the copy. The migrations before the backfill run, the preview prints its report, and the run stops. Throw the copy away afterwards, and undo the change to the migration.
 
 **Done when:** you know how long the backfill takes, you have checked the Orders that get a "v3 migration difference" surcharge, and you have chosen `isImportedOrder` and `v38RescaleRan`.
 
@@ -256,7 +297,7 @@ Most of the time is spent writing. As a guide, a production database of 784,369 
 
 ### With `synchronize: true`
 
-Vendure refuses to synchronize a database that has v3 Orders, because synchronizing would add the new columns with totals of 0. Set `synchronize` to `false` for the upgrade and run the migration. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
+Vendure refuses to synchronize a database that has v3 Orders, because synchronizing would add the new columns with totals of 0. Set `synchronize` to `false` for the upgrade and run `npx vendure migrate upgrade run`. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
 
 ## Startup checks
 
@@ -284,3 +325,4 @@ See the [v4 upgrade plugin](https://docs.vendure.io/reference/core-plugins/v4-up
 - [ ] Promotion actions return zero or a negative amount, and don't read `data.itemDistribution`.
 - [ ] A fee is added before the move to `ArrangingPayment`.
 - [ ] A strategy that can fail returns an `estimate`, rather than letting the customer pay a price it couldn't confirm.
+- [ ] A strategy that asks an external system caches the answers, for example by `input.fingerprint`, because Vendure doesn't skip a run with the same inputs. A cached failure is returned for the rest of the request unless the strategy catches it and removes the entry.

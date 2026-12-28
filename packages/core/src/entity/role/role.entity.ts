@@ -2,11 +2,12 @@ import { Permission } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { AfterLoad, Column, Entity } from 'typeorm';
 
+import { LEGACY_PERMISSIONS } from '../../common/legacy-permissions';
 import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomRoleFields } from '../custom-entity-fields';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -32,7 +33,7 @@ import { Store } from '../store/store.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class Role extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<Role>) {
@@ -68,14 +69,4 @@ export class Role extends VendureEntity implements HasCustomFields, Owned {
     }
 }
 
-/**
- * The permissions of v3 which v4 has renamed, and their new names.
- *
- * @internal
- */
-export const LEGACY_PERMISSIONS: ReadonlyMap<string, Permission> = new Map([
-    ['CreateChannel', Permission.CreateStore],
-    ['ReadChannel', Permission.ReadStore],
-    ['UpdateChannel', Permission.UpdateStore],
-    ['DeleteChannel', Permission.DeleteStore],
-]);
+export { LEGACY_PERMISSIONS };

@@ -2,13 +2,13 @@
 title: "CountryService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/country.service.ts" sourceLine="41" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/country.service.ts" sourceLine="43" packageName="@vendure/core" />
 
 Contains methods relating to [Country](/reference/typescript-api/entities/country#country) entities.
 
 ```ts title="Signature"
 class CountryService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, translator: TranslatorService, taxRateService: TaxRateService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, translator: TranslatorService, taxRateService: TaxRateService, customFieldRelationService: CustomFieldRelationService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Country>, relations: RelationPaths<Country> = []) => Promise<PaginatedList<Translated<Country>>>;
     findOne(ctx: RequestContext, countryId: ID, relations: RelationPaths<Country> = []) => Promise<Translated<Country> | undefined>;
     findAllAvailable(ctx: RequestContext) => Promise<Array<Translated<Country>>>;

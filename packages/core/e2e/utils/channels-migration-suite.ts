@@ -1,7 +1,9 @@
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
+import { StoreService, TransactionalConnection, VendureConfig } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+import { assertOrderStoresMigrated } from '@vendure/core/dist/migration-utils/v4_0_order_stores';
 import {
     buildChannelsMigrationReport,
-    StoreService,
     ChannelsMigrationOptions,
     ChannelsMigrationReport,
     ChannelsMigrationResult,
@@ -9,11 +11,7 @@ import {
     prepareChannelsMigration,
     previewChannelsMigration,
     removeLegacyChannelTables,
-    TransactionalConnection,
-    VendureConfig,
-} from '@vendure/core';
-import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
-import { assertOrderStoresMigrated } from '@vendure/core/dist/migration-utils/v4_0_order_stores';
+} from '@vendure/core/upgrade';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

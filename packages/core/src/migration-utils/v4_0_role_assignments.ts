@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
-// This one-time v4.0 migration helper must remain exported indefinitely: user migrations
-// import it directly, so removing the export would break compilation of any committed
-// migration that calls it. The guards against the already-migrated state make it a safe no-op
+// This one-time v4.0 migration helper is exported from `@vendure/core/upgrade` for all of 4.x:
+// user migrations import it directly, so removing the export would break compilation of any
+// committed migration that calls it. It is removed in 5.0. The guards against the already-migrated state make it a safe no-op
 // once the migration has run. The InitializerService also runs its checks on bootstrap, to
 // refuse to start on a database which still holds unmigrated grants.
 import {
@@ -10,41 +10,23 @@ import {
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import { chunk } from '@vendure/common/lib/shared-utils';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner, Table } from 'typeorm';
 
-import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
+import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 // Imported from here by other helpers
 export { escTable, qualifiedTableName };
 
 const MIGRATION_GUIDE_URL =
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/role-assignments';
-
-/**
- * @description
- * Where {@link migrateRoleAssignmentData} puts the v3 grants on the default Channel:
- *
- * - `'global'`: as global assignments, which hold in every Store, including Stores created
- *   later, and for the operations which apply only globally, such as editing global entities.
- *   In v3 the default Channel saw the data of every Channel, so this is the closest match. It
- *   widens those Administrators to the Stores their Roles were not granted in. This is the
- *   default.
- * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
- *   Administrator keeps exactly the Stores they had, but loses the operations which apply only
- *   globally.
- *
- * {@link previewRoleAssignmentMigration} lists the Administrators this applies to.
- *
- * @docsCategory migration
- * @docsPage migrateRoleAssignmentData
- * @since 4.0.0
- */
-export type DefaultChannelAssignments = 'store' | 'global';
 
 /**
  * @description
@@ -120,8 +102,9 @@ export interface RoleAssignmentMigrationOptions {
  * Finally the helper records when the copy ran, and the `defaultChannelAssignments` option it
  * ran with, in the `role_assignment_migration` table, which {@link removeLegacyRoleData} reads.
  *
- * The legacy tables are left as they are, so v3 servers keep working during a rolling
- * deployment, and v4 servers can change role assignments straight away. Once no
+ * The legacy tables are left as they are, so v3 servers can serve anonymous catalog reads during
+ * a rolling deployment (writes by v3 servers are not supported), and v4 servers can change role
+ * assignments straight away. Once no
  * v3 server or worker is running, call {@link removeLegacyRoleData}, in the same migration
  * if you stop v3 before migrating, or in a later deployment otherwise.
  *
@@ -143,7 +126,7 @@ export interface RoleAssignmentMigrationOptions {
  *     migrateRoleAssignmentData,
  *     narrowApiKeyRoleAssignments,
  *     removeLegacyRoleData,
- * } from '\@vendure/core';
+ * } from '\@vendure/core/upgrade';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -271,7 +254,7 @@ export async function migrateRoleAssignmentData(
  *
  * ```ts
  * import { MigrationInterface, QueryRunner } from 'typeorm';
- * import { removeLegacyRoleData } from '\@vendure/core';
+ * import { removeLegacyRoleData } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyRoleData1234567891 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -749,7 +732,7 @@ async function getRecordedOption(queryRunner: QueryRunner): Promise<DefaultChann
     return rows[0]?.option === 'global' ? 'global' : 'store';
 }
 
-const DELETE_BATCH_SIZE = 500;
+const DELETE_BATCH_SIZE = IN_LIST_CHUNK_SIZE;
 
 /**
  * Deletes the rows which {@link migrateRoleAssignmentData} copied and the legacy tables no
@@ -773,8 +756,8 @@ async function deleteRevokedRoleAssignments(
     const rows: Array<{ id: string | number }> = await queryRunner.query(
         `SELECT g.${esc('id')} AS ${esc('id')} FROM (${revokedQuery}) g`,
     );
-    for (let i = 0; i < rows.length; i += DELETE_BATCH_SIZE) {
-        const idLiterals = rows.slice(i, i + DELETE_BATCH_SIZE).map(row => toIdLiteral(row.id));
+    for (const batch of chunk(rows, DELETE_BATCH_SIZE)) {
+        const idLiterals = batch.map(row => toIdLiteral(row.id));
         await queryRunner.query(
             `DELETE FROM ${escTable(queryRunner, t.roleAssignment)} WHERE ${esc('id')} IN (${idLiterals.join(', ')})`,
         );
@@ -855,12 +838,11 @@ export async function assertRoleAssignmentDataMigrated(queryRunner: QueryRunner)
         return;
     }
     const t = getTableNames(queryRunner);
-    throw new Error(
+    throw new V4DataMigrationRefusal(
         `The pre-v4 ${t.userRoles} table still holds role grants, so they have not been ` +
             `migrated to the ${t.roleAssignment} table, or the migration did not finish. Run ` +
             'migrateRoleAssignmentData() from a database migration before starting Vendure v4, ' +
-            'after migrateChannelsToStores(). With dbConnectionOptions.synchronize enabled, Vendure ' +
-            `runs it on startup instead. See ${MIGRATION_GUIDE_URL}`,
+            `after migrateChannelsToStores(). See ${MIGRATION_GUIDE_URL}`,
     );
 }
 
@@ -870,48 +852,6 @@ export async function assertRoleAssignmentDataMigrated(queryRunner: QueryRunner)
  */
 export function hasLegacyRoleTables(queryRunner: QueryRunner): Promise<boolean> {
     return queryRunner.hasTable(getTableNames(queryRunner).userRoles);
-}
-
-/**
- * Called on bootstrap, after the Stores of the Channels have been checked or written (see
- * `ensureStoreMirrorInSync`). With `synchronize` enabled there is no migration to call
- * {@link migrateRoleAssignmentData} and {@link removeLegacyRoleData} from, so unmigrated
- * pre-v4 grants are migrated here, both steps in one transaction, with the default
- * `defaultChannelAssignments` option. Otherwise this is {@link assertRoleAssignmentDataMigrated}.
- *
- * @returns whether a migration ran.
- */
-export async function ensureRoleAssignmentDataMigrated(
-    queryRunner: QueryRunner,
-    options: { synchronize: boolean },
-): Promise<boolean> {
-    if (!options.synchronize) {
-        await assertRoleAssignmentDataMigrated(queryRunner);
-        return false;
-    }
-    if (!(await hasUnmigratedRoleGrants(queryRunner))) {
-        return false;
-    }
-    await queryRunner.startTransaction();
-    try {
-        await migrateRoleAssignmentData(queryRunner);
-        // Keys keep no more reach than they had. The legacy tables are still there, which the
-        // narrowing needs. The schema sync leaves the api_key_channels_channel table in place
-        // although no entity maps it any more. If it is gone, the narrowing throws, and startup
-        // is refused while key Users hold assignments which could not be narrowed.
-        await narrowApiKeyRoleAssignments(queryRunner);
-        await removeLegacyRoleData(queryRunner);
-        await queryRunner.commitTransaction();
-        return true;
-    } catch (e: unknown) {
-        await queryRunner.rollbackTransaction();
-        // The server and the worker bootstrap at the same time. If the other process
-        // migrated first, this one failed on its drop step and has nothing left to do.
-        if (!(await hasUnmigratedRoleGrants(queryRunner))) {
-            return false;
-        }
-        throw e;
-    }
 }
 
 async function hasUnmigratedRoleGrants(queryRunner: QueryRunner): Promise<boolean> {

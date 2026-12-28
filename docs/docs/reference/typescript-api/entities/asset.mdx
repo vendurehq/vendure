@@ -2,7 +2,7 @@
 title: "Asset"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="33" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="30" packageName="@vendure/core" />
 
 An Asset represents a file such as an image which can be associated with certain other entities
 such as Products.
@@ -35,7 +35,7 @@ class Asset extends VendureEntity implements Taggable, Owned, HasCustomFields, T
     featuredInProducts?: Product[];
     @Column(type => CustomAssetFields)
     customFields: CustomAssetFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>;
+    getStoreCustomFields(ctx: RequestContext, options?: StoreCustomFieldsOptions<CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>;
     @OneToMany(type => AssetTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Asset>>;
 }
@@ -139,13 +139,13 @@ class Asset extends VendureEntity implements Taggable, Owned, HasCustomFields, T
 <MemberInfo kind="property" type={`CustomAssetFields`}   />
 
 
-### getChannelCustomFields
+### getStoreCustomFields
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/store-custom-fields-options#storecustomfieldsoptions'>StoreCustomFieldsOptions</a><CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>`}  since="4.0.0"  />
 
 Returns the values of the Asset's Store-scoped custom fields in a Store, or `undefined` if
 it is not assigned to that Store. An Asset loaded with a RequestContext already has the
-values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+values of its Store on `customFields`: see `StoreCustomFieldService.getStoreCustomFields`for when to use this method, and its options.
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>>>`}   />

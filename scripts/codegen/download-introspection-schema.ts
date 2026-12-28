@@ -61,7 +61,7 @@ export async function downloadIntrospectionSchema(apiType: 'shop' | 'admin'): Pr
             config: runtimeConfig,
             typePaths: apiType === 'admin' ? VENDURE_ADMIN_API_TYPE_PATHS : VENDURE_SHOP_API_TYPE_PATHS,
             typesLoader,
-            apiType: apiType,
+            apiType,
         });
         const fileName = `schema-${apiType}.json`;
         const outFile = path.join(process.cwd(), fileName);

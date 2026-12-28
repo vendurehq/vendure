@@ -15,7 +15,7 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
+import { chunk, compareIds, getGraphQlInputName, uniqueIds } from '@vendure/common/lib/shared-utils';
 import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
@@ -27,7 +27,9 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { applyOwnerFilter } from '../../connection/owner-filter';
+import { isUniqueViolation } from '../../connection/db-errors';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
+import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -39,6 +41,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import {
@@ -46,27 +49,22 @@ import {
     isGlobalDefaultPriceList,
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
 import { ListingService } from './listing.service';
 import { ProductVariantService } from './product-variant.service';
 
-/** Maximum rows per bulk upsert statement. */
-const UPSERT_ENTRIES_MAX_CHUNK_SIZE = 200;
-/** Upper bound on bound parameters per upsert statement across Postgres, MySQL and SQLite. */
-const UPSERT_ENTRIES_MAX_PARAMS = 2000;
 /** Maximum IDs per `IN (...)` query. */
-const ID_CHUNK_SIZE = 500;
+const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** Maximum changes which `saveEntryChanges()` checks and saves together, as a buyer price preview does. */
 const MAX_ENTRY_CHANGES = 50;
 
 /**
  * @description
  * Checks the custom fields of an entry which `PriceListService.saveEntryChanges()` writes, as the
- * Admin API checks them for `upsertPriceListEntries`. Throws a `UserInputError` for an invalid value.
+ * Admin API checks the custom fields of a create input. Throws a `UserInputError` for an invalid value.
  *
  * @docsCategory services
  * @since 4.0.0
@@ -108,7 +106,8 @@ interface EntryChange {
     minQuantity: number;
     /** Only for an upsert */
     entry?: CreatePriceListEntryInput & { minQuantity: number };
-    expected: PriceListEntryExpectationInput;
+    /** Absent for a change which writes whatever entry the cell holds */
+    expected?: PriceListEntryExpectationInput | null;
 }
 
 interface CheckedEntryChanges {
@@ -163,6 +162,7 @@ export class PriceListService {
         private productVariantService: ProductVariantService,
         private listingService: ListingService,
         private requestContextCache: RequestContextCacheService,
+        private entityLoader: EntityLoaderService,
         private configService: ConfigService,
     ) {}
 
@@ -180,7 +180,6 @@ export class PriceListService {
             .build(PriceList, options, {
                 ctx,
                 relations: Array.from(new Set([...(relations ?? []), 'markets', 'targets'])),
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
@@ -200,14 +199,25 @@ export class PriceListService {
 
     /**
      * @description
+     * Returns the Markets that the list names. A list which names none applies in every Market of
+     * its currency.
+     *
+     * @since 4.0.0
+     */
+    async getMarkets(ctx: RequestContext, list: PriceList): Promise<Market[]> {
+        if (list.markets) {
+            return list.markets;
+        }
+        return this.getMarketsLoader(ctx).load(list.id);
+    }
+
+    /**
+     * @description
      * Returns the ids of the Markets that the list names. A list which names none applies in every
      * Market of its currency.
      */
     async getMarketIds(ctx: RequestContext, list: PriceList): Promise<ID[]> {
-        if (list.markets) {
-            return list.markets.map(market => market.id);
-        }
-        return this.getMarketIdsLoader(ctx).load(list.id);
+        return (await this.getMarkets(ctx, list)).map(market => market.id);
     }
 
     /**
@@ -275,7 +285,7 @@ export class PriceListService {
             where: { productVariantId },
         });
         qb.innerJoinAndSelect(`${qb.alias}.priceList`, 'entryPriceList');
-        const owners = getReadableOwners(ctx);
+        const owners = getReadScope(ctx).owners;
         if (owners) {
             applyOwnerFilter(qb, owners, 'entryPriceList');
         }
@@ -298,24 +308,28 @@ export class PriceListService {
      * @since 4.0.0
      */
     async getEntryPriceList(ctx: RequestContext, entry: PriceListEntry): Promise<PriceList | undefined> {
-        return entry.priceList ?? (await this.getEntryPriceListLoader(ctx).load(entry.priceListId));
+        if (entry.priceList) {
+            return entry.priceList;
+        }
+        const priceList = await this.entityLoader
+            .byId(ctx, PriceList, { relations: { markets: true, targets: true } })
+            .load(entry.priceListId);
+        return priceList && isReadableOwned(ctx, priceList) ? priceList : undefined;
     }
 
-    private getMarketIdsLoader(ctx: RequestContext): DataLoader<ID, ID[], string> {
+    private getMarketsLoader(ctx: RequestContext): DataLoader<ID, Market[], string> {
         return this.requestContextCache.get(
             ctx,
-            'PriceListService.marketIdsLoader',
+            'PriceListService.marketsLoader',
             () =>
-                new DataLoader<ID, ID[], string>(
+                new DataLoader<ID, Market[], string>(
                     async priceListIds => {
                         const lists = await this.connection.getRepository(ctx, PriceList).find({
                             where: { id: In([...priceListIds]) },
                             relations: { markets: true },
-                            select: { id: true, markets: { id: true } },
+                            select: { id: true },
                         });
-                        const byId = new Map(
-                            lists.map(l => [String(l.id), (l.markets ?? []).map(m => m.id)]),
-                        );
+                        const byId = new Map(lists.map(l => [String(l.id), l.markets ?? []]));
                         return priceListIds.map(id => byId.get(String(id)) ?? []);
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
@@ -363,30 +377,6 @@ export class PriceListService {
                             variants.filter(v => v.deletedAt == null).map(v => [String(v.id), v]),
                         );
                         return variantIds.map(id => byId.get(String(id)));
-                    },
-                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
-                ),
-        );
-    }
-
-    private getEntryPriceListLoader(ctx: RequestContext): DataLoader<ID, PriceList | undefined, string> {
-        return this.requestContextCache.get(
-            ctx,
-            'PriceListService.entryPriceListLoader',
-            () =>
-                new DataLoader<ID, PriceList | undefined, string>(
-                    async priceListIds => {
-                        const lists = await this.connection.getRepository(ctx, PriceList).find({
-                            where: { id: In([...priceListIds]) },
-                            relations: { markets: true, targets: true },
-                        });
-                        const byId = new Map<string, PriceList>();
-                        for (const list of lists) {
-                            if (isReadableOwned(ctx, list)) {
-                                byId.set(String(list.id), list);
-                            }
-                        }
-                        return priceListIds.map(id => byId.get(String(id)));
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
                 ),
@@ -522,123 +512,6 @@ export class PriceListService {
 
     /**
      * @description
-     * Creates or updates entries of a list. An entry is identified by its variant and
-     * `minQuantity`: an existing one is updated, and any other is created. Each variant must be one
-     * that the list's owner can price: a global variant, or, for a Store's list, one of the Store's
-     * own.
-     */
-    async upsertEntries(
-        ctx: RequestContext,
-        priceListId: ID,
-        inputs: CreatePriceListEntryInput[],
-    ): Promise<PriceListEntry[]> {
-        const list = await this.getEditableOrThrow(ctx, priceListId);
-        const entries = inputs.map(input => ({ ...input, minQuantity: input.minQuantity ?? 1 }));
-        assertPriceListEntryRules({ isBase: list.isBase, isGlobal: isGlobalList(list) }, entries);
-        const uniqueVariantIds = deduplicateIds(entries.map(e => e.productVariantId));
-        await this.assertVariantsAllowed(ctx, list, uniqueVariantIds);
-        if (!entries.length) {
-            await this.eventBus.publish(new PriceListEntryEvent(ctx, list, [], 'upserted'));
-            return [];
-        }
-
-        const repository = this.connection.getRepository(ctx, PriceListEntry);
-        const scalarCustomFieldColumns = getScalarCustomFieldColumns(repository);
-        const hasCustomFieldInput =
-            scalarCustomFieldColumns.length > 0 && entries.some(e => e.customFields != null);
-        // Only pre-load existing rows when scalar custom fields are being written, so partial
-        // customFields inputs (or entries without customFields in a mixed batch) merge with
-        // existing values rather than overwriting them with NULL.
-        const existingByKey = hasCustomFieldInput
-            ? await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds)
-            : new Map<string, PriceListEntry>();
-
-        const now = new Date();
-        const payloads: Array<DeepPartial<PriceListEntry>> = entries.map(input => {
-            const isFixed = input.type === PriceListEntryType.FIXED_PRICE;
-            const payload: DeepPartial<PriceListEntry> = {
-                priceListId: list.id,
-                productVariantId: input.productVariantId,
-                minQuantity: input.minQuantity,
-                type: input.type,
-                price: isFixed ? input.price : null,
-                percentage: isFixed ? null : input.percentage,
-                updatedAt: now,
-            };
-            if (hasCustomFieldInput) {
-                const match = existingByKey.get(entryKey(input.productVariantId, input.minQuantity));
-                const mergedCustomFields = mergeScalarCustomFields(
-                    scalarCustomFieldColumns,
-                    match?.customFields as Record<string, any> | undefined,
-                    input.customFields as Record<string, any> | undefined,
-                );
-                if (mergedCustomFields) {
-                    payload.customFields = mergedCustomFields;
-                }
-            }
-            return payload;
-        });
-
-        const columnsPerRow = 7 + (hasCustomFieldInput ? scalarCustomFieldColumns.length : 0);
-        const upsertChunkSize = Math.min(
-            UPSERT_ENTRIES_MAX_CHUNK_SIZE,
-            Math.max(1, Math.floor(UPSERT_ENTRIES_MAX_PARAMS / columnsPerRow)),
-        );
-        for (const chunk of chunkArray(payloads, upsertChunkSize)) {
-            await repository.upsert(chunk as any, ['priceListId', 'productVariantId', 'minQuantity']);
-        }
-
-        const savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
-        const saved: PriceListEntry[] = [];
-        for (const input of entries) {
-            const entry = savedByKey.get(entryKey(input.productVariantId, input.minQuantity));
-            if (!entry) {
-                throw new Error(
-                    `Upserted PriceListEntry not found for variant ${String(input.productVariantId)} and minQuantity ${input.minQuantity}`,
-                );
-            }
-            if (input.customFields) {
-                await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
-                if (this.setsRelationCustomField(input.customFields)) {
-                    // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
-                    // seconds, so the entry gets the updatedAt of the upsert back
-                    await repository.update({ id: entry.id }, { updatedAt: entry.updatedAt });
-                }
-            }
-            saved.push(entry);
-        }
-        await this.eventBus.publish(new PriceListEntryEvent(ctx, list, saved, 'upserted'));
-        return this.withVariants(ctx, saved);
-    }
-
-    /**
-     * @description
-     * Deletes the entries of the list with the given ids. Ids of other lists' entries are ignored,
-     * and if none is the list's, nothing is deleted.
-     */
-    async deleteEntries(ctx: RequestContext, priceListId: ID, ids: ID[]): Promise<DeletionResponse> {
-        const list = await this.getEditableOrThrow(ctx, priceListId);
-        const repository = this.connection.getRepository(ctx, PriceListEntry);
-        const entries: PriceListEntry[] = [];
-        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
-            entries.push(...(await repository.find({ where: { id: In(idChunk), priceListId } })));
-        }
-        if (!entries.length) {
-            return {
-                result: DeletionResult.NOT_DELETED,
-                message: ctx.translate('error.price-list-entries-not-found'),
-            };
-        }
-        const deleted = entries.map(e => new PriceListEntry(e));
-        for (const entryChunk of chunkArray(entries, ID_CHUNK_SIZE)) {
-            await repository.remove(entryChunk);
-        }
-        await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
-        return { result: DeletionResult.DELETED };
-    }
-
-    /**
-     * @description
      * Checks changes to the entries of one or more lists as `saveEntryChanges()` does, and writes
      * and publishes nothing. Like `saveEntryChanges()`, it throws if the context may not edit one of
      * the lists. A later save checks everything again, because the entries can change in between.
@@ -656,16 +529,19 @@ export class PriceListService {
 
     /**
      * @description
-     * Saves changes to the entries of one or more lists together: every change, or none. There
-     * are at most 50 changes, each to another entry, which is identified by its list, variant and
-     * `minQuantity`. An upsert writes the entry's type and amount, and the custom fields which it
-     * gives. A removal deletes the entry.
+     * Saves changes to the entries of one or more lists together: every change, or none. This is
+     * how the Admin API creates, updates and removes entries. There are at most 50 changes, each to
+     * another entry, which is identified by its list, variant and `minQuantity`. An upsert writes
+     * the entry's type and amount, and the custom fields which it gives. A removal deletes the entry,
+     * and fails if there is none.
      *
-     * Each change states the entry it is based on: none, or the `id`, `updatedAt`, `type` and
-     * amount of the entry as it was read. The entries are locked and checked in the transaction which writes them. If
-     * a change breaks a rule of its list, or an entry differs from what its change expects, nothing
-     * is saved and the failures are returned. An insert never overwrites an entry which another
-     * transaction created after the check: it fails, and nothing is saved.
+     * A change may state the entry it is based on: none, or the `id`, `updatedAt`, `type` and
+     * amount of the entry as it was read. A change which states none, as an import does, writes
+     * whatever entry the cell holds. The entries are locked and checked in the transaction which
+     * writes them. If a change breaks a rule of its list, or an entry differs from what its change
+     * expects, nothing is saved and the failures are returned. An insert never overwrites an entry
+     * which another transaction created after the check: a change which expected no entry fails,
+     * and nothing is saved. A change which stated no entry is saved again once, as an update.
      *
      * It throws, and saves nothing, if the context may not edit one of the lists. Once everything
      * is written, it publishes a {@link PriceListEntryEvent} with the upserted entries of each list,
@@ -678,6 +554,15 @@ export class PriceListService {
         input: PriceListEntryChangesInput,
         validateCustomFields?: PriceListEntryCustomFieldsValidator,
     ): Promise<SavedPriceListEntryChanges> {
+        return this.saveEntryChangesOnce(ctx, input, validateCustomFields, true);
+    }
+
+    private async saveEntryChangesOnce(
+        ctx: RequestContext,
+        input: PriceListEntryChangesInput,
+        validateCustomFields: PriceListEntryCustomFieldsValidator | undefined,
+        retryConflict: boolean,
+    ): Promise<SavedPriceListEntryChanges> {
         try {
             // Its own transaction, or a savepoint of the caller's, so that a rejected save rolls
             // back only its own writes
@@ -689,6 +574,11 @@ export class PriceListService {
                 return { saved: false, entries: [], failures: e.failures };
             }
             if (e instanceof EntryInsertConflict) {
+                if (e.change.expected == null && retryConflict) {
+                    // Another transaction created the entry after the check. A change which states
+                    // no entry replaces whichever entry there is, so a second save updates it.
+                    return this.saveEntryChangesOnce(ctx, input, validateCustomFields, false);
+                }
                 const { priceListId, productVariantId, minQuantity } = e.change;
                 const exists = await this.connection
                     .getRepository(ctx, PriceListEntry)
@@ -746,12 +636,7 @@ export class PriceListService {
                 price: isFixed ? entry.price : null,
                 percentage: isFixed ? null : entry.percentage,
             };
-            // Only the custom fields which the input gives: the others keep their values
-            const customFields = mergeScalarCustomFields(
-                scalarCustomFieldColumns,
-                undefined,
-                entry.customFields,
-            );
+            const customFields = pickScalarCustomFields(scalarCustomFieldColumns, entry.customFields);
             if (customFields) {
                 values.customFields = customFields;
             }
@@ -787,7 +672,7 @@ export class PriceListService {
         }
 
         const savedById = new Map<string, PriceListEntry>();
-        for (const idChunk of chunkArray(savedIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(savedIds, ID_CHUNK_SIZE)) {
             for (const entry of await repository.find({ where: { id: In(idChunk) } })) {
                 savedById.set(String(entry.id), entry);
             }
@@ -822,7 +707,7 @@ export class PriceListService {
             const result = await repository.insert(values as any);
             return result.identifiers[0].id;
         } catch (e) {
-            if (isUniqueConstraintViolationError(e)) {
+            if (isUniqueViolation(e)) {
                 throw new EntryInsertConflict(change, e);
             }
             throw e;
@@ -844,7 +729,7 @@ export class PriceListService {
         const changes = toEntryChanges(input);
         const lists = new Map<string, PriceList>();
         // Every list is authorized before any of its entries is read
-        for (const id of deduplicateIds(changes.map(change => change.priceListId)).sort(compareIds)) {
+        for (const id of uniqueIds(changes.map(change => change.priceListId)).sort(compareIds)) {
             lists.set(String(id), await this.getEditableOrThrow(ctx, id));
         }
 
@@ -866,7 +751,7 @@ export class PriceListService {
                 .filter(change => change.entry && idsAreEqual(change.priceListId, list.id))
                 .map(change => change.productVariantId);
             const notAllowed = new Set(
-                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds))).map(String),
+                (await this.getVariantsNotAllowed(ctx, list, uniqueIds(variantIds))).map(String),
             );
             if (!notAllowed.size) {
                 continue;
@@ -891,7 +776,7 @@ export class PriceListService {
         // A save which already fails takes no locks
         const current = await this.findCellEntries(ctx, pending, lock && failures.length === 0);
         for (const change of pending) {
-            const code = getExpectationConflict(change.expected, current.get(cellKey(change)));
+            const code = getExpectationConflict(change, current.get(cellKey(change)));
             if (code) {
                 failures.push(toFailure(ctx, change, code));
             }
@@ -982,34 +867,14 @@ export class PriceListService {
         return new Map(entries.map(entry => [cellKey(entry), entry]));
     }
 
-    private async findEntriesByVariantIds(
-        repository: Repository<PriceListEntry>,
-        priceListId: ID,
-        variantIds: ID[],
-    ): Promise<Map<string, PriceListEntry>> {
-        const byKey = new Map<string, PriceListEntry>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
-            const rows = await repository.find({
-                where: {
-                    priceListId,
-                    productVariantId: In(idChunk),
-                },
-            });
-            for (const row of rows) {
-                byKey.set(entryKey(row.productVariantId, row.minQuantity), row);
-            }
-        }
-        return byKey;
-    }
-
     /** Loads the ProductVariants of the entries in batched queries, as `ProductVariantService.findByIds()` does. */
     private async withVariants(ctx: RequestContext, entries: PriceListEntry[]): Promise<PriceListEntry[]> {
-        const ids = deduplicateIds(entries.map(e => e.productVariantId));
+        const ids = uniqueIds(entries.map(e => e.productVariantId));
         if (!ids.length) {
             return entries;
         }
         const byId = new Map<string, ProductVariant>();
-        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(ids, ID_CHUNK_SIZE)) {
             const variants = await this.productVariantService.findByIds(ctx, idChunk);
             for (const variant of variants) {
                 byId.set(String(variant.id), variant);
@@ -1167,7 +1032,7 @@ export class PriceListService {
         variantIds: ID[],
     ): Promise<Set<string>> {
         const listed = new Set<string>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const listings = await this.connection.getRepository(ctx, Listing).find({
                 where: { sellerId, productVariantId: In(idChunk) },
                 select: { id: true, productVariantId: true },
@@ -1177,15 +1042,6 @@ export class PriceListService {
             }
         }
         return listed;
-    }
-
-    private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
-        const [notAllowed] = await this.getVariantsNotAllowed(ctx, list, variantIds);
-        if (notAllowed != null) {
-            throw new UserInputError('error.price-list-entry-variant-not-allowed', {
-                productVariantId: notAllowed,
-            });
-        }
     }
 
     /**
@@ -1201,7 +1057,7 @@ export class PriceListService {
             return [];
         }
         const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const variants = await this.connection
                 .getRepository(ctx, ProductVariant)
                 .createQueryBuilder('variant')
@@ -1305,17 +1161,15 @@ function cellKey(cell: { priceListId: ID; productVariantId: ID; minQuantity: num
     return JSON.stringify([String(cell.priceListId), String(cell.productVariantId), cell.minQuantity]);
 }
 
-/** Orders numeric ids numerically, and other ids by their text. */
-function compareIds(a: ID, b: ID): number {
-    const [x, y] = [String(a), String(b)];
-    return x.length - y.length || x.localeCompare(y);
-}
-
 /**
- * An addition expects no entry and gives none of its fields. An edit or a removal expects an entry
- * and gives its id, updatedAt and type, and the price or the percentage which the type uses.
+ * A change may state no expectation. An addition expects no entry and gives none of its fields. An
+ * edit or a removal expects an entry and gives its id, updatedAt and type, and the price or the
+ * percentage which the type uses.
  */
 function isValidExpectation(change: EntryChange): boolean {
+    if (change.expected == null) {
+        return true;
+    }
     const { exists, id, updatedAt, type, price, percentage } = change.expected;
     if (!exists) {
         return (
@@ -1332,11 +1186,20 @@ function isValidExpectation(change: EntryChange): boolean {
     return type === PriceListEntryType.PERCENTAGE_DISCOUNT && percentage != null && price == null;
 }
 
-/** How the entry of a cell differs from what its change expects, if it does. */
+/**
+ * How the entry of a cell differs from what its change expects, if it does. A change without an
+ * expectation takes any entry, but a removal needs one to remove.
+ */
 function getExpectationConflict(
-    expected: PriceListEntryExpectationInput,
+    change: EntryChange,
     entry: PriceListEntry | undefined,
 ): PriceListEntryChangeFailureCode | undefined {
+    const { expected } = change;
+    if (expected == null) {
+        return change.kind === PriceListEntryChangeKind.REMOVAL && !entry
+            ? PriceListEntryChangeFailureCode.ENTRY_MISSING
+            : undefined;
+    }
     if (!expected.exists) {
         return entry ? PriceListEntryChangeFailureCode.ENTRY_EXISTS : undefined;
     }
@@ -1395,31 +1258,6 @@ function laterThan(previous: Date, now: Date): Date {
     return now.getTime() > previous.getTime() ? now : new Date(previous.getTime() + 1);
 }
 
-function entryKey(productVariantId: ID, minQuantity: number): string {
-    return `${String(productVariantId)}:${minQuantity}`;
-}
-
-function deduplicateIds(ids: ID[]): ID[] {
-    const seen = new Set<string>();
-    const result: ID[] = [];
-    for (const id of ids) {
-        const key = String(id);
-        if (!seen.has(key)) {
-            seen.add(key);
-            result.push(id);
-        }
-    }
-    return result;
-}
-
-function chunkArray<T>(items: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < items.length; i += size) {
-        chunks.push(items.slice(i, i + size));
-    }
-    return chunks;
-}
-
 /**
  * Returns the embedded `customFields` columns on `PriceListEntry` that are not relation join
  * columns (relation custom fields are resolved and persisted by `CustomFieldRelationService`).
@@ -1443,22 +1281,18 @@ function getScalarCustomFieldColumns(
     );
 }
 
-function mergeScalarCustomFields(
+/** The scalar custom fields which the input gives, if any: the others keep their stored values. */
+function pickScalarCustomFields(
     scalarColumns: Array<{ propertyName: string }>,
-    existingCf: Record<string, any> | undefined,
     inputCf: Record<string, any> | undefined,
 ): Record<string, any> | undefined {
-    const merged: Record<string, any> = {};
+    const picked: Record<string, any> = {};
     let hasValue = false;
-    for (const col of scalarColumns) {
-        const prop = col.propertyName;
-        if (inputCf && Object.prototype.hasOwnProperty.call(inputCf, prop) && inputCf[prop] !== undefined) {
-            merged[prop] = inputCf[prop];
-            hasValue = true;
-        } else if (existingCf && Object.prototype.hasOwnProperty.call(existingCf, prop)) {
-            merged[prop] = existingCf[prop];
+    for (const { propertyName } of scalarColumns) {
+        if (inputCf?.[propertyName] !== undefined) {
+            picked[propertyName] = inputCf[propertyName];
             hasValue = true;
         }
     }
-    return hasValue ? merged : undefined;
+    return hasValue ? picked : undefined;
 }

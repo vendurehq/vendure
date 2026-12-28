@@ -1,5 +1,6 @@
-import { log } from '@clack/prompts';
 import { JsxAttribute, JsxElement, JsxSelfClosingElement, SourceFile, SyntaxKind } from 'ts-morph';
+
+import { report } from '../../shared/report.js';
 
 /**
  * Transforms `asChild` prop pattern to `render` prop pattern.
@@ -45,7 +46,7 @@ export function transformAsChildToRender(sourceFile: SourceFile): number {
             const openingElement = jsxAttributes?.getParentIfKind(SyntaxKind.JsxOpeningElement);
             if (!openingElement) {
                 // asChild on a self-closing element — remove it and warn
-                log.warn(
+                report.warn(
                     `${sourceFile.getFilePath()}:${asChildAttr.getStartLineNumber()} — ` +
                         `asChild on a non-opening element, removing attribute only`,
                 );
@@ -70,7 +71,7 @@ export function transformAsChildToRender(sourceFile: SourceFile): number {
 
             if (jsxChildren.length !== 1) {
                 // asChild expects exactly one child — warn and skip this occurrence
-                log.warn(
+                report.warn(
                     `${sourceFile.getFilePath()}:${asChildAttr.getStartLineNumber()} — ` +
                         `asChild with ${jsxChildren.length} children, skipping (expected exactly 1)`,
                 );
@@ -83,7 +84,7 @@ export function transformAsChildToRender(sourceFile: SourceFile): number {
 
             if (!childIsElement && !childIsSelfClosing) {
                 // Child is a JSX expression or text — can't auto-convert
-                log.warn(
+                report.warn(
                     `${sourceFile.getFilePath()}:${asChildAttr.getStartLineNumber()} — ` +
                         `asChild wraps a non-element child, skipping`,
                 );

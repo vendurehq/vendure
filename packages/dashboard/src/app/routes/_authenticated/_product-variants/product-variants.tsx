@@ -11,7 +11,8 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
+import { isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -21,7 +22,6 @@ import { useState } from 'react';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
-
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -30,7 +30,8 @@ import {
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
-} from './components/product-variant-bulk-actions.js';
+} from '../../../common/variants/product-variant-bulk-actions.js';
+
 import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
 
@@ -76,7 +77,7 @@ function ProductVariantList() {
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = isWithoutListStore({ scope, store });
     // A variant or product of the picked Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
 
@@ -187,23 +188,29 @@ function ProductVariantList() {
                 currencyCode: hasNoStore
                     ? disabledColumn
                     : {
-                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
+                          // A variant has no currency in a context without a Market, so nothing is shown
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode
+                                  ? formatCurrencyName(original.currencyCode, 'full')
+                                  : null,
                       },
                 price: hasNoStore
                     ? disabledColumn
                     : {
                           meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.price} currency={original.currencyCode} />
-                          ),
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode ? (
+                                  <Money value={original.price} currency={original.currencyCode} />
+                              ) : null,
                       },
                 priceWithTax: hasNoStore
                     ? disabledColumn
                     : {
                           meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.priceWithTax} currency={original.currencyCode} />
-                          ),
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode ? (
+                                  <Money value={original.priceWithTax} currency={original.currencyCode} />
+                              ) : null,
                       },
                 stockLevels: hasNoStore
                     ? disabledColumn

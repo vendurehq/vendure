@@ -1,24 +1,31 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
+import { unique } from '@vendure/common/lib/unique';
 import {
     applyPreset,
     Country,
     CustomerPool,
     dummyPaymentHandler,
+    InitialData,
     isSeedError,
     listPresets,
-    loadScenarioPack,
+    loadSeedPack,
+    Market,
+    MarketService,
     mergeConfig,
     PaymentMethod,
     PaymentMethodService,
+    Populator,
     ProductService,
     RequestContext,
     RequestContextService,
-    SEED_PRESET_KEY,
-    SEED_SCENARIO_KEY,
-    seedScenario,
+    SEED_SENTINEL_KEYS,
+    SeedPack,
+    seedPack,
+    seedRegions,
+    SeedPackReference,
     SettingsStoreEntry,
     ShippingMethod,
     ShippingMethodService,
@@ -29,15 +36,17 @@ import {
     TaxRate,
     TransactionalConnection,
     User,
-    validateScenarioPack,
+    VENDURE_VERSION,
+    validateSeedAnswers,
+    validateSeedPack,
     Zone,
     ZoneService,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ISO_COUNTRIES } from '../src/data-import/presets/iso-countries';
+import { ISO_COUNTRIES } from '../src/data-import/base-data/iso-countries';
 
 import { graphql } from './graphql/graphql-admin';
 import {
@@ -202,10 +211,12 @@ describe('Base-data presets', () => {
                 expect(await repo(StockLocation).count()).toBe(1);
                 expect(await repo(Country).count()).toBe(result.created.countries);
 
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual({
-                    name: 'uk',
-                    options: {},
-                    appliedAt: expect.any(String),
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual({
+                    state: 'complete',
+                    source: { type: 'core', version: VENDURE_VERSION },
+                    regions: [{ preset: 'uk', options: {} }],
+                    committedAt: expect.any(String),
+                    completedAt: expect.any(String),
                 });
             },
             TEST_SETUP_TIMEOUT_MS,
@@ -225,14 +236,18 @@ describe('Base-data presets', () => {
             async () => {
                 await adminClient.asSuperAdmin();
                 const { getSettingsStoreValue } = await adminClient.query(getSettingsStoreValueDocument, {
-                    key: SEED_PRESET_KEY,
+                    key: SEED_SENTINEL_KEYS.regions,
                 });
-                expect(getSettingsStoreValue).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(getSettingsStoreValue).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
                 const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
-                    input: { key: SEED_PRESET_KEY, value: { name: 'us' } },
+                    input: { key: SEED_SENTINEL_KEYS.regions, value: { name: 'us' } },
                 });
                 expect(setSettingsStoreValue.result).toBe(false);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
 
                 const { createRole } = await adminClient.query(createRoleDocument, {
                     input: {
@@ -247,13 +262,13 @@ describe('Base-data presets', () => {
                         lastName: 'Reader',
                         emailAddress: 'settings-reader@test.com',
                         password: 'password',
-                        roleIds: [createRole.id],
+                        roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     },
                 });
                 await adminClient.asUserWithCredentials('settings-reader@test.com', 'password');
                 const { getSettingsStoreValue: read } = await adminClient.query(
                     getSettingsStoreValueDocument,
-                    { key: SEED_PRESET_KEY },
+                    { key: SEED_SENTINEL_KEYS.regions },
                 );
                 expect(read).toBeNull();
                 await adminClient.asSuperAdmin();
@@ -344,10 +359,9 @@ describe('Base-data presets', () => {
                 expect(zones.map(z => [z.name, z.members.map(m => m.code)])).toEqual([['NZ', ['NZ']]]);
                 const rates = await repo(TaxRate).find();
                 expect(rates.map(r => [r.name, r.value])).toEqual([['Standard rate, set the value', 0]]);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
                     expect.objectContaining({
-                        name: 'single-country',
-                        options: { country: 'NZ', currency: 'NZD' },
+                        regions: [{ preset: 'single-country', options: { country: 'NZ', currency: 'NZD' } }],
                     }),
                 );
             },
@@ -434,6 +448,226 @@ describe('Base-data presets', () => {
         });
     });
 
+    describe('presets and InitialData share one engine', () => {
+        // The uk preset, in the terms of InitialData. InitialData has no default tax category, no
+        // payment method description and no Market currency, so those are compared apart.
+        const ukInitialData: InitialData = {
+            defaultLanguage: LanguageCode.en,
+            defaultZone: 'UK',
+            countries: ISO_COUNTRIES.map(({ code, name }) => ({
+                code,
+                name,
+                ...(code === 'GB' ? { zone: 'UK' } : {}),
+            })),
+            taxRates: [
+                { name: 'Standard', percentage: 20 },
+                { name: 'Reduced', percentage: 5 },
+                { name: 'Zero', percentage: 0 },
+            ],
+            shippingMethods: [{ name: 'Flat rate', price: 500, taxRate: 20 }],
+            paymentMethods: [
+                {
+                    name: 'Test payment',
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                },
+            ],
+            collections: [],
+        };
+
+        async function baseDataRows() {
+            const byId = { order: { id: 'ASC' as const } };
+            const countries = await repo(Country).find({ ...byId, relations: { translations: true } });
+            const zones = await repo(Zone).find({ ...byId, relations: { members: true } });
+            const taxCategories = await repo(TaxCategory).find(byId);
+            const taxRates = await repo(TaxRate).find({
+                ...byId,
+                relations: { category: true, zone: true, region: true },
+            });
+            const shippingMethods = await repo(ShippingMethod).find({
+                ...byId,
+                relations: { translations: true },
+            });
+            const paymentMethods = await repo(PaymentMethod).find({
+                ...byId,
+                relations: { translations: true },
+            });
+            const market = await defaultMarket();
+            return {
+                countries: countries.map(c => ({
+                    id: c.id,
+                    code: c.code,
+                    enabled: c.enabled,
+                    names: c.translations.map(t => [t.languageCode, t.name]),
+                })),
+                zones: zones.map(z => ({
+                    id: z.id,
+                    name: z.name,
+                    members: z.members.map(m => m.code).sort(),
+                })),
+                taxCategories: taxCategories.map(c => ({ id: c.id, name: c.name, isDefault: c.isDefault })),
+                taxRates: taxRates.map(r => ({
+                    id: r.id,
+                    name: r.name,
+                    value: r.value,
+                    enabled: r.enabled,
+                    category: r.category.name,
+                    zone: r.zone?.name,
+                    region: r.region?.code,
+                })),
+                shippingMethods: shippingMethods.map(m => ({
+                    id: m.id,
+                    code: m.code,
+                    fulfillmentHandlerCode: m.fulfillmentHandlerCode,
+                    checker: m.checker,
+                    calculator: m.calculator,
+                    translations: m.translations.map(t => [t.languageCode, t.name, t.description]),
+                })),
+                paymentMethods: paymentMethods.map(m => ({
+                    id: m.id,
+                    code: m.code,
+                    enabled: m.enabled,
+                    handler: m.handler,
+                    translations: m.translations.map(t => [t.languageCode, t.name, t.description]),
+                })),
+                market: {
+                    currencyCode: market.currencyCode,
+                    pricesIncludeTax: market.pricesIncludeTax,
+                    defaultTaxZone: market.defaultTaxZone?.name,
+                    defaultShippingZone: market.defaultShippingZone?.name,
+                },
+            };
+        }
+
+        it(
+            'creates the same rows from the uk preset and from the same data as InitialData',
+            async () => {
+                await resetToEmptyDatabase();
+                await applyPreset(server.app, 'uk');
+                const fromPreset = await baseDataRows();
+
+                await resetToEmptyDatabase();
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+                const fromInitialData = await baseDataRows();
+
+                // What only a preset can express
+                expect(fromPreset.taxCategories.filter(c => c.isDefault).map(c => c.name)).toEqual([
+                    'Standard',
+                ]);
+                expect(fromInitialData.taxCategories.filter(c => c.isDefault)).toEqual([]);
+                expect(fromPreset.paymentMethods[0].translations).toEqual([
+                    [
+                        LanguageCode.en,
+                        'Test payment',
+                        'Takes no real payment. Created only outside production.',
+                    ],
+                ]);
+                expect(fromPreset.market).toEqual({
+                    currencyCode: 'GBP',
+                    pricesIncludeTax: true,
+                    defaultTaxZone: 'UK',
+                    defaultShippingZone: 'UK',
+                });
+                expect(fromInitialData.market).toEqual({
+                    ...fromPreset.market,
+                    currencyCode: 'USD',
+                    pricesIncludeTax: false,
+                });
+
+                // Everything else is the same, ids included
+                const common = (rows: Awaited<ReturnType<typeof baseDataRows>>) => ({
+                    ...rows,
+                    taxCategories: rows.taxCategories.map(({ isDefault, ...c }) => c),
+                    paymentMethods: rows.paymentMethods.map(({ translations, ...m }) => ({
+                        ...m,
+                        names: translations.map(([languageCode, name]) => [languageCode, name]),
+                    })),
+                    market: undefined,
+                });
+                expect(fromInitialData.countries.length).toBe(ISO_COUNTRIES.length);
+                expect(common(fromInitialData)).toEqual(common(fromPreset));
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'sets the default zone on every Market of the Store, and the currency on the default one',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                const second = await server.app.get(MarketService).create(ctx, {
+                    code: 'second',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: false,
+                });
+
+                await applyPreset(server.app, 'uk');
+
+                const market = await repo(Market).findOneOrFail({
+                    where: { id: second.id },
+                    relations: { defaultTaxZone: true, defaultShippingZone: true },
+                });
+                expect(market.defaultTaxZone?.name).toBe('UK');
+                expect(market.defaultShippingZone?.name).toBe('UK');
+                expect(market.currencyCode).toBe(CurrencyCode.EUR);
+                expect((await defaultMarket()).currencyCode).toBe(CurrencyCode.GBP);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'puts InitialData tax rates only on the zones that apply in the Store',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                const zoneService = server.app.get(ZoneService);
+                await zoneService.create(ctx, { name: 'Global' });
+                await adminClient.asSuperAdmin();
+                await createStore(adminClient, {
+                    code: 'other-store',
+                    token: 'other-store',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                });
+                await zoneService.create(ctx, {
+                    name: 'Other store zone',
+                    owner: {
+                        kind: OwnerKind.STORE,
+                        storeId: (await repo(Store).findOneByOrFail({ code: 'other-store' })).id,
+                    },
+                });
+
+                // Without a Store, the context of a database with several Stores sees the global zones
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+
+                const rates = await repo(TaxRate).find({ relations: { zone: true } });
+                expect(unique(rates.map(r => r.zone?.name)).sort()).toEqual(['Global', 'UK']);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'goes on after a failed InitialData step',
+            async () => {
+                await resetToEmptyDatabase();
+                const spy = vi
+                    .spyOn(server.app.get(ShippingMethodService), 'create')
+                    .mockRejectedValueOnce(new Error('forced failure'));
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+                spy.mockRestore();
+
+                expect(await repo(ShippingMethod).count()).toBe(0);
+                expect(await repo(PaymentMethod).count()).toBe(1);
+                expect((await defaultMarket()).defaultTaxZone?.name).toBe('UK');
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+    });
+
     describe('refusals', () => {
         const createdBefore: Array<[string, (ctx: RequestContext) => Promise<unknown>]> = [
             [
@@ -454,19 +688,6 @@ describe('Base-data presets', () => {
                         fulfillmentHandler: 'manual-fulfillment',
                         checker: { code: 'default-shipping-eligibility-checker', arguments: [] },
                         calculator: { code: 'default-shipping-calculator', arguments: [] },
-                        translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
-                    }),
-            ],
-            [
-                'paymentMethods',
-                ctx =>
-                    server.app.get(PaymentMethodService).create(ctx, {
-                        code: 'existing',
-                        enabled: true,
-                        handler: {
-                            code: dummyPaymentHandler.code,
-                            arguments: [{ name: 'automaticSettle', value: 'false' }],
-                        },
                         translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
                     }),
             ],
@@ -501,13 +722,62 @@ describe('Base-data presets', () => {
                     taxRates: 0,
                     taxCategories: 0,
                     shippingMethods: 0,
-                    paymentMethods: 0,
                     products: 0,
+                    orders: 0,
+                    customers: 0,
                     stores: field === 'stores' ? 2 : 1,
                     ...(field === 'stores' ? {} : { [field]: 1 }),
                 });
                 expect(await repo(Country).count()).toBe(0);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toBeUndefined();
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'creates no test payment method when one has its code',
+            async () => {
+                await resetToEmptyDatabase();
+                await server.app.get(PaymentMethodService).create(await superAdminContext(), {
+                    code: 'test-payment',
+                    enabled: true,
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                    translations: [{ languageCode: LanguageCode.en, name: 'Plugin', description: '' }],
+                });
+
+                const result = await applyPreset(server.app, 'uk');
+
+                expect(result.created.paymentMethods).toBe(0);
+                expect(result.notices).toEqual([
+                    'No test payment method was created, because a payment method with the code "test-payment" exists.',
+                ]);
+                expect(await repo(PaymentMethod).count()).toBe(1);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        // A payment plugin can create its method when it starts, before any preset runs.
+        it(
+            'applies on a database that has a payment method',
+            async () => {
+                await resetToEmptyDatabase();
+                await server.app.get(PaymentMethodService).create(await superAdminContext(), {
+                    code: 'existing',
+                    enabled: true,
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                    translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
+                });
+
+                const result = await applyPreset(server.app, 'uk');
+
+                expect(result.created.paymentMethods).toBe(1);
+                expect(await repo(PaymentMethod).count()).toBe(2);
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -569,10 +839,12 @@ describe('Base-data presets', () => {
                 expect(await repo(Country).count()).toBe(0);
                 expect(await repo(Zone).count()).toBe(0);
                 expect(await repo(TaxRate).count()).toBe(0);
-                expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toBeUndefined();
 
                 await applyPreset(server.app, 'uk');
-                expect(await sentinelValue(SEED_PRESET_KEY)).toEqual(expect.objectContaining({ name: 'uk' }));
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.regions)).toEqual(
+                    expect.objectContaining({ regions: [{ preset: 'uk', options: {} }] }),
+                );
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -601,113 +873,224 @@ describe('Base-data presets', () => {
         );
     });
 
-    describe('seedScenario', () => {
-        const reference = { name: 'fixture', package: './fixture-scenario', version: '1.0.0' };
+    describe('seed packs', () => {
+        const reference: SeedPackReference = {
+            name: 'fixture',
+            source: { type: 'package', package: './fixture-pack', version: '1.0.0' },
+            answers: { zones: ['A', 'B'] },
+        };
+        const afterCommit = vi.fn<NonNullable<SeedPack['afterCommit']>>(() => Promise.resolve());
 
-        beforeAll(resetToEmptyDatabase, TEST_SETUP_TIMEOUT_MS);
-
-        it('validates the manifest preset', () => {
-            expect(() =>
-                validateScenarioPack({ name: 'x', preset: 'mars', seed: () => undefined }, 'pkg'),
-            ).toThrow('unknown preset "mars"');
-            expect(() => validateScenarioPack({ name: 'x', preset: 'uk' }, 'pkg')).toThrow(
-                'no seed function',
-            );
-            expect(
-                validateScenarioPack({ name: 'x', preset: 'uk', seed: () => Promise.resolve() }, 'pkg')
-                    .preset,
-            ).toBe('uk');
-        });
-
-        it('refuses before the scenario preset is applied', async () => {
-            const pack = validateScenarioPack(
-                { name: 'fixture', preset: 'uk', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            const error = await expectSeedError(
-                seedScenario(server.app, reference, pack),
-                'core.scenario-preset-mismatch',
-            );
-            expect(error.details.appliedPreset).toBeUndefined();
-        });
-
-        it(
-            'a failed scenario leaves no data and no sentinel, and runs again',
-            async () => {
-                await applyPreset(server.app, 'uk');
-                const failing = validateScenarioPack(
-                    {
-                        name: 'fixture',
-                        preset: 'uk',
-                        seed: async (ctx: RequestContext, app: any) => {
-                            await app.get(ZoneService).create(ctx, { name: 'scenario zone' });
-                            throw new Error('scenario failed');
-                        },
+        function createPack(overrides: Partial<SeedPack<any>> = {}): SeedPack<{ zones: string[] }> {
+            return {
+                name: 'fixture',
+                answers: {
+                    zones: { type: 'string-list', description: 'Zones to create', required: true },
+                    size: {
+                        type: 'string',
+                        description: 'A size',
+                        default: 'small',
+                        choices: ['small', 'big'],
                     },
-                    'pkg',
-                );
-                await expect(seedScenario(server.app, reference, failing)).rejects.toThrow('scenario failed');
-                expect(await repo(Zone).count({ where: { name: 'scenario zone' } })).toBe(0);
-                expect(await sentinelValue(SEED_SCENARIO_KEY)).toBeUndefined();
+                },
+                async seed(ctx, app, { answers }) {
+                    for (const name of answers.zones) {
+                        await app.get(ZoneService).create(ctx, { name });
+                    }
+                    return { zones: answers.zones.length };
+                },
+                ...overrides,
+            };
+        }
 
-                const afterCommit = vi.fn(() => Promise.resolve());
-                const pack = validateScenarioPack(
-                    {
-                        name: 'fixture',
-                        preset: 'uk',
-                        seed: async (ctx: RequestContext, app: any) => {
-                            await app.get(ZoneService).create(ctx, { name: 'scenario zone' });
+        const countZones = (name: string) => repo(Zone).count({ where: { name } });
+
+        describe('without a database', () => {
+            it('validates the shape of a pack', () => {
+                expect(() => validateSeedPack({ seed: () => undefined }, 'pkg')).toThrow('without a name');
+                expect(() => validateSeedPack({ name: 'x' }, 'pkg')).toThrow('without a seed function');
+                expect(() =>
+                    validateSeedPack({ name: 'x', seed: () => undefined, afterCommit: 1 }, 'pkg'),
+                ).toThrow('afterCommit that is not a function');
+                expect(validateSeedPack(createPack(), 'pkg').name).toBe('fixture');
+            });
+
+            it('blames the pack for an answer definition that is not valid', () => {
+                const withAnswer = (definition: unknown) => () =>
+                    validateSeedPack({ ...createPack(), answers: { count: definition } }, 'pkg');
+                expect(withAnswer({ type: 'integer' })).toThrow('an answer "count" whose type is not one of');
+                expect(withAnswer({ type: 'string', choices: 'a' })).toThrow('choices are not a list');
+            });
+
+            it('fills in the defaults of the answers', () => {
+                expect(validateSeedAnswers(createPack(), { zones: ['A'] })).toEqual({
+                    zones: ['A'],
+                    size: 'small',
+                });
+            });
+
+            it.each([
+                ['zones', {}, 'is required'],
+                ['zones', { zones: 'A' }, 'must be a list of strings'],
+                ['size', { zones: [], size: 3 }, 'must be a string'],
+                ['size', { zones: [], size: 'medium' }, 'must be one of small, big'],
+                ['color', { zones: [], color: 'red' }, 'is not known; the answers are zones, size'],
+            ])('refuses the answer %s of %o', async (answer, answers, reason) => {
+                const error = await expectSeedError(
+                    Promise.resolve().then(() => validateSeedAnswers(createPack(), answers as any)),
+                    'core.seed-answer-invalid',
+                );
+                expect(error.details).toEqual({ pack: 'fixture', answer, reason });
+            });
+
+            it('refuses an answer the pack itself refuses', () => {
+                const pack = createPack({ validate: () => ({ answer: 'zones', reason: 'is too long' }) });
+                expect(() => validateSeedAnswers(pack, { zones: ['A'] })).toThrow('"zones" answer');
+            });
+
+            it('loads the pack a reference names from a package', () => {
+                const dir = path.join(__dirname, 'fixtures/seed-pack');
+                expect(loadSeedPack(reference, dir).name).toBe('fixture');
+                expect(() => loadSeedPack({ ...reference, name: 'absent' }, dir)).toThrow(
+                    'has no seed pack "absent"',
+                );
+            });
+        });
+
+        describe('on a database', () => {
+            beforeAll(resetToEmptyDatabase, TEST_SETUP_TIMEOUT_MS);
+
+            it('refuses a pack whose name differs from the reference', async () => {
+                await expectSeedError(
+                    seedPack(server.app, 'structure', reference, createPack({ name: 'other' })),
+                    'core.seed-pack-invalid',
+                );
+            });
+
+            it(
+                'a failed seed leaves no data and no sentinel',
+                async () => {
+                    const failing = createPack({
+                        seed: async (ctx, app) => {
+                            await app.get(ZoneService).create(ctx, { name: 'A' });
+                            throw new Error('seed failed');
                         },
                         afterCommit,
-                    },
-                    'pkg',
+                    });
+                    await expect(seedPack(server.app, 'structure', reference, failing)).rejects.toThrow(
+                        'seed failed',
+                    );
+                    expect(await countZones('A')).toBe(0);
+                    // Nor the shared base data that comes before the structure
+                    expect(await repo(Country).count()).toBe(0);
+                    expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toBeUndefined();
+                    expect(afterCommit).not.toHaveBeenCalled();
+                },
+                TEST_SETUP_TIMEOUT_MS,
+            );
+
+            it('a failure after the commit is repeated by the next call, without seeding again', async () => {
+                const pack = createPack({ afterCommit });
+                afterCommit.mockRejectedValueOnce(new Error('no images'));
+                const error = await expectSeedError(
+                    seedPack(server.app, 'structure', reference, pack),
+                    'core.seed-after-commit-failed',
                 );
-                await seedScenario(server.app, reference, pack);
-                expect(await repo(Zone).count({ where: { name: 'scenario zone' } })).toBe(1);
-                expect(afterCommit).toHaveBeenCalledTimes(1);
-                expect(await sentinelValue(SEED_SCENARIO_KEY)).toEqual({
-                    name: 'fixture',
-                    package: './fixture-scenario',
-                    version: '1.0.0',
-                    appliedAt: expect.any(String),
+                expect(error.message).toContain('no images');
+                expect(await countZones('A')).toBe(1);
+                expect(await repo(Country).count()).toBe(ISO_COUNTRIES.length);
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
+                    ...reference,
+                    state: 'committed',
+                    committedAt: expect.any(String),
                 });
 
+                // The later parts wait until the earlier one is complete.
                 await expectSeedError(
-                    seedScenario(server.app, reference, pack),
-                    'core.scenario-already-seeded',
+                    seedRegions(server.app, [{ preset: 'uk', options: {} }]),
+                    'core.seed-part-unfinished',
                 );
-            },
-            TEST_SETUP_TIMEOUT_MS,
-        );
+                await expectSeedError(
+                    seedPack(server.app, 'sampleData', reference, pack),
+                    'core.seed-part-unfinished',
+                );
+                // Another pack cannot finish it.
+                await expectSeedError(
+                    seedPack(
+                        server.app,
+                        'structure',
+                        { ...reference, name: 'other' },
+                        createPack({ name: 'other' }),
+                    ),
+                    'core.seed-already-seeded',
+                );
 
-        it('refuses a scenario that builds on another preset', async () => {
-            await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(SettingsStoreEntry)
-                .delete({ key: SEED_SCENARIO_KEY });
-            const pack = validateScenarioPack(
-                { name: 'fixture', preset: 'us', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            const error = await expectSeedError(
-                seedScenario(server.app, reference, pack),
-                'core.scenario-preset-mismatch',
-            );
-            expect(error.details.appliedPreset).toBe('uk');
-        });
+                afterCommit.mockClear();
+                const changed = { ...reference, answers: { zones: ['C'] } };
+                expect(await seedPack(server.app, 'structure', changed, pack)).toEqual({
+                    status: 'finished',
+                    result: undefined,
+                    notices: [],
+                });
+                expect(await countZones('A')).toBe(1);
+                expect(await countZones('C')).toBe(0);
+                expect(afterCommit).toHaveBeenCalledTimes(1);
+                // With the answers that were seeded, not the ones of this call.
+                expect(afterCommit.mock.calls[0][2]).toEqual({
+                    part: 'structure',
+                    answers: { zones: ['A', 'B'], size: 'small' },
+                    earlier: {},
+                });
+                expect(await sentinelValue(SEED_SENTINEL_KEYS.structure)).toEqual({
+                    ...reference,
+                    state: 'complete',
+                    committedAt: expect.any(String),
+                    completedAt: expect.any(String),
+                });
+                await expectSeedError(
+                    seedPack(server.app, 'structure', reference, pack),
+                    'core.seed-already-seeded',
+                );
+            });
 
-        it('refuses a pack whose name differs from the record', async () => {
-            const pack = validateScenarioPack(
-                { name: 'other', preset: 'uk', seed: () => Promise.resolve() },
-                'pkg',
-            );
-            await expectSeedError(seedScenario(server.app, reference, pack), 'core.scenario-invalid');
-        });
+            it('seeds the sample data into the shop, and gives the pack the earlier parts', async () => {
+                await seedRegions(server.app, [{ preset: 'uk', options: {} }]);
+                const seed = vi.fn(() => Promise.resolve({ products: 0 }));
+                expect(await seedPack(server.app, 'sampleData', reference, createPack({ seed }))).toEqual({
+                    status: 'seeded',
+                    result: { products: 0 },
+                    notices: [],
+                });
+                expect(seed).toHaveBeenCalledWith(
+                    expect.anything(),
+                    expect.anything(),
+                    expect.objectContaining({
+                        earlier: {
+                            regions: expect.objectContaining({ state: 'complete' }),
+                            structure: expect.objectContaining({ name: 'fixture', state: 'complete' }),
+                        },
+                    }),
+                );
+            });
 
-        it('loads a scenario pack from a package', () => {
-            const pack = loadScenarioPack(reference, path.join(__dirname, 'fixtures/seed-scenario'));
-            expect(pack.name).toBe('fixture');
-            expect(pack.preset).toBe('uk');
+            it('refuses sample data in a shop with a product, and without a sentinel in any set up database', async () => {
+                const entries = repo(SettingsStoreEntry);
+                await entries.delete({ key: SEED_SENTINEL_KEYS.sampleData });
+                await addMug(100);
+                const error = await expectSeedError(
+                    seedPack(server.app, 'sampleData', reference, createPack()),
+                    'core.seed-shop-not-empty',
+                );
+                expect(error.details.reason).toBe('1 product');
+
+                await entries.delete({ key: SEED_SENTINEL_KEYS.structure });
+                await entries.delete({ key: SEED_SENTINEL_KEYS.regions });
+                const unknown = await expectSeedError(
+                    seedPack(server.app, 'structure', reference, createPack()),
+                    'core.seed-shop-not-empty',
+                );
+                expect(unknown.details.reason).toContain('zones');
+            });
         });
     });
 });

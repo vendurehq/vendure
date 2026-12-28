@@ -1,5 +1,5 @@
 import { WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
-import type { UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import type { UserScopes } from '@/vdb/utils/scope-permissions.js';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { uiConfig } from 'virtual:vendure-ui-config';

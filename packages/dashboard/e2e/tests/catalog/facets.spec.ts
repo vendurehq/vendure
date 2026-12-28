@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { expectOwnRowsOfEachRecord } from '../../utils/record-table.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Facets', () => {
@@ -367,4 +368,40 @@ test.describe('Facet list & detail improvements', () => {
         await expect(page).toHaveURL(new RegExp(`/facets/${bigFacetId}$`));
         await expect(page.getByTestId('page-heading')).toHaveText(bigFacetName);
     });
+});
+
+test('the values table of a facet never shows the values of the facet opened before it', async ({ page }) => {
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const suffix = Date.now();
+    const facets = ['Fabric', 'Finish'].map(name => ({
+        name: `E2E ${name} ${suffix}`,
+        row: `E2E ${name} Value ${suffix}`,
+        code: `e2e-${name.toLowerCase()}-${suffix}`,
+    }));
+    const ids: string[] = [];
+    for (const { name, row, code } of facets) {
+        const { createFacet } = await client.gql(
+            `mutation ($input: CreateFacetInput!) { createFacet(input: $input) { id } }`,
+            {
+                input: {
+                    code,
+                    isPrivate: false,
+                    translations: [{ languageCode: 'en', name }],
+                    values: [{ code: `${code}-value`, translations: [{ languageCode: 'en', name: row }] }],
+                },
+            },
+        );
+        ids.push(createFacet.id);
+    }
+
+    await expectOwnRowsOfEachRecord(page, {
+        listPath: '/facets',
+        query: 'FacetValueList',
+        records: [facets[0], facets[1]],
+    });
+
+    for (const id of ids) {
+        await client.gql(`mutation ($id: ID!) { deleteFacet(id: $id, force: true) { result } }`, { id });
+    }
 });

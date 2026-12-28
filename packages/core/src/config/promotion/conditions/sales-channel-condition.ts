@@ -22,6 +22,7 @@ export const salesChannelCondition = new PromotionCondition({
             type: 'ID',
             list: true,
             label: [{ languageCode: LanguageCode.en, value: 'SalesChannels' }],
+            ui: { component: 'sales-channel-form-input' },
         },
     },
     check(ctx, order, args) {

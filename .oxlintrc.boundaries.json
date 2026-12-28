@@ -104,6 +104,19 @@
                 ]
             }
         },
+        // The upgrade previews of core, which the CLI bundles: see tools/oxlint/upgrade-preview-imports.mjs.
+        // The rule finds the modules of the previews itself, so it runs on every source file of core.
+        {
+            "files": [
+                "packages/core/src/**/*.ts"
+            ],
+            "excludeFiles": [
+                "**/*.spec.ts"
+            ],
+            "rules": {
+                "vendure/upgrade-preview-imports": "error"
+            }
+        },
         // The populate CLI imports the `@vendure/core` that the project installs, on purpose.
         {
             "files": [
@@ -224,6 +237,89 @@
                                     "@vendure/common/lib/command/manifest/*"
                                 ],
                                 "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // Route folders of the Dashboard app do not import each other: code that two routes share goes
+        // in `src/app/common/<topic>/`. oxlint applies the options of the last override that matches a
+        // file, so this one repeats the Node-only import bans of the override above. The pattern matches
+        // an import that climbs out of a route folder into a sibling (`../../_price-lists/...`) or that
+        // reaches a route folder by its path (`../../routes/_authenticated/_roles/...`), from a route
+        // folder or from `src/app/common`. The names are the route folders of `routes/_authenticated`:
+        // add a name here when a route folder is added. `routes/_authenticated/components` is not
+        // checked: keeping shared code out of it is a manual rule.
+        // An import of a GraphQL document (`*.graphql.ts`) is exempt: documents are the one thing route
+        // folders share, and the pages read each other's data through them.
+        {
+            "files": [
+                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.ts",
+                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.tsx",
+                "packages/dashboard/src/app/common/**/*.ts",
+                "packages/dashboard/src/app/common/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "**/*.spec.ts",
+                "**/*.spec.tsx"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/common/lib/command/manifest",
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "name": "@vendure/common/lib/local-trust",
+                                "message": "`@vendure/common/lib/local-trust` uses Node built-ins and runs only in Node, in the server and the CLI."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/common/lib/command/manifest/*"
+                                ],
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "group": [
+                                    "**/_administrators/**",
+                                    "**/_api-keys/**",
+                                    "**/_assets/**",
+                                    "**/_collections/**",
+                                    "**/_countries/**",
+                                    "**/_customer-groups/**",
+                                    "**/_customer-pools/**",
+                                    "**/_customers/**",
+                                    "**/_facets/**",
+                                    "**/_global-settings/**",
+                                    "**/_listings/**",
+                                    "**/_markets/**",
+                                    "**/_option-groups/**",
+                                    "**/_orders/**",
+                                    "**/_payment-methods/**",
+                                    "**/_price-lists/**",
+                                    "**/_product-variants/**",
+                                    "**/_products/**",
+                                    "**/_profile/**",
+                                    "**/_promotions/**",
+                                    "**/_roles/**",
+                                    "**/_sales-channels/**",
+                                    "**/_sellers/**",
+                                    "**/_shipping-methods/**",
+                                    "**/_stock-locations/**",
+                                    "**/_stores/**",
+                                    "**/_system/**",
+                                    "**/_tax-categories/**",
+                                    "**/_tax-rates/**",
+                                    "**/_zones/**",
+                                    "!**/*.graphql.js"
+                                ],
+                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one, except for a GraphQL document. Move the shared code to `src/app/common/<topic>/`."
                             }
                         ]
                     }

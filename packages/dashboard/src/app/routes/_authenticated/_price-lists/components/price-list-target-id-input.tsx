@@ -1,11 +1,11 @@
 import { CustomerGroupSelector } from '@/vdb/components/shared/customer-group-selector.js';
 import { CustomerSelector } from '@/vdb/components/shared/customer-selector.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { PriceListTargetInputProps } from '@/vdb/framework/extension-api/types/index.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import React from 'react';
 
+import { EnumSelect } from '../../../../common/enum-select.js';
 import { usePriceListSalesChannels, usePriceListTargetLabel } from '../hooks/use-price-list-target-label.js';
 
 export interface PriceListTargetIdInputProps extends PriceListTargetInputProps {
@@ -63,18 +63,15 @@ export function PriceListTargetIdInput({
             );
         case 'salesChannel':
             return (
-                <NativeSelect
-                    aria-label={t`Sales channel`}
+                <EnumSelect
+                    ariaLabel={t`Sales Channel`}
                     value={value ?? ''}
-                    onChange={event => onChange(event.target.value || undefined)}
-                >
-                    <NativeSelectOption value="">{t`Pick a sales channel`}</NativeSelectOption>
-                    {salesChannels.map(channel => (
-                        <NativeSelectOption key={channel.id} value={channel.id}>
-                            {channel.code}
-                        </NativeSelectOption>
-                    ))}
-                </NativeSelect>
+                    onChange={id => onChange(id || undefined)}
+                    options={{
+                        '': t`Pick a Sales Channel`,
+                        ...Object.fromEntries(salesChannels.map(channel => [channel.id, channel.code])),
+                    }}
+                />
             );
         default:
             return (

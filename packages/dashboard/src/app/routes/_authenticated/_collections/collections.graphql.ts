@@ -160,6 +160,35 @@ export const moveCollectionDocument = graphql(`
     }
 `);
 
+/** A moved collection, and all siblings of its new neighbor in the order of the server. */
+export const collectionSiblingsDocument = graphql(`
+    query CollectionSiblings($itemId: ID!, $neighborId: ID!) {
+        item: collection(id: $itemId) {
+            id
+            parentId
+        }
+        neighbor: collection(id: $neighborId) {
+            id
+            parentId
+            parent {
+                id
+                owner {
+                    kind
+                    storeId
+                }
+                children {
+                    id
+                    position
+                    owner {
+                        kind
+                        storeId
+                    }
+                }
+            }
+        }
+    }
+`);
+
 export const collectionListForMoveDocument = graphql(`
     query CollectionListForMove($options: CollectionListOptions) {
         collections(options: $options) {

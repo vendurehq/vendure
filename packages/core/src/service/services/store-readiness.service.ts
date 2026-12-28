@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
@@ -7,76 +6,63 @@ import { RequestContext } from '../../api/common/request-context';
 import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import {
+    StoreReadinessCheckInput,
+    StoreReadinessFinding,
+    StoreReadinessReport,
+    StoreReadinessSeverity,
+} from '../../config/store-readiness/store-readiness-check';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { Store } from '../../entity/store/store.entity';
-import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
-import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
+import { Zone } from '../../entity/zone/zone.entity';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
-import { checkMarketTaxCountry } from '../helpers/store-readiness/market-tax-country.check';
 import {
     findMissingPrices,
     MissingPricesInput,
     MissingPricesPage,
 } from '../helpers/store-readiness/missing-prices';
-import { checkPaymentMethods } from '../helpers/store-readiness/payment-methods.check';
-import { checkPrices, noMarkets } from '../helpers/store-readiness/prices.check';
-import { checkSearchIndex } from '../helpers/store-readiness/search-index.check';
-import { checkSellerCouponCodes } from '../helpers/store-readiness/seller-coupon-codes.check';
-import { findShippingZones } from '../helpers/store-readiness/shipping-zones';
-import { checkShipping } from '../helpers/store-readiness/shipping.check';
 import {
-    checkMarketStockLocations,
-    checkSalesChannelStockLocations,
-    checkStockLocations,
-} from '../helpers/store-readiness/stock-locations.check';
-import {
+    findShippingZones,
+    finding,
+    noMarketFinding,
     pickDefaultMarket,
-    StoreReadinessFinding,
-    StoreReadinessInput,
-    StoreReadinessReport,
-    StoreReadinessSeverity,
-    toFinding,
 } from '../helpers/store-readiness/store-readiness-types';
-import { checkSuperadminCredentials } from '../helpers/store-readiness/superadmin-credentials.check';
-import { checkTaxInclusiveRates } from '../helpers/store-readiness/tax-inclusive-rates.check';
-import { checkTaxRateOverlaps } from '../helpers/store-readiness/tax-rate-overlaps.check';
-import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
 
-import { OrderTestingService } from './order-testing.service';
-import { PaymentMethodService } from './payment-method.service';
 import { ProductVariantService } from './product-variant.service';
 import { RoleService } from './role.service';
-import { ShippingMethodService } from './shipping-method.service';
-import { StockLocationService } from './stock-location.service';
-import { TaxRateService } from './tax-rate.service';
 import { ZoneService } from './zone.service';
 
 /** How many Stores to load per query. */
 const STORE_PAGE_SIZE = 100;
 
-export const checkFailed = defineError<{ check: string; store?: Store; error: unknown }>({
-    code: 'store.check.failed',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ check, store, error }) => {
-        const where = store ? ` for store "${store.code}"` : '';
-        const reason = error instanceof Error ? error.message : String(error);
-        return `The "${check}" check failed${where}: ${reason}`;
-    },
-});
+/**
+ * A finding for a check that threw, so one broken check does not hide the others. It names the
+ * check but not the error, which can hold database or schema details: the server log has those.
+ */
+function checkFailedFinding(ctx: RequestContext, check: string, store?: Store): StoreReadinessFinding {
+    return finding(ctx, {
+        code: 'store.check.failed',
+        severity: StoreReadinessSeverity.ERROR,
+        messageKey: store ? 'check-failed-in-store' : 'check-failed',
+        variables: { check, store: store?.code },
+        storeId: store?.id,
+    });
+}
 
 /**
  * @description
  * Reports the setup gaps that stop a Store from taking an order, such as a missing tax rate, no
  * shipping method that is eligible for a Zone, or no payment method. Each gap is a coded
- * {@link StoreReadinessFinding} with the MCP admin tool calls that fix it.
+ * {@link StoreReadinessFinding} with the changes that fix it. The checks are the
+ * {@link StoreReadinessCheck}s of `systemOptions.storeReadinessChecks`.
  *
  * The check writes nothing and publishes no events, so it is safe to run on a live store. It checks
  * shipping for one sample country per Zone, with an order built in memory by
  * {@link OrderTestingService}.
  *
- * The same report backs the Admin API `storeReadiness` query and the `check_store` MCP tool.
+ * The report backs the Admin API `storeReadiness` query.
  *
  * @docsCategory services
  * @since 4.0.0
@@ -87,16 +73,10 @@ export class StoreReadinessService {
         private readonly connection: TransactionalConnection,
         private readonly configService: ConfigService,
         private readonly zoneService: ZoneService,
-        private readonly taxRateService: TaxRateService,
-        private readonly shippingMethodService: ShippingMethodService,
-        private readonly paymentMethodService: PaymentMethodService,
-        private readonly stockLocationService: StockLocationService,
-        private readonly orderTestingService: OrderTestingService,
         private readonly requestContextService: RequestContextService,
         private readonly roleService: RoleService,
-        private readonly passwordCipher: PasswordCipher,
-        private readonly priceListResolver: PriceListResolver,
         private readonly productVariantService: ProductVariantService,
+        private readonly listQueryBuilder: ListQueryBuilder,
     ) {}
 
     /**
@@ -113,66 +93,53 @@ export class StoreReadinessService {
      *   thrown before querying any Stores (avoiding full-table scans and `storeIds` existence probing).
      * - Any Store requested by `options.storeIds` that does not exist throws {@link EntityNotFoundError},
      *   and any that the user may not read throws {@link ForbiddenError}.
-     * - Unscoped global Zone and Tax overlap checks run only when the caller holds `ReadSettings`
-     *   in the active context (or has no active user, e.g. server-side/CLI).
+     * - The checks of the setup that no Store owns, such as the global Zones and tax rates, run only
+     *   when the caller holds `ReadSettings` in the active context (or has no active user, e.g.
+     *   server-side/CLI).
      *
-     * A check that throws is reported as a `store.check.failed` finding, so one broken check does
-     * not hide the others.
+     * Each check runs once for the setup that no Store owns, when the caller may read the settings
+     * of its context, and then once per Store, in a context of the Store's default Market. A check
+     * that throws is reported as a `store.check.failed` finding, so one broken check does not hide
+     * the others.
      */
     async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
         await this.assertMayCheck(ctx);
         const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
 
+        const checks = this.configService.systemOptions.storeReadinessChecks;
         const findings: StoreReadinessFinding[] = [];
-        const run = async (check: string, fn: () => Promise<StoreReadinessFinding[]>, store?: Store) => {
+        // Runs one step. A step that throws is reported as a finding, and the others still run.
+        const run = async (name: string, fn: () => Promise<StoreReadinessFinding[]>, store?: Store) => {
             try {
                 findings.push(...(await fn()));
             } catch (error) {
+                const where = store ? ` for store "${store.code}"` : '';
                 Logger.error(
-                    `Store readiness check "${check}" failed: ${error instanceof Error ? error.message : String(error)}`,
+                    `Store readiness check "${name}" failed${where}: ${error instanceof Error ? error.message : String(error)}`,
                     undefined,
                     error instanceof Error ? error.stack : undefined,
                 );
-                findings.push(
-                    toFinding(
-                        checkFailed,
-                        StoreReadinessSeverity.ERROR,
-                        { check, store, error },
-                        { storeId: store?.id },
-                    ),
-                );
+                findings.push(checkFailedFinding(ctx, name, store));
+            }
+        };
+        const runChecks = async (checkCtx: RequestContext, input: StoreReadinessCheckInput) => {
+            for (const check of checks) {
+                await run(check.name, () => check.check(checkCtx, input), input.store);
             }
         };
 
-        const { taxZoneStrategy } = this.configService.taxOptions;
-        let allZones: StoreReadinessInput['allZones'] = [];
-        let shippingZones: StoreReadinessInput['shippingZones'] = [];
-        // Only run unscoped/global Zone and Tax checks when the caller holds ReadSettings in the
-        // active context (or has no active user, e.g. server-side/CLI), so a Store-only admin
-        // calling headerless does not receive global findings without a storeId.
+        let zones: Zone[] = [];
+        // Only check the setup that no Store owns when the caller holds ReadSettings in the active
+        // context (or has no active user, e.g. server-side/CLI), so a Store-only admin calling
+        // headerless does not receive global findings without a storeId.
         const canReadContextScope =
             ctx.activeUserId == null || ctx.userHasPermissions([Permission.ReadSettings]);
         if (canReadContextScope) {
-            await run('shipping-zones', async () => {
-                allZones = await this.zoneService.getAllWithMembers(ctx);
-                shippingZones = findShippingZones(allZones).shippingZones;
-                // Store-owned Zones are reported with their Store, below
-                return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
+            await run('zones', async () => {
+                zones = await this.zoneService.getAllWithMembers(ctx);
+                return [];
             });
-            await run('tax-rate-overlaps', () =>
-                checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy),
-            );
-        }
-        // Whether the superadmin can be signed in to with the default password is only for a
-        // superadmin to know, not for an administrator of one store.
-        if (ctx.userHasPermissions([Permission.SuperAdmin])) {
-            await run('superadmin-credentials', () =>
-                checkSuperadminCredentials(ctx, {
-                    connection: this.connection,
-                    configService: this.configService,
-                    passwordCipher: this.passwordCipher,
-                }),
-            );
+            await runChecks(ctx, { zones, shippingZones: findShippingZones(zones) });
         }
 
         for (const store of storesToCheck) {
@@ -180,7 +147,7 @@ export class StoreReadinessService {
             await run(
                 'markets',
                 async () => {
-                    // One query for all Markets of the Store, which the Market checks share
+                    // One query for all Markets of the Store, which the checks share
                     markets = await this.connection.getRepository(ctx, Market).find({
                         where: { storeId: store.id },
                         // The tax zone strategy reads the Zones and countries, as for the indexer
@@ -202,115 +169,33 @@ export class StoreReadinessService {
             const defaultMarket = pickDefaultMarket(store, markets);
             if (!defaultMarket) {
                 // A Store with no Market has no context to check in
-                findings.push(
-                    toFinding(
-                        noMarkets,
-                        StoreReadinessSeverity.ERROR,
-                        { store },
-                        { storeId: store.id, dashboardUrl: '/markets' },
-                    ),
-                );
+                findings.push(noMarketFinding(ctx, store));
                 continue;
             }
-            const storeCtx = await this.createStoreContext(ctx, store, defaultMarket);
+            const newContext = () => this.createStoreContext(ctx, store, defaultMarket);
+            const storeCtx = await newContext();
             // The Zones which apply in this Store, which may differ from the caller's
-            let storeZones = allZones;
-            let storeShippingZones = shippingZones;
+            let storeZones = zones;
             await run(
-                'store-owned-zones',
+                'zones',
                 async () => {
                     storeZones = await this.zoneService.getAllWithMembers(storeCtx);
-                    storeShippingZones = findShippingZones(storeZones).shippingZones;
-                    const owned = storeZones.filter(zone => zone.ownerStoreId != null);
-                    return findShippingZones(owned).findings.map(finding => ({
-                        ...finding,
-                        storeId: store.id,
-                    }));
+                    return [];
                 },
                 store,
             );
-            await run(
-                'store-tax-rate-overlaps',
-                () =>
-                    checkTaxRateOverlaps(storeCtx, this.taxRateService, taxZoneStrategy, {
-                        storeId: store.id,
-                    }),
+            await runChecks(storeCtx, {
                 store,
-            );
-            const input: StoreReadinessInput = {
-                ctx: storeCtx,
-                callerStoreId: ctx.store?.id,
-                newContext: () => this.createStoreContext(ctx, store, defaultMarket),
-                store,
-                storeId: store.id,
-                allZones: storeZones,
-                shippingZones: storeShippingZones,
                 markets,
                 defaultMarket,
-            };
-            await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), store);
-            await run('market-tax-country', () => checkMarketTaxCountry(input, this.connection), store);
-            await run('prices', () => checkPrices(input, this.connection, this.priceListResolver), store);
-            await run('seller-coupon-codes', () => checkSellerCouponCodes(input, this.connection), store);
-            await run(
-                'tax-rates',
-                () =>
-                    checkTaxRates(input, {
-                        connection: this.connection,
-                        taxRateService: this.taxRateService,
-                        taxZoneStrategy,
-                    }),
-                store,
-            );
-            await run(
-                'tax-inclusive-rates',
-                () =>
-                    checkTaxInclusiveRates(input, {
-                        connection: this.connection,
-                        taxRateService: this.taxRateService,
-                        taxZoneStrategy,
-                    }),
-                store,
-            );
-            await run(
-                'shipping',
-                () =>
-                    checkShipping(input, {
-                        connection: this.connection,
-                        shippingMethodService: this.shippingMethodService,
-                        orderTestingService: this.orderTestingService,
-                    }),
-                store,
-            );
-            await run(
-                'payment-methods',
-                () => checkPaymentMethods(input, this.paymentMethodService, this.configService),
-                store,
-            );
-            await run('stock-locations', () => checkStockLocations(input, this.stockLocationService), store);
-            await run(
-                'market-stock-locations',
-                () => checkMarketStockLocations(input, this.stockLocationService),
-                store,
-            );
-            await run(
-                'sales-channel-stock-locations',
-                () =>
-                    checkSalesChannelStockLocations(input, {
-                        connection: this.connection,
-                        stockLocationService: this.stockLocationService,
-                    }),
-                store,
-            );
-            await run(
-                'search-index',
-                () => checkSearchIndex(input, this.connection, this.configService.taxOptions.taxZoneStrategy),
-                store,
-            );
+                newContext,
+                zones: storeZones,
+                shippingZones: findShippingZones(storeZones),
+            });
         }
 
         return {
-            ready: !findings.some(finding => finding.severity === StoreReadinessSeverity.ERROR),
+            ready: !findings.some(f => f.severity === StoreReadinessSeverity.ERROR),
             findings,
         };
     }
@@ -320,7 +205,8 @@ export class StoreReadinessService {
      * A page of the variants which a `store.market.missing-prices` finding counts: those the
      * Market's Store lists without a catalog price in the Market's currency, from the same query as
      * the count. Needs `ReadSettings`, and `ReadCatalog` or `ReadProduct`, on the Market's Store. A
-     * page takes at most 100 variants, and 25 by default.
+     * page takes at most 100 variants, and 25 by default. The options filter and sort the variants
+     * as `ProductVariantListOptions` do.
      *
      * @since 4.0.0
      */
@@ -331,6 +217,7 @@ export class StoreReadinessService {
                 connection: this.connection,
                 roleService: this.roleService,
                 productVariantService: this.productVariantService,
+                listQueryBuilder: this.listQueryBuilder,
             },
             input,
         );
@@ -349,11 +236,10 @@ export class StoreReadinessService {
         }
         if (ctx.store != null && !ctx.isGlobal) {
             if (
-                !(await this.roleService.userHasPermissionOn(
-                    ctx,
-                    { storeId: ctx.store.id },
-                    Permission.ReadSettings,
-                ))
+                !(await this.roleService.userHasPermissionsFresh(ctx, [Permission.ReadSettings], {
+                    kind: 'store',
+                    storeId: ctx.store.id,
+                }))
             ) {
                 throw new ForbiddenError();
             }
@@ -366,7 +252,7 @@ export class StoreReadinessService {
         const hasStoreReadSettings =
             user != null &&
             user.storePermissions.some(entry =>
-                ctx.userHasPermissions([Permission.ReadSettings], { storeId: entry.storeId }),
+                ctx.userHasPermissions([Permission.ReadSettings], { kind: 'store', storeId: entry.storeId }),
             );
         if (!hasStoreReadSettings) {
             throw new ForbiddenError();
@@ -383,7 +269,10 @@ export class StoreReadinessService {
     }
 
     private canRead(ctx: RequestContext, store: Store): Promise<boolean> {
-        return this.roleService.userHasPermissionOn(ctx, { storeId: store.id }, Permission.ReadSettings);
+        return this.roleService.userHasPermissionsFresh(ctx, [Permission.ReadSettings], {
+            kind: 'store',
+            storeId: store.id,
+        });
     }
 
     private async findRequestedStores(ctx: RequestContext, storeIds: ID[]): Promise<Store[]> {
@@ -430,6 +319,8 @@ export class StoreReadinessService {
      */
     private createStoreContext(ctx: RequestContext, store: Store, market: Market): Promise<RequestContext> {
         return this.requestContextService.create({
+            // The request's translation function, which the findings' messages are translated with
+            req: ctx.req,
             apiType: ctx.apiType,
             store: store.id,
             marketCode: market.code,

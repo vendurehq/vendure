@@ -1,18 +1,14 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { ID, idsAreEqual, StockLocation, StoreService, TransactionalConnection } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     buildChannelsMigrationReport,
-    ID,
-    idsAreEqual,
     migrateChannelsFromV3,
     prepareChannelsMigration,
     previewChannelsMigration,
     previewRoleAssignmentMigration,
     removeLegacyChannelTables,
-    StockLocation,
-    StoreService,
-    TransactionalConnection,
-} from '@vendure/core';
-import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+} from '@vendure/core/upgrade';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

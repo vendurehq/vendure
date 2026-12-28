@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { expectOwnRowsOfEachRecord } from '../../utils/record-table.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 createCrudTestSuite({
@@ -87,5 +88,38 @@ test.describe('option groups list - options column', () => {
         // badge count is the 5 shown options plus the single "+ N more" badge.
         await expect(row.locator('[data-slot="badge"]')).toHaveCount(6);
         await expect(row.getByText('+ 2 more', { exact: true })).toBeVisible();
+    });
+});
+
+test('the options table of a group never shows the options of the group opened before it', async ({
+    page,
+}) => {
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const suffix = Date.now();
+    const groups = ['Fit', 'Length'].map(name => ({
+        name: `E2E ${name} ${suffix}`,
+        row: `E2E ${name} Option ${suffix}`,
+        code: `e2e-${name.toLowerCase()}-${suffix}`,
+    }));
+    for (const { name, row, code } of groups) {
+        await client.gql(
+            `mutation ($input: CreateProductOptionGroupInput!) {
+                createProductOptionGroup(input: $input) { id }
+            }`,
+            {
+                input: {
+                    code,
+                    translations: [{ languageCode: 'en', name }],
+                    options: [{ code: `${code}-option`, translations: [{ languageCode: 'en', name: row }] }],
+                },
+            },
+        );
+    }
+
+    await expectOwnRowsOfEachRecord(page, {
+        listPath: '/option-groups',
+        query: 'ProductOptionList',
+        records: [groups[0], groups[1]],
     });
 });

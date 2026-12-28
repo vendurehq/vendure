@@ -21,16 +21,15 @@ import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { VariablesOf } from 'gql.tada';
 import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { RolesPageBlock } from '../_administrators/components/roles-page-block.js';
 import {
     RoleAssignmentValue,
     toRoleAssignmentInputs,
-} from '../_administrators/utils/role-assignment-scopes.js';
+} from '../../../common/role-assignment/role-assignment-scopes.js';
+import { RolesPageBlock } from '../../../common/role-assignment/roles-page-block.js';
 
 import { apiKeyDetailDocument, createApiKeyDocument, updateApiKeyDocument } from './api-keys.graphql.js';
 import { ApiKeySecretDialog } from './components/api-key-secret-dialog.js';
@@ -89,27 +88,14 @@ function ApiKeyDetailPage() {
             })),
             customFields: entity.customFields,
         }),
-        // The generated form seeds the deprecated roleIds list with []; sent as-is it would
-        // strip the roles on the active channel. roleIds is also mutually exclusive with
-        // roleAssignments on creation. Incomplete editor rows must not reach the input.
-        transformCreateInput: input => {
-            const transformed = {
-                ...input,
-                roleAssignments: toRoleAssignmentInputs(
-                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
-                ),
-            };
-            delete transformed.roleIds;
-            return transformed;
-        },
-        transformUpdateInput: dropUnchangedTranslationRows(
-            (): UseFormReturn<any> => form,
-            (input: VariablesOf<typeof updateApiKeyDocument>['input']) => {
-                const transformed = { ...input };
-                delete transformed.roleIds;
-                return transformed;
-            },
-        ),
+        // Incomplete editor rows must not reach the input
+        transformCreateInput: input => ({
+            ...input,
+            roleAssignments: toRoleAssignmentInputs(
+                input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
+            ),
+        }),
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         params: { id: params.id },
         onSuccess: async data => {
             if (creatingNewEntity) {

@@ -327,7 +327,7 @@ export async function probeStorefronts(
             shopClient.setMarketCode(marketCode);
             const view = await shopClient.query<StorefrontRow>(document, { take: plan.firstPage ?? 20 });
             result[marketCode ? `${name} ${marketCode}` : name] = {
-                channel: view.activeStore.code,
+                channel: view.activeScope.store.code,
                 ...(view.rehearsalScope ? { scope: view.rehearsalScope } : {}),
                 totalItems: view.products.totalItems,
                 products: Object.fromEntries(
@@ -345,7 +345,7 @@ export async function probeStorefronts(
 }
 
 interface StorefrontRow {
-    activeStore: { code: string };
+    activeScope: { store: { code: string } };
     rehearsalScope?: Record<string, string | null>;
     products: {
         totalItems: number;
@@ -488,8 +488,10 @@ const removeAllLinesDocument = gql`
 // The snapshot keeps the name `channel` for the Store code, so that the committed baselines,
 // captured from v3 data, still compare.
 const storefrontFields = `
-    activeStore {
-        code
+    activeScope {
+        store {
+            code
+        }
     }
     products(options: { take: $take, sort: { id: ASC } }) {
         totalItems

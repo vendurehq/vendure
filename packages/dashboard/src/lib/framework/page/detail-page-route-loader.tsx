@@ -3,7 +3,7 @@ import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js'
 import { NotFoundError } from '@/vdb/components/shared/not-found-error.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
-import { UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import { UserScopes } from '@/vdb/utils/scope-permissions.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { FileBaseRouteOptions, ParsedLocation } from '@tanstack/react-router';

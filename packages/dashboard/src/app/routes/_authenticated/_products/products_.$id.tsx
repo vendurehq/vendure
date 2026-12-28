@@ -41,18 +41,18 @@ import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssetsField } from '../../../common/main-form-assets.js';
+import { SharedOptionGroupWarning } from '../../../common/option-groups/shared-option-group-warning.js';
 import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { priceEditorLink } from '../../../common/prices/price-editor-search.js';
+import { useCanEditInPriceEditor } from '../../../common/prices/use-can-edit-in-price-editor.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
-import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
-import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
-import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
 import { createProductDocument, productDetailDocument, updateProductDocument } from './products.graphql.js';
 
@@ -68,7 +68,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
                 { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
-                { column: 'main', blockId: 'product-stores', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'stores', content: 'list', rows: 2, title: true },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
@@ -461,7 +461,7 @@ function ProductDetailPage() {
                     />
                 </PageBlock>
                 {entity && (
-                    <PageBlock column="main" blockId="product-stores" title={<Trans>Stores</Trans>}>
+                    <PageBlock column="main" blockId="stores" title={<Trans>Stores</Trans>}>
                         <ProductStoreListingsBlock
                             productId={entity.id}
                             isSellerOwned={entity.owner?.kind === 'SELLER'}

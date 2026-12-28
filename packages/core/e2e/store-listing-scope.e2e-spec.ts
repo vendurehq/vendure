@@ -17,6 +17,8 @@ import {
     createRoleDocument,
     getProductVariantDocument,
     getProductWithVariantsDocument,
+    createStockLocationDocument,
+    adminCollectionDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, storeScope } from './utils/role-scope';
@@ -29,25 +31,9 @@ import {
 } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores, removeStockLocationsFromStores } from './utils/store-stock-locations';
 
-const getCollectionByIdDocument = graphql(`
-    query ListingScopeGetCollection($id: ID!) {
-        collection(id: $id) {
-            id
-        }
-    }
-`);
-
 const getStockLocationByIdDocument = graphql(`
     query ListingScopeGetStockLocation($id: ID!) {
         stockLocation(id: $id) {
-            id
-        }
-    }
-`);
-
-const createStockLocationDocument = graphql(`
-    mutation ListingScopeCreateStockLocation($input: CreateStockLocationInput!) {
-        createStockLocation(input: $input) {
             id
         }
     }
@@ -296,8 +282,9 @@ describe('a Store-scoped Administrator lists entities in Stores', () => {
             victimId: victimCollectionId,
             otherId: otherCollectionId,
             list: (ids, storeIds) => listCollectionsInStores(adminClient, ids, storeIds),
-            unlist: (ids, storeIds) => listCollectionsInStores(adminClient, ids, storeIds, false),
-            read: async id => (await adminClient.query(getCollectionByIdDocument, { id })).collection,
+            unlist: (ids, storeIds) =>
+                listCollectionsInStores(adminClient, ids, storeIds, StoreListingStatus.NOT_LISTED),
+            read: async id => (await adminClient.query(adminCollectionDocument, { id })).collection,
         };
         subjects.StockLocation = {
             victimId: victimLocationId,

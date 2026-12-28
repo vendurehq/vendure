@@ -54,7 +54,7 @@ export function useStoreDetail(id: string) {
             currencyCode: null as any,
             trackInventory: true,
             outOfStockThreshold: 0,
-            globalCatalog: 'SELECTED' as const,
+            globalCatalog: 'ONLY' as const,
         }),
         transformCreateInput: input => ({
             ...input,
@@ -71,8 +71,11 @@ export function useStoreDetail(id: string) {
         transformUpdateInput: input => ({ ...input, token: input.token || undefined }),
         extendSchema: schema =>
             schema.extend({
-                code: z.string().min(1, required),
-                token: creatingNewEntity ? z.string().min(1, required) : z.string(),
+                code: z.string().regex(/\S/, required),
+                // A blank token on update keeps the existing one, but whitespace is rejected like on the server
+                token: creatingNewEntity
+                    ? z.string().regex(/\S/, required)
+                    : z.string().refine(value => value === '' || /\S/.test(value), required),
                 // A cleared number input is null, which the server rejects
                 outOfStockThreshold: z
                     .number()
@@ -92,7 +95,7 @@ export function useStoreDetail(id: string) {
             }),
         params: { id },
         onSuccess: async data => {
-            toast.success(creatingNewEntity ? t`Successfully created store` : t`Successfully updated store`);
+            toast.success(creatingNewEntity ? t`Successfully created Store` : t`Successfully updated Store`);
             // The scope switcher lists the Stores
             refresh();
             if (!creatingNewEntity) {
@@ -104,7 +107,7 @@ export function useStoreDetail(id: string) {
             }
         },
         onError: err => {
-            toast.error(creatingNewEntity ? t`Failed to create store` : t`Failed to update store`, {
+            toast.error(creatingNewEntity ? t`Failed to create Store` : t`Failed to update Store`, {
                 description: err instanceof Error ? err.message : undefined,
             });
         },

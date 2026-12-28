@@ -27,7 +27,6 @@ export const ROOT_COLLECTION_NAME = '__root_collection__';
 export const DEFAULT_AUTH_TOKEN_HEADER_KEY = 'vendure-auth-token';
 export const DEFAULT_APIKEY_HEADER_KEY = 'vendure-api-key';
 export const DEFAULT_COOKIE_NAME = 'session';
-export const DEFAULT_CHANNEL_TOKEN_KEY = 'vendure-token';
 /*
  * The request headers which name the v4 scope of a request: its Store, Market and SalesChannel,
  * and a Seller. Every one of these names is kept here, so that a rename is a one-line change.
@@ -35,7 +34,7 @@ export const DEFAULT_CHANNEL_TOKEN_KEY = 'vendure-token';
  */
 /** The header with the code of the request's Market. */
 export const DEFAULT_MARKET_CODE_KEY = 'vendure-market';
-/** The header with the token of the request's SalesChannel. `vendure-token` stays as an alias. */
+/** The header with the token of the request's SalesChannel. */
 export const DEFAULT_SALES_CHANNEL_TOKEN_KEY = 'vendure-sales-channel-token';
 /** The header which names the Store of an Admin API request. */
 export const DEFAULT_STORE_HEADER_KEY = 'vendure-store';

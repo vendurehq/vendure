@@ -6,7 +6,7 @@ generated: true
 
 Links [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) roots to the Stores of their pool, through a [StoreLink](/reference/typescript-api/entities/store-link#storelink)
 subclass. For Customers use the [CustomerStoreLinkService](/reference/typescript-api/services/customer-store-link-service#customerstorelinkservice), which also applies the
-[CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy) and publishes the [CustomerStoreEvent](/reference/typescript-api/events/event-types#customerstoreevent).
+[CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy).
 
 Like `StoreAssignmentService`, these methods do not check permissions.
 
@@ -15,7 +15,7 @@ requests which link, or unlink, the same root and Store both publish it.
 
 ```ts title="Signature"
 class StoreLinkService {
-    constructor(connection: TransactionalConnection, channelAssignmentService: ChannelAssignmentService, eventBus: EventBus)
+    constructor(connection: TransactionalConnection, storeAssignmentService: StoreAssignmentService, eventBus: EventBus)
     isLinked(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<boolean>;
     linkToStore(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<void>;
     unlinkFromStore(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<void>;

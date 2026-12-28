@@ -58,6 +58,9 @@ const errorsVisitor: ASTVisitFn<ASTNode> = (node, key, parent) => {
         case Kind.UNION_TYPE_DEFINITION: {
             return '';
         }
+        case Kind.DIRECTIVE_DEFINITION: {
+            return '';
+        }
         case Kind.INTERFACE_TYPE_DEFINITION: {
             if (node.name.value !== ERROR_INTERFACE_NAME) {
                 return '';

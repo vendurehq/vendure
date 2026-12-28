@@ -16,6 +16,7 @@ export const latestOrderItemFragment = graphql(`
             id
             firstName
             lastName
+            emailAddress
         }
     }
 `);

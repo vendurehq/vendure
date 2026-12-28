@@ -1,9 +1,10 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { isWriteConflict } from '../service/helpers/utils/is-write-conflict';
 
-import { qualifiedTableName } from './migration-sql';
+import { MigrationSql, qualifiedTableName } from './migration-sql';
+import { isEmptyV3Database } from './v3-empty-database';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import {
     convertStoreCatalog,
     isStoreCatalogConversionPending,
@@ -17,12 +18,10 @@ import {
 import {
     catalogAssignmentTables,
     catalogEntities,
-    CatalogEntity,
     copyLegacyRows,
     findMissingRows,
     findMissingVariantRows,
     findRowsWithoutStore,
-    hasRows,
     needsCopy,
 } from './v4_0_stores_catalog_rows';
 import { migrateChannelsToStores } from './v4_0_stores_mirror';
@@ -73,19 +72,19 @@ export interface CatalogAssignmentsMigrationOptions {
 export interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigrationOptions {
     /**
      * @description
-     * Which Stores become `ALL`, listing every global Product and Collection without a row,
+     * Which Stores become `ALL_EXCEPT`, listing every global Product and Collection without a row,
      * including the global Products created later:
      *
      * - `'detect'`: the default Channel's Store, plus any Store whose v3 Channel contained every
      *   assigned global Product. Their assignment rows for global Products and Collections are
      *   removed unless a row holds its own values.
-     * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `SELECTED` and keeps
+     * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `ONLY` and keeps
      *   its rows and Listings, so a new global Product is listed there only once someone lists it,
      *   as in v3.
      *
      * @default 'detect'
      */
-    allStores?: 'detect' | 'defaultOnly';
+    allExceptStores?: 'detect' | 'defaultOnly';
 }
 
 const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
@@ -118,7 +117,7 @@ const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
  *
  * @example
  * ```ts
- * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '\@vendure/core';
+ * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -174,10 +173,10 @@ export interface StoreCatalogMigrationResult {
      * table, or the helper has already run. All counts are then 0.
      */
     migrated: boolean;
-    /** The Stores which now list the whole global catalog (`globalCatalog: ALL`). */
-    allStores: string[];
+    /** The Stores which now list the whole global catalog (`globalCatalog: ALL_EXCEPT`). */
+    allExceptStores: string[];
     /** The Stores which list only the global products and collections they have a row for. */
-    selectedStores: string[];
+    onlyStores: string[];
     /** The number of rows of each entity which became owned by a Store. */
     owned: Record<OwnedCatalogKey, number>;
     /**
@@ -190,30 +189,30 @@ export interface StoreCatalogMigrationResult {
      */
     madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
     /**
-     * `hidden`: the `product_store` rows with `enabled: false` written in `ALL` Stores, for the
+     * `hidden`: the `product_store` rows with `enabled: false` written in `ALL_EXCEPT` Stores, for the
      * global Products which their Channel did not have. `removed`: the rows deleted because their
      * Product is in the Store without one.
      */
     productStoreRows: { hidden: number; removed: number };
     /**
-     * `hidden`: the `collection_store` rows with `enabled: false` written in `ALL` Stores, for the
+     * `hidden`: the `collection_store` rows with `enabled: false` written in `ALL_EXCEPT` Stores, for the
      * global Collections which their Channel did not have. `removed`: the rows deleted because their
      * Collection is in the Store without one.
      */
     collectionStoreRows: { hidden: number; removed: number };
     /** The shop Listings written, by status. */
-    listings: { approved: number; paused: number };
+    listings: { listed: number; paused: number };
 }
 
 const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
     migrated: false,
-    allStores: [],
-    selectedStores: [],
+    allExceptStores: [],
+    onlyStores: [],
     owned: { products: 0, collections: 0, facets: 0, facetValues: 0, assets: 0, productOptionGroups: 0 },
     madeGlobal: { collections: 0, facets: 0, productOptionGroups: 0, assets: 0, facetValues: 0 },
     productStoreRows: { hidden: 0, removed: 0 },
     collectionStoreRows: { hidden: 0, removed: 0 },
-    listings: { approved: 0, paused: 0 },
+    listings: { listed: 0, paused: 0 },
 };
 
 /**
@@ -223,8 +222,8 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *
  * In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the
  * default Channel has every one. In v4, a Store lists the global products and collections, and the
- * variants of global products, either all of them (`globalCatalog: ALL`) or only those it has a
- * row for (`SELECTED`). It always lists those it owns. A `Listing` row offers a variant in a Store.
+ * variants of global products, either all of them (`globalCatalog: ALL_EXCEPT`) or only those it has a
+ * row for (`ONLY`). It always lists those it owns. A `Listing` row offers a variant in a Store.
  * This helper carries each Channel's catalog across, so that each Store lists what its Channel
  * did:
  *
@@ -234,20 +233,20 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *   if it is used outside its Store, so that each Store still sees the assets, facet values and
  *   options of what it lists: see `madeGlobal` in the result. ProductVariants and
  *   ProductOptions follow their Product and ProductOptionGroup.
- * - **ALL or SELECTED.** The default Channel's Store becomes `ALL`. With `allStores: 'detect'`
+ * - **ALL_EXCEPT or ONLY.** The default Channel's Store becomes `ALL_EXCEPT`. With `allExceptStores: 'detect'`
  *   (the default), so does each Store whose Channel had every global Product which is in some
- *   Channel; with `'defaultOnly'` no other Store does. The others stay `SELECTED`, so that an
- *   allow-list stays an allow-list. An `ALL` Store lists the global Products created later
+ *   Channel; with `'defaultOnly'` no other Store does. The others stay `ONLY`, so that an
+ *   allow-list stays an allow-list. An `ALL_EXCEPT` Store lists the global Products created later
  *   without a row, unlike a v3 Channel.
  * - **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless
  *   the row holds a value of its own (`enabled: false`, or Store-scoped custom field values). An
- *   `ALL` Store gets a row with `enabled: false` for each global Product and Collection its Channel
+ *   `ALL_EXCEPT` Store gets a row with `enabled: false` for each global Product and Collection its Channel
  *   did not have. The default Channel's rows of Products and Collections owned by another Store are
  *   deleted: in v3 the default Channel had every row, and in v4 the global admin context shows
  *   them, so the default Channel's Store no longer lists them. The rows of a Store whose Channel
  *   has its own Seller are kept, since in a marketplace the default Channel offers every Seller's
  *   products.
- * - **Listings.** Each v3 row of `product_variant_channels_channel` becomes an `APPROVED` shop
+ * - **Listings.** Each v3 row of `product_variant_channels_channel` becomes a `LISTED` shop
  *   Listing, unless the Store lists the variant without one. A variant which the Store lists
  *   without a row, but which was not in the Channel, gets a `PAUSED` Listing. So a single-channel
  *   install writes no Listings.
@@ -271,7 +270,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *
  * @example
  * ```ts
- * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores, migrateStoreCatalog } from '\@vendure/core';
+ * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores, migrateStoreCatalog } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -298,13 +297,18 @@ export async function migrateStoreCatalog(
         return emptyStoreCatalogResult;
     }
     await prepareStoreCatalogMigrationRecord(queryRunner);
+    if (await isEmptyV3Database(new MigrationSql(queryRunner))) {
+        await recordStoreCatalogMigration(queryRunner);
+        log.info('The database has no catalog to migrate.');
+        return { ...emptyStoreCatalogResult, migrated: true };
+    }
     await resetStoreCatalogConversion(queryRunner);
     // The conversion reads the assignments from the v4 tables
     await copyLegacyRows(queryRunner, catalogAssignmentTables.product);
     await copyLegacyRows(queryRunner, catalogAssignmentTables.collection);
     const result: StoreCatalogMigrationResult = {
         migrated: true,
-        ...(await convertStoreCatalog(queryRunner, { allStores: options.allStores ?? 'detect' })),
+        ...(await convertStoreCatalog(queryRunner, { allExceptStores: options.allExceptStores ?? 'detect' })),
     };
     await recordStoreCatalogMigration(queryRunner);
     log.info(formatStoreCatalogMigration(result));
@@ -321,15 +325,15 @@ function formatStoreCatalogMigration(result: StoreCatalogMigrationResult): strin
         .join(', ');
     return [
         'Migrated the Store catalog.',
-        `  Stores listing the whole global catalog (ALL): ${list(result.allStores)}`,
-        `  Stores listing selected global products (SELECTED): ${list(result.selectedStores)}`,
+        `  Stores listing the whole global catalog (ALL_EXCEPT): ${list(result.allExceptStores)}`,
+        `  Stores listing only the global products assigned to them (ONLY): ${list(result.onlyStores)}`,
         `  Made owned by their Store: ${owned}`,
         `  Kept global, because they are used outside their Store: ${madeGlobal}`,
         `  product_store rows removed: ${result.productStoreRows.removed}, ` +
             `hidden rows written: ${result.productStoreRows.hidden}`,
         `  collection_store rows removed: ${result.collectionStoreRows.removed}, ` +
             `hidden rows written: ${result.collectionStoreRows.hidden}`,
-        `  Listings written: ${result.listings.approved} APPROVED, ${result.listings.paused} PAUSED`,
+        `  Listings written: ${result.listings.listed} LISTED, ${result.listings.paused} PAUSED`,
     ].join('\n');
 }
 
@@ -385,7 +389,7 @@ export interface LegacyCatalogAssignmentRemovalResult {
  *
  * @example
  * ```ts
- * import { removeLegacyCatalogAssignmentTables } from '\@vendure/core';
+ * import { removeLegacyCatalogAssignmentTables } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyTables implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -500,119 +504,31 @@ async function findAllRowsWithoutStore(queryRunner: QueryRunner) {
 }
 
 /**
- * Checks that the catalog of a v3 database has been migrated: the Product and Collection
- * assignments copied to their Stores (a v3 table with rows next to an empty v4 table means that
- * `migrateCatalogAssignmentsToStores()` has not run), and the Store catalog converted (the v3
- * ProductVariant table exists and `migrateStoreCatalog()` has not recorded that it ran). Without
- * `synchronize` either is an error which names the helpers, since they belong in the reviewed v4
- * migration. With `synchronize` there is no migration to call them from, so they run here, one
- * process at a time.
- *
- * Call it after the Store mirror is in sync: the copied rows refer to the Stores.
- *
- * @returns The counts of the copy when it ran here, for tests. The helpers log what they do, so the
- * server ignores them.
+ * Throws if the catalog of a v3 database has not been migrated: the Product and Collection
+ * assignments not copied to their Stores (a v3 table with rows next to an empty v4 table means that
+ * `migrateCatalogAssignmentsToStores()` has not run), or the Store catalog not converted (the v3
+ * ProductVariant table exists and `migrateStoreCatalog()` has not recorded that it ran). The error
+ * names the helpers, which belong in the reviewed v4 migration. It only reads.
  *
  * @internal
  */
-export async function ensureCatalogAssignmentsMigrated(
-    queryRunner: QueryRunner,
-    options: { synchronize: boolean } & StoreCatalogMigrationOptions,
-): Promise<CatalogAssignmentsMigrationResult | undefined> {
+export async function assertCatalogAssignmentsMigrated(queryRunner: QueryRunner): Promise<void> {
     const pending = await findPendingLegacyTables(queryRunner);
-    const catalogPending = await isStoreCatalogConversionPending(queryRunner);
-    if (!pending.length && !catalogPending) {
-        return;
-    }
-    if (!options.synchronize) {
-        throw new Error(
-            pending.length
-                ? `The assignments in ${pending.join(' and ')} have not been copied to their Stores. Call ` +
-                      'migrateCatalogAssignmentsToStores() and migrateStoreCatalog() from a migration, after ' +
-                      'migrateChannelsToStores(). See ' +
-                      'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments'
-                : `The Store catalog has not been migrated: the v3 ${LEGACY_VARIANT_TABLE} table exists, and ` +
-                      'migrateStoreCatalog() has not recorded that it ran. Call migrateStoreCatalog() from a ' +
-                      'migration, after migrateCatalogAssignmentsToStores(). See ' +
-                      'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#the-store-catalog',
+    if (pending.length) {
+        throw new V4DataMigrationRefusal(
+            `The assignments in ${pending.join(' and ')} have not been copied to their Stores. Call ` +
+                'migrateCatalogAssignmentsToStores() and migrateStoreCatalog() from a migration, after ' +
+                'migrateChannelsToStores(). See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments',
         );
     }
-    // The server and the worker bootstrap at the same time. On PostgreSQL, MySQL and MariaDB the
-    // second process waits for the first; SQLite allows one writer at a time anyway.
-    return withCatalogMigrationLock(queryRunner, () => migrateOnStartup(queryRunner, options));
-}
-
-async function migrateOnStartup(
-    queryRunner: QueryRunner,
-    options: StoreCatalogMigrationOptions,
-): Promise<CatalogAssignmentsMigrationResult | undefined> {
-    // A process which copies second, with no lock or after the other process timed out, fails on a
-    // duplicate key, or on MySQL and MariaDB is picked as a deadlock victim, possibly before the
-    // other has committed. It then checks again, and copies again if rows are still missing.
-    const maxAttempts = 3;
-    for (let attempt = 1; ; attempt++) {
-        await queryRunner.startTransaction();
-        try {
-            const result = await migrateCatalogAssignmentsToStores(queryRunner, { log: options.log });
-            if (await isStoreCatalogConversionPending(queryRunner)) {
-                await migrateStoreCatalog(queryRunner, { log: options.log, allStores: options.allStores });
-            }
-            await queryRunner.commitTransaction();
-            return result;
-        } catch (e: unknown) {
-            await queryRunner.rollbackTransaction();
-            if (
-                !(await findPendingLegacyTables(queryRunner)).length &&
-                !(await isStoreCatalogConversionPending(queryRunner))
-            ) {
-                return;
-            }
-            if (!isWriteConflict(e) || attempt >= maxAttempts) {
-                throw e;
-            }
-        }
-    }
-}
-
-/** The lock name: a MySQL lock name, and the key of a PostgreSQL advisory lock. */
-const CATALOG_MIGRATION_LOCK = 'vendure_store_catalog_migration';
-
-/**
- * Runs `work` while holding a session lock, so that two processes which start at the same time
- * do not convert the catalog twice. The lock is released when `work` ends, also on an error.
- */
-async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () => Promise<T>): Promise<T> {
-    const type = queryRunner.connection.options.type;
-    // A session lock needs one database session for the whole run. The Aurora Data API drivers
-    // may send each statement in another session, so they take no lock, as SQLite takes none.
-    const lock =
-        type === 'postgres'
-            ? {
-                  acquire: `SELECT pg_advisory_lock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-                  release: `SELECT pg_advisory_unlock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-              }
-            : type === 'mysql' || type === 'mariadb'
-              ? {
-                    acquire: `SELECT GET_LOCK('${CATALOG_MIGRATION_LOCK}', 300)`,
-                    release: `SELECT RELEASE_LOCK('${CATALOG_MIGRATION_LOCK}')`,
-                }
-              : undefined;
-    if (!lock) {
-        return work();
-    }
-    const [acquired] = await queryRunner.query(
-        `${lock.acquire} AS ${queryRunner.connection.driver.escape('acquired')}`,
-    );
-    // GET_LOCK returns 0 on a timeout, and NULL on an error
-    if (type !== 'postgres' && Number(acquired?.acquired) !== 1) {
-        throw new Error(
-            `Could not take the ${CATALOG_MIGRATION_LOCK} lock: another process has held it for 5 minutes.`,
+    if (await isStoreCatalogConversionPending(queryRunner)) {
+        throw new V4DataMigrationRefusal(
+            `The Store catalog has not been migrated: the v3 ${LEGACY_VARIANT_TABLE} table exists, and ` +
+                'migrateStoreCatalog() has not recorded that it ran. Call migrateStoreCatalog() from a ' +
+                'migration, after migrateCatalogAssignmentsToStores(). See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#the-store-catalog',
         );
-    }
-    try {
-        return await work();
-    } finally {
-        await queryRunner.query(lock.release);
     }
 }
 
@@ -627,26 +543,4 @@ async function findPendingLegacyTables(queryRunner: QueryRunner): Promise<string
     return pending;
 }
 
-/**
- * @description
- * Returns the table, and the column holding the Channel or Store id, which hold the assignments of
- * Products or Collections: the v4 table once it has rows, otherwise the v3 table if the database
- * still has it. For helpers which read the assignments of a database being migrated.
- *
- * @internal
- */
-export async function findCatalogAssignmentTable(
-    queryRunner: QueryRunner,
-    entity: CatalogEntity,
-): Promise<{ table: string; scopeIdColumn: 'channelId' | 'storeId' }> {
-    const config = catalogAssignmentTables[entity];
-    const table = qualifiedTableName(queryRunner, config.table);
-    const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
-    if (
-        (await queryRunner.hasTable(legacyTable)) &&
-        (!(await queryRunner.hasTable(table)) || !(await hasRows(queryRunner, table)))
-    ) {
-        return { table: legacyTable, scopeIdColumn: 'channelId' };
-    }
-    return { table, scopeIdColumn: 'storeId' };
-}
+export { findCatalogAssignmentTable } from './v4_0_catalog_assignment_tables';

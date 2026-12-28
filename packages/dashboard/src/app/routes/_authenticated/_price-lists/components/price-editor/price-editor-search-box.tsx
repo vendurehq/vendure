@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { MAX_SEARCH_LENGTH, parseSearchTerm } from '../../utils/price-editor-search.js';
+import { MAX_SEARCH_LENGTH, parseSearchTerm } from '../../../../../common/prices/price-editor-search.js';
 
 /** How long the search waits after the last key before it reads. */
 const SEARCH_DELAY_MS = 300;

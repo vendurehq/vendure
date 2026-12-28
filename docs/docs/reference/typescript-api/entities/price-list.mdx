@@ -5,7 +5,7 @@ generated: true
 <GenerationInfo sourceFile="packages/core/src/entity/price-list/price-list.entity.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
 
 A list of prices for [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in one currency. A PriceList is owned globally, by a
-[Store](/reference/typescript-api/entities/store#store) or by a [Seller](/reference/typescript-api/entities/seller#seller) (see [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns)). It applies in the Markets of its
+[Store](/reference/typescript-api/entities/store#store) or by a [Seller](/reference/typescript-api/entities/seller#seller) (see [OwnedColumns](/reference/typescript-api/entities/owned-columns#ownedcolumns)). It applies in the Markets of its
 currency within its owner's reach, or only in the Markets it names.
 
 Each Store has a base list for each currency it sells in (`isBase`). It holds the Store's own

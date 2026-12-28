@@ -6,5 +6,5 @@ import { holdsSomePermissionFor, ID, RequestContext } from '@vendure/core';
  */
 export function userCanAccessStore(ctx: RequestContext, storeId: ID): boolean {
     const user = ctx.session?.user;
-    return !!user && holdsSomePermissionFor(user, { storeId });
+    return !!user && holdsSomePermissionFor(user, { kind: 'store', storeId });
 }

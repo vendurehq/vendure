@@ -31,6 +31,8 @@ import {
  * @docsCategory products & stock
  */
 export class DefaultProductVariantPriceCalculationStrategy implements ProductVariantPriceCalculationStrategy {
+    /** The price depends only on the input price and the tax rates. */
+    readonly previewsPriceListChanges = true;
     private taxRateService: TaxRateService;
 
     init(injector: Injector) {

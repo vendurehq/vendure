@@ -4,7 +4,7 @@ generated: true
 ---
 ## ProductStoreListingRow
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="55" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="47" packageName="@vendure/dashboard" since="4.0.0" />
 
 A single Store row returned by `productStoreListings`.
 
@@ -15,7 +15,7 @@ type ProductStoreListingRow = ResultOf<
 ```
 ## ProductVariantStoreListingRow
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="67" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="59" packageName="@vendure/dashboard" since="4.0.0" />
 
 A single Store row returned by `productVariantStoreListings`.
 
@@ -24,18 +24,9 @@ type ProductVariantStoreListingRow = ResultOf<
     typeof productVariantStoreListingsDocument
 >['productVariantStoreListings']['items'][number]
 ```
-## StorePickerOption
-
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="79" packageName="@vendure/dashboard" since="4.0.0" />
-
-Lightweight Store option (`id` and `code`) used by [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog).
-
-```ts title="Signature"
-type StorePickerOption = ResultOf<typeof scopeStoreOptionsDocument>['stores']['items'][number]
-```
 ## StoreListingsState
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="89" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="71" packageName="@vendure/dashboard" since="4.0.0" />
 
 Common return shape shared by [useProductStoreListings](/reference/dashboard/hooks/use-store-listings#useproductstorelistings) and [useProductVariantStoreListings](/reference/dashboard/hooks/use-store-listings#useproductvariantstorelistings).
 
@@ -59,7 +50,7 @@ interface StoreListingsState<TRow> {
     canApproveListingInStore: (storeId: string) => boolean;
     canUpdateListingInStore: (storeId: string) => boolean;
     setStoreStatus: (storeId: string, status: StoreListingStatus) => void;
-    setSellerListingStatus: (listingId: string, status: SellerListingStatus) => void;
+    setSellerListingStatus: (listingId: string, status: ListingStatus) => void;
     approvePendingForStore?: (storeId: string) => void;
 }
 ```
@@ -158,7 +149,7 @@ interface StoreListingsState<TRow> {
 
 ### setSellerListingStatus
 
-<MemberInfo kind="property" type={`(listingId: string, status: <a href='/reference/dashboard/hooks/use-store-listings#sellerlistingstatus'>SellerListingStatus</a>) => void`}   />
+<MemberInfo kind="property" type={`(listingId: string, status: <a href='/reference/dashboard/hooks/use-store-listings#listingstatus'>ListingStatus</a>) => void`}   />
 
 
 ### approvePendingForStore
@@ -171,7 +162,7 @@ interface StoreListingsState<TRow> {
 </div>
 ## useProductStoreListings
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="183" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="172" packageName="@vendure/dashboard" since="4.0.0" />
 
 Loads paged per-Store listing status for a Product via `productStoreListings`, and provides
 mutations to list, pause, resume, unlist, and approve pending Seller Listings in each Store.
@@ -192,7 +183,7 @@ Parameters
 
 ## useProductVariantStoreListings
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="428" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="397" packageName="@vendure/dashboard" since="4.0.0" />
 
 Loads paged per-Store listing status (and Seller Listings) for a ProductVariant via
 `productVariantStoreListings`, and provides mutations to list, pause, resume, unlist, and
@@ -211,29 +202,18 @@ Parameters
 
 <MemberInfo kind="parameter" type={``} />
 
-## useStorePickerOptions
+## useCanSelectStore
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="596" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="548" packageName="@vendure/dashboard" since="4.0.0" />
 
-Paged lightweight Store options (`id` and `code`) for [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog), together with
-a helper indicating whether the active administrator can run `requiredPermissions` on a Store.
+Returns a function that tells whether the active administrator can run `requiredPermissions` on
+a Store. Without `requiredPermissions`, every Store passes. [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog) uses it
+to disable the Stores that fail.
 
 ```ts title="Signature"
-function useStorePickerOptions(enabled: boolean, searchTerm: string, defaultStoreLabel: string, requiredPermissions?: readonly string[]): PagedListState<StorePickerOption> & { canSelectStore: (storeId: string) => boolean }
+function useCanSelectStore(requiredPermissions?: readonly string[]): (storeId: string) => boolean
 ```
 Parameters
-
-### enabled
-
-<MemberInfo kind="parameter" type={`boolean`} />
-
-### searchTerm
-
-<MemberInfo kind="parameter" type={`string`} />
-
-### defaultStoreLabel
-
-<MemberInfo kind="parameter" type={`string`} />
 
 ### requiredPermissions
 
@@ -241,7 +221,7 @@ Parameters
 
 ## UseListInStoreBulkActionOptions
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="657" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="576" packageName="@vendure/dashboard" since="4.0.0" />
 
 Options for [useListInStoreBulkAction](/reference/dashboard/hooks/use-store-listings#uselistinstorebulkaction).
 
@@ -287,7 +267,7 @@ interface UseListInStoreBulkActionOptions {
 </div>
 ## useListInStoreBulkAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="673" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="592" packageName="@vendure/dashboard" since="4.0.0" />
 
 Encapsulates dialog state, scope visibility, and mutation execution for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
 
@@ -302,28 +282,28 @@ Parameters
 
 ## StoreListingStatus
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="11" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="12" packageName="@vendure/dashboard" since="4.0.0" />
 
-Status of a Product or ProductVariant in a Store, matching the Admin API `StoreListingStatus` enum.
+Status of a Product or ProductVariant in a Store: the Admin API `StoreListingStatus` enum.
 
 ```ts title="Signature"
-type StoreListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED'
+type StoreListingStatus = introspection['types']['StoreListingStatus']['enumValues']
 ```
-## SellerListingStatus
+## ListingStatus
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="21" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="22" packageName="@vendure/dashboard" since="4.0.0" />
 
-Status of a Seller's Listing in a Store, matching the Admin API `ListingStatus` enum.
+Status of a Seller's Listing in a Store: the Admin API `ListingStatus` enum.
 
 ```ts title="Signature"
-type SellerListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED'
+type ListingStatus = introspection['types']['ListingStatus']['enumValues']
 ```
 ## StoreListingAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="32" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/store-listings.ts" sourceLine="33" packageName="@vendure/dashboard" since="4.0.0" />
 
 Row actions available for a Store listing row based on its current status and whether it is
-implicitly listed (owned by the Store or global with `globalCatalog: ALL`).
+implicitly listed (owned by the Store or global with `globalCatalog: ALL_EXCEPT`).
 
 ```ts title="Signature"
 type StoreListingAction = 'list' | 'pause' | 'resume' | 'unlist'

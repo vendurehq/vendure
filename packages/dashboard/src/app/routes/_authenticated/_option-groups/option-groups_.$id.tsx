@@ -25,8 +25,8 @@ import { createFileRoute, ParsedLocation, useLocation, useNavigate } from '@tans
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { ProductOptionsTable } from '../_products/components/product-options-table.js';
-import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
+import { ProductOptionsTable } from '../../../common/option-groups/product-options-table.js';
+import { SharedOptionGroupWarning } from '../../../common/option-groups/shared-option-group-warning.js';
 import {
     createProductOptionGroupDocument,
     productIdNameDocument,

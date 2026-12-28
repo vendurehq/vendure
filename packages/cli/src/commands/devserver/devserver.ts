@@ -3,7 +3,7 @@ import { LocalAppDataNotSetError } from '@vendure/common/lib/local-trust';
 import pc from 'picocolors';
 
 import { describeFix } from '../../command-host/format-fix.js';
-import { resolveCoreProjectDirectory } from '../../utilities/monorepo-utils.js';
+import { projectRootOrThrow, resolveProjectRoot } from '../../shared/project-root.js';
 import {
     DevServerState,
     DevServerStatusReport,
@@ -59,7 +59,7 @@ export const devServerErrors = {
  * as `vendure dev` finds it: the directory itself, or the one Vendure project of a workspace.
  */
 export function resolveDevServerProject(ctx: CommandContext): string {
-    return resolveCoreProjectDirectory(ctx.cwd);
+    return projectRootOrThrow(resolveProjectRoot(ctx.cwd), ctx.cwd);
 }
 
 /**

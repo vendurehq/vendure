@@ -54,6 +54,7 @@ import {
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
+import { isDateField } from './date-field.js';
 import { getRowLabel } from './row-label.js';
 
 /**
@@ -166,12 +167,14 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                 meta: {
                     fieldInfo,
                     isCustomField,
+                    displayComponentId,
                     // The default cell of a Boolean is a StatusBadge. A declared inset lines the
                     // header up with the badge text while the skeleton shows too, so the column
                     // does not widen when the rows arrive.
                     ...(fieldInfo.type === 'Boolean' && typeof customCell !== 'function'
                         ? { contentInset: 'status-badge' as const }
                         : {}),
+                    ...(typeof customCell === 'function' ? { hasCustomCell: true } : {}),
                     ...(meta ?? {}),
                 },
                 enableColumnFilter,
@@ -245,15 +248,16 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
             // selection treatment: the checkbox is floated over a zero-width cell
             // and stays hidden until the row is hovered, keyboard-focused, or
             // carries a checked/indeterminate state — so an idle table reads as
-            // content, not a selection grid. The gutter it needs is folded into
-            // the leading data column's left padding by the DataTable renderer, so
-            // an empty selection reserves no visible column.
+            // content, not a selection grid. A device without hover shows it
+            // always. The gutter it needs is folded into the leading data
+            // column's left padding by the DataTable renderer, so an empty
+            // selection reserves no visible column.
             finalColumns.unshift({
                 id: 'selection',
                 accessorKey: 'selection',
                 header: ({ table }) => (
                     <Checkbox
-                        className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/header-row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100"
+                        className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/header-row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100 [@media(hover:none)]:opacity-100"
                         checked={table.getIsAllPageRowsSelected()}
                         indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
                         onCheckedChange={checked => table.toggleAllPageRowsSelected(!!checked)}
@@ -265,7 +269,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                 cell: ({ row }) => {
                     return (
                         <Checkbox
-                            className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100"
+                            className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 not-data-disabled:[@media(hover:none)]:opacity-100"
                             checked={row.getIsSelected()}
                             disabled={!row.getCanSelect()}
                             onCheckedChange={checked => row.toggleSelected(!!checked)}
@@ -468,6 +472,16 @@ function withDisplayComponentOverride(
     return wrapped;
 }
 
+/** As tall as a date, so that a row has the same height with and without one. */
+function EmptyDate() {
+    return (
+        <div className="flex flex-col" aria-hidden="true">
+            <span className="h-lh text-sm" />
+            <span className="h-lh text-xs" />
+        </div>
+    );
+}
+
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
     // Before the empty check: without an image, the asset display draws its placeholder.
     if (fieldInfo.type === 'Asset') {
@@ -475,7 +489,7 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
     }
     // Any other empty cell stays blank.
     if (value === null || value === undefined || value === '') {
-        return null;
+        return isDateField(fieldInfo) ? <EmptyDate /> : null;
     }
     if (fieldInfo.list && Array.isArray(value) && fieldInfo.isScalar) {
         return value.join(', ');

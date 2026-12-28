@@ -145,10 +145,3 @@ export function frozen(rewrite?: ResponseRewrite): ResponseRewrite {
         return rewrite ? rewrite(snapshot, variables) : snapshot;
     };
 }
-
-/** Answers `ScopeStores` with a second Store, so the pages offer their Store picker. */
-export const WITH_TWO_STORES: ResponseRewrite = data => {
-    const [store] = data.stores.items;
-    const items = [store, { ...store, id: 'T_second', code: 'second-store' }];
-    return { ...data, stores: { items, totalItems: items.length } };
-};

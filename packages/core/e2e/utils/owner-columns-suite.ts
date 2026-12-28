@@ -344,6 +344,29 @@ export function describeOwnerColumnsSuite(options: {
                 expect(totalItems).toBe(2);
                 expect(ids(items)).toEqual(ids([storeThing, sellerThing]));
             });
+
+            it('ListQueryBuilder limits the list to the owners the context reads by default', async () => {
+                const store = await dataSource.getRepository(Store).findOneByOrFail({ id: storeA });
+                const storeCtx = new RequestContext({
+                    apiType: 'admin',
+                    store,
+                    isGlobal: false,
+                    isAuthorized: true,
+                    authorizedAsOwnerOnly: false,
+                });
+                const list = (owners?: null) =>
+                    server.app
+                        .get(ListQueryBuilder)
+                        .build(
+                            TestOwnedThing,
+                            { filter: { code: { eq: 'filter' } } },
+                            { ctx: storeCtx, ...(owners === null ? { owners } : {}) },
+                        )
+                        .getMany();
+                expect(ids(await list())).toEqual(ids([globalThing, storeThing]));
+                // null lists every owner
+                expect(await list(null)).toHaveLength(5);
+            });
         });
         describe('owner foreign keys', () => {
             it('rejects an owner Store which does not exist', async () => {

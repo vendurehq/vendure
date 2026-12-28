@@ -2,7 +2,7 @@
 title: "PaymentMethodService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/payment-method.service.ts" sourceLine="51" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/payment-method.service.ts" sourceLine="52" packageName="@vendure/core" />
 
 Contains methods relating to [PaymentMethod](/reference/typescript-api/entities/payment-method#paymentmethod) entities.
 
@@ -12,10 +12,11 @@ class PaymentMethodService {
     findAll(ctx: RequestContext, options?: ListQueryOptions<PaymentMethod>, relations: RelationPaths<PaymentMethod> = []) => Promise<PaginatedList<PaymentMethod>>;
     findOne(ctx: RequestContext, paymentMethodId: ID, relations: RelationPaths<PaymentMethod> = []) => Promise<PaymentMethod | undefined>;
     getMarkets(ctx: RequestContext, paymentMethod: PaymentMethod) => Promise<Market[]>;
-    isAvailableInMarket(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order) => boolean;
+    getSalesChannels(ctx: RequestContext, paymentMethod: PaymentMethod) => Promise<SalesChannel[]>;
+    isAvailableFor(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order) => boolean;
     create(ctx: RequestContext, input: CreatePaymentMethodInput) => Promise<PaymentMethod>;
     update(ctx: RequestContext, input: UpdatePaymentMethodInput) => Promise<PaymentMethod>;
-    delete(ctx: RequestContext, paymentMethodId: ID, force: boolean = false) => Promise<DeletionResponse>;
+    delete(ctx: RequestContext, paymentMethodId: ID) => Promise<DeletionResponse>;
     getPaymentMethodEligibilityCheckers(ctx: RequestContext) => ConfigurableOperationDefinition[];
     getPaymentMethodHandlers(ctx: RequestContext) => ConfigurableOperationDefinition[];
     getEligiblePaymentMethods(ctx: RequestContext, order: Order) => Promise<PaymentMethodQuote[]>;
@@ -45,13 +46,22 @@ class PaymentMethodService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethod: <a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>[]>`}  since="4.0.0"  />
 
 The Markets which the PaymentMethod is restricted to. Empty means every Market of its Store.
-### isAvailableInMarket
+### getSalesChannels
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethod: <a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>[]>`}  since="4.0.0"  />
+
+The SalesChannels which the PaymentMethod is restricted to. Empty means every SalesChannel of
+its Store.
+### isAvailableFor
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethod: <a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean`}  since="4.0.0"  />
 
-Whether the PaymentMethod's Market restriction allows the Market of the Order, or of the
-context when no Order is given. A seller Order has the Market of its aggregate Order. The
-method must have its `markets` relation loaded.
+Whether the PaymentMethod's Market and SalesChannel restrictions allow the Market and the
+SalesChannel of the Order, or of the context when no Order is given. With an Order, only the
+Order's own Market and SalesChannel count, as for the `market` and `sales_channel` promotion
+conditions: an Order without one is not offered a method restricted to some. A seller Order
+has the Market and SalesChannel of its aggregate Order. The method must have its `markets`
+and `salesChannels` relations loaded.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreatePaymentMethodInput) => Promise<<a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>>`}   />
@@ -64,10 +74,10 @@ method must have its `markets` relation loaded.
 
 ### delete
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethodId: <a href='/reference/typescript-api/common/id#id'>ID</a>, force: boolean = false) => Promise<DeletionResponse>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethodId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
-Deletes the PaymentMethod. Since 4.0.0, a PaymentMethod belongs to the Store which owns it,
-so no other Store uses it, and `force` has no effect.
+Deletes the PaymentMethod. A PaymentMethod belongs to the Store which owns it, so no other
+Store uses it.
 ### getPaymentMethodEligibilityCheckers
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => ConfigurableOperationDefinition[]`}   />

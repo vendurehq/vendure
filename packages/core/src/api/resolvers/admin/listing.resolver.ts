@@ -1,6 +1,8 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
+    DeletionResponse,
     MutationCreateListingArgs,
+    MutationDeleteListingArgs,
     MutationSetListingStatusArgs,
     Permission,
     QueryListingArgs,
@@ -21,7 +23,7 @@ export class ListingResolver {
     constructor(private listingService: ListingService) {}
 
     @Query()
-    @Allow(Permission.ReadCatalog, Permission.ReadProduct)
+    @Allow(Permission.ReadCatalog, Permission.ReadProduct, Permission.ReadListing)
     async listings(
         @Ctx() ctx: RequestContext,
         @Args() args: QueryListingsArgs,
@@ -31,14 +33,14 @@ export class ListingResolver {
     }
 
     @Query()
-    @Allow(Permission.ReadCatalog, Permission.ReadProduct)
+    @Allow(Permission.ReadCatalog, Permission.ReadProduct, Permission.ReadListing)
     async listing(@Ctx() ctx: RequestContext, @Args() args: QueryListingArgs): Promise<Listing | undefined> {
         return this.listingService.findOne(ctx, args.id);
     }
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.UpdateListing)
+    @Allow(Permission.CreateListing)
     async createListing(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationCreateListingArgs,
@@ -54,5 +56,15 @@ export class ListingResolver {
         @Args() args: MutationSetListingStatusArgs,
     ): Promise<Listing> {
         return this.listingService.setStatus(ctx, args.id, args.status);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.DeleteListing)
+    async deleteListing(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationDeleteListingArgs,
+    ): Promise<DeletionResponse> {
+        return this.listingService.delete(ctx, args.id);
     }
 }

@@ -1,8 +1,9 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+import { isMysqlDatabase, isPostgresDatabase, isSqliteDialect } from '../connection/database-type';
 import { coreEntitiesMap } from '../entity/entities';
 
 import { retiredColumnName, V39_QUOTE_COLUMNS } from './v4_0_order_pricing_v39_columns';
@@ -44,9 +45,7 @@ export class BackfillTables {
         const connection = queryRunner.connection;
         this.isPostgres = isPostgresDatabase(connection.options.type);
         this.isMysql = isMysqlDatabase(connection.options.type);
-        this.isSqlite = ['sqlite', 'sqljs', 'better-sqlite3', 'capacitor', 'cordova', 'expo'].includes(
-            connection.options.type,
-        );
+        this.isSqlite = isSqliteDialect(connection.options.type);
         const e = coreEntitiesMap;
         this.order = connection.getMetadata(e.Order);
         this.line = connection.getMetadata(e.OrderLine);
@@ -194,8 +193,7 @@ export class BackfillTables {
         if (!rows.length || !properties.length) {
             return;
         }
-        for (let offset = 0; offset < rows.length; offset += batchSize) {
-            const batch = rows.slice(offset, offset + batchSize);
+        for (const batch of chunk(rows, batchSize)) {
             const params: unknown[] = [];
             const p = (value: unknown) => this.param(params.push(value) - 1);
             // The row's values, in the order of `names`, as parameters.
@@ -277,8 +275,7 @@ export class BackfillTables {
             ...(discriminator ? [this.discriminator(metadata)] : []),
             ...properties.map(property => this.col(metadata, property)),
         ];
-        for (let offset = 0; offset < rows.length; offset += batchSize) {
-            const batch = rows.slice(offset, offset + batchSize);
+        for (const batch of chunk(rows, batchSize)) {
             const params: unknown[] = [];
             const p = (value: unknown) => this.param(params.push(value) - 1);
             const tuples = batch.map(

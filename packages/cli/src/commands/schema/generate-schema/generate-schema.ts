@@ -1,22 +1,51 @@
-import { log } from '@clack/prompts';
 import type { GraphQLTypesLoader as GraphQLTypesLoaderType } from '@nestjs/graphql';
 import type { VendureConfig } from '@vendure/core';
 import fs from 'fs-extra';
 import path from 'node:path';
 
-import { exitCliCommand, rethrowCliCommandExit } from '../../../shared/cli-command-exit.js';
 import {
-    describeConfigError,
-    describeConfigSource,
-    loadProjectConfig,
-} from '../../../shared/load-project-config.js';
-import { requireFromProjectCore, requireProjectCore } from '../../../shared/project-core.js';
-import { openAnalyzedProject } from '../../../shared/shared-prompts.js';
-import { type SchemaOptions } from '../schema.js';
+    requireFromProjectCore,
+    requireProjectCore,
+    withCoreRunningInCli,
+} from '../../../shared/project-core.js';
 
-const cancelledMessage = 'Generate schema cancelled';
+export interface WriteSchemaOptions {
+    api: 'admin' | 'shop';
+    format: 'sdl' | 'json';
+    fileName?: string;
+    /** An absolute directory. */
+    outputDir: string;
+}
 
-export async function generateSchema(options: SchemaOptions) {
+/**
+ * The absolute path of a file that exists relative to `cwd`. Any other value is returned as it
+ * is, because it may be the end of the path of a config file in the project.
+ */
+export function absoluteIfExists(cwd: string, file: string | undefined): string | undefined {
+    if (file === undefined) {
+        return undefined;
+    }
+    const absolute = path.resolve(cwd, file);
+    return fs.existsSync(absolute) ? absolute : file;
+}
+
+/**
+ * Clears the config of the project's Vendure, so that a config loaded before this run does not
+ * leak into it. Called before the project's config is loaded.
+ */
+export function resetProjectConfig(): void {
+    requireProjectCore().resetConfig();
+}
+
+/**
+ * Writes the schema of one API of the project, and returns the absolute path of the file. Core runs
+ * in CLI mode while it builds the schema, so that it does not start the services of an app.
+ */
+export function writeSchema(config: VendureConfig, options: WriteSchemaOptions): Promise<string> {
+    return withCoreRunningInCli(() => writeSchemaInCliMode(config, options));
+}
+
+async function writeSchemaInCliMode(config: VendureConfig, options: WriteSchemaOptions): Promise<string> {
     // The project's own Vendure. `setConfig` and `getConfig` read and write a
     // singleton held inside the package, and the project's `vendure-config.ts`
     // is compiled against the copy installed in the project. Loading a
@@ -30,57 +59,34 @@ export async function generateSchema(options: SchemaOptions) {
     // with "Cannot use GraphQLObjectType from another module or realm".
     const { getIntrospectionQuery, graphqlSync, printSchema } =
         requireFromProjectCore<typeof import('graphql')>('graphql');
-    core.resetConfig();
-    try {
-        const config = await loadSchemaConfig(options.config);
-        await core.setConfig(config);
+    await core.setConfig(config);
 
-        const apiType = options.api === 'shop' ? 'shop' : 'admin';
-        const typePaths =
-            apiType === 'shop' ? core.VENDURE_SHOP_API_TYPE_PATHS : core.VENDURE_ADMIN_API_TYPE_PATHS;
+    const apiType = options.api;
+    const typePaths =
+        apiType === 'shop' ? core.VENDURE_SHOP_API_TYPE_PATHS : core.VENDURE_ADMIN_API_TYPE_PATHS;
 
-        const runtimeConfig = await core.runPluginConfigurations(core.getConfig());
-        const { GraphQLTypesLoader } = requireFromProjectCore<{
-            GraphQLTypesLoader: new () => GraphQLTypesLoaderType;
-        }>('@nestjs/graphql');
-        const typesLoader = new GraphQLTypesLoader();
-        const schema = await core.getFinalVendureSchema({
-            config: runtimeConfig,
-            typePaths,
-            typesLoader,
-            apiType,
-        });
-        const format = options.format === 'json' ? 'json' : 'sdl';
-        const ext = format === 'sdl' ? 'graphql' : 'json';
-        const fileName = options.fileName ?? `schema${apiType === 'shop' ? '-shop' : ''}.${ext}`;
-        const outFile = path.join(options.outputDir ?? process.cwd(), fileName);
-        if (format === 'sdl') {
-            fs.writeFileSync(outFile, printSchema(schema));
-        } else {
-            const jsonSchema = graphqlSync({
-                schema,
-                source: getIntrospectionQuery(),
-            }).data;
-            fs.writeFileSync(outFile, JSON.stringify(jsonSchema));
-        }
-        log.info(`Generated schema: ${outFile}`);
-    } catch (e: unknown) {
-        rethrowCliCommandExit(e);
-        log.error(describeConfigError(e));
-        exitCliCommand(1);
-    }
-}
-
-/**
- * The project's config, from the config resolver of an enabled package, or else from the
- * `VendureConfig` in its source. `vendure schema` is not a `defineCommand` command, so it has no
- * signal for the resolver: a resolver it runs cannot be cancelled.
- */
-async function loadSchemaConfig(configFile: string | undefined): Promise<VendureConfig> {
-    const loaded = await loadProjectConfig({
-        configFile,
-        openProject: openAnalyzedProject({ cancelledMessage }),
+    const runtimeConfig = await core.runPluginConfigurations(core.getConfig());
+    const { GraphQLTypesLoader } = requireFromProjectCore<{
+        GraphQLTypesLoader: new () => GraphQLTypesLoaderType;
+    }>('@nestjs/graphql');
+    const typesLoader = new GraphQLTypesLoader();
+    const schema = await core.getFinalVendureSchema({
+        config: runtimeConfig,
+        typePaths,
+        typesLoader,
+        apiType,
     });
-    log.info(`Using the VendureConfig from ${describeConfigSource(loaded)}`);
-    return loaded.config;
+    const ext = options.format === 'sdl' ? 'graphql' : 'json';
+    const fileName = options.fileName ?? `schema${apiType === 'shop' ? '-shop' : ''}.${ext}`;
+    const outFile = path.join(options.outputDir, fileName);
+    if (options.format === 'sdl') {
+        fs.writeFileSync(outFile, printSchema(schema));
+    } else {
+        const jsonSchema = graphqlSync({
+            schema,
+            source: getIntrospectionQuery(),
+        }).data;
+        fs.writeFileSync(outFile, JSON.stringify(jsonSchema));
+    }
+    return outFile;
 }

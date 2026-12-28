@@ -17,9 +17,9 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
 // Vienna fall-back: 02:30 local happens twice. These are the two different instants.
 const DST_FIRST = '2026-10-25T00:30:00.000Z';
 const DST_SECOND = '2026-10-25T01:30:00.000Z';
@@ -28,7 +28,7 @@ const LA_SECOND = '2026-11-01T09:30:00.000Z';
 const MINUTE = 60_000;
 const PROCESS_TZ = 'America/Los_Angeles';
 
-const CREATE_PROMOTION = gql`
+const CREATE_PROMOTION = graphql(`
     mutation CreatePromotion($input: CreatePromotionInput!) {
         createPromotion(input: $input) {
             ... on ErrorResult {
@@ -46,8 +46,8 @@ const CREATE_PROMOTION = gql`
             }
         }
     }
-`;
-const GET_PROMOTIONS = gql`
+`);
+const GET_PROMOTIONS = graphql(`
     query GetPromotions($options: PromotionListOptions) {
         promotions(options: $options) {
             items {
@@ -62,7 +62,7 @@ const GET_PROMOTIONS = gql`
             totalItems
         }
     }
-`;
+`);
 const GET_ORDER = gql`
     query GetOrderDates($id: ID!) {
         order(id: $id) {
@@ -73,7 +73,7 @@ const GET_ORDER = gql`
         }
     }
 `;
-const GET_ORDERS = gql`
+const GET_ORDERS = graphql(`
     query GetOrders($options: OrderListOptions) {
         orders(options: $options) {
             items {
@@ -83,7 +83,7 @@ const GET_ORDERS = gql`
             totalItems
         }
     }
-`;
+`);
 
 describe('Timezone handling', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -149,9 +149,11 @@ describe('Timezone handling', () => {
             },
         });
         after = Date.now();
-        expect(createPromotion.id, JSON.stringify(createPromotion)).toBeDefined();
-        promotionIds.push(createPromotion.id);
-        const createdAt = new Date(createPromotion.createdAt).getTime();
+        // the input is valid, so the union resolves to Promotion
+        const created = createPromotion as Extract<typeof createPromotion, { id: string }>;
+        expect(created.id, JSON.stringify(createPromotion)).toBeDefined();
+        promotionIds.push(created.id);
+        const createdAt = new Date(created.createdAt).getTime();
         expect(createdAt).toBeGreaterThanOrEqual(before - MINUTE);
         expect(createdAt).toBeLessThanOrEqual(after + MINUTE);
     });

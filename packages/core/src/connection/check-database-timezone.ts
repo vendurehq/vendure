@@ -4,14 +4,8 @@ import { Logger } from '../config/logger/vendure-logger';
 import { VendureConfig } from '../config/vendure-config';
 import { findTimestampColumnsToMigrate } from '../migration-utils/v4_0_timestamptz';
 
-import { getDatabaseType } from './database-type';
-import {
-    getDriverTimezone,
-    getTimestampColumnType,
-    isMysqlDatabase,
-    isPostgresDatabase,
-    isUtcTimezone,
-} from './timezone-utils';
+import { getDatabaseType, isMysqlDatabase, isPostgresDatabase } from './database-type';
+import { getDriverTimezone, getTimestampColumnType, isUtcTimezone } from './timezone-utils';
 
 const loggerCtx = 'DatabaseTimezone';
 

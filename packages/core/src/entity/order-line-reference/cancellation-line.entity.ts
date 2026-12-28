@@ -2,7 +2,7 @@ import { Adjustment } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { ChildEntity, Column } from 'typeorm';
 
-import { PricedCharge, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
+import { PricedCharge, PricedTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { Money } from '../money.decorator';
 
 import { OrderLineReference } from './order-line-reference.entity';
@@ -87,5 +87,5 @@ export class CancellationLine extends OrderLineReference {
      * @since 4.0.0
      */
     @Column('simple-json', { nullable: true })
-    taxLines: SnapshotTaxLine[] | null;
+    taxLines: PricedTaxLine[] | null;
 }

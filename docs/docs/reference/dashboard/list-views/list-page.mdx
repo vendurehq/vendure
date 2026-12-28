@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListPage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="605" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="628" packageName="@vendure/dashboard" since="3.3.0" />
 
 Auto-generates a list page with columns generated based on the provided query document fields.
 
@@ -100,7 +100,7 @@ Parameters
 
 ## ListPageProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="40" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="46" packageName="@vendure/dashboard" since="3.3.0" />
 
 Props to configure the [ListPage](/reference/dashboard/list-views/list-page#listpage) component.
 
@@ -144,6 +144,7 @@ interface ListPageProps<T extends TypedDocumentNode<U, V>, U extends ListQuerySh
     onSearchInputChange?: (term: string) => void;
     onRefresh?: () => void;
     banner?: React.ReactNode;
+    restoreOnBack?: boolean | { searchInUrl: boolean };
 }
 ```
 
@@ -602,6 +603,20 @@ Optional callback invoked whenever the list is refreshed.
 <MemberInfo kind="property" type={`React.ReactNode`}  since="4.0.0"  />
 
 Optional banner rendered directly above the list table (e.g. filter error or truncation notice).
+### restoreOnBack
+
+<MemberInfo kind="property" type={`boolean | { searchInUrl: boolean }`} default={`false`}  since="4.0.0"  />
+
+When true, Back from a page that a row opened shows the list as the user left it: the search
+term, which the URL then keeps in its `search` param, and the focus on the row. The rows of
+another Store, Seller, Market, content language or administrator are never shown from the cache.
+
+With `{ searchInUrl: false }`, the search term is kept in memory instead of the URL, until the
+page is reloaded. Use it for a list whose users search for personal data, such as an email
+address. The list then ignores a `search` param.
+
+It replaces `debouncedSearchTerm` and `onSearchInputChange`: the list does not use these props.
+A route with `validateSearch` must keep the `search` param, unless `searchInUrl` is false.
 
 
 </div>

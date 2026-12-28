@@ -129,7 +129,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *
      * - `'global'`: one value for the entity, stored on the entity's own table.
      * - `'store'`: a separate value per {@link Store} ("Store-scoped"). Supported only on entities
-     *   with a Store assignment entity (see `ChannelAssignment`), such as `Product`. Values are
+     *   with a Store assignment entity (see `StoreAssignmentEntity`), such as `Product`. Values are
      *   stored on each Store's assignment row (for example, `ProductStore` for a Product or the
      *   shop's `Listing` for a ProductVariant). The `customFields` API reads and writes the value
      *   for the active Store.
@@ -140,11 +140,11 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *   field, so each Store starts with it, except when an assignment copies existing values
      *   (see below). Without a `defaultValue`, an unset value reads as `null`.
      * - A global Product, ProductVariant, or Collection belongs to any Store whose `globalCatalog`
-     *   is `ALL` without needing an assignment row. Setting a custom field value in such a Store
+     *   is `ALL_EXCEPT` without needing an assignment row. Setting a custom field value in such a Store
      *   creates an override row. Until then, the field reads as `defaultValue`. That override row
-     *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
+     *   persists; if the Store later switches `globalCatalog` to `ONLY`, the entity remains
      *   listed in that Store.
-     * - When the entity is assigned to another Store with `StoreAssignmentService.assignToStores()`,
+     * - When the entity is assigned to another Store (listed in it, or assigned with `StoreAssignmentService`),
      *   the new Store starts with a copy of an existing assignment's values: from the active Store
      *   if assigned there, otherwise from any existing Store assignment. Later changes in one Store
      *   are not copied to other Stores.
@@ -156,7 +156,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * service or `TransactionalConnection.getRepository(ctx, ...)`, `entity.customFields` contains
      * the values for `ctx.store`. Saving the entity through that repository writes changes back to
      * `ctx.store`. To read another Store's values, relation fields, or the values of an entity
-     * loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
+     * loaded without a RequestContext, use the entity's `getStoreCustomFields(ctx)`.
      *
      * A `unique` Store-scoped field is unique within each Store: the same value can be used in
      * different Stores.

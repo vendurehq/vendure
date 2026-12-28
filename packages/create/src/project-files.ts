@@ -2,6 +2,7 @@ import {
     CREATE_RECORD_VERSION,
     CreateRecord,
     CreateRecordPackageManager,
+    CreateRecordSeed,
 } from '@vendure/common/lib/create-record';
 import Handlebars from 'handlebars';
 
@@ -13,16 +14,18 @@ import {
     NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
     NESTJS_GRAPHQL_VERSION,
     PG_VERSION,
+    REACT_DOM_VERSION,
+    REACT_VERSION,
     SELF_HOSTING_GUIDE_URL,
     SERVER_PORT,
     STOREFRONT_PORT,
     TYPEORM_VERSION,
     TYPES_NODE_VERSION,
+    TYPES_REACT_VERSION,
     TYPESCRIPT_VERSION,
     VITE_VERSION,
 } from './constants.js';
 import { getPackageManagerInfo, PackageManagerInfo } from './package-manager.js';
-import { FeatureSetDefinition } from './registries.js';
 import { StorefrontStarter } from './storefront-starters.js';
 import { CreateOptions } from './types.js';
 
@@ -71,8 +74,9 @@ export interface ServerPackageJsonInput {
     name: string;
     vendureVersion: string;
     packageManager: CreateRecordPackageManager;
-    features: readonly FeatureSetDefinition[];
-    scenario: CreateOptions['scenario'];
+    /** What a `CreateExtension` adds. */
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
     /** Whether this is the whole project, which carries the build-script allowlist itself. */
     isRoot: boolean;
 }
@@ -83,16 +87,19 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         // `@vendure/cloud` imports it when it loads, although it declares it an optional peer.
         '@vendure/asset-server-plugin': vendure,
         '@vendure/cloud': CLOUD_PACKAGE_RANGE,
+        '@vendure/email': vendure,
         '@vendure/mcp-plugin': vendure,
+        // The project's email templates are React components. See REACT_VERSION.
+        '@types/react': TYPES_REACT_VERSION,
+        react: REACT_VERSION,
+        'react-dom': REACT_DOM_VERSION,
         // Generated migrations import from `typeorm`. Only pnpm's strict node_modules fails to
         // resolve it as a transitive dependency, so it is declared for pnpm only.
         ...(input.packageManager === 'pnpm' ? { typeorm: TYPEORM_VERSION } : {}),
         // See NESTJS_GRAPHQL_VERSION: keeps npm from nesting it when the project uses TypeScript 7.
         ...(input.packageManager === 'npm' ? { '@nestjs/graphql': NESTJS_GRAPHQL_VERSION } : {}),
+        ...input.dependencies,
     };
-    for (const featureSet of input.features) {
-        Object.assign(dependencies, featureSet.dependencies);
-    }
     const devDependencies: Record<string, string> = {
         '@types/node': TYPES_NODE_VERSION,
         '@vendure/cli': vendure,
@@ -104,7 +111,7 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         pg: PG_VERSION,
         typescript: TYPESCRIPT_VERSION,
         vite: VITE_VERSION,
-        ...(input.scenario ? { [input.scenario.package]: input.scenario.version } : {}),
+        ...input.devDependencies,
     };
     const pkg: Record<string, unknown> = {
         name: input.name,
@@ -115,7 +122,8 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
             build: 'tsc',
             typecheck: 'tsc --noEmit',
         },
-        vendure: { cli: { plugins: ['@vendure/cloud'] } },
+        // `@vendure/email` adds the `vendure email` commands.
+        vendure: { cli: { plugins: ['@vendure/cloud', '@vendure/email'] } },
         dependencies: sortKeys(dependencies),
         devDependencies: sortKeys(devDependencies),
     };
@@ -243,6 +251,24 @@ export function getYarnRcYml(): string {
     return 'nodeLinker: node-modules\n';
 }
 
+export interface ServerConfigInput {
+    name: string;
+    storefront: StorefrontStarter | undefined;
+}
+
+/** `src/vendure-config.ts`, with the project name and the local ports filled in. */
+export function renderServerConfig(template: string, input: ServerConfigInput): string {
+    // A string literal, so a name with a quote or a backslash cannot break the file. The template
+    // writes it with `{{{ }}}`, which does not HTML-escape it.
+    const escapedName = input.name.replace(/[\\']/g, String.raw`\$&`);
+    return Handlebars.compile(template)({
+        shopName: "'" + escapedName + "'",
+        storefront: input.storefront,
+        serverPort: SERVER_PORT,
+        storefrontPort: STOREFRONT_PORT,
+    });
+}
+
 export interface ReadmeInput {
     name: string;
     pmInfo: PackageManagerInfo;
@@ -263,22 +289,29 @@ export function renderReadme(template: string, input: ReadmeInput): string {
     });
 }
 
+/** The seed for a project whose only seed choice is `--preset`. */
+export function seedFromPreset(preset: CreateOptions['preset']): CreateRecordSeed {
+    return {
+        regions: preset ? [{ preset: preset.name, options: { ...preset.options } }] : [],
+        structure: null,
+        sampleData: null,
+    };
+}
+
 /** The record of what the project was created with, which `vendure dev` and `vendure seed` read. */
 export function buildCreateRecord(
     options: CreateOptions,
     createdWith: string,
-    written: { agents: CreateOptions['agents'] },
+    { seed, agents }: { seed: CreateRecordSeed; agents: CreateOptions['agents'] },
 ): CreateRecord {
     return {
         version: CREATE_RECORD_VERSION,
         createdWith,
         packageManager: options.packageManager,
-        preset: options.preset,
-        scenario: options.scenario,
-        features: [...options.features],
+        seed,
         storefront: options.storefront,
         // Only the clients whose files were written, as the record's contract says.
-        agents: [...written.agents],
+        agents: [...agents],
     };
 }
 

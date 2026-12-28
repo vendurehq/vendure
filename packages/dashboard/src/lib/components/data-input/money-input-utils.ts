@@ -2,8 +2,8 @@
  * Formats a minor-units money value as a major-units string with exactly
  * `precision` decimal places, matching the server's `moneyStrategyPrecision`.
  */
-export function formatMoneyInputValue(minorUnits: number, precision: number): string {
-    return (minorUnits / Math.pow(10, precision)).toFixed(precision);
+export function formatMoneyInputValue(minorUnits: number | null | undefined, precision: number): string {
+    return ((minorUnits ?? 0) / Math.pow(10, precision)).toFixed(precision);
 }
 
 /**

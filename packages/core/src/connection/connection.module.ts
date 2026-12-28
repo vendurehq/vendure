@@ -54,7 +54,7 @@ export class ConnectionModule {
                     };
                 },
                 inject: [ConfigService],
-                // See preferChannelAssignmentMetadata()
+                // See initializeDataSource()
                 dataSourceFactory: async options => {
                     if (!options) {
                         throw new Error('No dbConnectionOptions');

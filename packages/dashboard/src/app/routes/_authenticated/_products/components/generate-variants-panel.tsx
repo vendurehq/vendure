@@ -15,7 +15,10 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
+import {
+    generateVariantCombinations,
+    OptionGroup,
+} from '../../../../common/variants/variant-combinations.js';
 
 import {
     buildCreateVariantInput,

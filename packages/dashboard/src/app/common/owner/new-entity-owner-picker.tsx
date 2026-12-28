@@ -1,8 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 
-import { RoleOwnerPicker } from '../../routes/_authenticated/_roles/components/role-owner-picker.js';
-
+import { RoleOwnerPicker } from './role-owner-picker.js';
 import { NewEntityOwner } from './use-new-entity-owner.js';
 
 /**

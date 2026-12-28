@@ -132,9 +132,52 @@ describe('DefaultRelationInput order chip', () => {
         expect(tooltip()?.textContent).toBe('T_1 ($1,563.80)');
     });
 
+    // OSS-2110
+    it('shows the email address of a customer without a name', () => {
+        renderOrderChip({ customer: { firstName: '', lastName: '', emailAddress: 'ada@example.com' } });
+        expect(subtitle()?.textContent).toBe('ada@example.com • $1,563.80');
+        expect(tooltip()?.textContent).toBe('T_1 - ada@example.com ($1,563.80)');
+    });
+
     it('shows the one name part a customer has', () => {
         renderOrderChip({ customer: { firstName: '', lastName: 'Lovelace' } });
         expect(subtitle()?.textContent).toBe('Lovelace • $1,563.80');
+    });
+});
+
+describe('DefaultRelationInput customer chip', () => {
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const customer = {
+        id: '1',
+        emailAddress: 'ada@example.com',
+        phoneNumber: '123',
+        user: { verified: true },
+    };
+    const title = () => container.querySelector('[data-testid="chip"] .font-medium > .truncate');
+
+    it('shows the name and the email address', () => {
+        renderChip('Customer', { ...customer, firstName: 'Ada', lastName: 'Lovelace' });
+        expect(title()?.textContent).toBe('Ada Lovelace');
+        expect(subtitle()?.textContent).toBe('ada@example.com • 123');
+        expect(tooltip()?.textContent).toBe('Ada Lovelace (ada@example.com)');
+    });
+
+    // OSS-2110
+    it('shows the email address one time for a customer without a name', () => {
+        renderChip('Customer', { ...customer, firstName: null, lastName: null });
+        expect(title()?.textContent).toBe('ada@example.com');
+        expect(subtitle()?.textContent).toBe('123');
+        expect(tooltip()?.textContent).toBe('ada@example.com');
     });
 });
 

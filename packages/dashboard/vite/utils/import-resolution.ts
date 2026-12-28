@@ -52,8 +52,9 @@ export function resolvePathAliasImports(importPath: string, tsConfigInfo?: TsCon
         }
         const suffix = hasWildcard ? importPath.slice(prefix.length) : '';
         for (const pattern of patterns) {
-            const target = hasWildcard ? pattern.replace(/\*$/, '') : pattern;
-            resolved.push(path.resolve(tsConfigInfo.baseUrl, target, suffix));
+            // A function, because `$` has a special meaning in a replacement string
+            const target = hasWildcard ? pattern.replace('*', () => suffix) : pattern;
+            resolved.push(path.resolve(tsConfigInfo.baseUrl, target));
         }
     }
     return resolved;

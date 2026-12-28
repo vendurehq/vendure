@@ -84,3 +84,15 @@ export function getLocationStoreSearch(location: {
 export function getLocationStoreScope(location: { search: Record<string, unknown> }) {
     return getStoreSearchScope(validateStoreSearch(location.search).store);
 }
+
+/**
+ * Validates the search of a Markets or Sales Channels page, whose `store` search param is the Store
+ * the page works in. Unlike a list of orders, such a page has no "All Stores" view: it lists and
+ * creates the records of one Store, so `all` is dropped.
+ */
+export function validateSettingsPageSearch(
+    search: Record<string, unknown>,
+): StoreSearch & Record<string, unknown> {
+    const { store, ...rest } = validateStoreListSearch(search);
+    return { ...rest, store: store === ALL_STORES_SEARCH ? undefined : store };
+}

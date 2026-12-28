@@ -96,7 +96,7 @@ export class CreateOrderResolver {
             type: 'string',
             internal: true,
         });
-        config.orderOptions.activeOrderStrategy = new TokenActiveOrderStrategy();
+        config.orderOptions.activeOrderStrategy = [new TokenActiveOrderStrategy()];
         return config;
     },
     shopApiExtensions: {

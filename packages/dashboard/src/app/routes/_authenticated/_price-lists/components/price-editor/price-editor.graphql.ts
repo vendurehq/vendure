@@ -1,6 +1,6 @@
 import { graphql } from '@/vdb/graphql/graphql.js';
 
-import { buyerPriceResultFragment } from '../../../_product-variants/components/market-price/market-price.graphql.js';
+import { buyerPriceResultFragment } from '../../../../../common/prices/market-price/market-price.graphql.js';
 
 /**
  * The rows of the price editor: the variants with their entries. `$entries` names the lists the

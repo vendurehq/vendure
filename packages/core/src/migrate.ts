@@ -1,4 +1,23 @@
 /* eslint-disable no-console */
+import {
+    assertUpgradeDecisions,
+    BEFORE_SCHEMA_MIGRATION_PART,
+    findUpgradeDeclarations,
+    findUpgradeSteps,
+    isSkippedUpgradeEntity,
+    mergeUpgradeEntityMapping,
+    readProjectUpgradeEntityMapping,
+    readUpgradeDecisionsFile,
+    UPGRADE_DECISIONS_FILE,
+    UPGRADE_ENTITY_MAPPING_FILE,
+    UPGRADE_ENTITY_SKIP,
+    UpgradeEntity,
+    UpgradeEntityConflict,
+    UpgradeStep,
+    upgradeStepOptions,
+    upgradeStepsOfPhase,
+    V4UpgradeDecisions,
+} from '@vendure/common/lib/upgrade-steps';
 import { randomBytes } from 'crypto';
 import fs from 'fs-extra';
 import path from 'path';
@@ -7,16 +26,23 @@ import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, Query
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
 import { Query } from 'typeorm/driver/Query';
 import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
+import { AbstractSqliteDriver } from 'typeorm/driver/sqlite-abstract/AbstractSqliteDriver';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
 import { resetConfig } from './config/config-helpers';
 import { VendureConfig } from './config/vendure-config';
-import { getDatabaseType, VendureDatabaseType } from './connection/database-type';
+import {
+    VendureDatabaseType,
+    getDatabaseType,
+    isMysqlDatabase,
+    isPostgresDatabase,
+} from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
-import { isMysqlDatabase, isPostgresDatabase } from './connection/timezone-utils';
 import { Product } from './entity/product/product.entity';
+import { wrapMigrationRun } from './migration-utils/migration-run-hooks';
+import { MigrationSql } from './migration-utils/migration-sql';
 import {
     mergeStores,
     previewStoreMerge,
@@ -29,8 +55,10 @@ import {
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
 import {
+    ChannelsMigrationCounts,
     ChannelsMigrationOptions,
     ChannelsMigrationPreview,
+    countChannelsMigration,
     isV3ChannelSchema,
     previewChannelsMigration,
 } from './migration-utils/v4_0_channels';
@@ -39,15 +67,28 @@ import {
     ChannelsMigrationReport,
 } from './migration-utils/v4_0_channels_report';
 import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
-import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { checkV4DataMigrations, V4DataMigrationFinding } from './migration-utils/v4_0_data_migration_checks';
+import {
+    EntityIdColumnStatements,
+    filterEntityIdColumnStatements,
+    findUuidIdColumns,
+} from './migration-utils/v4_0_entity_id_foreign_keys';
+import {
+    findV38RescaledLines,
+    OrderPricingBackfillOptions,
+    OrderPricingBackfillPreview,
+    previewOrderPricingBackfill,
+} from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
 import { withPendingOrderStoreColumnNullable } from './migration-utils/v4_0_order_stores';
 import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
+import { findSkuConflicts, hasProductOwners, SkuConflict } from './migration-utils/v4_0_sku_conflicts';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
 } from './migration-utils/v4_0_timestamptz';
+import { TimestampColumnToMigrate } from './migration-utils/v4_0_timestamptz_preview';
 import { detectV4UpgradeLayout, withV4UpgradeLayoutNames } from './migration-utils/v4_0_upgrade_layout';
 
 /**
@@ -84,6 +125,40 @@ export interface MigrationOptions {
      * @default false
      */
     fromEmpty?: boolean;
+    /**
+     * @description
+     * The decisions of an upgrade from v3, which the generated migrations of a v3 database pass
+     * to the data migration helpers. Without it, they are read from `vendure-v4-upgrade.json` in
+     * the current directory, if it exists.
+     *
+     * @since 4.0.0
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * @description
+     * The upgrade steps that plugin packages declare in the `vendure.upgrade.steps` entry of their
+     * package.json, which the generated migrations of a v3 database import and call. Without it,
+     * they are read from the `dependencies` of the package.json in the current directory. On a
+     * database that is not a v3 database, they are not used.
+     *
+     * When there are `before-schema` steps, the first run on a v3 database writes only the
+     * `0-prepare` migration, which calls them: the schema of the upgrade is generated once it has
+     * run, so that the diff sees what they changed. Run it, then generate again.
+     *
+     * @since 4.0.0
+     */
+    v4UpgradeSteps?: UpgradeStep[];
+    /**
+     * @description
+     * The v4 shapes of the entities that plugin packages declare in the `vendure.upgrade.entities`
+     * entry of their package.json. They are added to the entity mapping of the upgrade, and the
+     * project's own mapping (`entities` of the decisions, or `vendure-v4-entities.json`) wins over
+     * them, entity by entity. Without it, they are read from the `dependencies` of the
+     * package.json in the current directory.
+     *
+     * @since 4.0.0
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 
 /**
@@ -129,6 +204,14 @@ export interface RunMigrationsOptions {
      * does not suppress that output.
      */
     onDiagnostic?: (diagnostic: MigrationDiagnostic) => void;
+    /**
+     * @description
+     * Invoked when each migration starts and when it is done, with the name of its class. A
+     * migration that started and is not done when `runMigrations()` throws is the one that failed.
+     *
+     * @since 4.0.0
+     */
+    onMigration?: (event: { migration: string; state: 'started' | 'done' }) => void;
 }
 
 /**
@@ -154,6 +237,7 @@ export async function runMigrations(
         if (unmatched) {
             report(unmatched);
         }
+        wrapMigrationRun(connection, options?.onMigration);
         const migrations = await disableForeignKeysForSqLite(connection, () =>
             connection.runMigrations({ transaction: 'each' }),
         );
@@ -189,10 +273,54 @@ export async function runMigrations(
  */
 export async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
     const sqlInMemory = await connection.driver.createSchemaBuilder().log();
+    if (connection.driver instanceof AbstractSqliteDriver) {
+        sqlInMemory.upQueries = withoutStaleSqliteUniqueConstraints(
+            connection.entityMetadatas,
+            sqlInMemory.upQueries,
+        );
+    }
     const ownerChecks = await getMissingOwnerCheckQueries(connection);
     sqlInMemory.upQueries.push(...ownerChecks.upQueries);
     sqlInMemory.downQueries.push(...ownerChecks.downQueries);
     return sqlInMemory;
+}
+
+/**
+ * On SQLite, TypeORM changes a column by recreating its table, and the recreated table keeps every
+ * unique constraint it had, also the one of a column that is no longer unique: TypeORM sets
+ * `isUnique` of the column to `false` but does not remove its constraint. So a column which loses
+ * `unique: true`, such as `facet.code` in the upgrade from v3, keeps its constraint, and every
+ * later generate rebuilds the table again. This removes, from the `temporary_` tables of the
+ * recreations, each single-column unique constraint whose column the entity does not declare
+ * unique. The down queries recreate the table as it was, so they keep it.
+ *
+ * Exported for testing.
+ *
+ * @internal
+ */
+export function withoutStaleSqliteUniqueConstraints(
+    entityMetadatas: EntityMetadata[],
+    upQueries: Query[],
+): Query[] {
+    return upQueries.map(query => {
+        const table = /^\s*CREATE TABLE\s+"temporary_([^"]+)"/i.exec(query.query)?.[1];
+        // Several entities share a table with single-table inheritance
+        const metadatas = entityMetadatas.filter(metadata => metadata.tableName === table);
+        if (!metadatas.length) {
+            return query;
+        }
+        const isUnique = (column: string) =>
+            metadatas.some(metadata =>
+                metadata.uniques.some(
+                    unique => unique.columns.length === 1 && unique.columns[0].databaseName === column,
+                ),
+            );
+        const sql = query.query.replace(
+            /,\s*CONSTRAINT "[^"]+" UNIQUE \("([^"]+)"\)/g,
+            (constraint, column: string) => (isUnique(column) ? constraint : ''),
+        );
+        return sql === query.query ? query : new Query(sql, query.parameters);
+    });
 }
 
 async function checkMigrationStatus(connection: DataSource, report: (d: MigrationDiagnostic) => void) {
@@ -359,7 +487,8 @@ export async function generateMigration(
  * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
  * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
  * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
- * to run against production. `vendure migrate channels` calls it.
+ * to run against production. `vendure migrate upgrade preview` runs the same preview, with every
+ * other upgrade preview, without the v4 core: see {@link runUpgradePreviews}.
  *
  * @docsCategory migration
  * @docsPage previewChannelsMigration
@@ -379,6 +508,38 @@ export async function previewChannelsMigrationOfDatabase(
                 sellerChannels: preview.sellerChannels,
             });
             return { ...preview, report };
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * @description
+ * Opens the database of the config and runs {@link previewOrderPricingBackfill} on it: how many
+ * orders the order pricing backfill converts, whether their stored values break an invariant of
+ * the snapshot, and how long the backfill takes, measured on a sample of orders that is written
+ * and rolled back. It needs the v4 schema, so call it after the schema migration of the upgrade
+ * and before the backfill migration. Because it writes the sample, run it on a copy of the
+ * production database. `vendure migrate upgrade rehearse` does.
+ *
+ * @docsCategory migration
+ * @docsPage previewOrderPricingBackfill
+ * @since 4.0.0
+ */
+export async function previewOrderPricingBackfillOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: OrderPricingBackfillOptions & { sampleOrders?: number } = {},
+): Promise<OrderPricingBackfillPreview> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            return await previewOrderPricingBackfill(queryRunner, options);
         } finally {
             await queryRunner.release();
             await connection.destroy();
@@ -440,6 +601,508 @@ async function withMigrationQueryRunner<T>(
 }
 
 /**
+ * @description
+ * The result of {@link verifyV4UpgradeOfDatabase}: what the database still lacks after the upgrade
+ * migrations from v3 have run.
+ *
+ * @docsCategory migration
+ * @docsPage verifyV4UpgradeOfDatabase
+ * @since 4.0.0
+ */
+export interface V4UpgradeVerification {
+    /**
+     * The schema statements which a migration generated now would hold, as `vendure migrate
+     * generate` writes them. Empty when the schema matches the entities. While the v3 tables are
+     * kept for a rolling deployment, the statements which {@link removeLegacyChannelTables} makes
+     * are left out, such as `order.storeId` becoming NOT NULL.
+     */
+    schemaChanges: string[];
+    /**
+     * While the v3 tables are kept for a rolling deployment: the schema statements on the v3 join
+     * tables which the finish migration runs, before {@link removeLegacyChannelTables}. They are
+     * not in `schemaChanges`.
+     */
+    deferredSchemaChanges: string[];
+    /** The Postgres date columns which are still `timestamp`, and which the upgrade converts. */
+    timestampColumns: number;
+    /** What {@link checkV4DataMigrations} finds: the data migrations without which v4 does not start. */
+    dataMigrations: V4DataMigrationFinding[];
+    /**
+     * The Stores, Markets, SalesChannels, Seller Listings and Orders of each Store, counted as
+     * {@link previewChannelsMigration} predicts them. `null` when the database has no Stores yet.
+     */
+    counts: ChannelsMigrationCounts | null;
+    /**
+     * The SKUs that more than one ProductVariant of the same owner uses (see
+     * {@link findSkuConflicts}). `null` before the catalog has been migrated.
+     */
+    skuConflicts: SkuConflict[] | null;
+}
+
+/**
+ * @description
+ * Opens the database of the config and checks the upgrade from v3 after its migrations have run:
+ * whether the schema matches the entities, the checks of {@link checkV4DataMigrations}, the counts
+ * that {@link previewChannelsMigration} predicts and {@link findSkuConflicts}. It only reads, so
+ * it is safe to run against production. `vendure migrate upgrade verify` reports it.
+ *
+ * @docsCategory migration
+ * @docsPage verifyV4UpgradeOfDatabase
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function verifyV4UpgradeOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: V4UpgradeVerificationOptions = {},
+): Promise<V4UpgradeVerification> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            return await verifyV4Upgrade(connection, options);
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * @description
+ * Options for {@link verifyV4UpgradeOfDatabase}.
+ *
+ * @docsCategory migration
+ * @docsPage verifyV4UpgradeOfDatabase
+ * @since 4.0.0
+ */
+export interface V4UpgradeVerificationOptions {
+    /**
+     * The decisions of the upgrade, as in `vendure-v4-upgrade.json`. Default: that file in the
+     * current working directory. Its entity mapping names the plugin join tables whose statements
+     * the finish migration runs.
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
+}
+
+/**
+ * The checks of {@link verifyV4UpgradeOfDatabase} on an open connection with the v4 entities.
+ *
+ * @internal
+ */
+export async function verifyV4Upgrade(
+    connection: DataSource,
+    options: V4UpgradeVerificationOptions = {},
+): Promise<V4UpgradeVerification> {
+    const { schemaChanges, deferred, timestampColumns } = await logPendingUpgradeChanges(
+        connection,
+        options.v4Upgrade,
+        options.v4UpgradeEntities,
+    );
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const sql = new MigrationSql(queryRunner);
+        const catalogMigrated = (await sql.hasTable('store')) && (await sql.hasTable('listing'));
+        return {
+            schemaChanges,
+            deferredSchemaChanges: deferred,
+            timestampColumns: timestampColumns.length,
+            dataMigrations: await checkV4DataMigrations(queryRunner),
+            counts: catalogMigrated ? await countChannelsMigration(sql) : null,
+            skuConflicts: (await hasProductOwners(queryRunner)) ? await findSkuConflicts(queryRunner) : null,
+        };
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * The schema changes of an upgraded database, formatted as the generator writes them. While the v3
+ * `channel` table exists, those on the v3 join tables which the last migration of the Channels
+ * drops are `deferred`.
+ */
+async function logPendingUpgradeChanges(
+    connection: DataSource,
+    v4Upgrade: V4UpgradeDecisions | undefined,
+    v4UpgradeEntities: UpgradeEntity[] | undefined,
+): Promise<{
+    schemaChanges: string[];
+    deferred: string[];
+    timestampColumns: TimestampColumnToMigrate[];
+    decisions: V4UpgradeDecisions;
+    entityMapping: EntityMappingOfUpgrade | undefined;
+}> {
+    const decisions = upgradeDecisionsOf({ v4Upgrade });
+    const entityMapping = readChannelsEntityMapping(decisions, v4UpgradeEntities);
+    const pricingUpgrade = await getOrderPricingUpgrade(connection);
+    const { sqlInMemory, timestampColumns } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const formatted = sqlInMemory.upQueries.map(q => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    });
+    const queries = sqlInMemory.upQueries.map(q => q.query);
+    if (!(await hasLegacyChannelTable(connection))) {
+        return { schemaChanges: queries, deferred: [], timestampColumns, decisions, entityMapping };
+    }
+    const deferredTables = getDeferredChannelJoinTables(connection, entityMapping?.mapping);
+    return {
+        schemaChanges: splitChannelsMigrationStatements(queries, queries, deferredTables).beforeComposer,
+        deferred: splitChannelsMigrationStatements(queries, formatted, deferredTables).afterComposer,
+        timestampColumns,
+        decisions,
+        entityMapping,
+    };
+}
+
+/**
+ * @description
+ * Options for {@link generateV4UpgradeFinishMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeFinishMigration
+ * @since 4.0.0
+ */
+export interface V4UpgradeFinishMigrationOptions {
+    /** The name of the migration. Its file is `<timestamp>-<name>.ts`. */
+    name: string;
+    /** The folder of the migration file. Default: the current working directory. */
+    outputDir?: string;
+    /**
+     * The decisions of the upgrade, as in `vendure-v4-upgrade.json`. Default: that file in the
+     * current working directory. The finish migration takes `defaultChannelIsStorefront` and the
+     * entity mapping from them, as the migration that `migrateChannelsFromV3()` ran in did.
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The upgrade steps of the plugins, as in {@link MigrationOptions}. The finish migration calls
+     * those of the `finish` phase. Default: the steps that the `dependencies` of the package.json
+     * in the current working directory declare.
+     */
+    v4UpgradeSteps?: UpgradeStep[];
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
+}
+
+/**
+ * @description
+ * Writes the last migration of an upgrade from v3 with a rolling deployment, once no v3 server is
+ * left: the statements which drop the v3 join tables that the generated schema migration left,
+ * and {@link removeLegacyChannelTables}. It is the migration that `vendure migrate generate` writes
+ * as `…-4-deferred-schema.ts` when `rolling` is not set. Returns the path of the file, or
+ * `undefined` when the v3 `channel` table is gone, so there is nothing to remove. It only reads
+ * the database. `vendure migrate upgrade finish` writes it and runs it.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeFinishMigration
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function generateV4UpgradeFinishMigration(
+    userConfig: Partial<VendureConfig>,
+    options: V4UpgradeFinishMigrationOptions,
+): Promise<string | undefined> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            return await writeV4UpgradeFinishMigration(connection, options);
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * {@link generateV4UpgradeFinishMigration} on an open connection with the v4 entities.
+ *
+ * @internal
+ */
+export async function writeV4UpgradeFinishMigration(
+    connection: DataSource,
+    options: V4UpgradeFinishMigrationOptions,
+): Promise<string | undefined> {
+    if (!(await hasLegacyChannelTable(connection))) {
+        return;
+    }
+    const { deferred, decisions, entityMapping } = await logPendingUpgradeChanges(
+        connection,
+        options.v4Upgrade,
+        options.v4UpgradeEntities,
+    );
+    assertMappedEntitiesExist(connection, entityMapping);
+    const timestamp = new Date().getTime();
+    const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${options.name}.ts`);
+    await fs.ensureFile(file);
+    fs.writeFileSync(
+        file,
+        getChannelsDeferredSchemaTemplate(options.name, timestamp, {
+            statements: deferred,
+            entityMapping,
+            decisions,
+            finish: true,
+            upgradeSteps: options.v4UpgradeSteps ?? findUpgradeSteps(process.cwd()),
+        }),
+    );
+    log(pc.green(`Migration ${pc.blue(file)} has been generated successfully.`));
+    return file;
+}
+
+/**
+ * @description
+ * Options for {@link generateV4UpgradeSchemaMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @since 4.0.0
+ */
+export interface V4UpgradeSchemaMigrationOptions {
+    /**
+     * The path of the schema migration of the upgrade, `<timestamp>-<name>.ts`, such as
+     * `1700000000002-v4-upgrade-2-schema.ts`. The migration keeps its name and its timestamp, so
+     * it runs where the file was in the order of the migrations.
+     */
+    file: string;
+    /**
+     * The decisions of the upgrade, as in `vendure-v4-upgrade.json`. Default: that file in the
+     * current working directory.
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
+}
+
+/**
+ * @description
+ * The schema migration of the upgrade from v3, generated again by
+ * {@link generateV4UpgradeSchemaMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @since 4.0.0
+ */
+export interface V4UpgradeSchemaMigration {
+    /** The content of the migration file. */
+    content: string;
+    /** The statements of its `up()`, as the generator writes them. */
+    statements: string[];
+}
+
+/**
+ * @description
+ * Generates the schema migration of the upgrade from v3 (`…-2-schema.ts`) again, from the schema
+ * the database has now, and returns its content without writing it. On MySQL and MariaDB each
+ * schema statement commits on its own, so a schema migration which stopped part way leaves some
+ * statements applied, and is not recorded as run. Its statements which ran are not in the new
+ * content, so running the new content continues the upgrade. The columns which the schema
+ * migration adds nullable, and which the data migrations after it fill, stay nullable.
+ * `vendure migrate upgrade run` uses it to resume the upgrade.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function generateV4UpgradeSchemaMigration(
+    userConfig: Partial<VendureConfig>,
+    options: V4UpgradeSchemaMigrationOptions,
+): Promise<V4UpgradeSchemaMigration> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            return await getV4UpgradeSchemaMigration(connection, options);
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * {@link generateV4UpgradeSchemaMigration} on an open connection with the v4 entities.
+ *
+ * @internal
+ */
+export async function getV4UpgradeSchemaMigration(
+    connection: DataSource,
+    options: V4UpgradeSchemaMigrationOptions,
+): Promise<V4UpgradeSchemaMigration> {
+    const match = /^(\d+)-(.+)\.[cm]?[jt]s$/.exec(path.basename(options.file));
+    if (!match) {
+        throw new Error(`${options.file} is not named as a generated migration, <timestamp>-<name>.ts`);
+    }
+    const [timestamp, name] = [Number(match[1]), match[2]];
+    const decisions = upgradeDecisionsOf(options);
+    const entityMapping = readChannelsEntityMapping(decisions, options.v4UpgradeEntities);
+    const pricingUpgrade =
+        (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
+    const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade, { resume: true });
+    const channelsUpgrade = await hasLegacyChannelTable(connection);
+    // As when the migration was first written: only the 1-prepare migration of a v3 database with
+    // Channels converts the id columns, so only then are their statements left out
+    const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
+        ? await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries)
+        : { kept: sqlInMemory.upQueries, removed: [], unmatched: [] };
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const format = (q: Query) => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    };
+    const queries = entityIdStatements.kept.map(q => q.query);
+    const formatted = entityIdStatements.kept.map(format);
+    // The statements on the v3 join tables are in the migrations after this one
+    const statements = channelsUpgrade
+        ? splitChannelsMigrationStatements(
+              queries,
+              formatted,
+              getDeferredChannelJoinTables(connection, entityMapping?.mapping),
+          ).beforeComposer
+        : formatted;
+    const content = getTemplate(
+        name,
+        timestamp,
+        withUnmatchedIdColumnMarkers(statements, entityIdStatements.unmatched.map(format)),
+        [RESTORE_BACKUP_DOWN],
+        getTranslationTablesGainingUniqueConstraint(connection.entityMetadatas, queries),
+        `// The schema of the v4 upgrade, generated again from the database after an earlier run of\n` +
+            `// this migration stopped part way. The statements which had run are not repeated.\n`,
+    );
+    return { content, statements };
+}
+
+/**
+ * The order pricing upgrade of a database whose schema migration added the snapshot columns, and
+ * whose backfill has not filled them yet: `order.total` exists, and is nullable.
+ */
+async function getPendingOrderPricingUpgrade(
+    connection: DataSource,
+): Promise<OrderPricingUpgrade | undefined> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const sql = new MigrationSql(queryRunner);
+        const table = await queryRunner.getTable(sql.qualified('order'));
+        const total = table?.findColumnByName('total');
+        if (!total?.isNullable) {
+            return;
+        }
+        return {
+            v37: false,
+            rescaledLines: 0,
+            layout: await detectV4UpgradeLayout(queryRunner),
+            quoteColumns: await hasV39QuoteColumns(queryRunner),
+        };
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+async function hasLegacyChannelTable(connection: DataSource): Promise<boolean> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        return await new MigrationSql(queryRunner).hasTable('channel');
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * The schema changes of a database which may be part way through the upgrade from v3, as the
+ * generator writes them. The order pricing columns of a v3 database are left nullable: the
+ * backfill finds the orders it hasn't converted by `total IS NULL`, and the last migration sets the
+ * constraints. A database that @vendure/v4-upgrade-plugin prepared has the order pricing columns
+ * under staging names: the diff keeps them, and the layout migration renames them.
+ * The date columns which are still `timestamp` are left out of the diff, which would drop and
+ * re-add them. The timestamptz migration converts them, keeping their values.
+ * Likewise the poolId columns of Customers and CustomerGroups, the storeId column of Orders and
+ * the storeId columns of StoreRecord plugin entities, which the database lacks:
+ * migrateCustomersToPools(), migrateOrdersToStores() and migrateStoreRecordEntity() fill them
+ * after the schema migration, and removeLegacyChannelTables() makes `order.storeId` NOT NULL.
+ */
+async function logUpgradeSchemaChanges(
+    connection: DataSource,
+    pricingUpgrade: OrderPricingUpgrade | undefined,
+    { resume = false }: { resume?: boolean } = {},
+): Promise<{
+    sqlInMemory: SqlInMemory;
+    timestampColumns: TimestampColumnToMigrate[];
+    poolUpgrade: boolean;
+    storeRecordUpgrade: boolean;
+    orderStoreUpgrade: boolean;
+    declaredAsTimestamp: TimestampColumnToMigrate[];
+}> {
+    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
+    // See https://github.com/typeorm/typeorm/issues/4494
+    const logPricingChanges = () =>
+        pricingUpgrade?.layout
+            ? withV4UpgradeLayoutNames(connection, () => logSchemaChanges(connection))
+            : logSchemaChanges(connection);
+    const logChanges = () =>
+        pricingUpgrade
+            ? withSnapshotColumnsNullable(connection, logPricingChanges)
+            : logSchemaChanges(connection);
+    let poolUpgrade = false;
+    let storeRecordUpgrade = false;
+    let orderStoreUpgrade = false;
+    const {
+        result: sqlInMemory,
+        columns: timestampColumns,
+        declaredAsTimestamp,
+    } = await withUnconvertedTimestampColumns(connection, () =>
+        withMissingPoolColumnsNullable(
+            connection,
+            columnsAdded => {
+                poolUpgrade = columnsAdded > 0;
+                return withMissingStoreRecordColumnsNullable(
+                    connection,
+                    storeRecordColumnsAdded => {
+                        storeRecordUpgrade = storeRecordColumnsAdded > 0;
+                        return withPendingOrderStoreColumnNullable(connection, columnAdded => {
+                            orderStoreUpgrade = columnAdded;
+                            return logChanges();
+                        });
+                    },
+                    { includeNullable: resume },
+                );
+            },
+            { includeNullable: resume },
+        ),
+    );
+    return {
+        sqlInMemory,
+        timestampColumns,
+        poolUpgrade,
+        storeRecordUpgrade,
+        orderStoreUpgrade,
+        declaredAsTimestamp,
+    };
+}
+
+/**
  * Writes the migration files of the schema changes of `connection`. On Postgres with date columns
  * which are still `timestamp`, the first one converts them to `timestamptz`. Then come the schema
  * migration, and on a database with v3 orders the order pricing backfill and constraints. Returns
@@ -457,43 +1120,47 @@ export async function writeMigrationFiles(
     }
     const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
     const channelsUpgrade = options.fromEmpty ? false : await hasV3ChannelSchema(connection);
-    // On a v3 database the order pricing columns are added nullable: the backfill finds the
-    // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
-    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
-    // See https://github.com/typeorm/typeorm/issues/4494
-    // A database that @vendure/v4-upgrade-plugin prepared has the order pricing columns under
-    // staging names: the diff keeps them, and the layout migration renames them.
-    const logPricingChanges = () =>
-        pricingUpgrade?.layout
-            ? withV4UpgradeLayoutNames(connection, () => logSchemaChanges(connection))
-            : logSchemaChanges(connection);
-    const logChanges = () =>
-        pricingUpgrade
-            ? withSnapshotColumnsNullable(connection, logPricingChanges)
-            : logSchemaChanges(connection);
-    // The date columns which are still `timestamp` are left out of the diff, which would drop and
-    // re-add them. The timestamptz migration converts them, keeping their values.
-    // Likewise the poolId columns of Customers and CustomerGroups, the storeId column of Orders and
-    // the storeId columns of StoreRecord plugin entities, which the database lacks:
-    // migrateCustomersToPools(), migrateOrdersToStores() and migrateStoreRecordEntity() fill them
-    // after the schema migration.
-    let poolUpgrade = false;
-    let storeRecordUpgrade = false;
-    let orderStoreUpgrade = false;
-    const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
-        ? { result: await logChanges(), columns: [] }
-        : await withUnconvertedTimestampColumns(connection, () =>
-              withMissingPoolColumnsNullable(connection, columnsAdded => {
-                  poolUpgrade = columnsAdded > 0;
-                  return withMissingStoreRecordColumnsNullable(connection, storeRecordColumnsAdded => {
-                      storeRecordUpgrade = storeRecordColumnsAdded > 0;
-                      return withPendingOrderStoreColumnNullable(connection, columnAdded => {
-                          orderStoreUpgrade = columnAdded;
-                          return logChanges();
-                      });
-                  });
-              }),
-          );
+    // The plugins' upgrade steps belong to the upgrade from v3, so only a v3 database gets them
+    const upgradeSteps = channelsUpgrade ? (options.v4UpgradeSteps ?? findUpgradeSteps(process.cwd())) : [];
+    if (channelsUpgrade) {
+        // Before any file is written: migrateChannelsFromV3() would only fail on it at run time,
+        // after the schema of the upgrade has run
+        assertMappedEntitiesExist(
+            connection,
+            readChannelsEntityMapping(upgradeDecisionsOf(options), options.v4UpgradeEntities),
+        );
+    }
+    const beforeSchemaSteps = upgradeStepsOfPhase(upgradeSteps, 'before-schema');
+    if (
+        beforeSchemaSteps.length &&
+        options.name &&
+        !(await hasRunBeforeSchemaMigration(connection, options.name))
+    ) {
+        return writeBeforeSchemaMigration(options, beforeSchemaSteps);
+    }
+    const {
+        sqlInMemory,
+        timestampColumns,
+        poolUpgrade,
+        storeRecordUpgrade,
+        orderStoreUpgrade,
+        declaredAsTimestamp,
+    } = options.fromEmpty
+        ? {
+              sqlInMemory: await logSchemaChanges(connection),
+              timestampColumns: [],
+              poolUpgrade: false,
+              storeRecordUpgrade: false,
+              orderStoreUpgrade: false,
+              declaredAsTimestamp: [],
+          }
+        : await logUpgradeSchemaChanges(connection, pricingUpgrade);
+    // The 1-prepare migration of a v3 database converts the id columns whose type changes, keeping
+    // their data, so the statements which drop and re-add them are left out
+    const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
+        ? await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries)
+        : { kept: sqlInMemory.upQueries, removed: [], unmatched: [] };
+    sqlInMemory.upQueries = entityIdStatements.kept;
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -529,84 +1196,131 @@ export async function writeMigrationFiles(
         const timestamptzName = `${options.name}-timestamptz`;
         files.push({
             file: `${timestamp}-${timestamptzName}.ts`,
-            content: getTimestamptzMigrationTemplate(timestamptzName, timestamp, timestampColumns.length),
+            content: getTimestamptzMigrationTemplate(
+                timestamptzName,
+                timestamp,
+                timestampColumns.length,
+                declaredAsTimestamp.map(c => `${c.table}.${c.column}`),
+            ),
         });
         timestamp++;
     }
     let schemaFile: string | undefined;
     if (upSqls.length) {
-        const pricingFiles: Array<{ file: string; content: string }> = [];
-        if (pricingUpgrade) {
-            let next = timestamp + 1;
-            if (pricingUpgrade.layout) {
-                const layoutName = `${options.name}-upgrade-plugin-layout`;
-                pricingFiles.push({
-                    file: `${next}-${layoutName}.ts`,
-                    content: getV4UpgradeLayoutTemplate(layoutName, next),
-                });
-                next++;
-            }
-            const backfillName = `${options.name}-order-pricing-backfill`;
-            const constraintsName = `${options.name}-order-pricing-constraints`;
-            pricingFiles.push(
-                {
-                    file: `${next}-${backfillName}.ts`,
-                    content: getOrderPricingBackfillTemplate(backfillName, next, pricingUpgrade),
-                },
-                {
-                    file: `${next + 1}-${constraintsName}.ts`,
-                    content: getOrderPricingConstraintsTemplate(constraintsName, next + 1, {
-                        dropUpgradeTables: !!pricingUpgrade.layout,
-                        restoreQuoteColumns: pricingUpgrade.quoteColumns,
-                    }),
-                },
-            );
-        }
-        const entityMapping = channelsUpgrade ? readEntityMapping() : undefined;
+        const decisions = channelsUpgrade || pricingUpgrade ? upgradeDecisionsOf(options) : undefined;
+        const entityMapping = channelsUpgrade
+            ? readChannelsEntityMapping(decisions, options.v4UpgradeEntities)
+            : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
                   sqlInMemory.upQueries.map(q => q.query),
                   upSqls,
-                  getDeferredChannelJoinTables(connection, entityMapping),
+                  getDeferredChannelJoinTables(connection, entityMapping?.mapping),
               )
             : undefined;
-        schemaFile = `${timestamp}-${options.name}.ts`;
-        files.push(
-            {
-                file: schemaFile,
-                content: getTemplate(
-                    options.name,
-                    timestamp,
-                    channelStatements?.beforeComposer ?? upSqls,
-                    downSqls.reverse(),
-                    translationTablesToDeduplicate,
-                    channelStatements && {
-                        afterComposer: channelStatements.afterComposer,
+        // On a v3 database with Channels, the upgrade is split into files at the points where it
+        // can stop and continue: each data migration skips the work which is done, so running the
+        // migrations again after a failure continues with the file which failed.
+        const channelFiles: Array<{ file: string; content: string }> = [];
+        const nextFile = (suffix: string, content: (name: string, timestamp: number) => string) => {
+            const fileName = `${options.name}-${suffix}`;
+            const file = { file: `${timestamp}-${fileName}.ts`, content: content(fileName, timestamp) };
+            timestamp++;
+            return file;
+        };
+        if (channelStatements) {
+            channelFiles.push(nextFile('1-prepare', getChannelsPrepareTemplate));
+        }
+        const schemaName = channelStatements ? `${options.name}-2-schema` : options.name;
+        const schemaTimestamp = timestamp++;
+        schemaFile = `${schemaTimestamp}-${schemaName}.ts`;
+        if (channelStatements) {
+            channelFiles.push(
+                nextFile('3-data', (name, ts) =>
+                    getChannelsDataTemplate(name, ts, {
+                        decisions,
                         entityMapping,
-                    },
-                    (pricingFiles.length
-                        ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                          `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
-                        : '') +
-                        (poolUpgrade
-                            ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
-                              (channelsUpgrade
-                                  ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
-                                  : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
-                            : '') +
-                        (orderStoreUpgrade
-                            ? `// The storeId column of the Orders is added nullable here. ` +
-                              `${channelsUpgrade ? 'migrateChannelsFromV3()' : 'migrateOrdersToStores()'} fills it, and ` +
-                              `removeLegacyChannelTables() sets NOT NULL.\n`
-                            : '') +
-                        (storeRecordUpgrade
-                            ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
-                              `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`
-                            : ''),
+                        deferredStatements: channelStatements.afterComposer,
+                        upgradeSteps,
+                    }),
                 ),
-            },
-            ...pricingFiles,
+            );
+            if (!decisions?.rolling) {
+                channelFiles.push(
+                    nextFile('4-deferred-schema', (name, ts) =>
+                        getChannelsDeferredSchemaTemplate(name, ts, {
+                            statements: channelStatements.afterComposer,
+                            entityMapping,
+                            decisions,
+                            upgradeSteps,
+                        }),
+                    ),
+                );
+            }
+        }
+        const pricingFiles: Array<{ file: string; content: string }> = [];
+        if (pricingUpgrade) {
+            if (decisions?.v38RescaleRan === true && pricingUpgrade.v37) {
+                throw new Error(
+                    `${options.v4Upgrade ? 'The v4Upgrade option' : UPGRADE_DECISIONS_FILE} says that the Vendure 3.8 ` +
+                        `migration rescaleOrderLinePromotionAdjustments() ` +
+                        `ran (v38RescaleRan: true), but this database is from before Vendure 3.8.`,
+                );
+            }
+            if (pricingUpgrade.layout) {
+                pricingFiles.push(nextFile('upgrade-plugin-layout', getV4UpgradeLayoutTemplate));
+            }
+            pricingFiles.push(
+                nextFile('order-pricing-backfill', (name, ts) =>
+                    getOrderPricingBackfillTemplate(name, ts, pricingUpgrade, decisions),
+                ),
+                nextFile('order-pricing-constraints', (name, ts) =>
+                    getOrderPricingConstraintsTemplate(name, ts, {
+                        dropUpgradeTables: !!pricingUpgrade.layout,
+                        restoreQuoteColumns: pricingUpgrade.quoteColumns,
+                    }),
+                ),
+            );
+        }
+        const schemaContent = getTemplate(
+            schemaName,
+            schemaTimestamp,
+            withUnmatchedIdColumnMarkers(
+                channelStatements?.beforeComposer ?? upSqls,
+                entityIdStatements.unmatched.map(format),
+            ),
+            // The reverse statements would drop the v4 tables, without the v3 data
+            channelStatements ? [RESTORE_BACKUP_DOWN] : downSqls.reverse(),
+            translationTablesToDeduplicate,
+            (channelStatements
+                ? `// The schema of the v4 upgrade. The migrations before and after it migrate the data of the v3\n` +
+                  `// Channels: ${channelFiles.map(f => f.file).join(', ')}.\n`
+                : '') +
+                (pricingFiles.length
+                    ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
+                      `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
+                    : '') +
+                (poolUpgrade
+                    ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
+                      (channelsUpgrade
+                          ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
+                          : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
+                    : '') +
+                (orderStoreUpgrade
+                    ? `// The storeId column of the Orders is added nullable here. ` +
+                      `${channelsUpgrade ? 'migrateChannelsFromV3()' : 'migrateOrdersToStores()'} fills it, and ` +
+                      `removeLegacyChannelTables() sets NOT NULL.\n`
+                    : '') +
+                (storeRecordUpgrade
+                    ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
+                      (channelsUpgrade
+                          ? `// migrateChannelsFromV3() fills them, and removeLegacyChannelTables() sets NOT NULL once every row has a Store.\n`
+                          : `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`)
+                    : ''),
         );
+        const schema = { file: schemaFile, content: schemaContent };
+        // The prepare migration runs before the schema, the other Channel migrations after it
+        files.push(...channelFiles.slice(0, 1), schema, ...channelFiles.slice(1), ...pricingFiles);
     }
     for (const { file, content } of files) {
         await fs.ensureFile(outputPath(file));
@@ -614,6 +1328,96 @@ export async function writeMigrationFiles(
         log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
     }
     return outputPath(schemaFile ?? files[0].file);
+}
+
+/**
+ * The decisions of the upgrade, checked: the `v4Upgrade` option, or else `vendure-v4-upgrade.json`
+ * in the current directory. A typo throws, rather than generating the defaults.
+ */
+function upgradeDecisionsOf(options: Pick<MigrationOptions, 'v4Upgrade'>): V4UpgradeDecisions {
+    return options.v4Upgrade
+        ? assertUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
+        : readUpgradeDecisionsFile(process.cwd()).decisions;
+}
+
+/**
+ * The class name of the migration of the `before-schema` upgrade steps, without its timestamp,
+ * as TypeORM records it: `V4Upgrade0Prepare` for the name `v4-upgrade`.
+ */
+function beforeSchemaMigrationClass(name: string): string {
+    return camelCase(`${name}-${BEFORE_SCHEMA_MIGRATION_PART}`, true);
+}
+
+/** Whether the database has run the migration of the `before-schema` upgrade steps. */
+async function hasRunBeforeSchemaMigration(connection: DataSource, name: string): Promise<boolean> {
+    const pattern = new RegExp(`^${escapeRegExp(beforeSchemaMigrationClass(name))}\\d+$`);
+    const executed = await new MigrationExecutor(connection).getExecutedMigrations();
+    return executed.some(migration => pattern.test(migration.name));
+}
+
+/**
+ * Writes the migration of the `before-schema` upgrade steps of the plugins, alone: the schema of
+ * the upgrade is generated after it has run. Returns its path.
+ */
+async function writeBeforeSchemaMigration(options: MigrationOptions, steps: UpgradeStep[]): Promise<string> {
+    const decisions = upgradeDecisionsOf(options);
+    const timestamp = new Date().getTime();
+    const name = `${options.name}-${BEFORE_SCHEMA_MIGRATION_PART}`;
+    const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${name}.ts`);
+    await fs.ensureFile(file);
+    fs.writeFileSync(file, getUpgradeStepsPrepareTemplate(name, timestamp, { steps, decisions }));
+    log(pc.green(`Migration ${pc.blue(file)} has been generated successfully.`));
+    log(
+        pc.yellow(
+            `It runs the upgrade steps of the plugins that come before the schema of the upgrade. Run it, ` +
+                `then generate the migrations again: the schema of the upgrade is generated after it has run.`,
+        ),
+    );
+    return file;
+}
+
+/**
+ * The schema statements without those which drop and re-add the id columns that
+ * `prepareEntityIdForeignKeys()` converts, which would delete their data. See
+ * {@link filterEntityIdColumnStatements}.
+ */
+async function withoutRecreatedEntityIdColumns(
+    connection: DataSource,
+    queries: Query[],
+): Promise<EntityIdColumnStatements<Query>> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const columns = await findUuidIdColumns(queryRunner);
+        return filterEntityIdColumnStatements(queries, q => q.query, columns);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * The comment which the generator writes above a statement that drops an id column which
+ * `prepareEntityIdForeignKeys()` does not convert, and which the next statement adds again.
+ * `vendure migrate upgrade run` refuses to run a migration with this comment.
+ *
+ * @internal
+ */
+export const UNMATCHED_ID_COLUMN_MARKER = 'VENDURE_UPGRADE_CHECK';
+
+/**
+ * The statements, with the comment of {@link UNMATCHED_ID_COLUMN_MARKER} above each of `unmatched`.
+ *
+ * @internal
+ */
+export function withUnmatchedIdColumnMarkers(statements: string[], unmatched: string[]): string[] {
+    return statements.map(statement =>
+        unmatched.includes(statement)
+            ? `        // ${UNMATCHED_ID_COLUMN_MARKER}: the next statement drops an id column, and the one after it\n` +
+              `        // adds it again, which deletes the data of the column. "vendure migrate upgrade run" refuses\n` +
+              `        // to run this migration until you delete this comment. To keep the data, convert the column in\n` +
+              `        // a migration which runs before this one, and delete both statements.\n` +
+              statement
+            : statement,
+    );
 }
 
 /**
@@ -1129,7 +1933,8 @@ export function getDeferredChannelJoinTables(
                 ? (value as { shape?: unknown; channelJoinTable?: unknown })
                 : undefined;
         const shape = entry ? entry.shape : value;
-        if (shape === 'Child') {
+        // A Child has no join table that a helper reads, and a skipped entity's is left as it is
+        if (shape === 'Child' || shape === UPGRADE_ENTITY_SKIP) {
             continue;
         }
         if (typeof entry?.channelJoinTable === 'string' && entry.channelJoinTable.length > 0) {
@@ -1193,58 +1998,257 @@ export function splitChannelsMigrationStatements(
     };
 }
 
-/** The file which maps the plugin entities to their v4 shape, written by `vendure codemod channels`. */
-const ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
-
 /**
- * The entity mapping of the project root, if it has the file. The generated migration gets the
- * mapping as an object literal, so that it needs no JSON import (and no `resolveJsonModule`), and
- * still runs from the compiled migrations, where the file is not copied.
+ * The `down()` of the migrations of the v3 Channels: their data can't be migrated back.
  */
-function readEntityMapping(): Record<string, unknown> | undefined {
-    const file = path.join(process.cwd(), ENTITY_MAPPING_FILE);
-    if (!fs.existsSync(file)) {
-        return;
-    }
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    } catch (e: unknown) {
-        throw new Error(`${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error(`${file} must be a JSON object of entity names and their v4 shapes`);
-    }
-    // The shapes are checked by migrateChannelsFromV3(), before it writes anything
-    return parsed as Record<string, unknown>;
-}
-
-/** The `entities` option of the generated `migrateChannelsFromV3()` call, one entity per line. */
-function formatEntityMapping(mapping: Record<string, unknown>): string {
-    const entries = Object.keys(mapping)
-        .sort((a, b) => a.localeCompare(b))
-        .map(name => `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},`);
-    return [
-        `, {`,
-        `            // From ${ENTITY_MAPPING_FILE}, when this migration was generated`,
-        `            entities: {`,
-        ...entries,
-        `            },`,
-        `        }`,
-    ].join('\n');
-}
+const RESTORE_BACKUP_DOWN =
+    `        // The v4 data of the Channels can't be migrated back to v3.\n` +
+    `        throw new Error(${JSON.stringify(
+        'The upgrade of the v3 Channels cannot be reverted. Restore the backup of the database taken before the upgrade.',
+    )});`;
 
 /**
- * What the migration of a v3 database adds around the generated statements: the calls of the
- * Channel data migration, and the generated statements which must run after it.
+ * The entity mapping of the upgrade, and where it came from.
  *
  * @internal
  */
-export interface ChannelsMigrationTemplate {
-    /** The generated statements which drop `api_key_channels_channel`. */
-    afterComposer: string[];
-    /** The content of `vendure-v4-entities.json`, if the project has one. */
-    entityMapping?: Record<string, unknown>;
+export interface EntityMappingOfUpgrade {
+    mapping: Record<string, unknown>;
+    /** The file of the project's own mapping, or `undefined` when only packages declare entities. */
+    source: string | undefined;
+    /** The entities of the mapping that a plugin package declares, with the name of the package. */
+    packages: Record<string, string>;
+    /**
+     * The entities that the project's mapping skips, with the name of the package that declares
+     * each, or `null` when no package does. Missing when it skips none.
+     */
+    skipped?: Record<string, string | null>;
+}
+
+/** Throws when plugin packages declare entities differently, or a skipped entity's join tables are not named. */
+function assertNoEntityConflicts(conflicts: UpgradeEntityConflict[]): void {
+    const describe = (list: UpgradeEntityConflict[]) =>
+        list
+            .map(
+                c =>
+                    `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
+            )
+            .join('; ');
+    const differently = conflicts.filter(c => !c.skipped);
+    if (differently.length) {
+        throw new Error(
+            'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
+                describe(differently) +
+                `. Give each of these entities its v4 shape in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
+        );
+    }
+    const skippedUnnamed = conflicts.filter(c => c.skipped);
+    if (skippedUnnamed.length) {
+        throw new Error(
+            'The entity mapping skips v3 Channels entities that plugin packages declare with different join tables, ' +
+                'and does not name each of these join tables with a "channelJoinTable" (a short "Skip" names none): ' +
+                describe(skippedUnnamed) +
+                `. In the "entities" of ${UPGRADE_DECISIONS_FILE}, give each join table an entry with its name, ` +
+                'for example { "shape": "Skip", "channelJoinTable": "<table>" }.',
+        );
+    }
+}
+
+/**
+ * The `entities` of the decisions, or else the content of `vendure-v4-entities.json`, with the
+ * entities that the plugin packages declare in their package.json (by default, those of the
+ * `dependencies` in the current directory). The project's mapping wins, entity by entity. Packages
+ * that declare an entity differently, and that the project's mapping does not settle, throw.
+ *
+ * @internal
+ */
+export function readChannelsEntityMapping(
+    decisions?: V4UpgradeDecisions,
+    packageEntities: UpgradeEntity[] = findUpgradeDeclarations(process.cwd()).entities,
+): EntityMappingOfUpgrade | undefined {
+    const own = readProjectUpgradeEntityMapping(process.cwd(), decisions ?? {});
+    const project = own && {
+        mapping: own.mapping as Record<string, unknown>,
+        source: own.source === 'decisions' ? UPGRADE_DECISIONS_FILE : UPGRADE_ENTITY_MAPPING_FILE,
+    };
+    if (!packageEntities.length) {
+        if (!project) {
+            return;
+        }
+        const ownSkipped = Object.keys(project.mapping).filter(name =>
+            isSkippedUpgradeEntity(project.mapping[name]),
+        );
+        return {
+            ...project,
+            packages: {},
+            ...(ownSkipped.length
+                ? { skipped: Object.fromEntries(ownSkipped.map(name => [name, null])) }
+                : {}),
+        };
+    }
+    const merged = mergeUpgradeEntityMapping(project?.mapping, packageEntities);
+    assertNoEntityConflicts(merged.conflicts);
+    const packages: Record<string, string> = {};
+    const skipped: Record<string, string | null> = {};
+    for (const entity of merged.entities) {
+        if (entity.shape === UPGRADE_ENTITY_SKIP) {
+            skipped[entity.entity] = entity.package ?? null;
+        } else if (entity.source === 'package' && entity.package) {
+            packages[entity.entity] = entity.package;
+        }
+    }
+    if (!project && !Object.keys(merged.mapping).length) {
+        return;
+    }
+    return {
+        mapping: merged.mapping,
+        source: project?.source,
+        packages,
+        ...(Object.keys(skipped).length ? { skipped } : {}),
+    };
+}
+
+/**
+ * Throws when an entity of the entity mapping, with a shape, is not an entity of the connection:
+ * `migrateChannelsFromV3()` and `removeLegacyChannelTables()` find each entity by its class name,
+ * and would refuse to run. The error names where each entity was declared, and that it can be
+ * skipped. Also throws when the project's mapping skips an entity of the connection that no
+ * plugin package declares: the project's own entities are migrated.
+ *
+ * @internal
+ */
+export function assertMappedEntitiesExist(
+    connection: DataSource,
+    entityMapping: EntityMappingOfUpgrade | undefined,
+): void {
+    const names = new Set(
+        connection.entityMetadatas.map(m => (typeof m.target === 'function' ? m.target.name : undefined)),
+    );
+    const skippedOwn = Object.entries(entityMapping?.skipped ?? {})
+        .filter(([name, pkg]) => pkg === null && names.has(name))
+        .map(([name]) => name)
+        .sort((a, b) => a.localeCompare(b));
+    if (skippedOwn.length) {
+        throw new Error(
+            `The entity mapping of the upgrade (${entityMapping?.source ?? 'the entity mapping'}) skips ` +
+                `${skippedOwn.join(', ')}, which ${skippedOwn.length === 1 ? 'is an entity' : 'are entities'} of ` +
+                `the Vendure config that no plugin package declares. "${UPGRADE_ENTITY_SKIP}" is for an entity ` +
+                'that a plugin package declares, or that is not in the config. Give each its v4 shape instead.',
+        );
+    }
+    const missing = Object.entries(entityMapping?.mapping ?? {})
+        .filter(([name, value]) => value != null && !isSkippedUpgradeEntity(value) && !names.has(name))
+        .map(([name]) => name)
+        .sort((a, b) => a.localeCompare(b));
+    if (!missing.length) {
+        return;
+    }
+    const declared = (name: string) => {
+        const pkg = entityMapping?.packages[name];
+        return pkg
+            ? `${name} (declared by ${pkg} in "vendure.upgrade.entities" of its package.json)`
+            : `${name} (${entityMapping?.source ?? 'the entity mapping'})`;
+    };
+    throw new Error(
+        `The entity mapping of the upgrade names entities which are not entities of the Vendure config: ` +
+            `${missing.map(declared).join(', ')}. The upgrade migrates the v3 Channels of each entity by its ` +
+            `class name. Add the plugin of each entity to the config. For an entity of your own mapping, fix ` +
+            `or remove its entry. To leave the v3 Channels of an entity as they are, as for a plugin that the ` +
+            `project does not use, set it to "${UPGRADE_ENTITY_SKIP}" in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
+    );
+}
+
+/** The `entities` option of a generated call, one entity per line. */
+function formatEntityMappingOption(entityMapping: EntityMappingOfUpgrade): string[] {
+    const { mapping, packages, skipped } = entityMapping;
+    const sources = [
+        ...(entityMapping.source ? [entityMapping.source] : []),
+        ...(Object.keys(packages).length ? ['the package.json of the plugins'] : []),
+    ];
+    return [
+        `            // From ${sources.join(' and ')}, when this migration was generated`,
+        `            entities: {`,
+        ...Object.keys(mapping)
+            .sort((a, b) => a.localeCompare(b))
+            .map(
+                name =>
+                    `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},` +
+                    (packages[name] ? ` // ${packages[name]}` : '') +
+                    (skipped && name in skipped
+                        ? ` // Skipped: its v3 Channels join table and rows are left as they are` +
+                          (skipped[name] ? `. Declared by ${skipped[name]}` : '')
+                        : ''),
+            ),
+        `            },`,
+    ];
+}
+
+/** A call with an options object of the given lines, or without options when there are none. */
+function formatCall(call: string, optionLines: string[]): string {
+    return optionLines.length
+        ? `        await ${call}(queryRunner, {\n${optionLines.join('\n')}\n        });`
+        : `        await ${call}(queryRunner);`;
+}
+
+/** An options object as a literal of a generated call, indented like the call. */
+function formatOptionsLiteral(options: Record<string, unknown>): string {
+    return JSON.stringify(options, null, 4)
+        .split('\n')
+        .map((line, i) => (i ? `        ${line}` : line))
+        .join('\n');
+}
+
+/** The import lines and the call lines of the upgrade steps of the plugins in one migration. */
+interface UpgradeStepCalls {
+    imports: string[];
+    calls: string[];
+}
+
+/**
+ * The imports and the calls of the upgrade steps of the plugins, in their order, with the options
+ * of each step and of `pluginSteps` of the decisions. A step whose export has the name of another
+ * import of the migration, in `taken`, is imported under another name.
+ */
+function formatUpgradeSteps(
+    steps: UpgradeStep[],
+    decisions: V4UpgradeDecisions | undefined,
+    taken: string[],
+): UpgradeStepCalls {
+    // The migration imports `MigrationInterface` and `QueryRunner`, and its calls pass `queryRunner`
+    const used = new Set([...taken, 'MigrationInterface', 'QueryRunner', 'queryRunner']);
+    const byModule = new Map<string, string[]>();
+    const calls: string[] = [];
+    for (const step of steps) {
+        let local = step.export;
+        for (let i = 2; used.has(local); i++) {
+            local = `${step.export}${i}`;
+        }
+        used.add(local);
+        byModule.set(step.import, [
+            ...(byModule.get(step.import) ?? []),
+            local === step.export ? local : `${step.export} as ${local}`,
+        ]);
+        const options = upgradeStepOptions(step, decisions?.pluginSteps);
+        const decided = decisions?.pluginSteps?.[step.package]?.[step.export];
+        // One line for each element, so that a rolling deployment can comment out each line
+        calls.push(
+            `        // ${step.package}${step.version ? ` ${step.version}` : ''}` +
+                (step.description ? `: ${step.description.replace(/\s+/g, ' ')}` : ''),
+            ...(decided
+                ? [
+                      `        // With the options of "pluginSteps" in ${UPGRADE_DECISIONS_FILE}, when this migration was generated`,
+                  ]
+                : []),
+            ...(options
+                ? `        await ${local}(queryRunner, ${formatOptionsLiteral(options)});`
+                : `        await ${local}(queryRunner);`
+            ).split('\n'),
+        );
+    }
+    const imports = [...byModule].map(
+        ([module, names]) => `import { ${names.join(', ')} } from ${JSON.stringify(module)};`,
+    );
+    return { imports, calls };
 }
 
 /**
@@ -1258,16 +2262,11 @@ export function getTemplate(
     upSqls: string[],
     downSqls: string[],
     translationTablesToDeduplicate: TranslationTableToDeduplicate[] = [],
-    channels?: ChannelsMigrationTemplate,
     comment = '',
 ): string {
-    const coreImports = [
-        ...(translationTablesToDeduplicate.length ? ['deduplicateTranslations'] : []),
-        ...(channels
-            ? ['migrateChannelsFromV3', 'prepareChannelsMigration', 'removeLegacyChannelTables']
-            : []),
-    ];
-    const imports = coreImports.length ? `import { ${coreImports.join(', ')} } from "@vendure/core";\n` : '';
+    const imports = translationTablesToDeduplicate.length
+        ? `import { deduplicateTranslations } from "@vendure/core";\n`
+        : '';
     const deduplicateCall = translationTablesToDeduplicate.length
         ? `        // Remove any duplicate (baseId, languageCode) translation rows left over from before the
         // unique constraint existed, keeping the most recently updated row of each pair. This must
@@ -1277,38 +2276,281 @@ export function getTemplate(
             .join(', ')}]);
 `
         : '';
-    const channelsBefore = channels
-        ? `        // The v3 Channels: copies the data which the generated statements below drop, such as the
-        // seller Channel of each order line. Must run before them.
-        await prepareChannelsMigration(queryRunner);
-`
-        : '';
-    const channelsAfter = channels
-        ? `
-        // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with
-        // their role assignments, catalog, prices and Orders. Preview it with "npx vendure migrate channels".
-        await migrateChannelsFromV3(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});
-        // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
-        // these statements to a later migration, and run it once the last v3 server has stopped.
-${[
-    ...channels.afterComposer,
-    `        await removeLegacyChannelTables(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});`,
-].join(`
-`)}
-`
-        : '';
     return `import {MigrationInterface, QueryRunner} from "typeorm";
 ${imports}
 ${comment}export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${deduplicateCall}${channelsBefore}${upSqls.join(`
+${deduplicateCall}${upSqls.join(`
 `)}
-${channelsAfter}   }
+   }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
 ${downSqls.join(`
 `)}
+   }
+
+}
+`;
+}
+
+/**
+ * The migration of the `before-schema` upgrade steps of the plugins, on a v3 database: the schema
+ * of the upgrade is generated once it has run, so that the diff sees what the steps changed.
+ *
+ * @internal
+ */
+export function getUpgradeStepsPrepareTemplate(
+    name: string,
+    timestamp: number,
+    { steps, decisions }: { steps: UpgradeStep[]; decisions?: V4UpgradeDecisions },
+): string {
+    const { imports, calls } = formatUpgradeSteps(steps, decisions, []);
+    return `${imports.join('\n')}
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// The upgrade steps of the plugins which run before the schema of the v4 upgrade. The migrations of
+// the schema and the data are generated once this one has run, so that the schema diff sees what
+// the steps changed: run it, then generate the migrations again. Each step skips the work which is
+// done, so if this migration stops, running the migrations again continues it.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+${calls.join('\n')}
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+${RESTORE_BACKUP_DOWN}
+   }
+
+}
+`;
+}
+
+/**
+ * The first migration of a v3 database with Channels, before the schema migration: it copies the
+ * data which the generated statements drop, such as the seller Channel of each order line.
+ *
+ * @internal
+ */
+export function getChannelsPrepareTemplate(name: string, timestamp: number): string {
+    return `import { prepareChannelsMigration } from "@vendure/core/upgrade";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// The v3 Channels: removes references to deleted rows, which the new foreign keys would reject, and
+// copies the data which the schema migration after this one drops, such as the seller Channel of
+// each order line. Running it again does nothing more.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await prepareChannelsMigration(queryRunner);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+${RESTORE_BACKUP_DOWN}
+   }
+
+}
+`;
+}
+
+/**
+ * The migration of a v3 database which migrates the data of the Channels, after the schema
+ * migration, with the decisions of the upgrade as literal options.
+ *
+ * @internal
+ */
+export function getChannelsDataTemplate(
+    name: string,
+    timestamp: number,
+    {
+        decisions = {},
+        entityMapping,
+        deferredStatements = [],
+        upgradeSteps = [],
+    }: {
+        decisions?: V4UpgradeDecisions;
+        entityMapping?: EntityMappingOfUpgrade;
+        /** With a rolling deployment, written as a comment, for the migration which runs later. */
+        deferredStatements?: string[];
+        /** The upgrade steps of the plugins. Those of `after-channels` run after the Channels. */
+        upgradeSteps?: UpgradeStep[];
+    } = {},
+): string {
+    const fromDecisions = `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`;
+    const decided: string[] = [
+        ...(decisions.defaultChannelAssignments
+            ? [
+                  `            defaultChannelAssignments: ${JSON.stringify(decisions.defaultChannelAssignments)},`,
+              ]
+            : []),
+        ...(decisions.defaultChannelIsStorefront !== undefined
+            ? [`            defaultChannelIsStorefront: ${String(decisions.defaultChannelIsStorefront)},`]
+            : []),
+        ...(decisions.sellerChannels && Object.keys(decisions.sellerChannels).length
+            ? [`            sellerChannels: ${JSON.stringify(decisions.sellerChannels)},`]
+            : []),
+    ];
+    const preset = decisions.customerPools ?? 'shared';
+    const pools =
+        preset === 'shared'
+            ? [
+                  `            // Every Store shares one CustomerPool, so all Customers stay one customer base, as in v3.`,
+                  `            // To give the Stores separate customer bases, set "customerPools" in ${UPGRADE_DECISIONS_FILE}`,
+                  `            // and generate again, or return a pool code for each Channel here. Channels which return`,
+                  `            // the same code share one customer base, for example:`,
+                  `            // poolForChannel: channel => String(channel.customFields.region),`,
+              ]
+            : [
+                  `            poolForChannel: customerPoolPreset(${JSON.stringify(preset)}),`,
+                  `            // For another split of the customer bases, replace the line above with your own function.`,
+                  `            // Channels which return the same code share one customer base, for example:`,
+                  `            // poolForChannel: channel => String(channel.customFields.region),`,
+              ];
+    const optionLines = [
+        ...(decided.length || preset !== 'shared' ? [fromDecisions] : []),
+        ...decided,
+        ...pools,
+        ...(entityMapping ? formatEntityMappingOption(entityMapping) : []),
+    ];
+    const imports = [...(preset === 'shared' ? [] : ['customerPoolPreset']), 'migrateChannelsFromV3'];
+    const afterChannels = formatUpgradeSteps(
+        upgradeStepsOfPhase(upgradeSteps, 'after-channels'),
+        decisions,
+        imports,
+    );
+    const stepCalls = afterChannels.calls.length
+        ? [
+              '',
+              `        // The upgrade steps of the plugins, which run once the Stores, Markets, SalesChannels and`,
+              `        // Sellers exist. Each one skips the work which is done.`,
+              ...afterChannels.calls,
+          ].join('\n')
+        : '';
+    // In the comment of a rolling deployment, the finish steps are written with their own names
+    const finishSteps = formatUpgradeSteps(upgradeStepsOfPhase(upgradeSteps, 'finish'), decisions, [
+        'removeLegacyChannelTables',
+    ]);
+    const rolling = decisions.rolling
+        ? [
+              '',
+              `        // A rolling deployment ("rolling": true in ${UPGRADE_DECISIONS_FILE}): the v3 tables stay, so`,
+              `        // that v3 servers can serve anonymous catalog reads and search meanwhile. Nothing else works on`,
+              `        // v3: writes by v3 servers are not supported, v3 workers must be stopped, and rolling back`,
+              `        // means restoring the backup. Once the last v3 server has stopped, run`,
+              `        // "npx vendure migrate upgrade finish", which writes the lines below into a new migration and`,
+              `        // runs it. They show what it runs: do not move them by hand.`,
+              ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions, finishSteps.calls).map(
+                  line => line.replace(/^ {8}/, '        // '),
+              ),
+          ].join('\n')
+        : '';
+    return `import { ${imports.join(', ')} } from "@vendure/core/upgrade";
+${afterChannels.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
+
+// The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with their
+// role assignments, catalog, prices and Orders. It checks the result against the counts that the
+// preview ("npx vendure migrate upgrade preview") predicts, and throws if they differ. Each step skips the
+// work which is done, so if this migration stops, running the migrations again continues it.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+${formatCall('migrateChannelsFromV3', optionLines)}${stepCalls}${rolling}
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+${RESTORE_BACKUP_DOWN}
+   }
+
+}
+`;
+}
+
+/**
+ * The body of the last migration of the Channels: the generated statements which drop the v3 join
+ * tables, and the call of `removeLegacyChannelTables()`, with the options it shares with
+ * `migrateChannelsFromV3()`, so that both treat the default Channel alike.
+ */
+function getDeferredSchemaLines(
+    statements: string[],
+    entityMapping: EntityMappingOfUpgrade | undefined,
+    decisions: V4UpgradeDecisions,
+    finishStepCalls: string[] = [],
+): string[] {
+    const options = [
+        ...(decisions.defaultChannelIsStorefront !== undefined
+            ? [
+                  `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`,
+                  `            defaultChannelIsStorefront: ${String(decisions.defaultChannelIsStorefront)},`,
+              ]
+            : []),
+        ...(entityMapping ? formatEntityMappingOption(entityMapping) : []),
+    ];
+    return [
+        ...(statements.length
+            ? [
+                  `        // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read`,
+                  ...statements,
+              ]
+            : []),
+        ...(finishStepCalls.length
+            ? [
+                  `        // The upgrade steps of the plugins, which run before the v3 tables are removed`,
+                  ...finishStepCalls,
+              ]
+            : []),
+        ...formatCall('removeLegacyChannelTables', options).split('\n'),
+    ];
+}
+
+/**
+ * The last migration of the Channels of a v3 database: the generated statements which drop the
+ * v3 join tables that `migrateChannelsFromV3()` reads, and `removeLegacyChannelTables()`. With a
+ * rolling deployment it is not written: the `3-data` migration holds its lines as a comment.
+ *
+ * @internal
+ */
+export function getChannelsDeferredSchemaTemplate(
+    name: string,
+    timestamp: number,
+    {
+        statements,
+        entityMapping,
+        decisions = {},
+        finish = false,
+        upgradeSteps = [],
+    }: {
+        statements: string[];
+        entityMapping?: EntityMappingOfUpgrade;
+        decisions?: V4UpgradeDecisions;
+        /** Written by `vendure migrate upgrade finish`, at the end of a rolling deployment. */
+        finish?: boolean;
+        /** The upgrade steps of the plugins. Those of `finish` run before the v3 tables are removed. */
+        upgradeSteps?: UpgradeStep[];
+    },
+): string {
+    const finishSteps = formatUpgradeSteps(upgradeStepsOfPhase(upgradeSteps, 'finish'), decisions, [
+        'removeLegacyChannelTables',
+    ]);
+    const comment = finish
+        ? `// Drops the v3 tables of the Channels, at the end of a rolling deployment, in which v3 servers\n` +
+          `// served anonymous catalog reads and search only. Run it once the last v3 server has stopped.`
+        : `// Drops the v3 tables of the Channels. v3 servers stop working once this has run. For a rolling\n` +
+          `// deployment, in which v3 servers keep serving anonymous catalog reads and search (v3 writes are\n` +
+          `// not supported, v3 workers must be stopped), set "rolling": true in ${UPGRADE_DECISIONS_FILE} and\n` +
+          `// generate the migrations again.`;
+    return `import { removeLegacyChannelTables } from "@vendure/core/upgrade";
+${finishSteps.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
+
+${comment}
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+${getDeferredSchemaLines(statements, entityMapping, decisions, finishSteps.calls).join('\n')}
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+${RESTORE_BACKUP_DOWN}
    }
 
 }
@@ -1325,27 +2567,39 @@ export function getOrderPricingBackfillTemplate(
     name: string,
     timestamp: number,
     upgrade: OrderPricingUpgrade,
+    decisions: Pick<V4UpgradeDecisions, 'v38RescaleRan' | 'importedOrders'> = {},
 ): string {
+    const fromDecisions = `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`;
     const options = [
-        ...(upgrade.v37
-            ? [
-                  `            // This database is from before Vendure 3.8, so the 3.8 migration`,
-                  `            // rescaleOrderLinePromotionAdjustments() never ran on it.`,
-                  `            v38RescaleRan: false,`,
-              ]
-            : upgrade.rescaledLines > 0
+        ...(decisions.v38RescaleRan !== undefined
+            ? [fromDecisions, `            v38RescaleRan: ${String(decisions.v38RescaleRan)},`]
+            : upgrade.v37
               ? [
-                    `            // ${upgrade.rescaledLines} order line(s) were partly cancelled before Vendure 3.8. Say whether the`,
-                    `            // 3.8 migration rescaleOrderLinePromotionAdjustments() ran on this database:`,
-                    `            // the backfill stops until this is set.`,
-                    `            // v38RescaleRan: true,`,
+                    `            // This database is from before Vendure 3.8, so the 3.8 migration`,
+                    `            // rescaleOrderLinePromotionAdjustments() never ran on it.`,
+                    `            v38RescaleRan: false,`,
                 ]
-              : []),
-        `            // Orders imported from another platform, if any, for example:`,
-        `            // isImportedOrder: order => order.customFields.isLegacyOrder === true,`,
+              : upgrade.rescaledLines > 0
+                ? [
+                      `            // ${upgrade.rescaledLines} order line(s) were partly cancelled before Vendure 3.8. Say whether the`,
+                      `            // 3.8 migration rescaleOrderLinePromotionAdjustments() ran on this database:`,
+                      `            // the backfill stops until this is set.`,
+                      `            // v38RescaleRan: true,`,
+                  ]
+                : []),
+        ...(decisions.importedOrders === 'none'
+            ? [
+                  `            // No order was imported from another platform ("importedOrders": "none" in ${UPGRADE_DECISIONS_FILE}).`,
+                  `            // Without this, an order with a stored shipping price and no shipping line counts as imported.`,
+                  `            isImportedOrder: () => false,`,
+              ]
+            : [
+                  `            // Orders imported from another platform, if any, for example:`,
+                  `            // isImportedOrder: order => order.customFields.isLegacyOrder === true,`,
+              ]),
         `            log: message => console.log(message),`,
     ];
-    return `import { backfillOrderPricingSnapshot } from "@vendure/core";
+    return `import { backfillOrderPricingSnapshot } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
@@ -1359,7 +2613,8 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
         const result = await backfillOrderPricingSnapshot(queryRunner, {
 ${options.join('\n')}
         });
-        console.log(\`The order pricing backfill converted \${result.orders} orders in \${result.seconds} s.\`);
+        const detached = result.detachedOrderLines + result.detachedShippingLines + result.detachedSurcharges;
+        console.log(\`The order pricing backfill converted \${result.orders} orders and \${detached} rows of no order (\${result.detachedOrderLines} order lines, \${result.detachedShippingLines} shipping lines, \${result.detachedSurcharges} surcharges) in \${result.seconds} s.\`);
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
@@ -1371,20 +2626,38 @@ ${options.join('\n')}
 }
 
 /**
+ * Marks the comment of the timestamptz migration that lists the date columns it leaves, as a JSON
+ * array. `vendure migrate upgrade generate` reports them.
+ *
+ * @internal
+ */
+export const DECLARED_AS_TIMESTAMP_MARKER = 'VENDURE_UPGRADE_LEFT_TIMESTAMP';
+
+/**
  * The migration which converts the date columns which are still `timestamp` to `timestamptz`, before
  * the schema migration.
  *
  * @internal
  */
-export function getTimestamptzMigrationTemplate(name: string, timestamp: number, columns: number): string {
-    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";
+export function getTimestamptzMigrationTemplate(
+    name: string,
+    timestamp: number,
+    columns: number,
+    declaredAsTimestamp: string[] = [],
+): string {
+    const left = declaredAsTimestamp.length
+        ? '\n//\n// These columns stay `timestamp`, because their entity declares that type. If the entity is a copy ' +
+          'of one\n// of a published plugin, declare its dates with `type: Date`, as the plugin does, and ' +
+          `generate again.\n// ${DECLARED_AS_TIMESTAMP_MARKER}: ${JSON.stringify(declaredAsTimestamp)}`
+        : '';
+    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // Converts the ${columns} date columns which are still \`timestamp\` to \`timestamptz\`, keeping their dates.
 // The existing values are read as wall-clock times in the timezone of this process (dates written by
 // Vendure) and of the database session (createdAt/updatedAt). If the server or the database ran in
 // another timezone, pass processTimezone or databaseTimezone. The helper checks both against the orders
-// and throws if they don't match. See previewTimestamptzMigration().
+// and throws if they don't match. See previewTimestamptzMigration().${left}
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
@@ -1406,7 +2679,7 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
  * @internal
  */
 export function getV4UpgradeLayoutTemplate(name: string, timestamp: number): string {
-    return `import { applyV4UpgradeLayout } from "@vendure/core";
+    return `import { applyV4UpgradeLayout } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // This database was prepared with @vendure/v4-upgrade-plugin. Its staging columns get their v4
@@ -1455,7 +2728,7 @@ export function getOrderPricingConstraintsTemplate(
         // The backfill has read the tables of @vendure/v4-upgrade-plugin; they aren't needed any more.
         await dropV4UpgradeTables(queryRunner);`
         : '';
-    return `import { ${imports.join(', ')} } from "@vendure/core";
+    return `import { ${imports.join(', ')} } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
@@ -1483,4 +2756,39 @@ function log(message: string) {
 
 function isRunningFromVendureCli(): boolean {
     return process.env.VENDURE_RUNNING_IN_CLI != null;
+}
+
+/**
+ * @description
+ * Opens the database of the config and returns the tables of the core and plugin entities that it
+ * does not have, sorted by name. A table is missing when a plugin was added and no migration has
+ * been generated and run for it. It only reads, and looks at tables only, not at columns.
+ *
+ * @docsCategory migration
+ * @docsPage findMissingTables
+ * @since 4.0.0
+ */
+export async function findMissingTables(userConfig: Partial<VendureConfig>): Promise<string[]> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            const queryRunner = connection.createQueryRunner();
+            try {
+                const missing: string[] = [];
+                for (const metadata of connection.entityMetadatas) {
+                    if (metadata.tableType !== 'view' && !(await queryRunner.hasTable(metadata.tablePath))) {
+                        missing.push(metadata.tableName);
+                    }
+                }
+                return [...new Set(missing)].sort((a, b) => a.localeCompare(b));
+            } finally {
+                await queryRunner.release();
+            }
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
 }

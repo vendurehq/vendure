@@ -2,11 +2,9 @@ import { Adjustment, AdjustmentType, Discount } from '@vendure/common/lib/genera
 import { summate } from '@vendure/common/lib/shared-utils';
 
 import { roundMoney } from '../round-money';
-import { convertTaxBasis, grossPriceOf, netPriceOf, StoredTaxLine } from '../tax-utils';
+import { convertTaxBasis, grossPriceOf, netPriceOf, StoredTaxLine, TaxRateLine } from '../tax-utils';
 
-import { priceReadState } from './frozen-price-reads';
 import { loadedLinePrice } from './loaded-line-price';
-import { TaxRateLine } from './order-price-snapshot-types';
 import { cachedPriceValues } from './part-price-cache';
 
 /**
@@ -108,7 +106,7 @@ function getQuote(line: OrderLinePricingInput): { price: number; quantity: numbe
  * `listPrice`: `setOrderLinePrices` sets a quoted line's list price to the quote's unit price, and
  * only it and the copy-back of a run write the list price.
  *
- * The quote is the one that `calculateLinePrices` gave earlier in this request, or else the price
+ * The quote is the one from `OrderPricingInput.linePrices` earlier in this request, or else the price
  * before discounts that the line had when it was loaded, in the tax basis of its list price, when
  * that isn't a whole number of list prices. A line priced from its list price prices the same
  * without a quote, and a line that wasn't loaded has no stored price.
@@ -436,18 +434,17 @@ export interface RateBasedOrderTotals {
  * Surcharges are not part of either.
  */
 export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTotals {
-    const { epoch } = priceReadState(order);
     let subTotal = 0;
     let subTotalWithTax = 0;
     for (const line of order.lines ?? []) {
-        const values = cachedPriceValues(line, orderLinePriceValues, epoch);
+        const values = cachedPriceValues(line, orderLinePriceValues);
         subTotal += values.proratedLinePrice;
         subTotalWithTax += values.proratedLinePriceWithTax;
     }
     let shipping = 0;
     let shippingWithTax = 0;
     for (const shippingLine of order.shippingLines ?? []) {
-        const values = cachedPriceValues(shippingLine, shippingLinePriceValues, epoch);
+        const values = cachedPriceValues(shippingLine, shippingLinePriceValues);
         shipping += values.discountedPrice;
         shippingWithTax += values.discountedPriceWithTax;
     }

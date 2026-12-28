@@ -339,7 +339,7 @@
                 "packages/dashboard/src/lib/components/shared/asset/asset-gallery.tsx",
                 "packages/dashboard/src/lib/components/shared/configurable-operation-sentence.tsx",
                 "packages/dashboard/src/lib/components/data-input/string-list-input.tsx",
-                "packages/dashboard/src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx"
+                "packages/dashboard/src/app/common/role-assignment/role-assignments-table.tsx"
             ],
             "rules": {
                 "vendure/raw-button-syntax": [

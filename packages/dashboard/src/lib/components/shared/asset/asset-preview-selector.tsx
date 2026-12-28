@@ -37,7 +37,9 @@ export function AssetPreviewSelector({ size, setSize, width, height }: Readonly<
                 </SelectContent>
             </Select>
             <p className="text-sm text-muted-foreground">
-                <bdi dir="ltr">{width} × {height}</bdi>
+                <bdi dir="ltr">
+                    {width} × {height}
+                </bdi>
             </p>
         </div>
     );

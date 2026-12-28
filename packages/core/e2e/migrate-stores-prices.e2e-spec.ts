@@ -1,15 +1,12 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { mergeConfig, PriceList, PriceListEntry, TransactionalConnection } from '@vendure/core';
+import { assertProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
 import {
-    mergeConfig,
     migrateChannelsToStores,
     migrateProductVariantPricesToPriceLists,
-    PriceList,
-    PriceListEntry,
     removeLegacyProductVariantPriceTable,
-    TransactionalConnection,
-} from '@vendure/core';
-import { ensureProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
+} from '@vendure/core/upgrade';
 import { BehaviourSnapshot, captureBehaviour } from '@vendure/testing';
 import { DataSource, IsNull, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,17 +14,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoadedFixture, loadFixture, touchpoints, v3ChannelFixtures } from './fixtures/v3-channels';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { insertV3Rows, moveEntriesToV3Table, V3PriceRow } from './utils/prices-v3';
+import { withQueryRunner } from './utils/with-query-runner';
 
 const silentLog = { info: () => undefined, warn: () => undefined };
-
-async function withQueryRunner<T>(rawConnection: DataSource, fn: (qr: QueryRunner) => Promise<T>) {
-    const queryRunner = rawConnection.createQueryRunner();
-    try {
-        return await fn(queryRunner);
-    } finally {
-        await queryRunner.release();
-    }
-}
 
 /**
  * The phase of the v4 upgrade that moves the prices of ProductVariants from the v3
@@ -222,14 +211,12 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             });
         }
 
-        it('refuses to start until the prices are copied, unless synchronize is enabled', async () => {
+        it('refuses to start until the prices are copied', async () => {
             await withQueryRunner(rawConnection, async qr => {
-                await expect(ensureProductVariantPricesMigrated(qr, { synchronize: false })).rejects.toThrow(
+                await expect(assertProductVariantPricesMigrated(qr)).rejects.toThrow(
                     'have not been copied to PriceLists',
                 );
-                expect(
-                    await ensureProductVariantPricesMigrated(qr, { synchronize: true, log: silentLog }),
-                ).toEqual({
+                expect(await migrateProductVariantPricesToPriceLists(qr, { log: silentLog })).toEqual({
                     // Each fixture price but the one already there, and the two GBP prices: the
                     // duplicates collapse into one
                     entries: v3.rows.length + 2 - 1,
@@ -239,7 +226,7 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                     skippedChannelIds: [missingChannelId],
                     withoutVariantOrChannel: 1,
                 });
-                expect(await ensureProductVariantPricesMigrated(qr, { synchronize: false })).toBeUndefined();
+                await expect(assertProductVariantPricesMigrated(qr)).resolves.toBeUndefined();
             });
         });
 

@@ -126,7 +126,7 @@ const D = {
     ),
     eligibleShipping: parse(`query { eligibleShippingMethods { id } }`),
     setShippingMethod: parse(
-        `mutation($id: [ID!]!) { setOrderShippingMethod(shippingMethodId: $id) { ${RESULT} } }`,
+        `mutation($shippingMethods: [ShippingMethodSelectionInput!]!) { setOrderShippingMethod(shippingMethods: $shippingMethods) { ${RESULT} } }`,
     ),
     transition: parse(
         `mutation($state: String!) { transitionOrderToState(state: $state) {
@@ -244,7 +244,9 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
         });
         await client.query(D.setShipping, { input: address('1 ship st') });
         const { eligibleShippingMethods } = await client.query(D.eligibleShipping);
-        await client.query(D.setShippingMethod, { id: [eligibleShippingMethods[0].id] });
+        await client.query(D.setShippingMethod, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const r = await client.query(D.transition, { state: 'ArrangingPayment' });
         if (r.transitionOrderToState?.state !== 'ArrangingPayment') {
             throw new Error('could not reach ArrangingPayment: ' + JSON.stringify(r));
@@ -264,7 +266,7 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
                 trackInventory: 'TRUE',
                 stockOnHand: onHand,
                 outOfStockThreshold: 0,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
             })),
         });
     }
@@ -435,7 +437,9 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
                 attempt('setShipping', errors, () => client.query(D.setShipping, { input: address('ship') })),
                 attempt('setBilling', errors, () => client.query(D.setBilling, { input: address('bill') })),
                 attempt('setShippingMethod', errors, () =>
-                    client.query(D.setShippingMethod, { id: [eligibleShippingMethods[0].id] }),
+                    client.query(D.setShippingMethod, {
+                        shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+                    }),
                 ),
                 attempt('addItem', errors, () => client.query(D.addItem, { v: V[1], q: 2 })),
             ]);
@@ -687,7 +691,9 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
                             c.query(D.eligibleShipping),
                         );
                         await timed('tp:setShippingMethod', () =>
-                            c.query(D.setShippingMethod, { id: [eligibleShippingMethods[0].id] }),
+                            c.query(D.setShippingMethod, {
+                                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+                            }),
                         );
                         await timed('tp:activeOrder', () => c.query(D.activeOrder));
                         await timed('tp:transition', () =>

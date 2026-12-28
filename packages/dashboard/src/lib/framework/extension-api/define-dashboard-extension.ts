@@ -104,6 +104,7 @@ export function executeDashboardExtensionCallbacks() {
  *     toolbarItems: [],
  *     refundDestinations: [],
  *     commandPaletteItems: [],
+ *     commandPaletteSources: [],
  * });
  * ```
  *
@@ -154,8 +155,8 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register toolbar extensions
         registerToolbarExtensions(extension.toolbarItems);
 
-        // Register command palette entries
-        registerCommandPaletteExtensions(extension.commandPaletteItems);
+        // Register command palette entries and sources
+        registerCommandPaletteExtensions(extension.commandPaletteItems, extension.commandPaletteSources);
 
         // Execute extension source change callbacks
         const callbacks = globalRegistry.get('extensionSourceChangeCallbacks');

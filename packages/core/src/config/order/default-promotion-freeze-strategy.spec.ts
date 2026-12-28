@@ -56,14 +56,11 @@ describe('DefaultPromotionFreezeStrategy', () => {
     });
 
     it('re-tests when shipping methods are selected', () => {
-        expect(strategy.shouldFreezePromotions(ctx, order, input({ shippingMethodIds: ['T_2'] }))).toBe(
-            false,
-        );
         expect(
             strategy.shouldFreezePromotions(
                 ctx,
                 order,
-                input({ shippingMethods: [{ shippingMethodId: 'T_2' }] as any }),
+                input({ shippingMethods: [{ shippingMethodId: 'T_2' }] }),
             ),
         ).toBe(false);
     });

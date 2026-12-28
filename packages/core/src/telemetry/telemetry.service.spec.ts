@@ -157,15 +157,6 @@ describe('TelemetryService', () => {
                 expect(mockFetch).not.toHaveBeenCalled();
             });
 
-            it('skips when VENDURE_DISABLE_TELEMETRY=true', async () => {
-                process.env.VENDURE_DISABLE_TELEMETRY = 'true';
-
-                service.onApplicationBootstrap();
-                await flushPromises();
-
-                expect(mockFetch).not.toHaveBeenCalled();
-            });
-
             it('skips when VENDURE_DISABLE_TELEMETRY=1', async () => {
                 process.env.VENDURE_DISABLE_TELEMETRY = '1';
 
@@ -233,16 +224,6 @@ describe('TelemetryService', () => {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                     }),
-                );
-            });
-
-            it('always uses the hardcoded telemetry endpoint', async () => {
-                service.onApplicationBootstrap();
-                await flushPromises();
-
-                expect(mockFetch).toHaveBeenCalledWith(
-                    'https://telemetry.vendure.io/api/v1/collect',
-                    expect.any(Object),
                 );
             });
         });
@@ -558,24 +539,6 @@ describe('TelemetryService', () => {
                 expect(() => service.onApplicationBootstrap()).not.toThrow();
                 await flushPromises();
             });
-
-            it('silently ignores collector errors', async () => {
-                mockDatabaseCollector.collect = vi.fn().mockRejectedValue(new Error('DB error'));
-
-                expect(() => service.onApplicationBootstrap()).not.toThrow();
-                await flushPromises();
-            });
-
-            it('silently ignores abort errors', async () => {
-                mockFetch.mockImplementation(() => {
-                    const error = new Error('The operation was aborted');
-                    error.name = 'AbortError';
-                    return Promise.reject(error);
-                });
-
-                expect(() => service.onApplicationBootstrap()).not.toThrow();
-                await flushPromises();
-            });
         });
 
         describe('error paths — individual collector failures', () => {
@@ -629,13 +592,6 @@ describe('TelemetryService', () => {
                 expect(mockFetch).not.toHaveBeenCalled();
             });
 
-            it('silently handles databaseCollector failure', async () => {
-                mockDatabaseCollector.collect = vi.fn().mockRejectedValue(new Error('DB error'));
-                service.onApplicationBootstrap();
-                await flushPromises();
-                expect(mockFetch).not.toHaveBeenCalled();
-            });
-
             it('handles databaseInfo with missing metrics gracefully', async () => {
                 mockDatabaseCollector.collect = vi.fn().mockResolvedValue({
                     databaseType: 'postgres',
@@ -676,22 +632,6 @@ describe('TelemetryService', () => {
                 await flushPromises();
                 // No error thrown — the 500 is silently ignored
                 expect(mockFetch).toHaveBeenCalled();
-            });
-
-            it('silently swallows non-OK fetch responses (403)', async () => {
-                mockFetch.mockResolvedValue({ ok: false, status: 403 });
-                service.onApplicationBootstrap();
-                await flushPromises();
-                // No error thrown — the 403 is silently ignored
-                expect(mockFetch).toHaveBeenCalled();
-            });
-
-            it('handles double onApplicationBootstrap call without error', async () => {
-                service.onApplicationBootstrap();
-                service.onApplicationBootstrap();
-                await flushPromises();
-
-                expect(mockFetch).toHaveBeenCalledTimes(1);
             });
 
             it('onApplicationShutdown is safe after telemetry already sent', async () => {

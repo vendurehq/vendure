@@ -71,7 +71,8 @@ describe('Checkout with a custom OrderPricingStrategy', () => {
         }),
     );
     type TransitionResult = NonNullable<ResultOf<typeof transitionToStateDocument>['transitionOrderToState']>;
-    type CheckedOutOrder = Extract<TransitionResult, { lines: unknown }>;
+    type TransitionError = Extract<TransitionResult, { transitionError: string }>;
+    type CheckedOutOrder = Exclude<TransitionResult, { errorCode: string }>;
     const checkoutGuard: ErrorResultGuard<CheckedOutOrder> = createErrorResultGuard(input => !!input.lines);
 
     beforeAll(async () => {
@@ -112,14 +113,16 @@ describe('Checkout with a custom OrderPricingStrategy', () => {
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '1 Test Street', countryCode: 'GB' },
         });
-        await shopClient.query(setShippingMethodDocument, { id: [createShippingMethod.id] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: createShippingMethod.id }],
+        });
 
         toggledMethodEligible = false;
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });
         checkoutGuard.assertErrorResult(transitionOrderToState);
-        expect(transitionOrderToState!.transitionError).toBe(
+        expect((transitionOrderToState as TransitionError).transitionError).toBe(
             'Cannot transition Order to the "ArrangingPayment" state because the selected ShippingMethod is no longer eligible',
         );
 

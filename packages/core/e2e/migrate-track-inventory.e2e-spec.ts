@@ -16,7 +16,7 @@ import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
-import { migrateTrackInventoryToChannels } from '../src/migration-utils/v4_0_track_inventory';
+import { migrateTrackInventoryToStores } from '../src/migration-utils/v4_0_track_inventory';
 
 import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 
@@ -131,7 +131,7 @@ describe('v4.0 trackInventory migration helpers', () => {
 
     // #2908 — the helper needs the v4 schema, so calling it before the generated statements fails loudly
     it('refuses to copy before the generated statements have run', async () => {
-        await expect(migrateTrackInventoryToChannels(queryRunner)).rejects.toThrow('still NOT NULL');
+        await expect(migrateTrackInventoryToStores(queryRunner)).rejects.toThrow('still NOT NULL');
     });
 
     // #2908 — then the generated schema migration applies and leaves no further diff
@@ -149,13 +149,13 @@ describe('v4.0 trackInventory migration helpers', () => {
     // #2908 — Vendure refuses to start while the v3 value has not been migrated
     it('the startup check throws while the v3 value is pending', async () => {
         await expect(assertGlobalStockSettingsMigrated(queryRunner)).rejects.toThrow(
-            'Call migrateTrackInventoryToChannels() from your v4 migration',
+            'Call migrateTrackInventoryToStores() from your v4 migration',
         );
     });
 
     // #2908 — copies GlobalSettings.trackInventory to every Channel and reports overwritten ones
     it('copies GlobalSettings.trackInventory to every Channel and reports overwritten ones', async () => {
-        const result = await migrateTrackInventoryToChannels(queryRunner);
+        const result = await migrateTrackInventoryToStores(queryRunner);
         expect(result.globalTrackInventory).toBe(false);
         // The same call fills StockMovement.tracked for every pre-v4 movement.
         expect(result.filledStockMovements).toBe(stockMovementCount);
@@ -219,7 +219,7 @@ describe('v4.0 trackInventory migration helpers', () => {
                 .map(esc)
                 .join(', ')}) VALUES ('RELEASE', 'Release', 1, 1, 1)`,
         );
-        const result = await migrateTrackInventoryToChannels(queryRunner);
+        const result = await migrateTrackInventoryToStores(queryRunner);
         expect(result.globalTrackInventory).toBeUndefined();
         expect(result.filledStockMovements).toBe(1);
     });
@@ -229,9 +229,7 @@ describe('v4.0 trackInventory migration helpers', () => {
         const options = rawConnection.options as any;
         options.entityPrefix = 'wrong_';
         try {
-            await expect(migrateTrackInventoryToChannels(queryRunner)).rejects.toThrow(
-                'wrong_global_settings',
-            );
+            await expect(migrateTrackInventoryToStores(queryRunner)).rejects.toThrow('wrong_global_settings');
         } finally {
             options.entityPrefix = PREFIX;
         }
@@ -239,7 +237,7 @@ describe('v4.0 trackInventory migration helpers', () => {
 
     // #2908 — is a no-op when run again
     it('is a no-op when run again', async () => {
-        const result = await migrateTrackInventoryToChannels(queryRunner);
+        const result = await migrateTrackInventoryToStores(queryRunner);
         expect(result.globalTrackInventory).toBeUndefined();
         expect(result.filledStockMovements).toBe(0);
     });

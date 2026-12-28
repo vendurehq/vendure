@@ -1,7 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-    MutationAssignStockLocationsToStoresArgs,
-    MutationRemoveStockLocationsFromStoresArgs,
     MutationSetCollectionsStoreListingArgs,
     MutationSetProductsStoreListingArgs,
     MutationSetProductVariantsStoreListingArgs,
@@ -13,7 +11,6 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { Translated } from '../../../common/types/locale-types';
 import { Collection } from '../../../entity/collection/collection.entity';
-import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
 import {
     ProductStoreListing,
     ProductVariantStoreListing,
@@ -87,25 +84,5 @@ export class StoreListingResolver {
         @Args() args: MutationSetCollectionsStoreListingArgs,
     ): Promise<Array<Translated<Collection>>> {
         return this.storeListingService.setCollectionsStoreListing(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateStockLocation)
-    async assignStockLocationsToStores(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignStockLocationsToStoresArgs,
-    ): Promise<StockLocation[]> {
-        return this.storeListingService.assignStockLocationsToStores(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.DeleteStockLocation)
-    async removeStockLocationsFromStores(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveStockLocationsFromStoresArgs,
-    ): Promise<StockLocation[]> {
-        return this.storeListingService.removeStockLocationsFromStores(ctx, args.input);
     }
 }

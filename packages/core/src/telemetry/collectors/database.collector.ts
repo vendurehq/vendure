@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OrderType } from '@vendure/common/lib/generated-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { IsNull, MoreThanOrEqual, Not, type Repository } from 'typeorm';
 
 import { ConfigService } from '../../config/config.service';
@@ -263,9 +264,8 @@ export class DatabaseCollector {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     private async countInChunks(entities: Function[]): Promise<Array<number | undefined>> {
         const counts: Array<number | undefined> = [];
-        for (let i = 0; i < entities.length; i += ENTITY_COUNT_CHUNK_SIZE) {
-            const chunk = entities.slice(i, i + ENTITY_COUNT_CHUNK_SIZE);
-            counts.push(...(await Promise.all(chunk.map(entity => this.safeCount(entity)))));
+        for (const entityChunk of chunk(entities, ENTITY_COUNT_CHUNK_SIZE)) {
+            counts.push(...(await Promise.all(entityChunk.map(entity => this.safeCount(entity)))));
         }
         return counts;
     }

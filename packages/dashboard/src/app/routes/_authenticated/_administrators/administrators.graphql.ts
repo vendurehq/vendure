@@ -22,6 +22,7 @@ export const administratorItemFragment = graphql(`
             id
             identifier
             lastLogin
+            enabled
             roles {
                 id
                 createdAt

@@ -69,7 +69,7 @@ export interface CustomerStoreLinksMigrationResult {
  *
  * @example
  * ```ts
- * import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '\@vendure/core';
+ * import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -206,7 +206,7 @@ export interface LegacyCustomerChannelTableRemovalResult {
  *
  * @example
  * ```ts
- * import { removeLegacyCustomerChannelTable } from '\@vendure/core';
+ * import { removeLegacyCustomerChannelTable } from '\@vendure/core/upgrade';
  *
  * export class RemoveV3Tables implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -234,7 +234,11 @@ export async function removeLegacyCustomerChannelTable(
              WHERE ${inPoolOfStore} AND NOT (${isDefaultChannel}) AND NOT ${isLinked}`,
             { defaultChannelId: defaultChannelId ?? null },
         ));
-    if (notCopied || defaultChannelId == null) {
+    // Without a default Channel, the memberships can't be told apart. An empty table has none.
+    const cannotTell =
+        defaultChannelId == null &&
+        (await sql.exists(`SELECT 1 FROM ${sql.tbl('customer_channels_channel')} LIMIT 1`));
+    if (notCopied || cannotTell) {
         throw new Error(
             'The v3 customer_channels_channel table was not dropped, because some of its memberships ' +
                 'have not been copied to Store links. Call migrateCustomerStoreLinks() first.',

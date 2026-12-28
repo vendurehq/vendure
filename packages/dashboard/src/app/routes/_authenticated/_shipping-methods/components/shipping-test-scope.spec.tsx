@@ -49,8 +49,8 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     },
 }));
 vi.mock('@/vdb/components/layout/market-picker.js', () => ({ MarketPicker: () => null }));
-vi.mock('../../../../common/settings-store/store-picker.js', () => ({
-    StorePicker: ({ onChange }: { onChange: (storeId: string) => void }) => {
+vi.mock('@/vdb/components/shared/store-selector.js', () => ({
+    StoreSelector: ({ onChange }: { onChange: (storeId: string) => void }) => {
         mocks.pickStore = onChange;
         return null;
     },

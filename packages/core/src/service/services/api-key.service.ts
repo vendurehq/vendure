@@ -115,7 +115,7 @@ export class ApiKeyService {
          */
         userIdApiKeyUser?: ID,
     ): Promise<CreateApiKeyResult> {
-        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = this.roleAssignmentService.getRequestedRoleAssignments(input);
         if (userIdApiKeyUser) {
             this.assertNoRoleInputsForImpersonatedUser(input);
         }
@@ -209,11 +209,7 @@ export class ApiKeyService {
      *
      * @throws {EntityNotFoundError} If the API-Key does not exist or the active user may not manage it
      */
-    private async getManageableApiKeyOrThrow(
-        ctx: RequestContext,
-        id: ID,
-        permission: Permission,
-    ): Promise<ApiKey> {
+    private async getEditableOrThrow(ctx: RequestContext, id: ID, permission: Permission): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
             includeSoftDeleted: false,
             relations: { user: true },
@@ -236,32 +232,14 @@ export class ApiKeyService {
         relations?: RelationPaths<ApiKey>,
     ): Promise<Translated<ApiKey>> {
         // Without this an Administrator holding only UpdateApiKey could rename a higher-privileged
-        // key or strip its roles. The roleIds input is additionally checked pair by pair, which
-        // stops them raising a key's power.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
-
-        if (entity.user.identifier !== this.generateApiKeyUserIdentifier(entity.lookupId)) {
-            this.assertNoRoleInputsForImpersonatedUser(input);
-        }
+        // key.
+        await this.getEditableOrThrow(ctx, input.id, Permission.UpdateApiKey);
 
         const apiKey = await this.translatableSaver.update({
             ctx,
             input,
             entityType: ApiKey,
             translationType: ApiKeyTranslation,
-            beforeSave: async () => {
-                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles at the scope of the
-                // request (global in a global context, otherwise the Store), as deltas through assign / remove. Role changes otherwise go
-                // through the assignRolesToUser / removeRolesFromUser mutations. Remove this
-                // branch in v5.0.0.
-                if (input.roleIds) {
-                    await this.roleAssignmentService.replaceRolesFromRoleIds(
-                        ctx,
-                        entity.user.id,
-                        input.roleIds,
-                    );
-                }
-            },
         });
         await this.customFieldRelationService.updateRelations(ctx, ApiKey, input, apiKey);
 
@@ -276,11 +254,8 @@ export class ApiKeyService {
      * User's own assignments. Accepting role inputs for such a key would let a holder of
      * the ApiKey permissions rewrite the assignments of an Administrator.
      */
-    private assertNoRoleInputsForImpersonatedUser(input: {
-        roleIds?: ID[] | null;
-        roleAssignments?: RoleAssignmentInput[] | null;
-    }) {
-        if (input.roleIds || input.roleAssignments) {
+    private assertNoRoleInputsForImpersonatedUser(input: { roleAssignments?: RoleAssignmentInput[] | null }) {
+        if (input.roleAssignments) {
             throw new UserInputError('error.api-key-impersonated-user-cannot-receive-roles');
         }
     }
@@ -290,14 +265,14 @@ export class ApiKeyService {
      * Soft-Deletes an API-Key and removes its session.
      *
      * When the API-Key's User exists solely to hold its permissions, that User is soft-deleted
-     * too and all of its RoleAssignments are removed, publishing a `removed`
+     * too and all of its RoleAssignments are removed, publishing a `deleted`
      * {@link RoleAssignmentEvent}. The rows go because a deleted User holds nothing.
      *
      * @throws {EntityNotFoundError} If API-Key cannot be found
      */
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         // Without this an Administrator holding only DeleteApiKey could delete a higher-privileged key.
-        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id, Permission.DeleteApiKey);
+        const apiKey = await this.getEditableOrThrow(ctx, id, Permission.DeleteApiKey);
 
         const hasAuthMethod = await this.connection.getRepository(ctx, AuthenticationMethod).existsBy({
             user: { id: apiKey.userId },
@@ -340,7 +315,7 @@ export class ApiKeyService {
         // caller's. Without this check an Administrator holding only UpdateApiKey could rotate a
         // higher-privileged key and receive a working credential for it. Runs before any write, so
         // a refused rotation leaves the existing secret intact.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, id, Permission.UpdateApiKey);
+        const entity = await this.getEditableOrThrow(ctx, id, Permission.UpdateApiKey);
 
         // The API comes from the key, not from the caller who rotates it. Core exposes rotateApiKey on
         // the Admin API only, so taking it from the context would turn every rotated Shop API key into

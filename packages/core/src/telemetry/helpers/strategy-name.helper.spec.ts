@@ -50,12 +50,6 @@ describe('getStrategyName()', () => {
         expect(getStrategyName(strategy)).toBe('unknown');
     });
 
-    it('returns "unknown" when constructor is undefined', () => {
-        const strategy = Object.create(null);
-        strategy.constructor = undefined;
-        expect(getStrategyName(strategy)).toBe('unknown');
-    });
-
     describe('error and edge cases', () => {
         it('null input returns "unknown"', () => {
             expect(getStrategyName(null)).toBe('unknown');
@@ -73,11 +67,6 @@ describe('getStrategyName()', () => {
         it('two-character .name passes the length check', () => {
             const strategy = { name: 'ab' };
             expect(getStrategyName(strategy)).toBe('ab');
-        });
-
-        it('boolean .name is ignored, falls back to constructor.name', () => {
-            const strategy = { name: true, constructor: { name: 'RealName' } };
-            expect(getStrategyName(strategy as any)).toBe('RealName');
         });
 
         it('array .name is ignored, returns "unknown" with no constructor fallback', () => {

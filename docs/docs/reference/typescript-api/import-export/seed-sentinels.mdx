@@ -2,105 +2,14 @@
 title: "Seed Sentinels"
 generated: true
 ---
-## SEED_SETTINGS_NAMESPACE
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="16" packageName="@vendure/core" since="4.0.0" />
-
-The settings-store namespace of the seed sentinels.
-
-## SEED_PRESET_KEY
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
-
-The settings-store key that records the base-data preset a database was seeded with.
-
-## SEED_SCENARIO_KEY
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
-
-The settings-store key that records the scenario a database was seeded with.
-
-## SeedPresetSentinel
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
-
-The value of the `vendure.seed.preset` sentinel.
-
-```ts title="Signature"
-interface SeedPresetSentinel {
-    name: string;
-    options: Record<string, string>;
-    appliedAt: string;
-}
-```
-
-<div className="members-wrapper">
-
-### name
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### options
-
-<MemberInfo kind="property" type={`Record<string, string>`}   />
-
-
-### appliedAt
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-
-
-</div>
-## SeedScenarioSentinel
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
-
-The value of the `vendure.seed.scenario` sentinel.
-
-```ts title="Signature"
-interface SeedScenarioSentinel {
-    name: string;
-    package: string;
-    version: string;
-    appliedAt: string;
-}
-```
-
-<div className="members-wrapper">
-
-### name
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### package
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### version
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### appliedAt
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-
-
-</div>
 ## SeedSentinelService
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="81" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/seed-sentinel/seed-sentinel.service.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
 
-Reads and writes the seed sentinels. A sentinel records that a seed ran against this database. It
-is written in the same transaction as the seeded data, so the data and the sentinel commit
-together or not at all.
+Reads and writes the seed sentinels. A sentinel records that one [SeedPart](/reference/typescript-api/import-export/seed-sentinels#seedpart) was seeded into
+this database, with the source of the seed code, its version and the answers. It is first written
+in the same transaction as the seeded data, so the data and the sentinel commit together or not
+at all.
 
 The keys are global, read-only over the GraphQL API, and readable by the SuperAdmin only.
 
@@ -108,10 +17,9 @@ The keys are global, read-only over the GraphQL API, and readable by the SuperAd
 class SeedSentinelService implements OnModuleInit {
     constructor(settingsStoreService: SettingsStoreService)
     onModuleInit() => ;
-    getPresetSentinel(ctx: RequestContext) => Promise<SeedPresetSentinel | undefined>;
-    getScenarioSentinel(ctx: RequestContext) => Promise<SeedScenarioSentinel | undefined>;
-    setPresetSentinel(ctx: RequestContext, value: SeedPresetSentinel) => Promise<void>;
-    setScenarioSentinel(ctx: RequestContext, value: SeedScenarioSentinel) => Promise<void>;
+    get(ctx: RequestContext, part: P) => Promise<SeedSentinels[P]>;
+    getAll(ctx: RequestContext) => Promise<SeedSentinels>;
+    set(ctx: RequestContext, part: P, value: NonNullable<SeedSentinels[P]>) => Promise<void>;
 }
 ```
 * Implements: OnModuleInit
@@ -125,26 +33,245 @@ class SeedSentinelService implements OnModuleInit {
 <MemberInfo kind="method" type={`() => `}   />
 
 
-### getPresetSentinel
+### get
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/import-export/seed-sentinels#seedpresetsentinel'>SeedPresetSentinel</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, part: P) => Promise<<a href='/reference/typescript-api/import-export/seed-sentinels#seedsentinels'>SeedSentinels</a>[P]>`}   />
+
+The sentinel of a part, or `undefined` when the part has not been seeded.
+### getAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/import-export/seed-sentinels#seedsentinels'>SeedSentinels</a>>`}   />
+
+The sentinels of every part.
+### set
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, part: P, value: NonNullable<<a href='/reference/typescript-api/import-export/seed-sentinels#seedsentinels'>SeedSentinels</a>[P]>) => Promise<void>`}   />
+
+Writes the sentinel of a part. The first time, call it inside the transaction that seeds the
+data.
 
 
-### getScenarioSentinel
+</div>
+## SEED_PARTS
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/import-export/seed-sentinels#seedscenariosentinel'>SeedScenarioSentinel</a> | undefined>`}   />
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="23" packageName="@vendure/common" since="4.0.0" />
+
+The parts a database is seeded in, in this order:
+
+- `structure`: a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) that sets up the shop, for example its Stores and Markets;
+- `regions`: the presets, which set the currency, tax, zones and shipping of the Markets;
+- `sampleData`: a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) that adds sample products, customers or orders.
+
+## SeedPart
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="33" packageName="@vendure/common" since="4.0.0" />
+
+One of the [SEED_PARTS](/reference/typescript-api/import-export/seed-sentinels#seed_parts).
+
+```ts title="Signature"
+type SeedPart = (typeof SEED_PARTS)[number]
+```
+## SeedPackPart
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="43" packageName="@vendure/common" since="4.0.0" />
+
+A part that a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) fills.
+
+```ts title="Signature"
+type SeedPackPart = Exclude<SeedPart, 'regions'>
+```
+## SEED_SETTINGS_NAMESPACE
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="53" packageName="@vendure/common" since="4.0.0" />
+
+The settings-store namespace of the seed sentinels.
+
+## SEED_SENTINEL_KEYS
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="63" packageName="@vendure/common" since="4.0.0" />
+
+The settings-store key of each part's sentinel, for example `vendure.seed.regions`.
+
+## SeededPartSentinel
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="116" packageName="@vendure/common" since="4.0.0" />
+
+What every sentinel of a seeded part holds.
+
+```ts title="Signature"
+interface SeededPartSentinel {
+    state: 'committed' | 'complete';
+    source: SeedSource | { type: 'core'; version: string };
+    committedAt: string;
+    completedAt?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### state
+
+<MemberInfo kind="property" type={`'committed' | 'complete'`}   />
 
 
-### setPresetSentinel
+### source
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, value: <a href='/reference/typescript-api/import-export/seed-sentinels#seedpresetsentinel'>SeedPresetSentinel</a>) => Promise<void>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedsource'>SeedSource</a> | { type: 'core'; version: string }`}   />
 
 
-### setScenarioSentinel
+### committedAt
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, value: <a href='/reference/typescript-api/import-export/seed-sentinels#seedscenariosentinel'>SeedScenarioSentinel</a>) => Promise<void>`}   />
+<MemberInfo kind="property" type={`string`}   />
+
+
+### completedAt
+
+<MemberInfo kind="property" type={`string`}   />
 
 
 
 
 </div>
+## SeededRegionsSentinel
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="138" packageName="@vendure/common" since="4.0.0" />
+
+The sentinel of the `regions` part.
+
+```ts title="Signature"
+interface SeededRegionsSentinel extends SeededPartSentinel {
+    state: 'complete';
+    regions: CreateRecordRegion[];
+}
+```
+* Extends: [`SeededPartSentinel`](/reference/typescript-api/import-export/seed-sentinels#seededpartsentinel)
+
+
+
+<div className="members-wrapper">
+
+### state
+
+<MemberInfo kind="property" type={`'complete'`}   />
+
+
+### regions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#createrecordregion'>CreateRecordRegion</a>[]`}   />
+
+
+
+
+</div>
+## SeededPackSentinel
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="152" packageName="@vendure/common" since="4.0.0" />
+
+The sentinel of a part that a [SeedPack](/reference/typescript-api/import-export/seed-packs#seedpack) filled.
+
+```ts title="Signature"
+interface SeededPackSentinel extends SeededPartSentinel {
+    name: string;
+    answers: SeedAnswers;
+}
+```
+* Extends: [`SeededPartSentinel`](/reference/typescript-api/import-export/seed-sentinels#seededpartsentinel)
+
+
+
+<div className="members-wrapper">
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### answers
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-packs#seedanswers'>SeedAnswers</a>`}   />
+
+
+
+
+</div>
+## RestoredSentinel
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="167" packageName="@vendure/common" since="4.0.0" />
+
+The sentinel of a part in a database that was restored from a copy. Such a part is never seeded.
+
+```ts title="Signature"
+interface RestoredSentinel {
+    state: 'restored';
+    name: string;
+}
+```
+
+<div className="members-wrapper">
+
+### state
+
+<MemberInfo kind="property" type={`'restored'`}   />
+
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## SeedSentinels
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="181" packageName="@vendure/common" since="4.0.0" />
+
+The sentinel of each part. An absent part has not been seeded.
+
+```ts title="Signature"
+interface SeedSentinels {
+    regions?: SeededRegionsSentinel | RestoredSentinel;
+    structure?: SeededPackSentinel | RestoredSentinel;
+    sampleData?: SeededPackSentinel | RestoredSentinel;
+}
+```
+
+<div className="members-wrapper">
+
+### regions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-sentinels#seededregionssentinel'>SeededRegionsSentinel</a> | <a href='/reference/typescript-api/import-export/seed-sentinels#restoredsentinel'>RestoredSentinel</a>`}   />
+
+
+### structure
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-sentinels#seededpacksentinel'>SeededPackSentinel</a> | <a href='/reference/typescript-api/import-export/seed-sentinels#restoredsentinel'>RestoredSentinel</a>`}   />
+
+
+### sampleData
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/seed-sentinels#seededpacksentinel'>SeededPackSentinel</a> | <a href='/reference/typescript-api/import-export/seed-sentinels#restoredsentinel'>RestoredSentinel</a>`}   />
+
+
+
+
+</div>
+## restoredSeedSentinels
+
+<GenerationInfo sourceFile="packages/common/src/seed-sentinel.ts" sourceLine="199" packageName="@vendure/common" since="4.0.0" />
+
+The settings-store entries that mark a database as already seeded, one for each part. A tool that
+restores a database from a copy writes those the database does not have, in the global scope (an
+empty `scope`), so that `vendure seed --first-run` adds nothing to the restored data.
+
+`name` names the copy, and is shown in messages.
+
+```ts title="Signature"
+function restoredSeedSentinels(name: string): Array<{ key: string; value: RestoredSentinel }>
+```
+Parameters
+
+### name
+
+<MemberInfo kind="parameter" type={`string`} />
+

@@ -167,3 +167,21 @@ describe('DefaultOrderItemPriceCalculationStrategy', () => {
         await expect(result).rejects.toBeInstanceOf(UnpurchasableVariantError);
     });
 });
+
+// OSS-2096: a strategy which wraps the default one must pass init() on to it
+describe('DefaultOrderItemPriceCalculationStrategy without init()', () => {
+    it('says to pass init() on', async () => {
+        const strategy = new DefaultOrderItemPriceCalculationStrategy();
+
+        const calculateUninitialized = async () =>
+            strategy.calculateUnitPrice(
+                RequestContext.empty(),
+                new ProductVariant({ id: 7 }),
+                {},
+                new Order({}),
+                1,
+            );
+
+        await expect(calculateUninitialized()).rejects.toThrow(/has not been initialized.*init\(injector\)/);
+    });
+});

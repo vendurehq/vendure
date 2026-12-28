@@ -35,7 +35,7 @@ scoped to Stores, and not together with `owners`.
 Limits the result to an [Owned](/reference/typescript-api/entities/interfaces#owned) entity with one of the given owners, as
 [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneOwnedBy()` does. An empty array finds nothing, so
 the entity is reported as not found. Only use it with entities declared with
-[OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns), and not together with `storeId`.
+[OwnedColumns](/reference/typescript-api/entities/owned-columns#ownedcolumns), and not together with `storeId`.
 
 Owner scoping is opt-in for each call: the owners are not derived from the active
 RequestContext here. Deriving them from the scope of the active user's role belongs with

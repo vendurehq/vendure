@@ -46,12 +46,12 @@ class TestTaxZoneStrategy implements TaxZoneStrategy {
 
     async determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Promise<Zone> {
         if (!order?.billingAddress?.countryCode && !order?.shippingAddress?.countryCode) {
-            return market.defaultTaxZone;
+            return market.defaultTaxZone!;
         }
 
         const countryCode = order?.billingAddress?.countryCode || order?.shippingAddress?.countryCode;
         const zoneForCountryCode = await this.getZoneForCountryCode(ctx, countryCode);
-        return zoneForCountryCode ?? market.defaultTaxZone;
+        return zoneForCountryCode ?? market.defaultTaxZone!;
     }
 
     private getZoneForCountryCode(ctx: RequestContext, countryCode?: string): Promise<Zone | null> {

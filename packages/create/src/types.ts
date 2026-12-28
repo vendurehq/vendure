@@ -1,12 +1,14 @@
-import type {
-    CreateRecordPackageManager,
-    CreateRecordPreset,
-    CreateRecordScenario,
-} from '@vendure/common/lib/create-record';
+import type { CreateRecordPackageManager, SeedAnswers } from '@vendure/common/lib/create-record';
 
 import type { StorefrontId } from './storefront-starters.js';
 
 export type PackageManager = CreateRecordPackageManager;
+
+/** A base-data preset with its options, as the flags and prompts give it. */
+export interface PresetChoice {
+    name: string;
+    options: Record<string, string>;
+}
 
 export type CliLogLevel = 'silent' | 'info' | 'verbose';
 
@@ -31,10 +33,10 @@ export interface CreateOptions {
     name: string;
     packageManager: PackageManager;
     storefront: StorefrontId | null;
-    /** The preset that will run: the scenario's preset when a scenario is chosen. */
-    preset: CreateRecordPreset | null;
-    scenario: CreateRecordScenario | null;
-    features: string[];
+    /** The preset from `--preset` or its question. */
+    preset: PresetChoice | null;
+    /** The answers for the `CreateExtension`. `{}` without one. */
+    answers: SeedAnswers;
     agents: AgentClient[];
     /** Whether to run the package manager's install. */
     install: boolean;
@@ -55,6 +57,8 @@ export interface CreateResult {
     /** The agent files written, relative to the project directory, and the clients that failed. */
     agentFiles: { written: string[]; failed: Array<{ client: string; reason: string }> };
     git: GitResult;
+    /** The closing message of the `CreateExtension`, if it has one. */
+    message?: string;
     /** The commands to run next, one per line. */
     next: string[];
 }

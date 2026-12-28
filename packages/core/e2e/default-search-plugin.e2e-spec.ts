@@ -12,7 +12,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
-    ChannelAssignmentService,
+    StoreAssignmentService,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
@@ -54,6 +54,10 @@ import {
     updateProductDocument,
     updateProductVariantsDocument,
     updateTaxRateDocument,
+    setProductsStoreListingProductIdDocument,
+    updateStoreIdDocument,
+    setProductVariantsStoreListingIdDocument,
+    updateMarketIdDocument,
 } from './graphql/shared-definitions';
 import {
     searchCollectionsDocument,
@@ -92,38 +96,6 @@ const searchPageWithStatsDocument = graphqlAdmin(`
                     max
                 }
             }
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphqlAdmin(`
-    mutation SearchTestSetProductsStoreListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-        }
-    }
-`);
-
-const setProductVariantsStoreListingDocument = graphqlAdmin(`
-    mutation SearchTestSetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-        }
-    }
-`);
-
-const updateStoreDocument = graphqlAdmin(`
-    mutation SearchTestUpdateStore($input: UpdateStoreInput!) {
-        updateStore(input: $input) {
-            id
-        }
-    }
-`);
-
-const updateMarketDocument = graphqlAdmin(`
-    mutation SearchTestUpdateMarket($input: UpdateMarketInput!) {
-        updateMarket(input: $input) {
-            id
         }
     }
 `);
@@ -182,7 +154,7 @@ describe('Default search plugin', () => {
     /** Lists, or with another status unlists, Products in a Store, from the default Store's context. */
     async function listProducts(storeId: string, productIds: string[], status = StoreListingStatus.LISTED) {
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingProductIdDocument, {
             input: { storeIds: [storeId], productIds, status },
         });
     }
@@ -193,7 +165,7 @@ describe('Default search plugin', () => {
         status = StoreListingStatus.LISTED,
     ) {
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(setProductVariantsStoreListingDocument, {
+        await adminClient.query(setProductVariantsStoreListingIdDocument, {
             input: { storeIds: [storeId], productVariantIds, status },
         });
     }
@@ -310,45 +282,6 @@ describe('Default search plugin', () => {
         });
 
         expect(result.search.items.map(i => i.productName)).toEqual(['Laptop']);
-    }
-
-    async function testMatchFacetIdsAnd(testProducts: TestProducts) {
-        const result = await testProducts({
-            facetValueFilters: [{ and: 'T_1' }, { and: 'T_2' }],
-            groupByProduct: true,
-        });
-
-        expect(result.search.items.map(i => i.productName)).toEqual([
-            'Laptop',
-            'Curvy Monitor',
-            'Gaming PC',
-            'Hard Drive',
-            'Clacky Keyboard',
-            'USB Cable',
-        ]);
-    }
-
-    async function testMatchFacetIdsOr(testProducts: TestProducts) {
-        const result = await testProducts({
-            facetValueFilters: [{ or: ['T_1', 'T_5'] }],
-            groupByProduct: true,
-        });
-
-        expect(result.search.items.map(i => i.productName)).toEqual([
-            'Laptop',
-            'Curvy Monitor',
-            'Gaming PC',
-            'Hard Drive',
-            'Clacky Keyboard',
-            'USB Cable',
-            'Instant Camera',
-            'Camera Lens',
-            'Tripod',
-            'Slr Camera',
-            'Spiky Cactus',
-            'Orchid',
-            'Bonsai Tree',
-        ]);
     }
 
     async function testMatchFacetValueFiltersAnd(testProducts: TestProducts) {
@@ -633,10 +566,6 @@ describe('Default search plugin', () => {
             });
             expect(result.search.totalItems).toBeDefined();
         });
-
-        it('matches by facetId with AND operator', () => testMatchFacetIdsAnd(testProductsShop));
-
-        it('matches by facetId with OR operator', () => testMatchFacetIdsOr(testProductsShop));
 
         it('matches by FacetValueFilters AND', () => testMatchFacetValueFiltersAnd(testProductsShop));
 
@@ -943,7 +872,7 @@ describe('Default search plugin', () => {
             });
             await awaitRunningJobs(adminClient);
             try {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: false },
                 });
                 await awaitRunningJobs(adminClient);
@@ -953,7 +882,7 @@ describe('Default search plugin', () => {
                 });
                 expect(afterUntracked.search.totalItems).toBe(0);
             } finally {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
                 await adminClient.query(updateProductVariantsDocument, { input: original });
@@ -973,13 +902,13 @@ describe('Default search plugin', () => {
                 .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: false },
                 });
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
                 await awaitRunningJobs(adminClient);
@@ -998,7 +927,7 @@ describe('Default search plugin', () => {
                     productVariant(id: $id) {
                         id
                         tracksInventory
-                        useGlobalOutOfStockThreshold
+                        useStoreOutOfStockThreshold
                     }
                 }
             `);
@@ -1019,24 +948,24 @@ describe('Default search plugin', () => {
             const keptInStock: string[] = [];
             for (const id of before) {
                 const { productVariant } = await adminClient.query(getVariantThresholdSettings, { id });
-                if (!productVariant!.tracksInventory || !productVariant!.useGlobalOutOfStockThreshold) {
+                if (!productVariant!.tracksInventory || !productVariant!.useStoreOutOfStockThreshold) {
                     keptInStock.push(id);
                 }
             }
             expect(keptInStock.length).toBeLessThan(before.length);
             try {
                 // Unchanged: no event.
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 0 },
                 });
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 100_000 },
                 });
                 await awaitRunningJobs(adminClient);
                 expect(events.map(e => e.changed)).toEqual([['outOfStockThreshold']]);
                 expect((await inStockIds()).sort()).toEqual(keptInStock.sort());
             } finally {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 0 },
                 });
                 await awaitRunningJobs(adminClient);
@@ -1053,13 +982,13 @@ describe('Default search plugin', () => {
                 .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: false, outOfStockThreshold: 5 },
                 });
                 await awaitRunningJobs(adminClient);
                 expect(events.map(e => e.changed)).toEqual([['trackInventory', 'outOfStockThreshold']]);
             } finally {
-                await adminClient.query(updateStoreDocument, {
+                await adminClient.query(updateStoreIdDocument, {
                     input: { id: 'T_1', trackInventory: true, outOfStockThreshold: 0 },
                 });
                 await awaitRunningJobs(adminClient);
@@ -1075,12 +1004,12 @@ describe('Default search plugin', () => {
             await awaitRunningJobs(adminClient);
             // The indexer reads the Stores of the variants with the job's context before it
             // switches the context to each of those Stores
-            const channelAssignmentService = server.app.get(ChannelAssignmentService);
+            const storeAssignmentService = server.app.get(StoreAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
             const getStoreIdsOfMembers =
-                channelAssignmentService.getStoreIdsOfMembers.bind(channelAssignmentService);
+                storeAssignmentService.getStoreIdsOfMembers.bind(storeAssignmentService);
             const spy = vi
-                .spyOn(channelAssignmentService, 'getStoreIdsOfMembers')
+                .spyOn(storeAssignmentService, 'getStoreIdsOfMembers')
                 .mockImplementation((ctx: any, ...args: any[]) => {
                     seen.push({
                         isGlobal: ctx.isGlobal,
@@ -1116,10 +1045,6 @@ describe('Default search plugin', () => {
         it('matches search term', () => testMatchSearchTerm(testProductsAdmin));
 
         it('matches partial search term', () => testMatchPartialSearchTerm(testProductsAdmin));
-
-        it('matches by facetId with AND operator', () => testMatchFacetIdsAnd(testProductsAdmin));
-
-        it('matches by facetId with OR operator', () => testMatchFacetIdsOr(testProductsAdmin));
 
         it('matches by FacetValueFilters AND', () => testMatchFacetValueFiltersAnd(testProductsAdmin));
 
@@ -2146,7 +2071,7 @@ describe('Default search plugin', () => {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 const { store } = await adminClient.query(getDefaultMarketDocument, { id: 'T_1' });
-                await adminClient.query(updateMarketDocument, {
+                await adminClient.query(updateMarketIdDocument, {
                     input: {
                         id: store!.defaultMarket.id,
                         availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
