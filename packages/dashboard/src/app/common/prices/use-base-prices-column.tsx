@@ -45,15 +45,23 @@ function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
     return (
         <span className="flex flex-col gap-0.5">
             {shown.length > 0 && (
-                // Two ranges do not fit on one line. A price wraps as a whole and is never cut.
-                <span className="flex flex-wrap gap-x-1 whitespace-nowrap tabular-nums">
-                    {shown.map((price, index) => (
-                        <span key={price.currencyCode}>
-                            <PriceRange price={price} />
-                            {index < shown.length - 1 && <span className="text-muted-foreground"> ·</span>}
-                        </span>
-                    ))}
-                    {hiddenCount > 0 && <span className="text-muted-foreground">+{hiddenCount}</span>}
+                // Two ranges do not fit on one line. A price wraps as a whole and is never cut. The dot
+                // before each price is outside the box at the start of a line, so it shows only
+                // between two prices on the same line.
+                <span className="overflow-hidden whitespace-nowrap tabular-nums">
+                    <span className="-ms-3 flex flex-wrap">
+                        {shown.map(price => (
+                            <span
+                                key={price.currencyCode}
+                                className="relative ps-3 before:absolute before:start-0 before:w-3 before:text-center before:text-muted-foreground before:content-['·']"
+                            >
+                                <PriceRange price={price} />
+                            </span>
+                        ))}
+                        {hiddenCount > 0 && (
+                            <span className="ps-3 text-muted-foreground">+{hiddenCount}</span>
+                        )}
+                    </span>
                 </span>
             )}
             {missing.length > 0 && (
