@@ -396,6 +396,47 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
         });
     });
 
+    // OSS-2119: `--project` of a plugin command is an option of that command, such as the slug of a
+    // Cloud project. It does not select the directory whose plugins load.
+    describe('a plugin command with its own --project and --config', () => {
+        const FLAGS = ['--project', 'my-shop', '--config', 'production'];
+        const OUTPUT = { project: 'my-shop', config: 'production' };
+
+        it('gets the values, and the plugins of the working directory load', async () => {
+            const p = projectWith(['cloud-cli-plugin']);
+            const result = await p.runCliCommand(['cloud', 'context', ...FLAGS, '--json']);
+
+            expect(result.stderr).toBe('');
+            expect(result.exitCode).toBe(0);
+            expect(envelopeOf(result.stdout)).toMatchObject({ status: 'ok', output: OUTPUT });
+        });
+
+        it('gets the values from the Developer MCP', async () => {
+            const p = projectWith(['cloud-cli-plugin']);
+            const mcp = startMcpServer(p.projectDir);
+            try {
+                await mcp.request('initialize', { protocolVersion: '2025-06-18' });
+                const context = await mcp.callTool('execute_readonly', {
+                    tool: 'cloud_context',
+                    input: OUTPUT,
+                });
+                expect(context.result.structuredContent).toMatchObject({ status: 'ok', output: OUTPUT });
+            } finally {
+                await mcp.close();
+            }
+        });
+
+        it('names the package when the plugin is not enabled', async () => {
+            const p = projectWith(['cloud-cli-plugin', { enable: false }]);
+            const result = await p.runCliCommand(['cloud', 'context', ...FLAGS], { expectError: true });
+
+            expect(result.exitCode).toBe(1);
+            expect(result.stderr).toContain('1 package provides CLI commands');
+            expect(result.stderr).toContain('It is provided by @vendure-e2e/cloud-cli-plugin');
+            expect(result.stderr).not.toContain('Invalid --project directory');
+        });
+    });
+
     describe('a CLI plugin that is slow to load', () => {
         it(
             'does not slow the listing of vendure mcp, which starts no child for it',

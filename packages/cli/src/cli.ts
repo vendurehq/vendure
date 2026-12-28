@@ -85,9 +85,10 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
     // ones loaded, such as a plugin that extends `dev`. Read it before loading plugins, and parse the
     // full command only after they have been registered. A `project` inside `--input` is read once
     // the plugins are loaded, so a caller that passes the input that way passes the flag too, as
-    // the Developer MCP does.
+    // the Developer MCP does. The core manifest tells the commands of the CLI itself from those of a
+    // plugin, whose own `--project` selects nothing here.
     const pluginOptions: ResolveCliPluginsOptions = {
-        project: readProjectSelection(process.argv.slice(2)).project,
+        project: readProjectSelection(process.argv.slice(2), coreManifest?.commands ?? []).project,
     };
     const { loaded, manifests, failures, scopeErrors, projectRoot } = resolveCliPlugins(pluginOptions);
     // The project the plugins came from, so a command that works on another one can say so.

@@ -70,6 +70,20 @@ describe('Globally installed CLI plugins E2E', () => {
         expect(result.exitCode).toBe(0);
     });
 
+    // OSS-2119: under --json, stderr holds JSON events only.
+    it('gives --project to a globally enabled plugin command, with nothing on stderr', async () => {
+        globalInstall = createSimulatedGlobalInstall(['cloud-cli-plugin']);
+
+        const result = await globalInstall.runCliCommand(
+            ['cloud', 'context', '--project', 'my-shop', '--json'],
+            { env: { VENDURE_CLI_PLUGINS: '@vendure-e2e/cloud-cli-plugin' } },
+        );
+
+        expect(result.stderr).toBe('');
+        expect(JSON.parse(result.stdout).output).toEqual({ project: 'my-shop' });
+        expect(result.exitCode).toBe(0);
+    });
+
     it('reports the global scope for a globally installed plugin', async () => {
         globalInstall = createSimulatedGlobalInstall(['cloud-cli-plugin']);
 

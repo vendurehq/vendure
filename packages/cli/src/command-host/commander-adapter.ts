@@ -5,7 +5,7 @@ import {
     isIncompleteResult,
     JSON_SCHEMA_TARGET,
 } from '@vendure/common/lib/command';
-import { flagValueSyntax, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
+import { MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command, Option } from 'commander';
 import fs from 'node:fs';
 
@@ -13,6 +13,7 @@ import { describeAccount, renewCredential, requireCredential } from '../auth/cre
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
+import { fieldFlags, HOST_FLAGS } from './command-flags.js';
 import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
@@ -260,10 +261,8 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
     // A positional field is also a flag, so that a fix or a need can always name it as one.
     for (const [field, schema] of Object.entries(properties)) {
         const flag = `--${kebab(field)}`;
-        const short = manifestCommand.cli.flags?.[field]?.short;
         const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
-        const { value, negatable } = flagValueSyntax(manifestCommand, field, schema, kebab(field));
-        const flags = `${short ? `${short}, ` : ''}${flag}${value}`;
+        const { flags, negatable } = fieldFlags(manifestCommand, field, schema);
         const option = new Option(flags, (schema.description as string | undefined) ?? '');
         if (type === 'number' || type === 'integer') {
             option.argParser(raw => Number(raw));
@@ -279,13 +278,13 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
             command.addOption(new Option(`--no-${kebab(field)}`, `Sets ${flag} to false`));
         }
     }
-    command.addOption(new Option('--json', 'Write one JSON document to stdout, and events to stderr'));
-    command.addOption(new Option('--input <json|->', 'Pass the whole input as a JSON document'));
+    command.addOption(new Option(HOST_FLAGS.json, 'Write one JSON document to stdout, and events to stderr'));
+    command.addOption(new Option(HOST_FLAGS.input, 'Pass the whole input as a JSON document'));
     // Only `json`, and `text` for the output a person reads, mean something. Any other value is
     // refused rather than ignored, so `vendure schema --format sdl` does not quietly write the
     // default format.
     command.addOption(
-        new Option('--format <type>', 'Alias for --json when set to "json"')
+        new Option(HOST_FLAGS.format, 'Alias for --json when set to "json"')
             .choices(['json', 'text'])
             .hideHelp(),
     );

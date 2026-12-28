@@ -439,7 +439,7 @@ file belongs to. Without either option, the command reports the projects it foun
 
 Every command that works on the project of the working directory (`build`, `start`, `seed`, `migrate`, `schema`, `dev`, `devserver` and their subcommands) takes `--project <dir>` too. The command host runs the command in that project, or else in the project that its `--config` file belongs to, or else in the project it finds from the working directory. The process working directory is that project's directory while the command runs. Paths you give, such as `--out`, `--config` and `--compare`, are relative to the directory you started the CLI in. Only `vendure console`, which also checks the Project Link Manifests above the project and offers a fix for each project found nearby, and `vendure mcp`, which serves the exact directory it is given, select the project themselves.
 
-`--project` is the directory of the Vendure project in every command that takes one, and `--out` is the directory that a
+`--project` is the directory of the Vendure project in every command of the CLI itself that takes one, and `--out` is the directory that a
 command writes to.
 
 The schema is written to the directory of the project, unless you set `--out`.
@@ -1339,6 +1339,10 @@ longer than it, so a command at the group's own path gets none of them. They are
 flags of each of those commands and part of each one's input in `vendure commands --json` and the
 Developer MCP. `run()` receives them in one input object with the command's own fields. Each part is
 validated with its own schema. A field that a group and one of its commands both declare fails the build.
+
+A `project` or `config` field of a plugin command belongs to that command alone, so it can name something
+other than a Vendure project directory. The CLI does not use it to select the project whose plugins load. In a
+monorepo, run a plugin command from inside the project that enables the plugin.
 
 A command with `requires: { auth: 'cloud' }` receives the credential the CLI found as
 `ctx.credential`, `{ source: 'stored-login' | 'environment', token }`. The token is a secret: never
