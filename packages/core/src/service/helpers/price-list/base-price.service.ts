@@ -163,12 +163,13 @@ export class BasePriceService {
      * The base prices of the variants in the lists of the context, in every currency, in one query.
      * With `withGlobalDefaults`, a Store context also reads the global default lists for the
      * variants of global Products, in the currencies for which the Store's base list has no price:
-     * the prices which the Store's catalog falls back to.
+     * the prices which the Store's catalog falls back to. With `withStorePrices`, a global context
+     * also reads the base lists of every Store, so a currency can have several prices.
      */
     async getPrices(
         ctx: RequestContext,
         productVariantIds: ID[],
-        options: { withGlobalDefaults?: boolean } = {},
+        options: { withGlobalDefaults?: boolean; withStorePrices?: boolean } = {},
     ): Promise<Map<string, BasePrice[]>> {
         const result = new Map<string, BasePrice[]>(productVariantIds.map(id => [String(id), []]));
         if (!productVariantIds.length) {
@@ -200,7 +201,9 @@ export class BasePriceService {
                     .from(PriceList, 'candidate')
                     .where(
                         baseListCondition(qb, 'candidate', {
-                            ownerStore: `IN ${owners('ownerStoreId')}`,
+                            ownerStore: options.withStorePrices
+                                ? 'IS NOT NULL'
+                                : `IN ${owners('ownerStoreId')}`,
                             ownerSeller: `IN ${owners('ownerSellerId')}`,
                         }),
                     )
@@ -212,7 +215,7 @@ export class BasePriceService {
                     .innerJoin('variant.product', 'product')
                     .andWhere(
                         baseListCondition(qb, 'list', {
-                            ownerStore: '= product.ownerStoreId',
+                            ownerStore: options.withStorePrices ? 'IS NOT NULL' : '= product.ownerStoreId',
                             ownerSeller: '= product.ownerSellerId',
                         }),
                     );

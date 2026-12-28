@@ -21,6 +21,33 @@ type ProductVariantPrice {
     price: Money!
 }
 
+"""
+A base price of a ProductVariant, or a base price which a Store lacks.
+
+Since 4.0.0
+"""
+type VariantBasePriceSummary {
+    currencyCode: CurrencyCode!
+    """
+    The price at quantity 1. Null if the Store sells the variant in this currency, and neither its base
+    list nor the global default list has a price for it.
+    """
+    price: Money
+    "Whether `price` includes tax, as set on the list. Null means the Market's setting applies."
+    pricesIncludeTax: Boolean
+    priceListId: ID!
+    "The list which holds the price, or for a missing price the Store's base list"
+    priceList: PriceList!
+    "The Store which owns the list. Null for a global default list and for the base list of a Seller."
+    storeId: ID
+    store: Store
+    """
+    The number of other entries which the variant has in this currency, in every PriceList the context
+    can read: those of `priceListEntries` without the entry of this price.
+    """
+    otherEntryCount: Int!
+}
+
 type ProductVariant implements Node {
     """
     The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
@@ -67,6 +94,13 @@ type ProductVariant implements Node {
     its prices can be compared across currencies and Markets. Since 4.0.0
     """
     priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
+    """
+    The base prices which apply to the ProductVariant, and those which are missing. A global context has
+    the global default prices and the own prices of every Store. A Store context has the prices which
+    the Store sells at, and a Seller context those of the Seller's own base lists. They are ordered by
+    currency, with the global default price before those of the Stores. Since 4.0.0
+    """
+    basePriceSummaries: [VariantBasePriceSummary!]!
     """
     The stock levels in the StockLocations which serve the active Store. A Seller context without a
     Store has those of the Seller's own locations, and a global context without a Store those of
