@@ -16,7 +16,9 @@ import { NavMain } from './nav-main.js';
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
 const sidebarMock = vi.hoisted(() => ({ state: 'expanded' }));
-const routerStateMock = vi.hoisted(() => ({ pathname: '/' }));
+// One search object, as the router keeps it between renders. A new one on each render would
+// rerun the effect that remembers the Back target forever.
+const routerStateMock = vi.hoisted(() => ({ pathname: '/', search: {} }));
 
 // NavItemWrapper is a dev-mode-only decorator which returns its children unchanged in
 // production. Stubbing it as a marker element is what makes the resolved entry ids
@@ -91,7 +93,9 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
     useRouter: () => ({ basepath: '' }),
-    useRouterState: () => ({ location: { pathname: routerStateMock.pathname, search: {} } }),
+    useRouterState: () => ({
+        location: { pathname: routerStateMock.pathname, search: routerStateMock.search },
+    }),
     Link: ({ children, to }: { children?: React.ReactNode; to?: string }) => <a href={to}>{children}</a>,
 }));
 
