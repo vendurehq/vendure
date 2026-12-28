@@ -152,6 +152,12 @@ describe('the Markets of a Store', () => {
         expect(text()).toBe('Tables');
     });
 
+    it('are tables for a Store that the server does not return', async () => {
+        state.api.mockResolvedValue({ store: null });
+        await render();
+        expect(text()).toBe('Tables');
+    });
+
     it('offer a reader the tables, and not another country', async () => {
         state.permissions = ['ReadSettings'];
         await render();

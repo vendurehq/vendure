@@ -38,10 +38,11 @@ export function useStoreSetup(storeId: string | undefined): StoreSetup {
         enabled: !!storeId && isOnlyStore,
         retry: false,
     });
-    if (!isOnlyStore || isError) {
+    const store = data?.store;
+    // `null` is the answer for a Store that the administrator can't read
+    if (!isOnlyStore || isError || store === null) {
         return { isSimple: false, market: undefined };
     }
-    const store = data?.store;
     const isSimple =
         !store || (store.markets.totalItems === 1 && (store.salesChannels?.totalItems ?? 1) === 1);
     return { isSimple, market: isSimple ? store?.markets.items[0] : undefined };
