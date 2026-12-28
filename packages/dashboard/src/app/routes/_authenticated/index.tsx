@@ -465,7 +465,7 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
     const { store, coverage } = useScope();
     const storeCount = useStoreCount();
     const storeCodeLabel = useStoreCodeLabel();
-    const hasSeveralStores = canPickHomeStore({ scope: dashboardScope, coverage, storeCount });
+    const showsStoreTable = canPickHomeStore({ scope: dashboardScope, coverage, storeCount });
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
         <ActionBarItem key="date-range-picker" itemId="date-range-picker">
@@ -597,7 +597,7 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                                 <div className="flex flex-wrap gap-2">{filterControls}</div>
                             </FullWidthPageBlock>
                         )}
-                        {hasSeveralStores && (
+                        {showsStoreTable && (
                             <PageBlock
                                 key="home-stores"
                                 column="full"
@@ -620,7 +620,7 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                         )}
                         <FullWidthPageBlock key="home-widgets" blockId="widgets">
                             {/* The widgets don't name the Store they show */}
-                            {hasSeveralStores && (
+                            {showsStoreTable && (
                                 <h2 className="mb-3 text-style-section-title" data-testid="home-store">
                                     {store ? (
                                         <>
