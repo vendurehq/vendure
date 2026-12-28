@@ -48,21 +48,22 @@ export function StoreOverviewTable({ dateRange }: Readonly<{ dateRange: DefinedD
             {!isLoading && rows.length === 0 ? (
                 <EmptyState size="sm" title={<Trans>No Stores found.</Trans>} />
             ) : (
-                <Table>
+                // Fixed columns, so that the figures move nothing when they arrive
+                <Table className="lg:table-fixed">
                     <TableHeader>
                         <TableRow>
                             <TableHead>
                                 <Trans>Store</Trans>
                             </TableHead>
-                            <TableHead>
+                            <TableHead className="lg:w-28">
                                 <Trans>Currency</Trans>
                             </TableHead>
                             {showsFigures && (
                                 <>
-                                    <TableHead className="text-end">
+                                    <TableHead className="text-end lg:w-60">
                                         <Trans>Revenue</Trans>
                                     </TableHead>
-                                    <TableHead className="text-end">
+                                    <TableHead className="text-end lg:w-32">
                                         <Trans>Orders</Trans>
                                     </TableHead>
                                 </>
