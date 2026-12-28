@@ -94,6 +94,10 @@ Store, or any Market in a global context.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<boolean>`}   />
 
 True if the Market is its Store's default Market.
+
+The Stores of a list of Markets are loaded with one query, and kept for the
+[RequestContext](/reference/typescript-api/request/request-context#requestcontext). A later call with the same context does not see a change of the
+Store's default Market.
 ### getDefaultTaxZone
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | undefined>`}  since="4.0.0"  />
