@@ -32,13 +32,16 @@ export function useStoreSetup(storeId: string | undefined): StoreSetup {
     // The server refuses the Sales Channels without one of these, and any reader of the Store reads
     // its Markets. Someone who can't see the Sales Channels gets the line for one Market.
     const canReadSalesChannels = permissions.has('ReadSettings') || permissions.has('ReadSalesChannel');
-    const { data, isError } = useQuery({
+    const { data, isError, isFetchedAfterMount } = useQuery({
         queryKey: ['store-setup', storeId, canReadSalesChannels],
         queryFn: () => api.query(storeSetupDocument, { id: storeId ?? '', canReadSalesChannels }),
         enabled: !!storeId && isOnlyStore,
         retry: false,
+        // Markets and Sales Channels are added on pages of their own. An answer from before that would
+        // show the line for a moment, and then the tables.
+        refetchOnMount: 'always',
     });
-    const store = data?.store;
+    const store = isFetchedAfterMount ? data?.store : undefined;
     // `null` is the answer for a Store that the administrator can't read
     if (!isOnlyStore || isError || store === null) {
         return { isSimple: false, market: undefined };

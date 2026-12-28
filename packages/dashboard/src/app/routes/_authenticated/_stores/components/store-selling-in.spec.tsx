@@ -152,6 +152,23 @@ describe('the Markets of a Store', () => {
         expect(text()).toBe('Tables');
     });
 
+    it('wait for a new answer after a visit to another page, where a Market can be added', async () => {
+        client.setDefaultOptions({ queries: { gcTime: 60_000, staleTime: 60_000 } });
+        await render();
+        expect(text()).toContain('Selling in Germany (EUR)');
+
+        await act(async () => root.render(null));
+        const answer = Promise.withResolvers<unknown>();
+        state.api.mockReturnValue(answer.promise);
+        await render();
+        expect(text()).not.toContain('Selling in');
+        expect(text()).not.toBe('Tables');
+
+        await act(async () => answer.resolve({ store: { markets: { items: [], totalItems: 2 } } }));
+        await render();
+        expect(text()).toBe('Tables');
+    });
+
     it('are tables for a Store that the server does not return', async () => {
         state.api.mockResolvedValue({ store: null });
         await render();
