@@ -99,6 +99,7 @@ import { PaymentMethodAdminEntityResolver } from './resolvers/entity/payment-met
 import {
     PriceListAdminEntityResolver,
     PriceListEntryAdminEntityResolver,
+    VariantBasePriceSummaryAdminEntityResolver,
 } from './resolvers/entity/price-list-entity.resolver';
 import {
     ProductAdminEntityResolver,
@@ -255,6 +256,7 @@ export const adminEntityResolvers = [
     PaymentAdminEntityResolver,
     PriceListAdminEntityResolver,
     PriceListEntryAdminEntityResolver,
+    VariantBasePriceSummaryAdminEntityResolver,
     ProductVariantAdminEntityResolver,
     ProductAdminEntityResolver,
     ProductOptionGroupAdminEntityResolver,
