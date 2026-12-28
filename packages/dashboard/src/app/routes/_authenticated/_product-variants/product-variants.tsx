@@ -142,7 +142,6 @@ function ProductVariantList() {
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
-                product: true,
                 sku: true,
                 enabled: true,
                 stockLevels: true,

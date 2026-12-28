@@ -19,6 +19,8 @@ import { useStoreFilterScope } from './store-filter-scope.js';
  */
 export const STORE_FILTER_ID = 'storeFilter';
 
+const HIDDEN: Record<string, boolean> = { [STORE_FILTER_ID]: false };
+
 /**
  * Returns what a list in a `StoreFilterScope` needs for its Store filter. Without the filter, the
  * list shows the records of the Dashboard's scope: every Store, or the Store picked in the sidebar.
@@ -56,6 +58,11 @@ export function useStoreFilter() {
                 string,
                 ColumnDefWithMetaDependencies<any>
             >,
+            /**
+             * For `defaultVisibility` of a list that names the columns it hides. A list that names
+             * only the columns it shows hides the filter's column without it.
+             */
+            defaultVisibility: HIDDEN,
             /** Leaves a Store filter of a saved view out of the list query, where it is not offered. */
             transformVariables: <V>(variables: V): V => stripListFilter(variables, STORE_FILTER_ID),
         };

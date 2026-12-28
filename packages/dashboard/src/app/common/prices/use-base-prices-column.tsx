@@ -4,7 +4,7 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans } from '@lingui/react/macro';
 import type { CellContext } from '@tanstack/react-table';
-import { Fragment, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import {
     type BasePriceSummary,
@@ -42,14 +42,15 @@ function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
     return (
         <span className="flex flex-col gap-0.5">
             {shown.length > 0 && (
-                <span className="truncate tabular-nums">
+                // Two ranges do not fit on one line. A price wraps as a whole and is never cut.
+                <span className="flex flex-wrap gap-x-1 whitespace-nowrap tabular-nums">
                     {shown.map((price, index) => (
-                        <Fragment key={price.currencyCode}>
-                            {index > 0 && <span className="text-muted-foreground"> · </span>}
+                        <span key={price.currencyCode}>
                             <PriceRange price={price} />
-                        </Fragment>
+                            {index < shown.length - 1 && <span className="text-muted-foreground"> ·</span>}
+                        </span>
                     ))}
-                    {hiddenCount > 0 && <span className="text-muted-foreground"> +{hiddenCount}</span>}
+                    {hiddenCount > 0 && <span className="text-muted-foreground">+{hiddenCount}</span>}
                 </span>
             )}
             {missing.length > 0 && (

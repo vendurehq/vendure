@@ -168,6 +168,7 @@ function ListingList() {
                 updatedAt: false,
                 productVariantId: false,
                 sellerId: false,
+                ...storeFilter.defaultVisibility,
                 seller: true,
                 storeId: true,
             }}

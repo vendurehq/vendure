@@ -74,9 +74,11 @@ function ProductList() {
     const owner = useOwnerColumn();
     const storeFilter = useStoreFilter();
     const stores = useStoresColumn();
-    // With one Store and no Sellers, every product has the same owner. The column can still be added.
+    // Without a second Store, and no Seller but the default one that every shop has, there is no other
+    // owner to tell apart. The column is left out and not hidden, because the table settings would
+    // keep a hidden column hidden when a second Store comes.
     const severalStores = useStoreCount() > 1;
-    const hasSeveralOwners = severalStores || useScope().sellers.totalItems > 0;
+    const hasSeveralOwners = severalStores || useScope().sellers.totalItems > 1;
     const { t } = useLingui();
     // Links to a product, or to a new product, carry the Store of the filter. The product opens and
     // is created in that Store.
@@ -117,6 +119,7 @@ function ProductList() {
             skeletonCells={{ featuredAsset: thumbnail }}
             customizeColumns={{
                 ...owner.customizeColumns,
+                ...(hasSeveralOwners ? {} : { owner: { meta: { disabled: true } } }),
                 ...stores.customizeColumns,
                 featuredAsset: {
                     meta: { width: '5.5rem' },
@@ -167,7 +170,7 @@ function ProductList() {
             }}
             defaultSort={[{ id: 'updatedAt', desc: true }]}
             defaultVisibility={{
-                ...(hasSeveralOwners ? owner.defaultVisibility : {}),
+                ...owner.defaultVisibility,
                 ...stores.defaultVisibility,
                 name: true,
                 featuredAsset: true,

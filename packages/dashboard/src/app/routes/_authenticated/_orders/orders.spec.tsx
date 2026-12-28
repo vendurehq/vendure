@@ -126,6 +126,8 @@ describe('the order list', () => {
         await renderPage();
         expect(storeFilterOf().control.value).toBeUndefined();
         expect(isStoreColumnVisible()).toBe(true);
+        // The column which the filter needs has no header and no content
+        expect(mocks.listPage?.defaultVisibility.storeFilter).toBe(false);
     });
 
     it('has neither a Store filter nor a Store column with one Store', async () => {

@@ -23,10 +23,10 @@ export function OrderStoreCell({ row, table }: Readonly<RowStoreCellProps<OrderS
     const store = labelFor(storeId);
     const showsMarket = !!market && market.code !== store && !table.getColumn('market')?.getIsVisible();
     return (
-        <span>
-            {store}
-            {showsMarket && <span className="text-muted-foreground"> · {market.code}</span>}
-        </span>
+        <div className="flex min-w-0 flex-col">
+            <span className="truncate">{store}</span>
+            {showsMarket && <span className="truncate text-xs text-muted-foreground">{market.code}</span>}
+        </div>
     );
 }
 

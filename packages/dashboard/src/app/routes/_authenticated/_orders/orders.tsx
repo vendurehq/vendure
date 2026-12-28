@@ -130,7 +130,7 @@ function OrderList() {
                 },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
-                    meta: { width: '11rem', dependencies: ['market'] },
+                    meta: { width: '7.5rem', dependencies: ['market'] },
                     enableHiding: showStoreColumn,
                     // The Store filter picks a Store by its name. A Seller has no Store filter.
                     enableColumnFilter: isSellerScope,
@@ -185,6 +185,7 @@ function OrderList() {
                 sellerId: false,
                 market: false,
                 salesChannelId: false,
+                ...storeFilter.defaultVisibility,
             }}
             facetedFilters={{
                 ...storeFilter.facetedFilters,
