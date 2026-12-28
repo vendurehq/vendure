@@ -36,17 +36,18 @@ async function pickAllStores(page: Page, picker: Locator) {
 }
 
 /**
- * The row of a Store on the Availability card of the variant page. With many Stores, the card shows
- * only some of them and has a search.
+ * The row of a Store on the Availability card of the variant page. With many Stores
+ * ({@link ScopeFixtures.hasManyStores}), the card shows only some of them and has a search.
  */
-async function availabilityRow(page: Page, storeCode: string) {
+async function availabilityRow(page: Page, storeCode: string, manyStores: boolean) {
     const card = page.getByTestId('variant-stores-block');
     await expect(card).toBeVisible({ timeout: 15_000 });
-    // The search comes with the rows, so the rows tell when it is known whether there is one
-    await expect(card.getByTestId(/^store-listing-row-/).first()).toBeVisible();
     const search = card.getByTestId('store-listings-search');
-    if (await search.isVisible()) {
+    if (manyStores) {
         await search.fill(storeCode);
+    } else {
+        await expect(card.getByTestId(/^store-listing-row-/).first()).toBeVisible();
+        await expect(search).toHaveCount(0);
     }
     return card.getByTestId(`store-listing-row-${storeCode}`);
 }
@@ -1858,7 +1859,8 @@ test.describe('Availability card on the product variant detail page', () => {
             try {
                 await page.goto(`/product-variants/${variantId}`);
                 await setDashboardScope(page, { kind: 'GLOBAL' });
-                const row = await availabilityRow(page, storeCode);
+                const manyStores = await fixtures.hasManyStores(variantId);
+                const row = await availabilityRow(page, storeCode, manyStores.all);
                 await expect(row).toHaveAttribute('data-status', 'NOT_LISTED');
                 await expect(row).toContainText('Not listed');
 
@@ -1924,7 +1926,8 @@ test.describe('purchasable status of variants', () => {
 
                 // The variant page shows the status of every Store and Market (OSS-2004)
                 await page.goto(`/product-variants/${variantId}`);
-                const storeRow = await availabilityRow(page, 'default-store');
+                const manyStores = await fixtures.hasManyStores(variantId);
+                const storeRow = await availabilityRow(page, 'default-store', manyStores.all);
                 await expect(storeRow).toContainText('Out of stock');
                 await chooseStoreAction(storeRow, 'Show buyer preview');
                 const status = page.getByTestId(/^availability-row-default-store-/).first();
@@ -2672,8 +2675,9 @@ test.describe('the Store whose prices the variants show', () => {
             await withOwnSession(browser, async page => {
                 await startInAllStores(page);
                 await page.goto(`/product-variants/${variantId}?store=${storeId}`);
-                await expect(await availabilityRow(page, storeCode)).toBeVisible({ timeout: 15_000 });
-                await expect(await availabilityRow(page, 'default-store')).toBeVisible();
+                const { all: manyStores } = await fixtures.hasManyStores(variantId);
+                await expect(await availabilityRow(page, storeCode, manyStores)).toBeVisible();
+                await expect(await availabilityRow(page, 'default-store', manyStores)).toBeVisible();
                 await expect(page.getByTestId('store-picker')).toHaveCount(0);
                 // The Stores share their stock settings, so the page can name the inherited one
                 await expect(page.locator('#field-trackInventory')).toContainText('Inherit from Store (');

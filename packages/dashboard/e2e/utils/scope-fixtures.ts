@@ -92,6 +92,25 @@ export class ScopeFixtures {
     }
 
     /**
+     * Whether the variant page has too many Stores to show them all at once: `all` for a card with
+     * every Store, `selling` for one with only the Stores that have the variant. Other tests can
+     * leave Stores behind, so a test asks for it and does not assume it.
+     */
+    async hasManyStores(variantId: string): Promise<{ all: boolean; selling: boolean }> {
+        const { productVariantStoreListings: listings } = await this.gql(
+            `query ($id: ID!) {
+                productVariantStoreListings(productVariantId: $id, options: { take: 100 }) {
+                    totalItems
+                    items { status }
+                }
+            }`,
+            { id: variantId },
+        );
+        const selling = listings.items.filter(({ status }: { status: string }) => status !== 'NOT_LISTED');
+        return { all: listings.totalItems > 6, selling: selling.length > 6 };
+    }
+
+    /**
      * Creates a Store whose code and default SalesChannel token are both `code`, with the given Store settings.
      * The default StockLocation serves it.
      */

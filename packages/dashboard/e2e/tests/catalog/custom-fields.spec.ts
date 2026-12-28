@@ -1088,19 +1088,19 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             await expect(block).toBeVisible({ timeout: 15_000 });
             // The field is not among the fields of the variant itself
             await expect(noteItem(page).getByRole('button', { name: PROMPT })).toHaveCount(0);
+            // With many Stores, some wait behind "Show all", and each shows its values on request
+            const { selling: manyStores } = await fixtures.hasManyStores(ids.variant);
+            const showAll = block.locator('..').getByRole('button', { name: /^Show all \d+ Stores$/ });
+            if (manyStores) {
+                await showAll.click();
+            } else {
+                await expect(block.getByTestId(/^store-custom-fields-/).first()).toBeVisible();
+                await expect(showAll).toHaveCount(0);
+            }
             const note = async (code: string) => {
                 const row = block.getByTestId(`store-custom-fields-${code}`);
-                await expect(block.getByTestId(/^store-custom-fields-/).first()).toBeVisible();
-                if (!(await row.isVisible())) {
-                    await block
-                        .locator('..')
-                        .getByRole('button', { name: /^Show all \d+ Stores$/ })
-                        .click();
-                }
-                await expect(row).toBeVisible();
-                const showValues = row.getByRole('button', { name: `Show the values of ${code}` });
-                if (await showValues.isVisible()) {
-                    await showValues.click();
+                if (manyStores) {
+                    await row.getByRole('button', { name: `Show the values of ${code}` }).click();
                 }
                 return row.getByRole('textbox');
             };
