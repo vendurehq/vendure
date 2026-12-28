@@ -10290,8 +10290,9 @@ export type VariantBasePriceSummary = {
    */
   otherEntryCount: Scalars['Int']['output'];
   /**
-   * The price at quantity 1. Null if the Store sells the variant in this currency, and neither its base
-   * list nor the global default list has a price for it.
+   * The price at quantity 1. Null if the price is missing: the variant is in the catalog of the Store,
+   * listed or paused, a Market of the Store sells it in this currency, and neither the base list of the
+   * Store nor the global default list has a price for it.
    */
   price?: Maybe<Scalars['Money']['output']>;
   /** The list which holds the price, or for a missing price the Store's base list */

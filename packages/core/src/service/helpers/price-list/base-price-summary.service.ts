@@ -25,8 +25,8 @@ import { BasePriceService } from './base-price.service';
 /**
  * @description
  * A base price which applies to a ProductVariant, or with a `price` of `null` a base price which a
- * Store lacks: it sells the variant in the currency, and neither its base list nor the global
- * default list prices it.
+ * Store lacks: the variant is in its catalog, listed or paused, a Market of the Store sells it in the
+ * currency, and neither the Store's base list nor the global default list prices it.
  *
  * @internal
  */
@@ -42,7 +42,7 @@ export interface VariantBasePriceSummary {
     otherEntryCount: number;
 }
 
-/** A Store which sells the variant in the currency, without a base price. */
+/** A base price which the Store lacks. */
 interface MissingBasePrice {
     productVariantId: ID;
     storeId: ID;
