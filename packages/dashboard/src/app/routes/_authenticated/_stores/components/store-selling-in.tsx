@@ -1,9 +1,11 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans } from '@lingui/react/macro';
 import { PlusIcon } from 'lucide-react';
 
+import { isStoreSettingsScope } from '../../../../common/market-setup/use-store-settings-lists.js';
 import type { OnlyMarket } from '../hooks/use-store-setup.js';
 
 import { MarketLink } from './market-link.js';
@@ -29,12 +31,15 @@ export function StoreSellingIn({
     market,
     onShowTables,
 }: Readonly<{ storeId: string; market: OnlyMarket | undefined; onShowTables: () => void }>) {
+    const { scope } = useScope();
     const { hasPermissions } = usePermissions();
     if (!market) {
         return <LoadingState rows={1} />;
     }
-    const canReadMarkets = hasPermissions(['ReadSettings', 'ReadMarket']);
-    const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
+    // As the tables, which stay empty in another scope
+    const inScope = isStoreSettingsScope(scope, storeId);
+    const canReadMarkets = inScope && hasPermissions(['ReadSettings', 'ReadMarket']);
+    const canReadSalesChannels = inScope && hasPermissions(['ReadSettings', 'ReadSalesChannel']);
     const canCreate =
         hasPermissions(['CreateSettings', 'CreateMarket']) ||
         hasPermissions(['CreateSettings', 'CreateSalesChannel']);

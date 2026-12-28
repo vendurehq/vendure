@@ -3,6 +3,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 import {
     salesChannelMarketOptionsQuery,
@@ -12,6 +13,11 @@ import {
 import { isStoreInScope } from '../store-settings-page/settings-page-store.js';
 
 type ApiClient = ReturnType<typeof useScopedApi>;
+
+/** True when the Markets and SalesChannels of the Store can be read in the scope. A Seller has none. */
+export function isStoreSettingsScope(scope: DashboardScope | undefined, storeId: string): boolean {
+    return isStoreInScope(scope, storeId) && scope?.kind !== 'SELLER';
+}
 
 function useStoreSettingsList<T extends { id: string }>(
     key: string,
@@ -31,7 +37,7 @@ function useStoreSettingsList<T extends { id: string }>(
     // in another Store
     const scopedApi = useScopedApi();
     const { permissionsLoaded, hasPermissions } = usePermissions();
-    const inScope = isStoreInScope(scope, storeId) && scope?.kind !== 'SELLER';
+    const inScope = isStoreSettingsScope(scope, storeId);
     const enabled = !!storeId && inScope && permissionsLoaded && hasPermissions(permissions);
     // The key names the Store, so another Store's rows are never shown while its own load.
     const query = usePagedList<T>(

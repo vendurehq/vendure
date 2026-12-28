@@ -10,6 +10,7 @@ const ALL_SETTINGS = ['ReadSettings', 'CreateSettings'];
 const state = vi.hoisted(() => ({
     storeCount: 1,
     permissions: [] as string[],
+    scope: { kind: 'GLOBAL' } as object,
     countries: ['Germany'],
     markets: 1,
     salesChannels: 1,
@@ -24,6 +25,7 @@ vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ scopes: undefined 
 vi.mock('@/vdb/utils/scope-permissions.js', () => ({
     getPermissionsInStore: () => new Set(state.permissions),
 }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: state.scope }) }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({
         hasPermissions: (list: string[]) => list.some(name => state.permissions.includes(name)),
@@ -74,6 +76,7 @@ describe('the Markets of a Store', () => {
         Object.assign(state, {
             storeCount: 1,
             permissions: ALL_SETTINGS,
+            scope: { kind: 'GLOBAL' },
             countries: ['Germany'],
             markets: 1,
             salesChannels: 1,
@@ -179,6 +182,16 @@ describe('the Markets of a Store', () => {
         state.permissions = ['ReadSettings'];
         await render();
         expect(text()).toBe('Selling in Germany (EUR)Show Markets and Sales Channels');
+    });
+
+    it.each([
+        { kind: 'STORE', storeId: '2' },
+        { kind: 'SELLER', sellerId: '3', storeId: '1' },
+    ])('are a line of text in the scope %j, in which the tables stay empty', async scope => {
+        state.scope = scope;
+        await render();
+        expect(text()).toBe('Selling in Germany (EUR)');
+        expect(container.querySelector('a, button')).toBeNull();
     });
 
     it('are a line of text for an administrator who can read neither table', async () => {
