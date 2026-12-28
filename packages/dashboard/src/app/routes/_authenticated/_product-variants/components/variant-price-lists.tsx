@@ -832,7 +832,7 @@ function PriceTable({
     );
 }
 
-/** The tax category under the prices. */
+/** The tax category beside or under the prices, with one width in both places. */
 function TaxCategoryField({ children }: Readonly<{ children: ReactNode }>) {
     return <div className="w-48 **:data-[slot=select-trigger]:w-full">{children}</div>;
 }
@@ -906,7 +906,7 @@ export function VariantPriceLists({
             {onlyMarket && onlyGroup ? (
                 <DetailFormGrid>
                     <SinglePrice editor={editor} group={onlyGroup} market={onlyMarket.code} />
-                    {taxCategory}
+                    <TaxCategoryField>{taxCategory}</TaxCategoryField>
                 </DetailFormGrid>
             ) : groups.length ? (
                 <PriceTable editor={editor} audiences={audiences} view={view} />
