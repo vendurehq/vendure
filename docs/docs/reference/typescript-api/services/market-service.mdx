@@ -2,7 +2,7 @@
 title: "MarketService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="90" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="95" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
 
@@ -15,8 +15,8 @@ Each Store has a default Market, which is created and deleted with the Store.
 ```ts title="Signature"
 class MarketService {
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, translator: TranslatorService, listingService: ListingService, entityLoader: EntityLoaderService)
-    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
-    findReadable(ctx: RequestContext, args: { sellerId?: ID | null; storeId?: ID | null }, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
+    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>, { allStores }: { allStores?: boolean | null } = {}) => Promise<PaginatedList<Market>>;
+    findReadable(ctx: RequestContext, args: { sellerId?: ID | null; storeId?: ID | null; allStores?: boolean | null }, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     getCurrencyCodes(ctx: RequestContext) => Promise<CurrencyCode[]>;
     findBySeller(ctx: RequestContext, sellerId: ID, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findByStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
@@ -39,18 +39,21 @@ class MarketService {
 
 ### findAll
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, { allStores }: { allStores?: boolean | null } = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}   />
 
 Returns the Markets of a Store: the given Store in a global context, and otherwise the
-context's Store.
+context's Store. With `allStores`, a global context gets the Markets of every Store which the
+active user covers (see [StoreService](/reference/typescript-api/services/store-service#storeservice).getCoveredStoreIds()) in one list. It has no
+effect in another context, and fails with a `UserInputError` together with a `storeId`.
 ### findReadable
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, args: { sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, args: { sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; allStores?: boolean | null }, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />
 
 Returns the Markets which the context may list, optionally of one Seller or one Store. A
 Seller context lists the Markets of its own Seller only, and any other context needs the
 `ReadSettings` or `ReadMarket` permission. Otherwise it fails with a `ForbiddenError`. The
 Markets are those of findBySeller() when a `sellerId` is given, and those of findAll() if not.
+A list of a Seller already spans every Store of the context, so `allStores` adds nothing to it.
 ### getCurrencyCodes
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>[]>`}  since="4.0.0"  />
