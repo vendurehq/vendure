@@ -33,8 +33,8 @@ type StoreTotals = Omit<DashboardStoreSummary, 'store'>;
 @Injectable()
 export class StoreSummariesService {
     constructor(
-        private connection: TransactionalConnection,
-        private storeService: StoreService,
+        private readonly connection: TransactionalConnection,
+        private readonly storeService: StoreService,
     ) {}
 
     /**
