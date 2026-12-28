@@ -39,10 +39,12 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
     const debouncedTerm = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
     const isListed = isMany && (showAll || debouncedTerm.length > 0);
 
-    // The Stores which Home has shown keep their row
+    // The Stores which Home has shown keep their row, so no row goes away on a click. A search starts
+    // over with the selected Store, so the searches do not add one row after another.
     const [shownStores, setShownStores] = useState<OverviewStore[]>([]);
-    if (selectedStore && !shownStores.some(({ id }) => id === selectedStore.id)) {
-        setShownStores([...shownStores, selectedStore]);
+    const isShown = shownStores.some(({ id }) => id === selectedStore?.id);
+    if (selectedStore && (!isShown || (isListed && shownStores.length > 1))) {
+        setShownStores(isListed ? [selectedStore] : [...shownStores, selectedStore]);
     }
 
     // As the list of the Stores, the figures do not depend on the Store which Home shows
@@ -97,6 +99,7 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
 
     const queries = isMany && !isListed ? [top, ...others] : others;
     const summaries = [...known, ...others.flatMap(({ data }) => data ?? [])];
+    // As in the widgets, the figures of the last period stay on screen until the new ones arrive
     const isLoadingSummaries = queries.some(
         ({ isPending, isPlaceholderData }) => isPending || isPlaceholderData,
     );

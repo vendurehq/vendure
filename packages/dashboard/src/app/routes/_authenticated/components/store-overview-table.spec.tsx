@@ -127,6 +127,15 @@ describe('StoreOverviewTable', () => {
         await act(async () => button(text)!.click());
         await settle();
     };
+    const search = async (term: string) => {
+        const input = container.querySelector('input')!;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        await act(async () => {
+            setValue.call(input, term);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await settle();
+    };
 
     beforeEach(() => {
         Object.assign(state, { count: 3, selectedId: 1, permissions: ['ReadOrder'], closedStoreId: '' });
@@ -193,6 +202,13 @@ describe('StoreOverviewTable', () => {
         await render();
         expect(names()).toContain('store-9');
 
+        // A search starts over with the selected Store
+        await search('store-7');
+        expect(names()).toEqual(['store-7']);
+        await search('');
+        expect(names()).not.toContain('store-9');
+        expect(names()).toHaveLength(6);
+
         await click('Show');
         expect(names()).toEqual(makeStores(9).map(({ code }) => code));
         expect(button('Show')).toBeUndefined();
@@ -201,15 +217,6 @@ describe('StoreOverviewTable', () => {
     it('finds a Store by its name', async () => {
         state.count = 9;
         await render();
-        const input = container.querySelector('input')!;
-        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-        const search = async (term: string) => {
-            await act(async () => {
-                setValue.call(input, term);
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            });
-            await settle();
-        };
         await search('store-7');
         expect(names()).toEqual(['store-7']);
         await search('nothing');
