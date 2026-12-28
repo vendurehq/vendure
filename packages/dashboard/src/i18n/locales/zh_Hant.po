@@ -247,8 +247,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "銷售通路可以使用不同的預設市場。"
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "銷售通路可以使用不同的預設市場。"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -639,6 +639,7 @@ msgstr "履行處理器"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr ""
 
@@ -1504,6 +1505,10 @@ msgstr "清單檢視"
 msgid "Test Order"
 msgstr "測試訂單"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "商店一覽"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "選擇客戶以繼續"
@@ -1630,6 +1635,7 @@ msgstr "中繼資料"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2171,6 +2177,7 @@ msgstr ""
 msgid "Billing address set for order"
 msgstr "已為訂單設定帳單地址"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "營收"
@@ -2644,6 +2651,10 @@ msgstr ""
 msgid "Open options"
 msgstr "開啟選項"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "無法載入商店的訂單。"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "取消付款"
@@ -2954,7 +2965,6 @@ msgid "Payment Methods"
 msgstr "付款方式"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "庫存"
 
@@ -3718,6 +3728,10 @@ msgstr ""
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "銷售地區：<0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4021,6 +4035,10 @@ msgstr "以買家身分造訪店面並選擇目的地。檢查銷售通路、目
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "請在價目表設定中查看實際適用範圍。"
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "每個商店以其自己的貨幣顯示。選擇一個商店即可在下方查看其趨勢。"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -6993,6 +7011,10 @@ msgstr ""
 msgid "Excluded"
 msgstr "未含稅"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "銷售地區：<0>所有國家 ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, other {已儲存 {saved} 個價格}}"
@@ -7181,8 +7203,6 @@ msgid "Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr ""
 
@@ -8038,6 +8058,7 @@ msgstr "找不到結果。"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -8846,6 +8867,8 @@ msgstr ""
 #~ msgid "Monitored Resources"
 #~ msgstr "監控資源"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "預設"
@@ -8973,6 +8996,10 @@ msgstr "選取一個區域"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "顯示市場和銷售通路"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9407,6 +9434,7 @@ msgstr "其他市場，未變更"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr ""
 
@@ -9575,6 +9603,10 @@ msgstr "管理標籤"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "依輸入含稅，稅率不明"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, other {顯示全部 # 個商店}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Do not track)"
@@ -11425,6 +11457,10 @@ msgstr "要新增的屬性值："
 msgid "Check {code}"
 msgstr "檢查 {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "庫存預設值"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12060,6 +12096,10 @@ msgstr "新增市場"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "稅額依各目的地的稅率計算。不會檢查店面將買家導向哪個市場，也不檢查購物車、促銷和配送。"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "新增國家 / 店面"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "選取付款方式"
@@ -12080,7 +12120,6 @@ msgstr "這些變更不需要付款或退款。"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr ""
@@ -12369,6 +12408,7 @@ msgstr "錯誤訊息"
 #~ msgid "Add stock level for another location"
 #~ msgstr "為另一個位置新增庫存水平"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -12862,6 +12902,7 @@ msgstr "稅基"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -12941,9 +12982,15 @@ msgstr ""
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: {defaultCode} ({defaultCurrency})"
+msgstr "預設市場：{defaultCode} ({defaultCurrency})"
+
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

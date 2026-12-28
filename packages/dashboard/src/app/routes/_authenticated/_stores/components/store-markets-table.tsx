@@ -42,6 +42,7 @@ export function StoreMarketsTable({
     const canUpdate = markets.canRead && hasPermissions(['UpdateSettings', 'UpdateMarket']);
     // The default can be on a page of the list that is not loaded, or in a list that can't be read
     const isDefaultListed = markets.items.some(({ id }) => id === defaultMarket.id);
+    const { code: defaultCode, currencyCode: defaultCurrency } = defaultMarket;
     const container = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (takesFocus) {
@@ -156,7 +157,7 @@ export function StoreMarketsTable({
             {!isDefaultListed && !markets.loading && (
                 <p>
                     <Trans>
-                        Default Market: {defaultMarket.code} ({defaultMarket.currencyCode})
+                        Default Market: {defaultCode} ({defaultCurrency})
                     </Trans>
                 </p>
             )}
