@@ -7847,6 +7847,10 @@ msgstr "Sélectionner un vendeur"
 msgid "Could not load the prices"
 msgstr "Impossible de charger les prix"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Marché par défaut : <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Un autre prix de cet enregistrement n’a pas pu être enregistré."
@@ -12981,10 +12985,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
-
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Default Market: {defaultCode} ({defaultCurrency})"
-msgstr "Marché par défaut : {defaultCode} ({defaultCurrency})"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx

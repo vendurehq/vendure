@@ -7862,6 +7862,10 @@ msgstr "Изберете продавач"
 msgid "Could not load the prices"
 msgstr "Цените не можаха да се заредят"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Пазар по подразбиране: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Друга цена в това запазване не беше запазена."
@@ -13014,10 +13018,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
-
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Default Market: {defaultCode} ({defaultCurrency})"
-msgstr "Пазар по подразбиране: {defaultCode} ({defaultCurrency})"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx

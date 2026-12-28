@@ -7828,6 +7828,10 @@ msgstr "판매자 선택"
 msgid "Could not load the prices"
 msgstr "가격을 불러올 수 없습니다"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "기본 마켓: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "이 저장에 포함된 다른 가격을 저장하지 못했습니다."
@@ -12920,10 +12924,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
-
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Default Market: {defaultCode} ({defaultCurrency})"
-msgstr "기본 마켓: {defaultCode} ({defaultCurrency})"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx

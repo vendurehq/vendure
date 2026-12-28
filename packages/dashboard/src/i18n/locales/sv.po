@@ -7847,6 +7847,10 @@ msgstr "Välj säljare"
 msgid "Could not load the prices"
 msgstr "Det gick inte att läsa in priserna"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Standardmarknad: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Ett annat pris i den här sparningen kunde inte sparas."
@@ -12981,10 +12985,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 #~ msgstr ""
-
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-msgid "Default Market: {defaultCode} ({defaultCurrency})"
-msgstr "Standardmarknad: {defaultCode} ({defaultCurrency})"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx

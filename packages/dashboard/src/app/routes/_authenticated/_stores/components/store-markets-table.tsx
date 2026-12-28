@@ -20,6 +20,8 @@ import {
     useStoreSalesChannels,
 } from '../../../../common/market-setup/use-store-settings-lists.js';
 
+import { MarketLink } from './market-link.js';
+
 export function StoreMarketsTable({
     storeId,
     defaultMarket,
@@ -158,7 +160,16 @@ export function StoreMarketsTable({
             {!isDefaultListed && !markets.loading && (
                 <p>
                     <Trans>
-                        Default Market: {defaultCode} ({defaultCurrency})
+                        Default Market:{' '}
+                        <MarketLink
+                            storeId={storeId}
+                            marketId={defaultMarket.id}
+                            variantId={variantId}
+                            canOpen={markets.canRead}
+                        >
+                            {defaultCode}
+                        </MarketLink>{' '}
+                        ({defaultCurrency})
                     </Trans>
                 </p>
             )}

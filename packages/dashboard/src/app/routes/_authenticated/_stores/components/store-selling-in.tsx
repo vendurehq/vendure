@@ -2,12 +2,11 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
-import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { PlusIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 import type { OnlyMarket } from '../hooks/use-store-setup.js';
+
+import { MarketLink } from './market-link.js';
 
 const MAX_COUNTRIES = 3;
 
@@ -75,20 +74,5 @@ export function StoreSellingIn({
                 </Button>
             )}
         </div>
-    );
-}
-
-function MarketLink({
-    storeId,
-    marketId,
-    canOpen,
-    children,
-}: Readonly<{ storeId: string; marketId: string; canOpen: boolean; children?: ReactNode }>) {
-    return canOpen ? (
-        <TextLink render={<Link to="/markets/$id" params={{ id: marketId }} search={{ store: storeId }} />}>
-            {children}
-        </TextLink>
-    ) : (
-        <strong className="font-medium">{children}</strong>
     );
 }
