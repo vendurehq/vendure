@@ -1,0 +1,48 @@
+import { api } from '@/vdb/graphql/api.js';
+import type { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
+import { getPermissionsInStore } from '@/vdb/utils/scope-permissions.js';
+import { useQuery } from '@tanstack/react-query';
+
+import { storeSetupDocument } from '../stores.graphql.js';
+
+export type OnlyMarket = NonNullable<
+    ResultOf<typeof storeSetupDocument>['store']
+>['markets']['items'][number];
+
+export interface StoreSetup {
+    /**
+     * True for the only Store of the administrator while it has one Market and one Sales Channel,
+     * which a line of text describes better than two tables. Also true while they load, because most
+     * shops with one Store have one of each.
+     */
+    isSimple: boolean;
+    /** The Market of a simple Store. Undefined while it loads. */
+    market: OnlyMarket | undefined;
+}
+
+/**
+ * Tells how much of a Store there is to set up. A shop with several Stores sends no request.
+ */
+export function useStoreSetup(storeId: string | undefined): StoreSetup {
+    const { scopes } = useAuth();
+    const isOnlyStore = useStoreCount() === 1;
+    const permissions = getPermissionsInStore(scopes, storeId);
+    // The server refuses the Sales Channels without one of these, and any reader of the Store reads
+    // its Markets. Someone who can't see the Sales Channels gets the line for one Market.
+    const canReadSalesChannels = permissions.has('ReadSettings') || permissions.has('ReadSalesChannel');
+    const { data, isError } = useQuery({
+        queryKey: ['store-setup', storeId, canReadSalesChannels],
+        queryFn: () => api.query(storeSetupDocument, { id: storeId ?? '', canReadSalesChannels }),
+        enabled: !!storeId && isOnlyStore,
+        retry: false,
+    });
+    if (!isOnlyStore || isError) {
+        return { isSimple: false, market: undefined };
+    }
+    const store = data?.store;
+    const isSimple =
+        !store || (store.markets.totalItems === 1 && (store.salesChannels?.totalItems ?? 1) === 1);
+    return { isSimple, market: isSimple ? store?.markets.items[0] : undefined };
+}

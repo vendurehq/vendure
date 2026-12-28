@@ -7,9 +7,14 @@ import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
-import { StorePriceCoverage, StoreSettingsList } from '../../../../common/market-setup/store-market-setup.js';
+import {
+    ReturnToVariant,
+    StorePriceCoverage,
+    StoreSettingsList,
+} from '../../../../common/market-setup/store-market-setup.js';
 import {
     useStoreMarkets,
     useStoreSalesChannels,
@@ -17,24 +22,40 @@ import {
 
 export function StoreMarketsTable({
     storeId,
-    defaultMarketId,
+    defaultMarket,
     variantId,
     dashboardScope,
+    takesFocus = false,
 }: Readonly<{
     storeId: string;
-    defaultMarketId: string;
+    defaultMarket: { id: string; code: string; currencyCode: string };
     variantId?: string;
     /** The Dashboard's scope, which the price lists and missing prices pages work in. */
     dashboardScope: DashboardScope | undefined;
+    /** The table takes the place of the button which showed it, and so its focus. */
+    takesFocus?: boolean;
 }>) {
     const { hasPermissions } = usePermissions();
     const markets = useStoreMarkets(storeId);
     const channels = useStoreSalesChannels(storeId);
     const canCreate = markets.canRead && hasPermissions(['CreateSettings', 'CreateMarket']);
     const canUpdate = markets.canRead && hasPermissions(['UpdateSettings', 'UpdateMarket']);
+    // The default can be on a page of the list that is not loaded, or in a list that can't be read
+    const isDefaultListed = markets.items.some(({ id }) => id === defaultMarket.id);
+    const container = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (takesFocus) {
+            container.current?.focus();
+        }
+    }, [takesFocus]);
 
     return (
-        <div className="flex flex-col gap-3 text-sm" data-testid="store-markets">
+        <div
+            ref={container}
+            tabIndex={takesFocus ? -1 : undefined}
+            className="flex flex-col gap-3 text-sm outline-none"
+            data-testid="store-markets"
+        >
             <StoreSettingsList
                 list={markets}
                 empty={<Trans>No Markets in this Store</Trans>}
@@ -79,15 +100,13 @@ export function StoreMarketsTable({
                                         >
                                             {market.code}
                                         </DataTableRowLink>
-                                        <div className="text-muted-foreground">
-                                            {market.currencyCode}
-                                            {market.id === defaultMarketId && (
-                                                <>
-                                                    {' '}
-                                                    · <Trans>Store default</Trans>
-                                                </>
-                                            )}
-                                        </div>
+                                        {market.id === defaultMarket.id && (
+                                            <span className="text-muted-foreground">
+                                                {' '}
+                                                · <Trans>Default</Trans>
+                                            </span>
+                                        )}
+                                        <div className="text-muted-foreground">{market.currencyCode}</div>
                                     </TableCell>
                                     <TableCell className="whitespace-normal break-words">
                                         {market.countries.length ? (
@@ -134,6 +153,13 @@ export function StoreMarketsTable({
                     </TableBody>
                 </Table>
             </StoreSettingsList>
+            {!isDefaultListed && !markets.loading && (
+                <p>
+                    <Trans>
+                        Default Market: {defaultMarket.code} ({defaultMarket.currencyCode})
+                    </Trans>
+                </p>
+            )}
             {markets.canRead && (
                 <>
                     <p className="text-foreground-secondary">
@@ -178,6 +204,7 @@ export function StoreMarketsTable({
                     <StorePriceCoverage storeId={storeId} dashboardScope={dashboardScope} />
                 </>
             )}
+            <ReturnToVariant variantId={variantId} />
         </div>
     );
 }

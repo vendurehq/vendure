@@ -67,6 +67,27 @@ export const storeDetailDocument = graphql(
     [storeItemFragment],
 );
 
+// The first Market and the numbers, for the line that replaces both tables in a simple Store
+export const storeSetupDocument = graphql(`
+    query StoreSetup($id: ID!, $canReadSalesChannels: Boolean!) {
+        store(id: $id) {
+            markets(options: { take: 1 }) {
+                items {
+                    id
+                    currencyCode
+                    countries {
+                        name
+                    }
+                }
+                totalItems
+            }
+            salesChannels(options: { take: 1 }) @include(if: $canReadSalesChannels) {
+                totalItems
+            }
+        }
+    }
+`);
+
 export const storeMarketsQuery = graphql(`
     query StoreSettingsMarkets($storeId: ID!, $options: MarketListOptions) {
         markets(storeId: $storeId, options: $options) {

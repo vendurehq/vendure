@@ -1,10 +1,16 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    showOnlyDefaultStore,
+    startInAllStores,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
@@ -118,10 +124,9 @@ test.describe('Store settings', () => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
             await openStore(page);
-            await expect(page.getByTestId('store-default-market')).toContainText(storeCode);
             await expect(
-                page.getByTestId('store-markets').getByRole('link', { name: storeCode }),
-            ).toBeVisible();
+                page.getByTestId('store-markets').getByRole('row').filter({ hasText: storeCode }),
+            ).toContainText('· Default');
             await expect(
                 page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
             ).toBeVisible();
@@ -334,6 +339,57 @@ test.describe('Markets and sales channels of the Store page', () => {
         } finally {
             await close();
         }
+    });
+});
+
+test.describe('Store settings of a shop with one Store', () => {
+    /** The answer to the Store page's question how much there is to set up. */
+    const answerSetup = (page: Page, counts: { markets: number; salesChannels: number }) =>
+        page.route(
+            url => url.pathname.endsWith('/admin-api'),
+            async route => {
+                if (!(route.request().postData() ?? '').includes('query StoreSetup(')) {
+                    return route.fallback();
+                }
+                const market = { id: '1', currencyCode: 'EUR', countries: [{ name: 'Germany' }] };
+                return route.fulfill({
+                    json: {
+                        data: {
+                            store: {
+                                markets: { items: [market], totalItems: counts.markets },
+                                salesChannels: { totalItems: counts.salesChannels },
+                            },
+                        },
+                    },
+                });
+            },
+        );
+
+    test.beforeEach(async ({ page }) => {
+        await showOnlyDefaultStore(page);
+        await startInStore(page, DEFAULT_STORE_ID);
+    });
+
+    test('should say where it sells in one line, and show the tables on request', async ({ page }) => {
+        await answerSetup(page, { markets: 1, salesChannels: 1 });
+        await detailPage(page).gotoExisting(DEFAULT_STORE_ID);
+        const line = page.getByTestId('store-selling-in');
+        await expect(line).toContainText('Selling in Germany (EUR)', { timeout: 10_000 });
+        await expect(page.getByTestId('store-markets')).toHaveCount(0);
+        await expect(page.getByTestId('store-sales-channels')).toHaveCount(0);
+
+        await line.getByRole('button', { name: 'Add country / storefront' }).click();
+        await expect(line).toHaveCount(0);
+        await expect(page.getByTestId('store-markets')).toBeFocused();
+        await expect(page.getByRole('link', { name: 'Add Market' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Add Sales Channel' })).toBeVisible();
+    });
+
+    test('should show the tables with several markets', async ({ page }) => {
+        await answerSetup(page, { markets: 2, salesChannels: 1 });
+        await detailPage(page).gotoExisting(DEFAULT_STORE_ID);
+        await expect(page.getByTestId('store-markets')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByTestId('store-selling-in')).toHaveCount(0);
     });
 });
 
