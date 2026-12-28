@@ -1,6 +1,6 @@
 import type { JsonSchema } from '@vendure/common/lib/command';
 import { flagValueSyntax, ManifestCommand } from '@vendure/common/lib/command/manifest';
-import type { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 import { kebab } from './naming.js';
 
@@ -41,26 +41,74 @@ export function misplacedProjectInput(
     command: ManifestCommand,
     input: Record<string, unknown>,
 ): string | undefined {
-    const fields = (command.input.properties ?? {}) as Record<string, JsonSchema>;
+    const fields = propertiesOf(command);
     return 'project' in input && 'dir' in fields && !('project' in fields)
         ? `"project" is not an input of "${command.path.join(' ')}". ${PROJECT_FLAG_ADVICE}`
         : undefined;
 }
 
-/** The flags the host adds to every manifest command. */
-export const HOST_FLAGS = {
-    json: '--json',
-    input: '--input <json|->',
-    format: '--format <type>',
-} as const;
+/**
+ * The command-line arguments that pass a `dir` given as input, so a process started with the
+ * input on stdin, such as a Developer MCP tool call, loads the plugins of the same project. Empty
+ * without a `dir`. Every command with a `dir` input has the `--dir` option. For a plugin
+ * command it selects no project, and only repeats the value of the input.
+ */
+export function projectArgs(input: Record<string, unknown>): string[] {
+    return typeof input.dir === 'string' && input.dir.trim() ? [PROJECT_DIR_FLAG, input.dir] : [];
+}
 
-/** The flags of an input field as Commander reads them, and whether it also has `--no-<field>`. */
-export function fieldFlags(
-    command: ManifestCommand,
-    field: string,
-    schema: JsonSchema,
-): { flags: string; negatable: boolean } {
+/** The positional arguments of a manifest command, as Commander reads them. */
+export function commandArguments(command: ManifestCommand): Array<{ syntax: string; description?: string }> {
+    return (command.cli.positional ?? []).map(field => ({
+        syntax: `[${kebab(field)}]`,
+        description: descriptionOf(propertiesOf(command)[field]),
+    }));
+}
+
+/**
+ * Every option of a manifest command: its input fields, and the ones the host adds. The full
+ * command line and the parse before the plugins load both use it, so they read the same options.
+ */
+export function commandOptions(command: ManifestCommand): Option[] {
+    // A positional field is also a flag, so that a fix or a need can always name it as one.
+    const fields = Object.entries(propertiesOf(command)).flatMap(([field, schema]) =>
+        fieldOptions(command, field, schema),
+    );
+    return [
+        ...fields,
+        new Option('--json', 'Write one JSON document to stdout, and events to stderr'),
+        new Option('--input <json|->', 'Pass the whole input as a JSON document'),
+        // Only `json`, and `text` for the output a person reads, mean something. Any other value is
+        // refused rather than ignored, so `vendure schema --format sdl` does not quietly write the
+        // default format.
+        new Option('--format <type>', 'Alias for --json when set to "json"')
+            .choices(['json', 'text'])
+            .hideHelp(),
+    ];
+}
+
+function fieldOptions(command: ManifestCommand, field: string, schema: JsonSchema): Option[] {
+    const flag = `--${kebab(field)}`;
+    const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
     const short = command.cli.flags?.[field]?.short;
     const { value, negatable } = flagValueSyntax(command, field, schema, kebab(field));
-    return { flags: `${short ? `${short}, ` : ''}--${kebab(field)}${value}`, negatable };
+    const option = new Option((short ? `${short}, ` : '') + flag + value, descriptionOf(schema) ?? '');
+    if (type === 'number' || type === 'integer') {
+        option.argParser(raw => Number(raw));
+    }
+    if (Array.isArray(schema.enum) && type === 'string') {
+        option.choices(schema.enum as string[]);
+    }
+    // `--no-<flag>` sets the field to false. Defined after `--<flag>`, it leaves the value
+    // undefined when neither is given, so the command's own default applies, for example
+    // a `wait` field that is true for people and false under `vendure mcp`.
+    return negatable ? [option, new Option(`--no-${kebab(field)}`, `Sets ${flag} to false`)] : [option];
+}
+
+function propertiesOf(command: ManifestCommand): Record<string, JsonSchema> {
+    return (command.input.properties ?? {}) as Record<string, JsonSchema>;
+}
+
+function descriptionOf(schema: JsonSchema | undefined): string | undefined {
+    return typeof schema?.description === 'string' ? schema.description : undefined;
 }

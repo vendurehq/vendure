@@ -6,14 +6,19 @@ import {
     JSON_SCHEMA_TARGET,
 } from '@vendure/common/lib/command';
 import { MergedManifestCommand } from '@vendure/common/lib/command/manifest';
-import { Command, Option } from 'commander';
+import { Command } from 'commander';
 import fs from 'node:fs';
 
 import { describeAccount, renewCredential, requireCredential } from '../auth/credential.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
-import { explainProjectFlag, fieldFlags, HOST_FLAGS, misplacedProjectInput } from './command-flags.js';
+import {
+    commandArguments,
+    commandOptions,
+    explainProjectFlag,
+    misplacedProjectInput,
+} from './command-flags.js';
 import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
@@ -253,41 +258,12 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         command.helpGroup(pluginCommandsHeading(manifestCommand.source));
     }
     const positional = manifestCommand.cli.positional ?? [];
-    const properties = (manifestCommand.input.properties ?? {}) as Record<string, Record<string, any>>;
-
-    for (const field of positional) {
-        command.argument(`[${kebab(field)}]`, properties[field]?.description);
+    for (const { syntax, description } of commandArguments(manifestCommand)) {
+        command.argument(syntax, description);
     }
-    // A positional field is also a flag, so that a fix or a need can always name it as one.
-    for (const [field, schema] of Object.entries(properties)) {
-        const flag = `--${kebab(field)}`;
-        const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
-        const { flags, negatable } = fieldFlags(manifestCommand, field, schema);
-        const option = new Option(flags, (schema.description as string | undefined) ?? '');
-        if (type === 'number' || type === 'integer') {
-            option.argParser(raw => Number(raw));
-        }
-        if (Array.isArray(schema.enum) && type === 'string') {
-            option.choices(schema.enum as string[]);
-        }
+    for (const option of commandOptions(manifestCommand)) {
         command.addOption(option);
-        if (negatable) {
-            // `--no-<flag>` sets the field to false. Defined after `--<flag>`, it leaves the value
-            // undefined when neither is given, so the command's own default applies, for example
-            // a `wait` field that is true for people and false under `vendure mcp`.
-            command.addOption(new Option(`--no-${kebab(field)}`, `Sets ${flag} to false`));
-        }
     }
-    command.addOption(new Option(HOST_FLAGS.json, 'Write one JSON document to stdout, and events to stderr'));
-    command.addOption(new Option(HOST_FLAGS.input, 'Pass the whole input as a JSON document'));
-    // Only `json`, and `text` for the output a person reads, mean something. Any other value is
-    // refused rather than ignored, so `vendure schema --format sdl` does not quietly write the
-    // default format.
-    command.addOption(
-        new Option(HOST_FLAGS.format, 'Alias for --json when set to "json"')
-            .choices(['json', 'text'])
-            .hideHelp(),
-    );
 
     command.configureOutput({
         outputError: (text, write) => write(explainProjectFlag(command, text)),

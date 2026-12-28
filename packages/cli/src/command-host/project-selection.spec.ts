@@ -4,20 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadCoreManifest } from '../command-host/manifest.js';
-
-import { projectArgs, readProjectSelection } from './project-flag.js';
-
-describe('projectArgs', () => {
-    it('passes the project of an input', () => {
-        expect(projectArgs({ dir: 'apps/server' })).toEqual(['--dir', 'apps/server']);
-    });
-
-    it('passes nothing without a project', () => {
-        expect(projectArgs({})).toEqual([]);
-        expect(projectArgs({ dir: ' ' })).toEqual([]);
-    });
-});
+import { loadCoreManifest } from './manifest.js';
+import { readProjectSelection } from './project-selection.js';
 
 describe('readProjectSelection()', () => {
     let root: string;
@@ -29,7 +17,7 @@ describe('readProjectSelection()', () => {
         coreCommands = (await loadCoreManifest()).commands;
     });
     beforeEach(() => {
-        root = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'vendure-project-flag-')));
+        root = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'vendure-project-selection-')));
         fs.outputJsonSync(path.join(root, 'package.json'), { workspaces: ['apps/*'] });
         fs.outputJsonSync(path.join(root, 'apps/server/package.json'), core);
         fs.outputFileSync(path.join(root, 'apps/server/src/vendure-config.ts'), '');
@@ -107,6 +95,15 @@ describe('readProjectSelection()', () => {
 
     it('reads no option of a command when the core manifest did not load', () => {
         expect(readProjectSelection(['schema', '--dir', 'x'], [], root)).toEqual({});
+    });
+
+    it('selects no project when Commander refuses the commands of the core manifest', () => {
+        const [command] = coreCommands;
+        const clash: ManifestCommand = {
+            ...command,
+            input: { type: 'object', properties: { json: { type: 'string' } } },
+        };
+        expect(readProjectSelection(['dev', '--dir', 'apps/server'], [clash], root)).toEqual({});
     });
 
     it('does not take the value of another option for --dir', () => {

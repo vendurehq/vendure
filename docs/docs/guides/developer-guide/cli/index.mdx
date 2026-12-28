@@ -1346,6 +1346,10 @@ A `dir`, `config` or `project` field of a plugin command belongs to that command
 something other than a Vendure project directory. The CLI does not use it to select the project whose plugins
 load. In a monorepo, run a plugin command from inside the project that enables the plugin.
 
+A command with `requires: { projectInput: true }` must declare a `dir` field that names a Vendure project
+directory. The CLI runs the command in that project, but only after the plugin has loaded, so `dir` does not
+change which plugins load.
+
 A command with `requires: { auth: 'cloud' }` receives the credential the CLI found as
 `ctx.credential`, `{ source: 'stored-login' | 'environment', token }`. The token is a secret: never
 print, log or return it.

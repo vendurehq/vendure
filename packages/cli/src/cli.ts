@@ -16,13 +16,13 @@ import {
     setCommanderPaths,
     TakenCommandPath,
 } from './command-host/manifest.js';
+import { readProjectSelection } from './command-host/project-selection.js';
 import { registerMcpCommand } from './commands/mcp/register-mcp-command.js';
 import {
     CliPluginExtensions,
     setPluginExtensionAccessor,
     setPluginProjectRoot,
 } from './shared/plugin-extensions.js';
-import { readProjectSelection } from './shared/project-flag.js';
 import {
     CliPluginScopeError,
     CliPluginScopeKind,

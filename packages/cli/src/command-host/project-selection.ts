@@ -1,22 +1,10 @@
-import type { JsonSchema } from '@vendure/common/lib/command';
 import type { ManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
 
-import { fieldFlags, HOST_FLAGS, PROJECT_DIR_FLAG } from '../command-host/command-flags.js';
-import { kebab } from '../command-host/naming.js';
 import { registerMcpCommand } from '../commands/mcp/register-mcp-command.js';
+import { resolveProjectRoot } from '../shared/project-root.js';
 
-import { resolveProjectRoot } from './project-root.js';
-
-/**
- * The command-line arguments that pass a `dir` given as input, so a process started with the
- * input on stdin, such as a Developer MCP tool call, loads the plugins of the same project. Empty
- * without a `dir`. Every command with a `dir` input has the `--dir` option. For a plugin
- * command it selects no project, and only repeats the value of the input.
- */
-export function projectArgs(input: Record<string, unknown>): string[] {
-    return typeof input.dir === 'string' && input.dir.trim() ? [PROJECT_DIR_FLAG, input.dir] : [];
-}
+import { commandArguments, commandOptions, PROJECT_DIR_FLAG } from './command-flags.js';
 
 /**
  * The project whose plugins load, read from the command line before any plugin loads. It is the
@@ -37,7 +25,14 @@ export function readProjectSelection(
     coreCommands: readonly ManifestCommand[],
     cwd: string = process.cwd(),
 ): { project?: string } {
-    let command = coreCommandLine(coreCommands);
+    let command: Command;
+    try {
+        command = coreCommandLine(coreCommands);
+    } catch {
+        // Commander refuses a command of the manifest. The full command line reports it, and the
+        // commands it could still register, such as `vendure mcp`, keep working.
+        return {};
+    }
     const parsed = [command];
     try {
         // Commander's own dispatch: each command reads its options and passes the rest on.
@@ -90,17 +85,11 @@ function coreCommandLine(coreCommands: readonly ManifestCommand[]): Command {
         for (const segment of coreCommand.path) {
             command = childOf(command, segment) ?? command.command(segment);
         }
-        for (const field of coreCommand.cli.positional ?? []) {
-            command.argument(`[${field}]`);
+        for (const { syntax } of commandArguments(coreCommand)) {
+            command.argument(syntax);
         }
-        for (const [field, schema] of Object.entries(coreCommand.input.properties ?? {})) {
-            const { flags, negatable } = fieldFlags(coreCommand, field, schema as JsonSchema);
-            command.option(flags);
-            if (negatable) {
-                command.option(`--no-${kebab(field)}`);
-            }
-        }
-        for (const flags of Object.values(HOST_FLAGS)) {
+        // Only the flags: the full parse checks the values, and reports a wrong one.
+        for (const { flags } of commandOptions(coreCommand)) {
             command.option(flags);
         }
     }
