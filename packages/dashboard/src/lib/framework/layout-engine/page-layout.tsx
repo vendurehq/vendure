@@ -1245,7 +1245,7 @@ export function CustomFieldsPageBlock({
      */
     baseDataReadOnly?: boolean;
     /**
-     * Shows only the custom fields of one scope: `GLOBAL` leaves out the Store-scoped custom fields,
+     * Shows only the custom fields of one scope. GLOBAL leaves out the Store-scoped custom fields,
      * for a page which shows their values per Store in a block of its own.
      * Since 4.0.0
      */
