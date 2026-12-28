@@ -678,6 +678,27 @@ test.describe('Orders', () => {
         );
         expect(order.customFields).toEqual({ packingNote: 'Use a small box', invoiceNote: 'Send by post' });
         await expect(dp.formItem('Invoice Note').getByRole('textbox')).toHaveValue('Send by post');
+
+        // A second save compares against the values that the first save loaded.
+        await client.gql(
+            `mutation ($orderId: ID!, $input: UpdateOrderInput!) {
+                setDraftOrderCustomFields(orderId: $orderId, input: $input) { id }
+            }`,
+            { orderId, input: { id: orderId, customFields: { invoiceNote: 'Send by courier' } } },
+        );
+        await dp.fillInput('Packing Note', 'Use a large box');
+        await page.getByRole('button', { name: 'Set custom fields' }).click();
+        await expect
+            .poll(
+                async () =>
+                    (
+                        await client.gql(
+                            `query ($id: ID!) { order(id: $id) { customFields { packingNote invoiceNote } } }`,
+                            { id: orderId },
+                        )
+                    ).order.customFields,
+            )
+            .toEqual({ packingNote: 'Use a large box', invoiceNote: 'Send by courier' });
     });
 
     // #3439 — the custom fields of the customer's default address must be kept on the draft order

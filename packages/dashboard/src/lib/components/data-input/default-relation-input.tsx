@@ -759,7 +759,8 @@ export function DefaultRelationInput({
         return (
             <input
                 value={value ?? ''}
-                // An empty id is left out of the mutation. Only null removes the relation.
+                // `removeEmptyIdFields` drops an empty string before the mutation, so the relation
+                // stays. Only null removes it.
                 onChange={e => onChange(e.target.value || null)}
                 onBlur={onBlur}
                 name={name}
