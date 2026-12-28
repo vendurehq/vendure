@@ -4,6 +4,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import * as React from 'react';
 
 import { buildShortcutMap } from './navigation-shortcuts.js';
+import { getNavigationShortcutEntries } from './settings-level.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 const NO_SHORTCUTS: ReadonlyMap<string, NavMenuItem> = new Map();
@@ -21,20 +22,15 @@ export function useNavigationShortcutsEnabled() {
 }
 
 /**
- * The pages that open with `G` and a letter, by letter. The sidebar binds these keys and the
- * shortcut help lists them. It is empty while the permissions are unknown.
+ * The pages that open with `G` and a letter, by letter: the main level, the Settings entry (G S)
+ * and the Settings pages. The sidebar binds these keys and the shortcut help lists them. It is
+ * empty while the permissions are unknown.
  */
 export function useNavigationShortcuts(sections: Array<NavMenuSection | NavMenuItem>) {
     const enabled = useNavigationShortcutsEnabled();
     const resolved = useResolvedNavMenu(sections, { whilePending: 'none' });
     return React.useMemo(
-        () =>
-            enabled
-                ? buildShortcutMap([
-                      ...resolved.filter(entry => entry.placement === 'top'),
-                      ...resolved.filter(entry => entry.placement === 'bottom'),
-                  ])
-                : NO_SHORTCUTS,
-        [enabled, resolved],
+        () => (enabled ? buildShortcutMap(getNavigationShortcutEntries(resolved, sections)) : NO_SHORTCUTS),
+        [enabled, resolved, sections],
     );
 }

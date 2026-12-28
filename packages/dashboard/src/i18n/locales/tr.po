@@ -1760,6 +1760,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
@@ -2028,8 +2029,8 @@ msgid "Failed to create product"
 msgstr "Ürün oluşturulamadı"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Yönetim"
+#~ msgid "Administration"
+#~ msgstr "Yönetim"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6197,6 +6198,7 @@ msgstr "Genel görünüm başarıyla yeniden adlandırıldı"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Geri"
 
@@ -7846,6 +7848,7 @@ msgid "Shop API requests send it to name the Sales Channel. A random token is ge
 msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
 msgstr "Etiketler yükleniyor..."
@@ -7861,6 +7864,11 @@ msgstr "Yalnızca listelenen global ürünler ve koleksiyonlar dahildir. Yeni i�
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Görüntülenecek widget yok. Widget eklemek için \"Düzeni düzenle\" seçeneğini kullanın."
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Diğer"
 
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -8034,7 +8042,7 @@ msgstr "Sonuç bulunamadı."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "Mağaza"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8804,6 +8812,11 @@ msgstr "Ödeme Tamamlandı"
 msgid "orderState.Shipped"
 msgstr "Gönderildi"
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Kuruluş"
+
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
 msgstr "Sayfalama"
@@ -9273,6 +9286,8 @@ msgstr "Tüm kullanıcıların erişimine açmak için bir görünümü \"Genel\
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Search tags..."
 msgstr ""
 
@@ -10312,6 +10327,12 @@ msgid "Sellers"
 msgstr "Satıcılar"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Satış"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Ayarlar"
@@ -10504,6 +10525,11 @@ msgstr "Satış kanalı · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Stok Konumları"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Mağaza"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11012,6 +11038,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Seçenek Ekle"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, geri"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
@@ -12827,6 +12857,7 @@ msgid "Tax base"
 msgstr "Vergi matrahı"
 
 #: src/app/common/market-setup/store-market-setup.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx

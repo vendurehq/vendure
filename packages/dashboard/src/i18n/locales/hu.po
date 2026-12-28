@@ -1760,6 +1760,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
@@ -2028,8 +2029,8 @@ msgid "Failed to create product"
 msgstr "Termék létrehozása sikertelen"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Adminisztráció"
+#~ msgid "Administration"
+#~ msgstr "Adminisztráció"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6187,6 +6188,7 @@ msgstr "A globális nézet sikeresen átnevezve"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Vissza"
 
@@ -7836,6 +7838,7 @@ msgid "Shop API requests send it to name the Sales Channel. A random token is ge
 msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
 msgstr "Címkék betöltése..."
@@ -7851,6 +7854,11 @@ msgstr "Csak a listázott globális termékek és gyűjtemények szerepelnek. Az
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Nincsenek megjeleníthető widgetek. Használja az „Elrendezés szerkesztése\" lehetőséget widgetek hozzáadásához."
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Továbbiak"
 
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -8024,7 +8032,7 @@ msgstr "Nincs találat."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Store"
-msgstr ""
+msgstr "Áruház"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8794,6 +8802,11 @@ msgstr "Fizetés teljesítve"
 msgid "orderState.Shipped"
 msgstr "Kiszállítva"
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Szervezet"
+
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
 msgstr "Lapozás"
@@ -9263,6 +9276,8 @@ msgstr "Mentsen egy nézetet \"Globális\"-ként, hogy az összes felhasználó 
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Search tags..."
 msgstr ""
 
@@ -10302,6 +10317,12 @@ msgid "Sellers"
 msgstr "Eladók"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Értékesítés"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Beállítások"
@@ -10494,6 +10515,11 @@ msgstr "Értékesítési csatorna · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Raktárhelyek"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Áruház"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11002,6 +11028,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Opció hozzáadása"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, vissza"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
@@ -12814,6 +12844,7 @@ msgid "Tax base"
 msgstr "Adóalap"
 
 #: src/app/common/market-setup/store-market-setup.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx

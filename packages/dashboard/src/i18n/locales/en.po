@@ -1780,6 +1780,7 @@ msgstr "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedT
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
@@ -2052,8 +2053,8 @@ msgid "Failed to create product"
 msgstr "Failed to create product"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Administration"
+#~ msgid "Administration"
+#~ msgstr "Administration"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 #~ msgid "Successfully created market"
@@ -6321,6 +6322,7 @@ msgstr "Global view renamed successfully"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Back"
 
@@ -7994,6 +7996,7 @@ msgid "Shop API requests send it to name the Sales Channel. A random token is ge
 msgstr "Shop API requests send it to name the Sales Channel. A random token is generated when it is left empty."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
 msgstr "Loading tags..."
@@ -8009,6 +8012,11 @@ msgstr "Only listed global products and collections are included. New imports al
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "No widgets to display. Use \"Edit Layout\" to add widgets."
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "More"
 
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -8964,6 +8972,11 @@ msgstr "Payment settled"
 msgid "orderState.Shipped"
 msgstr "Shipped"
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Organization"
+
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
 msgstr "pagination"
@@ -9437,6 +9450,8 @@ msgstr "Save a view as \"Global\" to make it available to all users."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Search tags..."
 msgstr "Search tags..."
 
@@ -10484,6 +10499,12 @@ msgid "Sellers"
 msgstr "Sellers"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Selling"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Settings"
@@ -10680,6 +10701,11 @@ msgstr "Sales Channel · {0}"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Stock Locations"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Store"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -11192,6 +11218,10 @@ msgstr "John Doe"
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Add Option"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, back"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
@@ -13027,6 +13057,7 @@ msgid "Tax base"
 msgstr "Tax base"
 
 #: src/app/common/market-setup/store-market-setup.tsx
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
