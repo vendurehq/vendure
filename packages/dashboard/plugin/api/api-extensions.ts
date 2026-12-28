@@ -36,9 +36,9 @@ export const adminApiExtensions = gql`
     input DashboardStoreSummariesInput {
         startDate: DateTime!
         endDate: DateTime!
-        "Only these Stores, also those without orders in the period"
+        "Only these Stores, at most 100, also those without orders in the period"
         storeIds: [ID!]
-        "Without storeIds: at most this number of Stores with orders in the period. Defaults to 100"
+        "Without storeIds: at most this number of Stores with orders in the period. Defaults to 100, which is the limit"
         take: Int
     }
     extend type Query {

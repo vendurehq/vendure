@@ -8,12 +8,13 @@ import {
     Store,
     StoreService,
     TransactionalConnection,
+    UserInputError,
 } from '@vendure/core';
 import { endOfDay, startOfDay } from 'date-fns';
 
 import { DashboardStoreSummariesInput, DashboardStoreSummary } from '../types.js';
 
-/** The number of Stores which a request without a `take` or with a higher one gets. */
+/** The most Stores in one answer: the limit of `storeIds`, and of `take` without them. */
 const MAX_STORES = 100;
 
 type RawStoreTotals = {
@@ -44,6 +45,9 @@ export class StoreSummariesService {
         ctx: RequestContext,
         { startDate, endDate, storeIds, take }: DashboardStoreSummariesInput,
     ): Promise<DashboardStoreSummary[]> {
+        if (storeIds && storeIds.length > MAX_STORES) {
+            throw new UserInputError(`storeIds can have at most ${MAX_STORES} ids`);
+        }
         const readableIds = await this.storeService.getCoveredStoreIds(ctx, {
             permissions: [Permission.ReadOrder],
         });

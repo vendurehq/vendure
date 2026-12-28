@@ -102,6 +102,14 @@ describe('Dashboard Store summaries', () => {
         ]);
     });
 
+    it('refuses more Stores than one answer can have', async () => {
+        const storeIds = Array.from({ length: 101 }, (_, index) => index + 1);
+        await expect(service.getSummaries(ctx, { ...period, storeIds })).rejects.toThrow(
+            'storeIds can have at most 100 ids',
+        );
+        expect(await service.getSummaries(ctx, { ...period, storeIds: storeIds.slice(1) })).toHaveLength(2);
+    });
+
     // More Stores than one page of a list can have
     it('does not depend on the page size limit of the Admin API', async () => {
         const { apiOptions } = server.app.get(ConfigService);
