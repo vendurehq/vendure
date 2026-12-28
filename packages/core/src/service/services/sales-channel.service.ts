@@ -132,6 +132,10 @@ export class SalesChannelService {
     /**
      * @description
      * True if the SalesChannel is its Store's default SalesChannel.
+     *
+     * The Stores of a list of SalesChannels are loaded with one query, and kept for the
+     * {@link RequestContext}. A later call with the same context does not see a change of the
+     * Store's default SalesChannel.
      */
     async isDefault(ctx: RequestContext, salesChannel: SalesChannel): Promise<boolean> {
         // Batched, so that a list of SalesChannels does not query their Store one by one
