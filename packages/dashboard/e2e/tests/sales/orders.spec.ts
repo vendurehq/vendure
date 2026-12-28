@@ -2745,7 +2745,12 @@ test.describe('Orders', () => {
             await expect(historyTitle).toBeVisible();
 
             // The history should contain payment-related entries
-            await expect(page.getByText(/Payment/i).first()).toBeVisible();
+            await expect(
+                page
+                    .getByRole('main')
+                    .getByText(/Payment/i)
+                    .first(),
+            ).toBeVisible();
         });
 
         test('should cancel an order whose only payment is authorized', async ({ page }) => {
