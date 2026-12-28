@@ -10,7 +10,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import {
@@ -27,7 +27,9 @@ import { useState, type ReactNode } from 'react';
 
 import { BuyerPrice } from '../../../../common/prices/market-price/market-price-preview.js';
 import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+import { getMarketProblems } from '../utils/variant-stores.js';
 
+import { ShowAllStores } from './show-all-stores.js';
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
 import {
     hasMoreMarkets,
@@ -148,17 +150,7 @@ export function VariantAvailability({
                     <NotListed stores={notListed} variantId={variantId} />
                 )}
             </AvailabilityList>
-            {hiddenStores > 0 && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ms-2.5 self-start"
-                    onClick={() => setShowAll(true)}
-                >
-                    <Plural value={shownStores} one="Show # Store" other="Show all # Stores" />
-                </Button>
-            )}
+            {hiddenStores > 0 && <ShowAllStores count={shownStores} onClick={() => setShowAll(true)} />}
             {totalStores > shownStores && (
                 <p className="text-sm text-muted-foreground">
                     <Trans>
@@ -167,6 +159,45 @@ export function VariantAvailability({
                 </p>
             )}
         </div>
+    );
+}
+
+/**
+ * Why the variant does not sell in some Markets of a shop with one Store, and where to fix it.
+ * Nothing while every Market sells it: the buyer preview has the full answer.
+ */
+export function OnlyStoreProblems({
+    variantId,
+    productId,
+    lists = NO_LISTS,
+    onShowPrices,
+    purchasable,
+}: Readonly<
+    Pick<VariantAvailabilityProps, 'variantId' | 'productId' | 'lists' | 'onShowPrices' | 'purchasable'>
+>) {
+    const { unavailable, stores } = useVariantAvailability(variantId);
+    if (unavailable === 'permissions') {
+        return <WithoutPermissions purchasable={purchasable} />;
+    }
+    const [store] = stores;
+    // The status of the card already says that the variant is paused.
+    if (store?.status !== 'LISTED') {
+        return null;
+    }
+    const rows = getMarketProblems(store.rows);
+    if (!rows.length && !store.isLoading && !store.error && !store.forbidden) {
+        return null;
+    }
+    return (
+        <AvailabilityList>
+            <StoreRows
+                availability={{ ...store, rows }}
+                lists={lists}
+                variantId={variantId}
+                productId={productId}
+                onShowPrices={onShowPrices}
+            />
+        </AvailabilityList>
     );
 }
 

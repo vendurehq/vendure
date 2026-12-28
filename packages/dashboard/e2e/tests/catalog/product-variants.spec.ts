@@ -42,6 +42,8 @@ async function pickAllStores(page: Page, picker: Locator) {
 async function availabilityRow(page: Page, storeCode: string) {
     const card = page.getByTestId('variant-stores-block');
     await expect(card).toBeVisible({ timeout: 15_000 });
+    // The search comes with the rows, so the rows tell when it is known whether there is one
+    await expect(card.getByTestId(/^store-listing-row-/).first()).toBeVisible();
     const search = card.getByTestId('store-listings-search');
     if (await search.isVisible()) {
         await search.fill(storeCode);
@@ -1984,7 +1986,9 @@ test.describe('purchasable status of variants', () => {
                 await page.goto(`/product-variants/${variantId}`);
                 await setDashboardScope(page, { kind: 'STORE', storeId, marketCode });
                 await page.getByRole('tab', { name: 'Buyer preview' }).click();
-                const status = page.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                const status = page
+                    .getByTestId('variant-availability')
+                    .getByTestId(`availability-row-${storeCode}-${marketCode}`);
                 await expect(status).toHaveAttribute('data-outcome', 'PRICE_MISSING');
                 await expect(status).toContainText('Price missing');
             } finally {
@@ -2067,6 +2071,14 @@ test.describe('purchasable status of variants', () => {
                 ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
 
                 await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'NOT_IN_MARKET');
+
+                // The Availability card of the only Store names the Market without a price. A Market
+                // that leaves the variant out is a choice, as long as another one sells it.
+                const card = page.getByTestId('variant-stores-block');
+                await expect(card.getByTestId(/^availability-row-/)).toHaveCount(1);
+                await expect(card.getByTestId(`availability-row-${storeCode}-eur-${stamp}`)).toContainText(
+                    'Price missing',
+                );
                 await saveScreenshot(page, 'oss-2004-variant-availability');
                 await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
                 await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));

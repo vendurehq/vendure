@@ -3,7 +3,7 @@ import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 
 import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
 import type { BuyerPriceRow } from '../../../../common/prices/market-price/market-price.js';
-import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
+import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 
 // The server evaluates at most 10 contexts in one preview. Each selection here is its own
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
@@ -15,7 +15,7 @@ export const MAX_STORE_PREVIEW_CONTEXTS = 50;
 
 // The Stores checked when the page opens. Each costs a request or more, so the others wait
 // until the merchant asks for them.
-export const MAX_INITIAL_STORE_CHECKS = MAX_PLAIN_STORES;
+export const MAX_INITIAL_STORE_CHECKS = MAX_PLAIN_ROWS;
 
 export interface AvailabilityMarket {
     id: string;

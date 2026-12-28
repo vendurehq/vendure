@@ -20,6 +20,7 @@ import { MAX_QUANTITY } from '../../../../common/prices/variant-prices.js';
 import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 
+import { useVariantPriceGroups } from './use-variant-price-groups.js';
 import { VariantPriceLists } from './variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -141,6 +142,12 @@ const markets = [
     { id: 'de', code: 'DE', currencyCode: 'EUR', pricesIncludeTax: false },
     { id: 'at', code: 'AT', currencyCode: 'EUR', pricesIncludeTax: true },
 ];
+/** A second Store of the shop, without the variant. */
+const nordics = {
+    status: 'NOT_LISTED',
+    sellerListings: [],
+    store: { id: 'no', code: 'Nordics', markets: { totalItems: 1, items: [] as typeof markets } },
+};
 const taxRates = {
     totalItems: 1,
     items: [
@@ -206,9 +213,12 @@ describe('variant price editor', () => {
     let root: Root;
     let client: QueryClient;
     let editor: VariantPriceEditor;
+    let otherStores: Array<typeof nordics>;
+    let isSmallShop: boolean;
 
     beforeEach(() => {
         vi.resetAllMocks();
+        otherStores = [];
         Object.assign(role, {
             global: true,
             globalProducts: false,
@@ -243,7 +253,8 @@ describe('variant price editor', () => {
             prices: role.prices,
             taxCategoryId: 'standard',
         });
-        return <VariantPriceLists editor={editor} />;
+        isSmallShop = useVariantPriceGroups(editor).isSmallShop;
+        return <VariantPriceLists editor={editor} taxCategory="Tax category" />;
     }
 
     function seed(
@@ -253,13 +264,14 @@ describe('variant price editor', () => {
         marketCount = reach.length,
     ) {
         const stores = {
-            totalItems: 1,
+            totalItems: 1 + otherStores.length,
             items: [
                 {
                     status: 'LISTED',
                     sellerListings: [],
                     store: { id: 'eu', code: 'Europe', markets: { totalItems: marketCount, items: reach } },
                 },
+                ...otherStores,
             ],
         };
         client.setQueryDefaults(['variantPriceListEntries'], { initialData: entries });
@@ -327,6 +339,38 @@ describe('variant price editor', () => {
         expect(mutate).not.toHaveBeenCalled();
     });
 
+    it('keeps the card of a small shop until a price for a second quantity is saved', async () => {
+        await render([entry(base, 10000)], [base], [markets[0]]);
+        expect(isSmallShop).toBe(true);
+        await act(async () => editor.add(base, 5));
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        expect(isSmallShop).toBe(true);
+        await act(async () => editor.cancel());
+        expect(isSmallShop).toBe(true);
+        serve([entry(base, 10000), entry(base, 9000, 5)]);
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceListEntries'] });
+        });
+        await waitFor(() => expect(isSmallShop).toBe(false));
+    });
+
+    it('keeps the tax category when the prices could not be loaded', async () => {
+        seed([]);
+        client.setQueryDefaults(['variantPriceListEntries'], {});
+        query.mockRejectedValue(new Error('No connection'));
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={client}>
+                    <I18nProvider i18n={i18n}>
+                        <Editor />
+                    </I18nProvider>
+                </QueryClientProvider>,
+            );
+        });
+        expect(await screen.findByText('Could not load prices')).toBeTruthy();
+        expect(screen.getByText('Tax category')).toBeTruthy();
+    });
+
     it('keeps the single regular price compact and discloses its list and empty custom fields on demand', async () => {
         vi.stubGlobal('CSS', { escape: (value: string) => value });
         role.customFields = true;
@@ -343,7 +387,7 @@ describe('variant price editor', () => {
             fireEvent.keyDown(screen.getByRole('button', { name: /More actions/ }), { key: 'ArrowDown' });
         });
         expect(await screen.findByText('Regular')).toBeTruthy();
-        expect(screen.getByText(/Europe.*DE.*Public/)).toBeTruthy();
+        expect(screen.getByText('DE · Public')).toBeTruthy();
         await act(async () => {
             fireEvent.click(screen.getByText('Edit custom fields'));
         });
@@ -360,10 +404,45 @@ describe('variant price editor', () => {
         expect(screen.getByRole('textbox', { name: 'Note' })).toBeTruthy();
     });
 
-    it('names no Store in a shop with one, asks before a price of unknown coverage changes, and hides optional blank fields on locked prices', async () => {
+    it('names no Store in a shop with one, and asks nothing before a price changes', async () => {
+        await render([entry(shared, 4900)]);
+        expect(screen.queryByText(/Europe|hared/)).toBeNull();
+        expect(screen.getByText(/^DE, AT · /)).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Price for Default/ })).toBeTruthy();
+    });
+
+    it('leaves out the default price that the only Store does not use, until it does', async () => {
+        vi.stubGlobal('CSS', { escape: (value: string) => value });
+        await render([entry(shared, 10000), entry(base, 9000)]);
+        expect(screen.queryByText('Default')).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull();
+        await act(async () => {
+            fireEvent.keyDown(screen.getByRole('button', { name: /More actions for Price for Regular/ }), {
+                key: 'ArrowDown',
+            });
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByText('Remove price'));
+        });
+        expect(screen.getByText('Default')).toBeTruthy();
+    });
+
+    it('puts the default price that no Store uses behind a button with several Stores', async () => {
+        otherStores = [nordics];
+        await render([entry(shared, 10000), entry(base, 9000)]);
+        expect(screen.getByText('Regular')).toBeTruthy();
+        expect(screen.queryByText('Default')).toBeNull();
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Show all 2 price lists' }));
+        });
+        expect(screen.getByText('Default')).toBeTruthy();
+        expect(screen.getByText('No Store uses this price')).toBeTruthy();
+    });
+
+    it('asks before a price of unknown coverage changes, and hides optional blank fields on locked prices', async () => {
         role.customFields = true;
+        otherStores = [nordics];
         await render([{ ...entry(base, 4900), customFields: { note: '' } }], [base], [markets[0]], 2);
-        expect(screen.queryByText(/Europe/)).toBeNull();
         expect(screen.getByText(/Check list settings/)).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Edit shared price' })).toBeTruthy();
         expect(screen.queryByRole('textbox')).toBeNull();
@@ -387,12 +466,14 @@ describe('variant price editor', () => {
     });
 
     it('edits the global default once with a Store selected and leaves the Austrian entry intact', async () => {
+        otherStores = [nordics];
         const entries = [entry(shared, 10000), entry(local, 10900)];
         await render(entries);
         const section = screen
             .getByText('Default')
             .closest<HTMLElement>('[data-testid="variant-price-list"]')!;
-        expect(section.textContent).toContain('DE, AT');
+        // The price reaches all Markets of the Store, so it names the Store
+        expect(within(section).getByText(/^Europe · /)).toBeTruthy();
         expect(within(section).queryByRole('textbox')).toBeNull();
         // The Store has no price of its own, so its list is not a row.
         expect(screen.queryByText('Regular')).toBeNull();
@@ -493,9 +574,13 @@ describe('variant price editor', () => {
     });
 
     it('saves list prices and variant-only prices in two calls, so a failed list call keeps the variant price', async () => {
+        otherStores = [nordics];
         role.global = false;
         role.globalProducts = true;
         await render([entry(shared, 10000), entry(base, 9000)]);
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Show all 2 price lists' }));
+        });
         // Only the price that other Stores may share asks before it changes.
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Edit shared price' }));

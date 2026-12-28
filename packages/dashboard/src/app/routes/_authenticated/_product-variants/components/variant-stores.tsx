@@ -34,7 +34,8 @@ import { SkeletonListRow } from '@vendure-io/ui/components/molecules/state-views
 import { MoreHorizontal, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
+import { VARIANT_STORES_PAGE_SIZE } from '../../../../common/prices/use-variant-price-lists.js';
+import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 import {
     getVariantStoreRow,
     type StoreException,
@@ -42,10 +43,8 @@ import {
     type VariantStoreRow,
 } from '../utils/variant-stores.js';
 
+import { ShowAllStores } from './show-all-stores.js';
 import { useVariantAvailability } from './use-variant-availability.js';
-
-/** The most Stores one request returns. The search finds the others. */
-export const STORES_PAGE_SIZE = 100;
 
 type Listings = StoreListingsState<ProductVariantStoreListingRow>;
 
@@ -59,8 +58,8 @@ export interface VariantStoresProps {
     firstStoreIds: string[];
     /** Shows, on the same page, why the variant sells or not in each Market of a Store. */
     onShowPreview?: (storeId: string) => void;
-    /** Why the variant sells or not, for a page without that view. */
-    reasons?: ReactNode;
+    /** Why the variant does not sell in a Market of the only Store. */
+    problems?: ReactNode;
 }
 
 /**
@@ -73,10 +72,10 @@ export function VariantStores({
     missingByStore,
     firstStoreIds,
     onShowPreview,
-    reasons,
+    problems,
 }: Readonly<VariantStoresProps>) {
     const { t } = useLingui();
-    const listings = useProductVariantStoreListings(variantId, STORES_PAGE_SIZE);
+    const listings = useProductVariantStoreListings(variantId, VARIANT_STORES_PAGE_SIZE);
     const availability = useVariantAvailability(variantId, undefined, firstStoreIds);
     const storeCount = useStoreCount();
     const [showAll, setShowAll] = useState(false);
@@ -107,13 +106,13 @@ export function VariantStores({
         };
     });
     const actions = { listings, isSellerOwned, onShowPreview };
-    const many = total > MAX_PLAIN_STORES;
+    const many = total > MAX_PLAIN_ROWS;
     const [onlyRow] = rows;
     if (!many && rows.length === 1 && onlyRow) {
         return (
             <div className="space-y-4" data-testid="variant-stores-block">
                 <SingleStore row={onlyRow} {...actions} />
-                {reasons}
+                {problems}
             </div>
         );
     }
@@ -143,15 +142,7 @@ export function VariantStores({
                 <EmptyState size="sm" title={<Trans>No Stores found.</Trans>} />
             )}
             {many && !searching && !showAll && visible.length < total && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ms-2.5 mt-2"
-                    onClick={() => setShowAll(true)}
-                >
-                    <Plural value={total} one="Show # Store" other="Show all # Stores" />
-                </Button>
+                <ShowAllStores count={total} onClick={() => setShowAll(true)} className="mt-2" />
             )}
             {many && !searching && showAll && rows.length < total && (
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -166,12 +157,12 @@ export function VariantStores({
 
 /** Takes the height of the card with this number of Stores, so that the cards below stay in place. */
 function StoresSkeleton({ stores }: Readonly<{ stores: number }>) {
-    const many = stores > MAX_PLAIN_STORES;
+    const many = stores > MAX_PLAIN_ROWS;
     return (
         <div aria-hidden="true">
             {many && <Skeleton className="mb-2 h-8.5 w-full" />}
             <StoreList>
-                {Array.from({ length: Math.min(Math.max(stores, 1), MAX_PLAIN_STORES) }, (_, index) => (
+                {Array.from({ length: Math.min(Math.max(stores, 1), MAX_PLAIN_ROWS) }, (_, index) => (
                     <SkeletonListRow key={index} leading="none" meta={false} className="py-2" />
                 ))}
             </StoreList>
@@ -404,7 +395,7 @@ function SellerListings({
                 variant={status === 'PENDING' ? 'outline' : 'ghost'}
                 size="sm"
                 disabled={listings.isMutating}
-                aria-label={t`${text} ${label}`}
+                aria-label={`${text} ${label}`}
                 onClick={() => listings.setSellerListingStatus(id, next)}
             >
                 {text}

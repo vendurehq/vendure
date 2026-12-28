@@ -55,7 +55,10 @@ import { AssetsBlockAnchor, MainFormAssetsField } from '../../../common/main-for
 import { priceEditorLink } from '../../../common/prices/price-editor-search.js';
 import { useCanEditInPriceEditor } from '../../../common/prices/use-can-edit-in-price-editor.js';
 import { useVariantPriceEditor } from '../../../common/prices/use-variant-price-editor.js';
-import { useVariantPricesSettled } from '../../../common/prices/use-variant-price-lists.js';
+import {
+    useVariantPricesSettled,
+    VARIANT_STORES_PAGE_SIZE,
+} from '../../../common/prices/use-variant-price-lists.js';
 import { useSetStoreSearch } from '../../../common/store-search-scope.js';
 import {
     getLocationStoreSearch,
@@ -69,19 +72,19 @@ import { BuyerPreview } from './components/buyer-preview.js';
 import { StoreCustomFields, useStoreScopedCustomFields } from './components/store-custom-fields.js';
 import { usePricesRevision } from './components/use-prices-revision.js';
 import { useStoreFieldDrafts } from './components/use-store-field-drafts.js';
-import { useAvailabilityRechecks } from './components/use-variant-availability.js';
+import { useAvailabilityRechecks, useVariantAvailability } from './components/use-variant-availability.js';
 import { useVariantPriceGroups } from './components/use-variant-price-groups.js';
 import {
+    OnlyStoreProblems,
     VARIANT_PRICES_ANCHOR,
     VARIANT_STOCK_ANCHOR,
     VARIANT_STORES_ANCHOR,
-    VariantAvailability,
 } from './components/variant-availability.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
 import { VariantPriceLists, VariantPriceListsAnchor } from './components/variant-price-lists.js';
 import { VariantStock } from './components/variant-stock.js';
-import { STORES_PAGE_SIZE, VariantStores } from './components/variant-stores.js';
+import { VariantStores } from './components/variant-stores.js';
 import {
     createProductOptionDocument,
     createProductVariantDocument,
@@ -91,10 +94,10 @@ import {
 } from './product-variants.graphql.js';
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
-import { MAX_PLAIN_STORES } from './utils/store-rows.js';
+import { MAX_PLAIN_ROWS } from './utils/store-rows.js';
 import { getVariantPageScope } from './utils/variant-page-scope.js';
 import { savePricesThenVariant } from './utils/variant-price-save.js';
-import { storesToShowFirst } from './utils/variant-stores.js';
+import { getMarketProblems, storesToShowFirst } from './utils/variant-stores.js';
 
 const pageId = 'product-variant-detail';
 
@@ -384,7 +387,10 @@ function ProductVariantForm() {
     const sellingStores = (variantStores?.items ?? [])
         .filter(item => item.status !== 'NOT_LISTED')
         .map(item => item.store);
-    const storeListings = useProductVariantStoreListings(entity?.id ?? '', STORES_PAGE_SIZE);
+    const onlyStore = severalStores ? undefined : variantStores?.items[0];
+    const onlyStoreCheck = useVariantAvailability(onlyStore && entity?.id);
+    const hasMarketProblems = onlyStoreCheck.stores.some(({ rows }) => getMarketProblems(rows).length > 0);
+    const storeListings = useProductVariantStoreListings(entity?.id ?? '', VARIANT_STORES_PAGE_SIZE);
     const missingByStore = new Map<string, string[]>();
     for (const { list, missing } of priceView.groups) {
         const storeId = list.owner?.storeId;
@@ -393,7 +399,7 @@ function ProductVariantForm() {
         }
     }
     const firstStoreIds =
-        storeListings.totalItems > MAX_PLAIN_STORES
+        storeListings.totalItems > MAX_PLAIN_ROWS
             ? storesToShowFirst(storeListings.items, missingByStore)
             : [];
 
@@ -729,7 +735,7 @@ function ProductVariantForm() {
         setPriceTab('preview');
         document.getElementById(VARIANT_PRICES_ANCHOR)?.scrollIntoView({ block: 'start' });
     };
-    const smallShop = !creatingNewEntity && !!priceView.onlyMarket;
+    const smallShop = !creatingNewEntity && priceView.isSmallShop;
     const previewProps = entity && {
         variantId: entity.id,
         productId: entity.product.id,
@@ -754,15 +760,16 @@ function ProductVariantForm() {
             )}
         </>
     );
-    const [onlyStore] = variantStores?.items ?? [];
     // A shop with one Store sees the listing only when there is something to do: the variant does
-    // not sell, a Seller offers it, or the role may pause it here but not switch it off.
+    // not sell in one of its Markets, a Seller offers it, or the role may pause it here but not
+    // switch it off.
     const showsAvailability =
         severalStores ||
         (!!onlyStore &&
             (onlyStore.status !== 'LISTED' ||
                 onlyStore.sellerListings.length > 0 ||
                 entity?.purchasable?.isPurchasable === false ||
+                hasMarketProblems ||
                 isReadOnly));
 
     return (
@@ -1064,7 +1071,7 @@ function ProductVariantForm() {
                             missingByStore={missingByStore}
                             firstStoreIds={firstStoreIds}
                             onShowPreview={smallShop ? undefined : showPreview}
-                            reasons={smallShop && <VariantAvailability {...previewProps!} />}
+                            problems={onlyStore && <OnlyStoreProblems {...previewProps!} />}
                         />
                     </PageBlock>
                 )}

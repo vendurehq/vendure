@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PriceStores, VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
-import { priceKey, type PriceRow } from '../../../../common/prices/variant-prices.js';
+import type { PriceRow } from '../../../../common/prices/variant-prices.js';
 
 import { groupsToShowFirst, groupVariantPrices } from './use-variant-price-groups.js';
 
@@ -46,24 +46,36 @@ function price(list: VariantPriceList, input: Partial<PriceRow> = {}): PriceRow 
     };
 }
 
-function shop(...stores: Array<{ id: string; status?: 'LISTED' | 'NOT_LISTED'; currencies?: string[] }>) {
+function market(code: string, currencyCode: string) {
+    return { id: code, code, currencyCode, pricesIncludeTax: true };
+}
+
+function page<T>(items: T[]) {
+    return { totalItems: items.length, items };
+}
+
+interface ShopStore {
+    id: string;
+    status?: 'LISTED' | 'PAUSED' | 'NOT_LISTED';
+    currencies?: string[];
+    /** The Markets in place of one per currency, all in euros. */
+    markets?: string[];
+}
+
+function shop(...stores: ShopStore[]) {
     return {
         totalItems: stores.length,
-        items: stores.map(({ id, status = 'LISTED', currencies = ['EUR'] }) => ({
+        items: stores.map(({ id, status = 'LISTED', currencies = ['EUR'], markets }) => ({
             status,
             sellerListings: [],
             store: {
                 id,
                 code: id,
-                markets: {
-                    totalItems: currencies.length,
-                    items: currencies.map(currencyCode => ({
-                        id: `${id}-${currencyCode}`,
-                        code: `${id}-${currencyCode}`,
-                        currencyCode,
-                        pricesIncludeTax: true,
-                    })),
-                },
+                markets: page(
+                    markets
+                        ? markets.map(code => market(code, 'EUR'))
+                        : currencies.map(currencyCode => market(`${id}-${currencyCode}`, currencyCode)),
+                ),
             },
         })),
     } as PriceStores;
@@ -116,31 +128,119 @@ describe('groupVariantPrices', () => {
     });
 });
 
+describe('the places a price names', () => {
+    const product = { kind: 'GLOBAL', storeId: null, sellerId: null } as const;
+    function places(list: VariantPriceList, ...stores: ShopStore[]) {
+        const { groups } = groupVariantPrices({
+            rows: [price(list)],
+            lists: [],
+            product,
+            stores: shop(...stores),
+            global: true,
+        });
+        return groups[0].places;
+    }
+
+    it('are the Markets of the only Store, when it has several', () => {
+        expect(places(baseList('alpha'), { id: 'alpha', markets: ['de', 'at'] })).toEqual({
+            unit: 'MARKETS',
+            names: [{ marketCode: 'de' }, { marketCode: 'at' }],
+            total: 2,
+        });
+        expect(places(baseList('alpha'), { id: 'alpha', markets: ['de'] }).names).toEqual([]);
+    });
+
+    it('do not repeat the Store that the row names', () => {
+        const alpha = baseList('alpha');
+        const beta = { id: 'beta' };
+        expect(places(alpha, { id: 'alpha', markets: ['alpha'] }, beta).names).toEqual([]);
+        expect(places(alpha, { id: 'alpha', markets: ['de'] }, beta).names).toEqual([]);
+        expect(places(alpha, { id: 'alpha', markets: ['alpha', 'at'] }, beta)).toEqual({
+            unit: 'MARKETS',
+            names: [{ marketCode: 'at' }],
+            total: 2,
+        });
+    });
+
+    it('are Stores for a price that several Stores can use', () => {
+        const alpha = { id: 'alpha', markets: ['alpha'] };
+        const beta = { id: 'beta', markets: ['beta', 'at', 'fr'] };
+        expect(places(shared, alpha, beta)).toEqual({
+            unit: 'STORES',
+            names: [{ storeCode: 'alpha' }, { storeCode: 'beta' }],
+            total: 2,
+        });
+        // A list for some Markets names them
+        const limited = { ...shared, id: 'limited', code: 'limited', marketIds: ['alpha', 'at', 'fr'] };
+        expect(places(limited, alpha, beta).names).toEqual([
+            { storeCode: 'alpha' },
+            { storeCode: 'beta', marketCode: 'at / fr' },
+        ]);
+    });
+});
+
+describe('the shared default', () => {
+    const unused = (rows: PriceRow[], ...stores: ShopStore[]) =>
+        groupVariantPrices({
+            rows,
+            lists: [],
+            product: { kind: 'GLOBAL', storeId: null, sellerId: null },
+            stores: shop(...stores),
+            global: true,
+        }).groups.find(({ list }) => list.id === 'shared')?.unused;
+
+    it('is unused when every Store has its own price or no Market in the currency', () => {
+        const own = price(baseList('alpha'));
+        expect(unused([price(shared), own], { id: 'alpha' })).toBe(true);
+        expect(unused([price(shared), own], { id: 'alpha' }, { id: 'beta', currencies: ['CHF'] })).toBe(true);
+        expect(unused([price(shared), own], { id: 'alpha' }, { id: 'beta' })).toBe(false);
+        expect(unused([price(shared), { ...own, remove: true }], { id: 'alpha' })).toBe(false);
+    });
+
+    it('ignores a Store without the variant, but not a paused one', () => {
+        const own = price(baseList('alpha'));
+        const beta = { id: 'beta', status: 'NOT_LISTED' as const };
+        expect(unused([price(shared), own], { id: 'alpha' }, beta)).toBe(true);
+        expect(unused([price(shared), own], { id: 'alpha' }, { ...beta, status: 'PAUSED' })).toBe(false);
+        // Listed nowhere, it is the price a Store takes once it lists the variant
+        expect(unused([price(shared)], beta)).toBe(false);
+    });
+});
+
 describe('groupsToShowFirst', () => {
     const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const rows = names.map(name => price(baseList(name)));
     const groups = rows.map(({ list }, index) => ({
         list,
         indexes: [index],
-        reach: { names: [], complete: true },
+        reach: { names: [], markets: [], complete: true },
         missing: false,
+        unused: false,
+        places: { unit: 'MARKETS' as const, names: [], total: 0 },
     }));
-    const shownStores = (...args: Parameters<typeof groupsToShowFirst>) =>
-        groupsToShowFirst(...args).map(({ list }) => list.owner?.storeId);
+    const unchanged = new Set<number>();
+    const shownStores = (input: typeof groups, changed: ReadonlySet<number>, manyStores = true) =>
+        groupsToShowFirst(input, changed, manyStores).map(({ list }) => list.owner?.storeId);
 
     it('shows the first 6 regular prices', () => {
-        expect(shownStores(groups, rows, new Map())).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+        expect(shownStores(groups, unchanged)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
     });
 
-    it('gives a missing price, a changed one and a refused one a place before regular ones', () => {
-        const changed = rows.map((row, index) => (index === 6 ? { ...row, id: undefined } : row));
+    it('gives a missing price and those that change a place before regular ones', () => {
         const withMissing = groups.map((item, index) => (index === 5 ? { ...item, missing: true } : item));
-        const refused = new Map([[priceKey(rows[7]), 'Someone else changed this price.']]);
-        expect(shownStores(withMissing, changed, refused)).toEqual(['a', 'b', 'c', 'f', 'g', 'h']);
+        expect(shownStores(withMissing, new Set([6, 7]))).toEqual(['a', 'b', 'c', 'f', 'g', 'h']);
     });
 
     it('shows every price that needs attention, also when there are more than 6', () => {
         const missing = groups.map(item => ({ ...item, missing: true }));
-        expect(shownStores(missing, rows, new Map())).toHaveLength(8);
+        expect(shownStores(missing, unchanged)).toHaveLength(8);
+    });
+
+    it('holds back a default that nobody pays, unless it changes or is the only price', () => {
+        const [first, ...others] = groups.slice(0, 3);
+        const withUnused = [{ ...first, unused: true }, ...others];
+        expect(shownStores(withUnused, unchanged, false)).toEqual(['b', 'c']);
+        expect(shownStores(withUnused, new Set([0]), false)).toEqual(['a', 'b', 'c']);
+        expect(shownStores(withUnused.slice(0, 1), unchanged, false)).toEqual(['a']);
     });
 });

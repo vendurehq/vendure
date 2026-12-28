@@ -1,4 +1,5 @@
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useState } from 'react';
 
 import type { VariantPriceEditor } from '../../../../common/prices/use-variant-price-editor.js';
 import {
@@ -17,7 +18,7 @@ import {
     type MarketReach,
     type PriceRow,
 } from '../../../../common/prices/variant-prices.js';
-import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
+import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 
 /** A price list on the variant page, with the variant's prices in it. */
 export interface VariantPriceGroup {
@@ -30,6 +31,20 @@ export interface VariantPriceGroup {
      * default has a price for it.
      */
     missing: boolean;
+    /** The shared default, when every Store of the variant has its own price or no Market for it. */
+    unused: boolean;
+    /** What the line under the name of the list says about its reach. */
+    places: ReachedPlaces;
+}
+
+/** Where a price applies, without the names that the row already shows. */
+export interface ReachedPlaces {
+    /** `STORES` for a list that several Stores can use, `MARKETS` for the list of one Store. */
+    unit: 'STORES' | 'MARKETS';
+    /** Empty when the price reaches nothing, and when the row already names the only place. */
+    names: Array<{ storeCode?: string; marketCode?: string }>;
+    /** How many places the price reaches, with those the names leave out. */
+    total: number;
 }
 
 export interface VariantPriceGroups {
@@ -46,6 +61,74 @@ interface GroupInput {
     stores: PriceStores | undefined;
     /** Whether the role reads the catalog of every Store, so that it sees the whole reach of a list. */
     global: boolean;
+}
+
+/**
+ * Names the places a price reaches, and no name twice in a row of the table. The default Market of a
+ * Store often has the code of the Store, which the Store column shows.
+ */
+function reachedPlaces(
+    list: VariantPriceList,
+    { markets }: MarketReach,
+    stores: PriceStores | undefined,
+): ReachedPlaces {
+    const severalStores = stores?.totalItems !== 1;
+    if (severalStores && list.owner?.kind !== 'STORE') {
+        const names = (stores?.items ?? []).flatMap(({ store }) => {
+            const inCurrency = store.markets.items.filter(
+                ({ currencyCode }) => currencyCode === list.currencyCode,
+            );
+            const reached = inCurrency.filter(market => markets.includes(market));
+            if (!reached.length) {
+                return [];
+            }
+            const wholeStore =
+                reached.length === inCurrency.length ||
+                (reached.length === 1 && reached[0].code === store.code);
+            return [
+                {
+                    storeCode: store.code,
+                    marketCode: wholeStore ? undefined : reached.map(({ code }) => code).join(' / '),
+                },
+            ];
+        });
+        return { unit: 'STORES', names, total: names.length };
+    }
+    const store = severalStores
+        ? stores?.items.find(item => item.store.id === list.owner?.storeId)?.store
+        : stores.items[0]?.store;
+    const named =
+        store?.markets.totalItems === 1
+            ? []
+            : markets.filter(({ code }) => !severalStores || code !== store?.code);
+    return { unit: 'MARKETS', names: named.map(({ code }) => ({ marketCode: code })), total: markets.length };
+}
+
+/**
+ * The shared default that no Store takes: each Store has a price of its own, or no Market in this
+ * currency. A Store that does not list the variant only counts when none does.
+ */
+function isUnusedDefault(list: VariantPriceList, rows: PriceRow[], stores: PriceStores | undefined) {
+    if (!isSharedDefault(list) || !stores || stores.items.length < stores.totalItems) {
+        return false;
+    }
+    const selling = stores.items.filter(({ status }) => status !== 'NOT_LISTED');
+    return (selling.length ? selling : stores.items).every(({ store }) => {
+        const { items, totalItems } = store.markets;
+        const hasOwnPrice = rows.some(
+            row =>
+                row.list.isBase &&
+                row.list.owner?.storeId === store.id &&
+                row.list.currencyCode === list.currencyCode &&
+                row.minQuantity === 1 &&
+                !row.remove,
+        );
+        return (
+            hasOwnPrice ||
+            (items.length === totalItems &&
+                !items.some(({ currencyCode }) => currencyCode === list.currencyCode))
+        );
+    });
 }
 
 /**
@@ -85,7 +168,14 @@ export function groupVariantPrices({ rows, lists, product, stores, global }: Gro
                 continue;
             }
         }
-        groups.push({ list, indexes: own, reach, missing: withoutPrice && !inherits });
+        groups.push({
+            list,
+            indexes: own,
+            reach,
+            missing: withoutPrice && !inherits,
+            unused: isUnusedDefault(list, rows, stores),
+            places: reachedPlaces(list, reach, stores),
+        });
     }
     return { groups, inheriting };
 }
@@ -110,32 +200,53 @@ function getOnlyMarket(stores: PriceStores | undefined) {
     return store?.markets.totalItems === 1 ? store.markets.items[0] : undefined;
 }
 
+/** Leaves out the shared default when nobody pays it, unless the operator is changing it. */
+function withoutUnused(groups: VariantPriceGroup[], changed: ReadonlySet<number>) {
+    const used = groups.filter(({ unused, indexes }) => !unused || indexes.some(index => changed.has(index)));
+    return used.length ? used : groups;
+}
+
 /**
- * The groups to show at first when many Stores have prices: the missing ones, those the operator
- * is changing, and those that are not a Store's own regular price, such as the shared default or a
- * wholesale list. Regular prices fill the places left, up to {@link MAX_PLAIN_STORES} rows.
+ * The groups to show before the operator asks for the others: all but a shared default that nobody
+ * pays. When many Stores have prices, the missing ones, those the operator is changing, and those
+ * that are not a Store's own regular price, such as a wholesale list, come first. Regular prices
+ * fill the places left, up to {@link MAX_PLAIN_ROWS} rows.
  */
 export function groupsToShowFirst(
     groups: VariantPriceGroup[],
-    rows: PriceRow[],
-    failed: ReadonlyMap<string, string>,
+    changed: ReadonlySet<number>,
+    manyStores: boolean,
 ) {
+    const used = withoutUnused(groups, changed);
+    if (!manyStores) {
+        return used;
+    }
     const unusual = new Set(
-        groups.filter(
+        used.filter(
             ({ list, indexes, missing }) =>
                 missing ||
                 !list.isBase ||
                 list.owner?.kind !== 'STORE' ||
                 indexes.length > 1 ||
-                indexes.some(
-                    index => !rows[index].id || rows[index].remove || failed.has(priceKey(rows[index])),
-                ),
+                indexes.some(index => changed.has(index)),
         ),
     );
-    const regular = groups
+    const regular = used
         .filter(group => !unusual.has(group))
-        .slice(0, Math.max(0, MAX_PLAIN_STORES - unusual.size));
-    return groups.filter(group => unusual.has(group) || regular.includes(group));
+        .slice(0, Math.max(0, MAX_PLAIN_ROWS - unusual.size));
+    return used.filter(group => unusual.has(group) || regular.includes(group));
+}
+
+/** The rows that are new, edited, about to be removed or refused by the last save. */
+function changedRows({ rows, failed, amount }: VariantPriceEditor): ReadonlySet<number> {
+    return new Set(
+        rows.flatMap((row, index) => {
+            const stored = row.read?.type === 'PERCENTAGE_DISCOUNT' ? row.read.percentage : row.read?.price;
+            const changed =
+                !row.id || row.remove || failed.has(priceKey(row)) || (row.read && amount(row) !== stored);
+            return changed ? [index] : [];
+        }),
+    );
 }
 
 /** What the prices card of the variant page shows, read from the price editor's own queries. */
@@ -144,13 +255,16 @@ export function useVariantPriceGroups(editor: VariantPriceEditor) {
     const { context, rows, access } = editor;
     const options = usePriceOptions(context);
     const stores = context.stores.data;
-    const { groups, inheriting } = groupVariantPrices({
+    const changed = changedRows(editor);
+    const grouped = groupVariantPrices({
         rows,
         lists: options.lists,
         product: access.product,
         stores,
         global: hasGlobalPermissions(['ReadCatalog', 'ReadProduct']),
     });
+    // A shop with one Store shares no price, so a default that it does not use says nothing there.
+    const groups = stores?.totalItems === 1 ? withoutUnused(grouped.groups, changed) : grouped.groups;
     const onlyMarket = getOnlyMarket(stores);
     const [group] = groups;
     const complete =
@@ -163,16 +277,28 @@ export function useVariantPriceGroups(editor: VariantPriceEditor) {
                 group.indexes.every(
                     index => rows[index].minQuantity === 1 && rows[index].type === 'FIXED_PRICE',
                 )));
+    const small = complete && plain && !!onlyMarket;
+    const [smallAsSaved, setSmallAsSaved] = useState(small);
+    if (!editor.isDirty && smallAsSaved !== small) {
+        setSmallAsSaved(small);
+    }
     return {
         options,
         groups,
-        inheriting,
+        inheriting: grouped.inheriting,
+        /** The rows of the price editor that the operator is changing, by index. */
+        changed,
         severalStores: (stores?.totalItems ?? 0) > 1,
-        manyStores: (stores?.totalItems ?? 0) > MAX_PLAIN_STORES,
+        manyStores: (stores?.totalItems ?? 0) > MAX_PLAIN_ROWS,
         /**
          * The Market of a shop with one Store, one Market and at most one price for the variant.
          * Such a shop sees one price field: there is nothing to compare or to tell apart.
          */
-        onlyMarket: complete && plain ? onlyMarket : undefined,
+        onlyMarket: small ? onlyMarket : undefined,
+        /**
+         * Whether the saved prices are those of such a shop. A draft, such as a price for a second
+         * quantity, does not change this, so that the card stays the same around the fields in use.
+         */
+        isSmallShop: smallAsSaved,
     };
 }

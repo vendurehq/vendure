@@ -12,7 +12,11 @@ import {
     variantAvailabilityStoreDocument,
     variantAvailabilityStoresDocument,
 } from './use-variant-availability.js';
-import { VariantAvailability, type VariantAvailabilityProps } from './variant-availability.js';
+import {
+    OnlyStoreProblems,
+    VariantAvailability,
+    type VariantAvailabilityProps,
+} from './variant-availability.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -210,6 +214,29 @@ describe('VariantAvailability', () => {
             },
         ]);
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
+    });
+
+    it('names only the Markets with a problem on the card of the only Store', async () => {
+        listings = listings.slice(0, 1);
+        const renderProblems = () =>
+            act(async () => {
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <I18nProvider i18n={i18n}>
+                            <OnlyStoreProblems variantId="v1" productId="p1" />
+                        </I18nProvider>
+                    </QueryClientProvider>,
+                );
+            });
+        await renderProblems();
+        await waitFor(() => expect(row('availability-row-europe-switzerland')).toBeTruthy());
+        expect(screen.queryByTestId('availability-row-europe-france')).toBeNull();
+        expect(screen.queryByTestId('availability-row-europe-austria')).toBeNull();
+
+        listings = [{ ...listings[0], status: 'PAUSED' }];
+        client.clear();
+        await renderProblems();
+        await waitFor(() => expect(container.textContent).toBe(''));
     });
 
     it('links a missing price to the price card of the variant', async () => {

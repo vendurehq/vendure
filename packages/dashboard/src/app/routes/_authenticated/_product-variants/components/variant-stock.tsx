@@ -18,7 +18,7 @@ import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { stockLocationsQueryDocument } from '../product-variants.graphql.js';
 import type { StockLevelInput } from '../utils/stock-levels.js';
 import type { TrackInventorySetting } from '../utils/stock-settings.js';
-import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
+import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 import {
     getSaleableByStore,
     getSharedValue,
@@ -30,9 +30,6 @@ import {
 
 import { AddStockLocationDropdown } from './add-stock-location-dropdown.js';
 import { useStockLocationStores } from './use-stock-location-stores.js';
-
-/** The most stock locations the table shows as plain rows, before the others wait behind a button. */
-const MAX_PLAIN_LOCATIONS = 6;
 
 interface SavedStockLevel {
     stockAllocated: number;
@@ -299,7 +296,7 @@ function ThresholdField({
 /** The threshold of each Store, or how far they are apart when there are too many to name. */
 function StoreDefaults({ stores }: Readonly<{ stores: StockStore[] }>) {
     const storeCodeLabel = useStoreCodeLabel();
-    if (stores.length > MAX_PLAIN_STORES) {
+    if (stores.length > MAX_PLAIN_ROWS) {
         const thresholds = stores.map(store => store.outOfStockThreshold);
         const lowest = Math.min(...thresholds);
         const highest = Math.max(...thresholds);
@@ -346,7 +343,7 @@ function StockLevels({
             getSharedValue(stores, store => store.trackInventory) === undefined);
     const locationStores = useStockLocationStores(
         stores,
-        differs && stores.length > 1 && stores.length <= MAX_PLAIN_STORES,
+        differs && stores.length > 1 && stores.length <= MAX_PLAIN_ROWS,
     );
     const rows = stockLevels.map((level, index) => {
         const saved = savedStockLevels.find(
@@ -382,11 +379,11 @@ function StockLevels({
 
     const [showAll, setShowAll] = useState(false);
     const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-    const collapses = rows.length > MAX_PLAIN_LOCATIONS && !showAll;
+    const collapses = rows.length > MAX_PLAIN_ROWS && !showAll;
     const unusual = rows.filter(row => row.unusual);
     const first = [
         ...unusual,
-        ...rows.filter(row => !row.unusual).slice(0, Math.max(0, MAX_PLAIN_LOCATIONS - unusual.length)),
+        ...rows.filter(row => !row.unusual).slice(0, Math.max(0, MAX_PLAIN_ROWS - unusual.length)),
     ];
     // A row that was shown stays while the operator types in it, also when it is no longer unusual.
     if (collapses && !storesLoading && first.some(({ id }) => !shown.has(id))) {
@@ -540,7 +537,7 @@ function SaleableStock({
     }
     const text = (value: number | null | undefined) => (value == null ? t`not tracked` : String(value));
     const storeCount = saleable.reduce((count, { stores }) => count + stores.length, 0);
-    if (others.length && storeCount > MAX_PLAIN_STORES) {
+    if (others.length && storeCount > MAX_PLAIN_ROWS) {
         const numbers = saleable.flatMap(({ value }) => (value == null ? [] : [value]));
         const lowest = Math.min(...numbers);
         const highest = Math.max(...numbers);

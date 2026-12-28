@@ -2,9 +2,9 @@ import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-st
 import type { ProductVariantStoreListingRow } from '@/vdb/hooks/use-store-listings.js';
 
 import type { StoreAvailability } from '../components/use-variant-availability.js';
-import { hasMoreMarkets } from '../components/variant-availability-model.js';
+import { hasMoreMarkets, type AvailabilityRow } from '../components/variant-availability-model.js';
 
-import { MAX_PLAIN_STORES } from './store-rows.js';
+import { MAX_PLAIN_ROWS } from './store-rows.js';
 
 /** Something about the variant in a Store that the operator may have to act on. */
 export type StoreException =
@@ -45,23 +45,45 @@ function listingExceptions(
     ];
 }
 
+/** The number of Markets in which a guest can buy the variant. */
+function countReached(rows: AvailabilityRow[]) {
+    return new Set(
+        rows.flatMap(({ outcome, market }) => (outcome.kind === 'purchasable' && market ? [market.id] : [])),
+    ).size;
+}
+
 /**
- * What stops the sale in a Market, from the check of the Store. Stock and prices are always worth a
- * look. A Market or a sales channel that does not offer the variant is a choice, which the number
- * of reached Markets shows, so it only counts when no Market is left.
+ * The Markets of a Store that need a look, from the check of the Store. Stock and prices always do. A
+ * Market or a sales channel that does not offer the variant is a choice, which the number of reached
+ * Markets shows, so it only counts when no Market is left.
  */
-function checkExceptions({ rows }: StoreAvailability, reached: number): StoreException[] {
+export function getMarketProblems(rows: AvailabilityRow[]) {
+    const reached = countReached(rows);
+    return rows.filter(({ outcome }) => {
+        switch (outcome.kind) {
+            case 'reason':
+                return outcome.reason === 'PRICE_MISSING' || outcome.reason === 'OUT_OF_STOCK' || !reached;
+            case 'no-market':
+            case 'no-sales-channel':
+                return !reached;
+            default:
+                return false;
+        }
+    });
+}
+
+function checkExceptions(rows: AvailabilityRow[]): StoreException[] {
     const exceptions = new Map<string, StoreException>();
-    for (const { outcome, market } of rows) {
+    for (const { outcome, market } of getMarketProblems(rows)) {
         if (outcome.kind === 'reason') {
             const { reason } = outcome;
             if (reason === 'PRICE_MISSING' && market) {
                 const { currencyCode } = market;
                 exceptions.set(currencyCode, { kind: 'missing-price', currencyCode });
-            } else if (reason === 'OUT_OF_STOCK' || !reached) {
+            } else {
                 exceptions.set(reason, { kind: 'reason', reason });
             }
-        } else if (!reached && (outcome.kind === 'no-market' || outcome.kind === 'no-sales-channel')) {
+        } else if (outcome.kind === 'no-market' || outcome.kind === 'no-sales-channel') {
             exceptions.set(outcome.kind, { kind: outcome.kind });
         }
     }
@@ -79,10 +101,7 @@ export function getVariantStoreRow(
         return { listing, exceptions };
     }
     const { store, rows } = availability;
-    const reached = new Set(
-        rows.flatMap(({ outcome, market }) => (outcome.kind === 'purchasable' && market ? [market.id] : [])),
-    ).size;
-    for (const exception of checkExceptions(availability, reached)) {
+    for (const exception of checkExceptions(rows)) {
         const known = exceptions.some(
             other =>
                 other.kind === 'missing-price' &&
@@ -98,13 +117,17 @@ export function getVariantStoreRow(
     return {
         listing,
         exceptions,
-        reach: { reached, checked: store.markets.items.length, more: hasMoreMarkets(store) },
+        reach: {
+            reached: countReached(rows),
+            checked: store.markets.items.length,
+            more: hasMoreMarkets(store),
+        },
     };
 }
 
 /**
  * The Stores to show, and to check, before the operator asks for the others: those with an
- * exception, then those that sell the variant, then the rest, up to {@link MAX_PLAIN_STORES}.
+ * exception, then those that sell the variant, then the rest, up to {@link MAX_PLAIN_ROWS}.
  * Every Store with an exception is in it, however many there are.
  */
 export function storesToShowFirst(
@@ -120,6 +143,6 @@ export function storesToShowFirst(
     return listings
         .map(listing => ({ id: listing.storeId, rank: rank(listing) }))
         .sort((a, b) => a.rank - b.rank)
-        .filter(({ rank }, index) => rank === 0 || index < MAX_PLAIN_STORES)
+        .filter(({ rank }, index) => rank === 0 || index < MAX_PLAIN_ROWS)
         .map(({ id }) => id);
 }

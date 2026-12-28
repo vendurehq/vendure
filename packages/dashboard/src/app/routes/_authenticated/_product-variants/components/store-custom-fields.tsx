@@ -23,15 +23,16 @@ import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { filterCustomFieldsByScope } from '@/vdb/utils/filter-custom-fields-by-scope.js';
 import { getScopeHeaders } from '@/vdb/utils/scope.js';
-import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { storeCustomFieldsDocument, updateProductVariantDocument } from '../product-variants.graphql.js';
-import { MAX_PLAIN_STORES } from '../utils/store-rows.js';
+import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 
+import { ShowAllStores } from './show-all-stores.js';
 import type { StoreFieldDrafts } from './use-store-field-drafts.js';
 
 interface StoreCustomFieldsStore {
@@ -62,10 +63,10 @@ export function StoreCustomFields({
 }>) {
     const { t } = useLingui();
     const storeCodeLabel = useStoreCodeLabel();
-    const many = stores.length > MAX_PLAIN_STORES;
+    const many = stores.length > MAX_PLAIN_ROWS;
     const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
     const [showAll, setShowAll] = useState(false);
-    const visible = many && !showAll ? stores.slice(0, MAX_PLAIN_STORES) : stores;
+    const visible = many && !showAll ? stores.slice(0, MAX_PLAIN_ROWS) : stores;
     return (
         <>
             <fieldset
@@ -110,15 +111,7 @@ export function StoreCustomFields({
                 })}
             </fieldset>
             {visible.length < stores.length && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ms-2.5"
-                    onClick={() => setShowAll(true)}
-                >
-                    <Plural value={stores.length} one="Show # Store" other="Show all # Stores" />
-                </Button>
+                <ShowAllStores count={stores.length} onClick={() => setShowAll(true)} />
             )}
         </>
     );
@@ -245,6 +238,7 @@ function StoreFieldsForm({
         return true;
     }
 
+    useEffect(() => () => drafts.discard(storeId), [drafts, storeId]);
     useEffect(() => drafts.registerSave(storeId, save));
     useEffect(() => drafts.report(storeId, { isDirty, isValid }), [drafts, storeId, isDirty, isValid]);
 

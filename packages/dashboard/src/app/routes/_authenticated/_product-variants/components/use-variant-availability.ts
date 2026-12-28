@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { buyerPriceResultFragment } from '../../../../common/prices/market-price/market-price.graphql.js';
+import { VARIANT_STORES_PAGE_SIZE } from '../../../../common/prices/use-variant-price-lists.js';
 
 import {
     availabilityRows,
@@ -26,8 +27,8 @@ import {
 // The listing of the variant in each Store: no Markets or sales channels yet. Those load with
 // the check of a Store.
 export const variantAvailabilityStoresDocument = graphql(`
-    query VariantAvailabilityStores($id: ID!) {
-        productVariantStoreListings(productVariantId: $id, options: { take: 100 }) {
+    query VariantAvailabilityStores($id: ID!, $stores: Int!) {
+        productVariantStoreListings(productVariantId: $id, options: { take: $stores }) {
             totalItems
             items {
                 status
@@ -168,8 +169,13 @@ export function useVariantAvailability(
     const listings = useQuery({
         queryKey: [...variantAvailabilityQueryKey(productVariantId), ...identity],
         queryFn: async () =>
-            (await api.query(variantAvailabilityStoresDocument, { id: productVariantId! }, headers))
-                .productVariantStoreListings,
+            (
+                await api.query(
+                    variantAvailabilityStoresDocument,
+                    { id: productVariantId!, stores: VARIANT_STORES_PAGE_SIZE },
+                    headers,
+                )
+            ).productVariantStoreListings,
         enabled,
         // The app keeps the previous data of a query by default. The Stores of another variant
         // are not a placeholder for these.

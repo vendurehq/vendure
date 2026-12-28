@@ -49,12 +49,15 @@ const entriesDocument = graphql(
     [entryFragment],
 );
 
-// One page of 100 Stores, and of 12 Markets in each. marketReach compares both totals with
+/** The most Stores of a variant that one request reads. */
+export const VARIANT_STORES_PAGE_SIZE = 100;
+
+// One page of Stores, and of 12 Markets in each. marketReach compares both totals with
 // the pages it got, and shows the reach of a list without a Market filter as unknown when
 // a page is short.
 const marketsDocument = graphql(`
-    query VariantPriceMarkets($id: ID!) {
-        productVariantStoreListings(productVariantId: $id, options: { take: 100 }) {
+    query VariantPriceMarkets($id: ID!, $stores: Int!) {
+        productVariantStoreListings(productVariantId: $id, options: { take: $stores }) {
             totalItems
             items {
                 status
@@ -223,8 +226,13 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
         // Starts like the query of the Store listings, so listing, pausing or unlisting refreshes it.
         queryKey: ['productVariantStoreListings', productVariantId, 'markets', ...identity],
         queryFn: async () =>
-            (await api.query(marketsDocument, { id: productVariantId! }, headers))
-                .productVariantStoreListings,
+            (
+                await api.query(
+                    marketsDocument,
+                    { id: productVariantId!, stores: VARIANT_STORES_PAGE_SIZE },
+                    headers,
+                )
+            ).productVariantStoreListings,
         enabled,
         ...noPreviousData,
     });

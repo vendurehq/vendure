@@ -22,6 +22,11 @@ export function useStoreFieldDrafts() {
     const registerSave = useCallback((storeId: string, save: () => Promise<boolean>) => {
         saves.current.set(storeId, save);
     }, []);
+    /** Called when the form of a Store leaves the page, as when the variant is no longer listed there. */
+    const discard = useCallback((storeId: string) => {
+        saves.current.delete(storeId);
+        setDrafts(previous => new Map([...previous].filter(([id]) => id !== storeId)));
+    }, []);
 
     const dirty = [...drafts].flatMap(([storeId, { isDirty }]) => (isDirty ? [storeId] : []));
 
@@ -39,7 +44,7 @@ export function useStoreFieldDrafts() {
         }
     }
 
-    const form = useMemo(() => ({ report, registerSave }), [report, registerSave]);
+    const form = useMemo(() => ({ report, registerSave, discard }), [report, registerSave, discard]);
     return {
         /** What the form of a Store needs. */
         form,

@@ -182,6 +182,18 @@ describe('StoreCustomFields', () => {
         expect(field('alpha', 'shelfCode').value).toBe('A-2');
     });
 
+    it('drops the unsaved values of a Store that leaves the page', async () => {
+        await render();
+        await waitFor(() => expect(field('beta', 'shelfCode').value).toBe('B-1'));
+        await type('alpha', 'shelfCode', 'A-2');
+        await type('beta', 'shelfCode', 'B-2');
+        await render(['alpha']);
+        expect(drafts.isDirty).toBe(true);
+        expect(await save()).toBe(true);
+        expect(sent().map(([id]) => id)).toEqual(['alpha']);
+        expect(drafts.isDirty).toBe(false);
+    });
+
     it('loads the values of many Stores only when they are opened', async () => {
         const codes = Array.from({ length: 8 }, (_, index) => `store-${index}`);
         for (const code of codes) {

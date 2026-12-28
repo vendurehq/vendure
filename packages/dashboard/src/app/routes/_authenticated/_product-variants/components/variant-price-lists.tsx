@@ -1,6 +1,7 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { CardTable } from '@/vdb/components/ui/card.js';
 import {
@@ -70,8 +71,8 @@ export function VariantPriceListsAnchor({
 
 type Audiences = ReturnType<typeof usePriceAudiences>;
 
-/** The most Markets a price names before it counts the others. */
-const MAX_NAMED_MARKETS = 4;
+/** The most Markets or Stores a price names before it counts the others. */
+const MAX_NAMED_PLACES = 4;
 
 /** What a price shows, and what the operator may do with it, in the table or in the single field. */
 function usePriceEntry(editor: VariantPriceEditor, index: number, reach: MarketReach) {
@@ -89,7 +90,10 @@ function usePriceEntry(editor: VariantPriceEditor, index: number, reach: MarketR
     const allowed = editor.canEdit(list, minQuantity);
     // A change to the shared default reaches every Store without a price of its own, and one with
     // an unknown reach may too. Those take a click more. The Markets of any other price are beside it.
-    const shared = !reach.complete || (list.owner?.kind === 'GLOBAL' && reach.names.length > 1);
+    // A shop with one Store shares nothing.
+    const shared =
+        editor.context.stores.data?.totalItems !== 1 &&
+        (!reach.complete || (list.owner?.kind === 'GLOBAL' && reach.names.length > 1));
     const locked = shared && !!row.id && !editing;
     const displayFields =
         showFields ||
@@ -377,7 +381,7 @@ function SinglePriceEntry({
                     <PriceActions entry={entry}>
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>
-                                {list.owner && <ListOwner list={list} />} · {market} · <Trans>Public</Trans>
+                                {market} · <Trans>Public</Trans>
                             </DropdownMenuLabel>
                             {canLink && (
                                 <DropdownMenuItem
@@ -440,21 +444,40 @@ function MissingPrice({
     );
 }
 
-/** The Markets a price reaches, named up to a point, so that a shared price keeps to one line. */
-function ReachedMarkets({ group: { list, reach } }: Readonly<{ group: VariantPriceGroup }>) {
-    const { names, complete } = reach;
-    if (!names.length) {
-        if (isSharedDefault(list)) return <Trans>No Store uses this price</Trans>;
-        return complete ? <Trans>No matching Markets</Trans> : <Trans>Market coverage unknown</Trans>;
+/**
+ * The Markets or the Stores a price reaches, named up to a point, so that a shared price keeps to one
+ * line. Nothing when the row already names the only place.
+ */
+function useReach({ list, reach, places }: VariantPriceGroup, severalStores: boolean) {
+    const storeCodeLabel = useStoreCodeLabel();
+    if (!reach.names.length) {
+        if (isSharedDefault(list)) {
+            return severalStores ? <Trans>No Store uses this price</Trans> : null;
+        }
+        return reach.complete ? <Trans>No matching Markets</Trans> : <Trans>Market coverage unknown</Trans>;
     }
-    const named = names.slice(0, MAX_NAMED_MARKETS).join(', ');
-    const more = names.length - MAX_NAMED_MARKETS;
-    return more > 0 ? (
+    if (!places.names.length) {
+        return null;
+    }
+    const names = places.names.slice(0, MAX_NAMED_PLACES);
+    const named = names
+        .map(({ storeCode, marketCode }) =>
+            [storeCodeLabel(storeCode), marketCode].filter(Boolean).join(' · '),
+        )
+        .join(', ');
+    const more = places.total - names.length;
+    if (more <= 0) {
+        return named;
+    }
+    return (
         <>
-            {named} <Plural value={more} one="and # more Market" other="and # more Markets" />
+            {named}{' '}
+            {places.unit === 'STORES' ? (
+                <Plural value={more} one="and # more Store" other="and # more Stores" />
+            ) : (
+                <Plural value={more} one="and # more Market" other="and # more Markets" />
+            )}
         </>
-    ) : (
-        named
     );
 }
 
@@ -477,6 +500,11 @@ function ListName({
     const fixed = !percentage || quantities.some(row => row.type === 'FIXED_PRICE');
     // The shared default that no Store uses has nothing left to explain.
     const unused = isSharedDefault(list) && !reach.names.length;
+    const facts = [
+        useReach(group, severalStores),
+        fixed && !unused && <PriceListTaxBasis list={list} reach={reach} />,
+        percentage && <Trans>Discounts use the base price’s tax basis</Trans>,
+    ].filter(Boolean);
     return (
         <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-medium">
@@ -494,21 +522,16 @@ function ListName({
                     </StatusBadge>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground">
-                <ReachedMarkets group={group} />
-                {fixed && !unused && (
-                    <>
-                        {' · '}
-                        <PriceListTaxBasis list={list} reach={reach} />
-                    </>
-                )}
-                {percentage && (
-                    <>
-                        {' · '}
-                        <Trans>Discounts use the base price’s tax basis</Trans>
-                    </>
-                )}
-            </p>
+            {facts.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                    {facts.map((fact, i) => (
+                        <Fragment key={i}>
+                            {i > 0 && ' · '}
+                            {fact}
+                        </Fragment>
+                    ))}
+                </p>
+            )}
             {!reach.complete && !unused && (
                 <p className="text-xs text-muted-foreground">
                     <Trans>Check list settings for exact coverage.</Trans>
@@ -716,18 +739,15 @@ function PriceTable({
     view: ReturnType<typeof useVariantPriceGroups>;
 }>) {
     const { t } = useLingui();
-    const { groups, inheriting, severalStores, manyStores } = view;
+    const { groups, inheriting, changed, severalStores, manyStores } = view;
     const [showAll, setShowAll] = useState(false);
     const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-    const collapses = manyStores && !showAll;
-    const first = collapses ? groupsToShowFirst(groups, editor.rows, editor.failed) : groups;
+    const first = showAll ? groups : groupsToShowFirst(groups, changed, manyStores);
     // A row that was shown stays: a new price is no longer unusual once it is saved.
-    if (collapses && first.some(({ list }) => !shown.has(list.id))) {
+    if (first.some(({ list }) => !shown.has(list.id))) {
         setShown(new Set([...shown, ...first.map(({ list }) => list.id)]));
     }
-    const visible = collapses
-        ? groups.filter(group => first.includes(group) || shown.has(group.list.id))
-        : groups;
+    const visible = groups.filter(group => first.includes(group) || shown.has(group.list.id));
     const severalCurrencies = new Set(groups.map(({ list }) => list.currencyCode)).size > 1;
     const [onlyInheriting] = inheriting;
     const storePrice =
@@ -812,6 +832,11 @@ function PriceTable({
     );
 }
 
+/** The tax category under the prices. */
+function TaxCategoryField({ children }: Readonly<{ children: ReactNode }>) {
+    return <div className="w-48 **:data-[slot=select-trigger]:w-full">{children}</div>;
+}
+
 export function VariantPriceLists({
     editor,
     taxCategory,
@@ -832,26 +857,35 @@ export function VariantPriceLists({
                   readableList(list, editor.context.scope),
               ),
     );
+    // The tax category is a field of the variant, so it stays when the prices can't be shown.
+    const withTaxCategory = (state: ReactNode) => (
+        <div className="space-y-4">
+            {state}
+            <TaxCategoryField>{taxCategory}</TaxCategoryField>
+        </div>
+    );
     if (editor.changedScope && editor.isDirty) {
-        return (
+        return withTaxCategory(
             <ErrorState size="sm" title={t`Return to the previous scope to finish your price changes.`}>
                 <Button type="button" variant="outline" onClick={editor.cancel}>
                     <Trans>Discard price changes</Trans>
                 </Button>
-            </ErrorState>
+            </ErrorState>,
         );
     }
     if (entries.isError && !entries.data) {
-        return (
+        return withTaxCategory(
             <ErrorState
                 size="sm"
                 icon={<TriangleAlert />}
                 title={t`Could not load prices`}
                 onRetry={() => void entries.refetch()}
-            />
+            />,
         );
     }
-    if (editor.changedScope || entries.isLoading) return <LoadingState variant="spinner" />;
+    if (editor.changedScope || entries.isLoading) {
+        return withTaxCategory(<LoadingState variant="spinner" />);
+    }
     const canAdd = canReadLists && (editor.access.updateLists || editor.access.updateProducts);
     const [onlyGroup] = groups;
 
@@ -923,9 +957,7 @@ export function VariantPriceLists({
                         </Button>
                     )}
                 </div>
-                {!(onlyMarket && onlyGroup) && (
-                    <div className="w-48 **:data-[slot=select-trigger]:w-full">{taxCategory}</div>
-                )}
+                {!(onlyMarket && onlyGroup) && <TaxCategoryField>{taxCategory}</TaxCategoryField>}
             </div>
         </fieldset>
     );

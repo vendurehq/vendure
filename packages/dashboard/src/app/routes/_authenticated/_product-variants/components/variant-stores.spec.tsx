@@ -226,7 +226,7 @@ describe('VariantStores', () => {
     });
 
     it('names no Store in a shop with one, and shows its actions as buttons', async () => {
-        await render([{ code: 'alpha', status: 'PAUSED' }], { reasons: 'Why it does not sell' });
+        await render([{ code: 'alpha', status: 'PAUSED' }], { problems: 'Why it does not sell' });
         expect(row('alpha').textContent).toBe('PausedResumeUnlist');
         expect(container.textContent).toContain('Why it does not sell');
         await act(async () => {

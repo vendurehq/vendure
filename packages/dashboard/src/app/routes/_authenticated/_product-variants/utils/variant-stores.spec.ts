@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoreAvailability } from '../components/use-variant-availability.js';
 import type { AvailabilityOutcome } from '../components/variant-availability-model.js';
 
-import { getVariantStoreRow, storesToShowFirst } from './variant-stores.js';
+import { getMarketProblems, getVariantStoreRow, storesToShowFirst } from './variant-stores.js';
 
 function listing(
     id: string,
@@ -98,6 +98,18 @@ describe('getVariantStoreRow()', () => {
             checked({ de: purchasable, fr: outOfStock, it: outOfStock }),
         );
         expect(row.exceptions).toEqual([{ kind: 'pending', count: 2 }, outOfStock]);
+    });
+});
+
+describe('getMarketProblems()', () => {
+    it('has the Markets without stock or a price, and any other reason only when no Market sells', () => {
+        const outOfStock: AvailabilityOutcome = { kind: 'reason', reason: 'OUT_OF_STOCK' };
+        const left: AvailabilityOutcome = { kind: 'reason', reason: 'NOT_IN_MARKET' };
+        const problems = (outcomes: Record<string, AvailabilityOutcome>) =>
+            getMarketProblems(checked(outcomes).rows).map(({ market }) => market?.code);
+        expect(problems({ de: purchasable, fr: left, us: outOfStock })).toEqual(['us']);
+        expect(problems({ fr: left, us: { kind: 'no-sales-channel' } })).toEqual(['fr', 'us']);
+        expect(problems({ de: { kind: 'paused' } })).toEqual([]);
     });
 });
 

@@ -1090,12 +1090,14 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             await expect(noteItem(page).getByRole('button', { name: PROMPT })).toHaveCount(0);
             const note = async (code: string) => {
                 const row = block.getByTestId(`store-custom-fields-${code}`);
+                await expect(block.getByTestId(/^store-custom-fields-/).first()).toBeVisible();
                 if (!(await row.isVisible())) {
                     await block
                         .locator('..')
                         .getByRole('button', { name: /^Show all \d+ Stores$/ })
                         .click();
                 }
+                await expect(row).toBeVisible();
                 const showValues = row.getByRole('button', { name: `Show the values of ${code}` });
                 if (await showValues.isVisible()) {
                     await showValues.click();
