@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreMarketsTable } from '../../routes/_authenticated/_stores/components/store-markets-table.js';
 import { StoreSalesChannelsTable } from '../../routes/_authenticated/_stores/components/store-sales-channels-table.js';
 
-import { ReturnToVariant, StorePriceCoverage } from './store-market-setup.js';
+import { StorePriceCoverage } from './store-market-setup.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -89,12 +89,11 @@ describe('Store Market and channel settings', () => {
                         <I18nProvider i18n={i18n}>
                             <StoreMarketsTable
                                 storeId="7"
-                                defaultMarketId={de.id}
+                                defaultMarket={de}
                                 variantId="42"
                                 dashboardScope={dashboardScope}
                             />
                             <StoreSalesChannelsTable storeId="7" defaultMarket={de} variantId="42" />
-                            <ReturnToVariant variantId="42" />
                         </I18nProvider>
                     </QueryClientProvider>
                 </RouterContextProvider>,
