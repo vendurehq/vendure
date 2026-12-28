@@ -95,7 +95,7 @@ import {
 } from './product-variants.graphql.js';
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
-import { MAX_PLAIN_ROWS } from './utils/store-rows.js';
+import { hasSeveralStores, MAX_PLAIN_ROWS } from './utils/store-rows.js';
 import { getVariantPageScope } from './utils/variant-page-scope.js';
 import { savePricesThenVariant } from './utils/variant-price-save.js';
 import { getMarketProblems, storesToShowFirst } from './utils/variant-stores.js';
@@ -384,7 +384,7 @@ function ProductVariantForm() {
     const [priceTab, setPriceTab] = useState<'prices' | 'preview'>('prices');
     const [previewStoreId, setPreviewStoreId] = useState<string>();
     const variantStores = priceEditor.context.stores.data;
-    const severalStores = (variantStores?.totalItems ?? 0) > 1;
+    const severalStores = hasSeveralStores(variantStores);
     const sellingStores = (variantStores?.items ?? [])
         .filter(item => item.status !== 'NOT_LISTED')
         .map(item => item.store);

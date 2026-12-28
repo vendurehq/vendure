@@ -33,6 +33,7 @@ import {
     MAX_QUANTITY,
     type PriceRow,
 } from '../../../../common/prices/variant-prices.js';
+import { hasSeveralStores } from '../utils/store-rows.js';
 
 export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEditor }>) {
     const { t } = useLingui();
@@ -50,7 +51,7 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
     const valid = !!list && editor.canAdd(list, min, type);
     const allowPercentage = !!list && allowsPercentage(list);
     // A shop with one Store does not name it
-    const severalStores = editor.context.stores.data?.totalItems !== 1;
+    const severalStores = hasSeveralStores(editor.context.stores.data);
 
     function select(next: VariantPriceList | null) {
         setList(next);

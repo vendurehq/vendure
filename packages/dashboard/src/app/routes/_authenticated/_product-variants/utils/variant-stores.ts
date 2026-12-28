@@ -129,6 +129,10 @@ export function getVariantStoreRow(
  * The Stores to show, and to check, before the operator asks for the others: those with an
  * exception, then those that sell the variant, then the rest, up to {@link MAX_PLAIN_ROWS}.
  * Every Store with an exception is in it, however many there are.
+ *
+ * Only what the page knows without a check counts as an exception here: a paused listing, a missing
+ * price and a pending Seller listing. A check is a request per Store and runs only for the Stores on
+ * screen, so a Store that is out of stock, for example, is not moved up.
  */
 export function storesToShowFirst(
     listings: ProductVariantStoreListingRow[],

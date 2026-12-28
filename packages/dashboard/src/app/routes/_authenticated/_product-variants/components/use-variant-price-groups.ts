@@ -18,7 +18,7 @@ import {
     type MarketReach,
     type PriceRow,
 } from '../../../../common/prices/variant-prices.js';
-import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
+import { hasSeveralStores, MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 
 /** A price list on the variant page, with the variant's prices in it. */
 export interface VariantPriceGroup {
@@ -72,7 +72,7 @@ function reachedPlaces(
     { markets }: MarketReach,
     stores: PriceStores | undefined,
 ): ReachedPlaces {
-    const severalStores = stores?.totalItems !== 1;
+    const severalStores = hasSeveralStores(stores);
     if (severalStores && list.owner?.kind !== 'STORE') {
         const names = (stores?.items ?? []).flatMap(({ store }) => {
             const inCurrency = store.markets.items.filter(
@@ -96,7 +96,7 @@ function reachedPlaces(
     }
     const store = severalStores
         ? stores?.items.find(item => item.store.id === list.owner?.storeId)?.store
-        : stores.items[0]?.store;
+        : stores?.items[0]?.store;
     const named =
         store?.markets.totalItems === 1
             ? []
@@ -288,7 +288,7 @@ export function useVariantPriceGroups(editor: VariantPriceEditor) {
         inheriting: grouped.inheriting,
         /** The rows of the price editor that the operator is changing, by index. */
         changed,
-        severalStores: (stores?.totalItems ?? 0) > 1,
+        severalStores: hasSeveralStores(stores),
         manyStores: (stores?.totalItems ?? 0) > MAX_PLAIN_ROWS,
         /**
          * The Market of a shop with one Store, one Market and at most one price for the variant.

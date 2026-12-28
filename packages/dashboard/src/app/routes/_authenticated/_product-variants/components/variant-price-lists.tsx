@@ -44,6 +44,7 @@ import {
     readableList,
     type MarketReach,
 } from '../../../../common/prices/variant-prices.js';
+import { hasSeveralStores } from '../utils/store-rows.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
 import {
@@ -90,9 +91,10 @@ function usePriceEntry(editor: VariantPriceEditor, index: number, reach: MarketR
     const allowed = editor.canEdit(list, minQuantity);
     // A change to the shared default reaches every Store without a price of its own, and one with
     // an unknown reach may too. Those take a click more. The Markets of any other price are beside it.
-    // A shop with one Store shares nothing.
+    // A shop with one Store shares nothing. Without the Stores, the reach of a price is not known.
+    const { data: stores } = editor.context.stores;
     const shared =
-        editor.context.stores.data?.totalItems !== 1 &&
+        (!stores || hasSeveralStores(stores)) &&
         (!reach.complete || (list.owner?.kind === 'GLOBAL' && reach.names.length > 1));
     const locked = shared && !!row.id && !editing;
     const displayFields =
@@ -107,9 +109,7 @@ function usePriceEntry(editor: VariantPriceEditor, index: number, reach: MarketR
                 field !== '' &&
                 (!Array.isArray(field) || field.length > 0),
         );
-    const store = editor.context.stores.data?.items.find(
-        item => item.store.id === list.owner?.storeId,
-    )?.store;
+    const store = stores?.items.find(item => item.store.id === list.owner?.storeId)?.store;
     const ownerCode = store?.code ?? list.code;
     const { setFocus } = editor.form;
     useEffect(() => {
@@ -883,7 +883,8 @@ export function VariantPriceLists({
             />,
         );
     }
-    if (editor.changedScope || entries.isLoading) {
+    // The Stores decide which prices are shared and which places a price names
+    if (editor.changedScope || entries.isLoading || editor.context.stores.isLoading) {
         return withTaxCategory(<LoadingState variant="spinner" />);
     }
     const canAdd = canReadLists && (editor.access.updateLists || editor.access.updateProducts);
