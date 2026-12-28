@@ -76,10 +76,11 @@ export default defineConfig({
             // Layout shift specs (`e2e/layout-stability`): run with `bun run e2e:pw -- layout-stability`.
             name: 'layout-stability',
             testDir: './layout-stability',
-            // The sweep and the navigation baseline are surveys that never fail: run them on request only.
+            // The sweep and the two baselines are surveys that never fail: run them on request only.
             testIgnore: [
                 ...(process.env.LAYOUT_SWEEP ? [] : ['**/list-sweep.spec.ts']),
                 ...(process.env.NAVIGATION_SAMPLES ? [] : ['**/navigation-baseline.spec.ts']),
+                ...(process.env.VARIANT_TABLE_SAMPLES ? [] : ['**/variant-table-baseline.spec.ts']),
             ],
             use: {
                 ...devices['Desktop Chrome'],

@@ -37,7 +37,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getScopeCoverage } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -238,15 +238,20 @@ function ManageProductVariants() {
     const { t } = useLingui();
     const scopedApi = useScopedApi();
     const localQueryKey = useLocalScope()?.queryKey;
+    const queryClient = useQueryClient();
     const [optionCellState, setOptionCellState] = useState<Record<string, OptionCellState>>({});
     // Synchronous mirror of `optionCellState`: reads inside an event handler (building
     // the payload, the duplicate pre-check) must see in-flight overlays set earlier in
     // the same tick, before React has re-rendered with the new state.
     const optionCellStateRef = useRef<Record<string, OptionCellState>>({});
-    // Monotonic request token per cell. A handler only applies its state changes while
+    const lastTokenRef = useRef(0);
+    // The latest request token per cell. A handler only applies its state changes while
     // its token is still the latest for that cell, so an older overlapping request can
     // never revert or overwrite a newer selection.
     const requestTokenRef = useRef<Record<string, number>>({});
+    // The token of the newest accepted request per scope and variant. A response has the options
+    // of all groups, so an older one must not replace those of a newer one, also from another cell.
+    const savedTokenRef = useRef<Record<string, number>>({});
 
     // Single writer for both the ref mirror and React state so they never diverge.
     const updateCellState = (
@@ -325,7 +330,7 @@ function ManageProductVariants() {
     // dropped so the select reverts to the server value and the reason is surfaced.
     const assignOptionToVariant = async (variant: Variant, groupId: string, optionId: string) => {
         const cellKey = getCellKey(variant.id, groupId);
-        const token = (requestTokenRef.current[cellKey] ?? 0) + 1;
+        const token = ++lastTokenRef.current;
         requestTokenRef.current[cellKey] = token;
         const isCurrent = () => requestTokenRef.current[cellKey] === token;
 
@@ -351,8 +356,10 @@ function ManageProductVariants() {
             return;
         }
 
+        let saved: ResultOf<typeof updateProductVariantDocument>['updateProductVariant'];
         try {
-            await updateVariantMutation.mutateAsync({ input: { id: variant.id, optionIds } });
+            const result = await updateVariantMutation.mutateAsync({ input: { id: variant.id, optionIds } });
+            saved = result.updateProductVariant;
         } catch (error) {
             // Only revert if this request is still the latest for the cell; a newer
             // selection must not be clobbered by an older request's failure.
@@ -365,8 +372,31 @@ function ManageProductVariants() {
             return;
         }
 
+        // Store the saved options at once: a newer selection that the server refuses reverts to
+        // them, also when the refetch is slow or fails.
+        const savedKey = `${localQueryKey}:${saved.id}`;
+        if (token > (savedTokenRef.current[savedKey] ?? 0)) {
+            savedTokenRef.current[savedKey] = token;
+            queryClient.setQueryData<ResultOf<typeof productDetailWithVariantsDocument>>(
+                getQueryKey(id, localQueryKey),
+                data =>
+                    data?.product
+                        ? {
+                              ...data,
+                              product: {
+                                  ...data.product,
+                                  variants: data.product.variants.map(v =>
+                                      v.id === saved.id ? { ...v, options: saved.options } : v,
+                                  ),
+                              },
+                          }
+                        : data,
+            );
+        }
+
         // A newer selection superseded this one while it was in flight — leave its state.
         if (!isCurrent()) {
+            void refetch();
             return;
         }
         updateCellState(prev => ({ ...prev, [cellKey]: { value: optionId, status: 'success' } }));
