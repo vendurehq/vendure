@@ -36,7 +36,6 @@ function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
     });
     const shown = prices.slice(0, MAX_CURRENCIES);
     const hiddenCount = prices.length - shown.length;
-    const missingCurrencies = missing.join(', ');
     if (prices.length === 0 && missing.length === 0) {
         return <span className="text-muted-foreground">—</span>;
     }
@@ -55,7 +54,7 @@ function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
             )}
             {missing.length > 0 && (
                 <StatusBadge tone="warning" appearance="icon">
-                    <Trans>Missing {missingCurrencies}</Trans>
+                    <Trans>Missing {missing.join(', ')}</Trans>
                 </StatusBadge>
             )}
         </span>

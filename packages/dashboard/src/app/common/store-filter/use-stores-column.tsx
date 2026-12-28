@@ -1,8 +1,8 @@
 import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { useMemo } from 'react';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { type ReactNode, useMemo } from 'react';
 
 import { type RowStoreCellProps, useRowStoreLabels } from './use-row-store-labels.js';
 
@@ -22,7 +22,7 @@ function StoresCell({ row, table }: Readonly<RowStoreCellProps<StoresRow>>) {
     const storeIds = row.original.storeIds ?? [];
     const labelFor = useRowStoreLabels(table, getNamedStoreIds);
 
-    let label: string;
+    let label: ReactNode;
     if (storeIds.length === 0) {
         label = t`No Store`;
     } else if (storeIds.length >= storeCount) {
@@ -30,7 +30,7 @@ function StoresCell({ row, table }: Readonly<RowStoreCellProps<StoresRow>>) {
     } else if (storeIds.length <= MAX_NAMES) {
         label = storeIds.map(labelFor).join(', ');
     } else {
-        label = t`${storeIds.length} Stores`;
+        label = <Plural value={storeIds.length} one="# Store" other="# Stores" />;
     }
     return <span className="text-muted-foreground">{label}</span>;
 }

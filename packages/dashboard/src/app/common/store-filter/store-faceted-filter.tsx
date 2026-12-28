@@ -108,7 +108,7 @@ export function StoreFacetedFilter<TData, TValue>({
             loadingLabel={t`Loading...`}
         >
             <ComboboxContent anchor={anchor} finalFocus={facetedFilterFinalFocus(anchor)}>
-                <ComboboxInput aria-label={title} placeholder={t`Search Stores...`} showTrigger={false} />
+                <ComboboxInput aria-label={title} placeholder={t`Search Stores…`} showTrigger={false} />
                 <ComboboxEmpty>
                     <Trans>No results found</Trans>
                 </ComboboxEmpty>

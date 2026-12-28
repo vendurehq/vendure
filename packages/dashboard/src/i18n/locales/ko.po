@@ -1153,6 +1153,8 @@ msgid "Default billing"
 msgstr ""
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -1160,7 +1162,7 @@ msgstr ""
 #: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
-msgstr ""
+msgstr "모든 스토어"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -2469,6 +2471,7 @@ msgstr ""
 msgid "Successfully created collection"
 msgstr "컬렉션이 생성되었습니다"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -2479,7 +2482,6 @@ msgstr "컬렉션이 생성되었습니다"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
@@ -2768,6 +2770,7 @@ msgstr ""
 msgid "Search facets..."
 msgstr ""
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -3508,8 +3511,8 @@ msgid "Filters"
 msgstr "필터"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-msgid "Price with tax"
-msgstr ""
+#~ msgid "Price with tax"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Select variant"
@@ -3999,6 +4002,10 @@ msgstr "{0}(으)로 전환"
 msgid "Tax Categories"
 msgstr ""
 
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "No Store"
+msgstr "스토어 없음"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
 msgstr "비공개 컬렉션은 상점에 표시되지 않습니다"
@@ -4149,6 +4156,9 @@ msgstr "환불 사유가 필요합니다"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Unknown"
 msgstr ""
@@ -4307,6 +4317,10 @@ msgstr "컬렉션 이름으로 필터"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Note added"
 msgstr "메모가 추가되었습니다"
+
+#: src/app/common/prices/use-base-prices-column.tsx
+#~ msgid "Missing {missingCurrencies}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Select quantities to fulfill and configure the fulfillment handler"
@@ -5283,6 +5297,7 @@ msgstr ""
 msgid "Price list access is required to add prices."
 msgstr "가격을 추가하려면 가격표 접근 권한이 필요합니다."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Search Stores…"
 msgstr "스토어 검색…"
@@ -5555,6 +5570,11 @@ msgstr "새 상품"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "새 에셋"
+
+#. placeholder {0}: storeIds.length
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "{0, plural, one {# Store} other {# Stores}}"
+msgstr "{0, plural, other {스토어 #개}}"
 
 #: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
@@ -7506,8 +7526,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "판매 스토어"
+#~ msgid "Sold in"
+#~ msgstr "판매 스토어"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8116,6 +8136,7 @@ msgstr "검색 결과가 없습니다."
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-filter/use-store-filter.ts
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8189,6 +8210,7 @@ msgid "API key rotated successfully"
 msgstr "API 키가 교체되었습니다"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -8196,7 +8218,7 @@ msgstr "API 키가 교체되었습니다"
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
-msgstr ""
+msgstr "스토어"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -8987,6 +9009,7 @@ msgstr "태그"
 msgid "Remove price"
 msgstr "가격 삭제"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -9154,8 +9177,8 @@ msgstr "이 마켓에서 판매하는 판매 채널이 없으므로 확인할 �
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Stock levels"
-msgstr "재고 수준"
+#~ msgid "Stock levels"
+#~ msgstr "재고 수준"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 #~ msgid "Only the first {MAX_STORES} Stores were checked."
@@ -10656,7 +10679,7 @@ msgstr "스토어"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Stores"
-msgstr ""
+msgstr "스토어"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11187,6 +11210,7 @@ msgstr ""
 msgid "Successfully updated administrator"
 msgstr "관리자가 업데이트되었습니다"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -11370,7 +11394,6 @@ msgstr "옵션 값이 추가되었습니다"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
@@ -11783,6 +11806,8 @@ msgid "Add Country"
 msgstr "국가 추가"
 
 #. placeholder {0}: exception.currencyCode
+#. placeholder {0}: missing.join(', ')
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Missing {0}"
 msgstr "{0} 누락"
@@ -12162,6 +12187,10 @@ msgstr "판매자 주문"
 msgid "New facet"
 msgstr "새 속성"
 
+#: src/app/common/store-filter/use-stores-column.tsx
+#~ msgid "{0} Stores"
+#~ msgstr ""
+
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
@@ -12494,8 +12523,8 @@ msgstr "수량 구간 추가"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Pick a Store to see stock"
-msgstr ""
+#~ msgid "Pick a Store to see stock"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -12659,7 +12688,6 @@ msgid "greater than or equal"
 msgstr "이상"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "구매 가능 상태를 보려면 스토어를 선택하세요"
 
@@ -13152,6 +13180,7 @@ msgid "Add payment to order"
 msgstr "주문에 결제 추가"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "로딩 중..."

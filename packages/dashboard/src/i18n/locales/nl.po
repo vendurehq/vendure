@@ -1162,6 +1162,8 @@ msgid "Default billing"
 msgstr ""
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -1169,7 +1171,7 @@ msgstr ""
 #: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
-msgstr ""
+msgstr "Alle winkels"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -2478,6 +2480,7 @@ msgstr ""
 msgid "Successfully created collection"
 msgstr "Collectie succesvol aangemaakt"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -2488,7 +2491,6 @@ msgstr "Collectie succesvol aangemaakt"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
@@ -2777,6 +2779,7 @@ msgstr ""
 msgid "Search facets..."
 msgstr "Facetten zoeken..."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -3517,8 +3520,8 @@ msgid "Filters"
 msgstr "Filters"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-msgid "Price with tax"
-msgstr ""
+#~ msgid "Price with tax"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Select variant"
@@ -4008,6 +4011,10 @@ msgstr "Overgaan naar {0}"
 msgid "Tax Categories"
 msgstr ""
 
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "No Store"
+msgstr "Geen winkel"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
 msgstr "Privécollecties zijn niet zichtbaar in de winkel"
@@ -4158,6 +4165,9 @@ msgstr "Een reden voor de restitutie is vereist"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Unknown"
 msgstr ""
@@ -4316,6 +4326,10 @@ msgstr "Filteren op collectienaam"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Note added"
 msgstr "Notitie toegevoegd"
+
+#: src/app/common/prices/use-base-prices-column.tsx
+#~ msgid "Missing {missingCurrencies}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Select quantities to fulfill and configure the fulfillment handler"
@@ -5292,6 +5306,7 @@ msgstr ""
 msgid "Price list access is required to add prices."
 msgstr "Om prijzen toe te voegen heb je toegang tot prijslijsten nodig."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Search Stores…"
 msgstr "Winkels zoeken…"
@@ -5564,6 +5579,11 @@ msgstr "Nieuw product"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "Nieuw bestand"
+
+#. placeholder {0}: storeIds.length
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "{0, plural, one {# Store} other {# Stores}}"
+msgstr "{0, plural, one {# winkel} other {# winkels}}"
 
 #: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
@@ -7518,8 +7538,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "Verkocht in"
+#~ msgid "Sold in"
+#~ msgstr "Verkocht in"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8131,6 +8151,7 @@ msgstr "Geen resultaten gevonden."
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-filter/use-store-filter.ts
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8207,6 +8228,7 @@ msgid "API key rotated successfully"
 msgstr "API Key succesvol geroteerd"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -8214,7 +8236,7 @@ msgstr "API Key succesvol geroteerd"
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
-msgstr ""
+msgstr "Winkels"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -9011,6 +9033,7 @@ msgstr "Tags"
 msgid "Remove price"
 msgstr "Prijs verwijderen"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -9178,8 +9201,8 @@ msgstr "Geen verkoopkanaal verkoopt in deze markt, dus er zijn geen kopersprijze
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Stock levels"
-msgstr "Voorraadniveaus"
+#~ msgid "Stock levels"
+#~ msgstr "Voorraadniveaus"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 #~ msgid "Only the first {MAX_STORES} Stores were checked."
@@ -10689,7 +10712,7 @@ msgstr "Winkel"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Stores"
-msgstr ""
+msgstr "Winkels"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11235,6 +11258,7 @@ msgstr ""
 msgid "Successfully updated administrator"
 msgstr "Beheerder succesvol bijgewerkt"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -11418,7 +11442,6 @@ msgstr "Optiewaarde succesvol toegevoegd"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
@@ -11834,6 +11857,8 @@ msgid "Add Country"
 msgstr "Land toevoegen"
 
 #. placeholder {0}: exception.currencyCode
+#. placeholder {0}: missing.join(', ')
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Missing {0}"
 msgstr "{0} ontbreekt"
@@ -12219,6 +12244,10 @@ msgstr "Verkopersbestelling"
 msgid "New facet"
 msgstr "Nieuw facet"
 
+#: src/app/common/store-filter/use-stores-column.tsx
+#~ msgid "{0} Stores"
+#~ msgstr ""
+
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
@@ -12551,8 +12580,8 @@ msgstr "Staffel toevoegen"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Pick a Store to see stock"
-msgstr ""
+#~ msgid "Pick a Store to see stock"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -12716,7 +12745,6 @@ msgid "greater than or equal"
 msgstr "groter dan of gelijk aan"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "Kies een winkel om te zien of deze te koop is"
 
@@ -13209,6 +13237,7 @@ msgid "Add payment to order"
 msgstr "Betaling toevoegen aan bestelling"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "Laden..."
