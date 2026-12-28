@@ -7640,6 +7640,11 @@ export type Query = {
    */
   salesChannels: SalesChannelList;
   scheduledTasks: Array<ScheduledTask>;
+  /**
+   * The number of Stores, Markets and other entities which the active administrator can see, so that a
+   * client can leave out what an install does not use. Every administrator can read it. Since 4.0.0
+   */
+  scopeSummary: ScopeSummary;
   search: SearchResponse;
   seller?: Maybe<Seller>;
   sellers: SellerList;
@@ -8625,6 +8630,42 @@ export type ScheduledTask = {
   schedule: Scalars['String']['output'];
   scheduleDescription: Scalars['String']['output'];
   timezone?: Maybe<Scalars['String']['output']>;
+};
+
+/**
+ * How much the active administrator can see of each entity. A count is 0 without the permission to read
+ * the entity, so 0 can also mean that there are some which the administrator can't see.
+ *
+ * Since 4.0.0
+ */
+export type ScopeSummary = {
+  __typename?: 'ScopeSummary';
+  /** The distinct currencies of the Markets of `marketCount` */
+  currencyCount: Scalars['Int']['output'];
+  /**
+   * The Markets of the request's Store, or without one those of every Store of `storeCount`. In a Seller
+   * context, the Markets of the Stores the Seller sells in, which need the ReadPriceList permission.
+   */
+  marketCount: Scalars['Int']['output'];
+  /**
+   * The PriceLists of `priceLists` without those which Vendure creates for the base prices: the base lists
+   * and the global default lists. Needs the ReadCatalog or ReadPriceList permission in the scope of the
+   * request.
+   */
+  priceListCount: Scalars['Int']['output'];
+  /**
+   * The SalesChannels of the request's Store, or without one those of every Store. Counts only the Stores
+   * in which the administrator holds the ReadSettings or ReadSalesChannel permission. 0 in a Seller
+   * context.
+   */
+  salesChannelCount: Scalars['Int']['output'];
+  /**
+   * The Sellers for which the administrator holds the ReadSeller permission, whatever the scope of the
+   * request. A permission in a Store counts none.
+   */
+  sellerCount: Scalars['Int']['output'];
+  /** The Stores the administrator holds any permission in, whatever the scope of the request, as in `stores` */
+  storeCount: Scalars['Int']['output'];
 };
 
 export type SearchInput = {
