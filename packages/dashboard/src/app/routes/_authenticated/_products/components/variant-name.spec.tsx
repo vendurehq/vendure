@@ -22,16 +22,22 @@ import { ProductVariantsTable } from './product-variants-table.js';
 
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-detail' }) }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
-    useScope: () => ({ scope: { kind: 'GLOBAL' }, coverage: { global: false, storeIds: [], sellerIds: [] } }),
+    useScope: () => ({
+        scope: { kind: 'GLOBAL' },
+        coverage: { global: false, storeIds: [], sellerIds: [] },
+        stores: { items: [], totalItems: 1, isLoading: false },
+        sellers: { items: [], totalItems: 0 },
+    }),
 }));
-// The table and the list pick their Store in their own scope
+// The table and the list filter by Store in their own scope
 vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
     ...(await importOriginal()),
     LocalScopeProvider: ({ children }: { children: unknown }) => children,
 }));
 // The list renders outside a route match, where the `store` search param cannot be read
 vi.mock('../../../../common/store-search-scope.js', () => ({
-    StoreSearchScope: ({ children }: { children: unknown }) => children,
+    useStoreSearchScope: () => undefined,
+    useSetStoreSearch: () => () => undefined,
     useLocalStoreSearch: () => undefined,
 }));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));

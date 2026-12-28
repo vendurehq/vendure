@@ -2,15 +2,18 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
-import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
-import { useMemo } from 'react';
 
 import { ListingStatusActions } from '../../../common/listings/listing-status-actions.js';
 import { ListingStatusBadge } from '../../../common/listings/listing-status-badge.js';
-import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
+import {
+    type RowStoreCellProps,
+    useRowStoreLabels,
+} from '../../../common/store-filter/use-row-store-labels.js';
+import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import { NewListingDialog } from './components/new-listing-dialog.js';
@@ -24,36 +27,30 @@ export const Route = createFileRoute('/_authenticated/_listings/listings')({
     loader: () => ({ breadcrumb: () => <Trans>Listings</Trans> }),
 });
 
-/** The Listings page works in the Store of its `store` search param, which its Store picker sets. */
+/** The Listings page works in the Store of its `store` search param, which its Store filter sets. */
 function ListingsPage() {
     return (
-        <StoreSearchScope>
+        <StoreSearchFilterScope>
             <ListingList />
-        </StoreSearchScope>
+        </StoreSearchFilterScope>
     );
 }
 
-function BatchedStoreCell({
-    storeId,
-    pageStoreIdsKey,
-    hasStoreAccess,
-}: Readonly<{ storeId: string; pageStoreIdsKey: string; hasStoreAccess: boolean }>) {
-    const scopes = useMemo(
-        () =>
-            hasStoreAccess && pageStoreIdsKey
-                ? pageStoreIdsKey.split(',').map(id => ({ kind: 'STORE' as const, storeId: id }))
-                : [],
-        [hasStoreAccess, pageStoreIdsKey],
-    );
-    const { labelFor } = useScopeLabels(scopes);
-    return <span>{labelFor({ kind: 'STORE', storeId })}</span>;
+const getListingStoreIds = ({ storeId }: { storeId: string }) => [storeId];
+
+function ListingStoreCell({ row, table }: Readonly<RowStoreCellProps<{ storeId: string }>>) {
+    const { scopes } = useAuth();
+    // A Seller without a role in a Store cannot read its name
+    const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
+    const labelFor = useRowStoreLabels(table, getListingStoreIds, { enabled: hasStoreAccess });
+    return <span>{labelFor(row.original.storeId)}</span>;
 }
 
 function ListingList() {
     const { t } = useLingui();
+    const storeFilter = useStoreFilter();
     const {
         isSellerScope,
-        hasStoreAccess,
         showPendingPreset,
         showSellerColumn,
         showStoreColumn,
@@ -83,7 +80,7 @@ function ListingList() {
             listQuery={listingsListDocument}
             route={Route}
             defaultSort={[{ id: 'updatedAt', desc: true }]}
-            transformVariables={transformVariables}
+            transformVariables={variables => transformVariables(storeFilter.transformVariables(variables))}
             transformQueryKey={queryKey => [...queryKey, pendingOnly, isSellerScope]}
             setTableOptions={options => ({
                 ...options,
@@ -134,25 +131,9 @@ function ListingList() {
                 storeId: {
                     header: () => <Trans>Store</Trans>,
                     meta: { width: '10rem' },
-                    cell: ({ row, table }) => {
-                        const pageStoreIdsKey = Array.from(
-                            new Set(
-                                table
-                                    .getRowModel()
-                                    .rows.map(r => r.original.storeId)
-                                    .filter((id): id is string => !!id),
-                            ),
-                        )
-                            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-                            .join(',');
-                        return (
-                            <BatchedStoreCell
-                                storeId={row.original.storeId}
-                                pageStoreIdsKey={pageStoreIdsKey}
-                                hasStoreAccess={hasStoreAccess}
-                            />
-                        );
-                    },
+                    // The Store filter picks a Store by its name. A Seller has no Store filter.
+                    enableColumnFilter: isSellerScope,
+                    cell: ListingStoreCell,
                 },
                 status: {
                     header: () => <Trans>Status</Trans>,
@@ -161,6 +142,7 @@ function ListingList() {
                 },
             }}
             additionalColumns={{
+                ...storeFilter.additionalColumns,
                 actions: {
                     header: () => <Trans>Actions</Trans>,
                     meta: { dependencies: ['status', 'storeId', 'sellerId'], width: '12rem' },
@@ -190,6 +172,7 @@ function ListingList() {
                 storeId: true,
             }}
             facetedFilters={{
+                ...storeFilter.facetedFilters,
                 status: {
                     title: t`Status`,
                     options: [
@@ -200,9 +183,6 @@ function ListingList() {
                 },
             }}
         >
-            <ActionBarItem itemId="store-picker">
-                <ScopeStorePicker />
-            </ActionBarItem>
             {showPendingPreset ? (
                 <ActionBarItem itemId="pending-preset-button">
                     <Button

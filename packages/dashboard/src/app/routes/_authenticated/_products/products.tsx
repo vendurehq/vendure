@@ -12,6 +12,8 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -19,8 +21,11 @@ import { ListRestart, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 
-import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
-import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { hiddenFilterColumn } from '../../../common/list-filter.js';
+import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
+import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
+import { useStoresColumn } from '../../../common/store-filter/use-stores-column.js';
+import { useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import {
@@ -46,7 +51,7 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
     return <IdentifierDisplay value={getValue() as string} />;
 }
 
-/** The link to a product. With a Store picked, it carries that Store, and the product opens in it. */
+/** The link to a product. With a Store filter, it carries that Store, and the product opens in it. */
 function ProductNameCell({ row }: Readonly<{ row: { original: { id: string; name: string } } }>) {
     const storeSearch = useLocalStoreSearch();
     return <DetailPageButton id={row.original.id} label={row.original.name} search={storeSearch} />;
@@ -56,20 +61,25 @@ function ProductNameCell({ row }: Readonly<{ row: { original: { id: string; name
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
 
-/** The product list works in the Store of its `store` search param, which its "Sold in" picker sets. */
+/** The product list works in the Store of its `store` search param, which its Store filter sets. */
 function ProductListPage() {
     return (
-        <StoreSearchScope>
+        <StoreSearchFilterScope>
             <ProductList />
-        </StoreSearchScope>
+        </StoreSearchFilterScope>
     );
 }
 
 function ProductList() {
     const owner = useOwnerColumn();
+    const storeFilter = useStoreFilter();
+    const stores = useStoresColumn();
+    // With one Store and no Sellers, every product has the same owner. The column can still be added.
+    const severalStores = useStoreCount() > 1;
+    const hasSeveralOwners = severalStores || useScope().sellers.totalItems > 0;
     const { t } = useLingui();
-    // Links to a product, or to a new product, carry the picked Store. The product opens and is
-    // created in that Store.
+    // Links to a product, or to a new product, carry the Store of the filter. The product opens and
+    // is created in that Store.
     const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
@@ -107,6 +117,7 @@ function ProductList() {
             skeletonCells={{ featuredAsset: thumbnail }}
             customizeColumns={{
                 ...owner.customizeColumns,
+                ...stores.customizeColumns,
                 featuredAsset: {
                     meta: { width: '5.5rem' },
                     // Without an image, the placeholder keeps the row as tall as a row with one.
@@ -139,17 +150,15 @@ function ProductList() {
                     : {};
             }}
             additionalColumns={{
+                ...storeFilter.additionalColumns,
                 ...owner.additionalColumns,
-                facetValueId: {
-                    header: '',
-                    cell: () => null,
-                    enableSorting: false,
-                    enableHiding: false,
-                    enableColumnFilter: false,
-                },
+                facetValueId: hiddenFilterColumn,
             }}
-            transformVariables={owner.transformVariables}
+            transformVariables={variables =>
+                owner.transformVariables(storeFilter.transformVariables(variables))
+            }
             facetedFilters={{
+                ...storeFilter.facetedFilters,
                 ...owner.facetedFilters,
                 facetValueId: {
                     title: t`Facet values`,
@@ -158,7 +167,8 @@ function ProductList() {
             }}
             defaultSort={[{ id: 'updatedAt', desc: true }]}
             defaultVisibility={{
-                ...owner.defaultVisibility,
+                ...(hasSeveralOwners ? owner.defaultVisibility : {}),
+                ...stores.defaultVisibility,
                 name: true,
                 featuredAsset: true,
                 slug: true,
@@ -191,9 +201,6 @@ function ProductList() {
                 [{ component: DeleteProductsBulkAction }],
             ]}
         >
-            <ActionBarItem itemId="store-picker">
-                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
-            </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
                 <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />

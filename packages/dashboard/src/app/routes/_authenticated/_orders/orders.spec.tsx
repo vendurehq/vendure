@@ -9,10 +9,8 @@ const mocks = vi.hoisted(() => ({
         | undefined
         | { scope: unknown; onScopeChange: (scope: { kind: string; storeId?: string }) => void },
     listPage: undefined as undefined | Record<string, any>,
-    storePicker: undefined as undefined | Record<string, any>,
-    setScope: vi.fn(),
     scope: { kind: 'GLOBAL' } as undefined | { kind: string; storeId?: string; sellerId?: string },
-    coverage: { global: true, storeIds: [] as string[], sellerIds: [] as string[] },
+    storeCount: 2,
     permissions: ['ReadOrder', 'ReadSettings'],
 }));
 
@@ -47,12 +45,6 @@ vi.mock('@/vdb/framework/page/list-page.js', () => ({
 vi.mock('@/vdb/framework/layout-engine/action-bar-item-wrapper.js', () => ({
     ActionBarItem: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/vdb/components/shared/store-selector.js', () => ({
-    StoreSelector: (props: Record<string, unknown>) => {
-        mocks.storePicker = props;
-        return null;
-    },
-}));
 vi.mock('@/vdb/components/shared/store-picker-dialog.js', () => ({ StorePickerDialog: () => null }));
 vi.mock('./hooks/use-create-draft-order.js', () => ({
     useCreateDraftOrder: () => ({ create: vi.fn(), isPickingStore: false, isPending: false }),
@@ -60,9 +52,9 @@ vi.mock('./hooks/use-create-draft-order.js', () => ({
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: mocks.scope,
-        coverage: mocks.coverage,
-        canUseGlobal: mocks.coverage.global,
-        setScope: mocks.setScope,
+        coverage: { global: true, storeIds: [], sellerIds: [] },
+        canUseGlobal: true,
+        stores: { items: [], totalItems: mocks.storeCount, isLoading: false },
     }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
@@ -98,10 +90,8 @@ describe('the order list', () => {
     beforeEach(() => {
         mocks.search = {};
         mocks.navigate.mockReset();
-        mocks.setScope.mockReset();
-        mocks.storePicker = undefined;
         mocks.scope = { kind: 'GLOBAL' };
-        mocks.coverage = { global: true, storeIds: [], sellerIds: [] };
+        mocks.storeCount = 2;
         mocks.permissions = ['ReadOrder', 'ReadSettings'];
     });
 
@@ -110,65 +100,55 @@ describe('the order list', () => {
         [{ store: 'all' }, { kind: 'GLOBAL' }],
         [{}, undefined],
     ])('works in the scope of %o', async (search, scope) => {
+        mocks.scope = { kind: 'STORE', storeId: '1' };
         mocks.search = search;
         await renderPage();
         expect(mocks.provider?.scope).toEqual(scope);
     });
 
-    it('keeps the Store picked in the URL, and goes back to the first page', async () => {
+    it('keeps the Store of the filter in the URL, and goes back to the first page', async () => {
         await renderPage();
-        mocks.provider?.onScopeChange({ kind: 'STORE', storeId: '3' });
-        mocks.provider?.onScopeChange({ kind: 'GLOBAL' });
+        const { onChange } = mocks.listPage!.facetedFilters.storeFilter.control;
+        onChange(['3']);
+        onChange(undefined);
         const searchOf = (call: number) =>
             mocks.navigate.mock.calls[call][0].search({ page: 4, sort: 'code' });
         expect(searchOf(0)).toEqual({ page: undefined, sort: 'code', store: '3' });
-        expect(searchOf(1)).toEqual({ page: undefined, sort: 'code', store: 'all' });
+        expect(searchOf(1)).toEqual({ page: undefined, sort: 'code', store: undefined });
     });
 
-    it('offers "All Stores" to an administrator who can work globally', async () => {
+    const storeFilterOf = () => mocks.listPage?.facetedFilters.storeFilter;
+    const isStoreColumnVisible = () =>
+        mocks.listPage?.setTableOptions({ state: { columnVisibility: { storeId: true } } }).state
+            .columnVisibility.storeId;
+
+    it('filters by Store and shows the Store of each order in a list of several Stores', async () => {
+        await renderPage();
+        expect(storeFilterOf().control.value).toBeUndefined();
+        expect(isStoreColumnVisible()).toBe(true);
+    });
+
+    it('has neither a Store filter nor a Store column with one Store', async () => {
+        mocks.storeCount = 1;
+        await renderPage();
+        expect(storeFilterOf()).toBeUndefined();
+        expect(isStoreColumnVisible()).toBe(false);
+        expect(mocks.listPage?.customizeColumns.storeId.enableHiding).toBe(false);
+    });
+
+    it('has no Store column in a list of the orders of one Store', async () => {
         mocks.scope = { kind: 'STORE', storeId: '2' };
         await renderPage();
-        expect(mocks.storePicker?.value).toBe('2');
-        expect(mocks.storePicker?.allStores.selected).toBe(false);
-        mocks.storePicker?.onChange('3');
-        mocks.storePicker?.allStores.onSelect();
-        expect(mocks.setScope.mock.calls).toEqual([[{ kind: 'STORE', storeId: '3' }], [{ kind: 'GLOBAL' }]]);
-    });
-
-    it('shows "All Stores" as picked in the global scope', async () => {
-        await renderPage();
-        expect(mocks.storePicker?.value).toBeUndefined();
-        expect(mocks.storePicker?.allStores.selected).toBe(true);
-    });
-
-    // A loading scope covers no orders yet: it is not "All Stores"
-    it('shows neither a Store nor "All Stores" as picked while the scope loads', async () => {
-        mocks.scope = undefined;
-        await renderPage();
-        expect(mocks.storePicker?.value).toBeUndefined();
-        expect(mocks.storePicker?.allStores.selected).toBe(false);
+        expect(storeFilterOf()).toBeDefined();
+        expect(isStoreColumnVisible()).toBe(false);
     });
 
     // OSS-2005 — a Seller lists their own orders, as on the Products list
-    it('has no Store picker in a Seller scope', async () => {
+    it('has a Store column and no Store filter in a Seller scope', async () => {
         mocks.scope = { kind: 'SELLER', sellerId: '4' };
         await renderPage();
-        expect(mocks.storePicker).toBeUndefined();
-    });
-
-    it('offers Stores only to an administrator of several Stores', async () => {
-        mocks.scope = { kind: 'STORE', storeId: '2' };
-        mocks.coverage = { global: false, storeIds: ['2', '3'], sellerIds: [] };
-        await renderPage();
-        expect(mocks.storePicker?.value).toBe('2');
-        expect(mocks.storePicker?.allStores).toBeUndefined();
-    });
-
-    it('has no Store picker for an administrator of one Store', async () => {
-        mocks.scope = { kind: 'STORE', storeId: '2' };
-        mocks.coverage = { global: false, storeIds: ['2'], sellerIds: [] };
-        await renderPage();
-        expect(mocks.storePicker).toBeUndefined();
+        expect(storeFilterOf()).toBeUndefined();
+        expect(isStoreColumnVisible()).toBe(true);
     });
 
     it('hides the Sales Channel column from an administrator who cannot read Sales Channels', async () => {
@@ -183,7 +163,7 @@ describe('the order list', () => {
         expect(options.state.columnVisibility.salesChannelId).toBe(false);
     });
 
-    // The Store column is hidden by default, and its visibility is a setting of each administrator
+    // The Store column shows only in a list of several Stores, and an administrator can hide it
     it.each(['code', 'customer'])(
         'reads the Store of each order for its %s link, with the Store column hidden',
         async column => {

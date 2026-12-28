@@ -20,6 +20,7 @@ export const productListDocument = graphql(`
                     storeId
                     sellerId
                 }
+                storeIds
                 description
             }
             totalItems
@@ -99,10 +100,16 @@ export const productVariantListDocument = graphql(
                     currencyCode
                     price
                     priceWithTax
+                    basePriceSummaries {
+                        currencyCode
+                        price
+                        storeId
+                    }
                     stockLevels {
                         stockOnHand
                         stockAllocated
                     }
+                    storeIds
                 }
                 totalItems
             }

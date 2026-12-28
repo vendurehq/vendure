@@ -1,0 +1,95 @@
+import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
+import { Trans } from '@lingui/react/macro';
+import type { CellContext } from '@tanstack/react-table';
+import { Fragment, useMemo } from 'react';
+
+import {
+    type BasePriceSummary,
+    type CurrencyBasePrices,
+    getBasePriceOverview,
+} from './base-price-summary.js';
+
+type PricesRow = { basePriceSummaries?: BasePriceSummary[] | null };
+
+/** More currencies than this do not fit the column, so it shows how many there are. */
+const MAX_CURRENCIES = 3;
+
+function PriceRange({ price }: Readonly<{ price: CurrencyBasePrices }>) {
+    const { formatCurrency } = useLocalFormat();
+    const { currencyCode, lowest, highest } = price;
+    return (
+        <bdi>
+            {formatCurrency(lowest, currencyCode)}
+            {highest === lowest ? null : <>–{formatCurrency(highest, currencyCode)}</>}
+        </bdi>
+    );
+}
+
+/** The base prices of a variant in every currency it is sold in, and the ones a Store lacks. */
+function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
+    const severalStores = useStoreCount() > 1;
+    const { prices, missing } = getBasePriceOverview(row.original.basePriceSummaries ?? [], {
+        severalStores,
+    });
+    const shown = prices.slice(0, MAX_CURRENCIES);
+    const hiddenCount = prices.length - shown.length;
+    const missingCurrencies = missing.join(', ');
+    if (prices.length === 0 && missing.length === 0) {
+        return <span className="text-muted-foreground">—</span>;
+    }
+    return (
+        <span className="flex flex-col gap-0.5">
+            {shown.length > 0 && (
+                <span className="truncate tabular-nums">
+                    {shown.map((price, index) => (
+                        <Fragment key={price.currencyCode}>
+                            {index > 0 && <span className="text-muted-foreground"> · </span>}
+                            <PriceRange price={price} />
+                        </Fragment>
+                    ))}
+                    {hiddenCount > 0 && <span className="text-muted-foreground"> +{hiddenCount}</span>}
+                </span>
+            )}
+            {missing.length > 0 && (
+                <StatusBadge tone="warning" appearance="icon">
+                    <Trans>Missing {missingCurrencies}</Trans>
+                </StatusBadge>
+            )}
+        </span>
+    );
+}
+
+const basePricesColumn: ColumnDefWithMetaDependencies<any> = {
+    header: ({ table }) =>
+        table.getRowModel().rows.some(row => (row.original.basePriceSummaries?.length ?? 0) > 1) ? (
+            <Trans>Prices</Trans>
+        ) : (
+            <Trans>Price</Trans>
+        ),
+    enableSorting: false,
+    enableColumnFilter: false,
+    meta: { width: '14rem' },
+    cell: BasePricesCell,
+};
+
+/**
+ * Returns the column with the base prices of each variant, for a list of variants whose query
+ * selects `basePriceSummaries`. It is for a list without a Store, where `price` has no value: see
+ * `isWithoutListStore()`. In a list of one Store, `price` and `priceWithTax` have what it sells at.
+ */
+export function useBasePricesColumn({ isShown }: Readonly<{ isShown: boolean }>) {
+    return useMemo(
+        () => ({
+            /** For `customizeColumns`. */
+            customizeColumns: {
+                basePriceSummaries: isShown ? basePricesColumn : { meta: { disabled: true } },
+            },
+            /** For `defaultVisibility`. */
+            defaultVisibility: isShown ? { basePriceSummaries: true } : {},
+        }),
+        [isShown],
+    );
+}
