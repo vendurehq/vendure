@@ -74,7 +74,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
             ],
         },
     },
-    // The Store of a link from a list of another Store, such as the product list's "Sold in" picker
+    // The Store of a link from a list of another Store, such as the product list with a Store filter
     ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
