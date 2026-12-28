@@ -82,6 +82,26 @@ const summaryListDocument = graphql(`
     }
 `);
 
+const listingSummariesDocument = graphql(`
+    query BasePriceSummariesOfListings {
+        listings {
+            items {
+                productVariant {
+                    id
+                    basePriceSummaries {
+                        price
+                        priceList {
+                            code
+                        }
+                        storeId
+                        otherEntryCount
+                    }
+                }
+            }
+        }
+    }
+`);
+
 const variantListDocument = graphql(`
     query BasePriceVariantList($options: ProductVariantListOptions) {
         productVariants(options: $options) {
@@ -554,10 +574,25 @@ describe('ProductVariant.basePriceSummaries', () => {
                     v.basePriceSummaries.map(s => s.priceList.code),
                 );
                 expect(new Set(lists)).toEqual(new Set(['acme-eur']));
+                // It reads a shared Product only through its own Listing
                 const { productVariant } = await adminClient.query(summariesDocument, { id: lamp.variantId });
-                for (const { priceList, otherEntryCount } of productVariant?.basePriceSummaries ?? []) {
-                    expect([priceList.code, otherEntryCount]).toEqual(['acme-eur', 0]);
-                }
+                expect(productVariant).toBeNull();
+                const { listings } = await adminClient.query(listingSummariesDocument);
+                expect(listings.items).toEqual([
+                    {
+                        productVariant: {
+                            id: lamp.variantId,
+                            basePriceSummaries: [
+                                {
+                                    price: 1050,
+                                    priceList: { code: 'acme-eur' },
+                                    storeId: null,
+                                    otherEntryCount: 0,
+                                },
+                            ],
+                        },
+                    },
+                ]);
             });
         });
     });
