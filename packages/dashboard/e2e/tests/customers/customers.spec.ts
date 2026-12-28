@@ -155,6 +155,8 @@ test('should show new history entries after updating the customer', async ({ pag
                 emailAddress: `history-refresh-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     const customerId = result.createCustomer.id;
     expect(customerId).toBeTruthy();
@@ -190,6 +192,8 @@ test('should report a missing password inline, then verify the account', async (
                 emailAddress: `verify-dialog-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     expect(result.createCustomer.__typename).toBe('Customer');
     const customerId = result.createCustomer.id;
@@ -271,6 +275,8 @@ test.describe('Address form country dropdown', () => {
                     emailAddress: `country-${name.toLowerCase()}-${suffix}@example.com`,
                 },
             },
+            // With a second customer pool, only the Store tells which pool to use
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
         );
         if (!('id' in customerResult.createCustomer)) {
             throw new Error(customerResult.createCustomer.message);
