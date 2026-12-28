@@ -2,6 +2,7 @@ import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { SHELL_ANCHORS } from './harness/anchors.js';
 import { test } from './harness/fixtures.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
+import { fakeStoreSummaries } from './harness/store-summaries.js';
 
 /**
  * A reload draws the app shell from the first paint (the boot screen in
@@ -35,6 +36,7 @@ test.describe('App shell on reload at 1440', () => {
 
     for (const { name, path } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
+            layout.network.fake('HomeStoreSummaries', fakeStoreSummaries);
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async (ctx: LayoutContext) => {

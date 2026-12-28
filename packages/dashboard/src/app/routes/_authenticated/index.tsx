@@ -19,6 +19,7 @@ import {
     insertWithReflow,
     tidyLayouts,
 } from '@/vdb/components/ui/grid-layout.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
     buildInitialWidgetState,
@@ -612,12 +613,19 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                             {/* The mobile action bar shows only its last item, so the filters get their own row. */}
                             {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
                             {/* The widgets don't name the Store they show */}
-                            {hasSeveralStores && store && (
+                            {hasSeveralStores && (
                                 <h2 className="mb-3 text-style-section-title" data-testid="home-store">
-                                    {storeCodeLabel(store.code)}{' '}
-                                    <span className="text-muted-foreground">
-                                        {store.defaultMarket.currencyCode}
-                                    </span>
+                                    {store ? (
+                                        <>
+                                            {storeCodeLabel(store.code)}{' '}
+                                            <span className="text-muted-foreground">
+                                                {store.defaultMarket.currencyCode}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        // The line keeps its height while the Store loads
+                                        <Skeleton className="inline-block h-[1em] w-40 align-middle" />
+                                    )}
                                 </h2>
                             )}
                             <div className="w-full">
