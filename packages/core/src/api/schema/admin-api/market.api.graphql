@@ -18,8 +18,8 @@ type Query {
         """
         sellerId: ID
         """
-        In a global context, lists the Markets of every Store the administrator covers. In any other
-        context it has no effect, and it can't be combined with a storeId. Since 4.0.0
+        In a global context, lists the Markets of every Store. In any other context it has no effect,
+        and it can't be combined with a storeId. Since 4.0.0
         """
         allStores: Boolean
         options: MarketListOptions
