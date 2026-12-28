@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-run.js';
+import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-runner.js';
 import { DEV_LOG_DIRECTORY } from '../dev/log-writer.js';
 import {
     DevServerStatusReport,
@@ -26,7 +26,10 @@ import {
 
 /** The file the terminal output of a run started by `devserver start` goes to. */
 export const DEVSERVER_START_LOG_FILE_NAME = 'devserver.log';
-/** How long the run has to write its state file after it was started. */
+/**
+ * How long the run has to write its state file after it was started. With `wait`, it has the whole
+ * timeout: the first run of a project prepares its database and migrations before it writes the file.
+ */
 const STATE_FILE_TIMEOUT_MS = 30_000;
 const START_LOG_TAIL_LINES = 20;
 
@@ -73,7 +76,12 @@ export function getCliEntryPath(): string {
  * for an MCP tool call, which should not block for a whole start. It refuses to start while another
  * run serves the project.
  */
-export async function run(input: StartInput, ctx: CommandContext, cliEntryPath = getCliEntryPath()) {
+export async function run(
+    input: StartInput,
+    ctx: CommandContext,
+    cliEntryPath = getCliEntryPath(),
+    stateFileTimeoutMs = STATE_FILE_TIMEOUT_MS,
+) {
     let projectDir: string;
     try {
         projectDir = resolveDevServerStateProject(ctx);
@@ -87,7 +95,7 @@ export async function run(input: StartInput, ctx: CommandContext, cliEntryPath =
 
     const outputFile = path.join(projectDir, DEV_LOG_DIRECTORY, DEVSERVER_START_LOG_FILE_NAME);
     mkdirSync(path.dirname(outputFile), { recursive: true });
-    const devArgs = [cliEntryPath, 'dev', input.target ?? 'all', '--dir', projectDir];
+    const devArgs = [cliEntryPath, 'dev', input.target ?? 'all', '--project', projectDir];
     ctx.progress('Starting vendure dev');
     // `ctx.spawn` removes a local-trust secret inherited from the shell, and the detached run
     // inherits the launcher's environment.
@@ -106,24 +114,29 @@ export async function run(input: StartInput, ctx: CommandContext, cliEntryPath =
         });
     }
 
-    const deadline = Date.now() + STATE_FILE_TIMEOUT_MS;
+    const wait = input.wait ?? !ctx.mcp;
+    const timeoutMs = defaultTimeoutSeconds(ctx, input.timeout) * 1000;
+    const startedAt = Date.now();
+    const deadline = startedAt + (wait ? Math.max(stateFileTimeoutMs, timeoutMs) : stateFileTimeoutMs);
     while (readDevServerState(projectDir)?.pid !== pid) {
         if (!isProcessAlive(pid)) {
             return fail(devServerErrors.startFailed, { message: describeEarlyExit(outputFile) });
         }
         if (Date.now() >= deadline || ctx.signal.aborted) {
             return fail(devServerErrors.startFailed, {
-                message: 'it did not write its state file in time. See .vendure/logs/devserver.log',
+                message:
+                    `it did not write its state file in time. Process ${pid} is still running, and may still be preparing ` +
+                    'the database. See .vendure/logs/devserver.log, and run "vendure devserver status" again',
             });
         }
         await sleep(POLL_INTERVAL_MS);
     }
 
-    if (!(input.wait ?? !ctx.mcp)) {
+    if (!wait) {
         return toStatusReport(readDevServerState(projectDir));
     }
     const { timedOut, ...report } = await waitForDevServer(projectDir, {
-        timeoutMs: defaultTimeoutSeconds(ctx, input.timeout) * 1000,
+        timeoutMs: Math.max(timeoutMs - (Date.now() - startedAt), 0),
         signal: ctx.signal,
         pid,
     });

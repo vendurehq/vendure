@@ -6,7 +6,7 @@ generated: true
 
 Tells which Roles the active user may grant at which scope (globally, in a Store or for a
 Seller), to populate the pickers of a new role assignment. The rule is the server's
-`RoleService.canGrant`, applied to the active user's `me.scopes` (see the `role-grants`
+`RoleService.canGrant`, applied to the active user's `me.scopes` (see the `scope-permissions`
 utils). Existing assignments need no check here: the server filters `User.roleAssignments`
 through the same rule.
 

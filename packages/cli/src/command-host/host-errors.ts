@@ -9,6 +9,11 @@ export const hostErrors = {
         exit: 1,
         message: ({ command }) => `"${command}" needs a Vendure project. Run it from a project directory.`,
     }),
+    projectInvalid: defineError<{ message: string }>({
+        code: 'project.invalid',
+        exit: 1,
+        message: ({ message }) => message,
+    }),
     inputInvalid: defineError<{ messages: string[] }>({
         code: 'input.invalid',
         exit: 1,
@@ -28,6 +33,15 @@ export const hostErrors = {
         code: 'cli.internal',
         exit: 1,
         message: ({ message }) => message,
+    }),
+    // A command still running when the process has nothing left to do. See executeWithCancellation.
+    unfinished: defineError<{ command: string }>({
+        code: 'cli.unfinished',
+        exit: 1,
+        message: ({ command }) =>
+            `"${command}" stopped before it finished: it was waiting on something that can no longer ` +
+            'happen, such as a promise that never settles in the project config or a plugin. ' +
+            'It may have done part of its work.',
     }),
     manifestMismatch: defineError<{ command: string; reason: string }>({
         code: 'manifest.mismatch',

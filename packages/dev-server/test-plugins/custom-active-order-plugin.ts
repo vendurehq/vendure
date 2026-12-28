@@ -69,7 +69,7 @@ class TokenActiveOrderStrategy implements ActiveOrderStrategy<{ orderToken: stri
             type: 'string',
             internal: true,
         });
-        config.orderOptions.activeOrderStrategy = new TokenActiveOrderStrategy();
+        config.orderOptions.activeOrderStrategy = [new TokenActiveOrderStrategy()];
         return config;
     },
 })

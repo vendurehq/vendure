@@ -1,0 +1,123 @@
+---
+title: "StoreCustomFieldService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-custom-field/store-custom-field.service.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
+
+Reads and writes the values of Store-scoped custom fields (`scope: 'store'`), which the Store
+assignment rows of an entity hold: one set of values for each Store. See
+[StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity).
+
+Code rarely needs to call it: the TransactionalConnection sets the values of the Store of the
+context on the `customFields` of the entities it reads, and writes the changed values on
+`save()`. Entities expose `StoreCustomFieldService.getStoreCustomFields` as a typed method,
+such as `product.getStoreCustomFields(ctx)`.
+
+```ts title="Signature"
+class StoreCustomFieldService implements OnApplicationBootstrap, OnApplicationShutdown {
+    constructor(connection: TransactionalConnection, requestContextCache: RequestContextCacheService, storeAssignmentService: StoreAssignmentService)
+    onApplicationBootstrap() => ;
+    onApplicationShutdown() => ;
+    updateCustomFields(ctx: RequestContext, entityType: AnyEntity, entityId: ID, storeId: ID, values: Record<string, unknown>) => Promise<void>;
+    getCustomFieldValues(ctx: RequestContext, entityName: string, entityOrId: ID | { id: ID } | undefined, fieldNames: string[]) => Promise<Record<string, unknown>>;
+    getStoreCustomFields(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, options: StoreCustomFieldsOptions<any> = {}) => Promise<Record<string, unknown> | undefined>;
+    applyStoreCustomFields(ctx: RequestContext, result: unknown) => Promise<void>;
+    persistStoreCustomFields(ctx: RequestContext, result: unknown, entityType?: AnyEntity) => Promise<void>;
+    getCustomFieldsToCopy(ctx: RequestContext, entityType: AnyEntity, entity: { id: ID; customFields?: object }) => Promise<Record<string, unknown>>;
+}
+```
+* Implements: OnApplicationBootstrap, OnApplicationShutdown
+
+
+
+<div className="members-wrapper">
+
+### onApplicationBootstrap
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### onApplicationShutdown
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### updateCustomFields
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, values: Record<string, unknown>) => Promise<void>`}   />
+
+Writes Store-scoped custom field values to the entity's assignment row in the given Store.
+Relation fields take the related entity (or `{ id }`), or
+`null`. A global entity in a Store whose `globalCatalog` is `ALL_EXCEPT` has no row there: the
+first write inserts one (an override row), which makes it an explicit member of the Store,
+so it stays in the Store if `globalCatalog` later becomes `ONLY`.
+### getCustomFieldValues
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityName: string, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> } | undefined, fieldNames: string[]) => Promise<Record<string, unknown>>`}   />
+
+Returns the values of the entity's Store-scoped custom fields in the active Store. A field
+is `null` if the entity is not in the Store or the value is not set. Relation fields are
+resolved separately, by the GraphQL relation resolver.
+
+Like `StoreAssignmentService.getAssignment`, if an entity is passed which a
+ListQueryBuilder list loaded with the `loadStoreAssignment` option, its row is used without
+a query.
+### getStoreCustomFields
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, options: <a href='/reference/typescript-api/entities/store-custom-fields-options#storecustomfieldsoptions'>StoreCustomFieldsOptions</a><any> = {}) => Promise<Record<string, unknown> | undefined>`}   />
+
+Returns the values of the entity's Store-scoped custom fields in a Store (the active Store by
+default; `options.storeId` is the id of the Store), or `undefined` if the entity is not in
+that Store. An entity which
+is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
+is `ALL_EXCEPT`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
+in `options.relations`. A context without a Store, such as `RequestContext.empty()`, reads
+`undefined` unless a Store is given.
+
+Entities expose this as a typed method, e.g. `product.getStoreCustomFields(ctx)`. An entity
+loaded with a RequestContext already has the values of its Store on `customFields`, so this
+is for reading the values of another Store (`options.storeId`), loading relation fields,
+or reading the values of an entity loaded without a RequestContext.
+
+Reads without relations made in the same tick are batched into one query, and reuse the row
+loaded with the entity, if any.
+### applyStoreCustomFields
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, result: unknown) => Promise<void>`}  since="4.0.0"  />
+
+Sets the values of the Store-scoped custom fields in the Store of `ctx` on the
+`customFields` object of every entity in `result` which has Store-scoped custom fields,
+including the entities of loaded relations (e.g. `order.lines[].productVariant.product`), so
+that `product.customFields.storeNote` reads the value of that Store. Each entity type takes
+one query, and rows already loaded by a ListQueryBuilder list are reused. An entity in the
+Store without a row reads the `defaultValue`s, and one which is not in the Store, or read in a
+context without a Store, reads `null`.
+
+The TransactionalConnection calls this after every read made with a RequestContext, so code
+rarely needs to call it. Relation fields are not loaded, as with ordinary relation custom
+fields, but the `<name>Id` of a single relation is set.
+### persistStoreCustomFields
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, result: unknown, entityType?: AnyEntity) => Promise<void>`}  since="4.0.0"  />
+
+Writes the Store-scoped custom field values which code has changed on the `customFields` of
+the given entities since they were loaded (see `StoreCustomFieldService.applyStoreCustomFields`)
+to their assignment rows in the Store of `ctx`. A single relation can be changed by setting
+the related entity (or `null`) or its `<name>Id`, and a list relation by setting the array.
+A global Product, ProductVariant or Collection in the Store without a row gets one. Throws if
+a value changed and the context has no Store.
+
+The TransactionalConnection calls this after `save()` on a repository obtained with a
+RequestContext. An entity which is not in the Store yet is skipped: entity services write the
+values of their input once the entity is assigned.
+### getCustomFieldsToCopy
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; customFields?: object }) => Promise<Record<string, unknown>>`}  since="4.0.0"  />
+
+Returns the custom field values to give a copy of the entity, as `customFields` input of its
+create method, e.g. in an [EntityDuplicator](/reference/typescript-api/configuration/entity-duplicator#entityduplicator): its ordinary custom fields, plus its
+Store-scoped ones in the active Store. `unique` Store-scoped fields are left out, since
+the copy is created in the same Store.
+
+
+</div>

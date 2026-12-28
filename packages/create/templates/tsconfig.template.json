@@ -13,8 +13,9 @@
     "skipLibCheck": true,
     "rootDir": "./src",
     "outDir": "./dist",
+    "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "src/**/dashboard/*", "src/gql/*"]
 }

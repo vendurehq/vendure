@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
 import { createSpawn } from '../../command-host/spawn.js';
-import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-run.js';
+import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-runner.js';
 import {
     DevServerState,
     DevServerStateFile,
@@ -395,7 +395,7 @@ describe('devserver start', () => {
     const fakeDevScript = `
 const fs = require('node:fs');
 const path = require('node:path');
-const projectDir = process.argv[process.argv.indexOf('--dir') + 1];
+const projectDir = process.argv[process.argv.indexOf('--project') + 1];
 const file = path.join(projectDir, '.vendure', 'devserver.json');
 const write = status => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -510,6 +510,32 @@ setInterval(() => {}, 1000);
             stopFakeRun(projectDir);
         }
     }, 20000);
+
+    it('waits longer for the state file with wait, because a first run prepares the database', async () => {
+        const projectDir = createProject();
+        const cliPath = path.join(projectDir, 'slow-cli.cjs');
+        writeFileSync(cliPath, `setTimeout(() => {${fakeDevScript}}, 800);`);
+        try {
+            const early = await startRun({ wait: false }, createContext(projectDir), cliPath, 50);
+            expect(early).toMatchObject({
+                code: 'devserver.start-failed',
+                details: { message: expect.stringContaining('is still running') },
+            });
+            await vi.waitFor(() => expect(readDevServerState(projectDir)).toBeDefined(), 5_000);
+            stopFakeRun(projectDir);
+            rmSync(path.join(projectDir, '.vendure'), { recursive: true });
+
+            const report = await startRun(
+                { wait: true, timeout: 20 },
+                createContext(projectDir),
+                cliPath,
+                50,
+            );
+            expect(report).toMatchObject({ status: 'ready' });
+        } finally {
+            stopFakeRun(projectDir);
+        }
+    });
 
     it('fails at once, without waiting for the timeout, when the run exits before its state file', async () => {
         const projectDir = createProject();

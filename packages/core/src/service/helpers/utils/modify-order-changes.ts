@@ -13,7 +13,6 @@ export function changesLinesCouponsOrShipping(order: Order, input: ModifyOrderIn
     return (
         !!input.addItems?.length ||
         !!input.adjustOrderLines?.length ||
-        !!input.shippingMethodIds?.length ||
         !!input.shippingMethods?.length ||
         changesCouponCodes(order, input)
     );

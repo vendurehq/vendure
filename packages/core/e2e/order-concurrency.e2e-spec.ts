@@ -36,6 +36,7 @@ import {
     getProductVariantListDocument,
     refundOrderDocument,
     transitionPaymentToStateDocument,
+    addManualPaymentStateDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -50,21 +51,6 @@ import {
     transitionToStateDocument,
 } from './graphql/shop-definitions';
 import { addPaymentToOrder } from './utils/test-order-utils';
-
-const addManualPaymentDocument = graphql(`
-    mutation AddManualPaymentForConcurrency($input: ManualPaymentInput!) {
-        addManualPaymentToOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
 
 const getOrderPaymentsAndHistoryDocument = graphql(`
     query GetOrderPaymentsAndHistoryForConcurrency($id: ID!) {
@@ -377,7 +363,9 @@ describeOnRealDb('Order concurrency', () => {
         await setCustomer(client, emailAddress);
         await client.query(setShippingAddressDocument, { input: address });
         const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
-        await client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await client.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await client.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });
@@ -450,7 +438,7 @@ describeOnRealDb('Order concurrency', () => {
                 },
             }),
             client.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[0].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
             }),
         ]);
 
@@ -540,7 +528,9 @@ describeOnRealDb('Order concurrency', () => {
             }),
             client.query(setShippingAddressDocument, { input: { ...address, streetLine1: 'ship' } }),
             client.query(setBillingAddressDocument, { input: { ...address, streetLine1: 'bill' } }),
-            client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] }),
+            client.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            }),
             client.query(addItemToOrderDocument, { productVariantId: variantIds[1], quantity: 2 }),
         ]);
 
@@ -563,7 +553,7 @@ describeOnRealDb('Order concurrency', () => {
 
         const [clientPayment, webhookPayment] = await Promise.allSettled([
             addPaymentToOrder(client, testSuccessfulPaymentMethod),
-            adminClient.query(addManualPaymentDocument, {
+            adminClient.query(addManualPaymentStateDocument, {
                 input: { orderId, method: 'webhook', transactionId: 'webhook-1', metadata: {} },
             }),
         ]);
@@ -596,7 +586,7 @@ describeOnRealDb('Order concurrency', () => {
         const orderId = await checkoutToArrangingPayment(client, 'back-to-cart@test.com');
 
         const [webhookPayment, backToCart] = await Promise.allSettled([
-            adminClient.query(addManualPaymentDocument, {
+            adminClient.query(addManualPaymentStateDocument, {
                 input: { orderId, method: 'webhook', transactionId: 'webhook-2', metadata: {} },
             }),
             client.query(transitionToStateDocument, { state: 'AddingItems' }),
@@ -723,7 +713,9 @@ describeOnRealDb('Order concurrency', () => {
         await guest.query(addItemToOrderDocument, { productVariantId: variantIds[1], quantity: 1 });
         await guest.query(setShippingAddressDocument, { input: address });
         const { eligibleShippingMethods } = await guest.query(getEligibleShippingMethodsDocument);
-        await guest.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await guest.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await guest.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });
@@ -746,7 +738,8 @@ describeOnRealDb('Order concurrency', () => {
         const loginRequest = Promise.race([providerCalled, paymentRequest]).then(() =>
             guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
         );
-        let payment, login;
+        let payment;
+        let login;
         try {
             [payment, login] = await Promise.all([paymentRequest, loginRequest]);
         } finally {
@@ -812,7 +805,8 @@ describeOnRealDb('Order concurrency', () => {
         const addReached = new Promise<void>(resolve => {
             heldAdd = { reached: resolve, release: new Promise<void>(r => (releaseAdd = r)) };
         });
-        let addRequest, loginRequest;
+        let addRequest;
+        let loginRequest;
         try {
             addRequest = guest.query(addItemToOrderDocument, {
                 productVariantId: variantIds[1],

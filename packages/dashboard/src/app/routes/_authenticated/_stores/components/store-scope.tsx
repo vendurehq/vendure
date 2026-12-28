@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import {
     getSettingsPageScope,
     type SettingsRecord,
-} from '../../../../common/settings-store/settings-store.js';
+} from '../../../../common/store-settings-page/settings-page-store.js';
 
 /**
  * Runs a block of the Store page in the scope that the Markets or SalesChannels page of the Store

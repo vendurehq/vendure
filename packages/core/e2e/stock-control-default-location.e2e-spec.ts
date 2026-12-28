@@ -32,7 +32,7 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 
 /**
  * GHSA-8ghm-q833-cmgp follow-up. The advisory's fix capped the allocation in
- * MultiChannelStockLocationStrategy, which is the default. DefaultStockLocationStrategy kept
+ * MultiStoreStockLocationStrategy, which is the default. DefaultStockLocationStrategy kept
  * allocating the full ordered quantity from the first StockLocation without reading the stock,
  * so a shop configured with it was still oversold.
  *
@@ -76,7 +76,7 @@ describe('Stock control (DefaultStockLocationStrategy)', () => {
                     id: variantId,
                     stockOnHand: input.stockOnHand,
                     trackInventory: input.trackInventory,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     outOfStockThreshold: input.outOfStockThreshold ?? 0,
                 },
             ],

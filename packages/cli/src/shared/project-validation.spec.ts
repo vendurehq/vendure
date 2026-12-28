@@ -3,9 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { findVendureProjectRoot, vendureProjectRequiredMessage } from './project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
+import { vendureProjectRequiredMessage } from './project-validation.js';
 
-describe('findVendureProjectRoot()', () => {
+const findVendureProjectRoot = (cwd: string) =>
+    projectRootDir(resolveProjectRoot(cwd, INSIDE_VENDURE_PROJECT));
+
+describe('the project root of the loose question', () => {
     const tempDirs: string[] = [];
 
     afterEach(() => {
@@ -70,16 +74,6 @@ describe('findVendureProjectRoot()', () => {
         });
 
         expect(findVendureProjectRoot(path.join(root, 'repo/packages/docs'))).toBe(path.join(root, 'repo'));
-    });
-
-    it('accepts any package in the Vendure scope, not one named package', () => {
-        const root = makeTree({
-            'plugin-repo/package.json': JSON.stringify({
-                devDependencies: { '@vendure/cli': '3.7.2' },
-            }),
-        });
-
-        expect(findVendureProjectRoot(path.join(root, 'plugin-repo'))).toBe(path.join(root, 'plugin-repo'));
     });
 
     it('returns undefined when no package.json above declares a Vendure dependency', () => {

@@ -11,7 +11,7 @@ export const input = z.object({
             'project writes the checked-in config at the git root. local registers the server for this machine only, in Claude Code',
         ),
     print: z.boolean().optional().describe('Print what would be written or run, and change nothing'),
-    dir: z
+    project: z
         .string()
         .optional()
         .describe('The Vendure project directory. Found by walking up from the current directory by default'),

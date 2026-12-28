@@ -1,7 +1,15 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { DefaultMoneyStrategy, mergeConfig, TransactionalConnection } from '@vendure/core';
+import {
+    composeStrategy,
+    DefaultMoneyStrategy,
+    DefaultOrderPricingStrategy,
+    mergeConfig,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import type { SqljsDriver } from 'typeorm/driver/sqljs/SqljsDriver';
@@ -9,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
     TestOrderItemPriceCalculationStrategy,
-    TestQuotedLinePriceStrategy,
+    TestQuotedLinePriceLayer,
 } from './fixtures/test-order-item-price-calculation-strategy';
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 import { graphql } from './graphql/graphql-admin';
@@ -23,6 +31,7 @@ import {
     getProductWithVariantsDocument,
     modifyOrderDocument,
     refundOrderDocument,
+    previewRefundDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
@@ -42,12 +51,6 @@ class ThreeDecimalMoneyStrategy extends DefaultMoneyStrategy {
     }
 }
 
-const previewRefundDocument = graphql(`
-    query PreviewQuotedRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
-        previewRefundLineTotal(orderId: $orderId, lines: $lines)
-    }
-`);
-
 describe('quoted order line prices', () => {
     let variantId: string;
     let otherVariantId: string;
@@ -59,7 +62,11 @@ describe('quoted order line prices', () => {
             OrderLine: [{ name: 'giftWrap', type: 'boolean' }],
         },
         orderOptions: {
-            orderItemPriceCalculationStrategy: new TestQuotedLinePriceStrategy(),
+            orderItemPriceCalculationStrategy: new TestOrderItemPriceCalculationStrategy(),
+            orderPricingStrategy: composeStrategy(
+                TestQuotedLinePriceLayer,
+                new DefaultOrderPricingStrategy(),
+            ),
         },
     });
     const { server, adminClient, shopClient } = createTestEnvironment(config);
@@ -93,7 +100,7 @@ describe('quoted order line prices', () => {
         variantId = variant.id;
         otherVariantId = otherVariant.id;
         // `unitPrice` is the net price, so compare against the variant's net `price`
-        variantPrice = variant.price;
+        variantPrice = variant.price!;
         await adminClient.query(createPromotionDocument, {
             input: {
                 enabled: true,
@@ -350,7 +357,7 @@ describe('quoted order line prices', () => {
                 synchronize: true,
             };
         }
-        config.orderOptions.orderItemPriceCalculationStrategy = new TestOrderItemPriceCalculationStrategy();
+        config.orderOptions.orderPricingStrategy = new DefaultOrderPricingStrategy();
         await server.destroy();
         await server.bootstrap();
         await adminClient.asSuperAdmin();

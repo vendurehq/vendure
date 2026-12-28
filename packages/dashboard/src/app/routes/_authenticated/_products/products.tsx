@@ -165,6 +165,7 @@ function ProductList() {
                 enabled: true,
             }}
             route={Route}
+            restoreOnBack
             emptyStateAction={
                 // The button shows once the permissions load. Its slot has the button's
                 // height before that, so the empty state does not grow when it appears.

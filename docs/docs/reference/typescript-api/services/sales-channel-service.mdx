@@ -2,7 +2,7 @@
 title: "SalesChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) entities.
 
@@ -15,12 +15,14 @@ Each Store has a default SalesChannel, which is created and deleted with the Sto
 
 ```ts title="Signature"
 class SalesChannelService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
-    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
-    findAllOfStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, entityLoader: EntityLoaderService)
+    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>, { allStores }: { allStores?: boolean | null } = {}) => Promise<PaginatedList<SalesChannel>>;
+    findByStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<SalesChannel | undefined>;
     isDefault(ctx: RequestContext, salesChannel: SalesChannel) => Promise<boolean>;
+    getDefaultMarket(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market | undefined>;
     getAllowedMarkets(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market[]>;
+    getAvailableMarkets(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market[]>;
     create(ctx: RequestContext, input: CreateSalesChannelInput) => Promise<SalesChannel>;
     update(ctx: RequestContext, input: UpdateSalesChannelInput) => Promise<SalesChannel>;
     getAssortment(ctx: RequestContext, salesChannel: SalesChannel) => Promise<{ productIds: ID[]; productVariantIds: ID[] }>;
@@ -35,11 +37,14 @@ class SalesChannelService {
 
 ### findAll
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, { allStores }: { allStores?: boolean | null } = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}   />
 
 Returns the SalesChannels of a Store: the given Store in a global context, and otherwise the
-context's Store. The arguments are in the order of `MarketService.findAll()`.
-### findAllOfStore
+context's Store. With `allStores`, a global context gets the SalesChannels of every Store
+which the active user covers (see [StoreService](/reference/typescript-api/services/store-service#storeservice).getCoveredStoreIds()) in one list. It
+has no effect in another context, and fails with a `UserInputError` together with a
+`storeId`. The arguments are in the order of `MarketService.findAll()`.
+### findByStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>>`}  since="4.0.0"  />
 
@@ -57,6 +62,16 @@ SalesChannel of the context's Store, or any SalesChannel in a global context.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<boolean>`}   />
 
 True if the SalesChannel is its Store's default SalesChannel.
+
+The Stores of a list of SalesChannels are loaded with one query, and kept for the
+[RequestContext](/reference/typescript-api/request/request-context#requestcontext). A later call with the same context does not see a change of the
+Store's default SalesChannel.
+### getDefaultMarket
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}  since="4.0.0"  />
+
+Returns the Market which requests through the SalesChannel are in when they name none. The
+Markets of a list of SalesChannels are loaded with one query.
 ### getAllowedMarkets
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>[]>`}   />
@@ -64,6 +79,13 @@ True if the SalesChannel is its Store's default SalesChannel.
 Returns the Markets which requests through the SalesChannel may be in. None means every
 Market of its Store. They are those already loaded on the SalesChannel, as findOne() and a
 list query which selects them load them, so a list does not query them one by one.
+### getAvailableMarkets
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>[]>`}  since="4.0.0"  />
+
+Returns the Markets which a Shop API request through the SalesChannel may name: its allowed
+Markets, or every Market of its Store when it has none. The default Market, which requests
+that name none are in, comes first, and the others follow in the order of their ids.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateSalesChannelInput) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}   />
@@ -109,7 +131,7 @@ Store's.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
-its Store.
+its Store. A SalesChannel which payment methods are restricted to can't be deleted either.
 
 
 </div>

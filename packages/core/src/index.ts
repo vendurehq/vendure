@@ -1,8 +1,10 @@
 export {
     AdjustmentType,
     AssetType,
+    AssortmentMode,
     CurrencyCode,
     LanguageCode,
+    ListingStatus,
     Permission,
 } from '@vendure/common/lib/generated-types';
 export * from '@vendure/common/lib/shared-types';
@@ -19,9 +21,9 @@ export * from './health-check/index';
 export * from './i18n/index';
 export * from './job-queue/index';
 export {
+    findMissingTables,
     generateMigration,
     mergeStoresOfDatabase,
-    previewChannelsMigrationOfDatabase,
     previewStoreMergeOfDatabase,
     revertLastMigration,
     runMigrations,

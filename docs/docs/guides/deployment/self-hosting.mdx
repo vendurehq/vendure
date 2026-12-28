@@ -51,7 +51,7 @@ MCP_TOKEN_SECRET=replace-with-another-long-random-string
 
 ## 2. Write a plain VendureConfig
 
-Replace `defineCloudConfig()` with a `VendureConfig`. Move the plugins of your `store` extension into `plugins`, and the extension's `migrations` glob into `dbConnectionOptions`. The settings that the Cloud runtime owned are now yours: the database connection, the superadmin credentials, the cookie secret, the API port and the job queue.
+Replace `defineCloudConfig()` with a `VendureConfig`. Move the plugins of your `store` extension, and any in `src/generated-plugins.ts`, into `plugins`, and the extension's `migrations` glob into `dbConnectionOptions`. The settings that the Cloud runtime owned are now yours: the database connection, the superadmin credentials, the cookie secret, the API port and the job queue.
 
 ```ts title="src/vendure-config.ts"
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';

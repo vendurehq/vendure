@@ -112,7 +112,7 @@ describe("taxOptions.taxRounding: 'rate-group'", () => {
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 });
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [createShippingMethod.id],
+            shippingMethods: [{ shippingMethodId: createShippingMethod.id }],
         });
         orderGuard.assertSuccess(setOrderShippingMethod);
 

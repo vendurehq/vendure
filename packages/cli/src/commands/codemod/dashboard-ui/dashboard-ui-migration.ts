@@ -1,18 +1,22 @@
-import { log, spinner } from '@clack/prompts';
 import path from 'node:path';
 import { Project } from 'ts-morph';
 
 import { defaultManipulationSettings } from '../../../constants.js';
 import { findTsConfig } from '../shared/find-ts-config.js';
+import { isProjectFile } from '../shared/load-project.js';
+import { report } from '../shared/report.js';
 
 import { transformAccordionProps } from './transforms/accordion-props.js';
 import { transformAsChildToRender } from './transforms/as-child-to-render.js';
 import { transformFormComponents } from './transforms/form-components.js';
 import { transformImportConsolidation } from './transforms/import-consolidation.js';
+import { transformPageActionBar } from './transforms/page-action-bar.js';
 import { transformSelectItemsProp } from './transforms/select-items-prop.js';
+import { transformUseChannel } from './transforms/use-channel.js';
 
 /**
- * Runs all dashboard UI migration transforms on every .tsx file in the project.
+ * Runs all dashboard UI migration transforms on every .tsx file in the project, and the
+ * useChannel one also on the .ts files, where a project may have its own hooks.
  *
  * @param targetPath — Optional absolute path to the project directory.
  *                     If omitted, uses the current working directory.
@@ -32,10 +36,11 @@ import { transformSelectItemsProp } from './transforms/select-items-prop.js';
  *    final set of needed imports. Also rewrites namespace member access sites.
  * 4. Accordion prop removal — independent, order doesn't matter.
  * 5. Select items warning — read-only, no mutations.
+ * 6. useChannel → useScope, and the children of PageActionBarLeft and PageActionBarRight directly in
+ *    PageActionBar — independent. What has no single replacement gets a TODO(vendure-v4) comment.
  */
 export async function dashboardUiMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
 
     const projectDir = targetPath ?? process.cwd();
     const tsConfigPath = findTsConfig(projectDir, ['tsconfig.dashboard.json', 'tsconfig.json']);
@@ -51,7 +56,7 @@ export async function dashboardUiMigration(targetPath?: string) {
         });
         project.enableLogging(false);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         const message = e instanceof Error ? e.message : String(e);
         throw new Error(
             `Could not load TypeScript project: ${message}\n` +
@@ -78,45 +83,68 @@ export async function dashboardUiMigration(targetPath?: string) {
             );
     }
 
-    s.stop(`Found ${sourceFiles.length} TSX files (using ${tsConfigPath})`);
+    const hookFiles = project
+        .getSourceFiles()
+        .filter(
+            sf =>
+                sf.getFilePath().endsWith('.ts') &&
+                isProjectFile(sf.getFilePath(), path.resolve(projectDir)) &&
+                sf.getFullText().includes('useChannel'),
+        );
 
-    if (sourceFiles.length === 0) {
-        log.info(`No .tsx files found in ${projectDir}`);
+    report.info(`Found ${sourceFiles.length} TSX files (using ${tsConfigPath})`);
+
+    if (sourceFiles.length + hookFiles.length === 0) {
+        report.info(`No .tsx files found in ${projectDir}`);
         return;
     }
 
     let totalChanges = 0;
+    let totalFlags = 0;
     let filesChanged = 0;
 
-    for (const sourceFile of sourceFiles) {
+    for (const sourceFile of [...sourceFiles, ...hookFiles]) {
         const filePath = sourceFile.getFilePath();
         let fileChanges = 0;
+        let fileFlags = 0;
 
         try {
-            fileChanges += transformAsChildToRender(sourceFile);
-            fileChanges += transformFormComponents(sourceFile);
-            fileChanges += transformImportConsolidation(sourceFile);
-            fileChanges += transformAccordionProps(sourceFile);
-            fileChanges += transformSelectItemsProp(sourceFile);
+            if (filePath.endsWith('.tsx')) {
+                fileChanges += transformAsChildToRender(sourceFile);
+                fileChanges += transformFormComponents(sourceFile);
+                fileChanges += transformImportConsolidation(sourceFile);
+                fileChanges += transformAccordionProps(sourceFile);
+                fileChanges += transformSelectItemsProp(sourceFile);
+            }
+            for (const transform of [transformUseChannel, transformPageActionBar]) {
+                const result = transform(sourceFile);
+                fileChanges += result.changes;
+                fileFlags += result.flagged;
+            }
         } catch (e: unknown) {
             const message = e instanceof Error ? e.message : String(e);
-            log.warn(`Error processing ${filePath}: ${message}`);
+            report.warn(`Error processing ${filePath}: ${message}`);
             continue;
         }
 
-        if (fileChanges > 0) {
+        if (fileChanges + fileFlags > 0) {
             totalChanges += fileChanges;
+            totalFlags += fileFlags;
             filesChanged++;
-            log.info(`Updated: ${filePath} (${fileChanges} changes)`);
+            report.info(`Updated: ${filePath} (${fileChanges} changes, ${fileFlags} flagged)`);
         }
     }
 
-    if (totalChanges > 0) {
-        const saveSpinner = spinner();
-        saveSpinner.start('Saving changes...');
+    if (totalChanges + totalFlags > 0) {
+        report.progress('Saving changes...');
         await project.save();
-        saveSpinner.stop(`Done! ${totalChanges} changes across ${filesChanged} files`);
+        report.info(`Done! ${totalChanges} changes across ${filesChanged} files`);
+        if (totalFlags > 0) {
+            report.warn(
+                `${totalFlags} places need a manual update. Search for "TODO(vendure-v4)" to find them.`,
+            );
+        }
     } else {
-        log.info('No Radix UI patterns found. Your code is already up to date!');
+        report.info('No v3 dashboard patterns found. Your code is already up to date!');
     }
 }

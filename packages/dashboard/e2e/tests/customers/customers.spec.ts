@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { createBackToListSuite, deleteCustomer } from '../../utils/back-to-list-suite.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
@@ -26,6 +27,21 @@ createCrudTestSuite({
     updateFields: [{ label: 'Last name', value: 'TestCustomerUpdated' }],
 });
 
+createBackToListSuite({
+    title: 'Customers',
+    path: '/customers',
+    searchPlaceholder: 'Search customers...',
+    query: 'GetCustomerList',
+    search: {
+        sort: 'emailAddress',
+        filters: JSON.stringify([{ id: 'emailAddress', value: { contains: '@example.com' } }]),
+    },
+    detailPath: /\/customers\/[^/]+$/,
+    permissions: ['ReadCustomer'],
+    create: async (_, customerId) => customerId,
+    remove: deleteCustomer,
+});
+
 // #5080 - a whitespace-only first name must be rejected by the form instead of being saved
 test('should block creating a customer with a blank first name', async ({ page }) => {
     await page.goto('/customers/new');
@@ -39,12 +55,11 @@ test('should block creating a customer with a blank first name', async ({ page }
     await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 });
 
-// #5080 - a customer who registered without a name stores blank names, and must stay editable
-test('should save a phone-only edit of a customer registered without a name', async ({ page }) => {
-    const emailAddress = `registered-no-name-${Date.now()}@example.com`;
+/** Registers a customer in the storefront with only an email address. */
+async function registerWithoutName(client: VendureAdminClient, page: Page, emailAddress: string) {
     const registration = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
         // Other tests add Stores, so the request names the default SalesChannel
-        headers: { 'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN },
+        headers: { 'vendure-sales-channel-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN },
         data: {
             query: `mutation ($input: RegisterCustomerInput!) {
                 registerCustomerAccount(input: $input) {
@@ -57,8 +72,6 @@ test('should save a phone-only edit of a customer registered without a name', as
     });
     expect((await registration.json()).data.registerCustomerAccount.__typename).toBe('Success');
 
-    const client = new VendureAdminClient(page);
-    await client.login();
     const { customers } = await client.gql(
         `query ($email: String!) {
             customers(options: { filter: { emailAddress: { eq: $email } } }) {
@@ -67,7 +80,14 @@ test('should save a phone-only edit of a customer registered without a name', as
         }`,
         { email: emailAddress },
     );
-    const customer = customers.items[0];
+    return customers.items[0];
+}
+
+// #5080 - a customer who registered without a name stores blank names, and must stay editable
+test('should save a phone-only edit of a customer registered without a name', async ({ page }) => {
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const customer = await registerWithoutName(client, page, `registered-no-name-${Date.now()}@example.com`);
     expect(customer).toMatchObject({ firstName: '', lastName: '' });
 
     await page.goto(`/customers/${String(customer.id)}`);
@@ -79,6 +99,41 @@ test('should save a phone-only edit of a customer registered without a name', as
         id: customer.id,
     });
     expect(updated.phoneNumber).toBe('+43 123 456');
+});
+
+// OSS-2110 — the link and the page title of a customer without a name were blank
+test('should show the email address of a customer without a name', async ({ page }) => {
+    const emailAddress = `no-name-${Date.now()}@example.com`;
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const customer = await registerWithoutName(client, page, emailAddress);
+    const { createCustomerGroup } = await client.gql(
+        `mutation ($input: CreateCustomerGroupInput!) { createCustomerGroup(input: $input) { id } }`,
+        { input: { name: emailAddress, customerIds: [customer.id] } },
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+    );
+    try {
+        await page.goto(`/customer-groups/${String(createCustomerGroup.id)}`);
+        await expect(page.getByRole('table').getByRole('link', { name: emailAddress })).toBeVisible();
+
+        const list = new BaseListPage(page, {
+            path: '/customers',
+            title: 'Customers',
+            newButtonLabel: 'New Customer',
+        });
+        await list.goto();
+        await list.expectLoaded();
+        await list.search(emailAddress);
+        await page.getByRole('table').getByRole('link', { name: emailAddress }).click();
+        await expect(page.getByTestId('page-heading')).toHaveText(emailAddress);
+    } finally {
+        await client.gql(`mutation ($id: ID!) { deleteCustomerGroup(id: $id) { result } }`, {
+            id: createCustomerGroup.id,
+        });
+        await client.gql(`mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`, {
+            id: customer.id,
+        });
+    }
 });
 
 // #4997 — the history timeline must refresh after updating the customer,
@@ -100,6 +155,8 @@ test('should show new history entries after updating the customer', async ({ pag
                 emailAddress: `history-refresh-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     const customerId = result.createCustomer.id;
     expect(customerId).toBeTruthy();
@@ -135,6 +192,8 @@ test('should report a missing password inline, then verify the account', async (
                 emailAddress: `verify-dialog-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     expect(result.createCustomer.__typename).toBe('Customer');
     const customerId = result.createCustomer.id;
@@ -217,6 +276,8 @@ test.describe('Address form', () => {
                     emailAddress: `country-${name.toLowerCase()}-${suffix}@example.com`,
                 },
             },
+            // With a second customer pool, only the Store tells which pool to use
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
         );
         if (!('id' in customerResult.createCustomer)) {
             throw new Error(customerResult.createCustomer.message);

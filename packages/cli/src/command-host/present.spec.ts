@@ -59,4 +59,32 @@ describe('presentForPeople', () => {
         expect(text).toContain('  --console-project: The Project to link.');
         expect(text).toContain('      List the Projects: vendure acme list --all');
     });
+
+    it('prints the output of an incomplete run before its needs when the command renders it', async () => {
+        const need = { kind: 'person', action: 'decide', summary: 'Pick one', url: 'https://example.com' };
+        const written: string[] = [];
+        vi.spyOn(process.stdout, 'write').mockImplementation(text => {
+            written.push(String(text));
+            return true;
+        });
+        vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        const result = {
+            envelope: { ...incompleteWith([need]).envelope, output: { stores: 2 } },
+            exitCode: 3,
+        } as unknown as HostResult;
+        const withRender = (renderIncomplete?: (output: { stores: number }) => string) =>
+            ({
+                ...def,
+                render: () => Promise.resolve({ render: () => 'complete', renderIncomplete }),
+            }) as CommandDefinition;
+
+        await presentForPeople(
+            withRender(output => `Stores: ${output.stores}`),
+            result,
+        );
+        await presentForPeople(withRender(), result);
+
+        // Only the command that exports renderIncomplete prints the output
+        expect(written).toEqual(['Stores: 2\n']);
+    });
 });

@@ -221,7 +221,7 @@ export function registerDefaults() {
                     },
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.SalesChannels,
-                        title: /* i18n*/ 'Sales channels',
+                        title: /* i18n*/ 'Sales Channels',
                         url: '/sales-channels',
                         order: 220,
                         requiresPermission: ['ReadSettings', 'ReadSalesChannel'],
@@ -300,7 +300,6 @@ export function registerDefaults() {
                         id: BUILT_IN_NAV_ITEM_IDS.GlobalSettings,
                         title: /* i18n*/ 'Global Settings',
                         url: '/global-settings',
-                        shortcut: 's',
                         order: 1200,
                         requiresPermission: ['UpdateGlobalSettings'],
                     },

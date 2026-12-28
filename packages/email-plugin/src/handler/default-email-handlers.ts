@@ -31,6 +31,10 @@ import {
     mockPasswordResetEvent,
 } from './mock-events';
 
+/**
+ * @deprecated Use `orderConfirmationEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const orderConfirmationHandler = new EmailEventListener('order-confirmation')
     .on(OrderStateTransitionEvent)
     .filter(
@@ -53,6 +57,10 @@ export const orderConfirmationHandler = new EmailEventListener('order-confirmati
     .setTemplateVars(event => ({ order: event.order, shippingLines: event.data.shippingLines }))
     .setMockEvent(mockOrderStateTransitionEvent);
 
+/**
+ * @deprecated Use `emailVerificationEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const emailVerificationHandler = new EmailEventListener('email-verification')
     .on(AccountRegistrationEvent)
     .filter(event => !!event.user.getNativeAuthenticationMethod().identifier)
@@ -70,6 +78,10 @@ export const emailVerificationHandler = new EmailEventListener('email-verificati
     }))
     .setMockEvent(mockAccountRegistrationEvent);
 
+/**
+ * @deprecated Use `passwordResetEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const passwordResetHandler = new EmailEventListener('password-reset')
     .on(PasswordResetEvent)
     .setRecipient(event => event.user.identifier)
@@ -80,6 +92,10 @@ export const passwordResetHandler = new EmailEventListener('password-reset')
     }))
     .setMockEvent(mockPasswordResetEvent);
 
+/**
+ * @deprecated Use `adminPasswordResetEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const adminPasswordResetHandler = new EmailEventListener('admin-password-reset')
     .on(AdministratorPasswordResetEvent)
     .loadData(async ({ injector }) => {
@@ -123,6 +139,10 @@ function describeLinkLifetime(invitedAt: Date | null, expiresAt: Date): string {
     return 'less than a minute';
 }
 
+/**
+ * @deprecated Use `adminInviteEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const adminInviteHandler = new EmailEventListener('admin-invite')
     .on(AdministratorInvitedEvent)
     .loadData(({ injector }) => {
@@ -155,6 +175,10 @@ export const adminInviteHandler = new EmailEventListener('admin-invite')
     }))
     .setMockEvent(mockAdminInviteEvent);
 
+/**
+ * @deprecated Use `emailAddressChangeEmail` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const emailAddressChangeHandler = new EmailEventListener('email-address-change')
     .on(IdentifierChangeRequestEvent)
     .setRecipient(event => event.user.getNativeAuthenticationMethod().pendingIdentifier!)
@@ -165,6 +189,10 @@ export const emailAddressChangeHandler = new EmailEventListener('email-address-c
     }))
     .setMockEvent(mockEmailAddressChangeEvent);
 
+/**
+ * @deprecated Use `defaultEmails` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ */
 export const defaultEmailHandlers: Array<EmailEventHandler<any, any>> = [
     orderConfirmationHandler,
     emailVerificationHandler,

@@ -24,6 +24,7 @@ import {
     createPromotionDocument,
     createShippingMethodDocument,
     deletePromotionDocument,
+    createDraftOrderDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -32,7 +33,6 @@ import {
     setShippingAddressDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
-import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { addPaymentToOrder } from './utils/test-order-utils';
 
 // OSS-1003 / #2649 — a ShippingCalculator may return several options, e.g. the services of a carrier API
@@ -166,11 +166,8 @@ const shippingLineFragment = graphql(`
 
 const setShippingMethodsDocument = graphql(
     `
-        mutation SetShippingMethods(
-            $shippingMethodId: [ID!]
-            $shippingMethods: [ShippingMethodSelectionInput!]
-        ) {
-            setOrderShippingMethod(shippingMethodId: $shippingMethodId, shippingMethods: $shippingMethods) {
+        mutation SetShippingMethods($shippingMethods: [ShippingMethodSelectionInput!]!) {
+            setOrderShippingMethod(shippingMethods: $shippingMethods) {
                 ...ShippingOptionOrder
                 ... on ErrorResult {
                     errorCode
@@ -234,14 +231,6 @@ const orderPaymentsDocument = adminGraphql(`
     }
 `);
 
-const createDraftOrderDocument = adminGraphql(`
-    mutation CreateDraftOrderForOptions {
-        createDraftOrder {
-            id
-        }
-    }
-`);
-
 const addItemToDraftOrderDocument = adminGraphql(`
     mutation AddItemToDraftOrderForOptions($orderId: ID!, $input: AddItemToDraftOrderInput!) {
         addItemToDraftOrder(orderId: $orderId, input: $input) {
@@ -266,12 +255,8 @@ const draftOrderShippingOptionsDocument = adminGraphql(`
 
 const setDraftOrderShippingOptionDocument = adminGraphql(
     `
-        mutation SetDraftOrderShippingOption($orderId: ID!, $shippingMethodId: ID!, $shippingOptionCode: String) {
-            setDraftOrderShippingMethod(
-                orderId: $orderId
-                shippingMethodId: $shippingMethodId
-                shippingOptionCode: $shippingOptionCode
-            ) {
+        mutation SetDraftOrderShippingOption($orderId: ID!, $shippingMethods: [ShippingMethodSelectionInput!]!) {
+            setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
                 ...AdminShippingOptionOrder
                 ... on ErrorResult {
                     errorCode
@@ -507,20 +492,8 @@ describe('ShippingMethod with several options', () => {
         expect(activeOrder?.shippingLines[0].shippingOptionCode).toBe('express');
     });
 
-    it(
-        'rejects both shippingMethodId and shippingMethods',
-        assertThrowsWithMessage(
-            () =>
-                setShippingMethods({
-                    shippingMethodId: [carrierMethodId],
-                    shippingMethods: [{ shippingMethodId: carrierMethodId }],
-                }),
-            "Provide exactly one of the 'shippingMethodId' and 'shippingMethods' arguments",
-        ),
-    );
-
     it('uses and records the cheapest option when only the ShippingMethod id is given', async () => {
-        const result = await setShippingMethods({ shippingMethodId: [carrierMethodId] });
+        const result = await setShippingMethods({ shippingMethods: [{ shippingMethodId: carrierMethodId }] });
         orderGuard.assertSuccess(result);
 
         expect(result.shippingLines[0].shippingOptionCode).toBe('economy');
@@ -529,7 +502,7 @@ describe('ShippingMethod with several options', () => {
     });
 
     it('stores no option for a ShippingMethod whose calculator returns a single result', async () => {
-        const result = await setShippingMethods({ shippingMethodId: [flatMethodId] });
+        const result = await setShippingMethods({ shippingMethods: [{ shippingMethodId: flatMethodId }] });
         orderGuard.assertSuccess(result);
 
         expect(result.shippingLines[0].shippingOptionCode).toBeNull();
@@ -544,14 +517,16 @@ describe('ShippingMethod with several options', () => {
         expect(carrierCalls).toBe(1);
 
         carrierCalls = 0;
-        await setShippingMethods({ shippingMethodId: [carrierMethodId] });
+        await setShippingMethods({ shippingMethods: [{ shippingMethodId: carrierMethodId }] });
         expect(carrierCalls).toBe(1);
     });
 
     it('stores the code of a single result which has one', async () => {
         flatRateCode = 'parcel';
         try {
-            const result = await setShippingMethods({ shippingMethodId: [flatMethodId] });
+            const result = await setShippingMethods({
+                shippingMethods: [{ shippingMethodId: flatMethodId }],
+            });
             orderGuard.assertSuccess(result);
             expect(result.shippingLines[0]).toMatchObject({
                 shippingOptionCode: 'parcel',
@@ -566,7 +541,9 @@ describe('ShippingMethod with several options', () => {
     it('prices a ShippingLine after its OrderLines are assigned to it', async () => {
         assignedLinesMethodEligible = true;
         try {
-            const result = await setShippingMethods({ shippingMethodId: [assignedLinesMethodId] });
+            const result = await setShippingMethods({
+                shippingMethods: [{ shippingMethodId: assignedLinesMethodId }],
+            });
             orderGuard.assertSuccess(result);
             // 3 x T_1 at 1299.00. One assigned OrderLine (1000), plus 1% of the subTotal (3897).
             expect(result.subTotal).toBe(389700);
@@ -617,18 +594,10 @@ describe('ShippingMethod with several options', () => {
         }
     });
 
-    it(
-        'rejects a call with neither shippingMethodId nor shippingMethods',
-        assertThrowsWithMessage(
-            () => setShippingMethods({}),
-            "Provide exactly one of the 'shippingMethodId' and 'shippingMethods' arguments",
-        ),
-    );
-
     it('refuses an empty list of shipping methods and keeps the ShippingLine', async () => {
-        for (const variables of [{ shippingMethods: [] }, { shippingMethodId: [] }]) {
-            await expect(setShippingMethods(variables)).rejects.toThrow('with at least one shipping method');
-        }
+        await expect(setShippingMethods({ shippingMethods: [] })).rejects.toThrow(
+            "Provide at least one shipping method in 'shippingMethods'",
+        );
         const { activeOrder } = await shopClient.query(activeOrderShippingDocument);
         expect(activeOrder?.shippingLines).toHaveLength(1);
     });
@@ -907,22 +876,6 @@ describe('ShippingMethod with several options', () => {
             expect((modifyOrder as any).errorCode).toBe(ErrorCode.INELIGIBLE_SHIPPING_METHOD_ERROR);
         });
 
-        it(
-            'rejects both shippingMethodIds and shippingMethods in modifyOrder',
-            assertThrowsWithMessage(
-                () =>
-                    adminClient.query(modifyOrderShippingDocument, {
-                        input: {
-                            orderId: placedOrderId,
-                            dryRun: true,
-                            shippingMethodIds: [carrierMethodId],
-                            shippingMethods: [{ shippingMethodId: carrierMethodId }],
-                        },
-                    }),
-                "Provide at most one of 'shippingMethodIds' and 'shippingMethods'",
-            ),
-        );
-
         it('leaves a draft order without a ShippingLine when its option is refused', async () => {
             const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
             await adminClient.query(addItemToDraftOrderDocument, {
@@ -934,8 +887,7 @@ describe('ShippingMethod with several options', () => {
                 setDraftOrderShippingOptionDocument,
                 {
                     orderId: createDraftOrder.id,
-                    shippingMethodId: carrierMethodId,
-                    shippingOptionCode: 'teleport',
+                    shippingMethods: [{ shippingMethodId: carrierMethodId, shippingOptionCode: 'teleport' }],
                 },
             );
 
@@ -955,7 +907,7 @@ describe('ShippingMethod with several options', () => {
                 setDraftOrderShippingOptionDocument,
                 {
                     orderId: createDraftOrder.id,
-                    shippingMethodId: carrierMethodId,
+                    shippingMethods: [{ shippingMethodId: carrierMethodId }],
                 },
             );
 
@@ -982,8 +934,7 @@ describe('ShippingMethod with several options', () => {
                 setDraftOrderShippingOptionDocument,
                 {
                     orderId: createDraftOrder.id,
-                    shippingMethodId: carrierMethodId,
-                    shippingOptionCode: 'standard',
+                    shippingMethods: [{ shippingMethodId: carrierMethodId, shippingOptionCode: 'standard' }],
                 },
             );
             expect((setDraftOrderShippingMethod as any).shippingLines).toEqual([

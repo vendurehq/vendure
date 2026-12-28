@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { NotPurchasableReason } from '../../common/error/errors';
+import { NotPurchasableCause } from '../../common/error/errors';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 
 import { DefaultOfferSelectionStrategy } from './default-offer-selection-strategy';
@@ -17,7 +17,7 @@ function offer(
     priceWithTax: number | null,
     saleableStock = 10,
     buyerPrice?: number,
-    reason?: NotPurchasableReason,
+    reason?: NotPurchasableCause,
 ): ProductVariantOffer {
     return {
         sellerId,
@@ -66,8 +66,8 @@ describe('DefaultOfferSelectionStrategy', () => {
     });
 
     it('skips an offer the buyer cannot buy, but for its stock', () => {
-        expect(select([offer(null, 3000), offer('1', 2700, 10, undefined, 'NO_BUYER_PRICE')])).toBeNull();
-        expect(select([offer(null, 3000, 0), offer('1', 2700, 0, undefined, 'NO_BUYER_PRICE')])).toBeNull();
+        expect(select([offer(null, 3000), offer('1', 2700, 10, undefined, 'PRICE_ON_REQUEST')])).toBeNull();
+        expect(select([offer(null, 3000, 0), offer('1', 2700, 0, undefined, 'PRICE_ON_REQUEST')])).toBeNull();
     });
 
     it('compares the buyer prices for a buyer, and skips an offer with none', () => {

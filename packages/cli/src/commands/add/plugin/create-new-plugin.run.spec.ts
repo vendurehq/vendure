@@ -36,6 +36,10 @@ vi.mock('../../../shared/load-project-config.js', async importOriginal => ({
     configResolverOwners: vi.fn(() => []),
 }));
 
+const NOT_DECLARED =
+    'Could not find the VendureConfig declaration in your project. ' +
+    'Annotate the exported config: "export const config: VendureConfig = { ... }".';
+
 describe('vendure add plugin without a VendureConfig in the source', () => {
     afterEach(() => {
         vi.clearAllMocks();
@@ -44,13 +48,13 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
     it('names the packages whose config resolver may provide the config', async () => {
         vi.mocked(configResolverOwners).mockReturnValueOnce(['@acme/cloud']);
 
-        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+        const result = await run({ name: 'reviews', out: '/nonexistent/reviews-plugin' });
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
             details: {
                 message:
-                    "Could not find the VendureConfig declaration in your project. This project's config may come " +
+                    `${NOT_DECLARED} This project's config may come ` +
                     'from the config resolver of @acme/cloud. This command can add a plugin only to a ' +
                     'VendureConfig declared in the source.',
             },
@@ -70,13 +74,13 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             ],
         });
 
-        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+        const result = await run({ name: 'reviews', out: '/nonexistent/reviews-plugin' });
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
             details: {
                 message:
-                    'Could not find the VendureConfig declaration in your project. The manifest of these enabled ' +
+                    `${NOT_DECLARED} The manifest of these enabled ` +
                     'packages could not be read, so whether they provide the config is not known: ' +
                     '@acme/cloud (vendure-commands.json is missing)',
             },
@@ -88,7 +92,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             throw new Error('Multiple Vendure config files found.');
         });
 
-        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+        const result = await run({ name: 'reviews', out: '/nonexistent/reviews-plugin' });
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
@@ -120,7 +124,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             unreadable: [],
         });
 
-        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+        const result = await run({ name: 'reviews', out: '/nonexistent/reviews-plugin' });
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
@@ -145,7 +149,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             }) as unknown as Awaited<ReturnType<typeof openProject>>;
         const runWith = (paths: string[], config: string) => {
             vi.mocked(openProject).mockResolvedValueOnce(projectOf(paths));
-            return run({ name: 'reviews', dir: '/nonexistent/reviews-plugin', config });
+            return run({ name: 'reviews', out: '/nonexistent/reviews-plugin', config });
         };
 
         await expect(runWith(files, 'vendure-config.ts')).resolves.toMatchObject({
@@ -156,7 +160,7 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
         });
         // Found, then handed to VendureConfigRef, which the test makes find no VendureConfig.
         await expect(runWith(files, 'src\\vendure-config.ts')).resolves.toMatchObject({
-            details: { message: 'Could not find the VendureConfig declaration in your project.' },
+            details: { message: NOT_DECLARED },
         });
         expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1]).toBe('/app/src/vendure-config.ts');
     });
@@ -177,17 +181,17 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             ['src/config.ts', 'src/config.ts'],
             ['config.ts', 'src/config.ts'],
         ]) {
-            await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin', config });
+            await run({ name: 'reviews', out: '/nonexistent/reviews-plugin', config });
             expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1], config).toBe(here(file));
         }
     });
 
     it('reports the error as it is when no package has a config resolver', async () => {
-        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+        const result = await run({ name: 'reviews', out: '/nonexistent/reviews-plugin' });
 
         expect(result).toMatchObject({
             code: 'add.vendure-config-not-found',
-            details: { message: 'Could not find the VendureConfig declaration in your project.' },
+            details: { message: NOT_DECLARED },
         });
     });
 });
@@ -198,7 +202,7 @@ describe('vendure add plugin with several extensions and none is the default', (
         "defineShopExtension({ id: 'erp', plugins: [] });",
         "defineShopExtension({ id: 'crm', plugins: [] });",
     ].join('\n');
-    const input = { name: 'reviews', dir: '/app/src/plugins/reviews' };
+    const input = { name: 'reviews', out: '/app/src/plugins/reviews' };
 
     function openExtensions() {
         const project = new Project({ useInMemoryFileSystem: true });

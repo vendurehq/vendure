@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { customersDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     addPaymentDocument,
@@ -34,7 +35,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { listSellerOffers } from './utils/seller-offers';
-
+import { sellerInput } from './utils/untyped-input';
 // The database ids of the variants of e2e-products-kits.csv
 const KIT = 'T_1';
 const A = 'T_3';
@@ -127,19 +128,6 @@ const getKitOrderWithSellerOrdersDocument = graphql(`
     }
 `);
 
-const customersDocument = graphql(`
-    query KitCustomers {
-        customers(options: { take: 1 }) {
-            items {
-                emailAddress
-            }
-        }
-    }
-`);
-
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
-
 describe('Kits in multi-vendor orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -173,7 +161,7 @@ describe('Kits in multi-vendor orders', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -212,7 +200,9 @@ describe('Kits in multi-vendor orders', () => {
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods.find(m => m.code === 'bobs-kits-shipping')!.id],
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-kits-shipping')!.id },
+            ],
         });
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',

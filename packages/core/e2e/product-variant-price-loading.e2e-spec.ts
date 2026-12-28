@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
@@ -7,7 +9,7 @@ import {
     DefaultSearchPlugin,
     mergeConfig,
     PriceListEntry,
-    PriceListResolver,
+    PriceResolver,
     ProductPriceApplicator,
     ProductVariant,
     ProductVariantService,
@@ -217,7 +219,7 @@ describe('ProductVariant price loading', () => {
             where: { id },
             relations: { taxCategory: true },
         });
-        await server.app.get(ProductPriceApplicator).applyChannelPriceAndTax(variant, ctx);
+        await server.app.get(ProductPriceApplicator).applyStorePriceAndTax(variant, ctx);
         expect(variant.listPrice).toBe(product.variants[0].price);
 
         await connection.getRepository(ctx, ProductVariant).save(variant);
@@ -236,7 +238,7 @@ describe('ProductVariant price loading', () => {
             const result = await shopClient.query(getVariantListPricesShopDocument, { id });
             single.set(id, result.product?.variantList.items);
         }
-        const resolvePrices = vi.spyOn(server.app.get(PriceListResolver), 'resolveCatalogOffers');
+        const resolvePrices = vi.spyOn(server.app.get(PriceResolver), 'resolveCatalogOffers');
         const listVariants = vi.spyOn(server.app.get(ProductVariantService), 'getVariantsByProductId');
 
         const { products } = await shopClient.query(getPageVariantPricesShopDocument, {
@@ -360,7 +362,7 @@ describe('ProductVariant price loading', () => {
 
     it('addItemToOrder resolves each catalog price once, with no other price query', async () => {
         const [variant, other] = product.variants;
-        const resolver = server.app.get(PriceListResolver);
+        const resolver = server.app.get(PriceResolver);
         const resolveCatalog = vi.spyOn(resolver, 'resolveCatalogOffers');
         const resolveBuyer = vi.spyOn(resolver, 'resolveBuyerPrices');
         const logQuery = vi.spyOn(server.app.get(TransactionalConnection).rawConnection.logger, 'logQuery');
@@ -435,7 +437,7 @@ describe('ProductVariant price loading', () => {
     // OSS-1009 — sorting by price uses the prices of the active Channel only: the cheapest variant
     // of the default Channel is made the most expensive in the second Channel
     it('a variant list sorted by price is sorted by the prices of the active channel', async () => {
-        const cheapest = [...product.variants].sort((a, b) => a.price - b.price)[0];
+        const cheapest = [...product.variants].sort((a, b) => a.price! - b.price!)[0];
         adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         try {
             await adminClient.query(updateProductVariantsDocument, {
@@ -446,7 +448,7 @@ describe('ProductVariant price loading', () => {
             });
             expect(productVariants.totalItems).toBe(product.variants.length);
             const prices = productVariants.items.map(item => item.price);
-            expect(prices).toEqual([...prices].sort((a, b) => a - b));
+            expect(prices).toEqual([...prices].sort((a, b) => a! - b!));
             expect(productVariants.items[productVariants.items.length - 1].id).toBe(cheapest.id);
         } finally {
             await adminClient.query(updateProductVariantsDocument, {
@@ -472,7 +474,7 @@ describe('ProductVariant price loading', () => {
             return new Map(
                 search.items
                     .filter(item => item.productId === product.id)
-                    .map(item => [item.sku, 'value' in item.price ? item.price.value : undefined]),
+                    .map(item => [item.sku, 'value' in item.price! ? item.price.value : undefined]),
             );
         };
 
@@ -499,12 +501,12 @@ describe('ProductVariant price loading', () => {
             input: product.variants.map((variant, i) => ({
                 id: variant.id,
                 prices: [
-                    { currencyCode: CurrencyCode.USD, price: variant.price },
+                    { currencyCode: CurrencyCode.USD, price: variant.price! },
                     { currencyCode: CurrencyCode.EUR, price: 100 + i },
                 ],
             })),
         });
-        const byUsdPriceDesc = [...product.variants].sort((a, b) => b.price - a.price);
+        const byUsdPriceDesc = [...product.variants].sort((a, b) => b.price! - a.price!);
 
         const { productVariants } = await adminClient.query(getVariantPricesSortedDocument, {
             options: {

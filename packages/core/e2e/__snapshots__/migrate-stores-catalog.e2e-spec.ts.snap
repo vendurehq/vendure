@@ -3,7 +3,7 @@
 exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
       "education",
       "wholesale",
@@ -13,7 +13,7 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "removed": 7,
     },
     "listings": {
-      "approved": 2,
+      "listed": 2,
       "paused": 0,
     },
     "madeGlobal": {
@@ -24,6 +24,9 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "trade",
+    ],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -36,9 +39,6 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "hidden": 0,
       "removed": 12,
     },
-    "selectedStores": [
-      "trade",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -47,8 +47,8 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "wholesale plants global disabled",
     ],
     "listings": [
-      "trade LAMP global APPROVED",
-      "trade POSTER global APPROVED",
+      "trade LAMP global LISTED",
+      "trade POSTER global LISTED",
     ],
     "owners": {
       "assets": {
@@ -88,7 +88,7 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
 exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
       "at",
       "de",
@@ -98,7 +98,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "removed": 7,
     },
     "listings": {
-      "approved": 3,
+      "listed": 3,
       "paused": 0,
     },
     "madeGlobal": {
@@ -109,6 +109,9 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "ch",
+    ],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -121,9 +124,6 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "hidden": 0,
       "removed": 11,
     },
-    "selectedStores": [
-      "ch",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -133,9 +133,9 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "de plants global disabled",
     ],
     "listings": [
-      "ch MUG global APPROVED",
-      "ch TSHIRT global APPROVED",
-      "ch TSHIRT-L global APPROVED",
+      "ch MUG global LISTED",
+      "ch TSHIRT global LISTED",
+      "ch TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -175,7 +175,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
 exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -183,7 +183,7 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "removed": 3,
     },
     "listings": {
-      "approved": 0,
+      "listed": 0,
       "paused": 0,
     },
     "madeGlobal": {
@@ -194,6 +194,7 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -206,7 +207,6 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "hidden": 0,
       "removed": 4,
     },
-    "selectedStores": [],
   },
   "rows": {
     "collectionStore": [],
@@ -246,7 +246,7 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
 exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -254,7 +254,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "removed": 6,
     },
     "listings": {
-      "approved": 0,
+      "listed": 0,
       "paused": 0,
     },
     "madeGlobal": {
@@ -265,6 +265,10 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "acme",
+      "globex",
+    ],
     "owned": {
       "assets": 1,
       "collections": 2,
@@ -277,10 +281,6 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "hidden": 0,
       "removed": 8,
     },
-    "selectedStores": [
-      "acme",
-      "globex",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -324,7 +324,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
 exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -332,7 +332,7 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "removed": 3,
     },
     "listings": {
-      "approved": 8,
+      "listed": 8,
       "paused": 0,
     },
     "madeGlobal": {
@@ -343,6 +343,10 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "app",
+      "web",
+    ],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -355,10 +359,6 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "hidden": 0,
       "removed": 4,
     },
-    "selectedStores": [
-      "app",
-      "web",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -368,14 +368,14 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "web featured global enabled",
     ],
     "listings": [
-      "app MUG global APPROVED",
-      "app POSTER global APPROVED",
-      "app TSHIRT global APPROVED",
-      "app TSHIRT-L global APPROVED",
-      "web MUG global APPROVED",
-      "web POSTER global APPROVED",
-      "web TSHIRT global APPROVED",
-      "web TSHIRT-L global APPROVED",
+      "app MUG global LISTED",
+      "app POSTER global LISTED",
+      "app TSHIRT global LISTED",
+      "app TSHIRT-L global LISTED",
+      "web MUG global LISTED",
+      "web POSTER global LISTED",
+      "web TSHIRT global LISTED",
+      "web TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -416,10 +416,10 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
 }
 `;
 
-exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > makes only the default Store ALL, and each Store lists what its Channel had 1`] = `
+exports[`migrateStoreCatalog() > allExceptStores: 'defaultOnly' on 'b2b_segments' > makes only the default Store ALL_EXCEPT, and each Store lists what its Channel had 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -427,7 +427,7 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "removed": 3,
     },
     "listings": {
-      "approved": 12,
+      "listed": 12,
       "paused": 0,
     },
     "madeGlobal": {
@@ -438,6 +438,11 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "education",
+      "trade",
+      "wholesale",
+    ],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -450,11 +455,6 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "hidden": 0,
       "removed": 4,
     },
-    "selectedStores": [
-      "education",
-      "trade",
-      "wholesale",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -465,18 +465,18 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
       "wholesale featured global enabled",
     ],
     "listings": [
-      "education LAMP global APPROVED",
-      "education MUG global APPROVED",
-      "education POSTER global APPROVED",
-      "education TSHIRT global APPROVED",
-      "education TSHIRT-L global APPROVED",
-      "trade LAMP global APPROVED",
-      "trade POSTER global APPROVED",
-      "wholesale LAMP global APPROVED",
-      "wholesale MUG global APPROVED",
-      "wholesale POSTER global APPROVED",
-      "wholesale TSHIRT global APPROVED",
-      "wholesale TSHIRT-L global APPROVED",
+      "education LAMP global LISTED",
+      "education MUG global LISTED",
+      "education POSTER global LISTED",
+      "education TSHIRT global LISTED",
+      "education TSHIRT-L global LISTED",
+      "trade LAMP global LISTED",
+      "trade POSTER global LISTED",
+      "wholesale LAMP global LISTED",
+      "wholesale MUG global LISTED",
+      "wholesale POSTER global LISTED",
+      "wholesale TSHIRT global LISTED",
+      "wholesale TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {
@@ -521,10 +521,10 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > ma
 }
 `;
 
-exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes only the default Store ALL, and each Store lists what its Channel had 1`] = `
+exports[`migrateStoreCatalog() > allExceptStores: 'defaultOnly' on 'regions' > makes only the default Store ALL_EXCEPT, and each Store lists what its Channel had 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -532,7 +532,7 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "removed": 3,
     },
     "listings": {
-      "approved": 11,
+      "listed": 11,
       "paused": 0,
     },
     "madeGlobal": {
@@ -543,6 +543,11 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "productOptionGroups": 0,
     },
     "migrated": true,
+    "onlyStores": [
+      "at",
+      "ch",
+      "de",
+    ],
     "owned": {
       "assets": 0,
       "collections": 0,
@@ -555,11 +560,6 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "hidden": 0,
       "removed": 5,
     },
-    "selectedStores": [
-      "at",
-      "ch",
-      "de",
-    ],
   },
   "rows": {
     "collectionStore": [
@@ -571,17 +571,17 @@ exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes o
       "de featured global enabled",
     ],
     "listings": [
-      "at MUG global APPROVED",
-      "at POSTER global APPROVED",
-      "at TSHIRT global APPROVED",
-      "at TSHIRT-L global APPROVED",
-      "ch MUG global APPROVED",
-      "ch TSHIRT global APPROVED",
-      "ch TSHIRT-L global APPROVED",
-      "de MUG global APPROVED",
-      "de POSTER global APPROVED",
-      "de TSHIRT global APPROVED",
-      "de TSHIRT-L global APPROVED",
+      "at MUG global LISTED",
+      "at POSTER global LISTED",
+      "at TSHIRT global LISTED",
+      "at TSHIRT-L global LISTED",
+      "ch MUG global LISTED",
+      "ch TSHIRT global LISTED",
+      "ch TSHIRT-L global LISTED",
+      "de MUG global LISTED",
+      "de POSTER global LISTED",
+      "de TSHIRT global LISTED",
+      "de TSHIRT-L global LISTED",
     ],
     "owners": {
       "assets": {

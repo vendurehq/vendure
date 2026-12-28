@@ -42,6 +42,7 @@ import {
     transitionPaymentToStateDocument,
     updateCustomerNoteDocument,
     updateOrderNoteDocument,
+    createPaymentMethodIdDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -49,14 +50,6 @@ import { storeScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
-const createPaymentMethodDocument = graphql(`
-    mutation CreateStorePaymentMethod($input: CreatePaymentMethodInput!) {
-        createPaymentMethod(input: $input) {
-            id
-        }
-    }
-`);
 
 const settlePaymentSpy = vi.fn();
 const cancelPaymentSpy = vi.fn();
@@ -177,7 +170,7 @@ describe('Order child entity Store scoping', () => {
         await listProductsInStores(adminClient, ['T_1'], [channelBId]);
         // A PaymentMethod is owned by one Store, so Store B has its own with the same code
         adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
-        await adminClient.query(createPaymentMethodDocument, {
+        await adminClient.query(createPaymentMethodIdDocument, {
             input: {
                 code: spiedPaymentMethod.code,
                 enabled: true,

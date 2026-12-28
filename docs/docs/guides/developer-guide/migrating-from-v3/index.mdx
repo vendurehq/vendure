@@ -14,6 +14,7 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 | A Channel's jobs are split between a Store, its Markets, a SalesChannel and a CustomerPool. Marketplace Seller Channels become Sellers. The storefront token header is `vendure-sales-channel-token`, and `?currencyCode=` no longer chooses the currency. | Database, plugins which read `ctx.channel` or have `ChannelAware` entities, storefronts, marketplaces | [Channels](/developer-guide/migrating-from-v3/channels) |
 | Roles are granted globally, in a Store or for a Seller, through role assignments. Customers no longer hold a Customer role. | Database, plugins, Admin API clients, multi-store storefronts | [Role assignments](/developer-guide/migrating-from-v3/role-assignments) |
 | TypeORM v1 is the default dependency. TypeORM 0.3 is still supported. | Plugins with custom entities, queries or migrations | [TypeORM v1](/developer-guide/migrating-from-v3/typeorm-v1) |
+| `@vendure/email` is the new default email plugin, with React templates. `@vendure/email-plugin` is unchanged, but deprecated and removed in v5. | Projects that send emails | [Email templates](/developer-guide/migrating-from-v3/email-templates) |
 | On PostgreSQL, date columns are `timestamptz`. On MySQL and MariaDB, the session time zone is UTC. | PostgreSQL databases, plugins with raw SQL on date columns | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns) |
 | Inventory tracking is set per stock level, variant and Store, and the out-of-stock threshold per Store. `GlobalSettings.trackInventory` and `GlobalSettings.outOfStockThreshold` are removed. | Database, plugins and custom stock strategies, Admin API clients | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking) |
 | `order.taxZoneId` gets a foreign key. With UUID ids, `@EntityId()` columns are `uuid`. | Database, plugins with `@EntityId()` columns on UUID ids | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns) |
@@ -23,19 +24,25 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 | Concurrent writes to the same Order are serialized with a row lock. MySQL and MariaDB transactions run at `READ COMMITTED`. Deadlocked transactions are retried, unless they have called a payment provider. | MySQL and MariaDB servers with `binlog_format=STATEMENT`, plugins which write Orders or call external services in a transaction | [Order concurrency](/developer-guide/migrating-from-v3/order-concurrency) |
 | Carts reserve stock by default, so a second cart cannot add the last unit of a variant. Stock reservations are stored in a new table. | Database, storefronts, end-to-end tests which add the last unit to two carts | [Stock reservations](/developer-guide/migrating-from-v3/stock-reservations) |
 | Vendure stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. `subTotal` no longer includes surcharges, `OrderTaxCalculationStrategy` is removed, and the existing Orders are converted by a backfill. | Database, plugins which write prices or change the order totals, custom tax strategies, reports on `subTotal` | [Order pricing](/developer-guide/migrating-from-v3/order-pricing) |
-| `vendure dev` takes the project directory as `--dir`, ends with exit code 0 when it is stopped, and can no longer be extended with `extendCommands`. | Scripts and CI jobs that run `vendure dev --project`, CLI plugins that extend `dev` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-dev) |
-| `vendure console` takes the project directory as `--dir` and the Console Project as `--project`, needs a named consent to replace or remove a link, and writes the standard envelope with `--json`. | Scripts and CI jobs that run `vendure console`, CLI plugins that extend `console` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-console) |
+| `vendure dev` ends with exit code 0 when it is stopped, and can no longer be extended with `extendCommands`. | Scripts and CI jobs that run `vendure dev`, CLI plugins that extend `dev` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-dev) |
+| `vendure add` and `vendure migrate` lose their v3 flags, such as `add -e` and `migrate -g`: run their subcommands. `vendure schema --format` is `--schema-format`, and `--dir` and `--output-dir` are `--out`. `vendure start` and `vendure build` end with exit code 0 when they are stopped. Each prints the standard envelope with `--json`. | Scripts and CI jobs that run these commands | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-add-migrate-schema-build-start-codemod-and-plugins) |
+| CLI plugins can no longer declare `extendCommands` or `rootOptions`. Every command is extended with `defineCommandExtension`. | CLI plugins | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#cli-plugin-commands) |
+| `vendure console` needs a named consent to replace or remove a link, and writes the standard envelope with `--json`. | Scripts and CI jobs that run `vendure console`, CLI plugins that extend `console` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-console) |
 | Administrators can log in to the storefront as a Customer. A new `customer_impersonation_code` table, the `authenticated_session.impersonatingAdministratorId` and `impersonationStoreId` columns and an `ImpersonateCustomer` permission are added. | Database, custom `SessionCacheStrategy` implementations, plugins with Shop API operations that change credentials | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#customer-impersonation) |
 | A ProductVariant can be a kit of other variants. A kit in an Order is an `OrderLineGroup` with one OrderLine for each component. A new `order_line_group` table and the `order_line.groupId` and `groupQuantity` columns are added. | Database, plugins which read the lines of an Order, Admin API and Shop API clients | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#kits-in-orders) |
+| Vendure migrates no data on startup, also not with `dbConnectionOptions.synchronize` enabled. With `synchronize: true`, it refuses to start on a v3 database and links to the database migration guide. `catalogOptions.storeCatalogMigration` is removed. | Projects that upgrade with `synchronize: true` | [Database migration](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true) |
 | APIs deprecated during v3 or earlier are removed, including the built-in health check strategies and the API playground options. | VendureConfig, plugins | [Removed deprecated APIs](/developer-guide/migrating-from-v3/breaking-api-changes#removed-deprecated-apis) |
+| The Angular Admin UI is removed. There is no v4 version of `@vendure/admin-ui-plugin` and `@vendure/ui-devkit`. | Projects which use the Admin UI or have Angular UI extensions | [Migrating from Admin UI](/extending-the-dashboard/migration/) |
 
 ## Migration steps
 
 ### 1. Upgrade to the latest v3 release
 
-Upgrade to the latest v3 release first, following [Updating Vendure](/developer-guide/updating), and run any migrations it needs.
+Upgrade to the latest v3 release first, following [Updating Vendure](/developer-guide/updating), and run any migrations it needs. This is recommended, not required: the v4 upgrade also accepts databases of Vendure 3.7 and 3.8. An older version than 3.7 is refused.
 
-**Done when:** your project runs on the latest v3 release.
+Then check that the database still matches the v3 entities, as described in [Compare the database with v3](/developer-guide/migrating-from-v3/database-migration#before-the-upgrade-compare-the-database-with-v3). This only works while the project is on v3 packages.
+
+**Done when:** your project runs on 3.7 or later, ideally the latest v3 release, and v3 generates no migration for your database.
 
 ### 2. Back up your database
 
@@ -47,7 +54,11 @@ On MySQL or MariaDB, also check the binary log format of the server, as describe
 
 ### 3. Update your Vendure dependencies
 
-Set every `@vendure/*` package in your `package.json` to the same v4 version, including `@vendure/cli` and `@vendure/dashboard`, then install:
+First run the [codemods](/developer-guide/migrating-from-v3/breaking-api-changes#codemods), while the project is still on v3: they find the most then. The v3 CLI doesn't have the v4 codemods, so run them with the v4 CLI, for example `npx @vendure/cli@4 codemod channels`.
+
+`@vendure/cli@4` finds only stable releases. For a preview or nightly version, write the exact version in every `npx` command on these pages, for example `npx @vendure/cli@4.0.0-preview.9 codemod channels`.
+
+Then set every `@vendure/*` package in your `package.json` to the same v4 version, including `@vendure/cli` and `@vendure/dashboard`, and install:
 
 ```diff
 {
@@ -61,29 +72,60 @@ Set every `@vendure/*` package in your `package.json` to the same v4 version, in
 }
 ```
 
+Check these too:
+
+- **`@vendure/common`:** if your code imports from it, list it in your dependencies. Otherwise the import can resolve to another copy, such as an older one which a third-party package installed, and TypeScript then reports that a type like `Permission` is not assignable to `Permission`.
+- **Build tooling:** the Dashboard needs Vite 8, and v4 needs Node.js 22.12 or newer. See [Upgrading to v4: Node.js and build tooling](/developer-guide/updating/#upgrading-to-v4-nodejs-and-build-tooling).
+- **`min-release-age`:** if your npm config sets it, npm refuses a version which was published more recently than that. To allow new Vendure releases, exclude both Vendure scopes in your `.npmrc`. `@vendure-io/*` holds the UI packages of the Dashboard.
+
+  ```ini title=".npmrc"
+  min-release-age-exclude[]=@vendure/*
+  min-release-age-exclude[]=@vendure-io/*
+  ```
+
+  `npx` does not read `min-release-age-exclude` (npm 11.19). If an `npx` command on these pages fails with `ETARGET`, add `--min-release-age=0` after `npx`. This turns the age check off for everything which that command installs.
+
 **Done when:** the install succeeds and every `@vendure/*` package has the same v4 version.
 
 ### 4. Update your custom code
 
 Do this before the database migration: generating the migration loads your Vendure config and plugins, so they must compile against v4.
 
-1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods). `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
+1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods), if you did not run them in step 3. `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
 2. Fix each `// TODO(vendure-v4):` comment the codemods leave.
 3. Search for the code the codemods do not change, using the [search list](/developer-guide/migrating-from-v3/breaking-api-changes#finding-code-to-update), and update it.
 
-**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, and `npx tsc --noEmit` passes.
+**Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, `npx tsc --noEmit` passes, and your project's own tests pass. Some breaks compile and fail only at runtime, such as a query builder join on the removed `channels` relation.
 
-### 5. Preview the data migrations
+### 5. Preview the database upgrade
 
-Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate channels` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+Run the read-only checks and previews against your production data. `status` and `preview` also work while the project is on v3 packages, so you can run them before step 3. The v3 CLI doesn't have them, so then use `npx @vendure/cli@4` in place of `npx vendure`.
 
-**Done when:** you have read each preview report and acted on any section marked "action needed".
+```bash
+npx vendure migrate upgrade status
+npx vendure migrate upgrade preview --out preview.json
+```
+
+`status` reads which phase of the upgrade the database is in, and runs the preflight checks. `preview` shows what each Channel becomes, including the Channels that Seller detection makes Sellers, and reports the role assignments, the date columns and the order pricing. A decision that it needs, such as where the grants on the default Channel go, stops it until you answer in `vendure-v4-upgrade.json`. See [Database migration](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations), [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) and [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration).
+
+To time the conversion of the existing Orders, run `rehearse` on a restored copy of the production database. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy) and [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+
+**Done when:** `status` and `preview` report no blocker and no open decision, and you have read each warning.
 
 ### 6. Migrate your database
 
-On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: the date columns must be converted by the migration. Generate and run the v4 migration. On a database with v3 Channels, it calls `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which migrates the Channels and keeps the v3 tables, then `removeLegacyChannelTables`, which drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+Set `dbConnectionOptions.synchronize` to `false` for this step. The preflight stops the upgrade while it is `true`, and Vendure v4 refuses to synchronize a v3 database, because the data must be moved by the migrations. Then run the upgrade:
 
-**Done when:** the migration has run, each data-migration helper logged its result, and Vendure v4 starts. For a rolling deployment, also once the migration that drops the v3 tables has run.
+```bash
+npx vendure migrate upgrade run
+npx vendure migrate upgrade verify --compare preview.json
+```
+
+`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview. It fails when a count is lower than the preview predicted, and reports a higher count as a warning. If `run` fails, fix the cause and see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run it again: how a failed migration continues depends on the database.
+
+For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, and run `npx vendure migrate upgrade finish` once the last v3 server has stopped. Meanwhile v3 servers serve anonymous catalog reads only, and v3 workers must be stopped before `run`. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration), [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+
+**Done when:** `run` succeeded, `verify` reports no blocker (including `counts-lost`) and no `counts-differ` warning that you cannot explain, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
 
 ### 7. Update your storefront
 

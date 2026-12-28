@@ -7,7 +7,7 @@ export const input = z.object({
         .enum(['all', 'server', 'worker', 'dashboard'])
         .default('all')
         .describe('What to run: all, server, worker or dashboard'),
-    dir: z
+    project: z
         .string()
         .optional()
         .describe(

@@ -10,19 +10,20 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { CacheService } from '../../cache/cache.service';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../../common/constants';
 import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound } from '../../common/utils';
+import { isUniqueViolation } from '../../connection/db-errors';
+import { isPoolScoped } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../../common/constants';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { isPoolScoped } from '../helpers/utils/pool-scope';
 
 const POOL_COUNT_CACHE_KEY = 'CustomerPoolService.count';
 const POOL_COUNT_CACHE_TTL_MS = 60_000;
@@ -111,7 +112,7 @@ export class CustomerPoolService {
         const pool = await this.save(ctx, new CustomerPool({ code }));
         await this.cacheService.delete(POOL_COUNT_CACHE_KEY);
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'created', input));
-        return pool;
+        return assertFound(this.findOne(ctx, pool.id));
     }
 
     /**
@@ -131,7 +132,7 @@ export class CustomerPoolService {
             await this.save(ctx, pool);
         }
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'updated', input));
-        return pool;
+        return assertFound(this.findOne(ctx, pool.id));
     }
 
     /**
@@ -213,7 +214,7 @@ export class CustomerPoolService {
         try {
             return await this.connection.getRepository(ctx, CustomerPool).save(pool);
         } catch (e) {
-            if (isUniqueConstraintViolationError(e)) {
+            if (isUniqueViolation(e)) {
                 throw new UserInputError('error.customer-pool-code-not-unique', { code: pool.code });
             }
             throw e;

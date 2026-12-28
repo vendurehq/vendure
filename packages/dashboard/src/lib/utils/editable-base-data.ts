@@ -1,4 +1,4 @@
-import type { RoleScope } from './role-grants.js';
+import type { RoleScope } from './scope-permissions.js';
 import type { DashboardScope } from './scope.js';
 
 export interface CanEditBaseDataInput {

@@ -4,10 +4,11 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import {
     CUSTOMER_ROLE_CODE,
     DEFAULT_APIKEY_HEADER_KEY,
-    DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     ROLE_EDITOR_ROLE_CODE,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
@@ -20,10 +21,10 @@ import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { narrowApiKeyRoleAssignments } from '../src/migration-utils/v4_0_api_key_scope';
+import { checkV4DataMigrations } from '../src/migration-utils/v4_0_data_migration_checks';
 import {
     assertRoleAssignmentDataMigrated,
-    DefaultChannelAssignments,
-    ensureRoleAssignmentDataMigrated,
     migrateRoleAssignmentData,
     removeLegacyRoleData,
 } from '../src/migration-utils/v4_0_role_assignments';
@@ -48,6 +49,7 @@ import {
 } from './fixtures/v3-channels/v3-channel-tables';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
+import { createApiKeyDocument, deleteRoleResultMessageDocument } from './graphql/shared-definitions';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
@@ -57,7 +59,6 @@ import {
     GLOBAL,
 } from './utils/role-assignments-v3';
 import { storeScope } from './utils/role-scope';
-
 /**
  * Permissions per user (keyed by identifier, or `api-key`) and per channel code, as the
  * API reports them.
@@ -271,7 +272,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
                     headers: {
                         'Content-Type': 'application/json',
                         [DEFAULT_APIKEY_HEADER_KEY]: apiKey,
-                        [DEFAULT_CHANNEL_TOKEN_KEY]: channel.token,
+                        [DEFAULT_SALES_CHANNEL_TOKEN_KEY]: channel.token,
                     },
                     body: JSON.stringify({ query: probe.query }),
                 });
@@ -336,9 +337,13 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).rejects.toThrow(
             'The pre-v4 user_roles_role table still holds role grants',
         );
-        await expect(ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: false })).rejects.toThrow(
-            'The pre-v4 user_roles_role table still holds role grants',
-        );
+        await expect(checkV4DataMigrations(queryRunner, { checks: ['role-assignments'] })).resolves.toEqual([
+            {
+                check: 'role-assignments',
+                severity: 'refusal',
+                message: expect.stringContaining('The pre-v4 user_roles_role table still holds role grants'),
+            },
+        ]);
     });
 
     it('previewRoleAssignmentMigration lists the administrators with grants on the default channel', async () => {
@@ -407,7 +412,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             await new Promise(resolve => setTimeout(resolve, 1100));
 
             // The same Channels as the other holders of the orders role, so that the legacy
-            // tables can express it in the synchronize test below
+            // tables can express it in the test of the default option below
             await createAdministrator(ADDED_ON_V4, [
                 { roleId: ordersRoleId, scope: storeScope('T_1') },
                 { roleId: ordersRoleId, scope: storeScope(channelB.id) },
@@ -501,7 +506,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             input: { code: 'store-from-store-admin', description: '', permissions: [] },
         });
         expect((await getRoleOwners())['store-from-store-admin']).toBe(V3_DEFAULT_CHANNEL_CODE);
-        await adminClient.query(deleteRoleDocument, { id: createdStoreRole.id });
+        await adminClient.query(deleteRoleResultMessageDocument, { id: createdStoreRole.id });
 
         await assertThrowsWithMessage(
             () =>
@@ -544,14 +549,14 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).resolves.toBeUndefined();
     });
 
-    // With synchronize enabled there is no migration to call the helper from, so Vendure
-    // migrates on startup instead, with the default option: the grants on the default Channel
-    // become global.
-    it('migrates on startup when synchronize is enabled, with the default option', async () => {
+    // With the default option, the grants on the default Channel become global
+    it('migrates with the default option, as the generated migration calls it', async () => {
         const triplesInStores = await getTriples();
         await createLegacyTables(queryRunner);
 
-        expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
+        await migrateRoleAssignmentData(queryRunner);
+        await narrowApiKeyRoleAssignments(queryRunner);
+        await removeLegacyRoleData(queryRunner);
 
         const defaultStore = ` / ${V3_DEFAULT_CHANNEL_CODE}`;
         expect(await getTriples()).toEqual(
@@ -702,24 +707,6 @@ async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<stri
         rows.map(row => [row.code, row.ownerSellerId != null ? 'seller' : (row.storeCode ?? GLOBAL)]),
     );
 }
-
-const deleteRoleDocument = graphql(`
-    mutation DeleteRoleForMigration($id: ID!) {
-        deleteRole(id: $id) {
-            result
-            message
-        }
-    }
-`);
-
-const createApiKeyDocument = graphql(`
-    mutation CreateApiKeyForMigration($input: CreateApiKeyInput!) {
-        createApiKey(input: $input) {
-            apiKey
-            entityId
-        }
-    }
-`);
 
 const getCustomerEmailsDocument = graphql(`
     query GetCustomerEmailsForMigration {

@@ -56,7 +56,7 @@ describe('Translation', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -261,7 +261,7 @@ describe('Translation', () => {
         // The owner of a Facet decides which Store reads it, so each Store gets its own copy.
         // The facet has no French translation, so a French read falls back.
         async function createLanguageFallbackFacet(token: string) {
-            adminClient.setChannelToken(token);
+            adminClient.setSalesChannelToken(token);
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: {
                     code: 'language-fallback',
@@ -280,7 +280,7 @@ describe('Translation', () => {
                 input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.fr] },
             });
             facetId = await createLanguageFallbackFacet(E2E_DEFAULT_CHANNEL_TOKEN);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await createStore(adminClient, {
                 code: 'german-store',
                 token: STORE_TOKEN,
@@ -292,11 +292,11 @@ describe('Translation', () => {
                 defaultTaxZoneId: 'T_1',
             });
             storeFacetId = await createLanguageFallbackFacet(STORE_TOKEN);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         afterEach(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         describe('in a Store without the requested language', () => {
@@ -342,14 +342,14 @@ describe('Translation', () => {
                     defaultTaxZoneId: 'T_1',
                 });
                 await listProductsInStores(adminClient, ['T_1', otherProductId], [storeId]);
-                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                adminClient.setSalesChannelToken(SEARCH_STORE_TOKEN);
                 await adminClient.query(reindexDocument);
                 await awaitRunningJobs(adminClient);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
             it('searches in the default language of the Store', async () => {
-                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                adminClient.setSalesChannelToken(SEARCH_STORE_TOKEN);
                 const { search } = await adminClient.query(
                     searchProductsAdminDocument,
                     { input: { term: 'laptop', groupByProduct: true } },
@@ -361,7 +361,7 @@ describe('Translation', () => {
 
             it('resolves a slug in the default language of the Store first', async () => {
                 // T_1 has the slug in German, the other Product in English
-                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                adminClient.setSalesChannelToken(SEARCH_STORE_TOKEN);
                 const { product } = await adminClient.query(
                     getProductSimpleDocument,
                     { slug: 'gemeinsam' },
@@ -373,7 +373,7 @@ describe('Translation', () => {
         });
 
         it("falls back to the default language of the context's Store", async () => {
-            adminClient.setChannelToken(STORE_TOKEN);
+            adminClient.setSalesChannelToken(STORE_TOKEN);
             const { facet } = await adminClient.query(
                 getFacetWithValuesDocument,
                 { id: storeFacetId },

@@ -36,9 +36,9 @@ const allow =
 
 describe('getAllowedListingActions', () => {
     const pendingListing = { status: 'PENDING' as const, storeId: '1', sellerId: '10' };
-    const approvedListing = { status: 'APPROVED' as const, storeId: '1', sellerId: '10' };
+    const approvedListing = { status: 'LISTED' as const, storeId: '1', sellerId: '10' };
     const pausedListing = { status: 'PAUSED' as const, storeId: '1', sellerId: '10' };
-    const shopListing = { status: 'APPROVED' as const, storeId: '1', sellerId: null };
+    const shopListing = { status: 'LISTED' as const, storeId: '1', sellerId: null };
 
     it('returns no actions for shop-owned listings or missing scope', () => {
         expect(getAllowedListingActions(shopListing, { kind: 'GLOBAL' }, allow('UpdateListing'))).toEqual([]);
@@ -116,7 +116,7 @@ describe('getAllowedListingActions', () => {
 // OSS-2005 — the Listings page can show another Store than the Dashboard's
 describe('useSetListingStatus', () => {
     it("sends the status in the page's scope, whose Store it checks the actions in", async () => {
-        mocks.mutate.mockResolvedValue({ setListingStatus: { id: '7', status: 'APPROVED' } });
+        mocks.mutate.mockResolvedValue({ setListingStatus: { id: '7', status: 'LISTED' } });
         const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
         let hook: ReturnType<typeof useSetListingStatus> | undefined;
         function Probe() {
@@ -143,7 +143,7 @@ describe('useSetListingStatus', () => {
         });
         expect(mocks.mutate).toHaveBeenCalledWith(
             setListingStatusDocument,
-            { id: '7', status: 'APPROVED' },
+            { id: '7', status: 'LISTED' },
             mocks.requestHeaders,
         );
         await act(async () => root.unmount());

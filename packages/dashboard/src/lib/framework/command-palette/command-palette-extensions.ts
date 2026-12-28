@@ -1,9 +1,16 @@
-import { DashboardCommandPaletteItemDefinition } from '../extension-api/types/command-palette.js';
+import {
+    DashboardCommandPaletteItemDefinition,
+    DashboardCommandPaletteSourceDefinition,
+} from '../extension-api/types/command-palette.js';
 import { globalRegistry } from '../registry/global-registry.js';
 
 globalRegistry.register(
     'commandPaletteItemRegistry',
     new Map<string, DashboardCommandPaletteItemDefinition>(),
+);
+globalRegistry.register(
+    'commandPaletteSourceRegistry',
+    new Map<string, DashboardCommandPaletteSourceDefinition>(),
 );
 
 /**
@@ -47,4 +54,40 @@ export function registerCommandPaletteItem(item: DashboardCommandPaletteItemDefi
  */
 export function getCommandPaletteItems(): DashboardCommandPaletteItemDefinition[] {
     return Array.from(globalRegistry.get('commandPaletteItemRegistry').values());
+}
+
+/**
+ * @description
+ * Adds a source of live results to the ⌘K command palette. A source with the id of an earlier
+ * one replaces it.
+ *
+ * @docsCategory extensions-api
+ * @docsPage CommandPalette
+ * @since 4.0.0
+ */
+export function registerCommandPaletteSource(source: DashboardCommandPaletteSourceDefinition) {
+    globalRegistry.set('commandPaletteSourceRegistry', map => {
+        // The same object again is a re-run of the registration (React StrictMode), not a clash.
+        const existing = map.get(source.id);
+        if (existing && existing !== source && process.env.NODE_ENV !== 'production') {
+            console.warn(
+                `[Dashboard] A command palette source with id "${source.id}" is already registered. ` +
+                    `The later registration replaces it.`,
+            );
+        }
+        map.set(source.id, source);
+        return map;
+    });
+}
+
+/**
+ * @description
+ * The command palette sources that extensions added, in registration order.
+ *
+ * @docsCategory extensions-api
+ * @docsPage CommandPalette
+ * @since 4.0.0
+ */
+export function getCommandPaletteSources(): DashboardCommandPaletteSourceDefinition[] {
+    return Array.from(globalRegistry.get('commandPaletteSourceRegistry').values());
 }

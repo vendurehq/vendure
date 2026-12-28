@@ -70,6 +70,15 @@ export type GlobalTemplateVarsFn = (
  * @description
  * Configuration for the EmailPlugin.
  *
+ * :::warning
+ * `@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+ * Use the `EmailPluginOptions` of `@vendure/email` instead. See [Email
+ * templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+ * :::
+ *
+ * @deprecated Use `EmailPluginOptions` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailPluginOptions
  * @docsWeight 0
@@ -143,6 +152,9 @@ export type InitializedEmailPluginOptions = EmailPluginOptions & {
 /**
  * @description
  * Configuration for running the EmailPlugin in development mode.
+ *
+ * @deprecated Use `EmailPluginDevModeOptions` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
  *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailPluginOptions

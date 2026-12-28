@@ -17,10 +17,10 @@ import {
     TtlOrderRecalculationStrategy,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-shop';
 import {
     createPromotionDocument,
     createShippingMethodDocument,
@@ -38,7 +38,6 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
-
 describe('OrderRecalculationStrategy', () => {
     const { server, shopClient, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -273,7 +272,9 @@ describe('OrderRecalculationStrategy — checkout gate', () => {
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'test@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddress });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin raises the minimum so the current order total no longer qualifies.
         await adminClient.query(updateShippingMethodDocument, {
@@ -348,7 +349,9 @@ describe('OrderRecalculationStrategy — checkout gate', () => {
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'test2@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddress });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin changes the variant price — should be picked up at checkout.
         await adminClient.query(updateProductVariantsDocument, {
@@ -372,7 +375,7 @@ describe('OrderRecalculationStrategy — checkout gate', () => {
     });
 });
 
-const getActiveOrderShippingDocument = gql`
+const getActiveOrderShippingDocument = graphql(`
     query GetActiveOrderShipping {
         activeOrder {
             id
@@ -390,7 +393,7 @@ const getActiveOrderShippingDocument = gql`
             }
         }
     }
-`;
+`);
 
 const flatRateCalculator = {
     code: defaultShippingCalculator.code,
@@ -476,11 +479,13 @@ describe('OrderRecalculationStrategy — shipping promotions on read', () => {
 
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddressInput });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         const before = await shopClient.query(getActiveOrderShippingDocument);
-        expect(before.activeOrder.shippingWithTax).toBe(0);
-        expect(before.activeOrder.promotions.map((p: any) => p.name)).toEqual(['Free shipping']);
+        expect(before.activeOrder!.shippingWithTax).toBe(0);
+        expect(before.activeOrder!.promotions.map((p: any) => p.name)).toEqual(['Free shipping']);
 
         // Admin disables the free-shipping promotion.
         await adminClient.query(updatePromotionDocument, {
@@ -489,9 +494,9 @@ describe('OrderRecalculationStrategy — shipping promotions on read', () => {
 
         // Reading the active order with TTL(0) recalculates — the shipping discount must be gone.
         const after = await shopClient.query(getActiveOrderShippingDocument);
-        expect(after.activeOrder.promotions).toEqual([]);
-        expect(after.activeOrder.discounts).toEqual([]);
-        expect(after.activeOrder.shippingWithTax).toBe(500);
+        expect(after.activeOrder!.promotions).toEqual([]);
+        expect(after.activeOrder!.discounts).toEqual([]);
+        expect(after.activeOrder!.shippingWithTax).toBe(500);
 
         await adminClient.query(deletePromotionDocument, { id: promotionId });
     });
@@ -552,7 +557,9 @@ describe('OrderRecalculationStrategy — checkout gate with default strategy', (
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'swap@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddressInput });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin slashes the price. With the default strategy there is no read-time recalc, so the
         // persisted Order still holds the stale (high) totals when the checkout gate runs.
@@ -568,7 +575,7 @@ describe('OrderRecalculationStrategy — checkout gate with default strategy', (
 
         // The customer's chosen method must never be changed behind their back.
         const { activeOrder } = await shopClient.query(getActiveOrderShippingDocument);
-        expect(activeOrder.shippingLines[0].shippingMethod.code).toBe('premium-shipping');
+        expect(activeOrder!.shippingLines[0].shippingMethod!.code).toBe('premium-shipping');
     });
 });
 

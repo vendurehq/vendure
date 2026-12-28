@@ -11,6 +11,7 @@ import {
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { Store } from '../../../entity/store/store.entity';
+import { ScopeSummary, ScopeSummaryService } from '../../../service/helpers/scope/scope-summary.service';
 import { StoreService } from '../../../service/services/store.service';
 import { ActiveScope } from '../../common/active-scope';
 import { RequestContext } from '../../common/request-context';
@@ -21,7 +22,10 @@ import { Transaction } from '../../decorators/transaction.decorator';
 
 @Resolver('Store')
 export class StoreResolver {
-    constructor(private storeService: StoreService) {}
+    constructor(
+        private storeService: StoreService,
+        private scopeSummaryService: ScopeSummaryService,
+    ) {}
 
     /**
      * Lists every Store the administrator covers, whatever the scope of the request, so that a
@@ -34,7 +38,7 @@ export class StoreResolver {
         @Args() args: QueryStoresArgs,
         @Relations(Store) relations: RelationPaths<Store>,
     ): Promise<PaginatedList<Store>> {
-        return this.storeService.findCovered(ctx, args.options || undefined, {
+        return this.storeService.findAll(ctx, args.options || undefined, {
             relations,
             poolId: args.poolId ?? undefined,
         });
@@ -56,6 +60,15 @@ export class StoreResolver {
             salesChannel: ctx.salesChannel,
             seller: ctx.seller,
         };
+    }
+
+    /**
+     * Each count checks its own permission, and is 0 without it.
+     */
+    @Query()
+    @Allow(Permission.Authenticated)
+    scopeSummary(@Ctx() ctx: RequestContext): Promise<ScopeSummary> {
+        return this.scopeSummaryService.getSummary(ctx);
     }
 
     @Transaction()

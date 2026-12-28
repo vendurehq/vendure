@@ -1,0 +1,84 @@
+import { ID } from '@vendure/common/lib/shared-types';
+import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+
+import { RequestContext } from '../../api/common/request-context';
+import { getScopedEntities } from '../../entity/scoped-entity-registry';
+import { getStoreAssignmentEntities } from '../../entity/store-assignment/store-assignment-registry';
+import { Store } from '../../entity/store/store.entity';
+
+/**
+ * How an entity is scoped to Stores:
+ *
+ * - `storeAware`: a {@link StoreAware} entity, with a many-to-many `stores` relation to Store.
+ * - `storeAssignment`: an entity with a Store assignment entity (see {@link StoreAssignmentEntity}),
+ *   such as Product, Collection and StockLocation.
+ * - `storeRecord`: a {@link StoreRecord}, declared with {@link StoreRecordColumns}.
+ */
+export type StoreScope = 'storeAware' | 'storeAssignment' | 'storeRecord';
+
+/**
+ * Returns how the entity of the given metadata is scoped to Stores, or `undefined` if it is not.
+ */
+export function getStoreScope(metadata: EntityMetadata): StoreScope | undefined {
+    // Cached per metadata: it is read on every scoped query. `null` caches "not scoped to Stores".
+    const cached = storeScopeCache.get(metadata);
+    if (cached !== undefined) {
+        return cached ?? undefined;
+    }
+    const scope = computeStoreScope(metadata);
+    storeScopeCache.set(metadata, scope ?? null);
+    return scope;
+}
+
+const storeScopeCache = new WeakMap<EntityMetadata, StoreScope | null>();
+
+function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
+    if (
+        metadata.relations.some(
+            r => r.propertyName === 'stores' && r.isManyToMany && r.inverseEntityMetadata.target === Store,
+        )
+    ) {
+        return 'storeAware';
+    }
+    const inheritanceTree = metadata.inheritanceTree;
+    if (
+        // Rows which only hold custom field values do not say which Stores the entity is in
+        Array.from(getStoreAssignmentEntities().values()).some(
+            options =>
+                !options.valuesOnly &&
+                options.storage !== 'entity' &&
+                inheritanceTree.includes(options.entity()),
+        )
+    ) {
+        return 'storeAssignment';
+    }
+    const storeRecordEntities = getScopedEntities('storeRecord');
+    if (inheritanceTree.some(target => storeRecordEntities.has(target as any))) {
+        return 'storeRecord';
+    }
+    return undefined;
+}
+
+/**
+ * Limits the query to the rows of the given alias which are in the given Store: assigned to it, for
+ * a StoreAware entity, or belonging to it, for a Store record.
+ *
+ * Entities scoped by `storeAssignment` are limited by
+ * `restrictToStoreMembers()` instead: it also finds the members a Store
+ * has without a row, such as the global ones of an `ALL_EXCEPT` Store.
+ */
+export function restrictToStore<T extends ObjectLiteral>(
+    qb: SelectQueryBuilder<T>,
+    scope: Exclude<StoreScope, 'storeAssignment'>,
+    alias: string,
+    storeId: ID,
+): SelectQueryBuilder<T> {
+    const parameter = `${alias}__storeId`;
+    if (scope === 'storeAware') {
+        const storeAlias = `${alias}__store`;
+        return qb.innerJoin(`${alias}.stores`, storeAlias, `${storeAlias}.id = :${parameter}`, {
+            [parameter]: storeId,
+        });
+    }
+    return qb.andWhere(`${alias}.storeId = :${parameter}`, { [parameter]: storeId });
+}

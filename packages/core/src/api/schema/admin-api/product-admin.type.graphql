@@ -5,10 +5,11 @@ type Product implements Node {
     """
     storeIds: [ID!]!
     """
-    Whether the Product is enabled in the active Store. It is available in the Store only if it is
-    also enabled globally (`enabled`).
+    How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+    Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+    without a Store. Since 4.0.0
     """
-    enabledInChannel: Boolean!
+    storeListingStatus: StoreListingStatus
     """
     The owner of the Product, who may edit its base data and its variants. Since 4.0.0
     """
@@ -20,6 +21,34 @@ type ProductVariantPrice {
     price: Money!
 }
 
+"""
+A base price of a ProductVariant, or a base price which a Store lacks.
+
+Since 4.0.0
+"""
+type VariantBasePriceSummary {
+    currencyCode: CurrencyCode!
+    """
+    The price at quantity 1. Null if the price is missing: the variant is in the catalog of the Store,
+    listed or paused, a Market of the Store sells it in this currency, and neither the base list of the
+    Store nor the global default list has a price for it.
+    """
+    price: Money
+    "Whether `price` includes tax, as set on the list. Null means the Market's setting applies."
+    pricesIncludeTax: Boolean
+    priceListId: ID!
+    "The list which holds the price, or for a missing price the Store's base list"
+    priceList: PriceList!
+    "The Store which owns the list. Null for a global default list and for the base list of a Seller."
+    storeId: ID
+    store: Store
+    """
+    The number of other entries which the variant has in this currency, in every PriceList the context
+    can read: those of `priceListEntries` without the entry of this price.
+    """
+    otherEntryCount: Int!
+}
+
 type ProductVariant implements Node {
     """
     The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
@@ -28,10 +57,11 @@ type ProductVariant implements Node {
     currencyCode: CurrencyCode
     enabled: Boolean!
     """
-    Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-    also enabled globally (`enabled`).
+    How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+    Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+    without a Store. Since 4.0.0
     """
-    enabledInChannel: Boolean!
+    storeListingStatus: StoreListingStatus
     trackInventory: GlobalFlag!
     """
     Whether stock limits apply to this ProductVariant in the active Store: false when any
@@ -41,7 +71,7 @@ type ProductVariant implements Node {
     tracksInventory: Boolean!
     """
     The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-    is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+    is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
     StockLocations of the active Store. Use `stockLevels` for the per-location values.
     """
     stockOnHand: Int!
@@ -58,13 +88,20 @@ type ProductVariant implements Node {
     stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"
-    useGlobalOutOfStockThreshold: Boolean!
+    useStoreOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
     """
     The entries of the ProductVariant in every PriceList the context can read, with their lists, so
     its prices can be compared across currencies and Markets. Since 4.0.0
     """
     priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
+    """
+    The base prices which apply to the ProductVariant, and those which are missing. A global context has
+    the global default prices and the own prices of every Store. A Store context has the prices which
+    the Store sells at, and a Seller context those of the Seller's own base lists. They are ordered by
+    currency, with the global default price before those of the Stores. Since 4.0.0
+    """
+    basePriceSummaries: [VariantBasePriceSummary!]!
     """
     The stock levels in the StockLocations which serve the active Store. A Seller context without a
     Store has those of the Seller's own locations, and a global context without a Store those of
@@ -81,27 +118,38 @@ type ProductVariant implements Node {
 }
 
 """
-Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
-variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+Which check stops a ProductVariant from being bought. The Shop API gives a shopper a
+NotPurchasableReason instead: only whether the variant is unavailable, has its price on request, or
+is out of stock. Since 4.0.0
 """
-enum NotPurchasableReason {
+enum NotPurchasableCause {
     "The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store"
     NOT_LISTED
-    "The Market of the request excludes the ProductVariant or its Product"
-    MARKET_EXCLUDED
+    "The assortment list of the request's Market names the ProductVariant or its Product"
+    NOT_IN_MARKET
     "The assortment of the request's SalesChannel does not offer the ProductVariant"
     NOT_IN_SALES_CHANNEL
     "A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"
     NOT_VISIBLE_TO_BUYER
     "The ProductVariant has a price in the active Store, but not in the active currency"
     PRICE_MISSING
-    "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"
-    NO_BUYER_PRICE
+    "The ProductVariantBuyerPriceStrategy gives no price for the buyer"
+    PRICE_ON_REQUEST
     "The ProductVariant tracks its inventory and has no saleable stock"
     OUT_OF_STOCK
 }
 
+extend type VariantNotPurchasableError {
+    reason: NotPurchasableCause!
+}
+
+extend type UnpurchasableOrderLine {
+    reason: NotPurchasableCause!
+}
+
 extend type PurchasableStatus {
+    "The reason the ProductVariant cannot be bought, or null when it can"
+    reason: NotPurchasableCause
     """
     More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
     and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
@@ -121,133 +169,4 @@ extend type ProductVariant {
 extend type Offer {
     "Whether the offer can be bought. Buyer visibility is checked only with a `buyer`. Since 4.0.0"
     purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
-}
-
-"The buyer to check `purchasable` for. Since 4.0.0"
-input PurchasableBuyerInput {
-    customerId: ID!
-    """
-    The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
-    which must check that the Customer belongs to it
-    """
-    companyId: ID
-}
-
-extend type Query {
-    """
-    Compares buyer unit prices in explicitly selected contexts, in input order. This does not
-    verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
-    """
-    previewBuyerPrices(input: BuyerPricePreviewInput!): [BuyerPricePreview!]!
-}
-
-"""
-One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
-distinct quantities. Up to 50 changes apply together. Each entry can change only once.
-All selections and changes must be accessible to the administrator.
-"""
-input BuyerPricePreviewInput {
-    selections: [BuyerPricePreviewSelectionInput!]!
-    upserts: [BuyerPricePreviewUpsertInput!]
-    removals: [BuyerPricePreviewRemovalInput!]
-    newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
-}
-
-input BuyerPricePreviewSelectionInput {
-    productVariantId: ID!
-    storeId: ID!
-    marketId: ID!
-    salesChannelId: ID!
-    "Omit for the shop's own offer."
-    sellerId: ID
-    """
-    Omit for a buyer without a Customer. Provide companyId only when a configured company
-    buyer target can independently list that Customer's memberships in a sessionless Shop
-    context without the claimed Company. An unverified Company rejects the whole request.
-    """
-    buyer: PurchasableBuyerInput
-    quantity: Int! = 1
-    "Shipping country for tax estimation. Omit to use the Market defaults."
-    destinationCountryCode: String
-}
-
-input BuyerPricePreviewUpsertInput {
-    priceListId: ID!
-    entry: CreatePriceListEntryInput!
-}
-
-input BuyerPricePreviewRemovalInput {
-    priceListId: ID!
-    productVariantId: ID!
-    minQuantity: Int! = 1
-}
-
-"""
-A fixed price at quantity one on a new enabled, public Store list for just this Market and
-its currency. The list has priority 1 and no validity dates. No list is created.
-"""
-input BuyerPricePreviewMarketPriceInput {
-    storeId: ID!
-    marketId: ID!
-    productVariantId: ID!
-    price: Money!
-    pricesIncludeTax: Boolean!
-}
-
-type BuyerPricePreview {
-    productVariantId: ID!
-    storeId: ID!
-    marketId: ID!
-    salesChannelId: ID!
-    sellerId: ID
-    quantity: Int!
-    currencyCode: CurrencyCode!
-    destinationCountryCode: String
-    current: BuyerPricePreviewResult!
-    "Null when the request contains no changes."
-    proposed: BuyerPricePreviewResult
-}
-
-enum BuyerPricePreviewStatus {
-    PRICED
-    MISSING
-    UNAVAILABLE
-    "The configured calculation could not be simulated reliably."
-    UNKNOWN
-}
-
-enum BuyerPricePreviewSource {
-    PRICE_LIST_ENTRY
-    PRICE_LIST_ADJUSTMENT
-    NEW_MARKET_PRICE
-    UNKNOWN
-}
-
-enum BuyerPricePreviewTaxStatus {
-    ESTIMATED
-    UNKNOWN
-}
-
-type BuyerPricePreviewResult {
-    status: BuyerPricePreviewStatus!
-    "Null when availability could not be established."
-    isPurchasable: Boolean
-    reason: NotPurchasableReason
-    source: BuyerPricePreviewSource!
-    priceListId: ID
-    "The winning entry's tier, or null for a list-wide adjustment or unknown source."
-    minQuantity: Int
-    "The resolved unit amount before the configured tax calculation."
-    amount: Money
-    "Whether the resolved amount includes tax, taking the Market default into account."
-    pricesIncludeTax: Boolean
-    "Net buyer unit price, when known."
-    price: Money
-    taxStatus: BuyerPricePreviewTaxStatus!
-    "The country used to look up the applicable tax rate, if any."
-    taxCountryCode: String
-    taxZoneId: ID
-    includedTaxRate: Float
-    applicableTaxRate: Float
-    estimatedPriceWithTax: Money
 }

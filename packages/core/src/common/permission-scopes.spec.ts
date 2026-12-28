@@ -3,16 +3,17 @@ import { readdirSync, readFileSync } from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 
+import type { EntityOwner } from '../connection/types';
+
 import { getAllPermissionsMetadata, getReusedPermissionNames } from './constants';
 import {
     CrudPermissionDefinition,
     PermissionDefinition,
-    PermissionScope,
     RwPermissionDefinition,
 } from './permission-definition';
 import { allowedPermissionsAt, getPermissionScopes, permissionAppliesAt } from './permission-scopes';
 
-const all: PermissionScope[] = ['global', 'store', 'seller'];
+const all: Array<EntityOwner['kind']> = ['global', 'store', 'seller'];
 
 describe('permission scopes', () => {
     it('tags the default permissions', () => {
@@ -67,6 +68,7 @@ describe('permission scopes', () => {
                     'ApiKey',
                     'Asset',
                     'Catalog',
+                    'Listing',
                     'Order',
                     'PriceList',
                     'Product',
@@ -82,7 +84,6 @@ describe('permission scopes', () => {
                 'ReadSecret',
                 'ReadSeller',
                 'UpdateSeller',
-                'UpdateListing',
             ].sort(),
         );
     });
@@ -185,7 +186,7 @@ describe('allowedPermissionsAt()', () => {
 
     const aggregate = /^(Create|Read|Update|Delete)(Catalog|Settings)$/;
     const listsWithAggregate = allowLists.filter(list => list.some(p => aggregate.test(p)));
-    const aggregatesAt = (list: Permission[], kind: PermissionScope) =>
+    const aggregatesAt = (list: Permission[], kind: EntityOwner['kind']) =>
         allowedPermissionsAt(list, kind, []).filter(p => aggregate.test(p));
 
     it('finds the lists', () => {
@@ -221,7 +222,7 @@ describe('allowedPermissionsAt()', () => {
     });
 
     it('limits an aggregate only by the specific permissions it is listed with', () => {
-        const at = (list: string[], kind: PermissionScope) =>
+        const at = (list: string[], kind: EntityOwner['kind']) =>
             allowedPermissionsAt(list as Permission[], kind, []);
 
         expect(at(['UpdateSettings', 'UpdateGlobalSettings'], 'store')).toEqual([]);

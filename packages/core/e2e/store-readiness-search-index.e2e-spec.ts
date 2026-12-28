@@ -15,8 +15,8 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-
 // The search index findings of storeReadiness. The other checks are in store-readiness.e2e-spec.ts,
 // which runs without a search plugin.
 
@@ -25,10 +25,10 @@ interface Finding {
     severity: 'ERROR' | 'WARNING';
     message: string;
     storeId: string | null;
-    dashboardUrl: string | null;
+    entityType: string | null;
 }
 
-const STORE_READINESS = gql`
+const STORE_READINESS = graphql(`
     query StoreReadiness {
         storeReadiness {
             findings {
@@ -36,11 +36,11 @@ const STORE_READINESS = gql`
                 severity
                 message
                 storeId
-                dashboardUrl
+                entityType
             }
         }
     }
-`;
+`);
 
 describe('storeReadiness with the DefaultSearchPlugin', () => {
     // Buffered updates wait for runPendingSearchIndexUpdates, which stands in for a paused job queue.
@@ -144,7 +144,7 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
         );
         const findings = await searchFindings();
         expect(findings.map(f => [f.code, f.severity])).toEqual([['store.search.index-missing', 'ERROR']]);
-        expect(findings[0]).toMatchObject({ storeId: activeStore.id, dashboardUrl: '/products' });
+        expect(findings[0]).toMatchObject({ storeId: activeStore.id, entityType: 'Market' });
         expect(findings[0].message).toContain('Market "search-eu"');
 
         await runPendingUpdates();

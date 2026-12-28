@@ -1,8 +1,12 @@
 import { INestApplicationContext } from '@nestjs/common';
 import { JobState } from '@vendure/common/lib/generated-types';
-import { ConfigService, isInspectableJobQueueStrategy, JobQueueService, SearchService } from '@vendure/core';
-
-import { ScenarioContext } from '../types';
+import {
+    ConfigService,
+    RequestContext,
+    isInspectableJobQueueStrategy,
+    JobQueueService,
+    SearchService,
+} from '@vendure/core';
 
 const DEFAULT_SETTLE_QUEUES = ['apply-collection-filters', 'update-search-index'] as const;
 const DEFAULT_SETTLE_TIMEOUT_MS = 180_000;
@@ -93,7 +97,8 @@ async function waitForQueuesToSettle(
  * collection-filter and search-index jobs to settle cleanly before shutdown.
  */
 export async function reindexAndSettleSearch(
-    scenario: ScenarioContext,
+    app: INestApplicationContext,
+    ctx: RequestContext,
     options?: {
         timeoutMs?: number;
     },
@@ -108,15 +113,15 @@ export async function reindexAndSettleSearch(
         return remaining;
     };
 
-    const { jobQueueStrategy, prefix = '' } = scenario.app.get(ConfigService).jobQueueOptions;
+    const { jobQueueStrategy, prefix = '' } = app.get(ConfigService).jobQueueOptions;
     if (!isInspectableJobQueueStrategy(jobQueueStrategy)) {
         throw new Error('Cannot verify job queue settlement: configured JobQueueStrategy is not inspectable');
     }
     const prefixedSettleQueues = DEFAULT_SETTLE_QUEUES.map(name => `${prefix}${name}`);
 
-    const prevSettledCount = settledJobCountByApp.get(scenario.app);
+    const prevSettledCount = settledJobCountByApp.get(app);
     if (prevSettledCount !== undefined) {
-        await waitForQueuesToSettle(scenario.app, {
+        await waitForQueuesToSettle(app, {
             queueNames: DEFAULT_SETTLE_QUEUES,
             timeoutMs: remainingTimeout(),
         });
@@ -128,14 +133,14 @@ export async function reindexAndSettleSearch(
             return;
         }
     } else {
-        await waitForQueuesToSettle(scenario.app, {
+        await waitForQueuesToSettle(app, {
             queueNames: ['apply-collection-filters'],
             timeoutMs: remainingTimeout(),
         });
     }
 
-    const searchService = scenario.app.get(SearchService);
-    const reindexJob = await searchService.reindex(scenario.globalCtx);
+    const searchService = app.get(SearchService);
+    const reindexJob = await searchService.reindex(ctx);
     if (reindexJob.state === JobState.FAILED || reindexJob.state === JobState.CANCELLED) {
         throw new Error(
             `Search reindex failed immediately (job=${String(reindexJob.id)}, state=${reindexJob.state}): ` +
@@ -143,7 +148,7 @@ export async function reindexAndSettleSearch(
         );
     }
 
-    await waitForQueuesToSettle(scenario.app, {
+    await waitForQueuesToSettle(app, {
         queueNames: DEFAULT_SETTLE_QUEUES,
         timeoutMs: remainingTimeout(),
     });
@@ -162,5 +167,5 @@ export async function reindexAndSettleSearch(
         filter: { queueName: { in: prefixedSettleQueues } },
         take: 1,
     });
-    settledJobCountByApp.set(scenario.app, settledCount);
+    settledJobCountByApp.set(app, settledCount);
 }

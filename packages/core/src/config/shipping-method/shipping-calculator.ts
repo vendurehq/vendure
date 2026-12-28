@@ -85,7 +85,8 @@ export interface ShippingCalculatorConfig<T extends ConfigArgs> extends Configur
  * A {@link ShippingMethod} owned by a {@link Seller} ships that Seller's lines. Its calculator gets
  * the Seller's {@link TaxOrigin} as the fifth argument: the origin from which the
  * {@link TaxZoneStrategy} taxes the Seller's order lines. For a ShippingMethod of a Store it is
- * `undefined`. The built-in calculator ignores it and returns its configured `taxRate`. A
+ * `undefined`. The built-in calculator returns its configured `taxRate`, or with `taxByDestination`
+ * the rate of the default tax category in the zone and country the Seller's lines are taxed in. A custom
  * calculator that taxes a Seller's shipping from the origin looks up the rate of the origin's
  * country. The example below takes that rate in the Market's default tax Zone, so it matches the
  * rate of the Seller's lines when the {@link TaxZoneStrategy} taxes them in that Zone and only

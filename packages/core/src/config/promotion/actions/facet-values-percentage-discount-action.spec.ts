@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { FacetValueChecker } from '../../../service/helpers/facet-value-checker/facet-value-checker';
 import { createRequestContext } from '../../../testing/order-test-utils';
 
@@ -53,7 +54,7 @@ function line(variantId: ID, unitPrice: number, groupId: ID | null = null): Orde
 }
 
 function execute(orderLine: OrderLine) {
-    return discountOnItemWithFacets.execute(ctx, orderLine, args, undefined as any);
+    return discountOnItemWithFacets.execute(ctx, orderLine, args, undefined as any, {} as Promotion);
 }
 
 describe('discountOnItemWithFacets', () => {

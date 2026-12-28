@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     BuyerVisibilityService,
-    ChannelEnabledChecker,
+    StoreEnabledChecker,
     Permission,
     Product,
     ProductService,
@@ -47,7 +47,7 @@ export class ShopGetProductTool implements McpToolHandler<GetProductInput> {
         private readonly productService: ProductService,
         private readonly productVariantService: ProductVariantService,
         private readonly serializer: McpToolSerializerService,
-        private readonly channelEnabledChecker: ChannelEnabledChecker,
+        private readonly storeEnabledChecker: StoreEnabledChecker,
         private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -55,8 +55,8 @@ export class ShopGetProductTool implements McpToolHandler<GetProductInput> {
         const product = await this.findProduct(ctx, input);
         if (
             !product ||
-            !(await this.channelEnabledChecker.isOffered(ctx, Product, product)) ||
-            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, product.id)) ||
+            !(await this.storeEnabledChecker.isOffered(ctx, Product, product)) ||
+            !(await this.storeEnabledChecker.passesCatalogGates(ctx, Product, product.id)) ||
             !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, product.id))
         ) {
             return { product: null };

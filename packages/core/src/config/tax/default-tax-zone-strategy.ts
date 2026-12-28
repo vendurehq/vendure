@@ -13,6 +13,7 @@ import { TaxZoneStrategy } from './tax-zone-strategy';
  * @docsCategory tax
  */
 export class DefaultTaxZoneStrategy implements TaxZoneStrategy {
+    readonly taxZoneSource: TaxZoneStrategy['taxZoneSource'] = 'market';
     determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Zone | undefined {
         return market.defaultTaxZone ?? undefined;
     }

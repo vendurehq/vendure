@@ -25,7 +25,6 @@ import {
     totalCoveredByPayments,
 } from '../../service/helpers/utils/order-utils';
 
-import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
 import { OrderProcess } from './order-process';
 
 declare module '../../service/helpers/order-state-machine/order-state' {
@@ -98,8 +97,8 @@ export interface DefaultOrderProcessOptions {
      * Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
      * method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
      * such as a ShippingMethod that is no longer eligible: see {@link OrderPricingReason}. With an
-     * {@link OrderPricingStrategy} other than the {@link DefaultOrderPricingStrategy}, the eligibility
-     * of the chosen ShippingMethods is also checked directly.
+     * {@link OrderPricingStrategy} that doesn't set `reportsShippingProblems`, the eligibility of the
+     * chosen ShippingMethods is also checked directly.
      *
      * @default true
      */
@@ -207,17 +206,16 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let orderService: import('../../service/index').OrderService;
 
     /**
-     * DefaultOrderPricingStrategy reports an ineligible method or a withdrawn option as a pricing
-     * problem of the `checkout` run. Another strategy may not, so for one the eligibility is
-     * checked here: a chosen method that is no longer eligible, or a chosen option that is no
-     * longer offered. A class that extends DefaultOrderPricingStrategy is trusted to report them
-     * as the default does. When this check and the strategy disagree, the check wins: the move is
-     * refused even if the strategy reported no problem.
+     * A strategy with `reportsShippingProblems` reports an ineligible method or a withdrawn option
+     * as a pricing problem of the `checkout` run. Another strategy may not, so for one the
+     * eligibility is checked here: a chosen method that is no longer eligible, or a chosen option
+     * that is no longer offered. When this check and the strategy disagree, the check wins: the
+     * move is refused even if the strategy reported no problem.
      */
     async function hasIneligibleShippingLine(ctx: RequestContext, order: Order): Promise<boolean> {
         const { orderPricingStrategy } = configService.orderOptions;
         const lines = (order.shippingLines ?? []).filter(line => line.shippingMethodId != null);
-        if (orderPricingStrategy instanceof DefaultOrderPricingStrategy || !lines.length) {
+        if (orderPricingStrategy.reportsShippingProblems === true || !lines.length) {
             return false;
         }
         const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);

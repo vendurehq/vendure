@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
@@ -20,9 +22,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    createAdministratorDocument,
     createCollectionDocument,
-    createRoleDocument,
     getCollectionDocument,
     updateCollectionDocument,
 } from './graphql/shared-definitions';
@@ -31,6 +31,7 @@ import {
     getPaymentMethodDocument,
     updatePaymentMethodDocument,
 } from './payment-method.e2e-spec';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope } from './utils/role-scope';
 
@@ -110,31 +111,20 @@ describe('secret config args', () => {
         });
         await adminClient.asSuperAdmin();
         // A manager who can manage payment methods but does NOT hold ReadSecret.
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'pm-manager',
-                description: 'Payment method manager',
-                permissions: [
-                    Permission.ReadPaymentMethod,
-                    Permission.CreatePaymentMethod,
-                    Permission.UpdatePaymentMethod,
-                    Permission.ReadCollection,
-                    Permission.CreateCollection,
-                    Permission.UpdateCollection,
-                ],
-            },
-        });
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                emailAddress: manager.emailAddress,
-                firstName: 'PM',
-                lastName: 'Manager',
-                password: manager.password,
-                // Global: editing the global Collections of the default Channel needs a global
-                // assignment
-                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
-            },
-        });
+        // Global: editing the global Collections of the default Channel needs a global assignment
+        await createAdminWithRole(
+            adminClient,
+            manager,
+            [
+                Permission.ReadPaymentMethod,
+                Permission.CreatePaymentMethod,
+                Permission.UpdatePaymentMethod,
+                Permission.ReadCollection,
+                Permission.CreateCollection,
+                Permission.UpdateCollection,
+            ],
+            [globalScope],
+        );
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

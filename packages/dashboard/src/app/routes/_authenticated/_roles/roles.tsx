@@ -8,9 +8,10 @@ import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { RoleOwnerLabel } from '../../../common/owner/role-owner-label.js';
+
 import { ExpandablePermissions } from './components/expandable-permissions.js';
 import { DeleteRolesBulkAction } from './components/role-bulk-actions.js';
-import { RoleOwnerLabel } from './components/role-owner-label.js';
 import { useNewRoleOwner } from './hooks/use-new-role-owner.js';
 import { roleListQuery } from './roles.graphql.js';
 

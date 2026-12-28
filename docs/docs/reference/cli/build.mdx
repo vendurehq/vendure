@@ -1,0 +1,54 @@
+---
+title: "vendure build"
+generated: true
+---
+
+
+<a name="build"></a>
+
+## vendure build
+
+Build a Vendure project.
+
+```bash
+vendure build [target] [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** `build`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
+| `[target]`, `--target <target>` | `"all"` or `"server"` or `"worker"` or `"dashboard"` | What to build: all, server, worker or dashboard. Default: `"all"`. |
+| `--tsconfig <path>` | string | The server TypeScript config file, also used by the worker unless --worker-tsconfig is set (default: the first of tsconfig.server.json, tsconfig.build.json and tsconfig.json that exists). |
+| `--worker-tsconfig <path>` | string | The worker TypeScript config file (default: --tsconfig, or the first of tsconfig.worker.json, tsconfig.build.json and tsconfig.json that exists). |
+| `--vite-config <path>` | string | The Vite config file the Dashboard build uses (default: Vite config discovery). |
+| `--clean`, `--no-clean` | boolean | Delete the build output directories before building. Default: `false`. |
+| `--progress`, `--no-progress` | boolean | Draw the progress of the builds in place. Only a person at a terminal sees it. Default: `true`. |
+| `--verbose`, `--no-verbose` | boolean | Show the full output of the build tools. Default: `false`. |
+| `--watch`, `--no-watch` | boolean | Watch the source files and rebuild when they change. Default: `false`. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `target` | `"all"` or `"server"` or `"worker"` or `"dashboard"` |  |
+| `processExitCode` | number | The exit code of the build tool that decided the result, or 0. |
+| `stopped` | boolean | The run was stopped, such as a watch build stopped with Ctrl+C. |
+
+### Errors
+
+- `build.start-failed` (exit code 1)
+- `build.watch-not-a-tool` (exit code 1)
+
+### Examples
+
+```bash
+vendure build
+vendure build server --tsconfig ./tsconfig.server.json
+vendure build all --clean
+vendure build all --watch
+```

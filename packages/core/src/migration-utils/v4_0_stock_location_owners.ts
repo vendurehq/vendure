@@ -1,11 +1,13 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
-import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { MigrationSql } from './migration-sql';
-import { storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { chooseStockLocationOwner, storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { isEmptyV3Database } from './v3-empty-database';
 
 /**
  * @description
@@ -36,8 +38,6 @@ export interface StockLocationOwnersMigrationResult {
     shared: SharedStockLocation[];
 }
 
-const BATCH_SIZE = 500;
-
 /**
  * @description
  * Gives each v3 StockLocation an owner Store. Run it after `migrateChannelsToStores()`. The Channel
@@ -63,6 +63,9 @@ export async function migrateStockLocationOwners(
         { code: V3_DEFAULT_CHANNEL_CODE },
     );
     if (!defaultChannel) {
+        if (await isEmptyV3Database(sql)) {
+            return { migrated: 0, shared: [] };
+        }
         throw new Error('migrateStockLocationOwners: the database has no default Channel.');
     }
     const locations = await sql.rows<{ id: ID; name: string }>(
@@ -103,28 +106,6 @@ export async function migrateStockLocationOwners(
 }
 
 /**
- * The owner of a v3 StockLocation, from its Channels, oldest first: the one Channel other than the
- * default Channel, or, when several others had it, the default Channel if it had it, and
- * otherwise the oldest. `shared` is true when several Channels other than the default one had it.
- * The migration report predicts the owners with it.
- *
- * @internal
- */
-export function chooseStockLocationOwner<C extends { id: ID }>(
-    channelsOldestFirst: C[],
-    defaultChannel: C,
-): { owner: C; shared: boolean } {
-    const others = channelsOldestFirst.filter(c => !idsAreEqual(c.id, defaultChannel.id));
-    const owner =
-        others.length === 1
-            ? others[0]
-            : (channelsOldestFirst.find(c => idsAreEqual(c.id, defaultChannel.id)) ??
-              channelsOldestFirst[0] ??
-              defaultChannel);
-    return { owner, shared: others.length > 1 };
-}
-
-/**
  * The Channels of each StockLocation, oldest first, by location id: from `stock_location_store`,
  * which `migrateStockLocationsToStores()` fills before this step and whose Stores have the ids of
  * their Channels, or else from the v3 join table. None once the tables are gone.
@@ -141,14 +122,14 @@ async function loadLocationChannels(
     if (!locationIds.length || !(await sql.hasTable(assignments))) {
         return result;
     }
-    for (let i = 0; i < locationIds.length; i += BATCH_SIZE) {
+    for (const idBatch of chunk(locationIds, IN_LIST_CHUNK_SIZE)) {
         const rows = await sql.rows<{ stockLocationId: ID; id: ID; createdAt: Date | string }>(
             `SELECT a.${esc('stockLocationId')} AS ${esc('stockLocationId')}, c.${esc('id')} AS ${esc('id')},
                 c.${esc('createdAt')} AS ${esc('createdAt')}
              FROM ${tbl(assignments)} a
              INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = a.${esc(channelColumn)}
              WHERE a.${esc('stockLocationId')} IN (:...ids) ORDER BY c.${esc('id')}`,
-            { ids: locationIds.slice(i, i + BATCH_SIZE) },
+            { ids: idBatch },
         );
         for (const row of rows) {
             const list = result.get(String(row.stockLocationId)) ?? [];
@@ -160,3 +141,5 @@ async function loadLocationChannels(
     result.forEach(list => list.sort((a, b) => a.createdAt - b.createdAt));
     return result;
 }
+
+export { chooseStockLocationOwner };

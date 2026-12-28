@@ -508,9 +508,9 @@ describe('Default search plugin with several Stores', () => {
                 filters: variantFilter,
             },
         });
-        // Hide hiddenGlobalCol in the default Store (ALL globalCatalog -> enabled: false row)
+        // Hide hiddenGlobalCol in the default Store (ALL_EXCEPT globalCatalog -> enabled: false row)
         await repository(CollectionStore).save(
-            new CollectionStore({
+            Object.assign(new CollectionStore(), {
                 collectionId: numericId(hiddenGlobalCol.id),
                 storeId: 1,
                 enabled: false,

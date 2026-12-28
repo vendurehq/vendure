@@ -6,7 +6,7 @@ import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
 import { sumTaxAmounts } from '../tax-utils';
 
-import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
+import type { ChargeTaxLines, PricedCharge, PricedTaxLine } from './order-price-snapshot-types';
 
 /**
  * @description
@@ -76,7 +76,7 @@ export interface ReconcileGrossAmountsOptions {
  */
 export function reconcileGrossAmounts(
     line: OrderLinePriceResult,
-    taxLines: SnapshotTaxLine[],
+    taxLines: PricedTaxLine[],
     options: ReconcileGrossAmountsOptions,
 ): OrderLinePriceResult {
     const { quantity, basis } = options;

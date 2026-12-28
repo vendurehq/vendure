@@ -2,6 +2,12 @@ type Collection implements Node {
     isPrivate: Boolean!
     inheritFilters: Boolean!
     """
+    How the active Store lists the Collection: set with setCollectionsStoreListing. A `PAUSED`
+    Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+    Since 4.0.0
+    """
+    storeListingStatus: StoreListingStatus
+    """
     The owner of the Collection, who may edit it. Since 4.0.0
     """
     owner: Owner

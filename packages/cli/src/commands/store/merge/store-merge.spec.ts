@@ -41,7 +41,7 @@ const preview: StoreMergePreview = {
         { code: 'at', token: 'at-token', from: 'at', defaultMarket: 'at', allowedMarkets: ['at'] },
     ],
     catalog: {
-        globalCatalog: 'ALL',
+        globalCatalog: 'ALL_EXCEPT',
         rows: { moved: 2, duplicates: 1, written: 0, changed: 0 },
         exclusions: {
             marketProducts: 1,
@@ -224,7 +224,7 @@ describe('vendure store merge', () => {
             '  de-token: SalesChannel de from de, default Market de, limited to de',
             '  at-token: SalesChannel at from at, default Market at, limited to at',
             'Catalog:',
-            '  The target Store becomes ALL',
+            '  The target Store becomes ALL_EXCEPT',
             '  Rows: 2 moved, 1 dropped, 0 written, 0 changed',
             '  Exclusion rows: 1 for Markets, 0 for SalesChannels',
             '  Collections which only some of the Stores listed, now listed in every Market:',

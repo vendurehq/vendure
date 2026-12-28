@@ -4,16 +4,7 @@ import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { coreEntitiesMap } from '../entity/entities';
 
-/**
- * The OrderLine columns of 3.9 that v4 has no property for: the quote that
- * `calculateLinePrices` gave, and the quantity it covers. The backfill reads them, and the
- * constraints migration drops them. Each has the definition of the v4 column in `definedAs`, made
- * nullable.
- */
-export const V39_QUOTE_COLUMNS = [
-    { name: 'quotedLinePrice', definedAs: 'initialListPrice' },
-    { name: 'quotedQuantity', definedAs: 'quantity' },
-] as const;
+import { V39_QUOTE_COLUMNS } from './v4_0_order_pricing_preview';
 
 /** The database name of a column that the entity has no property for. */
 export function retiredColumnName(dataSource: DataSource, propertyName: string): string {
@@ -133,3 +124,5 @@ export async function restoreV39QuoteColumns(queryRunner: QueryRunner): Promise<
         }
     }
 }
+
+export { V39_QUOTE_COLUMNS };

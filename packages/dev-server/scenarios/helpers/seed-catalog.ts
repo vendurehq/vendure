@@ -20,7 +20,6 @@ import {
     StockLocation,
     StockLocationService,
     Store,
-    StoreListingService,
     TaxCategoryService,
     TaxRateService,
     TaxSetting,
@@ -62,7 +61,7 @@ export async function getDefaultStoreAndLocation(
     scenario: ScenarioContext,
 ): Promise<{ defaultStore: Store; defaultLocation: StockLocation }> {
     const connection = scenario.app.get(TransactionalConnection);
-    const defaultStore = await connection.rawConnection.getRepository(Store).findOneOrFail({
+    const defaultStore = await connection.getRepository(scenario.globalCtx, Store).findOneOrFail({
         where: {},
         order: { id: 'ASC' },
     });
@@ -71,7 +70,7 @@ export async function getDefaultStoreAndLocation(
             `Expected default Store ${String(defaultStore.id)} to have defaultMarketId and defaultSalesChannelId`,
         );
     }
-    const defaultLocation = await connection.rawConnection.getRepository(StockLocation).findOneOrFail({
+    const defaultLocation = await connection.getRepository(scenario.globalCtx, StockLocation).findOneOrFail({
         where: {},
         order: { id: 'ASC' },
     });
@@ -83,14 +82,13 @@ export async function createOwnedStockLocation(
     input: { name: string; description?: string; owner: OwnerInput; assignToStoreIds?: ID[] },
 ): Promise<StockLocation> {
     const stockLocationService = scenario.app.get(StockLocationService);
-    const storeListingService = scenario.app.get(StoreListingService);
     const location = await stockLocationService.create(scenario.globalCtx, {
         name: input.name,
         description: input.description,
         owner: input.owner,
     });
     if (input.assignToStoreIds?.length) {
-        await storeListingService.assignStockLocationsToStores(scenario.globalCtx, {
+        await stockLocationService.assignStockLocationsToStores(scenario.globalCtx, {
             stockLocationIds: [location.id],
             storeIds: input.assignToStoreIds,
         });

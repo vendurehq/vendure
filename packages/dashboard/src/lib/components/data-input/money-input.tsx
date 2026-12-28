@@ -1,10 +1,10 @@
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { parsePriceText } from '@/vdb/utils/parse-price-text.js';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AffixedInput } from './affixed-input.js';
 import {
@@ -13,7 +13,13 @@ import {
     getMoneyInputStep,
 } from './money-input-utils.js';
 
-export interface MoneyInputProps extends DashboardFormComponentProps {
+export interface MoneyInputProps
+    extends
+        DashboardFormComponentProps,
+        Pick<
+            React.InputHTMLAttributes<HTMLInputElement>,
+            'id' | 'className' | 'aria-label' | 'aria-invalid' | 'aria-describedby'
+        > {
     currency?: string;
     /**
      * @description
@@ -32,7 +38,19 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
      * @since 4.0.0
      */
     allowEmpty?: boolean;
+    /**
+     * @description
+     * `'money'` reads and writes minor units of the currency. `'percentage'` reads and writes the
+     * percentage itself, such as `12.5` for 12.5%, and shows `%` instead of a currency symbol.
+     *
+     * @default 'money'
+     * @since 4.0.0
+     */
+    type?: 'money' | 'percentage';
 }
+
+const formatPercentage = (value: number | null | undefined) => (value == null ? '' : String(value));
+const formatRequiredPercentage = (value: number | null | undefined) => String(value ?? 0);
 
 /**
  * @description
@@ -43,16 +61,41 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
  * @docsPage MoneyInput
  */
 export function MoneyInput(props: Readonly<MoneyInputProps>) {
-    const { value, onChange, currency, suffix, allowEmpty, ...rest } = props;
+    const { value, onChange, currency, suffix, allowEmpty, type = 'money', ...rest } = props;
+    const percentage = type === 'percentage';
     const { market, store } = useScope();
-    const activeCurrency = currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const activeCurrency = percentage
+        ? undefined
+        : (currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode);
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
     const { bcp47Tag } = useDisplayLocale();
-    const { toMinorUnits } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
-    const step = getMoneyInputStep(precision);
-    const formatValue = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
+    const step = percentage ? 1 : getMoneyInputStep(precision);
+    const formatMoney = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
+    const formatPlain = allowEmpty ? formatPercentage : formatRequiredPercentage;
+    const formatValue = useCallback(
+        (minorUnits: number | null | undefined, digits: number) =>
+            percentage ? formatPlain(minorUnits) : formatMoney(minorUnits, digits),
+        [percentage, formatPlain, formatMoney],
+    );
     const emptyValue = allowEmpty ? undefined : 0;
+    // The text is read by the one parser every price input uses, so a thousands separator, a
+    // decimal comma, a percentage out of range and too many decimals are judged the same
+    // everywhere.
+    const read = (text: string) => parsePriceText(text, percentage ? 'percentage' : 'price', precision);
+    // Text that is not an amount is reported as no value only by an input that can hold none
+    // (`allowEmpty`). A required input never sends `undefined` to its form: it marks itself
+    // invalid and keeps the last amount. Leaving the input, which clicking Save does first,
+    // shows that amount again, and Enter is held back while the text is invalid, so what the
+    // form saves is always what the input shows.
+    const report = (text: string) => {
+        const parsed = read(text);
+        if (parsed.ok) {
+            onChange(parsed.amount);
+        } else if (allowEmpty) {
+            onChange(undefined);
+        }
+    };
     const [displayValue, setDisplayValue] = useState(formatValue(value, precision));
     const isFocused = useRef(false);
 
@@ -93,9 +136,30 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
         return parts.find(p => p.type === 'currency')?.value ?? activeCurrency;
     }, [activeCurrency, bcp47Tag]);
 
+    const invalid = displayValue.trim() !== '' && !read(displayValue).ok;
+    const commitOnBlur = () => {
+        if (displayValue.trim() === '') {
+            onChange(emptyValue);
+            setDisplayValue(formatValue(emptyValue, precision));
+            return;
+        }
+        // Text that is not an amount: an optional input reports no value, a required one shows
+        // its last amount again
+        const parsed = read(displayValue);
+        if (parsed.ok) {
+            onChange(parsed.amount);
+            setDisplayValue(formatValue(parsed.amount, precision));
+        } else if (allowEmpty) {
+            onChange(undefined);
+        } else {
+            setDisplayValue(formatValue(value, precision));
+        }
+    };
+
     return (
         <AffixedInput
             type="text"
+            inputMode="decimal"
             value={displayValue}
             disabled={readOnly}
             {...rest}
@@ -104,54 +168,53 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             }}
             onChange={e => {
                 const inputValue = e.target.value;
-                // Allow empty input
-                if (inputValue === '') {
-                    setDisplayValue('');
+                // Allow empty input, and treat spaces alone as empty
+                if (inputValue.trim() === '') {
+                    setDisplayValue(inputValue);
                     onChange(emptyValue);
                     return;
                 }
-                // Only allow numbers and one decimal point
-                if (!/^[0-9.]*$/.test(inputValue)) {
+                // Digits, the separators a spreadsheet or a locale uses, and spaces around them
+                if (!/^[\d.,\s]*$/.test(inputValue)) {
                     return;
                 }
                 setDisplayValue(inputValue);
-                const parsed = parseFloat(inputValue);
-                if (!isNaN(parsed)) {
-                    onChange(toMinorUnits(parsed));
-                }
+                report(inputValue);
             }}
             onKeyDown={e => {
+                if (e.key === 'Enter' && invalid && !allowEmpty) {
+                    e.preventDefault();
+                    return;
+                }
                 if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                     e.preventDefault();
-                    const currentValue = parseFloat(displayValue) || 0;
-                    const newValue = currentValue + (e.key === 'ArrowUp' ? step : -step);
-                    if (newValue >= 0) {
-                        const newMinorUnits = toMinorUnits(newValue);
-                        onChange(newMinorUnits);
-                        setDisplayValue(formatMoneyInputValue(newMinorUnits, precision));
+                    const current = read(displayValue);
+                    const from = current.ok ? current.amount : (value ?? 0);
+                    const next = from + (e.key === 'ArrowUp' ? 1 : -1);
+                    if (next >= 0) {
+                        setDisplayValue(formatValue(next, precision));
+                        if (percentage) {
+                            report(String(next));
+                        } else {
+                            onChange(next);
+                        }
                     }
                 }
             }}
             onBlur={() => {
                 isFocused.current = false;
-                const inputValue = displayValue;
-                if (inputValue === '') {
-                    onChange(emptyValue);
-                    setDisplayValue(allowEmpty ? '' : formatMoneyInputValue(0, precision));
-                    return;
-                }
-                const newValue = parseFloat(inputValue);
-                if (!isNaN(newValue)) {
-                    const newMinorUnits = toMinorUnits(newValue);
-                    onChange(newMinorUnits);
-                    setDisplayValue(formatMoneyInputValue(newMinorUnits, precision));
-                }
+                commitOnBlur();
+                rest.onBlur?.();
             }}
-            step={step}
+            step={percentage ? 'any' : step}
             min="0"
+            max={percentage ? 100 : undefined}
+            aria-invalid={rest['aria-invalid'] || invalid || undefined}
             prefix={shouldPrefix ? currencySymbol : undefined}
             suffix={
-                shouldPrefix ? (
+                percentage ? (
+                    '%'
+                ) : shouldPrefix ? (
                     suffix
                 ) : suffix ? (
                     <>

@@ -590,8 +590,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         `);
         await shopClient.query(
             gql`
-                mutation SetShippingMethodForTestOrder($id: [ID!]!) {
-                    setOrderShippingMethod(shippingMethodId: $id) {
+                mutation SetShippingMethodForTestOrder($shippingMethods: [ShippingMethodSelectionInput!]!) {
+                    setOrderShippingMethod(shippingMethods: $shippingMethods) {
                         ... on Order {
                             id
                         }
@@ -602,7 +602,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
                     }
                 }
             `,
-            { id: [eligibleShippingMethods[0].id] },
+            { shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }] },
         );
 
         const transitioned = await shopClient.query(

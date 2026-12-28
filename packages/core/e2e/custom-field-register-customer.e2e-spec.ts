@@ -20,7 +20,7 @@ const customConfig = mergeConfig(testConfig(), {
                 name: 'validateOnRegister',
                 type: 'string',
                 nullable: true,
-                validate: value => {
+                validate: (value: string) => {
                     if (value !== 'valid') {
                         return `The value ['${value}'] is not valid`;
                     }

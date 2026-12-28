@@ -7,7 +7,7 @@ export const input = z.object({
         .string()
         .regex(pluginNameRegex, 'Use lowercase letters, numbers and dashes, for example reviews')
         .describe('The name of the plugin, for example reviews. The class is named ReviewsPlugin'),
-    dir: z
+    out: z
         .string()
         .optional()
         .describe(

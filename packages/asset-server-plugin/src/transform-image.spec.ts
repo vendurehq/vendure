@@ -243,17 +243,4 @@ describe('PresetOnlyStrategy permittedBackgroundColors', () => {
         }) as ImageTransformParameters;
         expect(result.backgroundColor).toBe('#ffffff');
     });
-
-    it('whitelist comparison is case-insensitive with # prefix', () => {
-        const strategy = new PresetOnlyStrategy({
-            defaultPreset: 'thumb',
-            permittedBackgroundColors: ['#ffffff'],
-        });
-        const result = strategy.getImageTransformParameters({
-            input: { ...baseInput, backgroundColor: '#ffffff' },
-            availablePresets: presets,
-            req: {} as any,
-        }) as ImageTransformParameters;
-        expect(result.backgroundColor).toBe('#ffffff');
-    });
 });

@@ -54,7 +54,7 @@ export function useStoreDetail(id: string) {
             currencyCode: null as any,
             trackInventory: true,
             outOfStockThreshold: 0,
-            globalCatalog: 'SELECTED' as const,
+            globalCatalog: 'ONLY' as const,
         }),
         transformCreateInput: input => ({
             ...input,
@@ -95,7 +95,7 @@ export function useStoreDetail(id: string) {
             }),
         params: { id },
         onSuccess: async data => {
-            toast.success(creatingNewEntity ? t`Successfully created store` : t`Successfully updated store`);
+            toast.success(creatingNewEntity ? t`Successfully created Store` : t`Successfully updated Store`);
             // The scope switcher lists the Stores
             refresh();
             if (!creatingNewEntity) {
@@ -107,7 +107,7 @@ export function useStoreDetail(id: string) {
             }
         },
         onError: err => {
-            toast.error(creatingNewEntity ? t`Failed to create store` : t`Failed to update store`, {
+            toast.error(creatingNewEntity ? t`Failed to create Store` : t`Failed to update Store`, {
                 description: err instanceof Error ? err.message : undefined,
             });
         },

@@ -48,8 +48,11 @@ export const STANDARD_STORE_MANAGER_PERMISSIONS: Permission[] = [
     Permission.ReadPriceList,
     Permission.UpdatePriceList,
     Permission.DeletePriceList,
+    Permission.CreateListing,
+    Permission.ReadListing,
     Permission.ApproveListing,
     Permission.UpdateListing,
+    Permission.DeleteListing,
 ];
 
 export const SELLER_OPERATOR_PERMISSIONS: Permission[] = [
@@ -75,7 +78,10 @@ export const SELLER_OPERATOR_PERMISSIONS: Permission[] = [
     Permission.ReadPriceList,
     Permission.UpdatePriceList,
     Permission.DeletePriceList,
+    Permission.CreateListing,
+    Permission.ReadListing,
     Permission.UpdateListing,
+    Permission.DeleteListing,
     Permission.ReadCountry,
     Permission.ReadZone,
     Permission.ReadSeller,

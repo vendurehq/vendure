@@ -13,6 +13,7 @@ import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { EntityNotFoundError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { isInReadPool } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Administrator } from '../../entity/administrator/administrator.entity';
 import { Customer } from '../../entity/customer/customer.entity';
@@ -28,7 +29,6 @@ import { OrderState } from '../helpers/order-state-machine/order-state';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { assertOrderIsVisible } from '../helpers/utils/order-utils';
-import { isInReadPool } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
 export interface CustomerHistoryEntryData {

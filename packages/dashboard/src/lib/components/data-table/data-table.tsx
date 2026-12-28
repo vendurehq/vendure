@@ -185,6 +185,14 @@ interface DataTableProps<TData> {
     onSearchTermChange?: (searchTerm: string) => void;
     /**
      * @description
+     * Use as the current text of the search input. Handle edits and any pagination
+     * reset in `onSearchTermChange`. Without it, the table keeps the text itself.
+     *
+     * @since 4.0.0
+     */
+    searchTerm?: string;
+    /**
+     * @description
      * Placeholder text for the search input. Should say what the search targets,
      * e.g. "Search products...". Defaults to a generic "Search...".
      *
@@ -369,6 +377,7 @@ export function DataTable<TData>({
     onSortChange,
     onFilterChange,
     onSearchTermChange,
+    searchTerm: controlledSearchTerm,
     searchPlaceholder,
     onColumnVisibilityChange,
     defaultColumnVisibility,
@@ -401,7 +410,8 @@ export function DataTable<TData>({
     const columnFilters = controlledColumnFilters
         ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
         : localColumnFilters;
-    const [searchTerm, setSearchTerm] = React.useState<string>('');
+    const [localSearchTerm, setSearchTerm] = React.useState<string>('');
+    const searchTerm = controlledSearchTerm ?? localSearchTerm;
     const { market, store } = useScope();
     const { pageId } = usePage();
     const { t } = useLingui();
@@ -558,7 +568,13 @@ export function DataTable<TData>({
     }, [columnVisibility]);
 
     useEffect(() => {
-        if (page && page > 1 && itemsPerPage && prevSearchTermRef.current !== searchTerm) {
+        if (
+            controlledSearchTerm === undefined &&
+            page &&
+            page > 1 &&
+            itemsPerPage &&
+            prevSearchTermRef.current !== searchTerm
+        ) {
             // Set the page back to 1 when searchTerm changes
             setPagination({
                 ...pagination,

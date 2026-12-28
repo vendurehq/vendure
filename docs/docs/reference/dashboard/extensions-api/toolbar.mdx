@@ -76,7 +76,7 @@ added by another extension).
 
 Built-in item IDs:
 - `'dev-mode-indicator'` - The Dev Mode badge
-- `'alerts'` - The alerts bell icon
+- `'alerts'`: draws nothing. Alerts are removed in v4; the id stays for positioning.
 
 - `'before'`: Place this item before the target item
 - `'after'`: Place this item after the target item
@@ -101,7 +101,7 @@ before, after, or completely replace that item.
 
 Built-in toolbar items have the following IDs:
 - `'dev-mode-indicator'` - The Dev Mode badge (only visible when Dev Mode is enabled)
-- `'alerts'` - The alerts bell icon
+- `'alerts'`: draws nothing. Alerts are removed in v4; the id stays for positioning.
 
 ```ts title="Signature"
 type ToolbarItemPosition = {

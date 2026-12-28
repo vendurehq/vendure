@@ -1,4 +1,4 @@
-import { isTaxedLikeLine, SnapshotTaxLine } from './order-price-snapshot-types';
+import { isTaxedLikeLine, PricedTaxLine } from './order-price-snapshot-types';
 
 /**
  * The values computed from the pricing inputs of one part (an OrderLine, ShippingLine or
@@ -9,11 +9,9 @@ interface PartCache {
     /** The inputs of `values`, as `capturePriceInputs` lists them. */
     inputs: unknown[];
     values: unknown;
-    /** The read epoch in which the inputs were last checked, see `readWithFrozenPriceInputs`. */
-    checkedInEpoch?: number;
     /** The inputs of `taxLines`, as `captureTaxInputs` lists them. */
     taxInputs: unknown[];
-    taxLines?: SnapshotTaxLine[];
+    taxLines?: PricedTaxLine[];
 }
 
 const caches = new WeakMap<object, PartCache>();
@@ -96,7 +94,7 @@ function matchPriceInputs(inputs: unknown[], part: any): number {
  * inputs, each tax line in full (its amount too, so that a tax line changed in place doesn't keep
  * a stale result), and the amounts of the charges taxed like the line.
  */
-function captureTaxInputs(part: any, taxLines: readonly SnapshotTaxLine[]): unknown[] {
+function captureTaxInputs(part: any, taxLines: readonly PricedTaxLine[]): unknown[] {
     const out: unknown[] = [];
     capturePriceInputs(part, out);
     out.push(taxLines.length);
@@ -152,30 +150,22 @@ function matchTaxInputs(inputs: unknown[], part: any): boolean {
  * @description
  * The price values of a part (`orderLinePriceValues`, `shippingLinePriceValues` or
  * `surchargePriceValues`), computed once per state of its pricing inputs. A changed price,
- * quantity, adjustment amount or tax rate, also one changed in place, computes them again. With
- * an `epoch` (see `readWithFrozenPriceInputs`), the inputs are checked once per epoch.
+ * quantity, adjustment amount or tax rate, also one changed in place, computes them again.
  *
  * The values are kept on the part object itself (in a WeakMap), beyond one pricing run. They also
  * depend on the configured MoneyStrategy, which is not an input: the config is assumed not to
  * change after bootstrap.
  */
-export function cachedPriceValues<T>(part: object, compute: (part: any) => T, epoch?: number): T {
+export function cachedPriceValues<T>(part: object, compute: (part: any) => T): T {
     const cache = cacheOf(part);
-    if (cache.compute === compute) {
-        if (epoch !== undefined && cache.checkedInEpoch === epoch) {
-            return cache.values as T;
-        }
-        if (matchPriceInputs(cache.inputs, part) >= 0) {
-            cache.checkedInEpoch = epoch;
-            return cache.values as T;
-        }
+    if (cache.compute === compute && matchPriceInputs(cache.inputs, part) >= 0) {
+        return cache.values as T;
     }
     const inputs: unknown[] = [];
     capturePriceInputs(part, inputs);
     cache.values = compute(part);
     cache.inputs = inputs;
     cache.compute = compute;
-    cache.checkedInEpoch = epoch;
     return cache.values as T;
 }
 
@@ -191,7 +181,7 @@ export function cachedPriceValues<T>(part: object, compute: (part: any) => T, ep
  * must not change it in place. A part has one compute for its tax lines (`compute` is not part of
  * the key), so every caller must compute them the same way, as `lineTaxFromRates` does for a line.
  */
-export function memoizedRateTaxLines(part: object, compute: () => SnapshotTaxLine[]): SnapshotTaxLine[] {
+export function memoizedRateTaxLines(part: object, compute: () => PricedTaxLine[]): PricedTaxLine[] {
     const cache = cacheOf(part);
     if (cache.taxLines && matchTaxInputs(cache.taxInputs, part)) {
         return cache.taxLines;

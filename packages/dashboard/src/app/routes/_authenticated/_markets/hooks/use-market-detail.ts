@@ -10,10 +10,10 @@ import { toast } from 'sonner';
 
 import { withDefaultLanguage } from '../../../../common/language-codes.js';
 import {
-    addMarketExclusionsDocument,
+    addToMarketAssortmentDocument,
     createMarketDocument,
     marketDetailDocument,
-    removeMarketExclusionsDocument,
+    removeFromMarketAssortmentDocument,
     updateMarketDocument,
 } from '../markets.graphql.js';
 
@@ -90,7 +90,7 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
         params: { id },
         onSuccess: async data => {
             toast.success(
-                creatingNewEntity ? t`Successfully created market` : t`Successfully updated market`,
+                creatingNewEntity ? t`Successfully created Market` : t`Successfully updated Market`,
             );
             // The Market picker lists the active Store's Markets
             refresh();
@@ -100,12 +100,12 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
                 await navigate({
                     to: '/markets/$id',
                     params: { id: data.id },
-                    search: { variantId, storeId },
+                    search: { variantId, store: storeId },
                 });
             }
         },
         onError: err => {
-            toast.error(creatingNewEntity ? t`Failed to create market` : t`Failed to update market`, {
+            toast.error(creatingNewEntity ? t`Failed to create Market` : t`Failed to update Market`, {
                 description: err instanceof Error ? err.message : undefined,
             });
         },
@@ -116,14 +116,14 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
         ...detail,
         creatingNewEntity,
         canUpdate: hasPermissions(['UpdateSettings', 'UpdateMarket']),
-        exclusions: {
+        assortment: {
             storeId: detail.entity?.storeId ?? '',
-            productIds: detail.entity?.excludedProductIds ?? [],
-            variantIds: detail.entity?.excludedVariantIds ?? [],
+            productIds: detail.entity?.assortmentProductIds ?? [],
+            variantIds: detail.entity?.assortmentVariantIds ?? [],
             add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                scopedApi.mutate(addMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+                scopedApi.mutate(addToMarketAssortmentDocument, { input: { marketId: marketId!, ...input } }),
             remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                scopedApi.mutate(removeMarketExclusionsDocument, {
+                scopedApi.mutate(removeFromMarketAssortmentDocument, {
                     input: { marketId: marketId!, ...input },
                 }),
             onChanged: () => void detail.refreshEntity(),

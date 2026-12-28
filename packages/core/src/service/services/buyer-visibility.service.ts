@@ -1,16 +1,17 @@
 import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { createHash } from 'crypto';
 import DataLoader from 'dataloader';
 import ms, { StringValue } from 'ms';
-import { QueryRunner, SelectQueryBuilder } from 'typeorm';
+import { filter } from 'rxjs/operators';
+import { SelectQueryBuilder } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { RequestContext } from '../../api/common/request-context';
 import { CacheService } from '../../cache/cache.service';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { CORE_STARTUP_ERROR_CODES } from '../../common/error/core-startup-error-codes';
 import { InternalServerError } from '../../common/error/errors';
 import { VendureStartupError } from '../../common/error/vendure-startup-error';
@@ -18,16 +19,19 @@ import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-s
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
+import { getActiveQueryRunner } from '../../connection/transaction-context';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
-import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+import { StoreLinkEvent } from '../../event-bus/events/store-link-event';
 import { previewOverlayOf } from '../helpers/price-preview/preview-context';
 
 import { BuyerIdentityService } from './buyer-identity.service';
@@ -166,9 +170,12 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
                 this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.entity.id] }));
             }
         });
-        this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
-            this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.customerId] }));
-        });
+        this.eventBus
+            .ofType(StoreLinkEvent)
+            .pipe(filter(event => event.linkEntity === CustomerStore))
+            .subscribe(event => {
+                this.runInBackground(this.invalidate(event.ctx, { customerIds: [event.rootId] }));
+            });
     }
 
     /**
@@ -527,8 +534,8 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         ];
         const tagsToClear = tags.length ? tags : [CACHE_TAG];
         await this.cacheService.invalidateTags(tagsToClear);
-        const queryRunner = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner as QueryRunner | undefined;
-        if (queryRunner?.isTransactionActive) {
+        const queryRunner = getActiveQueryRunner(ctx);
+        if (queryRunner) {
             this.runInBackground(
                 this.transactionSubscriber
                     .awaitRelease(queryRunner)
@@ -615,11 +622,9 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         }
         const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
         const visible = new Set<string>();
-        const chunkSize = 500;
-        for (let i = 0; i < variantIds.length; i += chunkSize) {
-            const variantChunk = variantIds.slice(i, i + chunkSize);
-            for (let j = 0; j < set.keys.length; j += chunkSize) {
-                const keyChunk = set.keys.slice(j, j + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const variantChunk of chunk(variantIds, chunkSize)) {
+            for (const keyChunk of chunk(set.keys, chunkSize)) {
                 const rows: Array<{ variantId: ID }> = await this.connection
                     .getRepository(ctx, entity)
                     .createQueryBuilder('membership')

@@ -1,6 +1,6 @@
 import { Column } from 'typeorm';
 
-import { registerScopeKeyColumn, SCOPE_KEY_PLACEHOLDER } from './owner-registry';
+import { registerScopeKeyColumn, SCOPE_KEY_PLACEHOLDER } from '../scoped-entity-registry';
 
 /**
  * The length of a scope key column. A key holds up to a few ids, each at most a 36-character

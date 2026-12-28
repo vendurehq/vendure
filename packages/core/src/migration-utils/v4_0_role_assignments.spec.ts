@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     assertRoleAssignmentDataMigrated,
-    ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
     migrateRoleAssignmentData,
     removeLegacyRoleData,
@@ -417,9 +416,6 @@ describe('migrateRoleAssignmentData()', () => {
         await migrateRoleAssignmentData(queryRunner);
 
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).resolves.toBeUndefined();
-        await expect(ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: false })).resolves.toBe(
-            false,
-        );
     });
 
     it('creates the RoleEditor role without granting it to anyone', async () => {
@@ -541,85 +537,14 @@ describe('migrateRoleAssignmentData()', () => {
         );
     });
 
-    describe('API keys on startup when synchronize is enabled', () => {
-        async function seedApiKey(withChannelTable: boolean) {
-            await createSchema();
-            await seedData();
-            await queryRunner.query(`INSERT INTO "user" ("id", "identifier") VALUES (5, 'apikey-user-1')`);
-            await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (5, 3)`);
-            await queryRunner.query(
-                `CREATE TABLE "api_key" ("id" integer PRIMARY KEY AUTOINCREMENT, "userId" integer NOT NULL)`,
-            );
-            await queryRunner.query(`INSERT INTO "api_key" ("id", "userId") VALUES (1, 5)`);
-            if (withChannelTable) {
-                await queryRunner.query(
-                    `CREATE TABLE "api_key_channels_channel" ("apiKeyId" integer NOT NULL, "channelId" integer NOT NULL)`,
-                );
-                await queryRunner.query(`INSERT INTO "api_key_channels_channel" VALUES (1, 1)`);
-            }
-        }
-
-        async function keyAssignments() {
-            return (await getAssignments()).filter(a => a.userId === 5);
-        }
-
-        it('narrows a key to the Channels it belonged to', async () => {
-            await seedApiKey(true);
-
-            expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
-
-            // The role was assigned to Channel 2 and the key belonged to Channel 1 only
-            expect(await keyAssignments()).toEqual([]);
-        });
-
-        it('refuses to start when the key Channel table is gone', async () => {
-            await seedApiKey(false);
-
-            await expect(
-                ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true }),
-            ).rejects.toThrow(/api_key_channels_channel table does not exist/);
-            // Rolled back, so the next start tries again
-            expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
-        });
-    });
-
-    it('runs both steps on startup when synchronize is enabled', async () => {
+    it('refuses to start on unmigrated grants', async () => {
         await createSchema();
         await seedData();
 
-        const migrated = await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true });
-
-        expect(migrated).toBe(true);
-        expect((await getAssignments()).length).toBe(3);
-        expect(await queryRunner.hasTable('user_roles_role')).toBe(false);
-        expect(await queryRunner.hasTable('role_assignment_migration')).toBe(false);
-        expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(false);
-    });
-
-    it('refuses to start on unmigrated grants when synchronize is disabled', async () => {
-        await createSchema();
-        await seedData();
-
-        await expect(ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: false })).rejects.toThrow(
+        await expect(assertRoleAssignmentDataMigrated(queryRunner)).rejects.toThrow(
             'Run migrateRoleAssignmentData() from a database migration before starting Vendure v4',
         );
         expect(await getAssignments()).toEqual([]);
-    });
-
-    it('rolls back a failed migration on startup', async () => {
-        await createSchema();
-        await seedData();
-        // a faulty copy: inserts for the sales admin are silently dropped
-        await queryRunner.query(
-            `CREATE TRIGGER "drop_sales_admin" BEFORE INSERT ON "role_assignment"
-             WHEN NEW."userId" = 2 BEGIN SELECT RAISE(IGNORE); END`,
-        );
-
-        await expect(ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).rejects.toThrow(
-            'Role assignment verification failed',
-        );
-        expect(await getAssignments()).toEqual([]);
-        expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
     });
 
     describe('removeLegacyRoleData()', () => {
@@ -826,17 +751,6 @@ describe('migrateRoleAssignmentData()', () => {
                 ).toEqual([]);
             },
         );
-
-        it('completes a partly dropped run on startup when synchronize is enabled', async () => {
-            await createSchema();
-            await seedData();
-            await migrateRoleAssignmentData(queryRunner);
-            await queryRunner.dropTable('role_channels_channel');
-
-            expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
-            expect((await getAssignments()).length).toBe(3);
-            expect(await queryRunner.hasTable('user_roles_role')).toBe(false);
-        });
 
         it('refuses to delete the Customer role while role_assignment holds rows of it', async () => {
             await createSchema();

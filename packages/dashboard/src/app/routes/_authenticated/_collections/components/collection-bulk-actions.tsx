@@ -3,7 +3,6 @@ import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bul
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
 import { setCollectionsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,7 +38,7 @@ export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
                     input: {
                         collectionIds: selectedRowIds,
                         storeIds,
-                        listed: true,
+                        status: 'LISTED',
                     },
                 })
             }
@@ -77,7 +76,7 @@ export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
                     input: {
                         collectionIds: selectedRowIds,
                         storeIds,
-                        listed: false,
+                        status: 'NOT_LISTED',
                     },
                 })
             }
@@ -134,20 +133,6 @@ export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({
 
 export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection, missingRowIds, table }) => {
     const [dialogOpen, setDialogOpen] = useState(false);
-    const { refetchPaginatedList } = usePaginatedList();
-
-    const handleSuccess = () => {
-        refetchPaginatedList();
-        table.resetRowSelection();
-    };
-
-    const handleResetExpanded = () => {
-        const refreshChildCaches = (table.options.meta as { refreshChildCaches: () => void })
-            ?.refreshChildCaches;
-        if (refreshChildCaches) {
-            refreshChildCaches();
-        }
-    };
 
     return (
         <>
@@ -164,8 +149,7 @@ export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection,
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
                 collectionsToMove={selection}
-                onSuccess={handleSuccess}
-                onResetExpanded={handleResetExpanded}
+                onSuccess={() => table.resetRowSelection()}
             />
         </>
     );

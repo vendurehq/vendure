@@ -1,12 +1,11 @@
 import { MarketPicker } from '@/vdb/components/layout/market-picker.js';
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 import { ReactNode, useState } from 'react';
-
-import { StorePicker } from '../../../../common/settings-store/store-picker.js';
 
 /**
  * The Store and Market a shipping method test starts in: the given Store, such as the Store that
@@ -53,7 +52,7 @@ export function ShippingTestScope({
             <ShippingTestPanel
                 storePicker={
                     canPickStore ? (
-                        <StorePicker
+                        <StoreSelector
                             value={testScope?.storeId}
                             onChange={storeId => setPicked({ kind: 'STORE', storeId })}
                         />

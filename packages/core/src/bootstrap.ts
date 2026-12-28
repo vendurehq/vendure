@@ -23,15 +23,17 @@ import { writeStartupErrorEvent } from './common/error/startup-error-event';
 import { VendureStartupError } from './common/error/vendure-startup-error';
 import { writeReadyEvent } from './common/ready-event';
 import { getConfig, setConfig } from './config/config-helpers';
+import {
+    assertActiveOrderStrategyList,
+    findListOptionEntries,
+    warnOnDroppedListEntries,
+} from './config/config-list-checks';
 import { DefaultLogger } from './config/logger/default-logger';
 import { Logger } from './config/logger/vendure-logger';
 import {
     findStrategyChains,
-    findStrategyLists,
     logStrategyChains,
-    sortStrategyLists,
     warnOnDroppedLayers,
-    warnOnDroppedListEntries,
 } from './config/strategy-layer/strategy-chain-checks';
 import { RuntimeVendureConfig, VendureConfig } from './config/vendure-config';
 import { checkBinaryLogFormat } from './connection/check-binary-log-format';
@@ -471,6 +473,8 @@ function checkPluginCompatibility(
     config: RuntimeVendureConfig,
     ignoredPlugins: Array<DynamicModule | Type<any>> = [],
 ): void {
+    // Every plugin is checked before the start is refused, so that one start shows all of them
+    const incompatible: Array<{ pluginName: string; message: string }> = [];
     for (const plugin of config.plugins) {
         const compatibility = getCompatibility(plugin);
         const pluginName = (plugin as any).name as string;
@@ -478,37 +482,38 @@ function checkPluginCompatibility(
             Logger.info(
                 `The plugin "${pluginName}" does not specify a compatibility range, so it is not guaranteed to be compatible with this version of Vendure.`,
             );
-        } else {
-            if (!isCompatible(VENDURE_VERSION, compatibility)) {
-                const compatibilityErrorMessage =
-                    `Plugin "${pluginName}" is not compatible with this version of Vendure. ` +
-                    `It specifies a semver range of "${compatibility}" but the current version is "${VENDURE_VERSION}".`;
-                if (ignoredPlugins.includes(plugin)) {
-                    Logger.warn(
-                        compatibilityErrorMessage +
-                            `However, this plugin has been explicitly marked as ignored using the 'ignoreCompatibilityErrorsForPlugins' bootstrap option,` +
-                            ` so it will be loaded anyway.`,
-                    );
-                    continue;
-                } else {
-                    Logger.error(compatibilityErrorMessage);
-                    throw new VendureStartupError({
-                        code: CORE_STARTUP_ERROR_CODES.incompatiblePlugin,
-                        message: compatibilityErrorMessage,
-                        fix: [
-                            {
-                                description: `Upgrade "${pluginName}" to a version that supports Vendure ${VENDURE_VERSION}`,
-                            },
-                            {
-                                description:
-                                    `If "${pluginName}" works with this version anyway, add it to the ` +
-                                    'ignoreCompatibilityErrorsForPlugins bootstrap option',
-                            },
-                        ],
-                    });
-                }
+        } else if (!isCompatible(VENDURE_VERSION, compatibility)) {
+            const message =
+                `Plugin "${pluginName}" is not compatible with this version of Vendure. ` +
+                `It specifies a semver range of "${compatibility}" but the current version is "${VENDURE_VERSION}".`;
+            if (ignoredPlugins.includes(plugin)) {
+                Logger.warn(
+                    message +
+                        ` However, this plugin has been explicitly marked as ignored using the 'ignoreCompatibilityErrorsForPlugins' bootstrap option,` +
+                        ` so it will be loaded anyway.`,
+                );
+            } else {
+                Logger.error(message);
+                incompatible.push({ pluginName, message });
             }
         }
+    }
+    if (incompatible.length) {
+        const names = incompatible.map(({ pluginName }) => `"${pluginName}"`).join(', ');
+        throw new VendureStartupError({
+            code: CORE_STARTUP_ERROR_CODES.incompatiblePlugin,
+            message: incompatible.map(({ message }) => message).join('\n'),
+            fix: [
+                {
+                    description: `Upgrade ${names} to a version that supports Vendure ${VENDURE_VERSION}`,
+                },
+                {
+                    description:
+                        `If a plugin works with this version anyway, add it to the ` +
+                        'ignoreCompatibilityErrorsForPlugins bootstrap option',
+                },
+            ],
+        });
     }
 }
 
@@ -541,20 +546,21 @@ export async function runPluginConfigurations(config: RuntimeVendureConfig): Pro
             config.customFields[entityName] = [];
         }
     }
+    assertActiveOrderStrategyList(config);
     for (const plugin of config.plugins) {
         const configFn = getConfigurationFunction(plugin);
         if (typeof configFn === 'function') {
             const chainsBefore = findStrategyChains(config);
-            const listsBefore = findStrategyLists(config);
+            const listsBefore = findListOptionEntries(config);
             const result = await configFn(config);
             Object.assign(config, result);
             const pluginName = typeof plugin === 'function' ? plugin.name : plugin.module.name;
             warnOnDroppedLayers(chainsBefore, findStrategyChains(config), pluginName);
-            warnOnDroppedListEntries(listsBefore, findStrategyLists(config), pluginName);
+            warnOnDroppedListEntries(listsBefore, findListOptionEntries(config), pluginName);
+            assertActiveOrderStrategyList(config, pluginName);
         }
     }
     logStrategyChains(findStrategyChains(config));
-    sortStrategyLists(config);
     return config;
 }
 

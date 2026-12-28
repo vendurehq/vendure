@@ -63,7 +63,7 @@ describe('OrderLine entity', () => {
             taxLines: [],
             adjustments: [],
         });
-        line.setQuantityRescalingAdjustments(19);
+        line.quantity = 19;
         expect(line.linePriceWithTax).toBe(18231);
         expect(getLineRefundAmount(line, 1, 0)).toBe(959);
         expect(getLineRefundAmount(line, 19, 1)).toBe(18231);
@@ -84,8 +84,8 @@ describe('OrderLine entity', () => {
         expect(line.discountedLinePrice).toBe(17271);
         expect(line.proratedLinePriceWithTax).toBe(20725);
         expect(line.getRefundPriceParts()).toEqual([{ priceWithTax: 20725, quantity: 20 }]);
-        line.setQuantityRescalingAdjustments(7);
-        line.setQuantityRescalingAdjustments(0);
+        line.quantity = 7;
+        line.quantity = 0;
         expect(line.proratedLinePriceWithTax).toBe(0);
         expect(line.getRefundPriceParts()).toEqual([]);
     });
@@ -100,7 +100,7 @@ describe('OrderLine entity', () => {
             taxLines: [{ description: 'VAT', taxRate: 20 }],
             adjustments: [{ ...itemPromotionAdjustment, amount: -101 }],
         });
-        line.setQuantityRescalingAdjustments(11);
+        line.quantity = 11;
         expect(line.discountedLinePrice).toBe(0);
         expect(line.discountedLinePriceWithTax).toBe(0);
     });
@@ -163,55 +163,6 @@ describe('OrderLine entity', () => {
 
             expect(line.discounts[0].amount).toBe(0);
             expect(line.discounts[0].amountWithTax).toBe(0);
-        });
-    });
-
-    describe('setQuantityRescalingAdjustments()', () => {
-        function createOrderLine(quantity: number, adjustments: Adjustment[]): OrderLine {
-            return new LiveOrderLine({
-                quantity,
-                orderPlacedQuantity: quantity,
-                listPrice: 2975,
-                listPriceIncludesTax: true,
-                taxLines: [{ description: 'vat', taxRate: 20 }],
-                adjustments,
-            });
-        }
-
-        it('scales every adjustment to the new quantity', () => {
-            const line = createOrderLine(20, [
-                { ...itemPromotionAdjustment, amount: -29750 },
-                { ...distributedOrderPromotionAdjustment, amount: -500 },
-            ]);
-
-            line.setQuantityRescalingAdjustments(2);
-
-            expect(line.quantity).toBe(2);
-            expect(line.adjustments.find(a => a.type === AdjustmentType.PROMOTION)?.amount).toBe(-2975);
-            expect(
-                line.adjustments.find(a => a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION)?.amount,
-            ).toBe(-50);
-        });
-
-        it('scales the gross amount of a stored adjustment too', () => {
-            const line = createOrderLine(20, [
-                { ...itemPromotionAdjustment, amount: -24792, amountWithTax: -29750 } as Adjustment,
-            ]);
-
-            line.setQuantityRescalingAdjustments(2);
-
-            expect(line.adjustments[0]).toMatchObject({ amount: -2479, amountWithTax: -2975 });
-        });
-
-        // A fully cancelled line reads as zero-discount either way, so zeroing the stored amounts
-        // would only destroy the record of the discount that had applied.
-        it('leaves the adjustments intact when the line is fully cancelled', () => {
-            const line = createOrderLine(20, [{ ...itemPromotionAdjustment, amount: -29750 }]);
-
-            line.setQuantityRescalingAdjustments(0);
-
-            expect(line.quantity).toBe(0);
-            expect(line.adjustments[0].amount).toBe(-29750);
         });
     });
 });

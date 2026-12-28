@@ -1,0 +1,20 @@
+---
+title: "GetStockSettings"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/stock-settings.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+The `trackInventory` and `outOfStockThreshold` defaults of the context's Store. A global context
+with several Stores has no Store, and gets the defaults of a new Store. Use it as the `store`
+input of [resolveTrackInventory](/reference/typescript-api/products-stock/resolve-track-inventory#resolvetrackinventory) and [resolveOutOfStockThreshold](/reference/typescript-api/products-stock/resolve-out-of-stock-threshold#resolveoutofstockthreshold) when no variant is
+at hand.
+
+```ts title="Signature"
+function getStockSettings(ctx: RequestContext): Pick<Store, 'trackInventory' | 'outOfStockThreshold'>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+

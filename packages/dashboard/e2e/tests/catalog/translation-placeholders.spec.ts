@@ -121,7 +121,6 @@ test.describe('Translation fallback placeholders', () => {
                 `mutation UpdateGlobalSettings($input: UpdateGlobalSettingsInput!) {
                     updateGlobalSettings(input: $input) {
                         ... on GlobalSettings { id availableLanguages }
-                        ... on ErrorResult { errorCode message }
                     }
                 }`,
                 {
@@ -598,7 +597,6 @@ test.describe('Translation fallback placeholders', () => {
             `mutation UpdateGlobalSettings($input: UpdateGlobalSettingsInput!) {
                 updateGlobalSettings(input: $input) {
                     ... on GlobalSettings { id availableLanguages }
-                    ... on ErrorResult { errorCode message }
                 }
             }`,
             {

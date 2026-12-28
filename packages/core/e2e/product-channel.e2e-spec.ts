@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
@@ -39,11 +41,15 @@ import {
     getProductVariantListDocument,
     getProductWithVariantsDocument,
     updateProductDocument,
+    setProductsStoreListingStatusDocument,
+    setVariantsStoreListingDocument,
+    productStoreIdsDocument,
+    deleteProductOptionDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
-
+import { assignStockLocationsToStoresDocument } from './utils/store-stock-locations';
 describe('Store-aware Products and ProductVariants', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
     const SECOND_STORE_TOKEN = 'second_store_token';
@@ -63,7 +69,7 @@ describe('Store-aware Products and ProductVariants', () => {
         createErrorResultGuard(input => !!input.id);
 
     async function setProductsListing(productIds: string[], storeId: string, status: StoreListingStatus) {
-        await adminClient.query(setProductsStoreListingDocument, {
+        await adminClient.query(setProductsStoreListingStatusDocument, {
             input: { productIds, storeIds: [storeId], status },
         });
     }
@@ -1230,48 +1236,6 @@ const getStockLocationsDocument = graphql(`
     }
 `);
 
-const assignStockLocationsToStoresDocument = graphql(`
-    mutation AssignStockLocationsToStores($input: StockLocationsToStoresInput!) {
-        assignStockLocationsToStores(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-const setProductsStoreListingDocument = graphql(`
-    mutation ProductStoreSetProductsListing($input: SetProductsStoreListingInput!) {
-        setProductsStoreListing(input: $input) {
-            productId
-            storeCode
-            status
-        }
-    }
-`);
-
-const setVariantsStoreListingDocument = graphql(`
-    mutation ProductStoreSetVariantsListing($input: SetProductVariantsStoreListingInput!) {
-        setProductVariantsStoreListing(input: $input) {
-            productVariantId
-            storeCode
-            status
-        }
-    }
-`);
-
-const productStoreIdsDocument = graphql(`
-    query ProductStoreIds($id: ID!) {
-        product(id: $id) {
-            id
-            storeIds
-            variants {
-                id
-                storeIds
-            }
-        }
-    }
-`);
-
 const getVariantListOptionGroupsDocument = graphql(`
     query GetVariantListOptionGroups($options: ProductVariantListOptions) {
         productVariants(options: $options) {
@@ -1284,15 +1248,6 @@ const getVariantListOptionGroupsDocument = graphql(`
                     }
                 }
             }
-        }
-    }
-`);
-
-const deleteProductOptionDocument = graphql(`
-    mutation DeleteProductOption($id: ID!) {
-        deleteProductOption(id: $id) {
-            result
-            message
         }
     }
 `);

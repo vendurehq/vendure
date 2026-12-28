@@ -288,39 +288,6 @@ export function readEnabledCliPlugins(project: CliTestProject): string[] {
 }
 
 /**
- * Creates a tsconfig.json with the problematic patterns that caused the original bug
- */
-export function createProblematicTsConfig(): string {
-    return `{
-    // TypeScript configuration file with comments
-    "compilerOptions": {
-        "target": "ES2021",
-        "module": "commonjs",
-        "lib": ["ES2021"],
-        "outDir": "./dist",
-        "rootDir": "./src",
-        "baseUrl": "./",
-        /* Path mappings that contain /* patterns in strings - this was breaking the old regex implementation */
-        "paths": {
-            "@/vdb/*": ["./node_modules/@vendure/dashboard/src/lib/*"],
-            "@/components/*": ["src/components/*"],
-            "@/api/*": ["./api/*/index.ts"],
-            "@/plugins/*": ["./src/plugins/*/src/index.ts"],
-            "special": "path/with/*/wildcards"
-        },
-        "strict": true,
-        "esModuleInterop": true,
-        "skipLibCheck": true,
-        "forceConsistentCasingInFileNames": true,
-        "experimentalDecorators": true,
-        "emitDecoratorMetadata": true
-    },
-    "include": ["src/**/*", "vendure-config.ts"],
-    "exclude": ["node_modules", "dist"]
-}`;
-}
-
-/**
  * Waits for a condition to be true with timeout
  */
 export async function waitFor(

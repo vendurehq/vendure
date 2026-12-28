@@ -248,7 +248,6 @@ describe('normalizeBreadcrumb', () => {
             circular.label = circular;
             // This should not cause infinite recursion
             // The function should detect the circular reference and return empty string
-            expect(() => normalizeBreadcrumb(circular)).not.toThrow();
             expect(normalizeBreadcrumb(circular)).toBe('');
         });
 

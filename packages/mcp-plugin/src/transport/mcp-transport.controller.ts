@@ -541,23 +541,20 @@ export class McpTransportController {
     }
 
     /**
-     * Same precedence as core's RequestContextService: the SalesChannel token key, then the
-     * deprecated Channel token key, and for each the query parameter before the header.
+     * Same as core's RequestContextService: the SalesChannel token key, the query parameter
+     * before the header.
      */
     private getSalesChannelToken(req: I18nRequest): string | undefined {
-        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
-        for (const key of [salesChannelTokenKey, channelTokenKey]) {
-            if (!key) {
-                continue;
-            }
-            const fromQuery = req.query?.[key];
-            const value =
-                typeof fromQuery === 'string' && fromQuery ? fromQuery : this.getHeader(req.headers, key);
-            if (value) {
-                return value;
-            }
+        const { salesChannelTokenKey } = this.configService.apiOptions;
+        if (!salesChannelTokenKey) {
+            return undefined;
         }
-        return undefined;
+        const fromQuery = req.query?.[salesChannelTokenKey];
+        const value =
+            typeof fromQuery === 'string' && fromQuery
+                ? fromQuery
+                : this.getHeader(req.headers, salesChannelTokenKey);
+        return value || undefined;
     }
 
     private getHeader(

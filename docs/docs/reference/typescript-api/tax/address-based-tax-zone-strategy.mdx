@@ -32,6 +32,7 @@ export const config: VendureConfig = {
 
 ```ts title="Signature"
 class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
+    readonly taxZoneSource: TaxZoneStrategy['taxZoneSource'] = 'shipping-country';
     determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) => Zone | undefined;
 }
 ```
@@ -40,6 +41,11 @@ class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
 
 
 <div className="members-wrapper">
+
+### taxZoneSource
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy'>TaxZoneStrategy</a>['taxZoneSource']`}   />
+
 
 ### determineTaxZone
 

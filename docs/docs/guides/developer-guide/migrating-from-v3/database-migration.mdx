@@ -1,60 +1,603 @@
 ---
 title: "Database Migration"
 metaTitle: "Vendure v3 to v4 Database Migration Guide"
-metaDescription: "Generate and run the Vendure v4 database migration, including the data-migration helpers that move existing data into the new schema."
+metaDescription: "Upgrade a Vendure v3 database to v4 with vendure migrate upgrade: back up, preview, run, verify and finish, with the decisions file, consents, rolling deployments and how to resume after a failure."
 order: 2
 ---
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-Vendure v4 changes the database schema. A generated migration handles the new tables and columns. Some changes also need existing data moved into the new schema, which you do by calling a data-migration helper from the same migration.
-
-Before you start, complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3): your project must be on v4 packages and compile.
-
-For what each v3 Channel becomes, and the order of the Channel upgrade from the preview to the storefront, see [Channels](/developer-guide/migrating-from-v3/channels).
+Vendure v4 changes the database schema, and moves existing data into the new schema. `vendure migrate upgrade` does both. It reads your database, writes the migrations, runs them and checks the result. You do not write a migration or call a helper.
 
 <Callout type="danger">
 Back up your production data before you migrate. After you go live on v4, restoring this backup is the only way back to v3, and it loses everything written on v4 since.
 </Callout>
 
-## Data-migration helpers
+For what each v3 Channel becomes, and the order of the Channel upgrade from the preview to the storefront, see [Channels](/developer-guide/migrating-from-v3/channels).
 
-| Helper | Change | Preview | Second step | With `synchronize: true` |
-|---|---|---|---|---|
-| [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
-| [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) (runs **after** `migrateChannelsToStores` and the statements that add the `session` columns) | [Session active scope](#session-active-scope) | None | None | Not run. Call it from a migration |
-| [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) (runs **after** `migrateCustomersToPools`) | [Customers are linked to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#customers-are-linked-to-stores) | None | [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table) | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) (runs **after** `migrateChannelsToStores`) | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) | [`previewRoleAssignmentMigration`](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration) | [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) | Both steps run on the first v4 startup, after the Stores |
-| [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) (runs **after** `migrateRoleAssignmentData` and **before** the statements that drop `api_key_channels_channel`) | [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys) | None | None | Runs on startup with `migrateRoleAssignmentData`. Startup is refused while key Users hold assignments and `api_key_channels_channel` is gone |
-| [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
-| [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
-| [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | Runs on startup |
-| `migrateStockLocationOwners` (runs **after** `migrateChannelsToStores`) | [Stock locations have an owner](/developer-guide/migrating-from-v3/breaking-api-changes#stock-locations-have-an-owner) | None | None | Not run. Call it from a migration |
-| `migratePaymentMethodOwners` (runs **after** `migrateChannelsToStores`) | [Payment methods are Store-owned](/developer-guide/migrating-from-v3/breaking-api-changes#payment-methods-are-store-owned) | None | None | Not run. Call it from a migration |
-| `migrateOrdersToStores` (runs **after** `migrateChannelsToStores`) | [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel) | None | None | Not run. Call it from a migration |
-| `prepareOrderLineSellers` (runs **before** the generated statements) and `migrateOrderLineSellers` (runs **before** `migrateOrdersToStores`) | [Order lines record their Seller](/developer-guide/migrating-from-v3/breaking-api-changes#order-lines-record-their-seller) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot) (its own migration, after the schema migration) | [Order pricing](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) | [`previewOrderPricingBackfill`](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill) (on a copy) | [`finishOrderPricingSnapshotColumns`](/reference/typescript-api/migration/finish-order-pricing-snapshot-columns) | Not run. Set `synchronize: false` for the upgrade and use a migration |
-| [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
+## The commands
 
-Each helper's guide explains what it does, how it checks its result, and any steps after go-live.
+`vendure migrate upgrade` has one command for each phase of the upgrade. Each command reads the phase from the database, so you can stop between commands, restore a backup or continue on another machine.
+
+| Command | What it does | Changes | Needs v4 packages |
+| --- | --- | --- | --- |
+| `status` | Reads the phase of the upgrade from the database, runs the preflight checks and names the next command. | Nothing | No |
+| `preview` | Predicts what the upgrade writes, and lists the decisions you must make. | Nothing | No |
+| `generate` | Writes the upgrade migrations. | Migration files | Yes |
+| `run` | Writes the upgrade migrations when the folder has none that have not run, then runs the ones that have not run. | Migration files and the database | Yes |
+| `verify` | Checks the database after the migrations ran. | Nothing | Yes |
+| `finish` | After a rolling deployment, removes the v3 tables. | A migration file and the database | Yes |
+| `rehearse` | Upgrades a copy of the database as `run`, `finish` and `verify` do, and reports how long the order pricing backfill takes. See [Rehearsing on a copy](#rehearsing-on-a-copy). | Migration files and the copy, never the database of the config | Yes |
+
+A command that needs v4 packages stops with the error `migrate.upgrade-needs-v4-packages` when the `@vendure/core` of the project is not v4. `status` and `preview` work with v3 packages, because the CLI carries the code of the previews. The v3 CLI has no `upgrade` command, so on v3 packages run them with `npx @vendure/cli@4 migrate upgrade ...`. Both load your Vendure config, except `status` with `--db-url`.
+
+Every command takes these flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--config <path>` | The path to a custom Vendure config file. |
+| `--db-url <url>` | The database to use instead of the one in the config, as `postgres://`, `mysql://`, `mariadb://` or `sqlite:<file>`. `status` then does not load the config, and skips the checks that read it. The other commands still load the config, and keep its `entityPrefix`, `migrations` and Postgres `schema`. |
+| `--decisions <path>` | The decisions file. Default: `vendure-v4-upgrade.json`. See [The decisions file](#the-decisions-file). |
+| `--json` | Writes one JSON document, as every command of the CLI does. See [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents). |
+
+`generate`, `run`, `finish` and `rehearse` also take `--out <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
+
+## Before the upgrade: compare the database with v3
+
+Do this while the project is still on its v3 packages, before step 3 of [Migrating from v3](/developer-guide/migrating-from-v3#3-update-your-vendure-dependencies). With v4 packages, the command compares the database with the v4 entities instead. The `2-schema` migration is generated from every difference between your database and the v4 entities. If your database already differs from the v3 entities, the migration also applies those old differences. For example, it adds a foreign key that a v3 entity declares but that was never created in the database. That statement fails when rows break it.
+
+1. Generate a migration on v3 against a copy of the production database, or against production, as it only reads the schema:
+
+   ```bash
+   npx vendure migrate --generate v3-drift
+   ```
+
+   It should report that no changes were found and write no file. If it writes a migration, the database has drifted. Fix the cause or run that migration on v3, and repeat until nothing is generated.
+
+2. Before a foreign key is added, on v3 or by the `2-schema` migration, look for rows that point to a row that does not exist. For each `FOREIGN KEY` in the migration on a column that v3 already had, count them, here for a `productId` column of a `review` table:
+
+   ```sql
+   SELECT COUNT(*)
+   FROM "review" r
+   LEFT JOIN "product" p ON p."id" = r."productId"
+   WHERE r."productId" IS NOT NULL AND p."id" IS NULL;
+   ```
+
+   On MySQL and MariaDB, write the names in backticks. When the count is not 0, decide whether to delete those rows, set the column to `NULL` when it is nullable, or restore the missing rows. The upgrade does not do this for you.
+
+**Done when:** v3 generates no migration, and no foreign key that will be added has rows that break it.
+
+## Running the migration
+
+Complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3) first: your project must be on v4 packages and compile. Set `dbConnectionOptions.synchronize` to `false`. The preflight stops the upgrade while it is `true`.
+
+### 1. Back up the database
+
+Take a backup, and test that you can restore it. Every command that changes the database asks you to confirm that the backup exists. See [Consents](#consents).
+
+**Done when:** you have a backup you have tested restoring.
+
+### 2. Check the status
+
+```bash
+npx vendure migrate upgrade status
+```
+
+The command prints the phase of the upgrade, its steps, the preflight findings and the command to run next. On a database that is still on v3, the next command is `preview`.
+
+```text
+Database: postgres, localhost, shop
+The database is on v3. The upgrade has not started.
+Steps:
+  timestamptz: not run
+  channels-schema: not run
+  channels-data: not run
+  order-pricing-schema: not run
+  order-pricing-backfill: not run
+  order-pricing-constraints: not run
+  legacy-tables: not run
+Checks:
+  [info] backup-consent: Back up the database (postgres, localhost:5432, shop) before you run the upgrade migrations. ...
+Decisions: none yet (/home/me/shop/vendure-v4-upgrade.json does not exist)
+Next: Preview the upgrade, which only reads the database. Then generate the upgrade migrations ("vendure migrate upgrade preview")
+```
+
+The phase is one of:
+
+| Phase | Meaning | Next command |
+| --- | --- | --- |
+| `empty` | The database has no Vendure tables. There is nothing to upgrade. A new v4 database is set up with `vendure migrate generate` and `vendure migrate run`. | None |
+| `v3` | The upgrade has not started. | `preview` |
+| `prepared` | Only the `0-prepare` migration has run, which holds the [upgrade steps of plugins](#upgrade-steps-of-plugins) that come before the schema. The other upgrade migrations are written next. | `generate` or `run` |
+| `in-progress` | Part of the upgrade has run. | `run` |
+| `finish-pending` | Everything has run, except the removal of the v3 tables, which a [rolling deployment](#rolling-deployments) defers. | `finish` |
+| `migrated` | The database is on v4. Nothing to do. | None |
+
+The steps, in the order they run, are `plugin-steps-before-schema` (only when a plugin declares steps that come before the schema, `not needed` otherwise), `timestamptz` (PostgreSQL only, `not needed` elsewhere), `channels-schema`, `channels-data`, `order-pricing-schema`, `order-pricing-backfill`, `order-pricing-constraints` and `legacy-tables`. Each is `done`, `not run` or `not needed`. The command derives them from the database, not from a record of earlier runs.
+
+`status` also runs the preflight checks, and exits with 1 when one finds a blocker. See [Findings](#findings) for the codes. It lists the [upgrade steps of plugins](#upgrade-steps-of-plugins) in `upgradeSteps`, and the plugin entities that the upgrade migrates in `pluginEntities`, with the shape of each and whether it comes from your entity mapping (`project`) or from a plugin package (`package`).
+
+**Done when:** `status` reports no blocker, and the phase is `v3`.
+
+### 3. Preview the migration
+
+```bash
+npx vendure migrate upgrade preview
+```
+
+The preview only reads the database. It predicts what the upgrade writes, and lists what to review. Decisions it cannot make for you stop it with exit code 3 until you answer them in the decisions file. See [Previewing the data migrations](#previewing-the-data-migrations) for what it reports, and [The decisions file](#the-decisions-file) for how to answer.
+
+Save the preview, so that `verify` can compare the result with it later:
+
+```bash
+npx vendure migrate upgrade preview --out preview.json
+```
+
+**Done when:** the preview reports no blocker and no open decision, and you have read each warning.
+
+### 4. Run the migration
+
+```bash
+npx vendure migrate upgrade run
+```
+
+`run` does these in order:
+
+1. When the migrations folder has no upgrade migration that has not run, it runs the checks of `preview`, and stops on a blocker or an open decision. Then it writes the migrations. See [The migrations the command writes](#the-migrations-the-command-writes).
+2. It runs the upgrade migrations that have not run, and reports each one.
+3. When a plugin declares steps that come before the schema, steps 1 and 2 first write and run only the `0-prepare` migration. Then `run` does steps 1 and 2 again, for the other migrations. See [Upgrade steps of plugins](#upgrade-steps-of-plugins).
+
+In a terminal, `run` shows what it will do and asks you to confirm. Without a terminal, it returns `incomplete` with a consent for each confirmation, and you run it again with their digests. See [Consents](#consents):
+
+```bash
+npx vendure migrate upgrade run --json
+npx vendure migrate upgrade run --backup <digest> --run-upgrade <digest>
+```
+
+With UUID ids on PostgreSQL or MariaDB 10.7+, the `1-prepare` migration converts some id columns to `uuid` in place, such as `order.taxZoneId`. TypeORM would change their type by dropping and re-adding them, which deletes their data, so the `2-schema` migration leaves those statements out. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
+
+To read or change the migrations before they run, use `generate` first, edit the files, then `run`. `run` runs the files that are in the folder, and writes none. Edit them in these cases:
+
+- For a split of the customer bases other than the three `customerPools` presets, replace `poolForChannel` in the `3-data` migration.
+- On PostgreSQL, when your data was written in other timezones than those of the process that runs the migration, pass them to the helper in the `timestamptz` migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns).
+- When `generate` reports the finding `id-column-recreated`, the `2-schema` migration drops and re-adds an id column that `1-prepare` does not convert. `generate` marks each such statement with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run until you have deleted the comment, or have converted the column and deleted the statements. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
+
+If you change the decisions file after you generated the migrations, delete the migrations that have not run and generate them again, or change the calls in the files.
+
+`run` loads your project and its types once. In a very large project, that can need more memory than Node.js uses by default. If it stops with `JavaScript heap out of memory`, set a larger heap, here 8 GB, and run it again:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vendure migrate upgrade run
+```
+
+If `run` fails, see [Resuming after a failure](#resuming-after-a-failure).
+
+**Done when:** `run` exits with 0, and lists the migrations it ran.
+
+### 5. Verify the result
+
+```bash
+npx vendure migrate upgrade verify --compare preview.json
+```
+
+`verify` only reads the database. It checks:
+
+- the migrations of the project that have not run;
+- that the schema matches the entities, which means a migration generated now would be empty;
+- that PostgreSQL date columns are `timestamptz`;
+- the checks with which Vendure v4 refuses to start, and the ones it logs as warnings;
+- with `--compare`, the Stores, Markets, SalesChannels, Seller Listings and Orders of each Store against the preview you saved;
+- the SKUs that more than one ProductVariant of the same owner uses;
+- what is left to do: the removal of the v3 tables, and the search index.
+
+It exits with 1 when a finding is a blocker. With `--compare`, a count that is lower than the preview predicted is the blocker `counts-lost`: the upgrade may not have kept every row, and the message lists each count with its two values. A v3 server that kept running after the preview can also lower a count, for example when it deletes a draft Order or a Channel. When that explains the difference, run `verify` without `--compare`. `finish` has no comparison, so run `verify --compare` before it. A count that is higher is the warning `counts-differ`, which does not change the exit code: Channels and Orders that v3 servers created since the preview add to the counts. See [Findings](#findings).
+
+Rebuild the search index once v4 runs. v4 searches an index of its own shape.
+
+**Done when:** `verify` reports no blocker and no `counts-differ` warning that you cannot explain, and Vendure v4 starts.
+
+### 6. Finish a rolling deployment
+
+Skip this step unless you ran with `rolling`. See [Rolling deployments](#rolling-deployments).
+
+```bash
+npx vendure migrate upgrade finish
+```
+
+**Done when:** `finish` exits with 0, and `status` reports the phase `migrated`.
 
 ## Previewing the data migrations
 
-Some helpers have a read-only preview that reports how the migration will change your data. Run each one **before** migrating, while the database still has its v3 shape. Previews only read, so they are safe to run against production. The table above links each preview.
+`preview` runs the preflight checks, then these sections. `--only` runs some of them, and can be repeated. The default is every section.
 
-The order pricing preview is the exception: it needs the columns that the schema migration adds, and it writes a sample of Orders and rolls it back to time the backfill. Run it on a copy of the production database. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+| Section | What it reports |
+| --- | --- |
+| `channels` | The counts before and after the migration, what each Channel becomes (see [Seller channels](#seller-channels)), the CustomerPools, the role assignments and the Orders of each Store. After the counts it prints the [migration report](#the-migration-report). |
+| `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
+| `slug-conflicts` | The Products and Collections of one Store that share a slug. |
+| `timestamptz` | On PostgreSQL, the date columns to convert, the offset between the process timezone and the database timezone for each month, and whether the timezone of this process and the tables fit the migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `order-pricing` | The number of Orders to convert, the order lines, shipping lines and surcharges of no Order that the backfill also fills, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
+| `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
+| `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
 
-<Callout type="warning">
-Upgrade with `synchronize: false`, and run the previews before you migrate. See [With `synchronize: true`](#with-synchronize-true).
-</Callout>
+`preview` takes these flags beside the shared ones:
 
-### The migration report
+| Flag | Meaning |
+| --- | --- |
+| `--only <section...>` | Run only these sections. |
+| `--out <file>` | Also write the preview as JSON to this file. It is the only file the command writes. |
+| `--compare <file>` | Compare the counts of this run with a preview saved with `--out`, or with the `--json` output of the command. The command exits with 1 when a count of a section that both previews ran differs. |
+| `--default-channel-assignments <value>` | Where the role grants on the default Channel go: `global` or `store`. Overrides the decisions file. |
+| `--seller <code...>`, `--seller-and-store <code...>`, `--store <code...>` | The kind of a Channel by its code, whatever detection finds. The flags replace `sellerChannels` of the decisions file. See [Seller channels](#seller-channels). |
 
-`npx vendure migrate channels` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
+A database that is neither on v3 nor in the phase `prepared` is refused with the error `migrate.upgrade-preview-not-v3`.
+
+**Done when:** you have read each section, and the preview has no blocker and no open decision.
+
+## Findings
+
+Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `fix` and a `docs` link. `--json` returns them in `findings`. A script or an agent can match on the code. The severity is one of:
+
+| Severity | Meaning |
+| --- | --- |
+| `blocker` | The upgrade cannot go on. The command exits with 1. |
+| `decision` | A person must answer in the decisions file. The command returns `incomplete` with exit code 3. |
+| `warning` | Check it. It does not stop the upgrade. |
+| `info` | Needs nothing. |
+
+**Preflight findings**, from `status`, `preview`, `generate`, `run`, `verify` and `finish`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `version-unsupported` | blocker | The project's `@vendure/core` is older than 3.7. Upgrade to the latest 3.x first. |
+| `version-unknown` | warning | The version of the project's `@vendure/core` could not be read. |
+| `synchronize-on` | blocker | The config has `synchronize: true`. |
+| `pending-v3-migrations` | blocker | Some migrations of the v3 project have not run. Run them with the v3 project. |
+| `migrations-unmatched` | blocker | The `migrations` patterns match no file, but the database has applied migrations. If the patterns point at compiled output, build the project. |
+| `migrations-unreadable` | warning | The migration files could not be loaded. |
+| `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping, and no plugin package declares one. Run `npx vendure codemod channels`, or give the shape under `entities` in the decisions file. |
+| `entities-package-conflict` | blocker | Two plugin packages declare the same entity, or the same join table, differently in `vendure.upgrade.entities`. Give the entity its shape under `entities` in the decisions file. It also reports a skipped entity that packages declare with different join tables, when the entity mapping does not name each of them: see [skipping an entity](#upgrade-steps-of-plugins). |
+| `entities-package-overridden` | info | Your entity mapping overrides the shape that a plugin package declares for an entity. |
+| `entities-skipped` | info | Your entity mapping skips plugin entities (`"Skip"`). The upgrade keeps their join tables and rows, and drops only each join table's foreign key to `channel`. |
+| `backup-consent` | info | Back up the database before you run the upgrade migrations. |
+| `config-skipped` | info | `--db-url` was given to `status`, so the checks of the config did not run. |
+
+**Preview findings**, from `preview`, `generate` and `run`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `decision-default-channel-assignments` | decision | Role grants on the default Channel exist, and `defaultChannelAssignments` is not set. |
+| `decision-seller-channels` | decision | Seller detection finds a Seller or a Seller with a Store, and `sellerChannels` does not confirm its kind. |
+| `decision-customer-pools` | decision | The migration makes more than one Store, and `customerPools` is not set. |
+| `decision-v38-rescale-ran` | decision | Order lines were partly cancelled before 3.8 with an item promotion, and `v38RescaleRan` is not set. |
+| `customers-losing-access` | warning | Customers lose access to a Channel they are not a member of. |
+| `customer-role-permissions-dropped` | warning | The Customer role has permissions besides `Authenticated`, which Customers lose. |
+| `store-roles-global-only-permissions` | warning | Roles that a Store will own hold permissions that apply only globally. |
+| `slug-conflicts` | warning | Products or Collections of one Store share a slug. |
+| `plugin-rows-in-no-channel` | warning | Rows of `StoreRecord` plugin entities are in no Channel, so the migration gives them no Store. See [Rows in no Channel](/developer-guide/migrating-from-v3/channels#rows-in-no-channel). |
+| `timestamptz-offset` | warning | The process and the database session wrote timestamps in different timezones. |
+| `timestamptz-process-timezone` | warning | Your orders were not written in the timezone of this process, so the timestamptz migration would refuse to convert the dates. Pass `processTimezone`. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
+| `timestamptz-partition-key` | warning | A table is partitioned by a date column, which the timestamptz migration cannot convert. See [Partitioned tables](/developer-guide/migrating-from-v3/date-time-columns#partitioned-tables). |
+| `upgrade-plugin-layout-incomplete` | blocker | The staging columns of the v4 upgrade plugin are only partly there. |
+| `stock-settings-overwritten` | warning | The migration overwrites stock settings that Channels have. |
+
+**Plugin step findings**, from `preview`, `generate` and `run`. A finding that the preview of a step returns has the code `<package>:<code>`, such as `@acme/quotes-plugin:quotes-without-owner`, and the severity the step gives it.
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `plugin-step-missing` | blocker | A package declares a step, but its module cannot be loaded or does not export the step or its preview. The migration that calls it would fail. |
+| `plugin-step-preview-failed` | warning | The preview of a step threw, or did not return a preview. |
+| `plugin-step-decisions-unknown` | warning | `pluginSteps` of the decisions file names a step that no installed package declares. |
+
+**Generate findings**, from `generate`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `id-column-recreated` | warning | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column. The statement is marked with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run it until the comment is deleted. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
+| `timestamp-columns-left` | warning | The timestamptz migration leaves date columns whose entity declares them as `timestamp`, such as those of a copied plugin. See [Columns of a copied plugin](/developer-guide/migrating-from-v3/date-time-columns#columns-of-a-copied-plugin). |
+
+**Verify findings**, from `verify` and `finish`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `upgrade-incomplete` | blocker | Parts of the upgrade have not run, other than the removal of the v3 tables. |
+| `migrations-pending` | blocker | The project has migrations that the database has not applied. The data checks run once they have. |
+| `schema-out-of-sync` | blocker | The schema differs from the entities: a migration generated now would not be empty. |
+| `timestamptz-pending` | blocker | PostgreSQL date columns are still `timestamp`. |
+| `data-migration-refusal` | blocker | A data migration has not run, so Vendure v4 refuses to start. |
+| `data-migration-warning` | warning | A check that Vendure v4 logs as a warning on startup. |
+| `counts-lost` | blocker | A count is lower than the preview of `--compare` predicted. A count that the database does not have is 0. The upgrade may not have kept every row, or a v3 server deleted rows after the preview. The message lists each count with its value in the preview and now. |
+| `counts-differ` | warning | A count is higher than the preview of `--compare` predicted. Channels and Orders that v3 servers created since the preview add to the counts. |
+| `sku-conflicts` | warning | ProductVariants of the same owner share a SKU. |
+| `finish-pending` | info | The v3 tables are kept until `finish`. |
+| `rebuild-search-index` | info | Rebuild the search index once v4 runs. |
+
+## The decisions file
+
+`vendure-v4-upgrade.json`, in the directory you run the command from, holds the choices the upgrade needs. Every key is optional. A missing key keeps the default of the helper it is passed to. When a decision matters for your data, `preview` reports it as a `decision` finding, and `generate` and `run` write nothing until you answer it. `--decisions <path>` reads another file, which must exist.
+
+```json
+{
+    "customerPools": "per-seller",
+    "defaultChannelAssignments": "global",
+    "defaultChannelIsStorefront": true,
+    "sellerChannels": { "bobs-parts": "seller", "wholesale": "store" },
+    "entities": { "Brand": "StoreAware" },
+    "importedOrders": "none",
+    "v38RescaleRan": true,
+    "rolling": false,
+    "pluginSteps": { "@acme/quotes-plugin": { "moveQuotes": { "batchSize": 100 } } }
+}
+```
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `customerPools` | `"shared"`, `"per-channel"` or `"per-seller"` | `"shared"` | How the Customers of the v3 Channels go into CustomerPools. `shared`: every Store on one pool, as in v3. `per-channel`: a pool for the Store of each Channel. `per-seller`: a pool for the Stores of each Seller. The generated `3-data` migration passes it as `poolForChannel`. See [Customer pools](#customer-pools). |
+| `defaultChannelAssignments` | `"global"` or `"store"` | `"global"` | Where the role grants on the default Channel go: to global assignments, or to the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). |
+| `defaultChannelIsStorefront` | boolean | `true` | Whether Customers shop in the default Channel. See [Customer pools](#separate-customer-bases). |
+| `sellerChannels` | object of Channel code to `"store"`, `"seller"` or `"seller-and-store"` | Detection | The kind of a Channel by its code, instead of the detected one. See [Seller channels](#seller-channels). |
+| `entities` | object | The content of `vendure-v4-entities.json` | The v4 shape of each plugin entity that was `ChannelAware` in v3. When the key is missing, the command reads `vendure-v4-entities.json`, which `npx vendure codemod channels` writes. The shapes that [plugin packages declare](#upgrade-steps-of-plugins) are added, and an entry here wins over them. |
+| `importedOrders` | `"none"` | Not set | `none`: no Order was imported from another platform. It writes `isImportedOrder: () => false` into the order pricing backfill. For a rule, such as a custom field, edit `isImportedOrder` in that migration. See [Imported orders](/developer-guide/migrating-from-v3/order-pricing#imported-orders). |
+| `v38RescaleRan` | boolean | Not set | Whether the 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran. The backfill stops until it is set, when the database has lines that 3.8 rescaled. On a database from before 3.8, the migration sets it to `false`, and `true` is an error. See [The 3.8 rescale check](/developer-guide/migrating-from-v3/order-pricing#the-38-rescale-check). |
+| `rolling` | boolean | `false` | Keep the v3 tables until `finish`. The `--rolling` flag of `generate` and `run` overrides it. See [Rolling deployments](#rolling-deployments). |
+| `pluginSteps` | object of package name to an object of step export to options | Not set | Options of the [upgrade steps of plugins](#upgrade-steps-of-plugins), which override the options the package declares, key by key. A step whose preview asks for a decision names the option to set here. |
+
+A key `$schema` is accepted, so that an editor can validate the file. The CLI ships no schema file. Any other unknown key, such as a typo, and a value of the wrong type are an error that names the key: `migrate.upgrade-decisions-invalid`.
+
+`generate` copies the decisions into the calls of the migrations as literal options, when it writes them. The file is not read again when the migrations run.
+
+## Consents
+
+A command that changes the database asks for named consents before it does. `--yes` never gives one.
+
+| Consent | Flag | Asked by | What it covers |
+| --- | --- | --- | --- |
+| `backup` | `--backup <digest>` | `run`, `finish` | The database has a backup. The upgrade changes the schema and the data, and cannot be reverted: restoring the backup is the way back. |
+| `runUpgrade` | `--run-upgrade <digest>` | `run` | Running the upgrade migrations that the command lists, or writes into the folder it names. |
+| `regenerateSchema` | `--regenerate-schema <digest>` | `run`, `rehearse` | Replacing the schema migration of the upgrade, which stopped part way on MySQL or MariaDB. See [Resuming after a failure](#resuming-after-a-failure). |
+| `rehearseCopy` | `--rehearse-copy <digest>` | `rehearse` | The database of `--db-url` is a copy, not the database of the config. The rehearsal upgrades it, and cannot revert it: restoring the copy from the backup is the way back. |
+
+In a terminal, the command shows what it will do and asks you to confirm. Without a terminal, or with `--json`, it exits with 3, and its `needs` list a `consent` for each one, with a `preview` and a `digest`. Run the same command again, and pass each digest as the value of its flag.
+
+A digest covers the database (without credentials), and the migrations the command will write or run. If either changes in between, the command asks again. A command with nothing to do asks for no consent. `run` asks for `regenerateSchema` only when it finds the schema migration partly applied, so you may need a third run. See [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents).
+
+## The migrations the command writes
+
+`generate`, and `run` when the folder has none that have not run, write the files below, with the timestamp and the name `v4-upgrade` in their file names. Each file is only written when the database needs it. They import the helpers from `@vendure/core/upgrade`, which is removed in Vendure 5.0 (see [Data-migration helpers](#data-migration-helpers)). They run in this order:
+
+| File | Written | What it does |
+| --- | --- | --- |
+| `<ts>-v4-upgrade-0-prepare.ts` | v3 database, when a plugin declares `before-schema` steps | Calls the [upgrade steps of plugins](#upgrade-steps-of-plugins) that come before the schema. It is written alone: the other files are written once it has run, so that the schema diff sees what the steps changed. |
+| `<ts>-v4-upgrade-timestamptz.ts` | PostgreSQL, when date columns are still `timestamp` | Converts the date columns to `timestamptz` with [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz). Its `down()` reverts them. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns). |
+| `<ts>-v4-upgrade-1-prepare.ts` | v3 database | Calls `prepareChannelsMigration`, which must run before the generated statements. It converts id columns, removes references to deleted rows, and copies the seller Channel of each order line. Data only. |
+| `<ts>-v4-upgrade-2-schema.ts` | Always | The generated statements. |
+| `<ts>-v4-upgrade-3-data.ts` | v3 database | Calls [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3) with the decisions as literal options. It runs every data-migration helper of the Channel redesign in order, and keeps the v3 tables. Then it calls the `after-channels` [upgrade steps of plugins](#upgrade-steps-of-plugins). |
+| `<ts>-v4-upgrade-4-deferred-schema.ts` | v3 database, not `rolling` | The generated statements that drop `api_key_channels_channel`, which `migrateChannelsFromV3` reads, the `finish` upgrade steps of plugins, and the call of `removeLegacyChannelTables`, which drops the v3 tables. |
+| `<ts>-v4-upgrade-upgrade-plugin-layout.ts` | The database was prepared with `@vendure/v4-upgrade-plugin` | Calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. If the database has only some of the plugin's columns, the command stops and lists the missing ones. |
+| `<ts>-v4-upgrade-order-pricing-backfill.ts` | v3 Orders | Calls [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot). It runs outside a transaction, on parallel connections, and resumes where it stopped. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data). |
+| `<ts>-v4-upgrade-order-pricing-constraints.ts` | v3 Orders | Sets the constraints of the price columns, and drops the tables of the upgrade plugin. |
+
+`finish` writes `<ts>-v4-upgrade-finish.ts` later, with the `finish` upgrade steps of plugins. See [Rolling deployments](#rolling-deployments).
+
+The `down()` of `0-prepare`, `1-prepare`, `2-schema`, `3-data`, `4-deferred-schema` and the finish migration throws: restore the backup to go back to v3. The `down()` of the timestamptz migration and of the order pricing constraints migration reverts them. The order pricing backfill cannot be undone.
+
+The `3-data` migration looks like this:
+
+```ts
+import { MigrationInterface, QueryRunner } from 'typeorm';
+import { customerPoolPreset, migrateChannelsFromV3 } from '@vendure/core/upgrade';
+
+export class V4Upgrade3Data1234567890 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // It checks the result against the counts that `npx vendure migrate upgrade preview` predicts,
+        // and throws if they differ.
+        await migrateChannelsFromV3(queryRunner, {
+            // From vendure-v4-upgrade.json, when this migration was generated
+            defaultChannelAssignments: 'global',
+            poolForChannel: customerPoolPreset('per-seller'),
+            // For another split of the customer bases, replace the line above with your own function.
+            // From vendure-v4-entities.json, when this migration was generated
+            entities: {
+                ProductReview: 'PoolScoped',
+            },
+        });
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<any> {
+        throw new Error('The upgrade of the v3 Channels cannot be reverted. Restore the backup of the database taken before the upgrade.');
+    }
+}
+```
+
+`migrateChannelsFromV3` also takes `onCustomerSplit` and `allExceptStores`, which it passes to the helpers that take them. Edit the call to set them.
+
+Each data migration skips the work that is done. If one stops, running the migrations again continues it.
+
+### The upgrade migrations on a new database
+
+Keep the upgrade migrations in the project after the upgrade. A new database, for example in CI, then gets the v3 schema from your older migrations and the v4 schema from the upgrade migrations. Run them with `npx vendure migrate run`. There is no data to migrate, so the upgrade migrations only change the schema, and the server creates the default Store when it starts.
+
+This works when the database has no rows in the tables of the Vendure core or of the plugin entities in the entity mapping. A database that has such rows, but no default Channel, is refused with an error that names the tables with rows. Rows in the tables of the Vendure core are refused by `prepareChannelsMigration` in `1-prepare`, before `2-schema` changes the schema. Rows only in the tables of plugin entities are refused later, by `migrateChannelsFromV3` in `3-data`. On MySQL and MariaDB, the changes of `2-schema` stay in the database then. A default Channel has the code `__default_channel__`. Restore it, or its code, then run the migrations again.
+
+Your older migrations must be able to create the v3 schema on an empty database. If some of their files are gone, or `synchronize` created the first tables, [replace the migration history with a baseline](/developer-guide/migrations/#replacing-the-migration-history-with-a-baseline). Do this on v3.8 or later, before you generate the upgrade migrations. The baseline then comes first, followed by the upgrade migrations, on your existing database and on a new one. If the store already runs on v4, and the v3 tables are removed (see [Finish a rolling deployment](#6-finish-a-rolling-deployment)), follow the same steps there: the new baseline has the v4 schema, and replaces the upgrade migrations too.
+
+## Resuming after a failure
+
+When a migration fails, `run` exits with 1 and the error `migrate.upgrade-run-failed`. The error names the migration, gives the cause, and says how the next run continues. The migrations that ran are recorded in the migrations table of the database. Fix the cause, then run the same command again:
+
+```bash
+npx vendure migrate upgrade run
+```
+
+`run` runs the files that are in the folder and have not run, and writes none. How the failed migration continues depends on the database:
+
+| Database | A failed migration |
+| --- | --- |
+| PostgreSQL and SQLite | The database rolls back its changes, so a rerun starts the migration again. The migrations that already ran stay recorded. |
+| MySQL and MariaDB | Each statement of the schema commits on its own, so the statements that ran stay applied while the migration is not recorded. |
+
+On MySQL and MariaDB, by migration:
+
+- **`2-schema`:** the next `run` generates the schema migration again from the database, and compares it with the file. When statements of the file have run, `run` asks for the `regenerateSchema` consent, keeps the old file as `<file>.orig`, and replaces the file with the statements that are left. Then it continues. Pass the digest with `--regenerate-schema`.
+- **`0-prepare`, `1-prepare`, `3-data`, the layout migration and the backfill:** these change data, or, for the upgrade steps of plugins, check what they changed. They skip what is done, so a rerun continues. The backfill keeps the Orders it converted.
+- **`4-deferred-schema`, the order pricing constraints and the finish migration:** the statements that ran are committed, and running them again can fail. Check which of its statements ran and remove them from the file, or restore the backup.
+
+The order pricing backfill runs outside a transaction on every database. It keeps the Orders it converted, and a rerun continues with the Orders that are left.
+
+If the migrations the upgrade needs are not in the folder, for example after a restore, the error is `migrate.upgrade-files-missing`. Restore them from where they were generated, or pass their folder with `--out`. A migration of the upgrade is never generated again for a database on which the upgrade has started. If the `migrations` patterns of the config do not load the files, for example because they point at compiled output, the error is `migrate.upgrade-run-not-loaded`: build the project, then run again.
+
+Restore the backup when you cannot fix the cause.
+
+## Rolling deployments
+
+By default, you stop every v3 server and worker before you migrate, and the same run removes the v3 tables. v3 servers stop working once it has.
+
+For a rolling deployment, in which v3 servers keep serving the storefront's catalog while v4 servers start, keep the v3 tables. Read [what v3 servers can do meanwhile](#during-a-rolling-deployment) first: only anonymous catalog reads work.
+
+1. Stop every v3 worker before `run`. Only v3 servers that serve the storefront may keep running.
+
+2. Set `"rolling": true` in the decisions file, or pass `--rolling` to `generate` or `run`. The migrations in the folder must agree. When they were written with the other choice, the error is `migrate.upgrade-rolling-mismatch`.
+3. Run the upgrade. `generate` writes no `4-deferred-schema` migration. Instead, the lines it would hold are a comment at the end of the `3-data` migration: the generated statements that drop `api_key_channels_channel`, and the call of `removeLegacyChannelTables`. The comment shows what `finish` runs later. Do not move the lines by hand.
+4. Deploy the v4 servers, and stop the v3 servers one by one. `status` and `verify` report the phase `finish-pending`.
+5. Once the last v3 server has stopped, run `finish`:
+
+   ```bash
+   npx vendure migrate upgrade finish
+   ```
+
+   `finish` asks for the `backup` consent. It runs the checks of `verify`, and refuses on a blocker. Then it writes `<ts>-v4-upgrade-finish.ts` with the project's v4 core, runs it, and checks the database again. It reports what v3 servers changed that it did not apply, and the v3 tables it kept, in `notApplied`. When it fails after it wrote the file, a rerun runs that file and writes no other. On a database without the v3 tables, it does nothing. While part of the upgrade has not run, the error is `migrate.upgrade-finish-not-ready`.
+
+### During a rolling deployment
+
+Between `run --rolling` and `finish`, a v3 server on the database serves anonymous catalog reads only: product and collection pages, and search. Nothing else works on v3:
+
+- Logins, carts, checkout and the customer account fail, because the v4 schema has changed the `session`, `order`, `order_line` and `customer` tables.
+- The whole Admin API of v3 fails, because it needs a login.
+- v3 workers must not run. Stop them before `run`.
+
+Writes by v3 servers during this window are not supported. Send logins, carts, checkout and the Admin to v4 servers, or put them in maintenance until the v4 servers serve them. The v3 storefront also does not see what v4 servers change: prices, assortment and new Channels.
+
+Rolling back means restoring the backup taken before `run`. v3 cannot run on the upgraded database, with or without `rolling`. `finish` runs once the last v3 server has stopped. v4 logs a warning on startup until then.
+
+### Removing the legacy tables
+
+`finish` runs `removeLegacyChannelTables`. It calls the helpers below, and each logs what it finds. Before it drops the v3 tables, `removeLegacyRoleData` compares them with `role_assignment`:
+
+- **Deleted:** grants that the first step copied and a v3 server revoked since. They are removed from `role_assignment`.
+- **Not applied:** grants that the v3 tables hold and `role_assignment` does not. Each was either removed on a v4 server or granted on a v3 server after the first step. The helper cannot tell which, so it changes nothing. Grant the ones still needed again with `assignRolesToUser`.
+
+Grants added on v4 servers are kept.
+
+`removeLegacyCatalogAssignmentTables` does the same for Product and Collection assignments:
+
+- **Copied:** the assignments to Channels which still have no Store, such as one that a v3 server created since the last v4 startup. It writes their Stores with `migrateChannelsToStores`, which copies their assignments. No v4 server can have changed the assignments of such a Channel, so they are new. The assignments of a v3-created Channel whose Store Vendure has already written were copied then.
+- **Not applied:** every other assignment that the v3 tables hold and `product_store`, `collection_store` or `listing` does not. Each was either removed on a v4 server, or made on a v3 server, after the upgrade, to a Channel that already had its Store. The helper cannot tell which, so it does not copy it, and lists it in its result and its log. Assign the ones still needed again with `assignProductsToChannel`, `assignCollectionsToChannel` or `assignProductVariantsToChannel`. An assignment of an entity that its Store lists without a row is not listed: see [The Store catalog](#the-store-catalog).
+
+It refuses to drop the tables while rows of a Channel without a Store are left, and before `migrateStoreCatalog` has run.
+
+`removeLegacyProductVariantPriceTable` copies nothing. It lists each v3 price whose PriceList entry is missing, or has another price or other custom field values, as **not applied**, in its result and its log. Each was changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones still needed again. Then it drops `product_variant_price`. It refuses to drop the table while it holds rows with no variant or no Channel, prices of a Channel without a Store, or prices whose PriceList is missing: copy them with `migrateProductVariantPricesToPriceLists` and `onlyChannelIds`, or delete them.
+
+[`removeLegacyChannelTables`](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables) runs these helpers in this order. Then it gives the Orders which v3 servers placed since the first step their Store with `migrateOrdersToStores`, and makes `order.storeId` `NOT NULL`. It refuses to go on while an Order has no Store. Then it drops `api_key_channels_channel` and the rest of the v3 Channel tables: the `*_channels_channel` join tables of the core entities, such as `facet_channels_channel`, those of the plugin entities in its `entities` option, the `v4_seller_channel` table in which the Seller detection records its result, and `channel` itself. It must run after `migrateChannelsFromV3`, whose Seller detection reads the Seller of each Channel from `channel`. It refuses to drop any of these tables before that, and while a Channel has no Store and is not a pure Seller, such as one that a v3 server created since. It keeps a table which an entity of your project still maps, and the join table of a plugin entity which `entities` does not name, as its rows may not have been migrated: add the entity to `vendure-v4-entities.json` and run `migrateChannelsFromV3` again, or drop the table. It keeps the join table of an entity that `entities` skips, with its rows, and drops only its foreign key to `channel`. It also keeps `channel` while another table refers to it. It lists the kept tables in its result and logs them, and `finish` returns them in `notApplied` and `legacyTables`. Migrate or drop them, then run `finish` again.
+
+**Done when:** `finish` succeeds, you have acted on any "Not applied" grants, assignments and prices, and v4 starts without the warning.
+
+## Upgrade steps of plugins
+
+A plugin package can declare steps of its own for the upgrade, in the `vendure.upgrade` entry of its package.json. The command reads the entry of each package in the `dependencies` of your project, and writes a call of each step into the upgrade migrations:
+
+| Phase | Migration | When it runs |
+| --- | --- | --- |
+| `before-schema` | `0-prepare` | Before the schema of the upgrade is generated. `generate` writes this migration alone. Run it, then generate again. `run` does both. |
+| `after-channels` | `3-data` | After `migrateChannelsFromV3`, while the v3 tables still exist. |
+| `finish` | `4-deferred-schema`, or the finish migration of a rolling deployment | Before `removeLegacyChannelTables`. |
+
+Within a phase, the steps run by the name of the package, then in the order the package declares them. `preview` runs the preview of each step that has one, and `status` lists the steps. To pass a step other options, set them in `pluginSteps` of the decisions file. Nothing of this runs when Vendure starts. For how to declare steps in a plugin, see [Upgrade steps for plugin authors](/developer-guide/migrating-from-v3/plugin-upgrade-steps).
+
+A plugin package can also declare the v4 shape of each of its entities that was `ChannelAware` in v3, in `vendure.upgrade.entities`. The upgrade then migrates the `*_channels_channel` table of each such entity as if your entity mapping named it, so you do not repeat the plugin's entities in `vendure-v4-entities.json` or the decisions file. Your entity mapping wins: an entry with a shape for the same entity, or for the same join table, overrides the package, and the preflight reports it as `entities-package-overridden`. An entry that is `null`, which the codemod writes for an entity whose shape is not decided yet, takes the shape of the package. `status` and `preview` list every entity in `pluginEntities`, and the generated migrations name the package of each entity that a package declared.
+
+`generate` fails with `migrate.upgrade-generate-failed` when a package declares an entity that is not in your config, such as one of a plugin that you have in `dependencies` but do not use. To go on without the plugin, skip the entity: set it to `"Skip"` under `entities` in the decisions file. You can also skip the join table of an entity that is not in your config and that no package declares, so that the preflight stops reporting `entities-mapping-missing` for it. Give its table with `{ "shape": "Skip", "channelJoinTable": "<table>" }` when it has another name than the default one. When two packages declare the skipped entity with different join tables, the upgrade does not choose one: name the table in the `Skip` of the entity with `{ "shape": "Skip", "channelJoinTable": "<table>" }`, and give each other table an entry of its own under another name, for example `"OldQuote": { "shape": "Skip", "channelJoinTable": "<other table>" }`. Until each table is named, the preflight stops with `entities-package-conflict` and `generate` fails. You can't skip an entity that is in your config and that no package declares: give it its shape.
+
+```json
+{
+    "entities": { "Quote": "Skip" }
+}
+```
+
+For a skipped entity, `migrateChannelsFromV3` migrates nothing, and logs the entity as not applied. `removeLegacyChannelTables` keeps the join table and its rows, but drops the join table's foreign key to `channel`, so that `channel` can be dropped and the upgrade finishes. The `channelId` values of the join table then name Channels that no longer exist. Its result lists the table as kept, with the reason `skipped`. Drop the table once you don't need its rows. `status` and `preview` list the entity in `pluginEntities` with the shape `Skip`, the source `project`, and the package that declares it, and the preflight reports it as `entities-skipped`.
+
+## Rehearsing on a copy
+
+`rehearse` runs the whole upgrade on a copy of your production database, so that you find a blocker, a failing migration and the duration of the order pricing backfill before the real upgrade. It needs the v4 packages.
+
+1. Restore a backup of production to another database or file. Never rehearse on production: the rehearsal upgrades the database it runs on, and the backfill writes to it.
+2. Run `rehearse` with the URL of the copy:
+
+```bash
+npx vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy
+```
+
+`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--out` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
+
+`rehearse` asks for the `rehearseCopy` consent, which says that the database of `--db-url` is a copy. It asks for no `backup` consent. Without a terminal, it returns `incomplete` with the digest, and you run it again with `--rehearse-copy <digest>`. A copy with nothing left to run needs no consent.
+
+It does these in order:
+
+1. Reads the copy as `preview` does, and keeps the counts.
+2. Writes the upgrade migrations into the folder, when it has none that have not run, and runs them as `run` does. An open decision stops it before anything runs, as it stops `run`. Before the order pricing backfill migration, it estimates the duration of the backfill on a sample of Orders. It writes the sample, and rolls it back.
+3. Runs the backfill migration, and times each migration.
+4. When the upgrade keeps the v3 tables, because of `rolling`, runs `finish` to remove them.
+5. Checks the copy as `verify` does, with its counts compared with the counts from step 1.
+
+The migrations stay in the folder, so the upgrade of the real database runs the same files.
+
+The output gives the time of each migration, and, for the order pricing backfill, the number of Orders, and of order lines, shipping lines and surcharges of no Order, that it converts, and the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
+
+**Done when:** `rehearse` exits with 0, you have read each warning, and you know how long the backfill takes.
+
+To estimate the order pricing backfill alone, see [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill). To compare what your Administrators and buyers see, use the [rehearsal harness](/developer-guide/migrating-from-v3/channels#rehearse-your-migration) against a server on the rehearsed copy.
+
+## Exit codes and errors
+
+Every command ends with one of these statuses, as [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents) describes:
+
+| Status | Exit code | When |
+| --- | --- | --- |
+| `ok` | 0 | The command finished. |
+| `failed` | 1 | The command finished, and a check did not pass. A finding is a blocker. `preview --compare` also fails when a count differs. `verify --compare` and `rehearse` fail when a count is lower than the preview predicted (`counts-lost`), and report a higher count as the warning `counts-differ`. `finish` also fails when the phase after the run is not `migrated`. |
+| `incomplete` | 3 | The command needs something first: an answer in the decisions file (`preview`, `generate`, `run`), or a consent (`run`, `finish`). |
+| `error` | 1 | The command could not run. The `error` holds one of the codes below. |
+
+The error codes of the upgrade:
+
+| Code | Meaning |
+| --- | --- |
+| `migrate.config-unreadable`, `config.resolver-failed` | The Vendure config could not be loaded. |
+| `migrate.upgrade-db-url-invalid` | `--db-url` is not a URL of a supported database. |
+| `migrate.upgrade-decisions-invalid` | The decisions file, or `vendure-v4-entities.json`, is not valid JSON, has an unknown key, or has a wrong value. |
+| `migrate.upgrade-steps-invalid` | A dependency of the project declares upgrade steps in its package.json that are not valid, or a package.json is not valid JSON. The message names the package or the file, and each problem. |
+| `migrate.upgrade-database-unreadable` | The database could not be opened or read. |
+| `migrate.upgrade-needs-v4-packages` | The command needs the v4 packages in the project. |
+| `migrate.upgrade-preview-not-v3` | The database is not on v3, so there is nothing to preview. |
+| `migrate.upgrade-preview-failed` | The preview failed. The message gives the cause. |
+| `migrate.upgrade-preview-compare-invalid` | The file of `--compare` cannot be read, or holds no counts. |
+| `migrate.upgrade-preview-output-unwritable` | The file of `--out` cannot be written. |
+| `migrate.upgrade-database-empty` | The database has no Vendure tables. |
+| `migrate.upgrade-files-missing` | Part of the upgrade has run, and the migrations that have not run are not in the folder. |
+| `migrate.upgrade-rehearse-same-database` | `rehearse` was given the database of the config as `--db-url`. Restore a backup into another database or file, and pass its URL. |
+| `migrate.upgrade-rolling-mismatch` | The migrations in the folder were written with another `rolling` choice. |
+| `migrate.upgrade-generate-failed` | Writing the migrations failed. |
+| `migrate.upgrade-run-failed` | An upgrade migration failed. See [Resuming after a failure](#resuming-after-a-failure). |
+| `migrate.upgrade-run-not-loaded` | The `migrations` patterns of the config do not load the upgrade migrations. |
+| `migrate.upgrade-run-id-column-recreated` | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column, so the statement would delete its data. Nothing ran. The message names each statement. Convert the column in a migration that runs before `2-schema` and delete both statements, or delete the `VENDURE_UPGRADE_CHECK` comment above each statement to run it as it is. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
+| `migrate.upgrade-verify-not-upgraded` | The database has not been upgraded, so there is nothing to verify. |
+| `migrate.upgrade-verify-failed` | The checks of the project's core failed with an error. |
+| `migrate.upgrade-finish-not-ready` | Part of the upgrade has not run, so the v3 tables cannot be removed yet. |
+| `migrate.upgrade-finish-not-loaded` | The `migrations` patterns of the config do not load the finish migration. |
+| `migrate.upgrade-finish-failed` | Running the finish migration failed. |
+
+## The migration report
+
+`npx vendure migrate upgrade preview` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
 
 The report has two parts:
 
@@ -71,11 +614,11 @@ The report has two parts:
   - the StockLocations which several Stores use, with the owner the migration chooses;
   - the Promotions, ShippingMethods and PaymentMethods which are copied to other Stores. Where a location or a ShippingMethod goes to a Seller, the report names it `Seller of <code>`;
   - slug and SKU conflicts;
-  - the rows of `PoolScoped` plugin entities whose Channels are on two CustomerPools. For these, the report reads `vendure-v4-entities.json` from the directory the command runs in. The pools come from `poolForChannel`, which the command can't call, so it prints them as unknown. Call `buildChannelsMigrationReport` with your `poolForChannel` to list them.
+  - the rows of `PoolScoped` plugin entities whose Channels are on two CustomerPools. For these, the report reads the entity mapping, from the decisions file or `vendure-v4-entities.json`. The pools come from the `customerPools` preset of the decisions file. A `poolForChannel` function of your own can't be called by the command, so the report lists the rows as if the pools were those of the preset.
 
 The detection compares the products, promotions, prices, currencies, languages, tax zones, CustomerPools and Customers of the Channels. Its thresholds are a first guess, so treat a pattern as a hint and check it against what you know of the shop.
 
-### Merging Stores
+## Merging Stores
 
 Once the migration has run, `npx vendure store merge` merges the Stores which the report suggests merging into one Store. It is optional, and you can run it at any time later. Without `--apply` it only shows what the merge does, and changes nothing:
 
@@ -92,156 +635,118 @@ The preview is the merge itself, run in a transaction that is rolled back, so it
 - the role assignments which widen: those of a source Store whose user had no assignment of the role in the target Store. They now see the Orders and data of every merged Store;
 - which Markets move, or merge into a Market of the target;
 - which tokens move: each SalesChannel moves with its token, so every old token opens the target Store. With `--as markets`, each SalesChannel, also those of the target, is limited to the Markets of its old Store;
-- the catalog rows which move and are written, and the exclusion rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
+- the catalog rows which move and are written, and the assortment rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
 - the price lists: with `--as markets`, a source's base list becomes the target's base list for a currency it lacks, and otherwise a list limited to the source's Markets with priority 1. A list which applied in every Market of its Store is limited to those Markets. With `--as sales-channels`, the target's base list takes the prices it lacks, and the source's is removed. A price list can't be limited to SalesChannels, so with `--as sales-channels` every other list is reported as widened: it now applies in each SalesChannel of the merged Store. Review those, or limit them to Customer groups;
 - the Promotions with the same configuration in several Stores, which become one, and those limited by a `sales_channel` condition to the SalesChannels of the Stores which had them. The Orders which used a removed duplicate count as usages of the kept Promotion, so its usage limits still count them, and a used single-use coupon stays used;
-- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). With `--as markets`, the kept payment method is limited to the Markets where a method of its code was offered. A shipping method can't be limited to Markets or SalesChannels, and a payment method can't be limited to SalesChannels, so a method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
+- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). The kept payment method is limited to the Markets (with `--as markets`) or the SalesChannels (with `--as sales-channels`) where a method of its code was offered. With `--as markets`, a SalesChannels limit of a method of its code is kept the same way. A shipping method can't be limited to Markets or SalesChannels, so a shipping method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
 - the stock locations, customers, Orders and settings which move, and the Store settings where a source differs from the target. The target's settings apply.
 
 `--apply` asks for consent to the preview, then merges in one transaction, and only if the merge still equals the preview. The source Stores and their Channels are removed. Back up the database first: reverting a migration does not undo a merge. Then restart the servers and workers, and rebuild the search index.
 
 The merge is refused, and nothing is written, when the Stores are on different CustomerPools, when a Store is a Seller's or the default Store is a source, or when the merged Store would have slug or SKU conflicts, two Promotions with one coupon code, two payment methods with one code and different configurations, or two Facets with one code. `--as sales-channels` also needs a target Market with the same settings for each source Market, and the same base prices where both Stores price a variant. In code, call [`previewStoreMerge`](/reference/typescript-api/migration/merge-stores#previewstoremerge) and [`mergeStores`](/reference/typescript-api/migration/merge-stores).
 
-## Running the migration
+## With `synchronize: true`
 
-The role assignment migration has two steps:
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade. The preflight reports `synchronize-on` as a blocker while it is `true`. You can switch `synchronize` back on afterwards.
 
-1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
-   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. It must run before the statements that drop the `api_key_channels_channel` table. The generated migration of a v3 database places them after `migrateChannelsFromV3`, which calls it.
-2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
+Vendure v4 migrates no data on startup. The upgrade from v3 needs data migrations that `synchronize` cannot do, so with `synchronize: true` Vendure v4 refuses to synchronize a database that v3 created: one with a `channel` table and no `store` table. The error names `npx vendure migrate upgrade` and links to this guide. Synchronizing first would drop v3 columns and tables that the data migrations read.
 
-If you stop every v3 server and worker before you migrate, call both helpers from the same migration, and `removeLegacyCatalogAssignmentTables` too. For a rolling deployment, call `removeLegacyRoleData` and `removeLegacyCatalogAssignmentTables` from a second migration once the last v3 server is gone. See [Removing the legacy tables](#removing-the-legacy-tables).
+Without `synchronize`, and with `synchronize` on a database whose schema is already v4, Vendure refuses to start until every data migration has run. It checks them all and lists each one that has not run in one error:
+
+- the [inventory tracking and out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#with-synchronize-true) migrations;
+- the [order pricing backfill](/developer-guide/migrating-from-v3/order-pricing#with-synchronize-true);
+- the [customer pools](#customer-pools) migration;
+- the Store of each Order (`migrateOrdersToStores`);
+- the Stores, Markets and SalesChannels of the Channels (`migrateChannelsToStores`);
+- the [role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) (`migrateRoleAssignmentData`);
+- the Product and Collection assignments (`migrateCatalogAssignmentsToStores`) and the Store catalog (`migrateStoreCatalog`);
+- the ProductVariant prices (`migrateProductVariantPricesToPriceLists`).
+
+`migrateChannelsFromV3` runs all of them except the order pricing backfill, which has its own migration. Before synchronizing, Vendure also checks the [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) and, on PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true).
+
+`verify` runs the same checks with [`checkV4DataMigrations`](/reference/typescript-api/migration/check-v4data-migrations), and reports what it finds without writing. You can call that function from your own code too.
+
+Once `migrateChannelsToStores` has run, Vendure writes on startup the Store, Market and SalesChannel of a Channel that a v3 server created during a rolling deployment, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
+
+## The manual path
+
+The commands above write and run the migrations for you. Read this part to review what they write, or to write the migrations by hand: for a project with a migration flow of its own, or for a database that the commands refuse. Everything the commands do is a call of the helpers below, so a hand-written migration gives the same result when it calls them in the same order.
+
+### Data-migration helpers
+
+The helpers, their previews and the checks of the upgrade are exported from `@vendure/core/upgrade`, not from `@vendure/core`. The migrations that `vendure migrate upgrade` writes import them from there.
+
+`@vendure/core/upgrade` is kept for all of Vendure 4.x and removed in 5.0. A migration that imports it no longer compiles on 5.0, so remove the migrations of the upgrade from your project before you upgrade to 5.0, once every database you deploy to has run them. The migration helpers of v3, such as `migrateAssetTranslationData`, and the Store merge (`mergeStores`) stay in `@vendure/core`.
+
+| Helper | Change | Preview | Second step | Written by the command into |
+|---|---|---|---|---|
+| [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | `timestamptz` |
+| [`migrateTrackInventoryToStores`](/reference/typescript-api/migration/migrate-track-inventory-to-stores) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
+| [`migrateOutOfStockThresholdToStores`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-stores) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
+| [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | `3-data` |
+| [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) (runs **after** `migrateChannelsToStores` and the statements that add the `session` columns) | [Session active scope](#session-active-scope) | None | None | `3-data` |
+| [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | `3-data` |
+| [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) (runs **after** `migrateCustomersToPools`) | [Customers are linked to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#customers-are-linked-to-stores) | None | [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table) | `3-data` |
+| [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) (runs **after** `migrateChannelsToStores`) | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) | [`previewRoleAssignmentMigration`](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration) | [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) | `3-data` |
+| [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) (runs **after** `migrateRoleAssignmentData` and **before** the statements that drop `api_key_channels_channel`) | [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys) | None | None | `3-data` |
+| [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | `3-data` |
+| [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | `3-data` |
+| [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | `3-data` |
+| `migrateStockLocationOwners` (runs **after** `migrateChannelsToStores`) | [Stock locations have an owner](/developer-guide/migrating-from-v3/breaking-api-changes#stock-locations-have-an-owner) | None | None | `3-data` |
+| `migratePaymentMethodOwners` (runs **after** `migrateChannelsToStores`) | [Payment methods are Store-owned](/developer-guide/migrating-from-v3/breaking-api-changes#payment-methods-are-store-owned) | None | None | `3-data` |
+| `migrateOrdersToStores` (runs **after** `migrateChannelsToStores`) | [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel) | None | None | `3-data` |
+| `prepareOrderLineSellers` (runs **before** the generated statements) and `migrateOrderLineSellers` (runs **before** `migrateOrdersToStores`) | [Order lines record their Seller](/developer-guide/migrating-from-v3/breaking-api-changes#order-lines-record-their-seller) | None | None | `1-prepare` and `3-data` |
+| [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot) (its own migration, after the schema migration) | [Order pricing](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) | [`previewOrderPricingBackfill`](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill) (on a copy) | [`finishOrderPricingSnapshotColumns`](/reference/typescript-api/migration/finish-order-pricing-snapshot-columns) | `order-pricing-backfill` and `order-pricing-constraints` |
+| [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | `1-prepare` |
+
+Each helper's guide explains what it does, how it checks its result, and any steps after go-live. Vendure does not run any of them on startup.
 
 ### With migrations
 
-1. Generate the migration:
-   ```bash
-   npx vendure migrate generate v4-upgrade
-   ```
-   Running `npx vendure migrate` without flags opens an interactive menu with the same options.
-2. On PostgreSQL, the command writes the date column conversion as a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`, which runs before the schema migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, delete the generated statements which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
-   On a database with v3 orders, the command also writes the order pricing migrations after the schema migration: `<timestamp>-v4-upgrade-order-pricing-backfill.ts` fills the new price columns with [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot), and `<timestamp>-v4-upgrade-order-pricing-constraints.ts` then sets their constraints. The backfill runs outside a transaction on parallel connections, and resumes if it is run again. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) for its options, such as `isImportedOrder` and `v38RescaleRan`, and how long it takes. If you prepared the database on 3.x with `@vendure/v4-upgrade-plugin`, a migration `<timestamp>-v4-upgrade-upgrade-plugin-layout.ts` runs before the backfill. It calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. The backfill then converts the orders that the plugin didn't fill, and those that changed after it filled them. The constraints migration drops the plugin's tables. If the database has only some of the plugin's columns, the command stops and lists the missing ones. On MySQL and MariaDB, if the layout migration stops partway, run the migrations again: it resumes where it stopped.
-3. On a database with v3 Channels, the command writes the data migration of the Channels into the generated schema migration, `<timestamp>-v4-upgrade.ts`: `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which calls every data-migration helper of the table above in order, and `removeLegacyChannelTables`, which drops the v3 tables. The statements that drop `api_key_channels_channel` go after `migrateChannelsFromV3`, which reads that table. If the project root has a `vendure-v4-entities.json` file, which `npx vendure codemod channels` writes, the migration passes its content as `entities`, the v4 shape of each plugin entity, copied into the call as it was when the migration was generated. If you change the file later, change the call too. Check the calls, and pass the options you need. The preview, `npx vendure migrate channels`, shows the CustomerPools without `poolForChannel`:
-   ```ts
-   import { MigrationInterface, QueryRunner } from 'typeorm';
-   import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
+To migrate by hand, generate the schema migration, and add the calls of the helpers to it:
 
-   export class V4Upgrade1234567890 implements MigrationInterface {
-       public async up(queryRunner: QueryRunner): Promise<any> {
-           // Removes references to deleted rows, which the new foreign keys would reject, and copies
-           // the seller Channel of each order line. Must run before the generated statements.
-           await prepareChannelsMigration(queryRunner);
+```bash
+npx vendure migrate generate v4-upgrade
+npx vendure migrate run
+```
 
-           // --- Auto-generated DDL ---
-           // ...
-
-           // Migrates the Channels to Stores, Markets, SalesChannels and CustomerPools, with their
-           // role assignments, catalog, prices and Orders. It checks the result against the counts
-           // that `npx vendure migrate channels` predicts, and throws if they differ.
-           await migrateChannelsFromV3(queryRunner, {
-               // From vendure-v4-entities.json, when this migration was generated
-               entities: {
-                   ProductReview: 'PoolScoped',
-               },
-               // The grants on the default Channel become global by default; 'store' keeps them in
-               // the default Channel's Store
-               defaultChannelAssignments: 'global',
-               // Gives the Stores separate customer bases. Without it, every Store shares one
-               // poolForChannel: channel => channel.code,
-           });
-           // --- Auto-generated statements which drop api_key_channels_channel ---
-           // Drops the v3 tables. For a rolling deployment, move this call and the statements above
-           // it to a later migration. See "During a rolling deployment" below.
-           await removeLegacyChannelTables(queryRunner);
-       }
-
-       public async down(queryRunner: QueryRunner): Promise<any> {
-           // Auto-generated reverse DDL
-       }
-   }
-   ```
-   `migrateChannelsFromV3` also takes `defaultChannelIsStorefront`, `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Every helper stays exported, so a migration which needs another order can call them one by one, as the table above lists them. Before migrating, preview what it will write with `npx vendure migrate channels`, which only reads the database.
-4. Run the migration:
-   ```bash
-   npx vendure migrate run
-   ```
-
-**Done when:** the migration command succeeds, each helper logs its result (see the helper's guide), and Vendure v4 starts.
-
-<Callout type="warning">
-On MySQL and MariaDB every DDL statement commits on its own. If the migration stops partway, for example because the process is killed, the statements which already ran stay applied while the migration is not recorded, and running it again fails, e.g. on "Table 'role_assignment' already exists". Restore the backup, or undo what the generated statements already created (drop the `role_assignment` table and the `ownerStoreId` and `ownerSellerId` columns of `role`) and run the migration again. The data-migration helpers themselves can be re-run safely: they skip work which is already done.
-</Callout>
-
-### With `synchronize: true`
-
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade and follow [With migrations](#with-migrations). You can switch it back on afterwards.
-
-Several v4 changes need a data migration that `synchronize` cannot do, so Vendure v4 refuses to start with a v3 database until they have run:
-
-- The [inventory tracking and out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#with-synchronize-true) migrations, on every database. `synchronize` keeps the v3 data, so nothing is lost.
-- The [customer pools](#customer-pools) migration, when the database has Customers or CustomerGroups. Synchronizing would add their `poolId` columns NOT NULL, which fails on the existing rows, so Vendure refuses before synchronizing.
-- The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
-- The [order pricing backfill](/developer-guide/migrating-from-v3/order-pricing#with-synchronize-true), on every database. Vendure refuses before synchronizing a database with v3 Orders, because synchronizing would set their totals to 0.
-- On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
-
-Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction), `migrateChannelsToStores`, `migrateCatalogAssignmentsToStores`, `migrateStoreCatalog` and `migrateProductVariantPricesToPriceLists` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start when no Channel has its Store, Market and SalesChannel yet, because `migrateChannelsToStores` has not run, when the Product and Collection assignments have not been copied to their Stores, because `migrateCatalogAssignmentsToStores` has not run, when the Store catalog has not been migrated, because `migrateStoreCatalog` has not run, and when the ProductVariant prices have not been copied to PriceLists, because `migrateProductVariantPricesToPriceLists` has not run. Once `migrateChannelsToStores` has run, Vendure writes the Store, Market and SalesChannel rows of any Channel which are missing or differ on startup, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
-
-#### If you already started v4 with `synchronize: true`
-
-The schema has then been synchronized, so `npx vendure migrate generate` finds no changes and creates no file. Create a migration by hand which only calls the data-migration helpers, and run it with `npx vendure migrate run`:
+Running `npx vendure migrate` without flags opens an interactive menu with the same options. On a v3 database, `migrate generate` writes the same files as `vendure migrate upgrade generate`, and reads the same decisions file. Call the helpers in the order of the table above. The calls that the generated `1-prepare`, `3-data` and `4-deferred-schema` migrations make are:
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import {
-    migrateCatalogAssignmentsToStores,
-    migrateChannelsToStores,
-    migrateOutOfStockThresholdToChannels,
-    migrateStoreCatalog,
-    migrateTrackInventoryToChannels,
-    prepareEntityIdForeignKeys,
-} from '@vendure/core';
+import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core/upgrade';
 
-export class V4DataMigration1234567890 implements MigrationInterface {
+export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
-        await prepareEntityIdForeignKeys(queryRunner);
-        await migrateTrackInventoryToChannels(queryRunner);
-        await migrateOutOfStockThresholdToChannels(queryRunner);
-        await migrateChannelsToStores(queryRunner);
-        await migrateCatalogAssignmentsToStores(queryRunner);
-        await migrateStoreCatalog(queryRunner);
+        // Before the generated statements
+        await prepareChannelsMigration(queryRunner);
+        // --- Auto-generated DDL ---
+        // ...
+        // After the generated statements that add the columns, and before the ones that drop
+        // api_key_channels_channel
+        await migrateChannelsFromV3(queryRunner, { defaultChannelAssignments: 'global' });
+        // --- The generated statements that drop api_key_channels_channel ---
+        // Once no v3 server or worker is running
+        await removeLegacyChannelTables(queryRunner);
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {
-        // No reverse migration
+        throw new Error('Restore the backup taken before the upgrade to go back to v3.');
     }
 }
 ```
 
-With seller Orders in the database, `synchronize` has dropped the `sellerChannelId` column of `order_line`, which recorded the seller of each line, so the Seller of those lines can't be found any more. `migrateOrderLineSellers` then throws. Restore the v3 backup and follow [With migrations](#with-migrations).
+The `1-prepare` migration is separate in the generated files because it must run before the schema, and `4-deferred-schema` because it must run after the data. When you put everything into one migration, the generated statements that drop `api_key_channels_channel` move below `migrateChannelsFromV3`. A migration that calls the helpers one by one, with the options of each, is also possible, as the table above lists them.
 
-**Done when:** the migration command succeeds and Vendure v4 starts.
+The role assignment migration has two steps:
 
-### During a rolling deployment
+1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
+   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. It must run before the statements that drop the `api_key_channels_channel` table. The generated migrations of a v3 database place it after `migrateChannelsFromV3`, which calls it.
+2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
 
-Between the two steps, v3 and v4 servers can serve the same shop. v4 logs a warning on startup until `removeLegacyRoleData` has run.
+### Removing the legacy tables by hand
 
-<Callout type="warning">
-While v3 and v4 servers both run, do not change Roles, Administrators, API keys or Channels. A change made on a v4 server does not reach the v3 servers. Of the changes made on a v3 server, `removeLegacyRoleData` applies only revoked grants. It lists every other change so that you can make it again on v4.
-</Callout>
-
-A Customer who registers on a v4 server meanwhile sees errors on the remaining v3 servers. See [the role assignments guide](/developer-guide/migrating-from-v3/role-assignments#during-a-rolling-deployment).
-
-A Channel that a v3 server creates has no Store, Market or SalesChannel until the next v4 server starts, which writes them and logs a warning. A change that a v3 server makes to an existing Channel does not reach its Store. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
-
-v3 and v4 servers keep Product and Collection assignments in different tables, so an assignment made or removed on one does not reach the other. The exception is a Channel that a v3 server creates: when Vendure writes its Store, on startup or when the Channel is saved, it copies the Channel's assignments from the v3 tables. No v4 server can have changed them before then. When you [remove the legacy tables](#removing-the-legacy-tables), `removeLegacyCatalogAssignmentTables` does the same for any Channel that still has no Store. It lists every other assignment that only the v3 tables hold as "not applied", without copying it: it cannot tell an assignment that a v3 server made from one that a v4 server removed. Until the last v3 server has stopped, avoid creating Products or Collections, or changing their Channels, on v3 servers. See [Product and Collection assignments](#product-and-collection-assignments). The same holds for ProductVariants: an assignment that a v3 server makes after `migrateStoreCatalog` has run gets no Listing, including those of a Channel that a v3 server creates, and `removeLegacyCatalogAssignmentTables` lists it as "not applied".
-
-Orders that v3 servers place meanwhile have no Store, Market or SalesChannel, so `order.storeId` stays nullable until the second step. Until then, v4 servers don't list them in a Store, and don't find them as a customer's active order. `removeLegacyChannelTables` gives them their Store with `migrateOrdersToStores`, before it drops the v3 tables, and then makes `order.storeId` `NOT NULL`. If an Order still has no Store, it refuses before it drops anything, because MySQL and MariaDB cannot undo a dropped table.
-
-The inventory tracking and out-of-stock threshold helpers clear the v3 Global Settings columns, so the remaining v3 servers stop applying those settings. If your shop depends on either one, stop every v3 server first. See [the inventory tracking guide](/developer-guide/migrating-from-v3/inventory-tracking#during-a-rolling-deployment).
-
-### Removing the legacy tables
-
-Once no v3 server or worker is running, add a second migration file to your migrations folder by hand, and run it with `npx vendure migrate run`:
+Once no v3 server or worker is running, add a migration file to your migrations folder by hand, and run it with `npx vendure migrate run`. `finish` writes and runs the same migration, with the generated statements, so use it when you can.
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
@@ -251,7 +756,7 @@ import {
     removeLegacyCustomerChannelTable,
     removeLegacyProductVariantPriceTable,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class RemoveLegacyTables1234567891 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -274,25 +779,39 @@ export class RemoveLegacyTables1234567891 implements MigrationInterface {
 }
 ```
 
-Running v4 servers pick this up without a restart. Before it drops the v3 tables, `removeLegacyRoleData` compares them with `role_assignment` and logs what it finds:
+For the whole removal, including the v3 Channel tables, call `removeLegacyChannelTables` as [above](#with-migrations). Running v4 servers pick the migration up without a restart.
 
-- **Deleted:** grants that the first step copied and a v3 server revoked since. They are removed from `role_assignment`.
-- **Not applied:** grants that the v3 tables hold and `role_assignment` does not. Each was either removed on a v4 server or granted on a v3 server after the first step. The helper cannot tell which, so it changes nothing. Grant the ones still needed again with `assignRolesToUser`.
+### If a v4 preview release synchronized the database
 
-Grants added on v4 servers are kept.
+Vendure v4 refuses to synchronize a v3 database, but a 4.0 preview release did not. If one synchronized your database, its schema is already v4, so `npx vendure migrate generate` finds no changes and creates no file, and Vendure refuses to start and lists the data migrations that have not run. The commands do not cover this case: they write the schema migration from the difference between the v3 schema and the entities, and here the schema is already v4. Create a migration by hand which calls `migrateChannelsFromV3`, with the options you would pass in the generated migration, and run it with `npx vendure migrate run`. It runs every Channel data-migration helper, including the customer pools, role assignment, catalog, price and Order Store helpers:
 
-`removeLegacyCatalogAssignmentTables` does the same for Product and Collection assignments:
+```ts
+import { MigrationInterface, QueryRunner } from 'typeorm';
+import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core/upgrade';
 
-- **Copied:** the assignments to Channels which still have no Store, such as one that a v3 server created since the last v4 startup. It writes their Stores with `migrateChannelsToStores`, which copies their assignments. No v4 server can have changed the assignments of such a Channel, so they are new. The assignments of a v3-created Channel whose Store Vendure has already written were copied then.
-- **Not applied:** every other assignment that the v3 tables hold and `product_store`, `collection_store` or `listing` does not. Each was either removed on a v4 server, or made on a v3 server, after the upgrade, to a Channel that already had its Store. The helper cannot tell which, so it does not copy it, and lists it in its result and its log. Assign the ones still needed again with `assignProductsToChannel`, `assignCollectionsToChannel` or `assignProductVariantsToChannel`. An assignment of an entity that its Store lists without a row is not listed: see [The Store catalog](#the-store-catalog).
+export class V4DataMigration1234567890 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await prepareEntityIdForeignKeys(queryRunner);
+        await migrateChannelsFromV3(queryRunner, {
+            defaultChannelAssignments: 'global',
+        });
+    }
 
-It refuses to drop the tables while rows of a Channel without a Store are left, and before `migrateStoreCatalog` has run.
+    public async down(queryRunner: QueryRunner): Promise<any> {
+        // No reverse migration
+    }
+}
+```
 
-`removeLegacyProductVariantPriceTable` copies nothing. It lists each v3 price whose PriceList entry is missing, or has another price or other custom field values, as **not applied**, in its result and its log. Each was changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones still needed again. Then it drops `product_variant_price`. It refuses to drop the table while it holds rows with no variant or no Channel, prices of a Channel without a Store, or prices whose PriceList is missing: copy them with `migrateProductVariantPricesToPriceLists` and `onlyChannelIds`, or delete them.
+The order pricing backfill has its own migration. See [Order pricing](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data).
 
-[`removeLegacyChannelTables`](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables), which the generated migration calls, runs these helpers in this order. Then it gives the Orders which v3 servers placed since the first step their Store with `migrateOrdersToStores`, and makes `order.storeId` `NOT NULL`. It refuses to go on while an Order has no Store. Then it drops `api_key_channels_channel` and the rest of the v3 Channel tables: the `*_channels_channel` join tables of the core entities, such as `facet_channels_channel`, those of the plugin entities in its `entities` option, the `v4_seller_channel` table in which the Seller detection records its result, and `channel` itself. The generated migration passes it the same `entities` as `migrateChannelsFromV3`. So it must run after `migrateChannelsFromV3`, whose Seller detection reads the Seller of each Channel from `channel`. It refuses to drop any of these tables before that, and while a Channel has no Store and is not a pure Seller, such as one that a v3 server created since. It keeps a table which an entity of your project still maps, and the join table of a plugin entity which `entities` does not name, as its rows may not have been migrated: add the entity to `vendure-v4-entities.json` and run `migrateChannelsFromV3` again, or drop the table. It also keeps `channel` while another table refers to it. It lists the kept tables in its result and logs them. Migrate or drop them, then call it again.
+With seller Orders in the database, `synchronize` has dropped the `sellerChannelId` column of `order_line`, which recorded the seller of each line, so the Seller of those lines can't be found any more. `migrateOrderLineSellers` then throws. Restore the v3 backup and follow [Running the migration](#running-the-migration).
 
-**Done when:** both migrations succeed, the helpers log their results, you have acted on any "Not applied" grants, assignments and prices, and v4 starts without the warning.
+**Done when:** the migration command succeeds and Vendure v4 starts.
+
+## What each helper does
+
+The sections below describe the data that `migrateChannelsFromV3` and the other helpers move. The commands call them for you. Read them to review the result of the upgrade, or to write a migration by hand.
 
 ## Stores, Markets and SalesChannels
 
@@ -304,7 +823,7 @@ Each Store also has a base [`PriceList`](/reference/typescript-api/entities/pric
 
 On startup, while the database still has the v3 `channel` table, Vendure checks the rows:
 
-- If no Store exists yet but the database has Channels, the helper has never run, and Vendure refuses to start. Writing the rows of every Channel for the first time belongs in a migration that you review and run once, not in every server and worker as it boots. With `synchronize: true` there is no migration, so Vendure writes the rows instead.
+- If no Store exists yet but the database has Channels, the helper has never run, and Vendure refuses to start, also with `synchronize: true`. Writing the rows of every Channel for the first time belongs in a migration that you review and run once, not in every server and worker as it boots.
 - If a Channel has no Store, Vendure writes its Store, Market and SalesChannel, and logs a warning that lists the Channels. This happens during a [rolling deployment](#during-a-rolling-deployment), when a v3 server creates a Channel. When Vendure writes the Store of a Channel and the v3 `product_channels_channel` and `collection_channels_channel` tables still exist, it also copies that Channel's Product and Collection assignments from them. You don't need to do anything. A Store which differs from its Channel is left as it is, because v4 edits Stores directly. To write the rows without a restart, run `migrateChannelsToStores` again from a migration.
 
 ## Seller channels
@@ -318,12 +837,12 @@ A v3 marketplace gave each Seller a Channel. In v4 a Seller is not a Store: it s
 The conversion:
 
 - gives the Seller the Products, Facets, FacetValues, Assets and option groups that its Channel's Store owned, and the stock locations and shipping methods that served only its Channel;
-- turns the shop Listings of the Seller's ProductVariants in the other Stores into `APPROVED` Listings of the Seller;
+- turns the shop Listings of the Seller's ProductVariants in the other Stores into `LISTED` Listings of the Seller;
 - moves the base price lists of a pure Seller's Store to the Seller, and copies those of a "Seller + Store". Where a Store showed another price for a Seller's ProductVariant than the Seller's own Channel, the Seller gets a price list for that Store's Markets, so that the Store keeps showing it;
 - converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
 - for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
 
-`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
+`npx vendure migrate upgrade preview` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
 
 ```ts
 await migrateChannelsFromV3(queryRunner, {
@@ -332,7 +851,7 @@ await migrateChannelsFromV3(queryRunner, {
 ```
 
 ```bash
-npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+npx vendure migrate upgrade preview --seller bobs-parts --seller-and-store alices-wares --store wholesale
 ```
 
 Detection still runs, and an override replaces its result only for the Channel it names. The preview shows the detected kind and its signals next to the override. A code which is not a Channel, or a Channel named in two flags, is an error. So is an override of a Channel which an earlier run converted, unless it repeats that kind, and an override to a Seller kind once `removeLegacyChannelTables()` has dropped the v3 tables which the conversion reads. Only a Channel with a Seller of its own can be made a Seller. The migration records each converted Channel in the `v4_seller_channel` table, and a second run doesn't convert it again. The Store mirror leaves out pure Sellers, which have no Store.
@@ -378,7 +897,7 @@ The helper can be run again with the same options: it only handles rows without 
 
 In v4, Products and Collections are assigned to Stores. Their assignments move from the v3 `product_channels_channel` and `collection_channels_channel` tables to the `product_store` and `collection_store` tables, whose `storeId` column refers to the Store. Each Store has the id of its Channel, so the ids stay the same. `Product.channels` and `Collection.channels` are gone: in the Admin API, `Product.storeIds` lists the Stores a Product is in. The `ProductStore` and `CollectionStore` entities map the new tables.
 
-`collection_store` has an `enabled` column, as `product_store` has, so a row can hide a Collection in a Store. Stores created by the migration helper have `globalCatalog: SELECTED`, so they sell what their Channel did, until [`migrateStoreCatalog`](#the-store-catalog) sets the Stores whose Channel had every global product to `ALL`. If you set another Store to `ALL`, with the `globalCatalog` field of the `updateStore` mutation, it also lists the global Products its Channel didn't have, but without their variants until you assign them to the Store with prices. See [A Store's global catalog](/developer-guide/migrating-from-v3/breaking-api-changes#a-stores-global-catalog).
+`collection_store` has an `enabled` column, as `product_store` has, so a row can hide a Collection in a Store. Stores created by the migration helper have `globalCatalog: ONLY`, so they sell what their Channel did, until [`migrateStoreCatalog`](#the-store-catalog) sets the Stores whose Channel had every global product to `ALL_EXCEPT`. If you set another Store to `ALL_EXCEPT`, with the `globalCatalog` field of the `updateStore` mutation, it also lists the global Products its Channel didn't have, but without their variants until you assign them to the Store with prices. See [A Store's global catalog](/developer-guide/migrating-from-v3/breaking-api-changes#a-stores-global-catalog).
 
 `migrateChannelsToStores` copies the rows of each Channel whose Store it creates. On a normal upgrade no Channel has a Store yet, so it copies every row, and returns the counts as `catalogAssignmentsCopied`.
 
@@ -386,7 +905,7 @@ In v4, Products and Collections are assigned to Stores. Their assignments move f
 
 Rows of a Channel without a Store, such as one that a v3 server created after `migrateChannelsToStores` ran, are skipped. The helper counts them in its result (`skipped` and `skippedChannelIds`) and logs the Channel ids. They are copied when Vendure writes the Channel's Store: on the next startup, when the Channel is saved, or when `migrateChannelsToStores` runs again. The catalog helpers log to the Vendure Logger, and `migrateChannelsToStores` to the console. Pass `{ log }` to any of them to send the messages elsewhere.
 
-On startup, Vendure refuses to start while a v3 table has rows and its v4 table has none, because the helper has not run. With `synchronize: true`, Vendure copies the rows instead.
+On startup, Vendure refuses to start while a v3 table has rows and its v4 table has none, because the helper has not run.
 
 The helper leaves the v3 tables in place for v3 servers, and Vendure logs a warning on startup while they exist. Once the last v3 server has stopped, call [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) from a migration: see [Removing the legacy tables](#removing-the-legacy-tables). It copies the assignments to Channels that still have no Store, lists the other rows which only the v3 tables hold as "not applied" without copying them, and then drops the v3 tables, using the `entityPrefix` and, on PostgreSQL, the `schema` of your connection options. It refuses to drop them while any row of a Channel without a Store is left. Code that reads or writes the v3 tables by name, such as raw SQL in a plugin or a script, must use the new tables and their `storeId` column.
 
@@ -407,7 +926,7 @@ The helper copies the values of the custom fields that both tables have. Move th
 
 Call it after `migrateChannelsToStores`, which writes the Stores and their base lists. It copies only the prices whose entry is missing, so it can be run again. A second run also restores the entries that v4 servers deleted in between, so once v4 servers are live, pass `{ onlyChannelIds }` to copy only the prices of those Channels. Prices of a Channel without a Store are skipped, counted in the result (`skipped` and `skippedChannelIds`) and logged. Once `migrateChannelsToStores` has written their Stores, copy them with `migrateProductVariantPricesToPriceLists(queryRunner, { onlyChannelIds })`.
 
-On startup, Vendure refuses to start while a Channel's v3 prices in a currency have not been copied: their PriceList is missing, or holds none of them. With `synchronize: true`, Vendure copies the prices instead. Single prices missing from a list don't count, since v4 servers delete prices.
+On startup, Vendure refuses to start while a Channel's v3 prices in a currency have not been copied: their PriceList is missing, or holds none of them. Single prices missing from a list don't count, since v4 servers delete prices.
 
 Rows with no variant or no Channel can't be copied. The helper counts them in its result (`withoutVariantOrChannel`) and logs them. Delete them before you remove the v3 table.
 
@@ -419,23 +938,23 @@ The generated migration also adds the nullable `appliedPriceList` column to `ord
 
 ## ProductVariant Listings
 
-In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `APPROVED` or `PAUSED`), and the values of the variant's Store-scoped custom fields.
+In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `LISTED` or `PAUSED`), and the values of the variant's Store-scoped custom fields.
 
 [`migrateStoreCatalog`](#the-store-catalog) writes the Listings of the v3 rows. A Store lists some variants without a row, so not every v3 row gets one. Code that reads or writes `product_variant_channels_channel` by name, such as raw SQL in a plugin or a script, must use the `listing` table and its `storeId` column, and only the rows whose `sellerId` is `null`. It must also count the variants that a Store lists without a row: see [The Store catalog](#the-store-catalog).
 
 ## The Store catalog
 
-In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the default Channel has every one. In v4, each catalog row has an owner: a Store, or nobody (global). A Store always lists what it owns. It lists the global products and collections, and the variants of global products, either all of them (`globalCatalog: ALL`) or only those it has a row for (`SELECTED`). A row in an `ALL` Store is an exception: it takes a product or variant off sale, hides a collection, or holds per-Store custom field values.
+In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the default Channel has every one. In v4, each catalog row has an owner: a Store, or nobody (global). A Store always lists what it owns. It lists the global products and collections, and the variants of global products, either all of them (`globalCatalog: ALL_EXCEPT`) or only those it has a row for (`ONLY`). A row in an `ALL_EXCEPT` Store is an exception: it takes a product or variant off sale, hides a collection, or holds per-Store custom field values.
 
 [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) carries each Channel's catalog across, so that each Store lists what its Channel did:
 
 - **Owners.** A Product, Collection, Facet, FacetValue, Asset or ProductOptionGroup that was in exactly one Channel other than the default Channel becomes owned by that Channel's Store. Every other row stays global, and so does the root Collection. ProductVariants and ProductOptions follow their Product and ProductOptionGroup. A Store-owned row becomes global again if it is used outside its Store, so that every Store still sees the assets, facet values and options of what it lists: a Collection with a child of another owner; a ProductOptionGroup used by a Product, an Asset used by a Product, ProductVariant or Collection, or a FacetValue used by a Product or ProductVariant or selected by a Collection's filters, which is in another Store; and a Facet with a value of another owner. In v3 the default Channel had every row, so its assignment of a row which another Store owns does not count, unless that Store's Channel has its own Seller (see Rows). The owner decides who may edit a row, and a Store sees only global rows and its own.
-- **`ALL` or `SELECTED`.** The default Channel's Store becomes `ALL`. The `allStores` option decides which other Stores do. With `'detect'`, the default, so does every Store whose Channel had every global Product that is in some Channel; a single-channel installation is this case. With `'defaultOnly'`, no other Store does: every other Store is `SELECTED`, and keeps its rows and Listings. A `SELECTED` Store stays an allow-list, and a new global product waits until someone lists it there, as in v3. If there is no global Product in any Channel, only the default Channel's Store becomes `ALL` either way.
-- **New global products in `ALL` Stores.** An `ALL` Store lists every global product created after the upgrade, without a row. In v3 a new product was only in the Channel it was created in. If your other Stores should not pick up new global products, call `migrateStoreCatalog(queryRunner, { allStores: 'defaultOnly' })`. An `ALL` Store has no rows for the global products it lists, so if you later set it to `SELECTED`, it hides every global product it has no row for: assign the products it should keep to it first.
-- **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless the row holds a value of its own: `enabled: false`, or Store-scoped custom field values. A custom field which holds its `defaultValue` counts as no value, since the Store reads the `defaultValue` when there is no row. An `ALL` Store gets a row with `enabled: false` for each global Product and Collection that its Channel did not have, for example a product that was in no Channel. The default Channel's rows of Products and Collections that another Store owns are removed, and their variants get no Listing there: **a Store-owned product is no longer listed in the default Channel's Store.** The default Channel's storefront no longer shows it either: with a Channel per tenant, where each product was in its tenant's Channel only, the default Channel's storefront goes from every product to none. A storefront that should show a Store's products uses the token of that Store's Channel. Administrators see such a product in the global admin context, which replaces the v3 default Channel's view of everything. The exception is a Channel with its own Seller, as in a marketplace built with the multivendor plugin, where the default Channel is the shop that offers every Seller's products: the default Channel's Store keeps its rows and Listings of the products that a Seller Channel's Store owns, so the marketplace still lists them.
-- **Listings.** Each row of `product_variant_channels_channel` becomes an `APPROVED` shop Listing, unless the Store lists the variant without one. A variant that the Store lists without a row, but that was not in the Channel, gets a `PAUSED` Listing, unless its product is hidden in that Store. So a single-channel installation writes no Listings.
+- **`ALL_EXCEPT` or `ONLY`.** The default Channel's Store becomes `ALL_EXCEPT`. The `allExceptStores` option decides which other Stores do. With `'detect'`, the default, so does every Store whose Channel had every global Product that is in some Channel; a single-channel installation is this case. With `'defaultOnly'`, no other Store does: every other Store is `ONLY`, and keeps its rows and Listings. An `ONLY` Store stays an allow-list, and a new global product waits until someone lists it there, as in v3. If there is no global Product in any Channel, only the default Channel's Store becomes `ALL_EXCEPT` either way.
+- **New global products in `ALL_EXCEPT` Stores.** An `ALL_EXCEPT` Store lists every global product created after the upgrade, without a row. In v3 a new product was only in the Channel it was created in. If your other Stores should not pick up new global products, call `migrateStoreCatalog(queryRunner, { allExceptStores: 'defaultOnly' })`. An `ALL_EXCEPT` Store has no rows for the global products it lists, so if you later set it to `ONLY`, it hides every global product it has no row for: assign the products it should keep to it first.
+- **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless the row holds a value of its own: `enabled: false`, or Store-scoped custom field values. A custom field which holds its `defaultValue` counts as no value, since the Store reads the `defaultValue` when there is no row. An `ALL_EXCEPT` Store gets a row with `enabled: false` for each global Product and Collection that its Channel did not have, for example a product that was in no Channel. The default Channel's rows of Products and Collections that another Store owns are removed, and their variants get no Listing there: **a Store-owned product is no longer listed in the default Channel's Store.** The default Channel's storefront no longer shows it either: with a Channel per tenant, where each product was in its tenant's Channel only, the default Channel's storefront goes from every product to none. A storefront that should show a Store's products uses the token of that Store's Channel. Administrators see such a product in the global admin context, which replaces the v3 default Channel's view of everything. The exception is a Channel with its own Seller, as in a marketplace built with the multivendor plugin, where the default Channel is the shop that offers every Seller's products: the default Channel's Store keeps its rows and Listings of the products that a Seller Channel's Store owns, so the marketplace still lists them.
+- **Listings.** Each row of `product_variant_channels_channel` becomes a `LISTED` shop Listing, unless the Store lists the variant without one. A variant that the Store lists without a row, but that was not in the Channel, gets a `PAUSED` Listing, unless its product is hidden in that Store. So a single-channel installation writes no Listings.
 
-Call it after `migrateCatalogAssignmentsToStores`. It copies any Product and Collection assignments that are still missing first. It logs and returns the counts: the `ALL` and `SELECTED` Stores, the rows made Store-owned and those kept global, the rows removed and the hidden rows written, and the Listings by status. It runs once: it records that it ran in a `store_catalog_migration` table, and does nothing once that record exists, or if the database has no `product_variant_channels_channel` table. It creates the table before it writes any data, because on MySQL and MariaDB a `CREATE TABLE` commits the open transaction, and then starts a new transaction. The record is written last. If a run stops part-way, for example a migration that runs outside a transaction, the next run starts again from the v3 tables, which the helper never changes, and gives the same result as a clean run. On startup, Vendure refuses to start while `product_variant_channels_channel` exists and the record does not, because the helper has not run. With `synchronize: true`, Vendure runs it instead, with the `allStores` value of `catalogOptions.storeCatalogMigration` in your VendureConfig (default `'detect'`). When the server and the worker start at the same time, they take a database lock, so one of them runs it (on PostgreSQL, MySQL and MariaDB).
+Call it after `migrateCatalogAssignmentsToStores`. It copies any Product and Collection assignments that are still missing first. It logs and returns the counts: the `ALL_EXCEPT` and `ONLY` Stores, the rows made Store-owned and those kept global, the rows removed and the hidden rows written, and the Listings by status. It runs once: it records that it ran in a `store_catalog_migration` table, and does nothing once that record exists, or if the database has no `product_variant_channels_channel` table. It creates the table before it writes any data, because on MySQL and MariaDB a `CREATE TABLE` commits the open transaction, and then starts a new transaction. The record is written last. If a run stops part-way, for example a migration that runs outside a transaction, the next run starts again from the v3 tables, which the helper never changes, and gives the same result as a clean run. On startup, Vendure refuses to start while `product_variant_channels_channel` exists and the record does not, because the helper has not run.
 
 The helper leaves `product_variant_channels_channel` in place for v3 servers. [`removeLegacyCatalogAssignmentTables`](#removing-the-legacy-tables) drops it with the other v3 catalog tables and the `store_catalog_migration` record.
 
@@ -444,7 +963,7 @@ Seller Channels become Stores here like any other Channel, and the products that
 In v4, a SKU is unique among the variants of the products of one owner. Before v4 SKUs did not have to be unique. After the helper has run, [`findSkuConflicts`](/reference/typescript-api/migration/find-sku-conflicts) lists the SKUs that more than one variant of the same owner uses. It only reads, and throws if the owners have not been set yet. Duplicates keep their SKU until it is changed, but no other variant of that owner can take it. Log them from your migration:
 
 ```ts
-import { findSkuConflicts, formatSkuConflicts } from '@vendure/core';
+import { findSkuConflicts, formatSkuConflicts } from '@vendure/core/upgrade';
 
 console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 ```
@@ -456,7 +975,7 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 A session records the Store, Market and SalesChannel it is active in, in the new `activeStoreId`, `activeMarketId` and `activeSalesChannelId` columns of `session`. They replace `activeChannelId`, which nothing writes in v4. [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) fills them for the sessions of v3: the Store of a session's active Channel, which has the Channel's id, with the Store's default Market and SalesChannel. Call it after `migrateChannelsToStores` and after the statements which add the columns:
 
 ```ts
-import { migrateSessionActiveScope } from '@vendure/core';
+import { migrateSessionActiveScope } from '@vendure/core/upgrade';
 
 const { updated } = await migrateSessionActiveScope(queryRunner);
 console.log(`Set the active Store of ${updated} sessions`);

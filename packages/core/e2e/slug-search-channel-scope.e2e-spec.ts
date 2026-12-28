@@ -138,7 +138,7 @@ describe('Search by collectionSlug with per-Store collection slugs', () => {
 
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.query(listCollections, {
-            input: { storeIds: [storeIds['search-b']], collectionIds: [clearance.id], listed: true },
+            input: { storeIds: [storeIds['search-b']], collectionIds: [clearance.id], status: 'LISTED' },
         });
         await awaitRunningJobs(adminClient, 60_000, 1000);
         shopClient.setSalesChannelToken(B_TOKEN);

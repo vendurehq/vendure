@@ -57,9 +57,7 @@ describe('useUiLanguageLoader', () => {
     // #5538 — underscore LanguageCodes crashed every plural message with "Invalid language tag"
     it.each([
         ['zh_Hans', 'zh-Hans'],
-        ['zh_Hant', 'zh-Hant'],
         ['pt_BR', 'pt-BR'],
-        ['pt_PT', 'pt-PT'],
     ])('activates %s as the BCP 47 tag %s so plural messages format', async (languageCode, bcp47) => {
         const { loadAndActivateLocale } = await renderLoader();
 

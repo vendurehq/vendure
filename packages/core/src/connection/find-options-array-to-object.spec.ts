@@ -8,6 +8,11 @@ describe('findOptionsArrayToObject()', () => {
         expect(findOptionsArrayToObject([])).toEqual({});
     });
 
+    // OSS-2096: services pass their optional `relations` straight through
+    it('returns an empty object for undefined', () => {
+        expect(findOptionsArrayToObject(undefined)).toEqual({});
+    });
+
     it('converts top-level relations', () => {
         expect(findOptionsArrayToObject(['customer', 'lines'])).toEqual({
             customer: true,

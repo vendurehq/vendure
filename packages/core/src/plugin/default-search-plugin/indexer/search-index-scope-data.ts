@@ -5,7 +5,6 @@ import { In } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { StockLocationStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -13,6 +12,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { Region } from '../../../entity/region/region.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
+import { StockLocationStore } from '../../../entity/store-assignment/store-assignment.entities';
 
 import { SearchIndexScopeData, SearchScopeMarket, SearchScopeStockLocation } from './search-index-scope';
 

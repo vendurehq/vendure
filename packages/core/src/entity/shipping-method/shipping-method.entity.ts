@@ -22,7 +22,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomShippingMethodFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -44,7 +44,7 @@ import { ShippingMethodTranslation } from './shipping-method-translation.entity'
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class ShippingMethod
     extends VendureEntity

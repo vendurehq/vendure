@@ -1,11 +1,27 @@
 name: Build & Test
+# Names the scope of a manual run. Empty for the other events: GitHub then uses its default name.
+run-name: ${{ inputs.scope && format('Build & Test ({0})', inputs.scope) || '' }}
 on:
     workflow_dispatch:
+        inputs:
+            # The scopes other than full are SCOPES in plan-tests.js.
+            scope:
+                description: The tests to run
+                type: choice
+                default: full
+                options:
+                    - full
+                    - dashboard
+                    - cross-database
     push:
         branches:
             - master
             - minor
             - major
+        # A push of docs only has nothing to test here. The docs bot pushes right after most merges,
+        # and its run would cancel the one that tests the merge.
+        paths-ignore:
+            - 'docs/**'
     pull_request:
         branches:
             - master
@@ -17,9 +33,11 @@ env:
 
 # A push to a pull request cancels the run of its earlier head, and all-passed of a cancelled run
 # fails. Every job except detect changes waits for the plan, so a quick series of pushes starts the
-# test jobs only for the last head. Marking a draft as ready does not start a run.
+# test jobs only for the last head. Marking a draft as ready does not start a run. Each manual scope
+# other than full has its own group, so runs of different scopes on one branch do not cancel each other.
+# A ref cannot contain a colon, so such a group never equals the group of another branch.
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.scope && inputs.scope != 'full' && format(':{0}', inputs.scope) || '' }}
     cancel-in-progress: true
 
 # NOTE: The Redis service definition is duplicated across the e2e jobs
@@ -57,32 +75,35 @@ jobs:
             - uses: $/.github/actions/setup
             - name: Test the workflow scripts
               run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js
+            # On a push, the base is the commit of the last successful push run, so that the changes of
+            # a run which a later push cancelled are still tested.
+            - uses: nrwl/nx-set-shas@v5.1.0
+              with:
+                  main-branch-name: ${{ github.base_ref || github.ref_name }}
             - name: Detect changed paths
               id: check
               env:
                   GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-                  GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+                  PUSH_BASE_SHA: ${{ github.event_name == 'push' && env.NX_BASE || '' }}
               run: |
                   bash .github/workflows/scripts/detect-changes.sh
-            - uses: nrwl/nx-set-shas@v5.1.0
-              if: steps.check.outputs.packages == 'true'
-              with:
-                  main-branch-name: ${{ github.base_ref || github.ref_name }}
             # A pull request to major gets the focused plan: the build, unit tests and a few e2e specs
-            # that its changed files select, in single jobs. Every other run gets the full plan of the
-            # affected projects (plan-tests.js).
+            # that its changed files select. The unit tests run in up to three jobs, the others in single
+            # jobs. A manual run with a scope gets only the matrices of that scope. Every other run gets
+            # the full plan of the affected projects (plan-tests.js).
             - name: Plan the test jobs
               id: plan-tests
               if: steps.check.outputs.packages == 'true'
               env:
                   NX_COMMAND: ${{ steps.check.outputs.nx }}
+                  SCOPE: ${{ inputs.scope || 'full' }}
                   FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
                   BASE_SHA: ${{ github.event.pull_request.base.sha }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: node .github/workflows/scripts/plan-tests.js "$NX_COMMAND"
     codegen:
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
         permissions:
             contents: read
         uses: ./.github/workflows/codegen.yml
@@ -90,7 +111,7 @@ jobs:
         name: build
         needs: detect-changes
         if: >-
-            needs.detect-changes.outputs.packages == 'true'
+            (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
             && (needs.detect-changes.outputs.plan != 'focused' || needs.detect-changes.outputs.focused-build != '')
         runs-on: ubuntu-latest
         permissions:
@@ -138,7 +159,7 @@ jobs:
     package-schema:
         name: package schema
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -154,6 +175,32 @@ jobs:
               run: bun run lint:boundaries
             - name: Type-check the Nx plugin
               run: bun run nx run nx-plugin:typecheck
+    # The unit and e2e specs of core are not part of its build, and Vitest strips types without
+    # checking them, so a type error in a spec only shows here.
+    spec-types:
+        name: core spec types
+        needs: detect-changes
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: $/.github/actions/setup
+            # The build job runs at the same time, so this restores the latest build cache.
+            - name: Restore Nx cache
+              uses: $/.github/actions/restore-nx-cache
+              with:
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
+            - name: Build what the specs import
+              run: bun run nx run-many -t build --projects=@vendure/core,@vendure/testing
+            - name: Type-check the core specs
+              run: bun run nx run @vendure/core:typecheck
     unit-tests:
         name: unit tests (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
@@ -204,14 +251,21 @@ jobs:
                       .nx/cache
                       .nx/workspace-data/*.db
                   key: ${{ steps.nx-cache.outputs.cache-primary-key }}
-    # The unit tests of the focused plan, in one job.
+    # The unit tests of the focused plan. all-passed fails when the plan has no focused-unit output.
     focused-unit-tests:
-        name: unit tests
+        name: unit tests (${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-unit != ''
+        if: >-
+            needs.detect-changes.outputs.plan == 'focused'
+            && needs.detect-changes.outputs.focused-unit != '[]' && needs.detect-changes.outputs.focused-unit != ''
         runs-on: ubuntu-latest
         permissions:
             contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                # The parts of the selected projects: core, the dashboard and the other packages.
+                part: ${{ fromJSON(needs.detect-changes.outputs.focused-unit) }}
         steps:
             - uses: actions/checkout@v7.0.1
             - uses: $/.github/actions/setup
@@ -225,13 +279,13 @@ jobs:
                       nx-${{ runner.os }}-build-
             - name: Unit tests
               env:
-                  PROJECTS: ${{ needs.detect-changes.outputs.focused-unit }}
+                  PROJECTS: ${{ matrix.part.projects }}
                   VITEST_MAX_WORKERS: 2
               run: bun run nx run-many -t test --projects="$PROJECTS" --parallel=2 --output-style=stream
     dashboard-i18n:
         name: dashboard i18n sync
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.dashboard == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -244,7 +298,7 @@ jobs:
     dashboard-lint:
         name: dashboard lint
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
+        if: (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.dashboard == 'true'
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -397,7 +451,7 @@ jobs:
         # fixed and reopens stale ones. Only scan on dispatch when the ref is one
         # of the long-lived branches.
         if: >-
-            needs.detect-changes.outputs.packages == 'true'
+            (inputs.scope || 'full') == 'full' && needs.detect-changes.outputs.packages == 'true'
             && (github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork)
             && (github.event_name != 'workflow_dispatch' || contains(fromJSON('["master","minor","major"]'), github.ref_name))
         runs-on: ubuntu-latest
@@ -418,7 +472,9 @@ jobs:
         needs: detect-changes
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-e2e != '[]'
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # The focused plan runs the e2e suites of every affected package one after the other. A change to
+        # core and to the CLI upgrade path takes about 17 minutes for core and 13 for the CLI.
+        timeout-minutes: 60
         permissions:
             contents: read
         services:
@@ -437,6 +493,10 @@ jobs:
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
+            # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
+            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            - name: Cache the v3 fixture databases
+              uses: $/.github/actions/cache-sqlite-fixtures
             # Runs every entry, then fails when one failed or when it ran fewer entries than the plan
             # has. Vitest fails when a filter finds no test file.
             - name: e2e tests
@@ -502,17 +562,26 @@ jobs:
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
+            # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
+            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            - name: Cache the v3 fixture databases
+              uses: $/.github/actions/cache-sqlite-fixtures
             - name: e2e tests
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: sqljs
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -554,7 +623,10 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                # To save job minutes, a push to major runs Node 24 only with the unit tests and
+                # e2e-sqljs. A push to master or minor and a manual run use Node 22 and 24 on every
+                # database.
+                node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mariadb) }}
         steps:
             - uses: actions/checkout@v7.0.1
@@ -577,18 +649,31 @@ jobs:
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
+            # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mariadb
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -641,7 +726,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                # A push to major runs Node 22 only here. See the comment in e2e-mariadb.
+                node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mysql) }}
         steps:
             - uses: actions/checkout@v7.0.1
@@ -664,18 +750,31 @@ jobs:
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
+            # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mysql
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -703,7 +802,7 @@ jobs:
                     POSTGRES_PASSWORD: password
                 ports:
                     - 5432
-                options: --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=3
+                options: --shm-size=1g --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=3
             redis:
                 image: redis:7.4.1
                 ports:
@@ -711,7 +810,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                # A push to major runs Node 22 only here. See the comment in e2e-mariadb.
+                node: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'major')) && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
                 part: ${{ fromJSON(needs.detect-changes.outputs.e2e-postgres) }}
         steps:
             - uses: actions/checkout@v7.0.1
@@ -734,18 +834,31 @@ jobs:
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
+            # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: postgres
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
+                  PART: ${{ matrix.part.id }}
                   SHARD: ${{ matrix.part.shard }}
+                  SPECS: ${{ matrix.part.specs }}
               run: |
                   if [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  elif [[ "$PART" == "cli" ]]; then
+                      read -ra specs <<< "$SPECS"
+                      bun run nx run @vendure/cli:e2e --output-style=stream -- "${specs[@]}"
                   else
-                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core,@vendure/cli --parallel=4 --output-style=stream
                   fi
             - name: Save Nx cache
               if: ${{ !cancelled() }}
@@ -756,7 +869,9 @@ jobs:
                       .nx/workspace-data/*.db
                   key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     all-passed:
-        name: all-passed
+        # A manual run reports on the same commit as the pull request. The required check is all-passed,
+        # so a run of one scope has its own check name: it neither satisfies nor blocks the required one.
+        name: ${{ inputs.scope && inputs.scope != 'full' && format('manual {0} passed', inputs.scope) || 'all-passed' }}
         runs-on: ubuntu-latest
         permissions: {}
         if: always()
@@ -765,6 +880,7 @@ jobs:
             - codegen
             - build
             - package-schema
+            - spec-types
             - unit-tests
             - focused-unit-tests
             - dashboard-i18n
@@ -779,10 +895,12 @@ jobs:
             - e2e-postgres
         steps:
             # Fails when a job failed or was cancelled. For a pull request to major, each job that the
-            # focused plan needs must also have passed: a skipped job or a missing plan fails.
+            # focused plan needs must also have passed: a skipped job or a missing plan fails. The same
+            # applies to the jobs of a manual scope.
             - name: Check the results
               env:
                   FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+                  SCOPE: ${{ inputs.scope || 'full' }}
                   FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
                   DETECT_CHANGES: ${{ needs.detect-changes.result }}
                   PACKAGES: ${{ needs.detect-changes.outputs.packages }}
@@ -800,6 +918,11 @@ jobs:
                   DASHBOARD_E2E: ${{ needs.focused-dashboard-e2e.result }}
                   DASHBOARD_LINT: ${{ needs.dashboard-lint.result }}
                   DASHBOARD_I18N: ${{ needs.dashboard-i18n.result }}
+                  DASHBOARD_SHARDS: ${{ needs.dashboard-e2e.result }}
+                  E2E_SQLJS: ${{ needs.e2e-sqljs.result }}
+                  E2E_MARIADB: ${{ needs.e2e-mariadb.result }}
+                  E2E_MYSQL: ${{ needs.e2e-mysql.result }}
+                  E2E_POSTGRES: ${{ needs.e2e-postgres.result }}
               run: |
                   fail() {
                       local message="$1"
@@ -813,6 +936,21 @@ jobs:
                   }
                   [[ "$FAILED" == "false" ]] || fail "A job failed or was cancelled."
                   require "detect changes" "$DETECT_CHANGES"
+                  case "$SCOPE" in
+                      full) ;;
+                      dashboard)
+                          [[ "$PLAN" == "dashboard" ]] || fail "The dashboard plan is missing."
+                          require "dashboard e2e" "$DASHBOARD_SHARDS"
+                          ;;
+                      cross-database)
+                          [[ "$PLAN" == "cross-database" ]] || fail "The cross-database plan is missing."
+                          require "e2e (sqljs)" "$E2E_SQLJS"
+                          require "e2e (mariadb)" "$E2E_MARIADB"
+                          require "e2e (mysql)" "$E2E_MYSQL"
+                          require "e2e (postgres)" "$E2E_POSTGRES"
+                          ;;
+                      *) fail "Unknown scope \"$SCOPE\"." ;;
+                  esac
                   if [[ "$FOCUSED" == "true" ]]; then
                       case "$PACKAGES" in
                           false) ;;
@@ -821,7 +959,8 @@ jobs:
                               require codegen "$CODEGEN"
                               require "package schema" "$PACKAGE_SCHEMA"
                               [[ -z "$FOCUSED_BUILD" ]] || require build "$BUILD"
-                              [[ -z "$FOCUSED_UNIT" ]] || require "unit tests" "$UNIT_TESTS"
+                              # The result of a matrix is "success" only when each of its jobs passed.
+                              [[ "$FOCUSED_UNIT" == "[]" ]] || require "unit tests" "$UNIT_TESTS"
                               [[ "$FOCUSED_E2E" == "[]" ]] || require "e2e (sqljs)" "$E2E"
                               [[ -z "$FOCUSED_PLAYWRIGHT" ]] || require "dashboard e2e" "$DASHBOARD_E2E"
                               ;;

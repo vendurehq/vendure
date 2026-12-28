@@ -221,9 +221,11 @@ describe('MoneyInput examples', () => {
         expect(controls.value).toBe(5700);
         await enter('57.126');
         await returnArgs();
+        // More decimals than the money precision is not a price, so the field keeps the last amount
         expect(input().value).toBe('57.126');
-        expect(controls.value).toBe(5713);
+        expect(controls.value).toBe(5700);
 
+        await enter('57.13');
         await act(async () => input().blur());
         expect(input().value).toBe('57.13');
         expect(controls).toEqual({ value: 5713, currency: 'USD' });

@@ -16,7 +16,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { CollectionFilter } from '../../../config/catalog/collection-filter';
 import { Asset, Collection, ProductVariant } from '../../../entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
-import { readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
+import { readableOrUndefined } from '../../../service/helpers/scope/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -70,7 +70,7 @@ export class CollectionEntityResolver {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
         // In the Shop API, getVariantsByCollectionId() only returns variants available in the active
-        // Store (see ChannelEnabledChecker)
+        // Store (see StoreEnabledChecker)
         return this.productVariantService.getVariantsByCollectionId(ctx, collection.id, options, relations);
     }
 
@@ -191,7 +191,7 @@ export class CollectionEntityResolver {
                 .filter((_, i) => readable[i])
                 .sort((a, b) => a.position - b.position);
         } else {
-            children = (await this.collectionService.getChildren(ctx, collection.id));
+            children = await this.collectionService.getChildren(ctx, collection.id);
         }
         return children.filter(c => (apiType === 'shop' ? !c.isPrivate : true));
     }

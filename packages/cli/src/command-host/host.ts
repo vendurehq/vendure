@@ -27,6 +27,11 @@ import {
     SpawnResult,
     StandardSchema,
 } from '@vendure/common/lib/command';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { INVOCATION_PATH_FIELDS } from '../shared/project-field.js';
+import { ProjectRootResult, projectRootOrThrow, resolveProjectRoot } from '../shared/project-root.js';
 
 import { consentDigest } from './digest.js';
 import { hostErrors } from './host-errors.js';
@@ -251,8 +256,8 @@ function answerProblem(
     if (result instanceof Promise || !result.issues) {
         return undefined;
     }
-    const issue = result.issues.find(({ path }) => {
-        const first = path?.[0];
+    const issue = result.issues.find(({ path: issuePath }) => {
+        const first = issuePath?.[0];
         return (typeof first === 'object' ? first.key : first) === field;
     });
     return issue?.message;
@@ -516,6 +521,24 @@ function declaredError(def: CommandDefinition, result: ErrorResult, notices: Com
     return errorResult(error, result.details, notices);
 }
 
+/** The message of the error that says why a project result is no project. */
+function whyNoProject(result: ProjectRootResult, cwd: string): string {
+    try {
+        projectRootOrThrow(result, cwd);
+    } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+    }
+    return '';
+}
+
+function realpathOrSelf(dir: string): string {
+    try {
+        return fs.realpathSync(dir);
+    } catch {
+        return path.resolve(dir);
+    }
+}
+
 /**
  * Runs a command to its envelope, in a fixed order that stops at the first stage with needs:
  * the inputs, then the consents that `plan()` asks for, then `run()`.
@@ -526,10 +549,14 @@ function declaredError(def: CommandDefinition, result: ErrorResult, notices: Com
  */
 export async function executeCommand(
     def: CommandDefinition,
-    rawInput: Record<string, unknown>,
-    env: HostEnvironment,
+    inputGiven: Record<string, unknown>,
+    hostEnv: HostEnvironment,
     attempt = 1,
 ): Promise<HostResult> {
+    let env = hostEnv;
+    let rawInput = inputGiven;
+    // Set when the run moved the process into a project, so the move is undone when it ends.
+    let restoreCwd: string | undefined;
     // A repeated run adds its notices to those of the first, which hold the host's.
     const notices: CommandNotice[] = attempt === 1 ? [...(env.notices ?? [])] : [];
     if (attempt === 1) {
@@ -539,6 +566,54 @@ export async function executeCommand(
     }
     try {
         const commandName = def.path.join(' ');
+        // The one place that selects the project of a command. A command with `requires.projectInput`
+        // runs in the project its `project` input names, or else the project its `config` file
+        // belongs to, or else the project found from the working directory: `ctx.cwd` is that
+        // project's directory, and so is the process working directory while it runs, because the
+        // config and the code it loads may resolve paths from it. The paths the caller gave, such as
+        // `out`, stay relative to the directory the CLI was started in. A command finds no project
+        // here when none is found, and `requires.project` reports that.
+        //
+        // Two commands select a project themselves. `vendure console` also checks the Project Link
+        // Manifests above the project and offers a fix for each project found nearby, and the
+        // Developer MCP server takes the exact directory of the project it serves.
+        if (def.requires?.projectInput) {
+            const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
+            const selected = text(rawInput.project) ?? text(rawInput.config);
+            const found = resolveProjectRoot(env.cwd, {
+                project: text(rawInput.project),
+                config: text(rawInput.config),
+            });
+            if (found.kind === 'invalid' || found.kind === 'ambiguous') {
+                return errorResult(
+                    hostErrors.projectInvalid,
+                    { message: whyNoProject(found, env.cwd) },
+                    notices,
+                );
+            }
+            if (found.kind === 'found' && found.dir !== realpathOrSelf(env.cwd)) {
+                rawInput = { ...rawInput };
+                for (const field of INVOCATION_PATH_FIELDS) {
+                    const value = rawInput[field];
+                    if (typeof value === 'string' && value.trim()) {
+                        const fromStart = path.resolve(env.cwd, value);
+                        // A config file that only exists relative to the project is found there.
+                        const inProject = field === 'config' && !fs.existsSync(fromStart);
+                        rawInput[field] =
+                            inProject && fs.existsSync(path.resolve(found.dir, value)) ? value : fromStart;
+                    }
+                }
+                if (selected !== undefined) {
+                    const message = `Using the Vendure project in ${found.dir}`;
+                    notices.push({ level: 'info', message });
+                    env.emit({ vendure: 'event', type: 'notice', level: 'info', message });
+                }
+                const dir = found.dir;
+                env = { ...env, cwd: dir, findProjectRoot: () => dir };
+                restoreCwd = process.cwd();
+                process.chdir(dir);
+            }
+        }
         if (def.requires?.project && !env.findProjectRoot()) {
             return errorResult(hostErrors.projectRequired, { command: commandName }, notices);
         }
@@ -793,7 +868,7 @@ export async function executeCommand(
                 const retried = await executeCommand(
                     def,
                     { ...rawInput, ...input, ...answers, ...given },
-                    env,
+                    hostEnv,
                     attempt + 1,
                 );
                 retried.envelope.notices = [...notices, ...retried.envelope.notices];
@@ -840,5 +915,9 @@ export async function executeCommand(
             { message: e instanceof Error ? e.message : String(e) },
             notices,
         );
+    } finally {
+        if (restoreCwd !== undefined) {
+            process.chdir(restoreCwd);
+        }
     }
 }

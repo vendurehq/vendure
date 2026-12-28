@@ -1,6 +1,5 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
-    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -96,17 +95,6 @@ export class SimpleGraphQLClient {
             this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
             token,
         );
-    }
-
-    /**
-     * @description
-     * Sets the SalesChannel token. It sends the same header as
-     * {@link SimpleGraphQLClient.setSalesChannelToken}.
-     *
-     * @deprecated Use `setSalesChannelToken()`. This alias is removed in a later major version.
-     */
-    setChannelToken(token: string | null) {
-        this.setSalesChannelToken(token);
     }
 
     /**
@@ -342,7 +330,6 @@ export class SimpleGraphQLClient {
             }
             const keys = [
                 this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
-                this.vendureConfig.apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
                 this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
                 this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
                 this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY,

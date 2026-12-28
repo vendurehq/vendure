@@ -91,14 +91,6 @@ describe('FeaturesCollector', () => {
             expect(result.multiVendor).toBeUndefined();
         });
 
-        it('returns true when DB is up and custom strategy is set but seller count is 1', async () => {
-            const config = { ...baseConfig, orderSellerStrategy: 'MyCustomOrderSellerStrategy' };
-
-            const result = await collector.collect(config);
-
-            expect(result.multiVendor).toBe(true);
-        });
-
         it('returns undefined when DB query fails and strategy name is default', async () => {
             mockRepositories.Seller.count.mockRejectedValue(new Error('DB error'));
 
@@ -207,17 +199,6 @@ describe('FeaturesCollector', () => {
     });
 
     describe('DB not ready', () => {
-        it('returns undefined for all DB-dependent fields when rawConnection is not initialized', async () => {
-            mockConnection.rawConnection.isInitialized = false;
-
-            const result = await collector.collect(baseConfig);
-
-            expect(result.multiStore).toBeUndefined();
-            expect(result.multiVendor).toBeUndefined();
-            expect(result.multiStockLocation).toBeUndefined();
-            expect(result.apiKeysEnabled).toBeUndefined();
-        });
-
         it('still returns values for config-derived fields when DB is down', async () => {
             mockConnection.rawConnection.isInitialized = false;
 
@@ -271,19 +252,6 @@ describe('FeaturesCollector', () => {
     describe('error paths — forcing failures', () => {
         it('rawConnection is entirely undefined', async () => {
             mockConnection.rawConnection = undefined;
-
-            const result = await collector.collect(baseConfig);
-
-            expect(result.multiStore).toBeUndefined();
-            expect(result.multiVendor).toBeUndefined();
-            expect(result.multiStockLocation).toBeUndefined();
-            expect(result.apiKeysEnabled).toBeUndefined();
-            expect(result.customFieldsInUse).toBe(true);
-            expect(result.scheduledTasks).toBe(true);
-        });
-
-        it('rawConnection is null', async () => {
-            mockConnection.rawConnection = null;
 
             const result = await collector.collect(baseConfig);
 

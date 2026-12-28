@@ -11,12 +11,20 @@ import {
 import { useDashboardUserContext } from '@/vdb/hooks/use-dashboard-user-context.js';
 import * as React from 'react';
 
+const NO_ENTRIES: Array<NavMenuSection | NavMenuItem> = [];
+
 /**
  * The navigation entries the current administrator sees: permissions and
  * `isVisible` predicates applied. The sidebar and the command palette both read it, so
  * they always list the same pages.
+ *
+ * While the permissions are unknown, the sidebar shows the entries of the last visit
+ * (`remembered`). A command must not run then, so the palette and the shortcuts take `none`.
  */
-export function useResolvedNavMenu(items: Array<NavMenuSection | NavMenuItem>) {
+export function useResolvedNavMenu(
+    items: Array<NavMenuSection | NavMenuItem>,
+    { whilePending = 'remembered' }: { whilePending?: 'remembered' | 'none' } = {},
+) {
     // With no isVisible predicate anywhere, the resolved output cannot depend on
     // administrator custom fields, so a vanilla install skips that request entirely.
     const hasUserDependentRules = React.useMemo(
@@ -52,8 +60,10 @@ export function useResolvedNavMenu(items: Array<NavMenuSection | NavMenuItem>) {
         if (settled) rememberNavEntries(navMenuEntryIds(resolved));
     }, [settled, resolved]);
 
-    return React.useMemo(
-        () => (settled || !remembered ? resolved : rememberedNavMenu({ sections: items }, remembered)),
-        [settled, remembered, resolved, items],
-    );
+    return React.useMemo(() => {
+        if (!settled && whilePending === 'none') {
+            return NO_ENTRIES;
+        }
+        return settled || !remembered ? resolved : rememberedNavMenu({ sections: items }, remembered);
+    }, [settled, whilePending, remembered, resolved, items]);
 }

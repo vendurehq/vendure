@@ -9,11 +9,12 @@ export interface CurrencySelectorProps<T extends boolean> {
     onChange: (value: T extends true ? string[] : string) => void;
     multiple?: T;
     availableCurrencyCodes?: string[];
+    disabled?: boolean;
 }
 
 export function CurrencySelector<T extends boolean>(props: CurrencySelectorProps<T>) {
     const { formatCurrencyName } = useLocalFormat();
-    const { value, onChange, multiple, availableCurrencyCodes } = props;
+    const { value, onChange, multiple, availableCurrencyCodes, disabled } = props;
     const { t } = useLingui();
 
     const items = (availableCurrencyCodes ?? Object.values(CurrencyCode)).map(currencyCode => ({
@@ -28,6 +29,7 @@ export function CurrencySelector<T extends boolean>(props: CurrencySelectorProps
             multiple={multiple}
             items={items}
             placeholder={t`Select a currency`}
+            disabled={disabled}
         />
     );
 }

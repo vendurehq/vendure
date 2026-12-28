@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import {
     BuyerVisibilityService,
-    ChannelAssignmentService,
-    ChannelEnabledChecker,
+    StoreAssignmentService,
+    StoreEnabledChecker,
     ConfigService,
     ID,
     ListQueryBuilder,
@@ -28,8 +28,8 @@ export class McpCatalogQueryService {
         private readonly productVariantService: ProductVariantService,
         private readonly listQueryBuilder: ListQueryBuilder,
         private readonly translator: TranslatorService,
-        private readonly channelEnabledChecker: ChannelEnabledChecker,
-        private readonly channelAssignmentService: ChannelAssignmentService,
+        private readonly storeEnabledChecker: StoreEnabledChecker,
+        private readonly storeAssignmentService: StoreAssignmentService,
         private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
@@ -56,19 +56,19 @@ export class McpCatalogQueryService {
             // A global context without a Store reads the variants of every Store
             if (ctx.store || !ctx.isGlobal) {
                 query.andWhere(
-                    this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    this.storeAssignmentService.storeCatalogConditionOrThrow(
+                        ctx,
                         query,
                         ProductVariant,
                         'variant',
                         ctx.storeId,
                         'member',
-                        ctx,
                     ),
                 );
             }
         } else {
             // Also restricts the query to the active Store and applies Market/SalesChannel gates.
-            await this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
+            await this.storeEnabledChecker.applyToQuery(ctx, query, ProductVariant);
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, query, 'variant');
         }
         const variants = await this.withChannelPrice(ctx, await query.getMany());
@@ -115,7 +115,7 @@ export class McpCatalogQueryService {
             where,
             ctx,
         });
-        await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+        await this.storeEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
         await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
         const [products, totalItems] = await qb.getManyAndCount();
         return {
@@ -136,7 +136,7 @@ export class McpCatalogQueryService {
             })
             .where('mcpVariant.deletedAt IS NULL');
         // Also restricts the subquery to the active Store and applies Market/SalesChannel gates.
-        await this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
+        await this.storeEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
         await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, subQuery, 'mcpVariant');
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }
@@ -147,7 +147,7 @@ export class McpCatalogQueryService {
         variants: ProductVariant[],
     ): Promise<ProductVariant[]> {
         const priced = await Promise.all(
-            variants.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
+            variants.map(variant => this.productVariantService.applyStorePriceAndTax(variant, ctx)),
         );
         return priced.filter(variant => variant.listPrice != null);
     }

@@ -1,14 +1,17 @@
-// This v4.0 migration preview must remain exported indefinitely, like the migration helpers in
-// v4_0_role_assignments.ts: user scripts import it directly. It only reads the database.
+// This v4.0 migration preview is exported from `@vendure/core/upgrade` for all of 4.x, like the
+// migration helpers in v4_0_role_assignments.ts: user scripts import it directly. It only reads
+// the database. It is removed in 5.0.
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
-import { QueryRunner } from 'typeorm';
+import { compareIds } from '@vendure/common/lib/shared-utils';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
+import type { QueryRunner } from 'typeorm';
 
-import { PermissionDefinition } from '../common/permission-definition';
+import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
+import type { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
-import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 
+import { qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { DefaultChannelAssignments, qualifiedTableName } from './v4_0_role_assignments';
 
 /**
  * @description
@@ -182,7 +185,7 @@ export interface RoleAssignmentMigrationPreviewOptions {
  * correctly is verified by {@link migrateRoleAssignmentData} itself.
  *
  * ```ts
- * import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '\@vendure/core';
+ * import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '\@vendure/core/upgrade';
  *
  * const queryRunner = dataSource.createQueryRunner();
  * // Pass the defaultChannelAssignments option you will migrate with
@@ -832,12 +835,6 @@ function formatCount(count: number): string {
 
 function toIdLiteral(id: string | number): string {
     return typeof id === 'number' ? String(id) : `'${id.replace(/'/g, "''")}'`;
-}
-
-function compareIds(a: string, b: string): number {
-    const aNumber = Number(a);
-    const bNumber = Number(b);
-    return Number.isNaN(aNumber) || Number.isNaN(bNumber) ? a.localeCompare(b) : aNumber - bNumber;
 }
 
 interface CountRow {

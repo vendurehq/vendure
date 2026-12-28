@@ -7,8 +7,11 @@ import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
+import type {
+    usePriceAudiences,
+    VariantPriceList,
+} from '../../../../../common/prices/use-variant-price-lists.js';
 import { ENTRIES_PER_VARIANT, type PriceEditorVariant } from '../../hooks/use-price-editor-data.js';
-import type { usePriceAudiences, VariantPriceList } from '../../hooks/use-variant-price-lists.js';
 import {
     afterCommit,
     clampSelection,

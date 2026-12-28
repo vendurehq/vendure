@@ -3,6 +3,7 @@ import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -75,9 +76,11 @@ export function LatestCustomersWidget() {
                                 <ListRowLink
                                     render={<Link to="/customers/$id" params={{ id: customer.id }} />}
                                 >
-                                    {customer.firstName} {customer.lastName}
+                                    {getCustomerName(customer)}
                                 </ListRowLink>
-                                <ListRowMeta>{customer.emailAddress}</ListRowMeta>
+                                {getCustomerName(customer) !== customer.emailAddress && (
+                                    <ListRowMeta>{customer.emailAddress}</ListRowMeta>
+                                )}
                             </ListRowContent>
                             <ListRowTrailing className="text-xs capitalize">
                                 {/* No tooltip: a tooltip trigger sits above the row link, so a click on the time would not open the customer. */}

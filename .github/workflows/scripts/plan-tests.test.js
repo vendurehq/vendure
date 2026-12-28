@@ -15,10 +15,14 @@ const {
     listProjects,
     planE2e,
     planFocused,
+    planFocusedUnit,
     planTests,
     planUnit,
+    SCOPES,
     SMOKE,
     TEST_ACTIONS,
+    UPGRADE_SPECS,
+    UPGRADE_VARIANT_TESTS,
 } = require('./plan-tests');
 
 const root = path.join(__dirname, '../../..');
@@ -39,6 +43,15 @@ test('starts no core shards when core is not affected', () => {
     const plan = planE2e(['@vendure/harden-plugin']);
     for (const jobs of Object.values(plan)) {
         assert.deepEqual(jobs, [{ id: 'plugins' }]);
+    }
+});
+
+test('runs every CLI spec on sqljs, and only the upgrade specs on the other databases', () => {
+    const { sqljs, ...servers } = planE2e(['@vendure/cli']);
+    assert.deepEqual(sqljs, [{ id: 'cli' }]);
+    assert.deepEqual(Object.keys(servers), ['mariadb', 'postgres', 'mysql']);
+    for (const jobs of Object.values(servers)) {
+        assert.deepEqual(jobs, [{ id: 'cli', specs: UPGRADE_SPECS['@vendure/cli'].join(' ') }]);
     }
 });
 
@@ -79,11 +92,41 @@ test('starts no unit test jobs when no project with a test target is affected', 
     assert.deepEqual(planUnit([]), []);
 });
 
+test('the focused unit test parts have a job only for the parts with selected projects', () => {
+    const core = { id: 'core', projects: '@vendure/core' };
+    const dashboard = { id: 'dashboard', projects: '@vendure/dashboard' };
+    const other = { id: 'other', projects: '@vendure/cli,@vendure/email-plugin' };
+    const cases = [
+        [],
+        [core],
+        [dashboard],
+        [other],
+        [core, dashboard],
+        [core, other],
+        [dashboard, other],
+        [core, dashboard, other],
+    ];
+    for (const parts of cases) {
+        const projects = parts.flatMap(part => part.projects.split(',')).sort();
+        assert.deepEqual(planFocusedUnit(projects), parts, projects.join());
+    }
+});
+
+test('the focused unit test parts cover each project with a test target once', () => {
+    const projects = listProjects('run-many', 'test');
+    const parts = planFocusedUnit(projects);
+    assert.deepEqual(
+        parts.map(part => part.id),
+        ['core', 'dashboard', 'other'],
+    );
+    assert.deepEqual(parts.flatMap(part => part.projects.split(',')).sort(), [...projects].sort());
+});
+
 // A stand-in for `nx show projects --affected --withTarget <target>` after a change to core:
 // Nx lists core and its consumers.
 const coreChange = {
     test: ['@vendure/core', '@vendure/dashboard', '@vendure/common'],
-    e2e: ['@vendure/core', '@vendure/harden-plugin', '@vendure/dashboard'],
+    e2e: ['@vendure/core', '@vendure/cli', '@vendure/harden-plugin', '@vendure/dashboard'],
 };
 
 /** @param {string[]} lines */
@@ -124,7 +167,7 @@ test('the full plan has unit and e2e jobs from the projects that Nx lists for ea
         ['core', 'dashboard', 'other'],
     );
     assert.deepEqual(plan['dashboard-e2e'], planDashboardE2e());
-    assert.equal(plan['e2e-sqljs'].length, 1 + CORE_SHARDS.sqljs);
+    assert.equal(plan['e2e-sqljs'].length, 2 + CORE_SHARDS.sqljs);
 });
 
 test('the full plan has no unit or e2e jobs when Nx lists no affected projects', () => {
@@ -133,6 +176,32 @@ test('the full plan has no unit or e2e jobs when Nx lists no affected projects',
     for (const db of Object.keys(CORE_SHARDS)) {
         assert.deepEqual(plan[`e2e-${db}`], []);
     }
+});
+
+test('each manual scope plans only its own matrices, with the same jobs as the full plan', () => {
+    const list = (_, target) => coreChange[target];
+    const full = outputs(planTests('run-many', { list }));
+    assert.deepEqual(outputs(planTests('run-many', { list, scope: 'full' })), full);
+    assert.equal(full['dashboard-e2e'].length, 4);
+    const databases = Object.keys(CORE_SHARDS).map(db => `e2e-${db}`);
+    assert.deepEqual(databases.sort(), ['e2e-mariadb', 'e2e-mysql', 'e2e-postgres', 'e2e-sqljs']);
+    const selected = { dashboard: ['dashboard-e2e'], 'cross-database': databases };
+    assert.deepEqual(Object.keys(selected), SCOPES);
+    for (const [scope, matrices] of Object.entries(selected)) {
+        const plan = outputs(planTests('run-many', { list, scope }));
+        const expected = Object.keys(full).map(key => [key, matrices.includes(key) ? full[key] : []]);
+        assert.deepEqual(plan, { ...Object.fromEntries(expected), plan: scope });
+    }
+});
+
+test('an unknown manual scope fails the plan', () => {
+    for (const scope of ['', 'dashbord', 'Dashboard', 'dashboard,full', 'constructor', 'focused']) {
+        assert.throws(() => planTests('run-many', { list: () => [], scope }), /Unknown scope/, scope);
+    }
+    const result = runScript(['run-many'], { SCOPE: 'dashbord' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Unknown scope "dashbord"/);
+    assert.equal(result.wroteOutput, false);
 });
 
 test('fails when Nx cannot list the projects', () => {
@@ -431,6 +500,109 @@ test('a mixed change joins the specs of each project in one entry', () => {
     assert.deepEqual(plan.playwright, ['e2e/tests/sales/orders.spec.ts']);
 });
 
+test('a change to the upgrade of a v3 database runs the upgrade specs of core and the CLI', () => {
+    const upgrade = [
+        { project: '@vendure/core', files: UPGRADE_SPECS['@vendure/core'].join(' ') },
+        { project: '@vendure/cli', files: UPGRADE_SPECS['@vendure/cli'].join(' ') },
+    ];
+    for (const file of [
+        'packages/core/src/migrate.ts',
+        'packages/core/src/migration-utils/v4_0_channels.ts',
+        'tools/e2e/v3-fixtures/seed/seed-shop.mjs',
+    ]) {
+        assert.deepEqual(planFocused(changed(file), nx).e2e, upgrade, file);
+    }
+    // The CLI runs its whole e2e target, with the upgrade specs of core
+    assert.deepEqual(
+        planFocused(changed('packages/cli/src/commands/migrate/upgrade/run/upgrade-run.run.ts'), nx).e2e,
+        [
+            { project: '@vendure/cli', files: '' },
+            { project: '@vendure/core', files: UPGRADE_SPECS['@vendure/core'].join(' ') },
+        ],
+    );
+    // Other files of core and the CLI do not run them
+    assert.deepEqual(planFocused(changed('packages/core/src/migrate-helpers.ts'), nx).e2e, [
+        { project: '@vendure/core', files: SMOKE.core },
+    ]);
+});
+
+test('the upgrade specs exist', () => {
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        for (const spec of specs) {
+            const file = path.join(root, 'packages', project.replace('@vendure/', ''), spec);
+            assert.ok(fs.existsSync(file), file);
+        }
+    }
+});
+
+// The full plan runs the other CLI specs on sqljs only, and `upgrade_e2e.yml` runs only the upgrade specs
+// of the CLI. So a spec that is not an upgrade spec must not import the v3 fixtures, the shared e2e
+// test config or `upgrade-project.ts`, or read `DB`. Add any new helper that does to the pattern.
+test('the upgrade specs of the CLI are all its upgrade specs, and no other spec uses the database', () => {
+    const e2eDir = path.join(root, 'packages/cli/e2e');
+    const specs = fs.readdirSync(e2eDir).filter(file => file.endsWith('.e2e-spec.ts'));
+    const upgradeSpecs = UPGRADE_SPECS['@vendure/cli'].map(spec => path.basename(spec));
+    assert.deepEqual(specs.filter(file => file.startsWith('upgrade-')).sort(), [...upgradeSpecs].sort());
+    for (const file of specs.filter(spec => !upgradeSpecs.includes(spec))) {
+        const content = fs.readFileSync(path.join(e2eDir, file), 'utf8');
+        assert.doesNotMatch(
+            content,
+            /process\.env\.DB\b|v3-fixtures|e2e\/test-config|upgrade-project/,
+            `${file} uses the database of the job. Add it to the specs that run on every database.`,
+        );
+    }
+});
+
+// A push to major runs the variant tests through this pattern. Vitest passes a run whose pattern
+// matches no test, so a renamed test would silently drop them.
+test('the variant test pattern matches the variant tests, and only the CLI has them', () => {
+    const { spec, testNamePattern } = UPGRADE_VARIANT_TESTS;
+    assert.ok(UPGRADE_SPECS['@vendure/cli'].includes(spec));
+    assert.doesNotMatch(testNamePattern, /[\s'"]/);
+    const content = fs.readFileSync(path.join(root, 'packages/cli', spec), 'utf8');
+    const [, title] = /describe\.each\(VARIANTS\)\('([^']+)'/.exec(content) ?? [];
+    assert.ok(title, `${spec} has no describe.each(VARIANTS)`);
+    assert.match(title.replace('%s', 'uuid'), new RegExp(testNamePattern));
+    const [, otherTitle] = /describe\.each\(FULL_UPGRADE_MINORS\)\('([^']+)'/.exec(content) ?? [];
+    assert.ok(otherTitle, `${spec} has no describe.each(FULL_UPGRADE_MINORS)`);
+    assert.doesNotMatch(otherTitle.replace('%s', '3.8'), new RegExp(testNamePattern));
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        for (const other of specs.filter(file => project !== '@vendure/cli' || file !== spec)) {
+            const file = path.join(root, 'packages', project.replace('@vendure/', ''), other);
+            assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /UPGRADE_E2E_VARIANTS|v3FixtureVariantsOf/);
+        }
+    }
+});
+
+test('upgrade-e2e.sh runs every upgrade spec, or only the variant tests, and fails otherwise', () => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-e2e-bin-'));
+    fs.writeFileSync(path.join(bin, 'bun'), '#!/usr/bin/env bash\necho "$@"\n', { mode: 0o755 });
+    const run = (project, variantsOnly) =>
+        spawnSync('bash', [path.join(__dirname, 'upgrade-e2e.sh'), project], {
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+                UPGRADE_E2E_VARIANTS: 'true',
+                UPGRADE_E2E_VARIANTS_ONLY: variantsOnly,
+            },
+        });
+    const command = project => `run nx run ${project}:e2e --output-style=stream --`;
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        assert.equal(run(project, 'false').stdout.trim(), `${command(project)} ${specs.join(' ')}`);
+    }
+    const { spec, testNamePattern } = UPGRADE_VARIANT_TESTS;
+    assert.equal(
+        run('@vendure/cli', 'true').stdout.trim(),
+        `${command('@vendure/cli')} ${spec} --testNamePattern=${testNamePattern}`,
+    );
+    // Without specs, Nx would run the whole e2e target of the project.
+    for (const result of [run('@vendure/core', 'true'), run('@vendure/testing', 'false')]) {
+        assert.notEqual(result.status, 0);
+        assert.equal(result.stdout, '');
+    }
+});
+
 test('a change to a core area runs the e2e spec of that area', () => {
     const cases = {
         'packages/core/src/service/services/order.service.ts': 'e2e/order.e2e-spec.ts',
@@ -565,7 +737,7 @@ test('a spec path that a test runner cannot take as a filter fails the plan', ()
     }
 });
 
-test('the focused plan prints single jobs and no matrices', () => {
+test('the focused plan prints a unit test matrix and single jobs for the other tests', () => {
     const list = (nxCommand, target, files) => (files ? nx.affected(files, target) : nxProjects[target]);
     const plan = outputs(
         planTests('affected', {
@@ -583,10 +755,19 @@ test('the focused plan prints single jobs and no matrices', () => {
         'e2e-postgres': [],
         'e2e-mysql': [],
         'focused-build': '@vendure/dashboard',
-        'focused-unit': '@vendure/core,@vendure/dashboard',
+        'focused-unit': [
+            { id: 'core', projects: '@vendure/core' },
+            { id: 'dashboard', projects: '@vendure/dashboard' },
+        ],
         'focused-e2e': [{ project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' }],
         'focused-playwright': SMOKE.playwright,
     });
+});
+
+test('the focused plan prints an empty unit test matrix when no unit tests are selected', () => {
+    const list = (nxCommand, target, files) => (files ? nx.affected(files, target) : nxProjects[target]);
+    const lines = planTests('affected', { list, changes: changed('README.md'), projectName: nx.projectName });
+    assert.ok(lines.includes('focused-unit=[]'), lines.join());
 });
 
 // The smoke specs pass only when they run: Vitest and Playwright fail when the filter finds no
@@ -738,13 +919,63 @@ function runStep(script, env, failBun = '\0') {
     };
 }
 
+const workflow = fs.readFileSync(path.join(__dirname, '../build_and_test.yml'), 'utf8');
+
+/** @returns {string} The text of a job of build_and_test.yml. */
+function jobText(job) {
+    return workflow.split(/^ {4}(?=[\w-]+:$)/m).find(text => text.startsWith(`${job}:\n`));
+}
+
+test('the scope input has the scopes of the planner, and a missing scope is full', () => {
+    const options = ['full', ...SCOPES].map(scope => `                    - ${scope}\n`).join('');
+    assert.ok(
+        workflow.includes(`                default: full\n                options:\n${options}    push:\n`),
+    );
+    for (const job of ['detect-changes', 'all-passed']) {
+        assert.ok(jobText(job).includes(" SCOPE: ${{ inputs.scope || 'full' }}\n"), job);
+    }
+});
+
+// The matrices of an unselected scope are empty. These jobs have no matrix, so they check the scope.
+test('the jobs that belong to no scope run only in the full scope', () => {
+    for (const job of [
+        'codegen',
+        'build',
+        'package-schema',
+        'spec-types',
+        'dashboard-i18n',
+        'dashboard-lint',
+        'sonarqube',
+    ]) {
+        assert.match(jobText(job), /^ {8}if: (?:>-\s+)?\(inputs\.scope \|\| 'full'\) == 'full' && /m, job);
+    }
+});
+
+// GitHub matches a required check by its name on the head commit, and a manual run reports on the
+// same commit as the pull request.
+test('a scoped run has its own check name and concurrency group', () => {
+    const scoped = "inputs.scope && inputs.scope != 'full' &&";
+    assert.ok(
+        jobText('all-passed').includes(
+            ` name: \${{ ${scoped} format('manual {0} passed', inputs.scope) || 'all-passed' }}\n`,
+        ),
+    );
+    assert.ok(workflow.includes(`github.ref }}\${{ ${scoped} format(':{0}', inputs.scope) || '' }}\n`));
+});
+
 // The full plan runs each matrix entry through these steps.
-test('the full e2e steps of each database run the shard or the plugins of a plan entry', () => {
+test('the full e2e steps of each database run the shard, the CLI specs or the plugins of a plan entry', () => {
     const full = outputs(planTests('run-many', { list: (_, target) => coreChange[target] }));
     for (const db of Object.keys(CORE_SHARDS)) {
         const script = stepScript('build_and_test.yml', `e2e-${db}`, 'e2e tests');
-        const run = part => runStep(script, { NX_COMMAND: 'run-many', SHARD: part.shard ?? '' }).calls;
-        const [plugins, core1] = full[`e2e-${db}`];
+        const run = part =>
+            runStep(script, {
+                NX_COMMAND: 'run-many',
+                PART: part.id,
+                SHARD: part.shard ?? '',
+                SPECS: part.specs ?? '',
+            }).calls;
+        const [plugins, cli, core1] = full[`e2e-${db}`];
         assert.deepEqual(run(plugins), [
             [
                 'run',
@@ -752,9 +983,20 @@ test('the full e2e steps of each database run the shard or the plugins of a plan
                 'run-many',
                 '-t',
                 'e2e',
-                '--exclude=@vendure/core',
+                '--exclude=@vendure/core,@vendure/cli',
                 '--parallel=4',
                 '--output-style=stream',
+            ],
+        ]);
+        assert.deepEqual(run(cli), [
+            [
+                'run',
+                'nx',
+                'run',
+                '@vendure/cli:e2e',
+                '--output-style=stream',
+                '--',
+                ...(db === 'sqljs' ? [] : UPGRADE_SPECS['@vendure/cli']),
             ],
         ]);
         assert.deepEqual(run(core1), [
@@ -777,14 +1019,14 @@ test('the full e2e steps of each database run the shard or the plugins of a plan
 
 test('the focused steps run the planned projects and specs', () => {
     const unit = stepScript('build_and_test.yml', 'focused-unit-tests', 'Unit tests');
-    assert.deepEqual(runStep(unit, { PROJECTS: '@vendure/core,@vendure/dashboard' }).calls, [
+    assert.deepEqual(runStep(unit, { PROJECTS: '@vendure/cli,@vendure/email-plugin' }).calls, [
         [
             'run',
             'nx',
             'run-many',
             '-t',
             'test',
-            '--projects=@vendure/core,@vendure/dashboard',
+            '--projects=@vendure/cli,@vendure/email-plugin',
             '--parallel=2',
             '--output-style=stream',
         ],
@@ -841,13 +1083,14 @@ test('all-passed passes only when every job that the plan needs passed', () => {
     const script = stepScript('build_and_test.yml', 'all-passed', 'Check the results');
     const focusedPass = {
         FAILED: 'false',
+        SCOPE: 'full',
         FOCUSED: 'true',
         DETECT_CHANGES: 'success',
         PACKAGES: 'true',
         DASHBOARD: 'true',
         PLAN: 'focused',
         FOCUSED_BUILD: '@vendure/dashboard',
-        FOCUSED_UNIT: '@vendure/dashboard',
+        FOCUSED_UNIT: JSON.stringify(planFocusedUnit(['@vendure/core', '@vendure/dashboard'])),
         FOCUSED_E2E: JSON.stringify([{ project: '@vendure/core', files: SMOKE.core }]),
         FOCUSED_PLAYWRIGHT: SMOKE.playwright,
         CODEGEN: 'success',
@@ -869,6 +1112,9 @@ test('all-passed passes only when every job that the plan needs passed', () => {
         'no Dashboard result': { DASHBOARD: '' },
         'a skipped build': { BUILD: 'skipped' },
         'skipped unit tests': { UNIT_TESTS: 'skipped' },
+        'a failed unit test part': { UNIT_TESTS: 'failure' },
+        'a cancelled unit test part': { UNIT_TESTS: 'cancelled' },
+        'a missing unit test plan': { FOCUSED_UNIT: '', UNIT_TESTS: 'skipped' },
         'a skipped e2e job': { E2E: 'skipped' },
         'a missing e2e plan': { FOCUSED_E2E: '', E2E: 'skipped' },
         'a skipped Dashboard e2e job': { DASHBOARD_E2E: 'skipped' },
@@ -883,7 +1129,7 @@ test('all-passed passes only when every job that the plan needs passed', () => {
     const nothingPlanned = {
         ...focusedPass,
         FOCUSED_BUILD: '',
-        FOCUSED_UNIT: '',
+        FOCUSED_UNIT: '[]',
         FOCUSED_E2E: '[]',
         FOCUSED_PLAYWRIGHT: '',
         BUILD: 'skipped',
@@ -897,9 +1143,67 @@ test('all-passed passes only when every job that the plan needs passed', () => {
         0,
     );
     // The full plan keeps its rule: no job failed or was cancelled.
-    const full = { FAILED: 'false', FOCUSED: 'false', DETECT_CHANGES: 'success', PACKAGES: 'true' };
+    const full = {
+        FAILED: 'false',
+        SCOPE: 'full',
+        FOCUSED: 'false',
+        DETECT_CHANGES: 'success',
+        PACKAGES: 'true',
+    };
     assert.equal(check(full), 0);
     assert.notEqual(check({ ...full, FAILED: 'true' }), 0);
+});
+
+test('the check of a scoped run passes only when every job of the scope passed', () => {
+    const script = stepScript('build_and_test.yml', 'all-passed', 'Check the results');
+    const check = env => runStep(script, env).status;
+    const scopes = {
+        dashboard: ['DASHBOARD_SHARDS'],
+        'cross-database': ['E2E_SQLJS', 'E2E_MARIADB', 'E2E_MYSQL', 'E2E_POSTGRES'],
+    };
+    assert.deepEqual(Object.keys(scopes), SCOPES);
+    const skipped = Object.fromEntries(
+        Object.values(scopes)
+            .flat()
+            .map(job => [job, 'skipped']),
+    );
+    for (const [scope, jobs] of Object.entries(scopes)) {
+        const passed = {
+            FAILED: 'false',
+            SCOPE: scope,
+            FOCUSED: 'false',
+            DETECT_CHANGES: 'success',
+            PACKAGES: 'true',
+            DASHBOARD: 'true',
+            PLAN: scope,
+            ...skipped,
+            ...Object.fromEntries(jobs.map(job => [job, 'success'])),
+        };
+        assert.equal(check(passed), 0, scope);
+        for (const change of [
+            { FAILED: 'true' },
+            { DETECT_CHANGES: 'failure' },
+            { PLAN: '' },
+            { PLAN: 'full' },
+            { SCOPE: '' },
+            { SCOPE: 'unknown', PLAN: 'unknown' },
+            ...jobs.flatMap(job =>
+                ['skipped', 'cancelled', 'failure', ''].map(result => ({ [job]: result })),
+            ),
+        ]) {
+            assert.notEqual(check({ ...passed, ...change }), 0, `${scope} ${JSON.stringify(change)}`);
+        }
+    }
+    // Each result comes from the job that the scope runs.
+    for (const [name, job] of [
+        ['DASHBOARD_SHARDS', 'dashboard-e2e'],
+        ['E2E_SQLJS', 'e2e-sqljs'],
+        ['E2E_MARIADB', 'e2e-mariadb'],
+        ['E2E_MYSQL', 'e2e-mysql'],
+        ['E2E_POSTGRES', 'e2e-postgres'],
+    ]) {
+        assert.ok(jobText('all-passed').includes(` ${name}: \${{ needs.${job}.result }}\n`), name);
+    }
 });
 
 // The commit IDs that git gets from the workflow and from git itself.

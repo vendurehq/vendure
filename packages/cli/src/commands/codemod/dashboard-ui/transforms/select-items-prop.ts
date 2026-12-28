@@ -1,5 +1,6 @@
-import { log } from '@clack/prompts';
 import { JsxElement, JsxOpeningElement, JsxSelfClosingElement, SourceFile, SyntaxKind } from 'ts-morph';
+
+import { report } from '../../shared/report.js';
 
 /**
  * Adds the `items` prop to `<Select>` elements that are missing it.
@@ -60,7 +61,7 @@ export function transformSelectItemsProp(sourceFile: SourceFile): number {
                 // No static SelectItems found — could be dynamic (.map), warn
                 const filePath = sourceFile.getFilePath();
                 const line = selectOpening.getStartLineNumber();
-                log.warn(
+                report.warn(
                     `${filePath}:${line} — <Select> is missing the "items" prop. ` +
                         `Could not find static <SelectItem> children to auto-generate it. ` +
                         `Please add it manually: items={{ value: 'Label', ... }}`,
@@ -91,7 +92,7 @@ export function transformSelectItemsProp(sourceFile: SourceFile): number {
             if (!canAutoFix || itemEntries.length === 0) {
                 const filePath = sourceFile.getFilePath();
                 const line = selectOpening.getStartLineNumber();
-                log.warn(
+                report.warn(
                     `${filePath}:${line} — <Select> is missing the "items" prop. ` +
                         `SelectItem values or labels are dynamic. ` +
                         `Please add it manually: items={{ value: 'Label', ... }}`,
@@ -128,7 +129,7 @@ export function transformSelectItemsProp(sourceFile: SourceFile): number {
     for (const el of selfClosingSelects) {
         const filePath = sourceFile.getFilePath();
         const line = el.getStartLineNumber();
-        log.warn(
+        report.warn(
             `${filePath}:${line} — Self-closing <Select /> is missing the "items" prop. ` +
                 `Please add it manually.`,
         );

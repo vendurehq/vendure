@@ -3,6 +3,8 @@
  *
  * - `module-boundaries`: the import rules between the packages, from the `nx.tags` of each
  *   package.json. See `.oxlintrc.boundaries.json` for the constraints.
+ * - `upgrade-preview-imports`: the imports of the upgrade previews of core, which the CLI bundles.
+ *   See `upgrade-preview-imports.mjs`.
  * - `restricted-syntax`: the ESLint `no-restricted-syntax` rule, which oxlint does not have.
  *   The other `*-syntax` rules are copies of it. A copy has its own options, so that an override
  *   for some files can add selectors without removing the selectors of another override.
@@ -10,6 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { upgradePreviewImports } from './upgrade-preview-imports.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const projectFolders = ['packages', 'tools'];
@@ -151,6 +155,7 @@ export default {
     meta: { name: 'vendure' },
     rules: {
         'module-boundaries': moduleBoundaries,
+        'upgrade-preview-imports': upgradePreviewImports,
         'restricted-syntax': restrictedSyntax,
         'status-marker-syntax': restrictedSyntax,
         'design-primitives-syntax': restrictedSyntax,

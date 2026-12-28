@@ -95,7 +95,7 @@ export function formatStoreMerge(output: StoreMergePreview): string[] {
             output.paymentMethods.map(
                 m =>
                     `  ${m.code} (${m.from}): ${m.action}${m.markets ? ` (${m.markets.join(', ')})` : ''}` +
-                    (m.action === 'widened' ? ', now offered in every SalesChannel' : '') +
+                    (m.salesChannels ? `, limited to the SalesChannels ${m.salesChannels.join(', ')}` : '') +
                     (m.referencesMoved ? `, ${m.referencesMoved} reference(s) moved to the kept method` : ''),
             ),
         ),

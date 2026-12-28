@@ -5,7 +5,7 @@ import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { DashboardScope, useScope } from '@/vdb/hooks/use-scope.js';
-import { hasAllowedPermissionInScope } from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope } from '@/vdb/utils/scope-permissions.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

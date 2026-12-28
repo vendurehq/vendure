@@ -56,7 +56,7 @@ export function getMockSchemaInfo() {
                     stockOnHand: ['Int', false, false, false],
                     stockAllocated: ['Int', false, false, false],
                     outOfStockThreshold: ['Int', false, false, false],
-                    useGlobalOutOfStockThreshold: ['Boolean', false, false, false],
+                    useStoreOutOfStockThreshold: ['Boolean', false, false, false],
                     prices: ['ProductVariantPrice', false, true, false],
                     stockLevels: ['StockLevel', false, true, false],
                     stockMovements: ['StockMovementList', false, false, false],

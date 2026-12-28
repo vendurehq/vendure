@@ -1,9 +1,14 @@
 import { ConfigArg } from '@vendure/common/lib/generated-types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { Injector } from '../../common/injector';
+import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
+import { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
+import { TaxRateService } from '../../service/services/tax-rate.service';
 import { createRequestContext } from '../../testing/order-test-utils';
 
 import { defaultShippingCalculator, TaxSetting } from './default-shipping-calculator';
@@ -80,6 +85,60 @@ describe('defaultShippingCalculator', () => {
             const result = calculate(ctx, buildArgs({ rate: 500, includesTax: TaxSetting.auto, taxRate: 0 }));
 
             expect(result.priceIncludesTax).toBe(false);
+        });
+    });
+
+    describe('taxByDestination', () => {
+        const defaultCategory = { id: 1 };
+        const target = { zone: { id: 2 }, countryCode: 'FR' };
+        const findOne = vi.fn();
+        const findTaxTarget = vi.fn();
+        const findApplicableTaxRate = vi.fn();
+        const args = [
+            ...buildArgs({ rate: 500, includesTax: TaxSetting.include, taxRate: 19 }),
+            { name: 'taxByDestination', value: 'true' },
+        ];
+        /** With `taxByDestination`, the calculator returns a promise. */
+        const calculateAsync = (ctx: RequestContext) => Promise.resolve(calculate(ctx, args));
+
+        beforeAll(async () => {
+            const providers = new Map<unknown, unknown>([
+                [TransactionalConnection, { getRepository: () => ({ findOne }) }],
+                [RequestContextCacheService, new RequestContextCacheService()],
+                [OrderTaxTargetResolver, { findTaxTarget }],
+                [TaxRateService, { findApplicableTaxRate }],
+            ]);
+            await defaultShippingCalculator.init({
+                get: (token: unknown) => providers.get(token),
+            } as unknown as Injector);
+        });
+
+        beforeEach(() => {
+            findOne.mockResolvedValue(defaultCategory);
+            findTaxTarget.mockResolvedValue(target);
+            findApplicableTaxRate.mockResolvedValue({ value: 20 });
+        });
+
+        it('uses the rate of the default tax category for the destination', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: true });
+            expect(await calculateAsync(ctx)).toEqual({ price: 500, priceIncludesTax: true, taxRate: 20 });
+            expect(findApplicableTaxRate).toHaveBeenCalledWith(ctx, target, defaultCategory);
+        });
+
+        it('uses a rate of 0 for the destination', async () => {
+            findApplicableTaxRate.mockResolvedValue({ value: 0 });
+            const result = await calculateAsync(createRequestContext({ pricesIncludeTax: true }));
+            expect(result.taxRate).toBe(0);
+        });
+
+        it.each([
+            ['rate', () => findApplicableTaxRate.mockResolvedValue(undefined)],
+            ['tax zone', () => findTaxTarget.mockResolvedValue(undefined)],
+            ['default tax category', () => findOne.mockResolvedValue(null)],
+        ])('uses the configured taxRate when there is no %s', async (_, arrange) => {
+            arrange();
+            const result = await calculateAsync(createRequestContext({ pricesIncludeTax: true }));
+            expect(result.taxRate).toBe(19);
         });
     });
 });

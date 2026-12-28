@@ -72,7 +72,7 @@ export class ConfigService implements VendureConfig {
         return this.activeConfig.shippingOptions;
     }
 
-    get orderOptions(): Required<OrderOptions> {
+    get orderOptions(): Required<Omit<OrderOptions, 'roundingPartLimit'>> & OrderOptions {
         return this.activeConfig.orderOptions;
     }
 

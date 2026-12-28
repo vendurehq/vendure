@@ -1,0 +1,8 @@
+type CustomerImpersonationSession implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    expiresAt: DateTime!
+    customer: Customer!
+    administrator: Administrator!
+}

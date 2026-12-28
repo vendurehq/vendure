@@ -11,6 +11,7 @@ VENDURE_PACKAGES=(
   "@vendure/core"
   "@vendure/create"
   "@vendure/dashboard"
+  "@vendure/email"
   "@vendure/email-plugin"
   "@vendure/graphiql-plugin"
   "@vendure/harden-plugin"

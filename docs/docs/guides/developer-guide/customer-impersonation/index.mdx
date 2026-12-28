@@ -29,17 +29,21 @@ The administrator can hold the permission globally or in a Store. The code, and 
 
 ## Configuration
 
-Set `authOptions.customerImpersonation` in your Vendure config:
+Set `authOptions.customerImpersonation` in your Vendure config. The feature is on when the
+`impersonationStrategy` returns the URL of the storefront page which exchanges the code. Give the default strategy a
+`getStorefrontUrl` function:
 
 ```ts title="src/vendure-config.ts"
-import { VendureConfig } from '@vendure/core';
+import { DefaultCustomerImpersonationStrategy, VendureConfig } from '@vendure/core';
 
 export const config: VendureConfig = {
     authOptions: {
         customerImpersonation: {
             // The session ends 30 minutes after it starts. Activity does not extend it.
             sessionDuration: '30m',
-            getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy({
+                getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+            }),
         },
     },
 };
@@ -48,10 +52,35 @@ export const config: VendureConfig = {
 | Option | Default | Description |
 | --- | --- | --- |
 | `sessionDuration` | `'30m'` | The time after which the session ends. It counts from the start of the session and is not extended by activity. |
-| `getStorefrontUrl` | none | Returns the URL of the storefront page which exchanges the code. Without it, the Dashboard shows that the feature is not configured. |
-| `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` | Decides whether an administrator may log in as a given Customer. See [Restricting impersonation](#restricting-impersonation). |
+| `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` without options | Decides whether an administrator may log in as a given Customer, and returns the storefront URL. Without the `getStorefrontUrl` option, the default strategy returns no URL, and the Dashboard shows that the feature is not configured. See [Restricting impersonation](#restricting-impersonation). |
 
 `getStorefrontUrl` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.store` to choose the storefront host.
+
+If the URL needs a service, for example to read the storefront host of a Store from your own entity, extend the
+default strategy and implement `getStorefrontUrl()`. The strategy gets its services in `init()`:
+
+```ts title="src/storefront-impersonation-strategy.ts"
+import {
+    CustomerImpersonationStorefrontUrlInput,
+    DefaultCustomerImpersonationStrategy,
+    Injector,
+    RequestContext,
+} from '@vendure/core';
+import { StorefrontHostService } from './storefront-host.service';
+
+export class StorefrontImpersonationStrategy extends DefaultCustomerImpersonationStrategy {
+    private storefrontHostService: StorefrontHostService;
+
+    init(injector: Injector) {
+        this.storefrontHostService = injector.get(StorefrontHostService);
+    }
+
+    async getStorefrontUrl(ctx: RequestContext, { code }: CustomerImpersonationStorefrontUrlInput) {
+        const host = await this.storefrontHostService.getHost(ctx);
+        return `https://${host}/impersonate#code=${code}`;
+    }
+}
+```
 
 ## The storefront page
 
@@ -159,6 +188,7 @@ The [`CustomerImpersonationStrategy`](/reference/typescript-api/auth/customer-im
 ```ts title="src/vip-impersonation-strategy.ts"
 import {
     Customer,
+    CustomerImpersonationStorefrontUrlInput,
     CustomerImpersonationStrategy,
     CustomerService,
     Injector,
@@ -179,6 +209,10 @@ export class VipImpersonationStrategy implements CustomerImpersonationStrategy {
         }
         const groups = await this.customerService.getCustomerGroups(ctx, customer.id);
         return !groups.some(group => group.name === 'VIP');
+    }
+
+    getStorefrontUrl(ctx: RequestContext, { code }: CustomerImpersonationStorefrontUrlInput) {
+        return `https://shop.example.com/impersonate#code=${code}`;
     }
 }
 ```

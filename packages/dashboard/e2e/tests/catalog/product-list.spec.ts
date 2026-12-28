@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type Browser, expect, type Page, type Request, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
@@ -571,7 +571,9 @@ test.describe('Product List', () => {
                 await filterResponse;
                 await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
 
-                // Reopen the filter from its badge
+                // Reopen the filter from its badge. A closing overlay takes no clicks, so wait for
+                // the first dialog to leave: `dialog` must match the new one only.
+                await expect(dialog).toBeHidden();
                 await page.getByRole('button', { name: badge }).click();
                 await expect(dialog).toBeVisible();
                 await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
@@ -715,7 +717,7 @@ test.describe('owners in the product list', () => {
                 await fixtures.createProduct(otherProductName, { salesChannelToken: otherStoreCode });
                 const picker = page.getByTestId('store-picker');
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(otherStoreCode);
+                await page.getByPlaceholder('Search Stores...').fill(otherStoreCode);
                 await page.getByRole('option', { name: otherStoreCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${otherStoreId}\\b`));
                 await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
@@ -835,9 +837,9 @@ test.describe('the Store which sells the products of the list', () => {
                         request.headers()['vendure-store'] === storeId,
                 );
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
-                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
                 await listRequest;
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
@@ -926,10 +928,10 @@ test.describe('the Store which sells the products of the list', () => {
                 await lp.goto();
                 await lp.expectLoaded();
                 await page.getByTestId('store-picker').click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 
                 const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
                 await expect(lp.newButton).toHaveAttribute('href', newProductUrl);
@@ -1188,5 +1190,339 @@ test.describe('the Store which sells the products of the list', () => {
         } finally {
             await fixtures.cleanUp();
         }
+    });
+});
+
+// The list keeps its state when the user opens a product and goes back
+test.describe('Back from a product to the list', () => {
+    const PRODUCT_COUNT = 14;
+    const rowLinks = (page: Page) => page.locator('[data-slot="data-table-row-link"]');
+    const rowLink = (page: Page, name: string) => rowLinks(page).filter({ hasText: name });
+    const scrollTop = (page: Page) => page.locator('main').evaluate(el => el.scrollTop);
+    const isProductList = (request: Request) => /query ProductList\b/.test(request.postData() ?? '');
+
+    /** Creates products whose names sort in the order of their numbers, and opens a page of its own. */
+    async function withProducts(
+        browser: Browser,
+        run: (context: {
+            page: Page;
+            fixtures: ScopeFixtures;
+            prefix: string;
+            name: (n: number) => string;
+        }) => Promise<void>,
+    ) {
+        const fixtures = await ScopeFixtures.open(browser);
+        const prefix = `Back ${Date.now().toString(36)}`;
+        const name = (n: number) => `${prefix} ${String(n).padStart(2, '0')}`;
+        try {
+            for (let n = 1; n <= PRODUCT_COUNT; n++) {
+                await fixtures.createProduct(name(n));
+            }
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await run({ page, fixtures, prefix, name });
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    }
+
+    const listUrl = (prefix: string, search: Record<string, string> = {}) => {
+        const filters = JSON.stringify([{ id: 'name', value: { contains: prefix } }]);
+        return `/products?${new URLSearchParams({ perPage: '10', sort: 'name', filters, ...search })}`;
+    };
+
+    async function openProduct(page: Page, name: string) {
+        await rowLink(page, name).click();
+        await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    }
+
+    /** Holds the product list requests, or those that match, until the returned function is called. */
+    async function holdProductList(page: Page, matches: (request: Request) => boolean = () => true) {
+        let release = () => {};
+        const released = new Promise<void>(resolve => (release = resolve));
+        await page.route('**/admin-api**', async route => {
+            if (isProductList(route.request()) && matches(route.request())) await released;
+            await route.fallback();
+        });
+        return release;
+    }
+
+    async function refresh(page: Page) {
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await page.getByTestId('dt-refresh-button').click();
+    }
+
+    /** Reports whether any frame showed `label` in `selector` together with a row of the list. */
+    async function watchRowsUnder(page: Page, selector: string, label: string) {
+        const watch = await page.evaluateHandle(
+            ([target, text]) => {
+                const state = { switched: false, rows: false };
+                const check = () => {
+                    if (document.querySelector(target)?.textContent?.includes(text)) {
+                        state.switched = true;
+                        state.rows ||= !!document.querySelector('[data-slot="data-table-row-link"]');
+                    }
+                };
+                new MutationObserver(check).observe(document.body, {
+                    subtree: true,
+                    childList: true,
+                    characterData: true,
+                });
+                return state;
+            },
+            [selector, label],
+        );
+        return () => watch.jsonValue();
+    }
+
+    test('restores search, sort, page, scroll and row focus from the cache', async ({ browser }) => {
+        await withProducts(browser, async ({ page, prefix, name }) => {
+            await page.setViewportSize({ width: 1280, height: 420 });
+            await page.goto('/products?perPage=10&sort=name');
+            const search = page.getByRole('textbox', { name: 'Search products...' });
+            await search.fill(prefix);
+            await expect(page).toHaveURL(url => url.searchParams.get('search') === prefix);
+            await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
+            await page.getByRole('button', { name: 'Go to next page' }).click();
+            await expect(rowLinks(page)).toHaveText([name(11), name(12), name(13), name(14)]);
+
+            await rowLink(page, name(14)).scrollIntoViewIfNeeded();
+            // The router saves the scroll position at most every 100 ms
+            await page.waitForTimeout(300);
+            const before = { url: page.url(), scroll: await scrollTop(page) };
+            expect(before.scroll).toBeGreaterThan(0);
+            await openProduct(page, name(14));
+
+            const release = await holdProductList(page);
+            await page.goBack();
+            await expect(rowLink(page, name(14))).toBeFocused();
+            await expect(rowLinks(page)).toHaveText([name(11), name(12), name(13), name(14)]);
+            await expect(page.locator('main [data-slot="skeleton"], main [data-skeleton]')).toHaveCount(0);
+            await expect(search).toHaveValue(prefix);
+            expect(page.url()).toBe(before.url);
+            expect(await scrollTop(page)).toBe(before.scroll);
+
+            const refreshed = page.waitForResponse(response => isProductList(response.request()));
+            release();
+            await refreshed;
+            await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
+            await expect(rowLink(page, name(14))).toBeFocused();
+            expect(await scrollTop(page)).toBe(before.scroll);
+        });
+    });
+
+    test('does not take the focus that the user moved, and gives none to a new visit', async ({
+        browser,
+    }) => {
+        await withProducts(browser, async ({ page, prefix, name }) => {
+            await page.goto(listUrl(prefix));
+            await openProduct(page, name(3));
+            const release = await holdProductList(page);
+            await page.goBack();
+            await expect(rowLink(page, name(3))).toBeFocused();
+            const search = page.getByRole('textbox', { name: 'Search products...' });
+            await search.focus();
+            release();
+            await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
+            await expect(search).toBeFocused();
+
+            await openProduct(page, name(3));
+            await page.locator('[data-slot="sidebar"] a[href$="/products"]').first().click();
+            await expect(rowLinks(page).first()).toBeVisible();
+            await expect(page.locator('tbody [data-slot="data-table-row-link"]:focus')).toHaveCount(0);
+        });
+    });
+
+    test('shows a saved edit, and offers a retry when the refresh fails', async ({ browser }) => {
+        await withProducts(browser, async ({ page, prefix, name }) => {
+            await page.goto(listUrl(prefix));
+            await openProduct(page, name(2));
+            const edited = `${name(2)} edited`;
+            await page.getByRole('textbox', { name: 'Product name' }).fill(edited);
+            await page.getByRole('button', { name: 'Update' }).click();
+            await expect(page.getByRole('heading', { level: 1, name: edited, exact: true })).toBeVisible();
+
+            let failing = true;
+            await page.route('**/admin-api**', route =>
+                failing && isProductList(route.request())
+                    ? route.fulfill({ json: { data: null, errors: [{ message: 'Refused by the test' }] } })
+                    : route.fallback(),
+            );
+            await page.goBack();
+            const warning = page.getByText("We couldn't refresh this list. Showing the previous results.");
+            await expect(warning).toBeVisible();
+            await expect(rowLinks(page)).toHaveCount(10);
+            await expect(rowLink(page, name(2))).toBeFocused();
+
+            failing = false;
+            await page.getByRole('button', { name: 'Retry' }).click();
+            await expect(warning).toBeHidden();
+            await expect(rowLink(page, edited)).toBeVisible();
+        });
+    });
+
+    test('focuses the row that took the place of a product that left the list', async ({ browser }) => {
+        await withProducts(browser, async ({ page, prefix, name }) => {
+            await page.goto(listUrl(prefix));
+            await openProduct(page, name(4));
+            await page.getByRole('textbox', { name: 'Product name' }).fill(`Moved ${Date.now()}`);
+            await page.getByRole('button', { name: 'Update' }).click();
+            await expect(page.getByRole('heading', { level: 1, name: /^Moved/ })).toBeVisible();
+
+            await page.goBack();
+            await expect(rowLink(page, name(4))).toHaveCount(0);
+            await expect(rowLinks(page).nth(3)).toHaveText(name(5));
+            await expect(rowLinks(page).nth(3)).toBeFocused();
+        });
+    });
+
+    test('shows no rows of the Store or the language that was active before', async ({ browser }) => {
+        await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
+            const { globalSettings } = await fixtures.gql(`query { globalSettings { availableLanguages } }`);
+            const languages: string[] = globalSettings.availableLanguages;
+            const setLanguages = (availableLanguages: string[]) =>
+                fixtures.gql(
+                    `mutation ($input: UpdateGlobalSettingsInput!) {
+                        updateGlobalSettings(input: $input) { __typename }
+                    }`,
+                    { input: { availableLanguages } },
+                );
+            const storeCode = `${prefix.toLowerCase().replace(' ', '-')}-store`;
+            await fixtures.createStore(storeCode);
+            await setLanguages([...new Set([...languages, 'de', 'fr'])]);
+
+            const language = page.getByTestId('content-language-menu');
+            const switchLanguage = async (code: string, label: string) => {
+                await language.click();
+                await page.getByRole('menuitem', { name: new RegExp(`^${code}`) }).click();
+                await expect(language).toContainText(label);
+            };
+            const switcher = page.getByTestId('scope-switcher');
+            const switchToStore = async () => {
+                await switcher.getByRole('button').first().click();
+                await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
+                await page.getByRole('menuitem', { name: storeCode }).first().click();
+                await expect(switcher).toContainText(storeCode);
+            };
+            const skeletons = page.locator('tbody [data-slot="skeleton"]');
+            const languageOf = (request: Request) => new URL(request.url()).searchParams.get('languageCode');
+            const storeOf = (request: Request) => request.headers()['vendure-store'];
+
+            try {
+                // On Back, after a switch on the product page
+                await page.goto(listUrl(prefix));
+                await openProduct(page, name(1));
+                await switchLanguage('DE', 'German');
+                let release = await holdProductList(page);
+                await page.goBack();
+                await expect(skeletons.first()).toBeVisible();
+                await expect(rowLinks(page)).toHaveCount(0);
+                const reply = page.waitForResponse(response => isProductList(response.request()));
+                release();
+                expect(languageOf((await reply).request())).toBe('de');
+                await expect(rowLink(page, name(1))).toBeVisible();
+
+                // While the list is open
+                release = await holdProductList(page, request => languageOf(request) === 'fr');
+                const inFrench = await watchRowsUnder(
+                    page,
+                    '[data-testid="content-language-menu"]',
+                    'French',
+                );
+                await switchLanguage('FR', 'French');
+                await expect(skeletons.first()).toBeVisible();
+                expect(await inFrench()).toEqual({ switched: true, rows: false });
+                release();
+                await expect(rowLink(page, name(1))).toBeVisible();
+
+                // A late reply for All Stores comes after the switch to the Store, which has no products
+                release = await holdProductList(page, request => !storeOf(request));
+                const late = page.waitForResponse(
+                    response => isProductList(response.request()) && !storeOf(response.request()),
+                );
+                await refresh(page);
+                const inStore = await watchRowsUnder(page, '[data-testid="scope-switcher"]', storeCode);
+                await switchToStore();
+                await expect(skeletons).toHaveCount(0);
+                await expect(rowLinks(page)).toHaveCount(0);
+                release();
+                await (await late).finished();
+                // The page handles the late reply before the reply of a request that it sends now
+                const refreshed = page.waitForResponse(
+                    response => isProductList(response.request()) && !!storeOf(response.request()),
+                );
+                await refresh(page);
+                await (await refreshed).finished();
+                await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
+                await expect(rowLinks(page)).toHaveCount(0);
+                expect(await inStore()).toEqual({ switched: true, rows: false });
+            } finally {
+                await setLanguages(languages);
+            }
+        });
+    });
+
+    test('asks for the rows of its own Store and language after another tab picked others', async ({
+        browser,
+    }) => {
+        await withProducts(browser, async ({ page, prefix, name }) => {
+            await page.goto(listUrl(prefix));
+            await expect(rowLink(page, name(1))).toBeVisible();
+            // Another tab writes both to the localStorage that the tabs share
+            await page.evaluate(() => {
+                const settings = JSON.parse(localStorage.getItem('vendure-user-settings') ?? '{}');
+                localStorage.setItem(
+                    'vendure-user-settings',
+                    JSON.stringify({ ...settings, contentLanguage: 'de' }),
+                );
+                localStorage.setItem(
+                    'vendure-active-scope',
+                    JSON.stringify({ kind: 'STORE', storeId: '999' }),
+                );
+            });
+            const reply = page.waitForResponse(response => isProductList(response.request()));
+            await refresh(page);
+            const request = (await reply).request();
+            expect(new URL(request.url()).searchParams.get('languageCode')).toBe('en');
+            const headers = Object.keys(request.headers());
+            expect(headers).not.toContain('vendure-store');
+            expect(headers.filter(header => header.startsWith('x-vendure-dashboard'))).toEqual([]);
+            await expect(rowLinks(page)).toHaveCount(10);
+        });
+    });
+
+    test('shows no rows of all Stores after a Store is picked on the product page', async ({ browser }) => {
+        await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
+            const storeCode = `${prefix.toLowerCase().replace(' ', '-')}-store`;
+            await fixtures.createStore(storeCode);
+            await page.goto(listUrl(prefix));
+            await expect(rowLinks(page)).toHaveCount(10);
+            const allStoresUrl = page.url();
+            await openProduct(page, name(1));
+
+            const busy = page.locator('tbody[aria-busy="true"]');
+            const expectNoRowsWhileHeld = async (open: () => Promise<unknown>, url: string | RegExp) => {
+                const release = await holdProductList(page);
+                await open();
+                await expect(page).toHaveURL(url);
+                await expect(busy).toHaveCount(1);
+                await expect(rowLinks(page)).toHaveCount(0);
+                release();
+                await expect(busy).toHaveCount(0);
+                await expect(rowLinks(page)).toHaveCount(0);
+            };
+
+            // The switch leaves the product page and opens the list
+            await expectNoRowsWhileHeld(async () => {
+                const switcher = page.getByTestId('scope-switcher');
+                await switcher.getByRole('button').first().click();
+                await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCode);
+                await page.getByRole('menuitem', { name: storeCode }).first().click();
+                await expect(switcher).toContainText(storeCode);
+            }, /\/products\?/);
+            // Back past the product, to the list whose rows of all Stores are in the cache
+            await expectNoRowsWhileHeld(() => page.evaluate(() => history.go(-2)), allStoresUrl);
+        });
     });
 });

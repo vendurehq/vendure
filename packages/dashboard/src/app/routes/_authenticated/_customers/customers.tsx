@@ -6,6 +6,7 @@ import { NoCustomersIllustration } from '@/vdb/components/ui/illustrations.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
@@ -44,6 +45,8 @@ function CustomerListPage() {
                     : {};
             }}
             route={Route}
+            // Users search for names, email addresses and phone numbers, so not in the URL
+            restoreOnBack={{ searchInUrl: false }}
             customizeColumns={{
                 emailAddress: {
                     meta: { width: '15rem' },
@@ -65,8 +68,8 @@ function CustomerListPage() {
                         return (
                             <div className="flex flex-wrap gap-1">
                                 {row.original.groups?.map(g => (
-                                    <Badge variant="default" key={g.id}>
-                                        {g.name}
+                                    <Badge variant="default" key={g.id} className="max-w-full">
+                                        <span className="truncate">{g.name}</span>
                                     </Badge>
                                 ))}
                             </div>
@@ -78,12 +81,13 @@ function CustomerListPage() {
                 name: {
                     id: 'name',
                     meta: {
-                        dependencies: ['id', 'firstName', 'lastName'],
+                        dependencies: ['id', 'firstName', 'lastName', 'emailAddress'],
                     },
                     header: () => <Trans>Name</Trans>,
                     cell: ({ row }) => {
-                        const value = `${row.original.firstName} ${row.original.lastName}`;
-                        return <DetailPageButton id={row.original.id} label={value} />;
+                        return (
+                            <DetailPageButton id={row.original.id} label={getCustomerName(row.original)} />
+                        );
                     },
                 },
             }}

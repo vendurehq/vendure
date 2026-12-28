@@ -1,0 +1,4 @@
+// The entry point `@vendure/core/upgrade`. The package has no exports map, so Node resolves the
+// subpath to this file, which has no extension so that both `require()` and an ES module `import`
+// find it. Node loads it as CommonJS. Its types are mapped by `typesVersions` in package.json.
+module.exports = require('./dist/upgrade.js');

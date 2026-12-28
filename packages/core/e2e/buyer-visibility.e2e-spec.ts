@@ -35,24 +35,11 @@ import {
     removeItemFromOrderDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
+    getPurchasableDocument,
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
-
-const getPurchasableDocument = graphql(`
-    query GetPurchasableForBuyerVisibility($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                purchasable {
-                    isPurchasable
-                    reason
-                }
-            }
-        }
-    }
-`);
 
 const getOptionGroupsDocument = graphql(`
     query GetOptionGroupsForBuyerVisibility($id: ID!) {
@@ -155,8 +142,8 @@ describe('Buyer visibility', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
         [companyA, other] = customers.items.map(c => ({ id: c.id, email: c.emailAddress }));
         const { createCustomerGroup: groupA } = await adminClient.query(createCustomerGroupDocument, {
@@ -282,7 +269,9 @@ describe('Buyer visibility', () => {
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
 
             await adminClient.query(setCatalogDocument, {
                 input: {
@@ -1074,7 +1063,7 @@ describe('Buyer visibility', () => {
                 defaultTaxZoneId: 'T_1',
             });
             await listProductsInStores(adminClient, [LAPTOP], [storeId]);
-            adminClient.setChannelToken('store-b-token');
+            adminClient.setSalesChannelToken('store-b-token');
             await adminClient.query(setCatalogDocument, {
                 input: {
                     name: 'CA in B',
@@ -1092,7 +1081,7 @@ describe('Buyer visibility', () => {
             expect(hidden.addItemToDraftOrder).toMatchObject({ reason: 'NOT_VISIBLE_TO_BUYER' });
             const visible = await adminClient.query(draftItemDocument, { orderId, id: 'T_1' });
             expect(visible.addItemToDraftOrder).toEqual({ __typename: 'Order' });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it('does not add a hidden variant in the Shop API or to a draft order', async () => {
@@ -1134,7 +1123,9 @@ describe('Buyer visibility', () => {
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
             const blocked = await shopClient.query(checkoutDocument, { state: 'ArrangingPayment' });
             expect(blocked.transitionOrderToState).toMatchObject({
                 lines: [{ productVariantId: 'T_6', reason: 'UNAVAILABLE' }],

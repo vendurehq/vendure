@@ -1,7 +1,7 @@
 import { graphql } from '@/vdb/graphql/graphql.js';
 
 export const productStoreListingsDocument = graphql(`
-    query ProductStoreListings($productId: ID!, $options: StoreListingListOptions) {
+    query ProductStoreListings($productId: ID!, $options: StoreListOptions) {
         productStoreListings(productId: $productId, options: $options) {
             items {
                 productId
@@ -22,7 +22,7 @@ export const productStoreListingsDocument = graphql(`
 `);
 
 export const productVariantStoreListingsDocument = graphql(`
-    query ProductVariantStoreListings($productVariantId: ID!, $options: StoreListingListOptions) {
+    query ProductVariantStoreListings($productVariantId: ID!, $options: StoreListOptions) {
         productVariantStoreListings(productVariantId: $productVariantId, options: $options) {
             items {
                 productVariantId

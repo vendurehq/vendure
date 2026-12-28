@@ -141,8 +141,8 @@ describe('JobQueue', () => {
         expect(cancelJob.settledAt).not.toBeNull();
 
         const jobs2 = await getJobsInTestQueue(JobState.CANCELLED);
-        expect(jobs.items.length).toBe(1);
-        expect(jobs.items[0].id).toBe(jobId);
+        expect(jobs2.items.length).toBe(1);
+        expect(jobs2.items[0].id).toBe(jobId);
 
         PluginWithJobQueue.jobSubject.next();
     });

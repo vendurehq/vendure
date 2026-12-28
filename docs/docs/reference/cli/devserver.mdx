@@ -21,6 +21,7 @@ vendure devserver logs [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--since <since>` | string | Only lines since a duration ago, such as 15m or 2h, or since an ISO 8601 instant. |
 | `--request <request>` | string | Only lines of the request with this ID. |
 | `--min-severity <min-severity>` | `"error"` or `"warn"` or `"info"` or `"verbose"` or `"debug"` | Only lines at this level or a more severe one: error, warn, info, verbose, debug. |
@@ -61,6 +62,7 @@ vendure devserver start [target] [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `[target]`, `--target <target>` | `"all"` or `"server"` | What to run: all, or the server only (default: all). |
 | `--wait`, `--no-wait` | boolean | Wait until the run is ready or failed, instead of returning once it has started. Defaults to true, or false when called as an MCP tool. |
 | `--timeout <timeout>` | number | How many seconds to wait. Defaults to 120, or 30 when called as an MCP tool. |
@@ -96,11 +98,17 @@ vendure devserver start server --timeout 60
 Show the status, URLs and last error of the vendure dev run serving this project.
 
 ```bash
-vendure devserver status
+vendure devserver status [options]
 ```
 
 - **Behavior:** `readonly`. Read-only. It changes nothing.
 - **Developer MCP tool:** `devserver_status`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 
 ### Output
 
@@ -131,11 +139,17 @@ vendure devserver status --json
 Stop the vendure dev run serving this project.
 
 ```bash
-vendure devserver stop
+vendure devserver stop [options]
 ```
 
 - **Behavior:** `mutating`. Changes files, the database or the dev server.
 - **Developer MCP tool:** `devserver_stop`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 
 ### Output
 
@@ -172,6 +186,7 @@ vendure devserver wait [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--until <until>` | `"ready"` | The status to wait for (default: ready). |
 | `--timeout <timeout>` | number | How many seconds to wait. Defaults to 120, or 30 when called as an MCP tool. |
 | `--after-restarts <after-restarts>` | number | Count ready or failed only once the run has restarted this many times. Pass the restarts that status reported before an edit plus 1 to wait for the restart it causes. |

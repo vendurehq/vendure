@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '../config/logger/vendure-logger';
 import {
     OWNER_CHECK_PLACEHOLDER,
-    registerOwnedEntity,
+    registerOwnedVia,
+    registerScopedEntity,
     registerScopeKeyColumn,
-} from '../entity/owner/owner-registry';
+} from '../entity/scoped-entity-registry';
 
 import {
     alignOwnerMetadata,
@@ -13,6 +14,7 @@ import {
     buildScopeKeyExpression,
     createMissingOwnerChecks,
     findForbiddenScopeKeyForeignKey,
+    findOwnedViaError,
     getMissingOwnerCheckQueries,
     getMysqlCheckSupport,
 } from './owner-metadata';
@@ -66,6 +68,67 @@ describe('buildScopeKeyExpression()', () => {
                 "COALESCE(CAST(`sellerId` AS CHAR), '')",
             );
         }
+    });
+});
+
+describe('findOwnedViaError()', () => {
+    class Brand {}
+    class Shop {}
+    class BrandLogo {}
+    registerOwnedVia(BrandLogo, { entity: () => Brand, relation: 'brand' });
+
+    function metadata(
+        options: { target?: unknown; relationType?: string; relatesTo?: unknown; columns?: string[] } = {},
+    ) {
+        const relatesTo = options.relatesTo ?? Brand;
+        const columns = options.columns ?? ['brandId'];
+        return {
+            name: 'BrandLogo',
+            target: options.target ?? BrandLogo,
+            relations: [
+                {
+                    propertyName: 'brand',
+                    relationType: options.relationType ?? 'many-to-one',
+                    inverseEntityMetadata: {
+                        name: (relatesTo as any).name,
+                        inheritanceTree: [relatesTo],
+                    },
+                },
+            ],
+            findColumnsWithPropertyPath: (path: string) => (columns.includes(path) ? [{}] : []),
+        } as any;
+    }
+
+    it('accepts a declaration which matches the metadata', () => {
+        expect(findOwnedViaError(metadata())).toBeUndefined();
+    });
+
+    it('ignores an entity without a declaration', () => {
+        expect(findOwnedViaError(metadata({ target: Brand }))).toBeUndefined();
+    });
+
+    it('rejects a misspelled relation', () => {
+        class MisspelledLogo {}
+        registerOwnedVia(MisspelledLogo, { entity: () => Brand, relation: 'brnad' });
+        expect(findOwnedViaError({ ...metadata({ target: MisspelledLogo }), name: 'MisspelledLogo' })).toBe(
+            'MisspelledLogo is declared with @OwnedVia(() => Brand, \'brnad\'), but it has no relation "brnad".',
+        );
+    });
+
+    it('rejects a relation to another entity', () => {
+        expect(findOwnedViaError(metadata({ relatesTo: Shop }))).toBe(
+            'BrandLogo is declared with @OwnedVia(() => Brand, \'brand\'), but "brand" relates to Shop.',
+        );
+    });
+
+    it('rejects a relation which is not many-to-one', () => {
+        expect(findOwnedViaError(metadata({ relationType: 'one-to-one' }))).toMatch(
+            /"brand" is a one-to-one relation, not many-to-one/,
+        );
+    });
+
+    it('rejects a relation without a foreign key column', () => {
+        expect(findOwnedViaError(metadata({ columns: [] }))).toMatch(/it has no "brandId" column/);
     });
 });
 
@@ -133,7 +196,7 @@ describe('getMysqlCheckSupport()', () => {
 
 class FakeOwned {}
 class FakeOwnedChild extends FakeOwned {}
-registerOwnedEntity(FakeOwned);
+registerScopedEntity('owned', FakeOwned);
 
 const snake = (name: string) => name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 

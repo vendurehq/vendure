@@ -9,6 +9,7 @@ import { Column, Index, IsNull } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { Logger } from '../../config/logger/vendure-logger';
+import { isPostgresDialect } from '../../connection/database-type';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -416,7 +417,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         }
         this.indexColumnsAdded = true;
         Index(['marketId', 'price'])(SearchPrice);
-        if (dbType === 'postgres' || dbType === 'aurora-postgres' || dbType === 'cockroachdb') {
+        if (isPostgresDialect(dbType)) {
             Column({ type: 'tsvector', nullable: true, select: false })(new SearchItem(), 'tsv');
             // The PostgresSearchStrategy creates the GIN text index on init. It is registered so that
             // synchronize and generated migrations leave it in place.

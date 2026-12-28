@@ -446,7 +446,7 @@ export class McpOauthService {
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
             salesChannelToken = defaultSalesChannel.token;
         } else if (apiType === 'shop') {
-            const { items } = await this.storeService.findCovered(adminCtx, {
+            const { items } = await this.storeService.findAll(adminCtx, {
                 take: 1,
                 sort: { id: SortOrder.ASC },
             });

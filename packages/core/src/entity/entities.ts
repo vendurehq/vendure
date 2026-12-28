@@ -7,16 +7,6 @@ import { Asset } from './asset/asset.entity';
 import { AuthenticationMethod } from './authentication-method/authentication-method.entity';
 import { ExternalAuthenticationMethod } from './authentication-method/external-authentication-method.entity';
 import { NativeAuthenticationMethod } from './authentication-method/native-authentication-method.entity';
-import {
-    AssetStore,
-    CollectionStore,
-    FacetStore,
-    FacetValueStore,
-    ProductOptionStore,
-    ProductOptionGroupStore,
-    ProductStore,
-    StockLocationStore,
-} from './channel-assignment/channel-assignment.entities';
 import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
@@ -90,6 +80,16 @@ import { Sale } from './stock-movement/sale.entity';
 import { StockAdjustment } from './stock-movement/stock-adjustment.entity';
 import { StockMovement } from './stock-movement/stock-movement.entity';
 import { StockReservation } from './stock-reservation/stock-reservation.entity';
+import {
+    AssetStore,
+    CollectionStore,
+    FacetStore,
+    FacetValueStore,
+    ProductOptionStore,
+    ProductOptionGroupStore,
+    ProductStore,
+    StockLocationStore,
+} from './store-assignment/store-assignment.entities';
 import { Store } from './store/store.entity';
 import { Surcharge } from './surcharge/surcharge.entity';
 import { Tag } from './tag/tag.entity';

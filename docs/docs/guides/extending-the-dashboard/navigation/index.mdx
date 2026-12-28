@@ -4,7 +4,7 @@ metaTitle: 'Dashboard Navigation and Sidebar Configuration in Vendure'
 metaDescription: 'Configure sidebar navigation sections, menu items, ordering, placement, unauthenticated routes, and Lucide icons in the Vendure Dashboard.'
 ---
 
-The dashboard provides a flexible navigation system that allows you to add custom navigation sections and menu items. Navigation items are organized into sections that can be placed in either the "Platform" (top) or "Administration" (bottom) areas of the sidebar.
+The dashboard provides a flexible navigation system that allows you to add custom navigation sections and menu items. Navigation items are organized into sections that can be placed in either the main level (top) or the Settings level (bottom) of the sidebar.
 
 ## Adding Navigation Items to Existing Sections
 
@@ -76,15 +76,15 @@ defineDashboardExtension({
             id: 'content-management',
             title: 'Content',
             icon: FileTextIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 350, // After Customers (300), before Products (400)
         },
         {
             id: 'integrations',
             title: 'Integrations',
             icon: SettingsIcon,
-            placement: 'bottom', // Administration area
-            order: 150, // Between System (100) and Settings (200)
+            placement: 'bottom', // A group of the Settings level
+            order: 150, // Between Settings (100) and System (200)
         },
     ],
     routes: [
@@ -127,8 +127,29 @@ The sidebar draws each section from the items the current administrator may see:
 
 The navigation sidebar is divided into two areas:
 
-- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Orders, Customers, etc.)
-- **Bottom Placement (`'bottom'`)**: The "Administration" area for system and configuration sections (System, Settings)
+- **Top Placement (`'top'`)**: The main level, for daily work (Home, Orders, Customers, Products, etc.)
+- **Bottom Placement (`'bottom'`)**: The Settings level, for configuration and system pages (Settings, System)
+
+The main level shows one **Settings** entry for every `'bottom'` entry. It opens the first Settings page the
+administrator may see, and the Settings level slides in over the main level, with a Back row at the top. G S opens
+Settings from the keyboard. In the collapsed sidebar, the Settings entry opens a flyout with every Settings page.
+
+### How the Settings level groups pages
+
+The Settings level draws the `'bottom'` entries in groups. This is drawing only: the sections and items keep their
+ids, so `navSections` functions, the command palette and the breadcrumbs work as before.
+
+- **The built-in `settings` section** is split into Store (Stores, Markets, Sales Channels, Customer pools), Selling
+  (payment and shipping methods, stock locations, taxes, zones, countries) and Organization (Administrators, Roles,
+  Sellers, Global Settings).
+- **Every other section with several items**, such as `system` or a section of your plugin, is one group titled
+  after the section, in section order. The sidebar counts the items you register, so a page keeps its group for an
+  administrator who may see only that page.
+- **More**, the last group, holds items you add to the `settings` section, sections with one item, and `'bottom'`
+  items without a section.
+
+A `shortcut` on a `'bottom'` item works from every page. Its key shows in the command palette, not in the sidebar:
+holding G shows the main level. The key `s` is reserved for Settings.
 
 ### Placement Examples
 
@@ -139,14 +160,14 @@ defineDashboardExtension({
             id: 'reports',
             title: 'Reports',
             icon: BarChartIcon,
-            placement: 'top', // Appears in Platform area
+            placement: 'top', // Appears in the main level
             order: 150, // Positioned within top sections
         },
         {
             id: 'integrations',
             title: 'Integrations',
             icon: PlugIcon,
-            placement: 'bottom', // Appears in Administration area
+            placement: 'bottom', // A group of the Settings level
             order: 150, // Positioned within bottom sections
         },
     ],
@@ -165,7 +186,7 @@ Order values are scoped within each placement area. This means:
 
 ### Default Top-Level Orders
 
-**Top Placement (Platform):**
+**Top Placement (main level):**
 
 - Insights: 100
 - Orders (`sales`): 200
@@ -173,7 +194,7 @@ Order values are scoped within each placement area. This means:
 - Products (`catalog`): 400
 - Marketing: 500
 
-**Bottom Placement (Administration):**
+**Bottom Placement (Settings level):**
 
 - Settings: 100
 - System: 200
@@ -423,9 +444,74 @@ Each entry sets exactly one of `url` (the page it opens) and `onSelect` (the act
 
 The title, the group heading and the keywords are passed through the Dashboard's translations, like nav menu titles.
 
+A search finds pages and entries by their title, keywords and group heading, in the language of the administrator. Each word of the search must start a word of these texts, in any order: "ship meth" finds "Shipping Methods". A search word of three or more characters can also be a part of a word of the title or of a keyword. Case and accents do not matter. The best match comes first. Add `keywords` for abbreviations and other names of an entry.
+
+### Live search results
+
+Use `commandPaletteSources` when the entries are not known in advance, for example to find records on the server. The palette calls the `search` function of each source and lists the results after its pages:
+
+```tsx title="src/plugins/reviews/dashboard/index.tsx"
+import { api, defineDashboardExtension } from '@vendure/dashboard';
+import { Star } from 'lucide-react';
+
+import { reviewSearchDocument } from './reviews.graphql';
+import { getRecentReviews, storeRecentReview } from './recent-reviews';
+
+defineDashboardExtension({
+    commandPaletteSources: [
+        {
+            id: 'reviews',
+            title: 'Reviews',
+            requiresPermission: 'ReadCatalog',
+            // Optional: lets the administrator narrow the results
+            filter: {
+                label: 'Review state',
+                options: [
+                    { value: 'pending', label: 'Pending' },
+                    { value: 'approved', label: 'Approved' },
+                ],
+            },
+            search: async ({ search, filter }) => {
+                if (!search && !filter) {
+                    return [{ title: 'Recent reviews', items: getRecentReviews() }];
+                }
+                const { productReviews } = await api.query(reviewSearchDocument, { search, state: filter });
+                return [
+                    {
+                        items: productReviews.items.map(review => ({
+                            id: review.id,
+                            title: review.summary,
+                            description: review.authorName,
+                            icon: Star,
+                            url: `/reviews/${review.id}`,
+                        })),
+                    },
+                ];
+            },
+            onEntrySelected: entry => storeRecentReview(entry),
+            // Optional: lists the recent reviews above the pages
+            abovePagesWithoutSearch: true,
+        },
+    ],
+});
+```
+
+- **`search`**: returns groups of entries. It runs with an empty text when the palette opens, and then a moment after the last keystroke. Return an empty array for an empty text to show nothing. The palette does not filter or sort the results again. Pass the `signal` it receives to `fetch` to cancel a request whose result is no longer needed; the palette ignores such a result in any case.
+- **`filter`**: a row of options above the results. The palette adds "All" in front. While another option is picked, the palette shows only the results of this source. `options` can be a function, which runs each time the palette opens. Use a function when other extensions can add options.
+- **`onEntrySelected`**: runs when the administrator picks an entry, before the entry opens. Use it to store recent items.
+- **`abovePagesWithoutSearch`**: lists the entries for an empty text above the pages, and selects the first of them when the palette opens. When it opens, the palette waits up to 200 ms for these entries before it draws the list. Entries that arrive later are listed below the pages, so that the pages do not move. Read recent items from the browser's storage rather than from the server. The palette calls `search` with an empty text once for each opening, and shows the same entries again when the administrator clears the search.
+- **`hideNoResults`**: use it for a source that often has no match. The palette then shows no placeholder rows for the source while a typed search loads, and no "No results" row when the search has no match. The results appear when they arrive, and the error state is still shown. While nothing else is listed and such a source still loads, the palette shows "Searching…" and announces it to screen readers; "No results for …" follows when all sources have answered. An empty search still shows the loading state. While an option of the source's `filter` is picked, all states are shown.
+- **`requiresPermission`**: works as for `commandPaletteItems`. The palette never calls `search` for an administrator without the permission.
+
+An entry sets exactly one of `url` and `onSelect`, like an entry of `commandPaletteItems`. It can also have a `description` at the end of the row, and an `icon` or a `thumbnail` (the URL of a small image). Give each entry an `id` that is unique within its group.
+
+Each source shows its own loading, empty and error state (see `hideNoResults` for the exceptions), and an error offers a retry. A slow or failing source does not affect the pages or the other sources.
+
+The titles of the source and its groups and the labels of the filter are passed through the Dashboard's translations. The titles and descriptions of the entries are shown as they are.
+
 ### Opening the palette from your own component
 
-The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
+The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K (Ctrl+K on Windows and Linux) on every page. The shortcut does nothing while another dialog is open. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
@@ -450,6 +536,38 @@ defineDashboardExtension({
     ],
 });
 ```
+
+## Keyboard Shortcuts
+
+An administrator can hold G and press a letter to open a page. The keys show in the sidebar while G is held. Set `shortcut` on a `navMenuItem` to give your page a letter or a digit:
+
+```tsx title="src/plugins/reviews/dashboard/index.tsx"
+import { defineDashboardExtension } from '@vendure/dashboard';
+
+import { ReviewListPage } from './review-list-page';
+
+defineDashboardExtension({
+    routes: [
+        {
+            path: '/reviews',
+            component: () => <ReviewListPage />,
+            navMenuItem: {
+                sectionId: 'catalog',
+                id: 'reviews',
+                title: 'Reviews',
+                // Hold G, then press R
+                shortcut: 'r',
+            },
+        },
+    ],
+});
+```
+
+- **Reserved keys**: the built-in pages keep A, C, D, M, O, P and S, and G starts the shortcut. An extension cannot take these keys.
+- **Collisions**: when two extensions use the same key, neither shortcut works. Both pages stay in the menu and in the command palette. Development reports an error with both ids.
+- **Permissions**: a page that the administrator cannot see has no shortcut.
+
+The shortcuts do not start in a text field or while a dialog is open. The administrator can press `?`, or select **Keyboard shortcuts** in the user menu or the command palette, to list the shortcuts. The same dialog has the **Single-key shortcuts** setting, which turns off `?` and the G shortcuts for that administrator. The Dashboard then hides their key hints. ⌘K still works.
 
 ## Unauthenticated Routes
 
@@ -498,14 +616,14 @@ defineDashboardExtension({
             id: 'content',
             title: 'Content',
             icon: FileTextIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 250, // Between Orders (200) and Customers (300)
         },
         {
             id: 'media',
             title: 'Media',
             icon: ImageIcon,
-            placement: 'top', // Platform area
+            placement: 'top', // Main level
             order: 275, // After Content section
         },
     ],

@@ -4,12 +4,12 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import type { TransactionalConnection } from '../../../connection/transactional-connection';
+import type { EntityOwner } from '../../../connection/types';
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import {
     applyStoreLinkVisibility,
     getStoreLinkVisibility,
     StoreLinkVisibility,
-    StoreLinkVisibilityScope,
 } from '../store-link/store-link-visibility';
 
 /**
@@ -26,10 +26,7 @@ export type CustomerVisibility = StoreLinkVisibility;
  *
  * @internal
  */
-export function getCustomerVisibility(
-    ctx: RequestContext,
-    scope?: StoreLinkVisibilityScope,
-): CustomerVisibility {
+export function getCustomerVisibility(ctx: RequestContext, scope?: EntityOwner['kind']): CustomerVisibility {
     return getStoreLinkVisibility(ctx, Permission.ReadPoolCustomers, scope);
 }
 

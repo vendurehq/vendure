@@ -1,0 +1,19 @@
+---
+title: "IsPostgresDialect"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/connection/database-type.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
+
+Whether the driver takes the Postgres dialect of SQL: [isPostgresDatabase](/reference/typescript-api/data-access/is-postgres-database#ispostgresdatabase) and
+CockroachDB. Use it only to choose SQL syntax, not to decide behaviour that depends on the
+database engine.
+
+```ts title="Signature"
+function isPostgresDialect(type: DriverName): boolean
+```
+Parameters
+
+### type
+
+<MemberInfo kind="parameter" type={`DriverName`} />
+

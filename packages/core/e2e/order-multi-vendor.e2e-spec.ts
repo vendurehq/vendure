@@ -1,8 +1,16 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+// AggregateError is part of ES2021, which the compiler libs of the package do not include
+/// <reference lib="es2021.promise" />
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { ErrorCode, ListingStatus, OrderType, Permission } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    ErrorCode,
+    ListingStatus,
+    OrderType,
+    Permission,
+} from '@vendure/common/lib/generated-types';
 import {
     Injector,
     Logger,
@@ -12,6 +20,7 @@ import {
     OrderService,
     OrderState,
     OrderStateTransitionError,
+    PaymentMethod,
     PriceList,
     RequestContext,
     RequestContextService,
@@ -23,6 +32,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -30,7 +40,6 @@ import {
 import { multivendorOrderProcess } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-process';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -60,7 +69,7 @@ import {
 import { setListingStatusDocument } from './utils/marketplace-fixture';
 import { globalScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
-
+import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
         minPrice: number;
@@ -68,7 +77,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
     }
 }
 
-const GET_VARIANT_OFFERS = gql`
+const GET_VARIANT_OFFERS = graphql(`
     query ($id: ID!) {
         productVariant(id: $id) {
             id
@@ -79,7 +88,7 @@ const GET_VARIANT_OFFERS = gql`
             }
         }
     }
-`;
+`);
 
 const listingsDocument = graphql(`
     query MultivendorListings($options: ListingListOptions) {
@@ -140,9 +149,6 @@ const customerOrderTreeDocument = graphql(`
         }
     }
 `);
-
-// registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
-const sellerInput = (input: object) => input as never;
 
 describe('Multi-vendor orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -258,9 +264,12 @@ describe('Multi-vendor orders', () => {
         ]);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [
-                eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
-                eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id },
+                {
+                    shippingMethodId: eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!
+                        .id,
+                },
             ],
         });
 
@@ -308,6 +317,43 @@ describe('Multi-vendor orders', () => {
         expect(order?.lines.map(l => l.sellerId)).toEqual([bobsParts.sellerId, alicesWares.sellerId]);
     });
 
+    it('offers a seller Order the payment methods restricted to the Market and SalesChannel of its aggregate', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const aggregate = await connection
+            .getRepository(Order)
+            .findOneOrFail({ where: { id: toNumericId(orderId) }, relations: { sellerOrders: true } });
+        const [sellerOrder] = aggregate.sellerOrders;
+        expect(sellerOrder.marketId).toBe(aggregate.marketId);
+        expect(sellerOrder.salesChannelId).toBe(aggregate.salesChannelId);
+        const other = await createMarket(adminClient, {
+            code: 'seller-order-other',
+            currencyCode: CurrencyCode.USD,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+
+        const methods = connection.getRepository(PaymentMethod);
+        const method = await methods.findOneOrFail({ where: { code: CONNECTED_PAYMENT_METHOD_CODE } });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
+        const offeredCodes = async (marketId: string | number) => {
+            await methods.save({
+                id: method.id,
+                markets: [{ id: marketId }],
+                salesChannels: [{ id: aggregate.salesChannelId! }],
+            });
+            const quotes = await server.app.get(OrderService).getEligiblePaymentMethods(ctx, sellerOrder.id);
+            return quotes.map(q => q.code);
+        };
+        try {
+            expect(await offeredCodes(aggregate.marketId!)).toContain(CONNECTED_PAYMENT_METHOD_CODE);
+            expect(await offeredCodes(toNumericId(other.id))).not.toContain(CONNECTED_PAYMENT_METHOD_CODE);
+        } finally {
+            await methods.save({ id: method.id, markets: [], salesChannels: [] });
+        }
+    });
+
     it('names the Seller of each seller Order, and of a seller Order in a list', async () => {
         const { order, orders } = await adminClient.query(orderSellersDocument, {
             id: orderId,
@@ -334,8 +380,8 @@ describe('Multi-vendor orders', () => {
         };
         const asSuperAdmin = await customerOrders();
         const aggregate = asSuperAdmin.find(o => o.id === orderId);
-        expect(aggregate?.sellerOrders.length).toBe(2);
-        const sellerOrderIds = aggregate!.sellerOrders.map(o => o.id);
+        expect(aggregate?.sellerOrders!.length).toBe(2);
+        const sellerOrderIds = aggregate!.sellerOrders!.map(o => o.id);
         const sellerOrder = asSuperAdmin.find(o => sellerOrderIds.includes(o.id));
         expect(sellerOrder?.aggregateOrder?.id).toBe(orderId);
 
@@ -514,7 +560,7 @@ describe('Multi-vendor orders', () => {
             .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
         const stockLevelService = server.app.get(StockLevelService);
         const stockLocationService = server.app.get(StockLocationService);
-        const storeLocation = await stockLocationService.defaultStockLocation(ctx);
+        const storeLocation = (await stockLocationService.defaultStockLocation(ctx))!;
         const bobSellerId = toNumericId(bobsParts.sellerId);
         const [bobLocationId] = await stockLocationService.getSellerStockLocationIds(ctx, bobSellerId);
 
@@ -592,7 +638,12 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setSellerOnlyShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!.id],
+                    shippingMethods: [
+                        {
+                            shippingMethodId: sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!
+                                .id,
+                        },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setSellerOnlyShipping);
@@ -635,7 +686,10 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setMixedShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [shopMethod.id, bobMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: shopMethod.id },
+                        { shippingMethodId: bobMethod.id },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setMixedShipping);
@@ -702,7 +756,7 @@ describe('Multi-vendor orders', () => {
         ]);
         await adminClient.query(setListingStatusDocument, {
             id: listings.items[0].id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
 
         // The price is copied once the approval's event is handled

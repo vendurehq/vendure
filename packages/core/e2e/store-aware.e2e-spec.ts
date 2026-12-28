@@ -5,7 +5,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     Asset,
     AssetService,
-    Collection,
+    Customer,
     EntityNotFoundError,
     EventBus,
     ID,
@@ -14,6 +14,7 @@ import {
     Product,
     RequestContext,
     RequestContextService,
+    StockLocation,
     Store,
     StoreAssignmentEvent,
     StoreAssignmentService,
@@ -359,16 +360,92 @@ describe('StoreAware and StoreRecord entities', () => {
             ).rejects.toThrow('belongs to one Store');
         });
 
-        it('throws for a Product or Collection, which their services assign', async () => {
+        // One service assigns every entity: an entity with a Store assignment entity, such as a
+        // StockLocation, is assigned by its rows, and publishes the same event
+        it('assigns and removes an entity with a Store assignment entity by its rows', async () => {
+            const location = await connection.rawConnection
+                .getRepository(StockLocation)
+                .save(new StockLocation({ name: 'rows location', description: '' }));
+            await storeAssignmentService.assignToStores(defaultCtx, StockLocation, location.id, [
+                secondStoreId,
+            ]);
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([secondStoreId]);
+            await storeAssignmentService.removeFromStores(defaultCtx, StockLocation, location.id, [
+                secondStoreId,
+            ]);
+            await flushEvents();
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([]);
+            expect(events.map(e => [e.entityType, e.type, e.storeIds])).toEqual([
+                [StockLocation, 'assigned', [secondStoreId]],
+                [StockLocation, 'removed', [secondStoreId]],
+            ]);
+        });
+
+        // The rows path checks the Store ids as the StoreAware path does
+        it('assigns rows once for a repeated Store id, and writes nothing for an unknown Store', async () => {
+            const location = await connection.rawConnection
+                .getRepository(StockLocation)
+                .save(new StockLocation({ name: 'checked location', description: '' }));
+            await expect(
+                storeAssignmentService.assignToStores(defaultCtx, StockLocation, location.id, [
+                    secondStoreId,
+                    9999,
+                ]),
+            ).rejects.toThrow(EntityNotFoundError);
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([]);
+            await storeAssignmentService.assignToStores(defaultCtx, StockLocation, location.id, [
+                secondStoreId,
+                secondStoreId,
+            ]);
+            await flushEvents();
+            expect(
+                await storeAssignmentService.getScopeIdsOfRows(defaultCtx, StockLocation, location.id),
+            ).toEqual([secondStoreId]);
+            expect(events.map(e => [e.type, e.storeIds])).toEqual([['assigned', [secondStoreId]]]);
+        });
+
+        it('removeFromStores() throws an EntityNotFoundError for an unknown entity with rows', async () => {
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, StockLocation, 9999, [secondStoreId]),
+            ).rejects.toThrow(EntityNotFoundError);
+        });
+
+        // Listing a Product also assigns its variants and checks its slug, which a row alone does not
+        it('throws for a Product, which is listed in a Store rather than assigned', async () => {
             await expect(
                 storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]),
-            ).rejects.toThrow('Assign Product to Stores with StoreListingService.setProductsStoreListing()');
-            await expect(
-                storeAssignmentService.removeFromStores(defaultCtx, Collection, 1, [defaultStoreId]),
             ).rejects.toThrow(
-                'Assign Collection to Stores with StoreListingService.setProductsStoreListing()',
+                "Product is listed in a Store's catalog, not assigned to it: use the StoreListingService",
             );
-            expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeUndefined();
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, Product, 1, [defaultStoreId]),
+            ).rejects.toThrow("Product is listed in a Store's catalog, not assigned to it");
+        });
+
+        it('throws for a Customer, which is linked to Stores rather than assigned', async () => {
+            await expect(
+                storeAssignmentService.assignToStores(defaultCtx, Customer, 1, [secondStoreId]),
+            ).rejects.toThrow('Customer is linked to Stores, not assigned: use the StoreLinkService');
+        });
+
+        it('refuses assignment data for a StoreAware entity', async () => {
+            await expect(
+                storeAssignmentService.assignToStores(
+                    defaultCtx,
+                    TestBrand,
+                    sharedBrand.id,
+                    [secondStoreId],
+                    {
+                        enabled: false,
+                    },
+                ),
+            ).rejects.toThrow('TestBrand is StoreAware, so it has no per-Store data to assign');
         });
     });
 

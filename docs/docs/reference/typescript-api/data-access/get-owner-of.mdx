@@ -1,0 +1,24 @@
+---
+title: "GetOwnerOf"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/scope/owner-scope.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+
+The owner of an entity, from its owner columns. The check constraint of the owner columns allows
+at most one of them to be set; both null is the global owner.
+
+*Example*
+
+```ts
+const owner = getOwnerOf(product); // { kind: 'store', storeId: 1 }
+```
+
+```ts title="Signature"
+function getOwnerOf(columns: Pick<Owned, 'ownerStoreId' | 'ownerSellerId'>): EntityOwner
+```
+Parameters
+
+### columns
+
+<MemberInfo kind="parameter" type={`Pick<<a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, 'ownerStoreId' | 'ownerSellerId'>`} />
+

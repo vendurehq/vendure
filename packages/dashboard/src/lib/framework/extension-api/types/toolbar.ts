@@ -8,7 +8,7 @@ import type React from 'react';
  *
  * Built-in toolbar items have the following IDs:
  * - `'dev-mode-indicator'` - The Dev Mode badge (only visible when Dev Mode is enabled)
- * - `'alerts'` - The alerts bell icon
+ * - `'alerts'`: draws nothing. Alerts are removed in v4; the id stays for positioning.
  *
  * @docsCategory extensions-api
  * @docsPage Toolbar
@@ -80,7 +80,7 @@ export interface DashboardToolbarItemDefinition {
      *
      * Built-in item IDs:
      * - `'dev-mode-indicator'` - The Dev Mode badge
-     * - `'alerts'` - The alerts bell icon
+     * - `'alerts'`: draws nothing. Alerts are removed in v4; the id stays for positioning.
      *
      * - `'before'`: Place this item before the target item
      * - `'after'`: Place this item after the target item

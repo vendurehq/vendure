@@ -1,22 +1,12 @@
 /**
- * Internal control-flow signal used to stop a command without terminating the
- * Node.js process. Command definitions translate it into an exit code so a
- * plugin can run cleanup or post-processing after invoking a built-in action.
+ * Stops a command with an exit code without ending the Node.js process, so the code that ran it
+ * can still clean up. `vendure console link` reads it from an `afterConsoleLink` hook, and
+ * `vendure mcp` turns it into its exit code.
  */
 export class CliCommandExit extends Error {
     constructor(readonly exitCode: number) {
         super(`CLI command requested exit code ${exitCode}`);
         this.name = 'CliCommandExit';
-    }
-}
-
-export function exitCliCommand(exitCode: number): never {
-    throw new CliCommandExit(exitCode);
-}
-
-export function rethrowCliCommandExit(error: unknown): void {
-    if (error instanceof CliCommandExit) {
-        throw error;
     }
 }
 

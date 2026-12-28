@@ -45,8 +45,6 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
     discountedPriceWithTax: number;
     taxRate: number
     discounts: Discount[]
-    addAdjustment(adjustment: Adjustment) => ;
-    clearAdjustments() => ;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -144,16 +142,6 @@ The price of the shipping including its discounts and tax.
 ### discounts
 
 <MemberInfo kind="property" type={`Discount[]`}   />
-
-
-### addAdjustment
-
-<MemberInfo kind="method" type={`(adjustment: Adjustment) => `}   />
-
-
-### clearAdjustments
-
-<MemberInfo kind="method" type={`() => `}   />
 
 
 

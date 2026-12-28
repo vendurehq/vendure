@@ -8,10 +8,12 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reindexDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
+import { waitForJobToComplete } from './utils/wait-for-job';
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
  *
@@ -22,22 +24,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  */
 const activeConfig = testConfig();
 
-const getJobStateDocument = gql`
+const getJobStateDocument = graphql(`
     query GetJobState($jobId: ID!) {
         job(jobId: $jobId) {
             id
             state
         }
     }
-`;
-
-const reindexDocument = gql`
-    mutation Reindex {
-        reindex {
-            id
-        }
-    }
-`;
+`);
 
 describe('Serialized RequestContext in persisted job data', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -65,26 +59,12 @@ describe('Serialized RequestContext in persisted job data', () => {
         jobId = reindex.id;
         // Waiting for the job to complete proves that the allowlisted fields are enough for
         // the worker to rebuild a usable context and index the catalogue.
-        await waitForJobToComplete();
+        await waitForJobToComplete(adminClient, jobId);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
         await server.destroy();
     });
-
-    async function waitForJobToComplete() {
-        for (let i = 0; i < 100; i++) {
-            const { job } = await adminClient.query(getJobStateDocument, { jobId });
-            if (job.state === JobState.COMPLETED) {
-                return;
-            }
-            if (job.state === JobState.FAILED || job.state === JobState.CANCELLED) {
-                throw new Error(`The reindex job ended in state ${job.state as string}`);
-            }
-            await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        throw new Error('The reindex job did not complete');
-    }
 
     // Every serialized context in the table, including those written while populating the test
     // data. JobRecord is not exported from @vendure/core, so the repository is looked up by name.

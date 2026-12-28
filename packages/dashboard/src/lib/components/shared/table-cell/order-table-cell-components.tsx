@@ -5,6 +5,7 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -16,6 +17,7 @@ type CustomerCellData = {
         id: string;
         firstName: string;
         lastName: string;
+        emailAddress?: string;
     } | null;
     storeId?: string | null;
 };
@@ -36,7 +38,7 @@ export const CustomerCell: DataTableCellComponent<CustomerCellData> = ({ row }) 
             search={storeId ? { store: storeId } : undefined}
             className="underline-offset-4 hover:underline"
         >
-            {value.firstName} {value.lastName}
+            {getCustomerName(value)}
         </Link>
     );
 };

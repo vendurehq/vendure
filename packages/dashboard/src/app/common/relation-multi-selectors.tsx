@@ -5,18 +5,6 @@ import { DocumentNode } from 'graphql';
 import { ReactNode, useMemo } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
-const countryOptionsDocument = graphql(`
-    query CountryOptions($options: CountryListOptions) {
-        countries(options: $options) {
-            items {
-                id
-                name
-            }
-            totalItems
-        }
-    }
-`);
-
 const stockLocationOptionsDocument = graphql(`
     query StockLocationOptions($options: StockLocationListOptions) {
         stockLocations(options: $options) {
@@ -66,21 +54,6 @@ function NamedEntityMultiSelector({
             value={value ?? []}
             disabled={disabled}
             onChange={newValue => onChange(Array.isArray(newValue) ? newValue : [])}
-        />
-    );
-}
-
-/**
- * Picks countries by id, for example the countries a Market sells into.
- */
-export function CountryMultiSelector(props: Readonly<IdMultiSelectorProps>) {
-    const { t } = useLingui();
-    return (
-        <NamedEntityMultiSelector
-            {...props}
-            listQuery={countryOptionsDocument}
-            placeholder={t`Search countries...`}
-            selectorLabel={<Trans>Select countries</Trans>}
         />
     );
 }

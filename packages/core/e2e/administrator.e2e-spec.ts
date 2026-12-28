@@ -1,7 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { DeletionResult, ErrorCode, Permission } from '@vendure/common/lib/generated-types';
+import { DeletionResult, ErrorCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_ROLE_CODE, SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
     AdministratorPasswordResetEvent,
@@ -36,6 +36,7 @@ import {
     getAssetDocument,
     getAssetListDocument,
     getCustomerListDocument,
+    removeRolesFromUserDocument,
     requestAdminPasswordResetDocument,
     resetAdminPasswordDocument,
     setActiveAdministratorAvatarDocument,
@@ -49,7 +50,7 @@ import {
     currentUserFragment as shopCurrentUserFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-
+import { requireItem } from './utils/require-item';
 const activeAdministratorRoleChannelsDocument = graphql(`
     query ActiveAdministratorRoleChannels {
         activeAdministrator {
@@ -127,7 +128,7 @@ describe('Administrator resolver', () => {
                 firstName: 'First',
                 lastName: 'Last',
                 password: 'password',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
 
@@ -150,7 +151,6 @@ describe('Administrator resolver', () => {
                 firstName: 'new first',
                 lastName: 'new last',
                 password: 'new password',
-                roleIds: ['2'],
             },
         });
         expect(result.updateAdministrator).toMatchSnapshot();
@@ -167,24 +167,6 @@ describe('Administrator resolver', () => {
         expect(result.updateAdministrator.firstName).toBe('new first');
         expect(result.updateAdministrator.lastName).toBe('new last');
     });
-
-    it(
-        'updateAdministrator throws with invalid roleId',
-        assertThrowsWithMessage(
-            () =>
-                adminClient.query(updateAdministratorDocument, {
-                    input: {
-                        id: createdAdmin.id,
-                        emailAddress: 'new-email',
-                        firstName: 'new first',
-                        lastName: 'new last',
-                        password: 'new password',
-                        roleIds: ['999'],
-                    },
-                }),
-            'No Role with the id "999" could be found',
-        ),
-    );
 
     it('deleteAdministrator', async () => {
         const { administrators: before } = await adminClient.query(getAdministratorsDocument);
@@ -221,10 +203,11 @@ describe('Administrator resolver', () => {
     it(
         'cannot remove SuperAdmin role from sole SuperAdmin',
         assertThrowsWithMessage(async () => {
-            await adminClient.query(updateAdministratorDocument, {
+            const { administrator } = await adminClient.query(getAdministratorDocument, { id: 'T_1' });
+            await adminClient.query(removeRolesFromUserDocument, {
                 input: {
-                    id: 'T_1',
-                    roleIds: [],
+                    userId: requireItem(administrator).user.id,
+                    assignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
         }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
@@ -239,7 +222,7 @@ describe('Administrator resolver', () => {
                     emailAddress: 'invited-superadmin@test.com',
                     firstName: 'Invited',
                     lastName: 'SuperAdmin',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             invitedSuperAdminId = createAdministrator.id;
@@ -259,8 +242,12 @@ describe('Administrator resolver', () => {
         it(
             'cannot remove the SuperAdmin role from the sole SuperAdmin who can sign in',
             assertThrowsWithMessage(async () => {
-                await adminClient.query(updateAdministratorDocument, {
-                    input: { id: 'T_1', roleIds: [] },
+                const { administrator } = await adminClient.query(getAdministratorDocument, { id: 'T_1' });
+                await adminClient.query(removeRolesFromUserDocument, {
+                    input: {
+                        userId: requireItem(administrator).user.id,
+                        assignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
+                    },
                 });
             }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
         );
@@ -296,7 +283,7 @@ describe('Administrator resolver', () => {
                 firstName: 'Recreated',
                 lastName: 'Admin',
                 password: 'recreated-password',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
 
@@ -330,7 +317,7 @@ describe('Administrator resolver', () => {
                     firstName: 'Duplicate',
                     lastName: 'Admin',
                     password: 'password3',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             fail('Should have thrown');
@@ -369,7 +356,7 @@ describe('Administrator resolver', () => {
                         lastName: 'SuperAdmin',
                         password: 'test',
                         // The SuperAdmin Role
-                        roleIds: ['1'],
+                        roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                     },
                 },
             );
@@ -395,7 +382,7 @@ describe('Administrator resolver', () => {
                     firstName: 'Admin',
                     lastName: 'Manager',
                     password: 'test',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
@@ -404,7 +391,7 @@ describe('Administrator resolver', () => {
                     firstName: 'Disable',
                     lastName: 'Target',
                     password: 'test',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             targetId = createAdministrator.id;
@@ -531,13 +518,17 @@ describe('Administrator resolver', () => {
             // The last enabled SuperAdmin keeps the SuperAdmin Role
             it(
                 'the SuperAdmin Role cannot be removed from the last enabled SuperAdmin',
-                assertThrowsWithMessage(
-                    () =>
-                        adminClient.query(updateAdministratorDocument, {
-                            input: { id: superAdminId, roleIds: [] },
-                        }),
-                    'Cannot remove the SuperAdmin role from the sole SuperAdmin',
-                ),
+                assertThrowsWithMessage(async () => {
+                    const { administrator } = await adminClient.query(getAdministratorDocument, {
+                        id: superAdminId,
+                    });
+                    await adminClient.query(removeRolesFromUserDocument, {
+                        input: {
+                            userId: requireItem(administrator).user.id,
+                            assignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
+                        },
+                    });
+                }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
             );
         });
 
@@ -749,7 +740,7 @@ describe('Administrator resolver', () => {
                 firstName: 'New',
                 lastName: 'Admin',
                 password: 'password',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
 
@@ -787,7 +778,7 @@ describe('Administrator resolver', () => {
                     firstName: 'Password',
                     lastName: 'Reset',
                     password: 'initial-password',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             const { customers } = await adminClient.query(getCustomerListDocument);
@@ -968,7 +959,7 @@ describe('Administrator resolver', () => {
                     firstName: 'Profile',
                     lastName: 'Owner',
                     password: 'profile-owner-password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 

@@ -1,12 +1,14 @@
 """
-A region which a Store sells into, with exactly one currency. See the Market entity.
+The commercial terms which a Store sells under: one currency, prices, languages, tax settings and
+countries. Usually one per region and currency. See the Market entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type Market implements Node {
     id: ID!
     createdAt: DateTime!
     updatedAt: DateTime!
+    store: Store!
     storeId: ID!
     "Identifies the Market within its Store, for example in the Market header of a request"
     code: String!

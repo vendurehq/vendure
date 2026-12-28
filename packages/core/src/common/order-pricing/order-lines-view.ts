@@ -3,7 +3,6 @@ import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import type { Order } from '../../entity/order/order.entity';
 import { idsAreEqual } from '../utils';
 
-import { readWithFrozenPriceInputs } from './frozen-price-reads';
 import { pricingRunTotals } from './group-rounded-tax';
 
 /**
@@ -40,7 +39,7 @@ export function orderViewOfLines(order: Order, lines: OrderLine[]): Order {
         surcharges: { value: [], writable: true, enumerable: true },
     });
     const { taxRounding } = getConfig().taxOptions;
-    const totals = readWithFrozenPriceInputs(order, () => pricingRunTotals(view, taxRounding));
+    const totals = pricingRunTotals(view, taxRounding);
     Object.defineProperties(view, {
         subTotal: { value: totals.subTotal, writable: true, enumerable: true },
         subTotalWithTax: { value: totals.subTotalWithTax, writable: true, enumerable: true },

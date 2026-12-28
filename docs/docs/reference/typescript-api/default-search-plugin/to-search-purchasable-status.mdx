@@ -1,0 +1,24 @@
+---
+title: "ToSearchPurchasableStatus"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy-utils.ts" sourceLine="107" packageName="@vendure/core" since="4.0.0" />
+
+The `SearchResult.purchasable` of a result, from the reason of each of its variants, which is
+`null` for a variant that can be bought. A grouped result can be bought when one of its variants
+can. Otherwise it has the reason closest to being purchasable, in the form which the API of the
+context gives: the Shop API does not say why a variant is unavailable.
+
+```ts title="Signature"
+function toSearchPurchasableStatus(ctx: RequestContext, reasons: Array<NotPurchasableCause | null>): { isPurchasable: boolean; reason: PurchasableStatus['reason'] | null }
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### reasons
+
+<MemberInfo kind="parameter" type={`Array<<a href='/reference/typescript-api/errors/error-types#notpurchasablecause'>NotPurchasableCause</a> | null>`} />
+

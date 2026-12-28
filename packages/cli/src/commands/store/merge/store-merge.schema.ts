@@ -124,8 +124,14 @@ export const output = z
             z.object({
                 code: z.string(),
                 from: z.string(),
-                action: z.enum(['moved', 'removed-duplicate', 'limited-to-markets', 'widened']),
+                action: z.enum([
+                    'moved',
+                    'removed-duplicate',
+                    'limited-to-markets',
+                    'limited-to-sales-channels',
+                ]),
                 markets: z.array(z.string()).optional(),
+                salesChannels: z.array(z.string()).optional(),
                 referencesMoved: z.number().optional(),
             }),
         ),

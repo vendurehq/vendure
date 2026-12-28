@@ -4,6 +4,8 @@ import stripJsonComments from 'strip-json-comments';
 
 import { Logger, TransformTsConfigPathMappingsFn } from '../types.js';
 
+import { getTypeScriptApi } from './typescript-api.js';
+
 export interface TsConfigPathsConfig {
     baseUrl: string;
     paths: Record<string, string[]>;
@@ -92,7 +94,14 @@ async function getCompilerOptionsFromFile(
 ): Promise<{ paths?: Record<string, string[]>; baseUrl?: string }> {
     const tsConfigContent = await fs.readFile(tsConfigFilePath, 'utf-8');
     const tsConfig = JSON.parse(stripJsonComments(tsConfigContent));
-    return tsConfig.compilerOptions || {};
+    const compilerOptions = tsConfig.compilerOptions || {};
+    if (compilerOptions.paths && !compilerOptions.baseUrl && tsConfig.extends) {
+        // TypeScript resolves the paths against a baseUrl inherited through `extends`
+        const { options } = getTypeScriptApi().parseConfigFile(path.resolve(tsConfigFilePath));
+        const { baseUrl } = options as Record<string, unknown> as { baseUrl?: string };
+        return { paths: compilerOptions.paths, baseUrl };
+    }
+    return compilerOptions;
 }
 
 function getTransformedPathMappings(

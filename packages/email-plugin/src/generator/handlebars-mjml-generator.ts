@@ -12,6 +12,16 @@ import { EmailGenerator } from './email-generator';
  * Uses Handlebars (https://handlebarsjs.com/) to output MJML (https://mjml.io) which is then
  * compiled down to responsive email HTML.
  *
+ * :::warning
+ * `@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+ * `@vendure/email` renders React templates, and has no email generators. See [Email
+ * templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+ * :::
+ *
+ * @deprecated `@vendure/email` renders React templates made with `defineEmailTemplate()`, and has no
+ * email generators. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailGenerator
  */

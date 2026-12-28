@@ -1,20 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    Customer,
-    CustomerStore,
-    migrateCustomerStoreLinks,
-    Order,
-    removeLegacyCustomerChannelTable,
-    TransactionalConnection,
-} from '@vendure/core';
+import { Customer, CustomerStore, Order, TransactionalConnection } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+import { migrateCustomerStoreLinks, removeLegacyCustomerChannelTable } from '@vendure/core/upgrade';
 import { DataSource, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LoadedFixture, loadFixture, summarizeChannels, v3ChannelFixtures } from './fixtures/v3-channels';
 import { V3ChannelEntity, V3OrderChannel } from './fixtures/v3-channels/v3-channel-tables';
+import { withQueryRunner } from './utils/with-query-runner';
 
 describe('v3 multi-channel fixtures', () => {
     const config = testConfig();
@@ -52,7 +47,7 @@ describe('v3 multi-channel fixtures', () => {
                     .map(l => ({ customerId: l.customerId, channelId: l.storeId })),
                 ...customers.map(c => ({ customerId: c.id, channelId: defaultChannel.id })),
             ];
-            await withQueryRunner(async qr => {
+            await withQueryRunner(ds, async qr => {
                 await qr.createTable(
                     new Table({
                         name: 'customer_channels_channel',
@@ -73,12 +68,12 @@ describe('v3 multi-channel fixtures', () => {
 
             // The v3 table is kept until its memberships are copied
             if (links.some(l => !isDefault(l))) {
-                await expect(withQueryRunner(qr => removeLegacyCustomerChannelTable(qr))).rejects.toThrow(
+                await expect(withQueryRunner(ds, qr => removeLegacyCustomerChannelTable(qr))).rejects.toThrow(
                     'Call migrateCustomerStoreLinks() first',
                 );
             }
 
-            const result = await withQueryRunner(qr => migrateCustomerStoreLinks(qr));
+            const result = await withQueryRunner(ds, qr => migrateCustomerStoreLinks(qr));
             const migrated = await ds.getRepository(CustomerStore).find();
             expect(new Set(migrated.map(linkKey))).toEqual(
                 new Set(links.filter(l => !isDefault(l)).map(linkKey)),
@@ -91,7 +86,7 @@ describe('v3 multi-channel fixtures', () => {
 
             // With a storefront in the default Channel, a Customer who placed an order there only is
             // linked to its Store
-            const storefront = await withQueryRunner(qr =>
+            const storefront = await withQueryRunner(ds, qr =>
                 migrateCustomerStoreLinks(qr, { defaultChannelIsStorefront: true }),
             );
             const orders = await ds.getRepository(Order).find();
@@ -115,20 +110,11 @@ describe('v3 multi-channel fixtures', () => {
             expect(storefront.linked).toBe(shoppedInDefaultOnly.size);
 
             // A second run finds nothing to do
-            expect((await withQueryRunner(qr => migrateCustomerStoreLinks(qr))).linked).toBe(0);
-            expect(await withQueryRunner(qr => removeLegacyCustomerChannelTable(qr))).toEqual({
+            expect((await withQueryRunner(ds, qr => migrateCustomerStoreLinks(qr))).linked).toBe(0);
+            expect(await withQueryRunner(ds, qr => removeLegacyCustomerChannelTable(qr))).toEqual({
                 dropped: true,
             });
-            expect(await withQueryRunner(qr => qr.hasTable('customer_channels_channel'))).toBe(false);
+            expect(await withQueryRunner(ds, qr => qr.hasTable('customer_channels_channel'))).toBe(false);
         });
-
-        async function withQueryRunner<T>(fn: (qr: QueryRunner) => Promise<T>): Promise<T> {
-            const qr = ds.createQueryRunner();
-            try {
-                return await fn(qr);
-            } finally {
-                await qr.release();
-            }
-        }
     });
 });

@@ -3,7 +3,7 @@ import {
     EntityId,
     ID,
     Owned,
-    OwnerColumns,
+    OwnedColumns,
     PluginCommonModule,
     ScopeKeyColumn,
     Seller,
@@ -17,7 +17,7 @@ import { Check, ChildEntity, Column, Entity, Index, ManyToOne, TableInheritance 
  * An owned entity whose code is unique per owner: the unique index uses a scope key over the two
  * nullable owner columns. It has a second check, which Vendure must not add on MySQL and MariaDB.
  */
-@OwnerColumns()
+@OwnedColumns()
 @Check("code <> ''")
 @Index(['code', 'ownerScopeKey'], { unique: true })
 @Entity()
@@ -65,7 +65,7 @@ export class TestListingThing extends VendureEntity {
  * An owned entity with single-table inheritance: the child shares the parent's table, its owner
  * columns and its owner check.
  */
-@OwnerColumns()
+@OwnedColumns()
 @TableInheritance({ column: { type: 'varchar', name: 'kind' } })
 @Entity()
 export class TestOwnedBase extends VendureEntity implements Owned {

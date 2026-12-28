@@ -11,12 +11,18 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { api } from '@/vdb/graphql/api.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { deleteTagDocument, tagListDocument, updateTagDocument } from '../assets.graphql.js';
+import { deleteTagDocument, updateTagDocument } from '../assets.graphql.js';
+import { useTagSearch } from '../hooks/use-tag-search.js';
+
+interface Tag {
+    id: string;
+    value: string;
+}
 
 interface ManageTagsDialogProps {
     open: boolean;
@@ -25,17 +31,10 @@ interface ManageTagsDialogProps {
 }
 
 export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly<ManageTagsDialogProps>) {
-    const { t } = useLingui();
     const queryClient = useQueryClient();
     const [toDelete, setToDelete] = useState<string[]>([]);
-    const [toUpdate, setToUpdate] = useState<Array<{ id: string; value: string }>>([]);
+    const [toUpdate, setToUpdate] = useState<Tag[]>([]);
     const [isSaving, setIsSaving] = useState(false);
-
-    // Fetch all tags
-    const { data: tagsData, isLoading } = useQuery({
-        queryKey: ['tags'],
-        queryFn: () => api.query(tagListDocument, { options: { take: 100 } }),
-    });
 
     // Update tag mutation
     const updateTagMutation = useMutation({
@@ -48,8 +47,6 @@ export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly
         mutationFn: (id: string) => api.mutate(deleteTagDocument, { id }),
     });
 
-    const allTags = tagsData?.tags.items || [];
-
     const toggleDelete = (id: string) => {
         if (toDelete.includes(id)) {
             setToDelete(toDelete.filter(_id => _id !== id));
@@ -58,78 +55,10 @@ export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly
         }
     };
 
-    const markedAsDeleted = (id: string) => {
-        return toDelete.includes(id);
-    };
-
-    const updateTagValue = (id: string, value: string) => {
-        const exists = toUpdate.find(i => i.id === id);
-        if (exists) {
-            if (value === allTags.find(tag => tag.id === id)?.value) {
-                // If value is reverted to original, remove from update list
-                setToUpdate(toUpdate.filter(i => i.id !== id));
-            } else {
-                exists.value = value;
-                setToUpdate([...toUpdate]);
-            }
-        } else {
-            setToUpdate([...toUpdate, { id, value }]);
-        }
-    };
-
-    const getDisplayValue = (id: string) => {
-        const updateItem = toUpdate.find(i => i.id === id);
-        if (updateItem) {
-            return updateItem.value;
-        }
-        return allTags.find(tag => tag.id === id)?.value || '';
-    };
-
-    const renderTagsList = () => {
-        if (isLoading) {
-            return (
-                <div className="text-sm text-muted-foreground">
-                    <Trans>Loading tags...</Trans>
-                </div>
-            );
-        }
-
-        if (allTags.length === 0) {
-            return (
-                <div className="text-sm text-muted-foreground">
-                    <Trans>No tags found</Trans>
-                </div>
-            );
-        }
-
-        return allTags.map(tag => {
-            const isDeleted = markedAsDeleted(tag.id);
-            const isModified = toUpdate.some(i => i.id === tag.id);
-
-            return (
-                <div
-                    key={tag.id}
-                    className={cn('flex items-center gap-2 p-2 rounded-md', isDeleted && 'opacity-50')}
-                >
-                    <Input
-                        value={getDisplayValue(tag.id)}
-                        onChange={e => updateTagValue(tag.id, e.target.value)}
-                        disabled={isDeleted || isSaving}
-                        className={cn('flex-1', isModified && !isDeleted && 'border-primary')}
-                    />
-                    <Button
-                        variant={isDeleted ? 'destructive' : 'ghost'}
-                        size="icon"
-                        onClick={() => toggleDelete(tag.id)}
-                        disabled={isSaving}
-                        aria-label={isDeleted ? t`Restore ${tag.value}` : t`Delete ${tag.value}`}
-                        aria-pressed={isDeleted}
-                    >
-                        <Trash2 />
-                    </Button>
-                </div>
-            );
-        });
+    const updateTagValue = (tag: Tag, value: string) => {
+        const others = toUpdate.filter(item => item.id !== tag.id);
+        // A value that is back to the original is no longer an update
+        setToUpdate(value === tag.value ? others : [...others, { id: tag.id, value }]);
     };
 
     const hasChanges = toDelete.length > 0 || toUpdate.length > 0;
@@ -198,7 +127,13 @@ export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="max-h-[400px] overflow-y-auto space-y-2 py-4">{renderTagsList()}</div>
+                <ManageTagsList
+                    toDelete={toDelete}
+                    toUpdate={toUpdate}
+                    disabled={isSaving}
+                    onToggleDelete={toggleDelete}
+                    onValueChange={updateTagValue}
+                />
 
                 <DialogFooter>
                     <Button variant="outline" onClick={handleCancel} disabled={isSaving}>
@@ -210,5 +145,87 @@ export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/**
+ * The tags that match the search. It mounts with the dialog's content, so each opening starts with an
+ * empty search. The changes are kept by the dialog, also those of tags that a new search hides.
+ */
+function ManageTagsList({
+    toDelete,
+    toUpdate,
+    disabled,
+    onToggleDelete,
+    onValueChange,
+}: Readonly<{
+    toDelete: string[];
+    toUpdate: Tag[];
+    disabled: boolean;
+    onToggleDelete: (id: string) => void;
+    onValueChange: (tag: Tag, value: string) => void;
+}>) {
+    const { t } = useLingui();
+    const [searchValue, setSearchValue] = useState('');
+    const { tags, isLoading, fetchNextPage, hasNextPage } = useTagSearch(searchValue);
+
+    return (
+        <div className="space-y-2">
+            <Input
+                value={searchValue}
+                onChange={e => setSearchValue(e.target.value)}
+                aria-label={t`Search tags...`}
+                placeholder={t`Search tags...`}
+            />
+            {/* A fixed height, so the dialog does not change size with the number of matches */}
+            <div className="h-[min(25rem,50dvh)] overflow-y-auto space-y-2" aria-busy={isLoading}>
+                {tags.length === 0 && (
+                    <div className="p-2 text-sm text-muted-foreground">
+                        {isLoading ? <Trans>Loading tags...</Trans> : <Trans>No tags found</Trans>}
+                    </div>
+                )}
+                {tags.map(tag => {
+                    const isDeleted = toDelete.includes(tag.id);
+                    const update = toUpdate.find(item => item.id === tag.id);
+
+                    return (
+                        <div
+                            key={tag.id}
+                            className={cn(
+                                'flex items-center gap-2 p-2 rounded-md',
+                                isDeleted && 'opacity-50',
+                            )}
+                        >
+                            <Input
+                                value={update?.value ?? tag.value}
+                                onChange={e => onValueChange(tag, e.target.value)}
+                                disabled={isDeleted || disabled}
+                                className={cn('flex-1', update && !isDeleted && 'border-primary')}
+                            />
+                            <Button
+                                variant={isDeleted ? 'destructive' : 'ghost'}
+                                size="icon"
+                                onClick={() => onToggleDelete(tag.id)}
+                                disabled={disabled}
+                                aria-label={isDeleted ? t`Restore ${tag.value}` : t`Delete ${tag.value}`}
+                                aria-pressed={isDeleted}
+                            >
+                                <Trash2 />
+                            </Button>
+                        </div>
+                    );
+                })}
+                {hasNextPage && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => !isLoading && fetchNextPage()}
+                    >
+                        <Trans>Load more</Trans>
+                    </Button>
+                )}
+            </div>
+        </div>
     );
 }

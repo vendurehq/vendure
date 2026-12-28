@@ -1,4 +1,4 @@
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScopeSellerList, useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
@@ -76,14 +76,11 @@ export function useScopeSwitcher() {
     const activeKey = getOptionKey(scope);
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
-    const defaultStoreLabel = t`Default store`;
-    const stores = useScopeStoreList(isAuthenticated, debouncedTerm, defaultStoreLabel);
+    const storeCodeLabel = useStoreCodeLabel();
+    const stores = useScopeStoreList(isAuthenticated, debouncedTerm);
     const sellers = useScopeSellerList(isAuthenticated, coverage, debouncedTerm);
 
-    const storeLabel = useCallback(
-        (s: Pick<ScopeStore, 'code'>) => (s.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code),
-        [defaultStoreLabel],
-    );
+    const storeLabel = useCallback((s: Pick<ScopeStore, 'code'>) => storeCodeLabel(s.code), [storeCodeLabel]);
 
     const toOption = useCallback(
         (optionScope: DashboardScope, label: string, storeId?: string): ScopeSwitcherOption => {

@@ -11,7 +11,6 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Instrument } from '../../common/instrument-decorator';
-import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -26,7 +25,6 @@ import {
     toShippingOptionQuote,
 } from '../helpers/shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 
 /**
  * @description
@@ -43,7 +41,6 @@ export class OrderTestingService {
         private orderPricingRunner: OrderPricingRunner,
         private shippingCalculator: ShippingCalculator,
         private configArgService: ConfigArgService,
-        private configService: ConfigService,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
     ) {}
@@ -106,40 +103,41 @@ export class OrderTestingService {
         shippingAddress: CreateAddressInput,
         lines: Array<{ productVariantId: ID; quantity: number }>,
     ): Promise<Order> {
-        const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
         const mockOrder = new Order({
             lines: [],
             surcharges: [],
             modifications: [],
         });
         mockOrder.shippingAddress = shippingAddress;
-        const entries: Array<{ line: OrderLine; variant: ProductVariant }> = [];
-        for (const line of lines) {
+        for (const [i, line] of lines.entries()) {
             const productVariant = await this.connection.getEntityOrThrow(
                 ctx,
                 ProductVariant,
                 line.productVariantId,
                 { relations: ['taxCategory'] },
             );
-            await this.productPriceApplicator.applyChannelPriceAndTax(productVariant, ctx, mockOrder);
-            const orderLine = new OrderLine({
-                productVariant,
-                adjustments: [],
-                taxLines: [],
-                quantity: line.quantity,
-                taxCategory: productVariant.taxCategory,
-                taxCategoryId: productVariant.taxCategoryId,
-            });
-            mockOrder.lines.push(orderLine);
-            entries.push({ line: orderLine, variant: productVariant });
+            await this.productPriceApplicator.applyStorePriceAndTax(productVariant, ctx, mockOrder);
+            mockOrder.lines.push(
+                new OrderLine({
+                    // A temporary ID, so that the pricing run can be told to price the line
+                    id: `mock-line:${i}`,
+                    productVariant,
+                    listPrice: productVariant.listPrice ?? 0,
+                    listPriceIncludesTax: productVariant.listPriceIncludesTax,
+                    adjustments: [],
+                    taxLines: [],
+                    charges: [],
+                    quantity: line.quantity,
+                    taxCategory: productVariant.taxCategory,
+                    taxCategoryId: productVariant.taxCategoryId,
+                }),
+            );
         }
-        await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, mockOrder, entries);
         // No ShippingLine: the ShippingMethods under test price the Order's lines
         mockOrder.shippingLines = [];
-        // The lines were priced above. The mock Order has no IDs: its parts are matched by position.
+        // The OrderPricingStrategy prices every line as a new one. The mock Order has no ID.
         await this.orderPricingRunner.priceAndStore(ctx, mockOrder, {
-            changedLineIds: [],
-            priceLines: false,
+            changedLineIds: mockOrder.lines.map(line => line.id),
             // A preview of the cart's shipping prices
             reason: 'cart',
             options: {},

@@ -12,6 +12,11 @@ type Query {
     of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
     """
     activeScope: ActiveScope!
+    """
+    The number of Stores, Markets and other entities which the active administrator can see, so that a
+    client can leave out what an install does not use. Every administrator can read it. Since 4.0.0
+    """
+    scopeSummary: ScopeSummary!
 }
 
 type Mutation {
@@ -35,8 +40,12 @@ type Mutation {
 extend type Store {
     "The CustomerPool which the Store's customers come from"
     pool: CustomerPool!
-    "Which globally owned products and collections the Store sells"
-    globalCatalog: StoreGlobalCatalog!
+    """
+    Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+    it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+    Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+    """
+    globalCatalog: AssortmentMode!
     "The SalesChannel of admin requests in the Store"
     defaultSalesChannel: SalesChannel!
     markets(options: MarketListOptions): MarketList!
@@ -55,7 +64,7 @@ input StoreListOptions
 The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
 request names one. A global scope has no Store.
 
-@since 4.0.0
+Since 4.0.0
 """
 type ActiveScope {
     "True when the request is in no Store and no Seller"
@@ -88,8 +97,8 @@ input CreateStoreInput {
     taxCountryCode: String
     "Defaults to the default CustomerPool"
     poolId: ID
-    "Defaults to SELECTED"
-    globalCatalog: StoreGlobalCatalog
+    "Defaults to ONLY"
+    globalCatalog: AssortmentMode
     "Defaults to true"
     trackInventory: Boolean
     "Defaults to 0"
@@ -106,15 +115,42 @@ input UpdateStoreInput {
     defaultLanguageCode: LanguageCode
     "Only available in a global context"
     poolId: ID
-    globalCatalog: StoreGlobalCatalog
+    globalCatalog: AssortmentMode
     trackInventory: Boolean
     outOfStockThreshold: Int
 }
 
-"Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"
-enum StoreGlobalCatalog {
-    "Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."
-    ALL
-    "Only those with a row in the Store."
-    SELECTED
+"""
+How much the active administrator can see of each entity. A count is 0 without the permission to read
+the entity, so 0 can also mean that there are some which the administrator can't see.
+
+Since 4.0.0
+"""
+type ScopeSummary {
+    "The Stores the administrator holds any permission in, whatever the scope of the request, as in `stores`"
+    storeCount: Int!
+    """
+    The Markets of the request's Store, or without one those of every Store of `storeCount`. In a Seller
+    context, the Markets of the Stores the Seller sells in, which need the ReadPriceList permission.
+    """
+    marketCount: Int!
+    "The distinct currencies of the Markets of `marketCount`"
+    currencyCount: Int!
+    """
+    The SalesChannels of the request's Store, or without one those of every Store. Counts only the Stores
+    in which the administrator holds the ReadSettings or ReadSalesChannel permission. 0 in a Seller
+    context.
+    """
+    salesChannelCount: Int!
+    """
+    The Sellers for which the administrator holds the ReadSeller permission, whatever the scope of the
+    request. A permission in a Store counts none.
+    """
+    sellerCount: Int!
+    """
+    The PriceLists of `priceLists` without those which Vendure creates for the base prices: the base lists
+    and the global default lists. Needs the ReadCatalog or ReadPriceList permission in the scope of the
+    request.
+    """
+    priceListCount: Int!
 }

@@ -125,6 +125,13 @@ describe('registerManifestCommands', () => {
         expect(thing.registeredArguments).toHaveLength(0);
     });
 
+    it('accepts only json and text for --format, the alias of --json', async () => {
+        const root = await program();
+        const thing = (root.commands.find(c => c.name() === 'add') as Command).commands[0];
+
+        expect(thing.options.find(o => o.long === '--format')?.argChoices).toEqual(['json', 'text']);
+    });
+
     it('parses flags without the host being involved', async () => {
         const root = await program();
         const thing = (root.commands.find(c => c.name() === 'add') as Command).commands[0];

@@ -3,10 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { buildMigrationReport } from './migration-report.js';
 
-const unmatched: MigrationDiagnostic = {
-    code: 'no-migrations-matched',
-    lines: ['No migration files matched the configured `migrations` patterns.', ' - dist/migrations/*.js'],
-};
 const outOfSync: MigrationDiagnostic = {
     code: 'schema-out-of-sync',
     lines: [
@@ -31,15 +27,6 @@ describe('buildMigrationReport()', () => {
         expect(report.hasWarnings).toBe(false);
     });
 
-    // #5001 — an empty result caused by unmatched patterns must not read as "up to date"
-    it('does not claim there are no pending migrations when the patterns matched nothing', () => {
-        const report = buildMigrationReport([], [unmatched]);
-
-        expect(report.summary).toBe('No migration files could be loaded');
-        expect(report.details).toContain('dist/migrations/*.js');
-        expect(report.hasWarnings).toBe(true);
-    });
-
     it('appends the schema drift warning to the summary', () => {
         const report = buildMigrationReport(['1700000000000-first'], [outOfSync]);
 
@@ -60,9 +47,13 @@ describe('buildMigrationReport()', () => {
     });
 
     it('renders every diagnostic', () => {
-        const report = buildMigrationReport([], [unmatched, outOfSync]);
+        const otherDrift: MigrationDiagnostic = {
+            code: 'schema-out-of-sync',
+            lines: [' - DROP TABLE `bar`'],
+        };
+        const report = buildMigrationReport([], [outOfSync, otherDrift]);
 
-        expect(report.details).toContain('dist/migrations/*.js');
         expect(report.details).toContain('does not match your current configuration');
+        expect(report.details).toContain('DROP TABLE `bar`');
     });
 });

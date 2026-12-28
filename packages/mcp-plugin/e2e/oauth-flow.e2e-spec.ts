@@ -1,5 +1,6 @@
 import { ModuleRef } from '@nestjs/core';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     AdministratorService,
     AuthenticatedSession,
@@ -503,7 +504,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
             lastName: 'Admin',
             emailAddress: 'doomed@test.com',
             password: 'test',
-            roleIds: [superAdminRole.id],
+            roleAssignments: [{ roleId: superAdminRole.id, scope: { kind: OwnerKind.GLOBAL } }],
         });
         await adminClient.asUserWithCredentials('doomed@test.com', 'test');
         const doomedAdminToken = adminClient.getAuthToken();
@@ -559,7 +560,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
             lastName: 'Admin',
             emailAddress: 'disabled-mcp@test.com',
             password: 'test',
-            roleIds: [superAdminRole.id],
+            roleAssignments: [{ roleId: superAdminRole.id, scope: { kind: OwnerKind.GLOBAL } }],
         });
         await adminClient.asUserWithCredentials('disabled-mcp@test.com', 'test');
         const { access_token, refresh_token, client_id, resource } = await runAuthorizationCodeFlow({
@@ -615,7 +616,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
             lastName: 'BeforeExchange',
             emailAddress: 'deleted-before-exchange@test.com',
             password: 'test',
-            roleIds: [superAdminRole.id],
+            roleAssignments: [{ roleId: superAdminRole.id, scope: { kind: OwnerKind.GLOBAL } }],
         });
         await adminClient.asUserWithCredentials('deleted-before-exchange@test.com', 'test');
         const pending = await runAuthorizationCodeFlowToCode({
@@ -1471,7 +1472,7 @@ describe('McpPlugin per-user rate limiting', () => {
             lastName: 'Admin',
             emailAddress: 'rate-limited@test.com',
             password: 'test',
-            roleIds: [superAdminRole.id],
+            roleAssignments: [{ roleId: superAdminRole.id, scope: { kind: OwnerKind.GLOBAL } }],
         });
         await adminClient.asUserWithCredentials('rate-limited@test.com', 'test');
         consentToken = adminClient.getAuthToken();

@@ -1,24 +1,15 @@
-import { log } from '@clack/prompts';
-import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ModuleResolutionKind, Node, Project, QuoteKind, ScriptTarget } from 'ts-morph';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { ApiMessages } from './api-breaks.js';
+import { ApiMessages, renameOutOfStockField } from './api-breaks.js';
 import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+import { EntityMessages } from './entity-shapes.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` (v3 shape: the RequestContext has a Channel) the rules look at. */
@@ -35,12 +26,16 @@ export declare class Channel extends VendureEntity {
     defaultTaxZone: Zone; defaultShippingZone: Zone; taxCountryCode: string; trackInventory: boolean; outOfStockThreshold: number;
     sellerId: ID; seller: Seller; customFields: any;
 }
-export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string }
-export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void }
+export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string; static deserialize(ctxObject: any): RequestContext }
+export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void; static deserialize(ctxObject: any): MutableRequestContext }
 export declare class Product extends VendureEntity { channels: Channel[] }
 export declare class Facet extends VendureEntity { channels: Channel[] }
 export declare class ProductVariant extends VendureEntity { channels: Channel[] }
 export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
+export declare class PaymentMethod extends VendureEntity { channels: Channel[] }
+export declare class ApiKey extends VendureEntity { channels: Channel[] }
+export declare class StockLocation extends VendureEntity { channels: Channel[] }
+export declare class ProductOption extends VendureEntity { channels: Channel[] }
 export declare class Order extends VendureEntity { channels: Channel[] }
 export declare class Customer extends VendureEntity { channels: Channel[] }
 export declare class Role extends VendureEntity { channels: Channel[] }
@@ -59,14 +54,12 @@ export interface Repository<T> {
 export declare class TransactionalConnection {
     getRepository<T>(ctx: RequestContext, entity: new (...args: any[]) => T): Repository<T>;
     getEntityOrThrow<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, options?: { channelId?: ID }): Promise<T>;
-    findOneInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, channelId: ID): Promise<T | undefined>;
+    findOneInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
+    findInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, channelId: ID, options?: any): Promise<T[]>;
+    findByIdsInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, ids: ID[], channelId: ID, options?: any): Promise<T[]>;
 }
 export declare class ListQueryBuilder {
     build<T>(entity: new (...args: any[]) => T, options?: any, extra?: { ctx?: RequestContext; channelId?: ID }): any;
-}
-export declare class ChannelAssignmentService {
-    restrictToChannel(qb: any, entityType: new (...args: any[]) => any, alias: string, channelId: ID): void;
-    getChannelsOfMembers(ctx: RequestContext, entityType: new (...args: any[]) => any, ids: ID[]): Promise<Map<string, Channel[]>>;
 }
 export declare class RequestContextService {
     create(config: { apiType: 'admin' | 'shop'; channelOrToken?: Channel | string; salesChannelToken?: string }): Promise<RequestContext>;
@@ -81,6 +74,11 @@ export declare class RoleService {
     userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
     userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
 }
+export declare class ProductPriceApplicator { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class ProductVariantService { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class OrderService { applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> }
+export declare function gql(strings: TemplateStringsArray, ...values: any[]): any;
+export declare class MultiChannelStockLocationStrategy {}
 export declare class ConfigService { defaultLanguageCode: string }
 export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
@@ -103,9 +101,9 @@ project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE)
 
 const PREAMBLE = `import {
     CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, Facet, DEFAULT_LANGUAGE_CODE, idsAreEqual,
-    ListQueryBuilder, MutableRequestContext, Order, Product, ProductVariant, ProductVariantPrice,
+    ListQueryBuilder, MutableRequestContext, Order, Product, ProductOption, ProductVariant, ProductVariantPrice,
     RequestContext, RequestContextCacheService, resolveOutOfStockThreshold, Role, RoleService,
-    TaxZoneStrategy, TransactionalConnection,
+    StockLocation, TaxZoneStrategy, TransactionalConnection,
 } from '@vendure/core';
 declare const ctx: RequestContext;
 declare const connection: TransactionalConnection;
@@ -132,15 +130,14 @@ const COPIED =
     'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────
 
-describe('RequestContextService.create() and ChannelAssignmentService', () => {
-    const DECLARE = `import { Channel, ChannelAssignmentService, RequestContextService } from '@vendure/core';
+describe('RequestContextService.create()', () => {
+    const DECLARE = `import { Channel, RequestContextService } from '@vendure/core';
 declare const requestContextService: RequestContextService;
-declare const channelAssignmentService: ChannelAssignmentService;
 declare const token: string;
 declare const channel: Channel;
 declare const anyChannel: Channel | string;
@@ -178,23 +175,161 @@ requestContextService.create({ apiType: 'admin', channelOrToken: anyChannel });
         expect(text.split(todo(ApiMessages.channelOrToken)).length).toBe(3);
         expect(text).toContain('channelOrToken: channel });');
     });
+});
 
-    it('renames restrictToChannel whatever its id argument is', () => {
+describe('the price API renames', () => {
+    const DECLARE = `import { gql, Order, OrderService, ProductPriceApplicator, ProductVariantService } from '@vendure/core';
+declare const productPriceApplicator: ProductPriceApplicator;
+declare const productVariantService: ProductVariantService;
+declare const orderService: OrderService;
+declare const order: Order;
+`;
+
+    it('renames applyChannelPriceAndTax on both services', () => {
         const { text } = transform(`${DECLARE}
-declare const qb: any;
-declare const storeId: string;
-channelAssignmentService.restrictToChannel(qb, Product, 'p', storeId);
+productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+productVariantService.applyChannelPriceAndTax(variant, ctx);
 `);
-        expect(text).toContain("channelAssignmentService.restrictToStoreMembers(qb, Product, 'p', storeId);");
+        expect(text).toContain('productPriceApplicator.applyStorePriceAndTax(variant, ctx);');
+        expect(text).toContain('productVariantService.applyStorePriceAndTax(variant, ctx);');
+        expect(text).not.toContain('applyChannelPriceAndTax');
     });
 
-    it('flags getChannelsOfMembers', () => {
+    it('renames applyPriceAdjustmentsIfStale on the OrderService', () => {
         const { text } = transform(`${DECLARE}
-channelAssignmentService.getChannelsOfMembers(ctx, Product, [1]);
+orderService.applyPriceAdjustmentsIfStale(ctx, order);
+`);
+        expect(text).toContain('orderService.repriceOrderIfStale(ctx, order);');
+    });
+
+    it('leaves a method of the same name on another class alone', () => {
+        const { text } = transform(`${DECLARE}
+const own = { applyPriceAdjustmentsIfStale(a: number) { return a; } };
+own.applyPriceAdjustmentsIfStale(1);
+`);
+        expect(text).toContain('own.applyPriceAdjustmentsIfStale(1);');
+    });
+
+    it('leaves a same-named method of a locally declared class alone', () => {
+        const { text } = transform(`${DECLARE}
+class Local { applyChannelPriceAndTax() {} applyPriceAdjustmentsIfStale() {} }
+const local = new Local();
+local.applyChannelPriceAndTax();
+local.applyPriceAdjustmentsIfStale();
+`);
+        expect(text).toContain('local.applyChannelPriceAndTax();');
+        expect(text).toContain('local.applyPriceAdjustmentsIfStale();');
+    });
+
+    it('renames a shorthand useGlobalOutOfStockThreshold and keeps the variable', () => {
+        const { text } = transform(`${DECLARE}
+const useGlobalOutOfStockThreshold = true;
+const input = { id: '1', useGlobalOutOfStockThreshold };
+`);
+        expect(text).toContain("{ id: '1', useStoreOutOfStockThreshold: useGlobalOutOfStockThreshold }");
+    });
+
+    it('matches useGlobalOutOfStockThreshold by name only, on any object', () => {
+        const { text } = transform(`${DECLARE}
+const unrelated = { useGlobalOutOfStockThreshold: 1 };
+`);
+        expect(text).toContain('{ useStoreOutOfStockThreshold: 1 }');
+    });
+
+    it('renames the field in the text of a .graphql file', () => {
+        const source =
+            'query { variants { id useGlobalOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays';
+        expect(renameOutOfStockField(source)).toBe(
+            'query { variants { id useStoreOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays',
+        );
+    });
+
+    it('renames useGlobalOutOfStockThreshold in objects, reads and gql templates', () => {
+        const { text } = transform(`${DECLARE}
+const input = { id: '1', useGlobalOutOfStockThreshold: false };
+const used = (input as any).useGlobalOutOfStockThreshold;
+const doc = gql\`query { product(id: 1) { variants { useGlobalOutOfStockThreshold } } }\`;
+`);
+        expect(text).toContain('useStoreOutOfStockThreshold: false };');
+        expect(text).toContain('(input as any).useStoreOutOfStockThreshold;');
+        expect(text).toContain('variants { useStoreOutOfStockThreshold }');
+        expect(text).not.toContain('useGlobalOutOfStockThreshold');
+    });
+});
+
+describe('the channelTokenKey rename', () => {
+    it('renames channelTokenKey in apiOptions to salesChannelTokenKey', () => {
+        const { text } = transform(`export const config = {
+    apiOptions: { port: 3000, channelTokenKey: 'x-shop-token' },
+};
+`);
+        expect(text).toContain("apiOptions: { port: 3000, salesChannelTokenKey: 'x-shop-token' }");
+    });
+
+    it('leaves a config which sets salesChannelTokenKey, and other objects, alone', () => {
+        const { text } =
+            transform(`export const both = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };
+export const other = { channelTokenKey: 'c' };
+`);
+        expect(text).toContain("channelTokenKey: 'a'");
+        expect(text).toContain("{ channelTokenKey: 'c' }");
+    });
+});
+
+describe('imports renamed by v4', () => {
+    it('renames DEFAULT_CHANNEL_TOKEN_KEY from @vendure/common', () => {
+        const { text } =
+            transform(`import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+export const header = DEFAULT_CHANNEL_TOKEN_KEY;
 `);
         expect(text).toContain(
-            todo(ApiMessages.getChannelsOfMembers) + '\nchannelAssignmentService.getChannelsOfMembers(',
+            "import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';",
         );
+        expect(text).toContain('header = DEFAULT_SALES_CHANNEL_TOKEN_KEY;');
+    });
+
+    it('keeps the alias of an aliased import and renames only the imported name', () => {
+        const { text } =
+            transform(`import { MultiChannelStockLocationStrategy as Multi } from '@vendure/core';
+export const strategy = new Multi();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy as Multi } from '@vendure/core';");
+        expect(text).toContain('new Multi()');
+    });
+});
+
+describe('report output of the renames', () => {
+    it('logs a file whose useGlobalOutOfStockThreshold was renamed by name only', () => {
+        const info = vi.mocked(report.info);
+        info.mockClear();
+        transform(`const input = { useGlobalOutOfStockThreshold: true };\n`);
+        expect(info).toHaveBeenCalledWith(expect.stringContaining('renamed useGlobalOutOfStockThreshold'));
+    });
+
+    it('warns when channelTokenKey is left because salesChannelTokenKey is set', () => {
+        vi.mocked(report.warn).mockClear();
+        transform(`export const c = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };\n`);
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('channelTokenKey is left'));
+    });
+});
+
+describe('the stock location strategy rename', () => {
+    it('renames the import, the uses and the type references of MultiChannelStockLocationStrategy', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from '@vendure/core';
+export const strategy: MultiChannelStockLocationStrategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy } from '@vendure/core';");
+        expect(text).toContain(
+            'strategy: MultiStoreStockLocationStrategy = new MultiStoreStockLocationStrategy()',
+        );
+        expect(text).not.toContain('MultiChannel');
+    });
+
+    it('leaves a class of the same name from another package alone', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from './mine';
+export const strategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain('new MultiChannelStockLocationStrategy()');
     });
 });
 
@@ -331,7 +466,7 @@ const maybe = ctx.channel?.id;
 `);
         expect(rewritten).toBe(1);
         expect(flagged).toBe(1);
-        expect(text).toContain('connection.findOneInChannel(ctx, Product, 1, ctx.storeId);');
+        expect(text).toContain('connection.findOneInStore(ctx, Product, 1, ctx.storeId);');
         expect(text).toContain('Likely ctx.storeId.');
     });
 });
@@ -453,9 +588,9 @@ async function load() {
 `);
         expect(rewritten).toBe(4);
         expect(flagged).toBe(0);
-        expect(text).toContain('findOneInChannel(ctx, Product, 1, ctx.storeId)');
-        expect(text).toContain('{ channelId: ctx.storeId }');
-        expect(text).toContain('{ ctx, channelId: ctx.storeId }');
+        expect(text).toContain('findOneInStore(ctx, Product, 1, ctx.storeId)');
+        expect(text).toContain('getEntityOrThrow(ctx, Order, 1, { storeId: ctx.storeId })');
+        expect(text).toContain('{ ctx, storeId: ctx.storeId }');
         expect(text).toContain('channels: { id: ctx.storeId }');
     });
 
@@ -464,17 +599,18 @@ async function load() {
             '// TODO(vendure-v4): a Store filter misses global and Seller-owned rows; use the owner filters';
         const first = transform(`
 async function load() {
-    await connection.findOneInChannel(ctx, Facet, 1, ctx.channelId);
+    await connection.getRepository(ctx, Facet).find({ where: { channels: { id: ctx.channelId } } });
     await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId });
 }
 `);
         expect(first.rewritten).toBe(2);
         expect(first.flagged).toBe(0);
         expect(first.text).toContain(
-            note + '\n    await connection.findOneInChannel(ctx, Facet, 1, ctx.storeId);',
+            note +
+                '\n    await connection.getRepository(ctx, Facet).find({ where: { channels: { id: ctx.storeId } } });',
         );
         expect(first.text).toContain(
-            ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
+            ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { storeId: ctx.storeId });',
         );
         expect(first.text.split(note).length).toBe(2);
         expect(first.reads.map(r => r.notes)).toEqual([
@@ -486,20 +622,16 @@ async function load() {
 
     it('adds no owner note to catalog reads which apply the Store catalog rule', () => {
         const { text, rewritten, reads } = transform(`
-import { ChannelAssignmentService } from '@vendure/core';
-declare const channelAssignmentService: ChannelAssignmentService;
-declare const qb: any;
 async function load() {
     await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
     listQueryBuilder.build(Product, {}, { ctx, channelId: ctx.channelId });
-    channelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId);
 }
 `);
-        expect(rewritten).toBe(3);
+        expect(rewritten).toBe(2);
         expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
-        expect(text).toContain("restrictToStoreMembers(qb, ProductVariant, 'variant', ctx.storeId);");
         expect(text).not.toContain('owner filters');
-        expect(reads.map(r => r.notes)).toEqual([[], [], []]);
+        expect(text).toContain('connection.findOneInStore(ctx, Product, 1, ctx.storeId);');
+        expect(reads.map(r => r.notes)).toEqual([[]]);
     });
 
     it('rewrites a non-null channel id as a direct filter', () => {
@@ -508,8 +640,139 @@ connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId! });
 connection.findOneInChannel(ctx, Order, 1, ctx.channel!.id);
 `);
         expect(rewritten).toBe(2);
-        expect(text).toContain('{ channelId: ctx.storeId! }');
-        expect(text).toContain('findOneInChannel(ctx, Order, 1, ctx.storeId)');
+        expect(text).toContain('{ storeId: ctx.storeId! }');
+        expect(text).toContain('findOneInStore(ctx, Order, 1, ctx.storeId)');
+    });
+
+    // OSS-2095: v4 has no channelId option, only storeId
+    it('renames the channelId option around a condition, a cast and ctx.channel.id', () => {
+        const { text, rewritten } = transform(`
+declare const isShop: boolean;
+connection.getEntityOrThrow(ctx, Product, 1, { channelId: isShop ? ctx.channelId : undefined });
+connection.getEntityOrThrow(ctx, StockLocation, 1, { channelId: ctx.channelId as string });
+listQueryBuilder.build(Order, {}, { ctx, channelId: ctx.channel.id });
+`);
+        expect(rewritten).toBe(3);
+        expect(text).toContain('Product, 1, { storeId: isShop ? ctx.storeId : undefined }');
+        expect(text).toContain('StockLocation, 1, { storeId: ctx.storeId as string }');
+        expect(text).toContain('build(Order, {}, { ctx, storeId: ctx.storeId }');
+        expect(text).not.toContain('Product, 1, { channelId');
+    });
+
+    it('flags the channelId option for a core entity which v4 does not scope to Stores', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+connection.getEntityOrThrow(ctx, Facet, 1, { channelId: ctx.channelId });
+listQueryBuilder.build(ProductOption, {}, { ctx, channelId: ctx.channelId });
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(2);
+        expect(text).toMatch(/TODO\(vendure-v4\): Facet .*owners.*\nconnection\.getEntityOrThrow/);
+        expect(text).toMatch(/TODO\(vendure-v4\): ProductOption .*parent.*\nlistQueryBuilder\.build/);
+        expect(text).toContain('Facet, 1, { channelId: ctx.channelId }');
+        expect(transformSourceFile(sourceFile).comments).toBe(0);
+    });
+
+    it('renames or flags the channelId option whose value is not a read of the context', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+declare const channelId: number;
+declare const args: { channelId: number };
+declare const own: { build(e: unknown, o: unknown): void };
+class Review { id: number }
+connection.getEntityOrThrow(ctx, Product, 1, { channelId });
+listQueryBuilder.build(Order, {}, { ctx, channelId: args.channelId });
+connection.getEntityOrThrow(ctx, Facet, 1, { channelId });
+listQueryBuilder.build(ProductOption, {}, { ctx, channelId: args.channelId });
+connection.getEntityOrThrow(ctx, Customer, 1, { channelId });
+connection.getEntityOrThrow(ctx, Review, 1, { channelId });
+own.build(Product, { channelId });
+`);
+        expect(rewritten).toBe(2);
+        expect(flagged).toBe(4);
+        expect(text).toContain('getEntityOrThrow(ctx, Product, 1, { storeId: channelId });');
+        expect(text).toContain('build(Order, {}, { ctx, storeId: args.channelId });');
+        expect(text).toMatch(
+            /TODO\(vendure-v4\): Facet .*owners.*\nconnection\.getEntityOrThrow\(ctx, Facet/,
+        );
+        expect(text).toMatch(/TODO\(vendure-v4\): ProductOption .*parent.*\nlistQueryBuilder\.build/);
+        const unclear = todo(ApiMessages.channelIdOption);
+        expect(text).toContain(`${unclear}\nconnection.getEntityOrThrow(ctx, Customer, 1, { channelId });`);
+        expect(text).toContain(`${unclear}\nconnection.getEntityOrThrow(ctx, Review, 1, { channelId });`);
+        expect(text).toContain(';\nown.build(Product, { channelId });');
+        expect(transformSourceFile(sourceFile)).toMatchObject({ rewritten: 0, comments: 0 });
+    });
+
+    // OSS-2095: v4 removed findOneInChannel() and findByIdsInChannel()
+    it('renames or flags findInChannel() on a core entity', () => {
+        const { text, rewritten, flagged } = transform(`
+connection.findInChannel(ctx, Product, ctx.channelId, { take: 1 });
+connection.findInChannel(ctx, Facet, ctx.channelId);
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(1);
+        expect(text).toContain('connection.findInStore(ctx, Product, ctx.storeId, { take: 1 });');
+        expect(text).toContain(
+            todo(EntityMessages.query.Owned('Facet')) +
+                '\nconnection.findInChannel(ctx, Facet, ctx.channelId);',
+        );
+    });
+
+    it('renames the channel reads of core entities which v4 scopes to Stores', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+import { Product as CoreProduct } from '@vendure/core';
+declare const channelId: number;
+async function load() {
+    await connection.findOneInChannel(ctx, Order, 1, channelId, { relations: ['lines'] });
+    await connection.findByIdsInChannel(ctx, ProductVariant, [1], ctx.channelId, {});
+    await connection.findByIdsInChannel(ctx, StockLocation, [1], ctx.channel.id as number, {});
+    await connection.findOneInChannel(ctx, CoreProduct, 1, (ctx.channel!.id));
+}
+`);
+        expect(rewritten).toBe(4);
+        expect(flagged).toBe(0);
+        expect(text).toContain("findOneInStore(ctx, Order, 1, channelId, { relations: ['lines'] })");
+        expect(text).toContain('findByIdsInStore(ctx, ProductVariant, [1], ctx.storeId, {})');
+        expect(text).toContain('findByIdsInStore(ctx, StockLocation, [1], ctx.storeId as number, {})');
+        expect(text).toContain('findOneInStore(ctx, CoreProduct, 1, (ctx.storeId))');
+        expect(text).not.toContain(FLAG_PREFIX);
+        expect(transformSourceFile(sourceFile)).toMatchObject({ rewritten: 0, comments: 0 });
+    });
+
+    it('flags the channel reads of core entities which findOneInStore() refuses', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`
+import { ApiKey, PaymentMethod } from '@vendure/core';
+declare const channelId: number;
+connection.findOneInChannel(ctx, Facet, 1, ctx.channelId);
+connection.findByIdsInChannel(ctx, PaymentMethod, [1], channelId, {});
+connection.findOneInChannel(ctx, ProductOption, 1, ctx.channel.id);
+connection.findOneInChannel(ctx, ApiKey, 1, ctx.channelId);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(4);
+        expect(text).toContain(todo(EntityMessages.query.Owned('Facet')) + '\nconnection.findOneInChannel');
+        expect(text).toContain(
+            todo(EntityMessages.query.Owned('PaymentMethod')) + '\nconnection.findByIdsInChannel',
+        );
+        expect(text).toContain(todo(EntityMessages.query.Child('ProductOption')));
+        expect(text).toContain(todo(EntityMessages.unclearRead('findOneInChannel', 'findOneInStore')));
+        expect(transformSourceFile(sourceFile).comments).toBe(0);
+    });
+
+    it('flags a channel read whose entity or arguments are not clear', () => {
+        const { text, rewritten, flagged } = transform(`
+declare const isShop: boolean;
+declare const args: [RequestContext, typeof Product, number, number];
+function load<T>(type: new () => T) {
+    return connection.findOneInChannel(ctx, type, 1, ctx.channelId);
+}
+connection.findOneInChannel(ctx, Product, 1, isShop ? ctx.channelId : 2);
+connection.findOneInChannel(ctx, Product, 1, ctx.channel?.id);
+connection.findOneInChannel(...args);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(4);
+        const message = todo(EntityMessages.unclearRead('findOneInChannel', 'findOneInStore'));
+        expect(text.split(message).length).toBe(5);
+        expect(text.split(FLAG_PREFIX).length).toBe(5);
     });
 
     it('only treats the core channel query methods as queries', () => {
@@ -575,7 +838,7 @@ declare const mutable: MutableRequestContext;
 connection.findOneInChannel(mutable, Product, 1, mutable.channelId);
 `);
         expect(rewritten).toBe(1);
-        expect(text).toContain('connection.findOneInChannel(mutable, Product, 1, mutable.storeId);');
+        expect(text).toContain('connection.findOneInStore(mutable, Product, 1, mutable.storeId);');
     });
 
     // Callee names are matched exactly, not by substring
@@ -706,16 +969,14 @@ async function load() {
 `);
         expect(rewritten).toBe(0);
         expect(flagged).toBe(3);
-        expect(text).toContain(todo('Customer belongs to the CustomerPool. Likely ctx.pool.'));
+        expect(text).toContain(todo(EntityMessages.coreCustomer));
         expect(text).toContain(
             todo(
                 'ProductVariantPrice was removed: prices are PriceListEntry rows of PriceLists, owned by a ' +
                     'Store or Seller. Likely the base PriceList of ctx.storeId in ctx.currencyCode.',
             ),
         );
-        expect(text).toContain(
-            todo('Permission scope (Role): a role is held globally, in a Store or for a Seller.'),
-        );
+        expect(text).toContain(todo(EntityMessages.query.Owned('Role')));
     });
 
     it('rewrites the Channel permission checks to take the Store', () => {
@@ -728,13 +989,10 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
         expect(text).toContain(
-            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
-        );
-        expect(text).toContain(
-            "roleService.userHasAllPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasAllPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
     });
 
@@ -744,7 +1002,7 @@ declare const roleService: RoleService;
 roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channel?.id, ['ReadCatalog']);
 `);
         expect(flagged).toBe(1);
-        expect(text).not.toContain('userHasAnyPermissionsOn(');
+        expect(text).not.toContain('userHasPermissionsFresh(');
     });
 
     it('flags entities that are not core entities', () => {
@@ -841,8 +1099,8 @@ function handle(event: ChannelTaxCountryEvent) {}
         expect(flagged).toBe(2);
         expect(text).toContain(
             todo(
-                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). ' +
-                    'Likely ProductStoreEvent.',
+                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, status: { before, after }), ' +
+                    'whose statuses are LISTED, PAUSED or NOT_LISTED. Likely ProductStoreEvent.',
             ) + '\neventBus.ofType',
         );
         expect(text).toContain('Likely MarketTaxSettingsEvent.\nfunction handle');
@@ -1080,5 +1338,105 @@ describe('transformFiles', () => {
         expect((outcomes[0].error as Error).message).toBe('boom');
         expect(outcomes[1].result?.flagged).toBe(1);
         expect(fine.getFullText()).toContain(FLAG_PREFIX);
+    });
+});
+
+// OSS-2095: the types of every expression of a large project do not fit in the default heap
+describe('memory use', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('resolves no types of expressions which no rule names', () => {
+        const getType = vi.spyOn(Node.prototype, 'getType');
+        const { rewritten, flagged } = transform(`
+// Not about a channel
+declare const service: { load(id: number, options: { code: string }): { items: string[] } };
+const items = service.load(1, { code: 'a' }).items;
+const upper = items.map(item => item.toUpperCase());
+`);
+        expect(rewritten + flagged).toBe(0);
+        expect(getType).not.toHaveBeenCalled();
+    });
+
+    it('does not walk a file which names nothing the rules look for', () => {
+        const getDescendants = vi.spyOn(Node.prototype, 'getDescendantsOfKind');
+        const sourceFile = project.createSourceFile('/src/unrelated.ts', 'export const a = { b: [1] };\n');
+        expect(transformSourceFile(sourceFile)).toEqual({
+            rewritten: 0,
+            flagged: 0,
+            comments: 0,
+            reads: [],
+            unmapped: [],
+        });
+        expect(getDescendants).not.toHaveBeenCalled();
+    });
+});
+
+// OSS-2095: the static method gives a Market without its tax zone in v4
+describe('RequestContext.deserialize()', () => {
+    const DECLARE = `import { RequestContextService } from '@vendure/core';
+declare const raw: any;
+`;
+
+    it('rewrites a call in an async function of a class which has the RequestContextService', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`${DECLARE}
+class Jobs {
+    private readonly contexts: RequestContextService;
+    constructor(private requestContextService: RequestContextService) {}
+    start() {
+        return { process: async (job: any) => {
+            const context = RequestContext.deserialize(job.data.ctx);
+            return RequestContext.deserialize(job.data.ctx).languageCode + context.languageCode;
+        } };
+    }
+    async mutable() {
+        return MutableRequestContext.deserialize(raw);
+    }
+}
+`);
+        expect(rewritten).toBe(3);
+        expect(flagged).toBe(0);
+        expect(text).toContain('const context = await this.requestContextService.deserialize(job.data.ctx);');
+        expect(text).toContain(
+            'return (await this.requestContextService.deserialize(job.data.ctx)).languageCode + context',
+        );
+        expect(text).toContain(
+            'return await this.requestContextService.deserialize(raw, MutableRequestContext);',
+        );
+        expect(transformSourceFile(sourceFile)).toMatchObject({ rewritten: 0, comments: 0 });
+    });
+
+    it('flags a call where the service or await is not available', () => {
+        const { text, rewritten, flagged, sourceFile } = transform(`${DECLARE}
+const context = RequestContext.deserialize(raw);
+class NoService {
+    async run() { return RequestContext.deserialize(raw); }
+}
+class NoAwait {
+    constructor(private requestContextService: RequestContextService) {}
+    sync() { return RequestContext.deserialize(raw); }
+    static async fromStatic() { return RequestContext.deserialize(raw); }
+    async ownThis() { return [1].map(async function () { return RequestContext.deserialize(raw); }); }
+    async parameter(c = RequestContext.deserialize(raw)) { return c; }
+    async reference() { return [raw].map(RequestContext.deserialize); }
+}
+class ParameterOnly {
+    constructor(requestContextService: RequestContextService) {}
+    async run() { return RequestContext.deserialize(raw); }
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(8);
+        expect(text.split(todo(ApiMessages.staticDeserialize)).length).toBe(9);
+        expect(text).not.toContain('await this');
+        expect(transformSourceFile(sourceFile).comments).toBe(0);
+    });
+
+    it('leaves the deserialize() of a project class alone', () => {
+        const { rewritten, flagged } = transform(`
+class Own { static deserialize(raw: string) { return raw; } }
+Own.deserialize('');
+JSON.parse('');
+`);
+        expect(rewritten + flagged).toBe(0);
     });
 });

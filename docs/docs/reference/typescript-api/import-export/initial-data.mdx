@@ -2,9 +2,12 @@
 title: "InitialData"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/types.ts" sourceLine="47" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/types.ts" sourceLine="46" packageName="@vendure/core" />
 
-An object defining initial settings for a new Vendure installation.
+An object defining initial settings for a new Vendure installation. Use it for test data and for
+scripted imports, through [populate](/reference/typescript-api/import-export/populate#populate) or the [Populator](/reference/typescript-api/import-export/populator#populator). For a new project, a base-data
+[Preset](/reference/typescript-api/import-export/presets#preset) (`vendure seed`) is the simpler start: it creates the same kinds of base data in the
+same way, from a typical setup for a country or region.
 
 ```ts title="Signature"
 interface InitialData {

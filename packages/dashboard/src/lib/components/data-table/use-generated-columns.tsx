@@ -248,15 +248,16 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
             // selection treatment: the checkbox is floated over a zero-width cell
             // and stays hidden until the row is hovered, keyboard-focused, or
             // carries a checked/indeterminate state — so an idle table reads as
-            // content, not a selection grid. The gutter it needs is folded into
-            // the leading data column's left padding by the DataTable renderer, so
-            // an empty selection reserves no visible column.
+            // content, not a selection grid. A device without hover shows it
+            // always. The gutter it needs is folded into the leading data
+            // column's left padding by the DataTable renderer, so an empty
+            // selection reserves no visible column.
             finalColumns.unshift({
                 id: 'selection',
                 accessorKey: 'selection',
                 header: ({ table }) => (
                     <Checkbox
-                        className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/header-row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100"
+                        className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/header-row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 data-indeterminate:opacity-100 [@media(hover:none)]:opacity-100"
                         checked={table.getIsAllPageRowsSelected()}
                         indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
                         onCheckedChange={checked => table.toggleAllPageRowsSelected(!!checked)}
@@ -268,7 +269,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                 cell: ({ row }) => {
                     return (
                         <Checkbox
-                            className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100"
+                            className="absolute top-1/2 left-2 z-10 -translate-y-1/2 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-checked:opacity-100 not-data-disabled:[@media(hover:none)]:opacity-100"
                             checked={row.getIsSelected()}
                             disabled={!row.getCanSelect()}
                             onCheckedChange={checked => row.toggleSelected(!!checked)}

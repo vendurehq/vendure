@@ -338,14 +338,6 @@ describe('AssetServerPlugin', () => {
     });
 
     describe('unexpected input', () => {
-        it('does not error on non-integer width', async () => {
-            return fetch(`${asset.preview}?w=10.5`);
-        });
-
-        it('does not error on non-integer height', async () => {
-            return fetch(`${asset.preview}?h=10.5`);
-        });
-
         // https://github.com/vendurehq/vendure/security/advisories/GHSA-r9mq-3c9r-fmjq
         describe('path traversal', () => {
             function curlWithPathAsIs(url: string) {

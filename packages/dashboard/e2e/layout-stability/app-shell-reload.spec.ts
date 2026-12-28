@@ -1,6 +1,6 @@
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
+import { SHELL_ANCHORS } from './harness/anchors.js';
 import { test } from './harness/fixtures.js';
-import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
 /**
@@ -10,33 +10,6 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
  * matches the boot screen's element first and the app's once the boot screen
  * is gone. See ../README.md#layout-stability.
  */
-
-const SHELL_ANCHORS: AnchorSpec[] = [
-    {
-        key: 'sidebar',
-        display: 'sidebar',
-        selector: '.boot-sidebar, [data-slot="sidebar-container"]',
-        props: ['x', 'y', 'width'],
-    },
-    {
-        key: 'topbar',
-        display: 'top bar',
-        selector: '.boot-header, [data-slot="app-shell-header"]',
-        props: ['x', 'y', 'width', 'height'],
-    },
-    {
-        key: 'search',
-        display: 'sidebar search field',
-        selector: '.boot-search, [data-slot="search-trigger"]',
-        props: ['x', 'y', 'width', 'height'],
-    },
-    {
-        key: 'nav',
-        display: 'first nav item',
-        selector: '.boot-nav-item, [data-slot="sidebar-group"] a[data-slot="sidebar-menu-button"]',
-        props: ['x', 'y', 'height'],
-    },
-];
 
 /**
  * The CommandDialog of @vendure-io/ui renders its sr-only DialogHeader outside

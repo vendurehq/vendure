@@ -1,0 +1,12 @@
+import { defineEmail, orderConfirmationEmail as packageDefault } from '@vendure/email';
+
+import { OrderConfirmationTemplate } from './template';
+
+/*
+ * Spreading the package default keeps its event, filter, data, recipient, sample and order page
+ * logic, so fixes to those still reach this project. Override any of them here.
+ */
+export const orderConfirmationEmail = defineEmail({
+    ...packageDefault,
+    template: OrderConfirmationTemplate,
+});

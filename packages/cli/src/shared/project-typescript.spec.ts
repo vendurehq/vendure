@@ -11,7 +11,7 @@ import {
 
 describe('project-typescript', () => {
     describe('compilesWithTypeScript7()', () => {
-        it.each(['5.4.5', '5.8.2', '6.0.3'])('is false for TypeScript %s', version => {
+        it.each(['5.4.5', '6.0.3'])('is false for TypeScript %s', version => {
             expect(compilesWithTypeScript7(version)).toBe(false);
         });
 

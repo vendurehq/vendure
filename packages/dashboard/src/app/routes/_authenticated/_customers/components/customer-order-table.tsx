@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
-import { OrderStoreLabel } from '../../_orders/components/order-list-cells.js';
+import { OrderStoreLabel } from '../../../../common/orders/order-list-cells.js';
 import { customerOrderListDocument } from '../customers.graphql.js';
 
 interface CustomerOrderTableProps {

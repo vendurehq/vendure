@@ -1,19 +1,16 @@
 import { Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
+import { isPoolScoped } from '../connection/scope/pool-scope';
 import type { StoreLink } from '../entity/store-link/store-link.entity';
 import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-visibility';
-import { isPoolScoped } from '../service/helpers/utils/pool-scope';
 
+import { findDefaultStore } from './default-store';
 import { escTable, MigrationSql } from './migration-sql';
-import {
-    chunks,
-    columnName,
-    findDefaultStore,
-    readChannelJoinTable,
-    readSellerChannels,
-} from './plugin-entity-channels';
+import { columnName, readChannelJoinTable, readSellerChannels } from './plugin-entity-channels';
 
 const HELPER = 'migratePoolScopedEntity';
 
@@ -122,7 +119,10 @@ export async function migratePoolScopedEntity(
     const rootColumn = join.rootColumn;
     const table = escTable(queryRunner, metadata.tablePath);
     const poolColumn = e(columnName(metadata, 'poolId', HELPER));
-    const defaultStore = await findDefaultStore(sql, HELPER);
+    const defaultStore = await findDefaultStore(sql, HELPER, metadata.tablePath);
+    if (!defaultStore) {
+        return result;
+    }
 
     // A pure Seller's Channel has no Store: its rows go to the Store its SalesChannel moved to, as
     // migrateStoreRecordEntity() gives them
@@ -172,15 +172,15 @@ export async function migratePoolScopedEntity(
 
     const link = options.linkEntity && linkColumns(queryRunner, options.linkEntity);
     for (const { poolId, roots } of rootsByPool.values()) {
-        for (const chunk of chunks(roots)) {
-            const ids = chunk.map(root => root.rootId);
+        for (const idChunk of chunk(roots, IN_LIST_CHUNK_SIZE)) {
+            const ids = idChunk.map(root => root.rootId);
             await sql.run(`UPDATE ${table} SET ${poolColumn} = :poolId WHERE ${e('id')} IN (:...ids)`, {
                 poolId,
                 ids,
             });
             result.assigned += ids.length;
             if (link) {
-                result.linked += await writeLinks(sql, link, chunk);
+                result.linked += await writeLinks(sql, link, idChunk);
             }
         }
     }
@@ -226,9 +226,9 @@ async function writeLinks(
             .map(storeId => ({ rootId, storeId })),
     );
     let written = 0;
-    for (const chunk of chunks(missing)) {
+    for (const idChunk of chunk(missing, IN_LIST_CHUNK_SIZE)) {
         const parameters: Record<string, RawId> = {};
-        const values = chunk.map(({ rootId, storeId }, i) => {
+        const values = idChunk.map(({ rootId, storeId }, i) => {
             parameters[`root${i}`] = rootId;
             parameters[`store${i}`] = storeId;
             return `(:root${i}, :store${i})`;

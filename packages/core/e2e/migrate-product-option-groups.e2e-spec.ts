@@ -1,6 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { migrateChannelsToStores, TransactionalConnection } from '@vendure/core';
+import { TransactionalConnection } from '@vendure/core';
+import { migrateChannelsToStores } from '@vendure/core/upgrade';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';

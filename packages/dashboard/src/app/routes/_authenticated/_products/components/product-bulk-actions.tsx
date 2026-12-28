@@ -13,16 +13,15 @@ import { useState } from 'react';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
-import { EditPricesBulkActionItem } from '../../_price-lists/components/price-editor/edit-prices-bulk-action.js';
-import { MAX_SOURCE_IDS } from '../../_price-lists/utils/price-editor-search.js';
+import { EditPricesBulkActionItem } from '../../../../common/prices/edit-prices-bulk-action.js';
+import { MAX_SOURCE_IDS } from '../../../../common/prices/price-editor-search.js';
+import { AssignFacetValuesDialog } from '../../../../common/variants/assign-facet-values-dialog.js';
 import {
     deleteProductsDocument,
     getProductsWithFacetValuesByIdsDocument,
     productDetailDocument,
     updateProductsDocument,
 } from '../products.graphql.js';
-
-import { AssignFacetValuesDialog } from './assign-facet-values-dialog.js';
 
 function useInvalidateStoreListings() {
     const queryClient = useQueryClient();

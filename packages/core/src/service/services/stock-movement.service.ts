@@ -270,7 +270,7 @@ export class StockMovementService {
         lines: OrderLineInput[],
     ): Promise<Allocation[]> {
         // Run inside a transaction so that the per-variant pessimistic locks taken during
-        // allocation (see MultiChannelStockLocationStrategy.forAllocation) are valid and held until
+        // allocation (see MultiStoreStockLocationStrategy.forAllocation) are valid and held until
         // commit. Without this, a caller from a non-transactional context (a job-queue processor or
         // a stand-alone script calling e.g. `orderService.transitionToState`) would trigger
         // TypeORM's `PessimisticLockTransactionRequiredError` on every driver. Nested transactions

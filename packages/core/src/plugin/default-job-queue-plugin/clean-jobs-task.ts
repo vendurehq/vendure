@@ -1,3 +1,5 @@
+import { chunk } from '@vendure/common/lib/shared-utils';
+
 import { Logger } from '../../config';
 import { TransactionalConnection } from '../../connection';
 import { ScheduledTask } from '../../scheduler/scheduled-task';
@@ -38,8 +40,7 @@ export const cleanJobsTask = new ScheduledTask({
         if (0 < numberOfJobsToDelete) {
             const jobsToDelete = await qb.select('id').limit(numberOfJobsToDelete).getRawMany();
             Logger.verbose(`Cleaning up ${jobsToDelete.length} jobs...`);
-            for (let i = 0; i < jobsToDelete.length; i += BATCH_SIZE) {
-                const batch = jobsToDelete.slice(i, i + BATCH_SIZE);
+            for (const batch of chunk(jobsToDelete, BATCH_SIZE)) {
                 await connection.rawConnection
                     .getRepository(JobRecord)
                     .delete(batch.map(job => job.id) as string[]);

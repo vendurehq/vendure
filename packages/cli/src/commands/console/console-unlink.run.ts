@@ -10,14 +10,14 @@ import {
 } from './console-context.js';
 import { consoleErrors } from './console.errors.js';
 import { runConsole } from './console.js';
-import { DirInput, UnlinkOutput } from './console.schema.js';
+import { ProjectInput, UnlinkOutput } from './console.schema.js';
 
 /**
  * Removes the Project Link Manifest, and asks Console to stop attributing the installation's
  * telemetry to the Project. The Console Project, its link and the CLI login stay as they are.
  */
-export async function run(input: DirInput, ctx: CommandContext) {
-    const project = resolveConsoleProject(['console', 'unlink'], ctx.cwd, input.dir);
+export async function run(input: ProjectInput, ctx: CommandContext) {
+    const project = resolveConsoleProject(['console', 'unlink'], ctx.cwd, input.project);
     if ('error' in project) {
         return project.error;
     }
@@ -30,7 +30,7 @@ export async function run(input: DirInput, ctx: CommandContext) {
     const { preview, requiredConsents, identity } = previewed.preview;
     const { exitCode, failure, interrupted, removed, changed } = await runConsole(
         'unlink',
-        { dir: input.dir, force: requiredConsents.includes('removeLink'), expected: identity },
+        { project: input.project, force: requiredConsents.includes('removeLink'), expected: identity },
         dependencies,
     );
     if (interrupted) {

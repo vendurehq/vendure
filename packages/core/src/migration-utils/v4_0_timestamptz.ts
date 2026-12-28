@@ -1,33 +1,31 @@
 /* eslint-disable no-console */
 // One-time v4.0 migration helper: converts Postgres `timestamp` columns to `timestamptz`.
-// It must stay exported: user migrations import it directly. Every function is a no-op on a
+// It is exported from `@vendure/core/upgrade` for all of 4.x, because user migrations import it
+// directly, and removed in 5.0. Every function is a no-op on a
 // database that has already been migrated, and on databases other than Postgres.
 import { DataSource, QueryRunner } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { EntityMetadata } from 'typeorm/metadata/EntityMetadata';
 
-import { isPostgresDatabase, isUtcTimezone } from '../connection/timezone-utils';
+import { Logger } from '../config/logger/vendure-logger';
+import { isPostgresDatabase } from '../connection/database-type';
+import { isUtcTimezone } from '../connection/timezone-utils';
 import { isConvertedTimestampColumn } from '../entity/set-timestamp-column-types';
 
-/**
- * @description
- * One column that {@link migrateTimestampColumnsToTimestamptz} converts.
- *
- * @docsCategory migration
- */
-export interface TimestampColumnToMigrate {
-    /** The Postgres schema of the table. */
-    schema: string;
-    table: string;
-    column: string;
-    /**
-     * `true` for `createdAt`, `updatedAt` and other columns that the database fills with `now()` /
-     * `CURRENT_TIMESTAMP`. Pre-v4 these hold wall-clock time in the **Postgres session** timezone.
-     * All other columns hold wall-clock time in the **Node.js process** timezone.
-     */
-    filledByDatabase: boolean;
-    precision?: number;
-}
+import {
+    currentProcessTimezone,
+    findPartitionKeyColumns,
+    findTimezoneMismatches,
+    measureOffsetByMonth,
+    type OffsetTables,
+    previewConversion,
+    quoteIdent,
+    quoteLiteral,
+    resolveZone,
+    type TimestampColumnToMigrate,
+    type TimestamptzMigrationPreview,
+    wallTimeToInstant,
+} from './v4_0_timestamptz_preview';
 
 /**
  * @description
@@ -71,12 +69,29 @@ export interface TimestamptzMigrationOptions {
      */
     verify?: boolean;
     /**
+     * The tables to leave as they are, by name or as `schema.table`. Postgres cannot change the type
+     * of a column in the key of a partitioned table, so the helper throws for such a table before it
+     * changes anything. Convert it by hand in the migration, before this helper runs, or list it here
+     * and convert it later. Until then its dates keep the v3 behaviour, and Vendure logs a warning on
+     * startup.
+     *
+     * @default []
+     * @since 4.0.0
+     */
+    skipTables?: string[];
+    /**
      * Logs each statement and its duration.
      *
      * @default true
      */
     log?: boolean;
 }
+
+/** What to do about the columns of {@link findTimestampColumnsDeclaredAsTimestamp}. @internal */
+export const DECLARED_AS_TIMESTAMP_HINT =
+    'If the entity is a copy of one of a published plugin, declare its dates with `type: Date`, as the ' +
+    'plugin does, or replace the copy with the plugin. Then run "vendure migrate generate", which writes ' +
+    'the migration that converts the columns.';
 
 type ColumnWithMetadata = TimestampColumnToMigrate & {
     metadata: EntityMetadata;
@@ -153,6 +168,14 @@ async function findColumns(
     );
 }
 
+/** The tables of `Order.orderPlacedAt` and `Payment.createdAt` while both columns are still `timestamp`. */
+function orderAndPaymentTables(columns: ColumnWithMetadata[]): OffsetTables {
+    return {
+        order: columns.find(c => c.metadata.name === 'Order' && c.column === 'orderPlacedAt'),
+        payment: columns.find(c => c.metadata.name === 'Payment' && c.column === 'createdAt'),
+    };
+}
+
 function stripMetadata({
     metadata,
     columnMetadata,
@@ -165,18 +188,25 @@ function stripMetadata({
  * Runs `fn` with the date columns which are still `timestamp` in the database declared as
  * `timestamp` in the entity metadata, and returns them with the result of `fn`. A schema diff made
  * by `fn` then leaves these columns to {@link migrateTimestampColumnsToTimestamptz}, instead of
- * dropping and re-adding them, which deletes their dates.
+ * dropping and re-adding them, which deletes their dates. `declaredAsTimestamp` has the columns that
+ * the helper leaves, see {@link findTimestampColumnsDeclaredAsTimestamp}.
  *
  * @internal
  */
 export async function withUnconvertedTimestampColumns<T>(
     dataSource: DataSource,
     fn: () => Promise<T>,
-): Promise<{ result: T; columns: TimestampColumnToMigrate[] }> {
+): Promise<{
+    result: T;
+    columns: TimestampColumnToMigrate[];
+    declaredAsTimestamp: TimestampColumnToMigrate[];
+}> {
     const queryRunner = dataSource.createQueryRunner();
     let columns: ColumnWithMetadata[];
+    let declaredAsTimestamp: TimestampColumnToMigrate[];
     try {
         columns = await findColumns(queryRunner, 'timestamp without time zone');
+        declaredAsTimestamp = await findTimestampColumnsDeclaredAsTimestamp(queryRunner);
     } finally {
         await queryRunner.release();
     }
@@ -194,7 +224,7 @@ export async function withUnconvertedTimestampColumns<T>(
         column.type = 'timestamp';
     }
     try {
-        return { result: await fn(), columns: columns.map(stripMetadata) };
+        return { result: await fn(), columns: columns.map(stripMetadata), declaredAsTimestamp };
     } finally {
         for (const { column, type } of saved) {
             column.type = type;
@@ -213,14 +243,30 @@ export async function withUnconvertedTimestampColumns<T>(
 export async function findTimestamptzColumnsDeclaredAsTimestamp(
     queryRunner: QueryRunner,
 ): Promise<TimestampColumnToMigrate[]> {
-    const driver = queryRunner.connection.driver;
-    return (
-        await findColumns(
-            queryRunner,
-            'timestamp with time zone',
-            column => driver.normalizeType(column) === 'timestamp without time zone',
-        )
-    ).map(stripMetadata);
+    return (await findColumns(queryRunner, 'timestamp with time zone', isTimestamp(queryRunner))).map(
+        stripMetadata,
+    );
+}
+
+/**
+ * Lists the `timestamp` columns whose entity declares that type itself, which the conversion leaves.
+ * A project that copied a plugin into its source can declare them so, while the published plugin
+ * uses `timestamptz`: with the published one, the columns no longer match.
+ *
+ * @internal
+ */
+export async function findTimestampColumnsDeclaredAsTimestamp(
+    queryRunner: QueryRunner,
+): Promise<TimestampColumnToMigrate[]> {
+    return (await findColumns(queryRunner, 'timestamp without time zone', isTimestamp(queryRunner))).map(
+        stripMetadata,
+    );
+}
+
+/** Tells whether the entity metadata declares a column as `timestamp`. */
+function isTimestamp({ connection }: QueryRunner) {
+    return (column: ColumnMetadata) =>
+        connection.driver.normalizeType(column) === 'timestamp without time zone';
 }
 
 function isTimestamptz(column: ColumnMetadata) {
@@ -258,7 +304,7 @@ function isTimestamptz(column: ColumnMetadata) {
  *
  * @example
  * ```ts
- * import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '\@vendure/core';
+ * import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '\@vendure/core/upgrade';
  *
  * export class Timestamptz1700000000000 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner) {
@@ -277,17 +323,26 @@ export async function migrateTimestampColumnsToTimestamptz(
     queryRunner: QueryRunner,
     options: TimestamptzMigrationOptions = {},
 ): Promise<TimestampColumnToMigrate[]> {
-    if (!(await findColumns(queryRunner, 'timestamp without time zone')).length) {
+    const findUnconverted = async () =>
+        withoutSkippedTables(await findColumns(queryRunner, 'timestamp without time zone'), options);
+    if (!(await findUnconverted()).length) {
         return [];
     }
     await lockConversion(queryRunner);
     // Listed again under the lock: another process (e.g. the worker next to the server) may have
     // converted the columns meanwhile, and converting them twice would shift the values.
-    const columns = await findColumns(queryRunner, 'timestamp without time zone');
+    const columns = await findUnconverted();
     if (!columns.length) {
         return [];
     }
     await convertColumns(queryRunner, options, columns, 'with time zone');
+    const left = await findTimestampColumnsDeclaredAsTimestamp(queryRunner);
+    if (left.length) {
+        Logger.warn(
+            `${left.length} date column(s) stay "timestamp", because their entity declares that type: ` +
+                `${left.map(c => `${c.table}.${c.column}`).join(', ')}. ${DECLARED_AS_TIMESTAMP_HINT}`,
+        );
+    }
     return columns.map(stripMetadata);
 }
 
@@ -309,7 +364,7 @@ export async function revertTimestamptzMigration(
     options: TimestamptzMigrationOptions = {},
 ): Promise<void> {
     const findConverted = async () =>
-        (await findColumns(queryRunner, 'timestamp with time zone')).filter(c =>
+        withoutSkippedTables(await findColumns(queryRunner, 'timestamp with time zone'), options).filter(c =>
             isConvertedTimestampColumn(c.columnMetadata.target, c.columnMetadata.propertyName),
         );
     if (!(await findConverted()).length) {
@@ -337,12 +392,49 @@ async function lockConversion(queryRunner: QueryRunner) {
     await queryRunner.query(`SELECT pg_advisory_xact_lock(hashtext('vendure:timestamptz-migration'))`);
 }
 
+function withoutSkippedTables(
+    columns: ColumnWithMetadata[],
+    { skipTables = [] }: TimestamptzMigrationOptions,
+) {
+    return columns.filter(
+        c => !skipTables.includes(c.table) && !skipTables.includes(`${c.schema}.${c.table}`),
+    );
+}
+
+/** Throws for the tables whose partition key has one of the columns, which Postgres cannot convert. */
+async function assertNoPartitionKeyColumns(
+    queryRunner: QueryRunner,
+    columns: ColumnWithMetadata[],
+    to: 'with time zone' | 'without time zone',
+) {
+    const inKey = await findPartitionKeyColumns(queryRunner, columns);
+    if (inKey.length) {
+        const tables = inKey.map(c => `${quoteIdent(c.schema)}.${quoteIdent(c.table)} (${c.column})`);
+        const refusal =
+            `These tables are partitioned by a date column, whose type Postgres cannot change: ` +
+            `${tables.join(', ')}. Nothing was converted. `;
+        if (to === 'without time zone') {
+            throw new Error(
+                `${refusal}To go back to v3, restore the backup. Or convert each table by hand in down() before ` +
+                    `the helper runs, or pass it in skipTables.`,
+            );
+        }
+        throw new Error(
+            `${refusal}Convert each table in this migration before the ` +
+                `helper runs: detach its partitions, convert them, create the partitioned table again and ` +
+                `attach them. Or pass the table in skipTables and convert it later. See "Partitioned tables" in ` +
+                `https://docs.vendure.io/guides/developer-guide/migrating-from-v3/date-time-columns`,
+        );
+    }
+}
+
 async function convertColumns(
     queryRunner: QueryRunner,
     options: TimestamptzMigrationOptions,
     columns: ColumnWithMetadata[],
     to: 'with time zone' | 'without time zone',
 ) {
+    await assertNoPartitionKeyColumns(queryRunner, columns, to);
     // Read the session settings before changing them: they are the default databaseTimezone, and
     // they are restored afterwards so that later migrations in the same transaction are unaffected.
     const [{ tz: previousTimezone, lockTimeout: previousLockTimeout }] = await queryRunner.query(
@@ -351,7 +443,7 @@ async function convertColumns(
     const databaseTimezone = await resolveZone(queryRunner, options.databaseTimezone ?? previousTimezone);
     const processTimezone = await resolveZone(
         queryRunner,
-        options.processTimezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        options.processTimezone ?? currentProcessTimezone(),
     );
     if (to === 'with time zone' && options.verify !== false) {
         await verifyTimezones(queryRunner, columns, processTimezone, databaseTimezone);
@@ -372,7 +464,7 @@ async function convertColumns(
                     ? ''
                     : to === 'with time zone'
                       ? ` USING ${wallTimeToInstant(col, zone)}`
-                      : ` USING ${col} AT TIME ZONE ${quote(zone)}`;
+                      : ` USING ${col} AT TIME ZONE ${quoteLiteral(zone)}`;
                 return `ALTER COLUMN ${col} TYPE ${type}${using}`;
             });
             const table = `${quoteIdent(tableColumns[0].schema)}.${quoteIdent(tableColumns[0].table)}`;
@@ -394,38 +486,6 @@ async function convertColumns(
 
 /**
  * @description
- * The result of {@link previewTimestamptzMigration}.
- *
- * @docsCategory migration
- */
-export interface TimestamptzMigrationPreview {
-    /** The current session timezone of the migration connection. */
-    sessionTimezone: string;
-    columns: TimestampColumnToMigrate[];
-    /**
-     * For each month, the median difference between `order.orderPlacedAt` (written in the process
-     * timezone) and the `createdAt` of the order's first payment (written by the database in the
-     * session timezone, a few milliseconds earlier). The difference is the offset of the process
-     * timezone minus the offset of the session timezone, in hours. `0` everywhere means both were
-     * the same. A value that changes with daylight saving time (e.g. `1` in winter and `2` in
-     * summer) identifies a zone such as Europe/Vienna.
-     */
-    offsetByMonth: Array<{
-        month: string;
-        hours: number;
-        orders: number;
-        /**
-         * `false` when the median is not close to a whole quarter hour within ±14 hours, which a
-         * timezone offset would be. That happens when payments are not created as the order is
-         * placed, e.g. with an `OrderPlacedStrategy` which places orders before payment. Such months
-         * are not checked.
-         */
-        conclusive: boolean;
-    }>;
-}
-
-/**
- * @description
  * Lists the columns which {@link migrateTimestampColumnsToTimestamptz} would convert, and estimates
  * the difference between the timezone of the Node.js process and the timezone of Postgres from your
  * orders. Changes nothing, and does not abort a surrounding transaction.
@@ -437,54 +497,8 @@ export async function previewTimestamptzMigration(
     queryRunner: QueryRunner,
 ): Promise<TimestamptzMigrationPreview> {
     const columns = await findColumns(queryRunner, 'timestamp without time zone');
-    const [{ tz: sessionTimezone }] = await queryRunner.query(`SELECT current_setting('TimeZone') AS tz`);
-    const offsetByMonth = await measureOffsetByMonth(queryRunner, columns);
-    return { sessionTimezone, columns: columns.map(stripMetadata), offsetByMonth };
+    return previewConversion(queryRunner, columns.map(stripMetadata), orderAndPaymentTables(columns));
 }
-
-/**
- * Per month, the median of `orderPlacedAt - first payment createdAt` in hours, rounded to 15 minutes.
- * Both columns must still be `timestamp`.
- */
-async function measureOffsetByMonth(
-    queryRunner: QueryRunner,
-    columns: ColumnWithMetadata[],
-): Promise<TimestamptzMigrationPreview['offsetByMonth']> {
-    const order = columns.find(c => c.metadata.name === 'Order' && c.column === 'orderPlacedAt');
-    const payment = columns.find(c => c.metadata.name === 'Payment' && c.column === 'createdAt');
-    if (!order || !payment) {
-        return [];
-    }
-    const orderTable = `${quoteIdent(order.schema)}.${quoteIdent(order.table)}`;
-    const paymentTable = `${quoteIdent(payment.schema)}.${quoteIdent(payment.table)}`;
-    const rows: Array<{ month: string; seconds: string; orders: string }> = await queryRunner.query(
-        `SELECT to_char(date_trunc('month', o."orderPlacedAt"), 'YYYY-MM') AS month,
-                percentile_cont(0.5) WITHIN GROUP (
-                    ORDER BY extract(epoch FROM (o."orderPlacedAt" - p."createdAt"))
-                ) AS seconds,
-                count(*) AS orders
-         FROM ${orderTable} o
-         JOIN (SELECT "orderId", min("createdAt") AS "createdAt" FROM ${paymentTable} GROUP BY "orderId") p
-           ON p."orderId" = o.id
-         WHERE o."orderPlacedAt" IS NOT NULL
-         GROUP BY 1 ORDER BY 1`,
-    );
-    return rows.map(r => {
-        const seconds = Number(r.seconds);
-        const hours = Math.round((seconds / 3600) * 4) / 4;
-        return {
-            month: r.month,
-            hours,
-            orders: Number(r.orders),
-            conclusive:
-                Math.abs(seconds - hours * 3600) <= MAX_SECONDS_FROM_QUARTER_HOUR && Math.abs(hours) <= 14,
-        };
-    });
-}
-
-const MIN_ORDERS_TO_VERIFY_A_MONTH = 3;
-/** Payments are created a few milliseconds to seconds before the order is placed. */
-const MAX_SECONDS_FROM_QUARTER_HOUR = 120;
 
 /**
  * Throws if the orders contradict the two zones. See `TimestamptzMigrationOptions.verify`.
@@ -495,20 +509,14 @@ async function verifyTimezones(
     processTimezone: string,
     databaseTimezone: string,
 ) {
-    const mismatches: string[] = [];
-    for (const { month, hours, orders, conclusive } of await measureOffsetByMonth(queryRunner, columns)) {
-        if (orders < MIN_ORDERS_TO_VERIFY_A_MONTH || !conclusive) {
-            continue;
-        }
-        const midMonth = new Date(`${month}-15T12:00:00Z`);
-        const expected =
-            (utcOffsetMinutes(processTimezone, midMonth) - utcOffsetMinutes(databaseTimezone, midMonth)) / 60;
-        if (Math.abs(hours - expected) >= 0.5) {
-            mismatches.push(
-                `${month}: the orders show ${hours}h, the timezones give ${expected}h (${orders} orders)`,
-            );
-        }
-    }
+    const mismatches = findTimezoneMismatches(
+        await measureOffsetByMonth(queryRunner, orderAndPaymentTables(columns)),
+        processTimezone,
+        databaseTimezone,
+    ).map(
+        m =>
+            `${m.month}: the orders show ${m.hours}h, the timezones give ${m.expectedHours}h (${m.orders} orders)`,
+    );
     if (mismatches.length) {
         throw new Error(
             `The existing dates do not look like they were written with processTimezone "${processTimezone}" ` +
@@ -522,78 +530,6 @@ async function verifyTimezones(
     }
 }
 
-/**
- * The UTC offset of a zone at an instant, in minutes. Throws if Node.js does not know the zone,
- * rather than skip the check.
- */
-function utcOffsetMinutes(zone: string, at: Date): number {
-    if (isUtcTimezone(zone)) {
-        return 0;
-    }
-    let name: string | undefined;
-    try {
-        name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
-            .formatToParts(at)
-            .find(p => p.type === 'timeZoneName')?.value;
-    } catch (e) {
-        // handled below
-    }
-    const match = name?.match(/^GMT(?:([+-])(\d{2}):(\d{2}))?$/);
-    if (!match) {
-        throw new Error(
-            `Cannot check the timezone "${zone}": Node.js does not know it. Pass an IANA timezone ` +
-                `(e.g. "Europe/Vienna") as processTimezone and databaseTimezone, or pass verify: false.`,
-        );
-    }
-    const minutes = match[1] ? Number(match[2]) * 60 + Number(match[3]) : 0;
-    return match[1] === '-' ? -minutes : minutes;
-}
-
-/**
- * Node.js (ICU) reports some zones by their old names, e.g. `Asia/Calcutta`. Recent tzdata builds
- * of Postgres no longer know these.
- */
-const ICU_LEGACY_ZONES: Record<string, string> = {
-    'Asia/Calcutta': 'Asia/Kolkata',
-    'Asia/Saigon': 'Asia/Ho_Chi_Minh',
-    'Asia/Katmandu': 'Asia/Kathmandu',
-    'Asia/Rangoon': 'Asia/Yangon',
-    'Europe/Kiev': 'Europe/Kyiv',
-    'Atlantic/Faeroe': 'Atlantic/Faroe',
-    'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
-    'Pacific/Truk': 'Pacific/Chuuk',
-    'Pacific/Ponape': 'Pacific/Pohnpei',
-};
-
-/**
- * Checks the name against `pg_timezone_names` rather than trying it, because a failed query would
- * abort the migration's transaction.
- */
-async function resolveZone(queryRunner: QueryRunner, zone: string): Promise<string> {
-    if (isUtcTimezone(zone)) {
-        return 'UTC';
-    }
-    for (const candidate of [zone, ICU_LEGACY_ZONES[zone]].filter(Boolean)) {
-        const rows = await queryRunner.query(`SELECT 1 FROM pg_timezone_names WHERE name = $1`, [candidate]);
-        if (rows.length) {
-            return candidate;
-        }
-    }
-    throw new Error(`"${zone}" is not a timezone known to Postgres (see pg_timezone_names).`);
-}
-
-/**
- * `col AT TIME ZONE zone`, except for wall-clock times which occur twice (the repeated hour when
- * daylight saving time ends). For those, Postgres picks the later instant, but node-postgres (and
- * so pre-v4 Vendure) read them as the earlier one. This picks the earlier one, so that no value
- * changes from what Vendure showed before the migration. Assumes a DST shift of one hour.
- */
-function wallTimeToInstant(col: string, zone: string) {
-    const z = quote(zone);
-    const later = `(${col} AT TIME ZONE ${z})`;
-    return `CASE WHEN ((${later} - interval '1 hour') AT TIME ZONE ${z}) = ${col} THEN ${later} - interval '1 hour' ELSE ${later} END`;
-}
-
 function groupByTable(columns: ColumnWithMetadata[]) {
     const map = new Map<string, ColumnWithMetadata[]>();
     for (const c of columns) {
@@ -603,14 +539,6 @@ function groupByTable(columns: ColumnWithMetadata[]) {
     return map;
 }
 
-function quote(value: string) {
-    return `'${value.replace(/'/g, "''")}'`;
-}
-
-function quoteIdent(value: string) {
-    return `"${value.replace(/"/g, '""')}"`;
-}
-
 async function run(queryRunner: QueryRunner, sql: string, log = true) {
     const start = Date.now();
     await queryRunner.query(sql);
@@ -618,3 +546,11 @@ async function run(queryRunner: QueryRunner, sql: string, log = true) {
         console.log(`${sql} (${Date.now() - start} ms)`);
     }
 }
+
+export {
+    type PartitionKeyColumn,
+    previewTimestamptzMigrationFromSchema,
+    type TimestampColumnToMigrate,
+    type TimestamptzMigrationPreview,
+    type TimezoneMismatch,
+} from './v4_0_timestamptz_preview';

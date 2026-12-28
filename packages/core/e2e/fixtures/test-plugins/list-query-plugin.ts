@@ -238,6 +238,7 @@ export class ListQueryResolver {
                 customPropertyMap: {
                     customerLastName: 'orderRelation.customer.lastName',
                     tagId: 'tags.id',
+                    tagName: 'tags.name',
                     tagPriority: 'tags.priority',
                 },
             })
@@ -343,6 +344,7 @@ const apiExtensions = gql`
     input TestEntityFilterParameter {
         customerLastName: StringOperators
         tagId: IDOperators
+        tagName: StringOperators
         tagPriority: NumberOperators
     }
 

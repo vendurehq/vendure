@@ -8,7 +8,7 @@ import { TelemetryConfig } from '../telemetry.types';
 /**
  * VendureConfig fields whose live strategy classes are compared against
  * `defaultConfig` to detect customization. Most are scalar strategies;
- * activeOrderStrategy also supports an ordered array.
+ * activeOrderStrategy is an ordered array.
  */
 const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
     authOptions: [

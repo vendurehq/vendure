@@ -2,10 +2,10 @@
 title: "PriceListEntryCustomFieldsValidator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="74" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
 
 Checks the custom fields of an entry which `PriceListService.saveEntryChanges()` writes, as the
-Admin API checks them for `upsertPriceListEntries`. Throws a `UserInputError` for an invalid value.
+Admin API checks the custom fields of a create input. Throws a `UserInputError` for an invalid value.
 
 ```ts title="Signature"
 type PriceListEntryCustomFieldsValidator = (entry: CreatePriceListEntryInput) => Promise<void>

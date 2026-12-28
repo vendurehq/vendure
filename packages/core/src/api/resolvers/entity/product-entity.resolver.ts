@@ -1,5 +1,5 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { ProductVariantListOptions } from '@vendure/common/lib/generated-types';
+import { ProductVariantListOptions, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
@@ -12,9 +12,9 @@ import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
-import { readableOrUndefined, toOwnerResult } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, readableOrUndefined, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
@@ -28,10 +28,7 @@ import { Api } from '../../decorators/api.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import {
-    resolveEnabledInStore,
-    resolveStoreIdsOfMember,
-} from './store-membership-fields';
+import { resolveStoreListingStatus, resolveStoreIdsOfMember } from './store-membership-fields';
 
 @Resolver('Product')
 export class ProductEntityResolver {
@@ -151,18 +148,21 @@ export class ProductEntityResolver {
 export class ProductAdminEntityResolver {
     constructor(
         private productService: ProductService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private requestContextCache: RequestContextCacheService,
     ) {}
 
     @ResolveField()
-    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
-        return resolveEnabledInStore(
+    storeListingStatus(
+        @Ctx() ctx: RequestContext,
+        @Parent() product: Product,
+    ): Promise<StoreListingStatus | null> {
+        return resolveStoreListingStatus(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             Product,
-            CacheKey.ProductEnabledInChannelLoader,
+            CacheKey.ProductStoreListingStatusLoader,
             product,
         );
     }
@@ -172,7 +172,7 @@ export class ProductAdminEntityResolver {
         return resolveStoreIdsOfMember(
             ctx,
             this.requestContextCache,
-            this.channelAssignmentService,
+            this.storeAssignmentService,
             Product,
             CacheKey.ProductStoreIdsLoader,
             product.id,
@@ -181,6 +181,6 @@ export class ProductAdminEntityResolver {
 
     @ResolveField()
     owner(@Parent() product: Product) {
-        return toOwnerResult(product);
+        return toGraphQLOwner(getOwnerOf(product));
     }
 }

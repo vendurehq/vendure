@@ -37,8 +37,8 @@ Since v3.9.0, you can create an Administrator without a password. Leave `passwor
 1. Vendure creates the Administrator with an unverified User, and publishes an
    [`AdministratorInvitedEvent`](/reference/typescript-api/events/event-types#administratorinvitedevent)
    which carries the invite token.
-2. The [EmailPlugin](/core-concepts/email/) sends the "admin-invite" email, which links to
-   the `adminInviteUrl` global template variable with the token appended, e.g.
+2. The `admin-invite` email of the [EmailPlugin](/core-concepts/email/) is sent to the Administrator. It links to
+   the `adminInviteUrl` template variable with the token appended, e.g.
    `https://my-server.com/dashboard/accept-invite?token=...`. The Angular Admin UI has the same page at
    `/admin/login/accept-invite`.
 3. The Administrator opens the link, chooses a password, and the `acceptAdministratorInvite` mutation
@@ -50,21 +50,37 @@ Until then, the Administrator cannot log in. The link expires after the `authOpt
 invited Administrator.
 
 The Admin API never returns the token. It only reaches the Administrator through the `AdministratorInvitedEvent`,
-so invites need the EmailPlugin, or your own handler of that event which delivers the link.
+so invites need an email that listens for that event, such as the `admin-invite` email of `@vendure/email`, or your own handler of that event which delivers the link.
+
+The `admin-invite` email is part of `defaultEmails`. Set `adminInviteUrl` to the accept-invite page of your Dashboard
+in the `globalTemplateVars` of the EmailPlugin. A project made with `npx @vendure/create` declares the plugin as
+`CloudEmailPlugin` and already sets `adminInviteUrl`. See [Email setup](/core-concepts/email/#setup).
+
+```ts title="src/vendure-config.ts"
+import { defaultEmails, EmailPlugin } from '@vendure/email';
+
+EmailPlugin.init({
+    emails: defaultEmails,
+    globalTemplateVars: {
+        adminInviteUrl: 'https://my-server.com/dashboard/accept-invite',
+        // ...
+    },
+    // ...
+}),
+```
+
+If you list the emails yourself instead of using `defaultEmails`, include `adminInviteEmail`. To see the invite email
+without sending it, open **System > Emails** in the Dashboard and select "Administrator invite", or run
+`npx vendure email render admin-invite --preview`. See [Developing and testing emails](/core-concepts/email/#developing-and-testing-emails).
 
 :::note
-Projects created with `@vendure/create` copy the email templates into their own folder (usually
-`static/email/templates`), and the EmailPlugin only loads templates from that folder. To send invites after
-upgrading from an earlier version:
-
-1. Copy the `admin-invite` folder from `node_modules/@vendure/email-plugin/templates/` into your templates folder.
-   Without it, the invite email fails to send and the error only shows in the server logs.
-2. Set the `adminInviteUrl` global template variable of the EmailPlugin. See [Email](/core-concepts/email/).
-3. If you pass your own `handlers` list to the EmailPlugin instead of `defaultEmailHandlers`, add the
-   `adminInviteHandler` to it.
-
-Until then, choose "Set a password now" when you create an Administrator.
+A project that upgrades from v3 and still uses the deprecated `@vendure/email-plugin` sends invites with its
+`adminInviteHandler`, which needs the `admin-invite` template in the project's templates folder. Moving to
+`@vendure/email` removes that step. See [Email templates](/developer-guide/migrating-from-v3/email-templates) in the
+migration guide.
 :::
+
+Until invites are set up, choose "Set a password now" when you create an Administrator.
 
 The `NativeAuthenticationStrategy` sends invites. A custom `AuthenticationStrategy` can support them by
 implementing the experimental `inviteAdministrator()` method. If none of the configured admin authentication

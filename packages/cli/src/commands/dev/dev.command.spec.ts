@@ -1,5 +1,8 @@
 import { buildCommandManifest, mergeManifests } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
@@ -40,12 +43,12 @@ describe('vendure dev on the command host', () => {
         runDev.mockReset();
     });
 
-    it('offers its options, with --dir for the project directory', async () => {
+    it('offers its options, with --project for the project directory', async () => {
         const { dev } = await commandLine();
         const flags = dev.options.map(option => option.flags);
         expect(flags).toEqual(
             expect.arrayContaining([
-                '--dir <dir>',
+                '--project <project>',
                 '--server-entry <server-entry>',
                 '--inspect [host:port]',
                 '--inspect-brk [host:port]',
@@ -54,7 +57,6 @@ describe('vendure dev on the command host', () => {
                 '--reload-ignored-paths <reload-ignored-paths...>',
             ]),
         );
-        expect(flags.some(flag => flag.includes('--project'))).toBe(false);
     });
 
     it('reads the target, --no-reload and an --inspect with or without a value', async () => {
@@ -63,9 +65,9 @@ describe('vendure dev on the command host', () => {
             reload: false,
             inspect: true,
         });
-        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--dir', 'apps/server'])).toEqual({
+        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--project', 'apps/server'])).toEqual({
             inspectBrk: '0.0.0.0:9229',
-            dir: 'apps/server',
+            project: 'apps/server',
         });
         expect(await parse(['--reload-ignored-paths', 'src/gql', 'generated'])).toEqual({
             reloadIgnoredPaths: ['src/gql', 'generated'],
@@ -82,9 +84,14 @@ describe('vendure dev on the command host', () => {
     it('passes its input to the run, with the project directory and the signal', async () => {
         runDev.mockResolvedValue({ exitCode: 0, stopped: true });
         const signal = new AbortController().signal;
+        const projectDir = realpathSync(mkdtempSync(path.join(tmpdir(), 'vendure-dev-command-')));
+        writeFileSync(
+            path.join(projectDir, 'package.json'),
+            JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } }),
+        );
         const result = await runCommandInHarness(
             devDefinition,
-            { target: 'server', dir: 'apps/server', reload: false },
+            { target: 'server', project: projectDir, reload: false },
             { signal },
         );
 
@@ -94,8 +101,10 @@ describe('vendure dev on the command host', () => {
         });
         const [target, options, runOptions] = runDev.mock.calls[0] as [string, object, RunDevOptions];
         expect(target).toBe('server');
-        expect(options).toMatchObject({ project: 'apps/server', reload: false });
+        expect(options).toMatchObject({ reload: false });
+        expect(runOptions.cwd).toBe(projectDir);
         expect(runOptions.signal).toBe(signal);
+        rmSync(projectDir, { recursive: true, force: true });
     });
 
     // The harness fails a run that writes to stdout or stderr itself.

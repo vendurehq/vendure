@@ -204,11 +204,16 @@ import {
 } from '@vendure/core';
 
 export class BillingAddressTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    // Reads more of the Order than its shipping country, so a price preview can't estimate its tax
+    readonly taxZoneSource = undefined;
+
     determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
         return order?.billingAddress?.countryCode || defaultTaxCountryCode(market, activeTaxZone, order);
     }
 }
 ```
+
+A subclass inherits `taxZoneSource`, which tells Vendure that the strategy reads nothing of the Order but its shipping country. One that reads more, as this one does, clears it.
 
 `AddressBasedTaxZoneStrategy` still picks the Zone from the shipping address, so a billing country with no country rate gets the zone rate of the shipping address's Zone. Override `determineTaxZone()` as well if the Zone should follow the billing address too.
 

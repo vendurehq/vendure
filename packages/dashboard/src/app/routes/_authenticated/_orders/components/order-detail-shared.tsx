@@ -17,6 +17,7 @@ import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -362,7 +363,7 @@ export function OrderDetailShared({
                             render={<Link to={`/customers/${entity.customer.id}`} search={orderSearch} />}
                         >
                             <User className="w-4 h-4" />
-                            {entity.customer.firstName} {entity.customer.lastName}
+                            {getCustomerName(entity.customer)}
                         </Button>
                     ) : (
                         <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />

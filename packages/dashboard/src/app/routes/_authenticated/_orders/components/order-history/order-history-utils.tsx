@@ -1,5 +1,6 @@
 import type { Tone } from '@/vdb/components/ui/status-badge.js';
 import { HistoryEntryItem } from '@/vdb/framework/extension-api/types/index.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans } from '@lingui/react/macro';
 import {
@@ -112,7 +113,7 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
             case 'ORDER_CUSTOMER_UPDATED':
                 return <Trans>Customer updated</Trans>;
             case 'ORDER_SALES_CHANNEL_UPDATED':
-                return <Trans>Sales channel changed</Trans>;
+                return <Trans>Sales Channel changed</Trans>;
             case 'ORDER_PLACED_ON_BEHALF': {
                 const { administratorName, customerName } = entry.data;
                 return (
@@ -164,7 +165,7 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
         if (entry.administrator) {
             return `${entry.administrator.firstName} ${entry.administrator.lastName}`;
         } else if (order?.customer) {
-            return `${order.customer.firstName} ${order.customer.lastName}`;
+            return getCustomerName(order.customer);
         }
         return '';
     };

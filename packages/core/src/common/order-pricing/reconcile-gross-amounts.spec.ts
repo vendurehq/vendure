@@ -4,10 +4,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ensureConfigLoaded } from '../../config/config-helpers';
 import type { OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
 
-import type { PricedAdjustment, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
+import type { PricedAdjustment, PricedCharge, PricedTaxLine } from './order-price-snapshot-types';
 import { reconcileGrossAmounts } from './reconcile-gross-amounts';
 
-const erpTax = (amount: number, taxRate = 20): SnapshotTaxLine => ({
+const erpTax = (amount: number, taxRate = 20): PricedTaxLine => ({
     description: 'VAT',
     taxRate,
     amount,

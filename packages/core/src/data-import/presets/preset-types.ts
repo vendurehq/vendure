@@ -1,16 +1,6 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
-import { RequestContext } from '../../api/common/request-context';
-import { ConfigService } from '../../config/config.service';
-import { CountryService } from '../../service/services/country.service';
-import { MarketService } from '../../service/services/market.service';
-import { PaymentMethodService } from '../../service/services/payment-method.service';
-import { ShippingMethodService } from '../../service/services/shipping-method.service';
-import { StockLocationService } from '../../service/services/stock-location.service';
-import { StoreService } from '../../service/services/store.service';
-import { TaxCategoryService } from '../../service/services/tax-category.service';
-import { TaxRateService } from '../../service/services/tax-rate.service';
-import { ZoneService } from '../../service/services/zone.service';
+import { BaseDataResult } from '../base-data/seed-base-data';
 
 /**
  * @description
@@ -27,23 +17,19 @@ export interface PresetOptionDefinition {
 
 /**
  * @description
- * The services a {@link Preset} creates its data with.
+ * The settings that a {@link Preset} gives a Market.
  *
  * @docsCategory import-export
  * @docsPage Presets
  * @since 4.0.0
  */
-export interface PresetServices {
-    configService: ConfigService;
-    storeService: StoreService;
-    marketService: MarketService;
-    zoneService: ZoneService;
-    countryService: CountryService;
-    taxCategoryService: TaxCategoryService;
-    taxRateService: TaxRateService;
-    shippingMethodService: ShippingMethodService;
-    paymentMethodService: PaymentMethodService;
-    stockLocationService: StockLocationService;
+export interface PresetMarketSettings {
+    currencyCode: CurrencyCode;
+    pricesIncludeTax: boolean;
+    /** The country whose tax rates the entered prices include. */
+    taxCountryCode: string;
+    defaultTaxZone: string;
+    defaultShippingZone: string;
 }
 
 /**
@@ -57,36 +43,72 @@ export interface PresetServices {
 export interface PresetResult {
     preset: string;
     options: Record<string, string>;
-    created: {
-        countries: number;
-        zones: number;
-        taxCategories: number;
-        taxRates: number;
-        shippingMethods: number;
-        paymentMethods: number;
-        stockLocations: number;
-    };
+    created: BaseDataResult;
     /** Things the preset left out, and why, for example the test payment method. */
     notices: string[];
     /** The settings of the default Market of the Store. */
-    market: {
-        currencyCode: CurrencyCode;
-        pricesIncludeTax: boolean;
-        /** The Market's tax country, when the preset sets one. */
-        taxCountryCode?: string;
-        defaultTaxZone: string;
-        defaultShippingZone: string;
-    };
+    market: PresetMarketSettings;
 }
 
 /**
  * @description
- * A base-data preset: a typical starting point for a new store. It sets the currency, languages
- * and `pricesIncludeTax` of the default Market of the only Store, and creates countries, zones,
- * tax categories and rates, a shipping method, a test payment method outside production, and a
- * stock location.
+ * A class of tax rate. The tax categories of the three classes are named "Standard", "Reduced" and
+ * "Zero". The standard class uses the default tax category, if there is one, whatever its name. Presets share the categories, so a product has one tax category in every Market.
  *
- * A preset runs once, on an empty database, through {@link applyPreset}.
+ * @docsCategory import-export
+ * @docsPage Presets
+ * @since 4.0.0
+ */
+export type PresetTaxClass = 'standard' | 'reduced' | 'zero';
+
+/**
+ * @description
+ * The rates of one {@link PresetTaxClass}, in percent.
+ *
+ * @docsCategory import-export
+ * @docsPage Presets
+ * @since 4.0.0
+ */
+export interface PresetTaxRates {
+    /** The rate on the zone of the preset. It applies to countries without a rate of their own. */
+    zoneRate?: number;
+    /** The name of the zone rate. Defaults to the tax category followed by the zone. */
+    zoneRateName?: string;
+    /** Rates for single countries of the zone, keyed by country code. */
+    countryRates?: Record<string, number>;
+}
+
+/**
+ * @description
+ * What a {@link Preset} sets up for one Market.
+ *
+ * @docsCategory import-export
+ * @docsPage Presets
+ * @since 4.0.0
+ */
+export interface PresetPlan {
+    currencyCode: CurrencyCode;
+    pricesIncludeTax: boolean;
+    /** The default tax and shipping zone, with the countries that the preset covers. */
+    zone: { name: string; countryCodes: string[] };
+    /**
+     * The country whose rates the entered prices include. It is in the zone, and each class of
+     * `taxRates` has a rate for it, or for the zone.
+     */
+    taxCountryCode: string;
+    /** The rates of each tax class. A class that is left out takes the standard rates. */
+    taxRates: { standard: PresetTaxRates } & Partial<Record<PresetTaxClass, PresetTaxRates>>;
+}
+
+/**
+ * @description
+ * A base-data preset: a typical starting point for selling in a country or region. It describes
+ * the currency, tax zone, tax rates and tax country of one Market.
+ *
+ * {@link applyPreset} sets up a new project with one preset. It runs once, on an empty database.
+ * {@link seedMarketRegion} applies a preset to one Market of a Store, so that a Store can have
+ * several. Test data and scripted imports use {@link InitialData}, which creates the same kinds of base
+ * data.
  *
  * @docsCategory import-export
  * @docsPage Presets
@@ -103,11 +125,8 @@ export interface Preset {
      */
     validate?(options: Record<string, string>): { option: string; reason: string } | undefined;
     /**
-     * Creates the data. Options have been checked against `options` before this is called.
+     * Returns what the preset sets up. Options have been checked before this is called. It must
+     * not touch the database.
      */
-    apply(
-        ctx: RequestContext,
-        services: PresetServices,
-        options: Record<string, string>,
-    ): Promise<PresetResult>;
+    plan(options: Record<string, string>): PresetPlan;
 }

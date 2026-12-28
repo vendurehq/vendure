@@ -7,11 +7,10 @@ import { StoreListingChange } from './store-listing-change';
 
 /**
  * @description
- * This event is fired when a {@link Product} is assigned to a {@link Store}, or removed from it.
- * `listed` says whether the Store lists the Product before and after the change (see
- * {@link StoreListingChange}). It is fired for every Product in the request, also when nothing
- * changes: assigning a Product which the Store already lists gives `{ before: true, after: true }`,
- * and removing one which it does not list gives `{ before: false, after: false }`.
+ * This event is fired when a {@link Product} is assigned to a {@link Store}, or removed from
+ * it, or listed or paused there. `status` says how the Store lists the Product before and after
+ * the change (see {@link StoreListingChange}). It is fired for every Product in the request,
+ * also when nothing changes.
  *
  * @docsCategory events
  * @docsPage Event Types
@@ -22,7 +21,7 @@ export class ProductStoreEvent extends VendureEvent {
         public ctx: RequestContext,
         public product: Product,
         public store: Store,
-        public listed: StoreListingChange,
+        public status: StoreListingChange,
     ) {
         super();
     }

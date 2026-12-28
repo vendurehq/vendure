@@ -46,8 +46,12 @@ describe('RoleService request-cached permissions', () => {
         );
         const ctx = createAdminContext('7');
 
-        expect(await service.userHasPermissionOn(ctx, 'global', Permission.ReadCatalog)).toBe(true);
-        expect(await service.userHasPermissionOn(ctx, 'global', Permission.ReadCatalog)).toBe(true);
+        expect(await service.userHasPermissionsFresh(ctx, [Permission.ReadCatalog], { kind: 'global' })).toBe(
+            true,
+        );
+        expect(await service.userHasPermissionsFresh(ctx, [Permission.ReadCatalog], { kind: 'global' })).toBe(
+            true,
+        );
         expect(resolver.resolvePermissions).toHaveBeenCalledTimes(1);
     });
 
@@ -62,11 +66,15 @@ describe('RoleService request-cached permissions', () => {
         );
         const ctx = createAdminContext('7');
 
-        expect(await service.userHasPermissionOn(ctx, 'global', Permission.ReadCatalog)).toBe(false);
+        expect(await service.userHasPermissionsFresh(ctx, [Permission.ReadCatalog], { kind: 'global' })).toBe(
+            false,
+        );
         granted = true;
         service.invalidateRequestCachedPermissions(ctx, '7');
 
-        expect(await service.userHasPermissionOn(ctx, 'global', Permission.ReadCatalog)).toBe(true);
+        expect(await service.userHasPermissionsFresh(ctx, [Permission.ReadCatalog], { kind: 'global' })).toBe(
+            true,
+        );
         expect(resolver.resolvePermissions).toHaveBeenCalledTimes(2);
     });
 });

@@ -113,10 +113,7 @@ describe('Entity serialization', () => {
             productVariantId: 'T_1',
             quantity: 1,
         });
-        await shopClient.query(setShippingMethodDocument, {
-            // @ts-expect-error - old test passes string, schema expects array
-            id: 'T_1',
-        });
+        await shopClient.query(setShippingMethodDocument, { shippingMethods: [{ shippingMethodId: 'T_1' }] });
         const result = await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
 
         const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {

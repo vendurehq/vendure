@@ -184,11 +184,11 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
         },
     ];
     const config = [
-        { name: 'color', type: 'string', nullable: true, scope: 'global' },
-        { name: 'storeNote', type: 'string', nullable: true, scope: 'store', defaultValue: 'New' },
-        { name: 'storeMinStock', type: 'int', nullable: false, scope: 'store', defaultValue: 3 },
-        { name: 'storeAsset', type: 'relation', nullable: true, scope: 'store' },
-        { name: 'storeAssets', type: 'relation', nullable: true, list: true, scope: 'store' },
+        { name: 'color', type: 'string', nullable: true, scope: 'GLOBAL' },
+        { name: 'storeNote', type: 'string', nullable: true, scope: 'STORE', defaultValue: 'New' },
+        { name: 'storeMinStock', type: 'int', nullable: false, scope: 'STORE', defaultValue: 3 },
+        { name: 'storeAsset', type: 'relation', nullable: true, scope: 'STORE' },
+        { name: 'storeAssets', type: 'relation', nullable: true, list: true, scope: 'STORE' },
     ] as any;
 
     afterEach(() => {

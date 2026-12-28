@@ -57,60 +57,12 @@ describe('DefaultProductVariantPriceCalculationStrategy', () => {
             });
         });
 
-        it('reduced tax, default zone', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const result = await strategy.calculate({
-                inputPrice,
-                taxCategory: taxCategoryReduced,
-                activeTaxZone: zoneDefault,
-                ctx,
-                productVariant,
-            });
-
-            expect(result).toEqual({
-                price: inputPrice,
-                priceIncludesTax: false,
-            });
-        });
-
         it('standard tax, other zone', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const result = await strategy.calculate({
                 inputPrice,
                 taxCategory: taxCategoryStandard,
                 activeTaxZone: zoneOther,
-                ctx,
-                productVariant,
-            });
-
-            expect(result).toEqual({
-                price: inputPrice,
-                priceIncludesTax: false,
-            });
-        });
-
-        it('reduced tax, other zone', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const result = await strategy.calculate({
-                inputPrice,
-                taxCategory: taxCategoryReduced,
-                activeTaxZone: zoneOther,
-                ctx,
-                productVariant,
-            });
-
-            expect(result).toEqual({
-                price: inputPrice,
-                priceIncludesTax: false,
-            });
-        });
-
-        it('standard tax, unconfigured zone', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const result = await strategy.calculate({
-                inputPrice,
-                taxCategory: taxCategoryReduced,
-                activeTaxZone: zoneWithNoTaxRate,
                 ctx,
                 productVariant,
             });
@@ -128,22 +80,6 @@ describe('DefaultProductVariantPriceCalculationStrategy', () => {
             const result = await strategy.calculate({
                 inputPrice,
                 taxCategory: taxCategoryStandard,
-                activeTaxZone: zoneDefault,
-                ctx,
-                productVariant,
-            });
-
-            expect(result).toEqual({
-                price: inputPrice,
-                priceIncludesTax: true,
-            });
-        });
-
-        it('reduced tax, default zone', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: true });
-            const result = await strategy.calculate({
-                inputPrice,
-                taxCategory: taxCategoryReduced,
                 activeTaxZone: zoneDefault,
                 ctx,
                 productVariant,

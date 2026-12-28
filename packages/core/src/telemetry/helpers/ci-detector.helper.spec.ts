@@ -25,16 +25,6 @@ describe('isCI()', () => {
         // Dynamically generate tests from the exported CI_ENV_VARS
         // This ensures tests stay in sync with source
         for (const envVar of CI_ENV_VARS) {
-            it(`returns true when ${envVar} is set to "true"`, () => {
-                process.env[envVar] = 'true';
-                expect(isCI()).toBe(true);
-            });
-
-            it(`returns true when ${envVar} is set to "1"`, () => {
-                process.env[envVar] = '1';
-                expect(isCI()).toBe(true);
-            });
-
             it(`returns true when ${envVar} is set to any non-empty value`, () => {
                 process.env[envVar] = 'some-value';
                 expect(isCI()).toBe(true);

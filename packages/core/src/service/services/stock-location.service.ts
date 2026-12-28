@@ -5,6 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     Permission,
+    StockLocationsToStoresInput,
     UpdateStockLocationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -21,18 +22,17 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { StockLocationStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { StockLocationStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus, StockLocationEvent } from '../../event-bus/index';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -40,12 +40,14 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { getReadScope } from '../helpers/scope/owner-scope';
+import { getStoresOrThrow } from '../helpers/scope/store-of-input';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
-import { getReadStoreId } from '../helpers/utils/store-scope';
-import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { RoleService } from './role.service';
+import { restrictToStoreStockLocations } from './store-stock-locations';
 
 /**
  * @description
@@ -66,7 +68,7 @@ export class StockLocationService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     async initStockLocations() {
@@ -168,7 +170,7 @@ export class StockLocationService {
         if (!ids.length) {
             return Promise.resolve([]);
         }
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         const where = { id: In(unique(ids)) };
         return storeId == null && !readsSellerRowsOnly(ctx)
             ? this.connection.getRepository(ctx, StockLocation).find({ where })
@@ -288,7 +290,7 @@ export class StockLocationService {
     ): Promise<PaginatedList<StockLocation>> {
         return this.listQueryBuilder
             .build(StockLocation, options, {
-                storeId: readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx),
+                storeId: readsSellerRowsOnly(ctx) ? undefined : getReadScope(ctx).filterStoreId,
                 relations,
                 ctx,
             })
@@ -437,6 +439,48 @@ export class StockLocationService {
 
     /**
      * @description
+     * Assigns the StockLocations to each of the Stores, with
+     * {@link StockLocationService.assignStockLocationsToStore}. Requires the `UpdateStockLocation`
+     * permission in each Store, checked before anything is written.
+     *
+     * @since 4.0.0
+     */
+    async assignStockLocationsToStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        let result: StockLocation[] = [];
+        for (const store of await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
+            Permission.UpdateStockLocation,
+        ])) {
+            result = await this.assignStockLocationsToStore(ctx, input.stockLocationIds, store.id);
+        }
+        return result;
+    }
+
+    /**
+     * @description
+     * Removes the StockLocations from each of the Stores, with
+     * {@link StockLocationService.removeStockLocationsFromStore}. Requires the
+     * `DeleteStockLocation` permission in each Store, checked before anything is written.
+     *
+     * @since 4.0.0
+     */
+    async removeStockLocationsFromStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        let result: StockLocation[] = [];
+        for (const store of await getStoresOrThrow(ctx, this.connection, this.roleService, input.storeIds, [
+            Permission.DeleteStockLocation,
+        ])) {
+            result = await this.removeStockLocationsFromStore(ctx, input.stockLocationIds, store.id);
+        }
+        return result;
+    }
+
+    /**
+     * @description
      * Assigns StockLocations to the Store. Requires the `UpdateStockLocation` permission in the
      * Store.
      *
@@ -447,9 +491,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.UpdateStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.UpdateStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -457,9 +503,7 @@ export class StockLocationService {
         const stockLocations = await this.findReadable(ctx, stockLocationIds);
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.UpdateStockLocation);
-            await this.channelAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [
-                storeId,
-            ]);
+            await this.storeAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [storeId]);
         }
         return this.findReadable(
             ctx,
@@ -479,9 +523,11 @@ export class StockLocationService {
         stockLocationIds: ID[],
         storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.DeleteStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.DeleteStockLocation],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -507,7 +553,7 @@ export class StockLocationService {
         }
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.DeleteStockLocation);
-            await this.channelAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
+            await this.storeAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
                 storeId,
             ]);
         }

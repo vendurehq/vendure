@@ -99,6 +99,7 @@ import { PaymentMethodAdminEntityResolver } from './resolvers/entity/payment-met
 import {
     PriceListAdminEntityResolver,
     PriceListEntryAdminEntityResolver,
+    VariantBasePriceSummaryAdminEntityResolver,
 } from './resolvers/entity/price-list-entity.resolver';
 import {
     ProductAdminEntityResolver,
@@ -142,7 +143,7 @@ import { UserAdminEntityResolver, UserEntityResolver } from './resolvers/entity/
 import { ZoneAdminEntityResolver, ZoneEntityResolver } from './resolvers/entity/zone-entity.resolver';
 import { ShopAuthResolver } from './resolvers/shop/shop-auth.resolver';
 import { ShopCustomerResolver } from './resolvers/shop/shop-customer.resolver';
-import { ShopEnvironmentResolver } from './resolvers/shop/shop-environment.resolver';
+import { ShopActiveScopeResolver, ShopEnvironmentResolver } from './resolvers/shop/shop-environment.resolver';
 import { ShopOrderResolver } from './resolvers/shop/shop-order.resolver';
 import { ShopPaymentMethodsResolver } from './resolvers/shop/shop-payment-methods.resolver';
 import { ShopProductsResolver } from './resolvers/shop/shop-products.resolver';
@@ -199,6 +200,7 @@ const shopResolvers = [
     ShopOrderResolver,
     ShopProductsResolver,
     ShopEnvironmentResolver,
+    ShopActiveScopeResolver,
     ShopPaymentMethodsResolver,
     ShopShippingMethodsResolver,
 ];
@@ -254,6 +256,7 @@ export const adminEntityResolvers = [
     PaymentAdminEntityResolver,
     PriceListAdminEntityResolver,
     PriceListEntryAdminEntityResolver,
+    VariantBasePriceSummaryAdminEntityResolver,
     ProductVariantAdminEntityResolver,
     ProductAdminEntityResolver,
     ProductOptionGroupAdminEntityResolver,

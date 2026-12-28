@@ -4,6 +4,42 @@ generated: true
 ---
 
 
+<a name="add"></a>
+
+## vendure add
+
+Add a feature to your Vendure project.
+
+```bash
+vendure add [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** none. This command runs only on the command line.
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--config <path>` | string | The path to a custom Vendure config file, for a new plugin to be added to. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `command` | array of string or null | The path of the command the person chose, or null when they chose none. |
+
+### Errors
+
+- `add.no-command` (exit code 1)
+
+### Examples
+
+```bash
+vendure add
+vendure add --config ./src/vendure-config.ts
+```
+
 <a name="add-api-extension"></a>
 
 ## vendure add api-extension
@@ -233,7 +269,7 @@ vendure add plugin [name] [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `[name]`, `--name <name>` | string | Required. The name of the plugin, for example reviews. The class is named ReviewsPlugin. |
-| `--dir <dir>` | string | The directory of the plugin. Leave it empty for a directory next to the existing plugins, or src/plugins. Asked for in an interactive terminal. |
+| `--out <out>` | string | The directory of the plugin. Leave it empty for a directory next to the existing plugins, or src/plugins. Asked for in an interactive terminal. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--extension <extension>` | string | The id of the extension whose plugin list gets the plugin, when the config has several, such as the id of a defineVendureExtension() call. Leave it empty for the default extension. An interactive terminal is asked when there is no default. |
 
@@ -258,7 +294,7 @@ vendure add plugin [name] [options]
 
 ```bash
 vendure add plugin reviews
-vendure add plugin reviews --dir ./src/plugins/reviews
+vendure add plugin reviews --out ./src/plugins/reviews
 vendure add plugin reviews --extension erp
 ```
 

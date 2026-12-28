@@ -11,6 +11,7 @@ on the shipping or billing address of the Order, in which case you would use the
 
 ```ts title="Signature"
 class DefaultTaxZoneStrategy implements TaxZoneStrategy {
+    readonly taxZoneSource: TaxZoneStrategy['taxZoneSource'] = 'market';
     determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) => Zone | undefined;
 }
 ```
@@ -19,6 +20,11 @@ class DefaultTaxZoneStrategy implements TaxZoneStrategy {
 
 
 <div className="members-wrapper">
+
+### taxZoneSource
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy'>TaxZoneStrategy</a>['taxZoneSource']`}   />
+
 
 ### determineTaxZone
 

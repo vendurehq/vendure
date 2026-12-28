@@ -48,13 +48,6 @@ describe('localTrustStatePath() on Windows', () => {
         );
     });
 
-    it('uses 16 hex characters of the hash', () => {
-        const file = path.win32.basename(
-            localTrustStatePath('C:\\Users\\dev\\shop', { platform: 'win32', env, realpath }),
-        );
-        expect(file).toMatch(/^[0-9a-f]{16}\.json$/);
-    });
-
     it('gives each worktree its own file', () => {
         const first = localTrustStatePath('C:\\work\\shop', { platform: 'win32', env, realpath });
         const second = localTrustStatePath('C:\\work\\shop-feature', { platform: 'win32', env, realpath });

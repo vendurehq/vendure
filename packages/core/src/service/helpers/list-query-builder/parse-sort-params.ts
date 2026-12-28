@@ -89,3 +89,23 @@ export function parseSortParams<T extends VendureEntity>(
 function getValidSortFields(columns: ColumnMetadata[]): string[] {
     return unique(columns.map(c => c.propertyName));
 }
+
+/**
+ * @description
+ * The `orderBy` option of `ListQueryBuilder.build()` for a list read in pages. Without a sort in
+ * the options, it is the given default order, which should end with the ID. With a sort, it adds
+ * the ID as the last sort key, unless the sort names the ID already. Rows with the same value in a
+ * sorted field then keep one order, so that a page does not shift between requests.
+ *
+ * @internal
+ */
+export function orderByWithIdLast<T extends VendureEntity>(
+    sort: NullOptionals<SortParameter<T>> | null | undefined,
+    defaultOrder: { [key: string]: 'ASC' | 'DESC' },
+): { [key: string]: 'ASC' | 'DESC' } {
+    const sortKeys = Object.entries(sort ?? {}).filter(([, direction]) => direction != null);
+    if (sortKeys.length === 0) {
+        return defaultOrder;
+    }
+    return sortKeys.some(([key]) => key === 'id') ? {} : { id: 'ASC' };
+}

@@ -11,7 +11,7 @@ import {
     getProjectLinkManifestPath,
     parseProjectLinkManifest,
     readProjectLinkManifest,
-    resolveProjectRoot,
+    resolveConsoleProjectRoot,
     writeProjectLinkManifestAtomic,
 } from './project-link-manifest.js';
 
@@ -138,7 +138,7 @@ describe('Project Link Manifest', () => {
         const nested = path.join(root, 'src', 'plugins', 'example');
         fs.ensureDirSync(nested);
 
-        expect(resolveProjectRoot(nested)).toBe(root);
+        expect(resolveConsoleProjectRoot(nested)).toBe(root);
     });
 
     it('resolves apps/vendure from the workspace root', () => {
@@ -149,8 +149,8 @@ describe('Project Link Manifest', () => {
         const nested = path.join(project, 'src');
         fs.ensureDirSync(nested);
 
-        expect(resolveProjectRoot(workspace)).toBe(project);
-        expect(resolveProjectRoot(nested)).toBe(project);
+        expect(resolveConsoleProjectRoot(workspace)).toBe(project);
+        expect(resolveConsoleProjectRoot(nested)).toBe(project);
     });
 
     it('resolves one workspace project and rejects ambiguous workspaces', () => {
@@ -158,48 +158,48 @@ describe('Project Link Manifest', () => {
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
         const first = vendureProject(path.join(workspace, 'apps', 'server'));
 
-        expect(resolveProjectRoot(workspace)).toBe(first);
+        expect(resolveConsoleProjectRoot(workspace)).toBe(first);
 
         vendureProject(path.join(workspace, 'packages', 'second-server'));
-        expect(() => resolveProjectRoot(workspace)).toThrow('Multiple Vendure projects were found');
+        expect(() => resolveConsoleProjectRoot(workspace)).toThrow('Multiple Vendure projects were found');
     });
 
-    it('names the project directory when run from a workspace root', () => {
+    it('names the project directory when run from a folder that holds one project', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
         vendureProject(path.join(workspace, 'server'));
 
-        expect(() => resolveProjectRoot(workspace)).toThrow(
-            'Found a Vendure project in `server`. Run the command there, or pass `server` as dir.',
+        expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
+            'Found a Vendure project in `server`. Run the command there, or pass `server` as project.',
         );
     });
 
-    it('names the declared workspace member outside the conventional directories', () => {
+    it('resolves the one project of a declared workspace outside the conventional directories', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true, workspaces: ['backend/*'] });
-        vendureProject(path.join(workspace, 'backend', 'server'));
+        const server = vendureProject(path.join(workspace, 'backend', 'server'));
 
-        expect(() => resolveProjectRoot(workspace)).toThrow('`backend/server` as dir');
+        expect(resolveConsoleProjectRoot(workspace)).toBe(server);
     });
 
-    it('lists several project directories from a workspace root', () => {
+    it('lists several project directories from a folder that holds them', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
         vendureProject(path.join(workspace, 'server'));
         vendureProject(path.join(workspace, 'shop'));
 
-        expect(() => resolveProjectRoot(workspace)).toThrow(
+        expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
             'Found Vendure projects in:\n   server\n   shop\nRun the command in one of them',
         );
     });
 
-    it('adds no hint when the directory has no candidate', () => {
+    it('names the project option when the directory has no candidate', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
         fs.ensureDirSync(path.join(workspace, 'docs'));
 
-        expect(() => resolveProjectRoot(workspace)).toThrow(
-            /^Could not find a Vendure project\. Run this command from a project that depends on @vendure\/core, or pass its path as dir\.$/,
+        expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
+            /^Could not find a Vendure project\. Run this command from a project that depends on @vendure\/core, or pass its path as project\.$/,
         );
     });
 
@@ -211,7 +211,7 @@ describe('Project Link Manifest', () => {
         fs.ensureDirSync(path.dirname(ancestorManifest));
         fs.writeJsonSync(ancestorManifest, manifest);
 
-        expect(() => resolveProjectRoot(workspace, selected)).toThrow(
+        expect(() => resolveConsoleProjectRoot(workspace, selected)).toThrow(
             'A Project Link Manifest exists outside the selected Vendure project',
         );
     });
@@ -225,7 +225,7 @@ describe('Project Link Manifest', () => {
         fs.ensureDirSync(path.dirname(outerManifest));
         fs.writeJsonSync(outerManifest, manifest);
 
-        expect(resolveProjectRoot(workspace, selected)).toBe(selected);
+        expect(resolveConsoleProjectRoot(workspace, selected)).toBe(selected);
     });
 
     it('atomically writes a manifest and preserves the old file if rename fails', async () => {

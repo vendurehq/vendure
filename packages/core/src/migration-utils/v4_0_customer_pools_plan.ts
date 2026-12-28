@@ -1,13 +1,13 @@
 // Works out where migrateCustomersToPools() puts each Customer and CustomerGroup, before anything
 // is written, so that a dry run and the checks see the whole picture. The split rules are those
 // of the v4 nightly identity scope helper, with pools in place of identity scopes.
-import { QueryRunner } from 'typeorm';
+import type { QueryRunner } from 'typeorm';
 
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { qualifiedTableName } from './migration-sql';
 import { loadV3Channels, V3_DEFAULT_CHANNEL_CODE, V3Channel } from './v3-channels';
-import { Sql } from './v4_0_customer_pools_split';
+import type { Sql } from './v4_0_customer_pools_split';
 
 /** @internal */
 export type ChannelPools = {

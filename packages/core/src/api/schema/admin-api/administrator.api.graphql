@@ -23,11 +23,6 @@ type Mutation {
     deleteAdministrator(id: ID!): DeletionResponse!
     "Delete multiple Administrators"
     deleteAdministrators(ids: [ID!]!): [DeletionResponse!]!
-    "Assign a Role to an Administrator"
-    assignRoleToAdministrator(administratorId: ID!, roleId: ID!): Administrator!
-        @deprecated(
-            reason: "Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role in the active Store only."
-        )
     """
     Sends an invited Administrator a new invite. The link in the previous invite stops working.
     Fails if the Administrator has already accepted their invite or was created with a password.
@@ -49,12 +44,7 @@ input CreateAdministratorInput {
     emailAddress: String! @nonBlank
     "Leave out to invite the Administrator instead of setting their password."
     password: String
-    "Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."
-    roleIds: [ID!]
-        @deprecated(
-            reason: "Use roleAssignments instead. roleIds grants the Roles in the active Store only."
-        )
-    "The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."
+    "The RoleAssignments to create for the new Administrator's User."
     roleAssignments: [RoleAssignmentInput!]
 }
 
@@ -69,19 +59,9 @@ input UpdateAdministratorInput {
     created are not affected. An Administrator cannot disable themselves, nor the last
     enabled SuperAdmin.
 
-    @since 4.0.0
+    Since 4.0.0
     """
     enabled: Boolean
-    """
-    Replaces the User's Roles in the active Store, or its global Roles in a global context:
-    Roles held there but absent from the list are removed, Roles in the list not yet held are
-    assigned. The active user must be permitted to make each of those changes, including the
-    removals.
-    """
-    roleIds: [ID!]
-        @deprecated(
-            reason: "Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles in the active Store only."
-        )
 }
 
 input UpdateActiveAdministratorInput {

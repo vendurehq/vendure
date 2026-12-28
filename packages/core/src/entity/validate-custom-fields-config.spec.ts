@@ -298,7 +298,7 @@ describe('validateCustomFieldsConfig()', () => {
     });
 
     describe("scope: 'store'", () => {
-        it('accepts Store-scoped fields on an entity with a channel assignment entity', () => {
+        it('accepts Store-scoped fields on an entity with a Store assignment entity', () => {
             const config: CustomFields = {
                 Product: [
                     { name: 'note', type: 'string', scope: 'store', nullable: true },
@@ -340,7 +340,7 @@ describe('validateCustomFieldsConfig()', () => {
             ]);
         });
 
-        it('rejects Store-scoped fields on an entity without a channel assignment entity', () => {
+        it('rejects Store-scoped fields on an entity without a Store assignment entity', () => {
             const config: CustomFields = {
                 User: [{ name: 'note', type: 'string', scope: 'store' }],
             };

@@ -244,7 +244,7 @@ export function useGeneratedForm<
         // Without a Store, a Store-scoped custom field has no value and can't be filled in, so a
         // `nullable: false` one must not make the form invalid
         const validatedCustomFields = withoutStore
-            ? customFieldConfig?.filter(field => field.scope !== 'store')
+            ? customFieldConfig?.filter(field => field.scope !== 'STORE')
             : customFieldConfig;
         const generated = createFormSchemaFromFields(
             updateFields,

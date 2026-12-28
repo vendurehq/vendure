@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { BOX_SIZE, TestBuyerPricePlugin } from './fixtures/test-buyer-price-layer';
 import { graphql } from './graphql/graphql-shop';
-
+import { customFieldsInput } from './utils/untyped-input';
 const buyerPriceDocument = graphql(`
     query GetBuyerPriceWithCustomFieldDefault(
         $productVariantId: ID!
@@ -66,8 +66,6 @@ const addItemDocument = graphql(`
     }
 `);
 
-// The generated shop types declare no fields for OrderLineCustomFieldsInput and BuyerPriceInput.
-const customFieldsInput = (input: Record<string, unknown>) => input as never;
 const buyerPriceInputs = (
     inputs: Array<{ productVariantId: string; quantity?: number; customFields?: Record<string, unknown> }>,
 ) => inputs as never[];
@@ -96,7 +94,7 @@ describe('The buyerPrice and buyerPrices queries with an OrderLine custom field 
         await adminClient.asSuperAdmin();
         const { product } = await shopClient.query(getVariantsDocument, { id: 'T_1' });
         variantIds = product!.variants.map(v => v.id);
-        listPrice = product!.variants[0].price;
+        listPrice = product!.variants[0].price!;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

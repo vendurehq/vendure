@@ -1,5 +1,5 @@
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans } from '@lingui/react/macro';
 
 /**

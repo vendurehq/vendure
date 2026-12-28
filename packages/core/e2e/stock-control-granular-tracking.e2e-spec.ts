@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
- * #2908: granular `trackInventory` controls, run with the MultiChannelStockLocationStrategy.
+ * #2908: granular `trackInventory` controls, run with the MultiStoreStockLocationStrategy.
  * The DefaultStockLocationStrategy is covered by stock-control-granular-tracking-default.e2e-spec.ts.
  *
  * Covers:
@@ -18,7 +18,7 @@ import {
     LanguageCode,
     manualFulfillmentHandler,
     mergeConfig,
-    MultiChannelStockLocationStrategy,
+    MultiStoreStockLocationStrategy,
     NoStockReservationStrategy,
     StockLevelService,
     StockShortfallEvent,
@@ -30,25 +30,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
-import { graphql as graphqlShop } from './graphql/graphql-shop';
+import {
+    addManualPaymentStateDocument,
+    createDraftOrderDocument,
+    updateVariantDocument,
+    createStockLocationDocument,
+    cancelOrderStateDocument,
+} from './graphql/shared-definitions';
+import { addItemDocument, shopProductStockDocument } from './graphql/shop-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
+import { placeGuestOrder, settleActiveOrder, startGuestOrder } from './utils/test-order-utils';
+import { getVariantStock, levelAt } from './utils/variant-stock';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
-
-const GET_STOCK = graphqlAdmin(`
-    query GranularGetStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            trackInventory
-            stockLevels {
-                stockLocationId
-                stockOnHand
-                stockAllocated
-            }
-        }
-    }
-`);
 
 const GET_STOCK_WITH_FLAGS = graphqlAdmin(`
     query GranularGetStockWithFlags($id: ID!) {
@@ -93,22 +88,6 @@ const GET_SALES = graphqlAdmin(`
     }
 `);
 
-const UPDATE_VARIANT = graphqlAdmin(`
-    mutation GranularUpdateVariant($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_STOCK_LOCATION = graphqlAdmin(`
-    mutation GranularCreateStockLocation($input: CreateStockLocationInput!) {
-        createStockLocation(input: $input) {
-            id
-        }
-    }
-`);
-
 const GET_ORDER = graphqlAdmin(`
     query GranularGetOrder($id: ID!) {
         order(id: $id) {
@@ -122,144 +101,10 @@ const GET_ORDER = graphqlAdmin(`
     }
 `);
 
-const CANCEL_ORDER = graphqlAdmin(`
-    mutation GranularCancelOrder($input: CancelOrderInput!) {
-        cancelOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
 const CREATE_FULFILLMENT = graphqlAdmin(`
     mutation GranularCreateFulfillment($input: FulfillOrderInput!) {
         addFulfillmentToOrder(input: $input) {
             ... on Fulfillment {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
-const ADD_ITEM = graphqlShop(`
-    mutation GranularAddItem($productVariantId: ID!, $quantity: Int!) {
-        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
-            ... on Order {
-                id
-                code
-                lines {
-                    id
-                    quantity
-                }
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-            ... on InsufficientStockError {
-                quantityAvailable
-            }
-        }
-    }
-`);
-
-const SET_CUSTOMER = graphqlShop(`
-    mutation GranularSetCustomer($input: CreateCustomerInput!) {
-        setCustomerForOrder(input: $input) {
-            ... on Order {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
-const SET_ADDRESS = graphqlShop(`
-    mutation GranularSetAddress($input: CreateAddressInput!) {
-        setOrderShippingAddress(input: $input) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
-const ELIGIBLE_SHIPPING = graphqlShop(`
-    query GranularEligibleShipping {
-        eligibleShippingMethods {
-            id
-        }
-    }
-`);
-
-const SET_SHIPPING = graphqlShop(`
-    mutation GranularSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
-            ... on Order {
-                id
-            }
-        }
-    }
-`);
-
-const TRANSITION = graphqlShop(`
-    mutation GranularTransition($state: String!) {
-        transitionOrderToState(state: $state) {
-            ... on Order {
-                id
-                state
-            }
-            ... on OrderStateTransitionError {
-                transitionError
-            }
-        }
-    }
-`);
-
-const ADD_PAYMENT = graphqlShop(`
-    mutation GranularAddPayment($input: PaymentInput!) {
-        addPaymentToOrder(input: $input) {
-            ... on Order {
-                id
-                state
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
-        }
-    }
-`);
-
-const SHOP_PRODUCT_STOCK = graphqlShop(`
-    query GranularShopStock($id: ID!) {
-        product(id: $id) {
-            variants {
-                id
-                stockLevel
-            }
-        }
-    }
-`);
-
-const ADD_MANUAL_PAYMENT = graphqlAdmin(`
-    mutation GranularManualPayment($input: ManualPaymentInput!) {
-        addManualPaymentToOrder(input: $input) {
-            ... on Order {
                 id
                 state
             }
@@ -291,14 +136,6 @@ const UPDATE_STORE = graphqlAdmin(`
         updateStore(input: $input) {
             id
             trackInventory
-        }
-    }
-`);
-
-const CREATE_DRAFT_ORDER = graphqlAdmin(`
-    mutation GranularCreateDraftOrder {
-        createDraftOrder {
-            id
         }
     }
 `);
@@ -354,7 +191,7 @@ describe('Stock control: granular trackInventory', () => {
                 paymentMethodHandlers: [testSuccessfulPaymentMethod],
             },
             catalogOptions: {
-                stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+                stockLocationStrategy: new MultiStoreStockLocationStrategy(),
             },
             // These tests check the stock behaviour without stock reservations
             orderOptions: {
@@ -365,7 +202,6 @@ describe('Stock control: granular trackInventory', () => {
 
     let defaultLocationId: string;
     let secondLocationId: string;
-    let orderCounter = 0;
 
     beforeAll(async () => {
         await server.init({
@@ -387,7 +223,7 @@ describe('Stock control: granular trackInventory', () => {
         shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         // The default Store has trackInventory: true, which is the default for INHERIT.
         defaultLocationId = 'T_1';
-        const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
+        const { createStockLocation } = await adminClient.query(createStockLocationDocument, {
             input: { name: 'Untracked dropship location' },
         });
         secondLocationId = createStockLocation.id;
@@ -397,63 +233,16 @@ describe('Stock control: granular trackInventory', () => {
         await server.destroy();
     });
 
-    async function getStock(variantId: string) {
-        const { productVariant } = await adminClient.query(GET_STOCK, { id: variantId });
-        return productVariant!;
-    }
-
-    function levelAt(variant: Awaited<ReturnType<typeof getStock>>, locationId: string) {
-        return variant.stockLevels.find(l => l.stockLocationId === locationId);
-    }
+    const getStock = (variantId: string) => getVariantStock(adminClient, variantId);
 
     async function setVariantTracking(variantId: string, trackInventory: 'TRUE' | 'FALSE' | 'INHERIT') {
-        await adminClient.query(UPDATE_VARIANT, {
+        await adminClient.query(updateVariantDocument, {
             input: [{ id: variantId, trackInventory: trackInventory as any }],
         });
     }
 
-    async function placeOrder(variantId: string, quantity: number) {
-        await startOrder(variantId, quantity);
-        return payOrder();
-    }
-
-    /** Takes a guest Order up to ArrangingPayment, in the shop client's current Store. */
-    async function startOrder(variantId: string, quantity: number) {
-        await shopClient.asAnonymousUser();
-        const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
-            productVariantId: variantId,
-            quantity,
-        });
-        if (!('lines' in addItemToOrder)) {
-            throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
-        }
-        orderCounter++;
-        await shopClient.query(SET_CUSTOMER, {
-            input: {
-                emailAddress: `granular-${orderCounter}@test.com`,
-                firstName: 'Granular',
-                lastName: `Tester${orderCounter}`,
-            },
-        });
-        await shopClient.query(SET_ADDRESS, { input: { streetLine1: '1 Test St', countryCode: 'GB' } });
-        const { eligibleShippingMethods } = await shopClient.query(ELIGIBLE_SHIPPING);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
-        const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
-        if (!('state' in transitionOrderToState!) || transitionOrderToState.state !== 'ArrangingPayment') {
-            throw new Error(`transition failed: ${JSON.stringify(transitionOrderToState)}`);
-        }
-        return addItemToOrder.id;
-    }
-
-    async function payOrder() {
-        const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
-            input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
-        });
-        if (!('state' in addPaymentToOrder) || addPaymentToOrder.state !== 'PaymentSettled') {
-            throw new Error(`addPaymentToOrder failed: ${JSON.stringify(addPaymentToOrder)}`);
-        }
-        return addPaymentToOrder.id;
-    }
+    const placeOrder = (variantId: string, quantity: number) =>
+        placeGuestOrder(shopClient, testSuccessfulPaymentMethod, variantId, quantity);
 
     async function waitFor(condition: () => boolean, timeoutMs = 5000) {
         const start = Date.now();
@@ -466,7 +255,9 @@ describe('Stock control: granular trackInventory', () => {
     }
 
     async function cancelOrder(orderId: string) {
-        const { cancelOrder: result } = await adminClient.query(CANCEL_ORDER, { input: { orderId } });
+        const { cancelOrder: result } = await adminClient.query(cancelOrderStateDocument, {
+            input: { orderId },
+        });
         expect((result as any).state).toBe('Cancelled');
     }
 
@@ -571,7 +362,7 @@ describe('Stock control: granular trackInventory', () => {
             channelBId = storeId;
             await listProductsInStores(adminClient, ['T_1'], [channelBId]);
             adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-            const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
+            const { createStockLocation } = await adminClient.query(createStockLocationDocument, {
                 input: { name: 'Store B warehouse' },
             });
             channelBLocationId = createStockLocation.id;
@@ -590,11 +381,11 @@ describe('Stock control: granular trackInventory', () => {
             await copyShippingMethodsToStore(adminClient, channelBId);
             const before = levelAt(await getStock('T_3'), defaultLocationId)!;
             shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-            const orderId = await startOrder('T_3', 3);
+            const orderId = await startGuestOrder(shopClient, 'T_3', 3);
             shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             adminClient.setSalesChannelToken(null);
-            const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
+            const { addManualPaymentToOrder } = await adminClient.query(addManualPaymentStateDocument, {
                 input: { orderId, method: 'manual', transactionId: 'X1', metadata: {} },
             });
             expect((addManualPaymentToOrder as any).state).toBe('PaymentSettled');
@@ -620,7 +411,7 @@ describe('Stock control: granular trackInventory', () => {
             const lockedVariantIds: string[] = [];
             let inBatchLock = false;
             try {
-                await adminClient.query(UPDATE_VARIANT, {
+                await adminClient.query(updateVariantDocument, {
                     input: [
                         {
                             id: 'T_3',
@@ -629,7 +420,7 @@ describe('Stock control: granular trackInventory', () => {
                     ],
                 });
                 shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-                const orderId = await startOrder('T_3', 1);
+                const orderId = await startGuestOrder(shopClient, 'T_3', 1);
                 shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 stockLevelService.lockStockLevelsForVariants = async (ctx, ids, options) => {
@@ -647,7 +438,7 @@ describe('Stock control: granular trackInventory', () => {
                     return original(ctx, id);
                 };
                 adminClient.setSalesChannelToken(null);
-                const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
+                const { addManualPaymentToOrder } = await adminClient.query(addManualPaymentStateDocument, {
                     input: { orderId, method: 'manual', transactionId: 'X2', metadata: {} },
                 });
                 expect((addManualPaymentToOrder as any).state).toBe('PaymentSettled');
@@ -668,7 +459,7 @@ describe('Stock control: granular trackInventory', () => {
         it('default Store (trackInventory: true) treats T_3 as tracked', async () => {
             shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await shopClient.asAnonymousUser();
-            const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
+            const { addItemToOrder } = await shopClient.query(addItemDocument, {
                 productVariantId: 'T_3',
                 quantity: 500,
             });
@@ -679,7 +470,7 @@ describe('Stock control: granular trackInventory', () => {
         it('Store B (trackInventory: false) treats T_3 as untracked, though it has no stock there', async () => {
             shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await shopClient.asAnonymousUser();
-            const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
+            const { addItemToOrder } = await shopClient.query(addItemDocument, {
                 productVariantId: 'T_3',
                 quantity: 500,
             });
@@ -687,21 +478,21 @@ describe('Stock control: granular trackInventory', () => {
             expect((addItemToOrder as any).lines?.[0]?.quantity).toBe(500);
         });
 
-        // OSS-1299 — a variant with useGlobalOutOfStockThreshold uses the outOfStockThreshold of
+        // OSS-1299 — a variant with useStoreOutOfStockThreshold uses the outOfStockThreshold of
         // the Store it is sold in (before v4.0: the GlobalSettings value, in every Store)
         it('applies the outOfStockThreshold of the Store the variant is sold in', async () => {
             const quantityAvailable = async (channelToken: string) => {
                 shopClient.setSalesChannelToken(channelToken);
                 await shopClient.asAnonymousUser();
-                const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
+                const { addItemToOrder } = await shopClient.query(addItemDocument, {
                     productVariantId: 'T_3',
                     quantity: 500,
                 });
                 expect((addItemToOrder as any).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
                 return (addItemToOrder as any).quantityAvailable as number;
             };
-            await adminClient.query(UPDATE_VARIANT, {
-                input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true }],
+            await adminClient.query(updateVariantDocument, {
+                input: [{ id: 'T_3', useStoreOutOfStockThreshold: true }],
             });
             await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: true } });
             try {
@@ -731,7 +522,7 @@ describe('Stock control: granular trackInventory', () => {
         // it is edited in that Store.
         it("limits a draft order by the order's Store", async () => {
             adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
-            const { createDraftOrder } = await adminClient.query(CREATE_DRAFT_ORDER);
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
             // T_3 is tracked in the default Store, and untracked in Store B.
             const { addItemToDraftOrder } = await adminClient.query(ADD_ITEM_TO_DRAFT_ORDER, {
                 orderId: createDraftOrder.id,
@@ -746,8 +537,8 @@ describe('Stock control: granular trackInventory', () => {
         // threshold are decided per Store of the variant: the lowest threshold of the Stores
         // in which it is tracked applies, whichever Store the admin is in
         it('limits stockOnHand by the lowest threshold of the Stores which track the variant', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
-                input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true, trackInventory: 'INHERIT' as any }],
+            await adminClient.query(updateVariantDocument, {
+                input: [{ id: 'T_3', useStoreOutOfStockThreshold: true, trackInventory: 'INHERIT' as any }],
             });
             // The default Store does not track T_3, so its leftover threshold has no effect.
             await adminClient.query(UPDATE_STORE, {
@@ -759,19 +550,21 @@ describe('Stock control: granular trackInventory', () => {
             const original = levelAt(await getStock('T_3'), defaultLocationId)!.stockOnHand;
             try {
                 // Allowed from the default Store, though T_3 is untracked there.
-                await adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -2 }] });
+                await adminClient.query(updateVariantDocument, { input: [{ id: 'T_3', stockOnHand: -2 }] });
                 expect(levelAt(await getStock('T_3'), defaultLocationId)!.stockOnHand).toBe(-2);
                 // Below Store B's threshold: refused in both Stores.
                 await expect(
-                    adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
+                    adminClient.query(updateVariantDocument, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
                 ).rejects.toThrow('stockOnHand cannot be a negative value');
                 adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
                 await expect(
-                    adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
+                    adminClient.query(updateVariantDocument, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
                 ).rejects.toThrow('stockOnHand cannot be a negative value');
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: original }] });
+                await adminClient.query(updateVariantDocument, {
+                    input: [{ id: 'T_3', stockOnHand: original }],
+                });
                 await adminClient.query(UPDATE_STORE, {
                     input: { id: 'T_1', trackInventory: true, outOfStockThreshold: 0 },
                 });
@@ -786,7 +579,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — sets trackInventory: FALSE on the StockLevel at the second location
         it('sets trackInventory: FALSE on the StockLevel at the second location', async () => {
             await setVariantTracking('T_4', 'TRUE');
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_4',
@@ -831,10 +624,10 @@ describe('Stock control: granular trackInventory', () => {
 
         // #2908 — an untracked location makes the variant saleable beyond the tracked stock
         it('an untracked location makes the variant saleable beyond the tracked stock', async () => {
-            const { product } = await shopClient.query(SHOP_PRODUCT_STOCK, { id: 'T_1' });
+            const { product } = await shopClient.query(shopProductStockDocument, { id: 'T_1' });
             expect(product!.variants.find(v => v.id === 'T_4')!.stockLevel).toBe('IN_STOCK');
             await shopClient.asAnonymousUser();
-            const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
+            const { addItemToOrder } = await shopClient.query(addItemDocument, {
                 productVariantId: 'T_4',
                 quantity: 5,
             });
@@ -879,7 +672,7 @@ describe('Stock control: granular trackInventory', () => {
             };
             const before = await adjustments();
             const levelBefore = levelAt(await getStock('T_4'), secondLocationId)!;
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_4',
@@ -893,7 +686,7 @@ describe('Stock control: granular trackInventory', () => {
                 trackInventory: 'TRUE',
             });
             expect(await adjustments()).toBe(before);
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_4',
@@ -906,12 +699,12 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — the out-of-stock threshold applies when a StockLevel is tracked, even if the
         // variant itself is untracked
         it('rejects stockOnHand below the threshold for a tracked StockLevel of an untracked variant', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_2',
                         trackInventory: 'FALSE' as any,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 5,
                         stockLevels: [{ stockLocationId: defaultLocationId, trackInventory: 'TRUE' }] as any,
                     },
@@ -919,15 +712,15 @@ describe('Stock control: granular trackInventory', () => {
             });
             try {
                 await expect(
-                    adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_2', stockOnHand: 3 }] }),
+                    adminClient.query(updateVariantDocument, { input: [{ id: 'T_2', stockOnHand: 3 }] }),
                 ).rejects.toThrow('stockOnHand cannot be a negative value');
             } finally {
-                await adminClient.query(UPDATE_VARIANT, {
+                await adminClient.query(updateVariantDocument, {
                     input: [
                         {
                             id: 'T_2',
                             trackInventory: 'TRUE' as any,
-                            useGlobalOutOfStockThreshold: true,
+                            useStoreOutOfStockThreshold: true,
                             outOfStockThreshold: 0,
                             stockLevels: [
                                 { stockLocationId: defaultLocationId, trackInventory: 'INHERIT' },
@@ -966,7 +759,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — A StockLevel set to TRUE on an untracked variant caps the allocation, so a
         // shortfall must be reported even though the variant itself is untracked.
         it('reports a shortfall for a tracked StockLevel of an untracked variant', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_5',
@@ -977,9 +770,9 @@ describe('Stock control: granular trackInventory', () => {
                     },
                 ],
             });
-            await startOrder('T_5', 2);
+            await startGuestOrder(shopClient, 'T_5', 2);
             // Another Store sells a unit between the stock check and the payment.
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_5',
@@ -993,7 +786,7 @@ describe('Stock control: granular trackInventory', () => {
                 .ofType(StockShortfallEvent)
                 .subscribe(e => events.push(e));
             try {
-                await payOrder();
+                await settleActiveOrder(shopClient, testSuccessfulPaymentMethod);
                 // Events are published after the transaction commits.
                 await waitFor(() => events.length > 0);
                 expect(levelAt(await getStock('T_5'), defaultLocationId)!.stockAllocated).toBe(1);
@@ -1009,7 +802,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — The second partial fulfilment must sell from the location which still has
         // allocated units, not from the first location again.
         it('a second partial fulfilment of a split line sells from the location still holding allocations', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_6',
@@ -1039,7 +832,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — Cancelling a fulfilment puts back exactly what the Sale took, with the
         // tracked state of that Sale, even after trackInventory has changed.
         it('cancelling a fulfilment after a flag flip restores stock exactly, and re-fulfilment deducts it again', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_7',
@@ -1077,7 +870,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — before v4.0, each per-location Sale of a split line recorded the whole line
         // quantity. Cancelling such an Order must still put each location's units back there.
         it('cancels a split sale recorded before v4.0 back to the right locations', async () => {
-            await adminClient.query(UPDATE_VARIANT, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_6',

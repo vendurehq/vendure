@@ -40,6 +40,8 @@ import {
     updateGlobalSettingsDocument,
     updateProductDocument,
     updateProductVariantsDocument,
+    updateProductFacetValuesDocument,
+    updateVariantDocument,
 } from './graphql/shared-definitions';
 import { listProductsInStores } from './utils/store-catalog-listing';
 
@@ -61,22 +63,6 @@ const getProductFacetValuesDocument = graphql(`
                     code
                 }
             }
-        }
-    }
-`);
-
-const updateProductFacetValuesDocument = graphql(`
-    mutation UpdateProductFacetValues($input: UpdateProductInput!) {
-        updateProduct(input: $input) {
-            id
-        }
-    }
-`);
-
-const updateVariantFacetValuesDocument = graphql(`
-    mutation UpdateVariantFacetValues($input: [UpdateProductVariantInput!]!) {
-        updateProductVariants(input: $input) {
-            id
         }
     }
 `);
@@ -608,7 +594,7 @@ describe('Facet resolver', () => {
                     facetValueIds: [brandFacet.values[0].id, ...createdFacet.values.map(v => v.id)],
                 },
             });
-            await adminClient.query(updateVariantFacetValuesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_1',
@@ -663,7 +649,7 @@ describe('Facet resolver', () => {
 
         it('updating ProductVariant facetValuesIds in Store replaces the values the Store reads', async () => {
             adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
-            await adminClient.query(updateVariantFacetValuesDocument, {
+            await adminClient.query(updateVariantDocument, {
                 input: [
                     {
                         id: 'T_1',

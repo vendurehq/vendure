@@ -144,11 +144,13 @@ export type DefaultFormComponentId =
     | 'facet-value-form-input'
     | 'json-editor-form-input'
     | 'html-editor-form-input'
+    | 'market-form-input'
     | 'number-form-input'
     | 'password-form-input'
     | 'product-selector-form-input'
     | 'relation-form-input'
     | 'rich-text-form-input'
+    | 'sales-channel-form-input'
     | 'select-form-input'
     | 'text-form-input'
     | 'textarea-form-input'
@@ -170,9 +172,11 @@ type DefaultFormConfigHash = {
     'facet-value-form-input': Record<string, never>;
     'json-editor-form-input': { height?: string };
     'html-editor-form-input': { height?: string };
+    'market-form-input': Record<string, never>;
     'number-form-input': { min?: number; max?: number; step?: number; prefix?: string; suffix?: string };
     'password-form-input': Record<string, never>;
     'product-selector-form-input': Record<string, never>;
+    'sales-channel-form-input': Record<string, never>;
     'relation-form-input': Record<string, never>;
     'rich-text-form-input': Record<string, never>;
     'select-form-input': {

@@ -13,6 +13,7 @@
 .nx/workspace-data
 dist
 e2e/__data__/*
+tools/e2e/v3-fixtures/__cache__/
 docs/resources/_gen/*
 docs/static/main.js*
 docs/static/main.css*

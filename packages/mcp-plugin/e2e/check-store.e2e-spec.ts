@@ -57,7 +57,7 @@ describe('check_store MCP tool', () => {
         expect(result.isError).toBeUndefined();
         const report = result.structuredContent as {
             ready: boolean;
-            findings: Array<{ code: string; fixes: Array<{ path: string[] }> }>;
+            findings: Array<{ code: string; fixes: Array<{ id: string; path: string[] }> }>;
         };
         // The fixture store has no payment method.
         expect(report.ready).toBe(false);
@@ -66,6 +66,8 @@ describe('check_store MCP tool', () => {
         for (const f of report.findings) {
             expect(f.code).toMatch(/^store(\.[a-z0-9-]+)+$/);
             for (const fix of f.fixes) {
+                // Every fix of the core checks has a tool on this server
+                expect(fix.id).toMatch(/^[a-z-]+\.[a-z-]+$/);
                 expect(fix.path[0]).toMatch(/^admin_[a-z_]+$/);
             }
         }

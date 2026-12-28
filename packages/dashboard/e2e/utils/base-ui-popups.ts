@@ -48,3 +48,35 @@ export async function closePopup(trigger: Locator) {
     await trigger.press('Escape');
     await expectPopupClosed(trigger);
 }
+
+/** Pick the option named `name` in the select or combobox `trigger` opens. */
+export async function chooseOption(trigger: Locator, name: string | RegExp) {
+    await trigger.click();
+    await trigger
+        .page()
+        .getByRole('option', { name, exact: typeof name === 'string' })
+        .click();
+    await expectPopupClosed(trigger);
+}
+
+/** The names of the options the select or combobox `trigger` offers, in order. */
+export async function optionNames(trigger: Locator) {
+    await trigger.click();
+    await expectPopupOpen(trigger);
+    const names = (await trigger.page().getByRole('option').allTextContents()).map(name => name.trim());
+    await closePopup(trigger);
+    return names;
+}
+
+/** Assert that the select or combobox `trigger` shows each option named in `names` as disabled. */
+export async function expectDisabledOptions(trigger: Locator, names: string[]) {
+    await trigger.click();
+    await expectPopupOpen(trigger);
+    for (const name of names) {
+        await expect(trigger.page().getByRole('option', { name, exact: true })).toHaveAttribute(
+            'aria-disabled',
+            'true',
+        );
+    }
+    await closePopup(trigger);
+}

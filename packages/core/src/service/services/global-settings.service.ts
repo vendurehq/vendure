@@ -4,11 +4,13 @@ import { UpdateGlobalSettingsInput } from '@vendure/common/lib/generated-types';
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { CacheKey } from '../../common/constants';
-import { InternalServerError } from '../../common/error/errors';
+import { InternalServerError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { GlobalSettings } from '../../entity/global-settings/global-settings.entity';
+import { Market } from '../../entity/market/market.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus';
 import { GlobalSettingsEvent } from '../../event-bus/events/global-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -74,12 +76,41 @@ export class GlobalSettingsService {
         return settings;
     }
 
+    /**
+     * @description
+     * Updates the GlobalSettings. The available languages must still include the default language
+     * of every Store and Market, or the update fails with a `UserInputError`.
+     */
     async updateSettings(ctx: RequestContext, input: UpdateGlobalSettingsInput): Promise<GlobalSettings> {
+        await this.assertDefaultLanguagesAvailable(ctx, input.availableLanguages);
         const settings = await this.getSettings(ctx);
         patchEntity(settings, input);
         await this.eventBus.publish(new GlobalSettingsEvent(ctx, settings, input));
         await this.connection.getRepository(ctx, GlobalSettings).save(settings);
         await this.customFieldRelationService.updateRelations(ctx, GlobalSettings, input, settings);
         return settings;
+    }
+
+    private async assertDefaultLanguagesAvailable(
+        ctx: RequestContext,
+        availableLanguages: UpdateGlobalSettingsInput['availableLanguages'],
+    ): Promise<void> {
+        if (!availableLanguages) {
+            return;
+        }
+        const holders = [
+            ...(await this.connection.getRepository(ctx, Store).find({
+                select: { code: true, defaultLanguageCode: true },
+            })),
+            ...(await this.connection.getRepository(ctx, Market).find({
+                select: { code: true, defaultLanguageCode: true },
+            })),
+        ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
+        if (holders.length) {
+            throw new UserInputError('error.default-language-in-use', {
+                language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
+                codes: [...new Set(holders.map(h => h.code))].join(', '),
+            });
+        }
     }
 }

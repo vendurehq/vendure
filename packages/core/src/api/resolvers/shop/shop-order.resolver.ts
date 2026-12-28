@@ -280,11 +280,7 @@ export class ShopOrderResolver {
                 args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             );
             if (sessionOrder) {
-                const selections = args.shippingMethods ?? args.shippingMethodId;
-                if (!selections?.length || (args.shippingMethods && args.shippingMethodId)) {
-                    throw new UserInputError('error.set-order-shipping-method-arguments-invalid');
-                }
-                return this.orderService.setShippingMethod(ctx, sessionOrder.id, selections);
+                return this.orderService.setShippingMethod(ctx, sessionOrder.id, args.shippingMethods);
             }
         }
         return new NoActiveOrderError();

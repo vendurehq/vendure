@@ -19,13 +19,13 @@ The Vendure CLI supports non-interactive commands, which are useful for AI agent
 
 ```bash
 # Create a plugin
-npx vendure add -p reviews
+npx vendure add plugin reviews
 
 # Add a service to a plugin
-npx vendure add -s ReviewService --selected-plugin ReviewsPlugin
+npx vendure add service ReviewService --plugin ReviewsPlugin
 
 # Add job queue support to a service
-npx vendure add -j ReviewsPlugin --name sync-reviews --selected-service ReviewService
+npx vendure add job-queue --plugin ReviewsPlugin --name sync-reviews --service ReviewService
 ```
 
 Prefer these commands over manually creating boilerplate, because the CLI can update the surrounding Vendure

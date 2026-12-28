@@ -17,12 +17,12 @@ export const projectAmbiguous = defineError<{ root: string; candidates: string[]
     exit: 1,
     message: ({ root, candidates, client }) =>
         `"${root}" holds more than one Vendure project: ${candidates.join(', ')}. ` +
-        (client ? localOnlyAdvice(client) : 'Start the server with --dir and one of them.'),
+        (client ? localOnlyAdvice(client) : 'Start the server with --project and one of them.'),
     fix: ({ candidates, client }) =>
         client === 'claude'
             ? candidates.map(dir => ({
                   path: ['mcp', 'install'],
-                  input: { client, dir, scope: 'local' },
+                  input: { client, project: dir, scope: 'local' },
                   description: `Register the server for ${dir} on this machine`,
               }))
             : [],
@@ -38,7 +38,7 @@ export function localOnlyAdvice(client: string): string {
         ? 'A checked-in config cannot select the project, so register the server for this machine only ' +
               'with --scope local, which passes the project directory.'
         : `A checked-in config cannot select the project, so add the server to your ${client} user-level ` +
-              "config instead, with --dir and the project's path. --print shows the entry.";
+              "config instead, with --project and the project's path. --print shows the entry.";
 }
 
 export const cliNotInstalled = defineError<{ project: string }>({

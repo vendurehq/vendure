@@ -1,16 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { Customer, CustomerGroup, StoreService, TransactionalConnection } from '@vendure/core';
+import { writeMigrationFiles } from '@vendure/core/dist/migrate';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
-    Customer,
-    CustomerGroup,
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     migrateCustomersToPools,
     migrateCustomerStoreLinks,
-    StoreService,
-    TransactionalConnection,
-} from '@vendure/core';
-import { writeMigrationFiles } from '@vendure/core/dist/migrate';
-import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+} from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import { DataSource, MigrationInterface, QueryRunner, Table, TableColumn, TableForeignKey } from 'typeorm';
 

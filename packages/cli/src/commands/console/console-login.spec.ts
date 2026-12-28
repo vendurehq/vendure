@@ -707,7 +707,7 @@ describe('console link command line login', () => {
     });
 
     // CLO-1165 — a cloned manifest that links a Project of somebody else's Customer Account
-    it('names the Customer Account a repair cannot reach and points to --project, without signing in again', async () => {
+    it('names the Customer Account a repair cannot reach and points to --console-project, without signing in again', async () => {
         const sessions: Array<ConsoleSession | undefined> = [];
         const unavailable: Array<string | undefined> = [];
         const run = await runLink({
@@ -731,7 +731,7 @@ describe('console link command line login', () => {
             'This project is linked to Storefront in the Customer Account "Acme", which your Vendure Console login cannot access.',
         );
         expect(output).toContain(`Your Customer Accounts:\n  Other (${OTHER_ACCOUNT_ID})\n`);
-        expect(output).toContain('run vendure console link --project <id|slug>');
+        expect(output).toContain('run vendure console link --console-project <id|slug>');
         expect(output).toContain('ask an administrator of "Acme"');
         // CLO-1166 — the user may have another Console login that is a member of the account.
         expect(output).toContain(
@@ -778,7 +778,7 @@ describe('console link command line login', () => {
         const output = run.messages.join('\n');
         expect(output).toContain('Customer Account "Acme", which your Vendure Console login cannot access');
         expect(output).toContain(`  Other (${OTHER_ACCOUNT_ID})\nTo link this project`);
-        expect(output).toContain('vendure console link --project <id|slug>');
+        expect(output).toContain('vendure console link --console-project <id|slug>');
         expect(output).not.toContain('Could not sign in');
     });
 
@@ -804,7 +804,7 @@ describe('console link command line login', () => {
 });
 
 // CLO-1166
-describe('console link --project without a person', () => {
+describe('console link --console-project without a person', () => {
     const twoProjects = [
         { id: PROJECT_ID, name: 'Storefront' },
         { id: OTHER_PROJECT_ID, name: 'Parts Counter', slug: 'parts-counter' },
@@ -813,7 +813,7 @@ describe('console link --project without a person', () => {
     it('links the named project with the stored login, without a prompt or browser', async () => {
         const select = vi.fn();
         const run = await runLink({
-            options: { project: 'parts-counter' },
+            options: { consoleProject: 'parts-counter' },
             console: { projects: projectList(twoProjects) },
             select,
         });
@@ -827,13 +827,13 @@ describe('console link --project without a person', () => {
     });
 
     it('refuses, naming the replaceLink consent and the linked project id, when no login can read the slug', async () => {
-        const run = await runLink({ linked: true, login: false, options: { project: 'storefront' } });
+        const run = await runLink({ linked: true, login: false, options: { consoleProject: 'storefront' } });
 
         expect(run.exitCode).toBe(1);
         expect(run.urls()).toEqual([]);
         const output = run.messages.join('\n');
         expect(output).toContain(
-            `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as project.`,
+            `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as consoleProject.`,
         );
         expect(output).toContain(
             'Replacing the link needs the replaceLink consent, which the command asks for.',
@@ -845,7 +845,7 @@ describe('console link --project without a person', () => {
     it('returns incomplete and names vendure auth login when no login is stored', async () => {
         const run = await runLink({
             login: false,
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
         });
 
         expect(run.exitCode).toBe(1);
@@ -881,7 +881,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
         });
 
         expect(run.exitCode).toBe(0);
@@ -894,7 +894,7 @@ describe('console link --project without a person', () => {
     it('prefers the stored login to VENDURE_CLOUD_TOKEN', async () => {
         const run = await runLink({
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
         });
 
         expect(run.exitCode).toBe(0);
@@ -909,7 +909,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
             hooks: [recordingHook(sessions, true, unavailable)],
         });
 
@@ -967,7 +967,7 @@ describe('console link --project without a person', () => {
             interactive: true,
             linked: true,
             attribution: installationId,
-            options: { force: true, organization: OTHER_ACCOUNT_ID, project: 'storefront' },
+            options: { force: true, organization: OTHER_ACCOUNT_ID, consoleProject: 'storefront' },
             fetch,
             select: () => Promise.resolve(OTHER_ACCOUNT_ID),
         });
@@ -983,7 +983,7 @@ describe('console link --project without a person', () => {
             interactive: true,
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
             console: { memberships: twoAccounts },
             select,
         });
@@ -998,7 +998,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront', organization: 'Other' },
+            options: { consoleProject: 'storefront', organization: 'Other' },
         });
 
         expect(run.exitCode).toBe(1);
@@ -1015,7 +1015,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
             fetch,
         });
 
@@ -1032,7 +1032,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             login: false,
             env: { VENDURE_CLOUD_TOKEN: 'vcdk_agent_key' },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
             console: { link: () => jsonResponse({ message: 'Unauthorized' }, 401) },
         });
 
@@ -1045,7 +1045,7 @@ describe('console link --project without a person', () => {
         const run = await runLink({
             storedAccessToken: accessToken('expired', ORGANIZATION_ID, -60),
             console: { refresh: () => jsonResponse({ error: 'invalid_grant' }, 400) },
-            options: { project: 'storefront' },
+            options: { consoleProject: 'storefront' },
         });
 
         expect(run.exitCode).toBe(1);
@@ -1061,7 +1061,7 @@ describe('console link --project without a person', () => {
 
     it('names the --organization login it needs when the stored login belongs to another account', async () => {
         const run = await runLink({
-            options: { project: 'storefront', organization: 'Other' },
+            options: { consoleProject: 'storefront', organization: 'Other' },
         });
 
         expect(run.exitCode).toBe(1);

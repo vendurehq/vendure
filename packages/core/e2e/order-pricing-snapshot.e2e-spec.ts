@@ -25,6 +25,7 @@ import {
     createPromotionDocument,
     modifyOrderDocument,
     updateTaxRateDocument,
+    previewRefundDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -54,12 +55,6 @@ const cancelOrderWithErrorDocument = adminGraphql(`
                 message
             }
         }
-    }
-`);
-
-const previewRefundLineTotalDocument = adminGraphql(`
-    query PreviewRefundLineTotal($orderId: ID!, $lines: [OrderLineInput!]!) {
-        previewRefundLineTotal(orderId: $orderId, lines: $lines)
     }
 `);
 
@@ -302,7 +297,7 @@ describe('Order pricing snapshot', () => {
             expect(cancelled.state).toBe('Cancelled');
 
             // The refund preview of the cancelled units reads what the cancellations recorded
-            const { previewRefundLineTotal } = await adminClient.query(previewRefundLineTotalDocument, {
+            const { previewRefundLineTotal } = await adminClient.query(previewRefundDocument, {
                 orderId: placed.id,
                 lines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
             });
@@ -1226,7 +1221,9 @@ describe('Order pricing snapshot', () => {
             await shopClient.query(setShippingAddressDocument, {
                 input: { streetLine1: '12 the street', countryCode: 'US' },
             });
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             const orderId = (addItemToOrder as any).id as string;
             cartId = orderId;
             const orderService = server.app.get(OrderService);

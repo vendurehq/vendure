@@ -76,7 +76,7 @@ test.describe('Sellers', () => {
             await expect(row.getByTestId('listing-status-pending')).toBeVisible();
 
             await row.getByRole('button', { name: 'Approve' }).click();
-            await expect(row.getByTestId('listing-status-approved')).toBeVisible({ timeout: 10_000 });
+            await expect(row.getByTestId('listing-status-listed')).toBeVisible({ timeout: 10_000 });
         } finally {
             if (sellerProductId) {
                 await fixtures.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, {

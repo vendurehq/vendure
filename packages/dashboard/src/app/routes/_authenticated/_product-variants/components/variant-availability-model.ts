@@ -1,6 +1,7 @@
-import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
+import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 
-import { allowsMarket } from '../../_stores/utils/market-setup.js';
+import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
 
 // The server evaluates at most 10 contexts in one preview. Each selection here is its own
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
@@ -14,15 +15,13 @@ export const MAX_STORE_PREVIEW_CONTEXTS = 50;
 // until the merchant asks for them.
 export const MAX_INITIAL_STORE_CHECKS = 5;
 
-export type ListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
-
 export interface AvailabilityMarket {
     id: string;
     code: string;
     currencyCode: string;
 }
 
-export interface AvailabilityChannel {
+export interface AvailabilitySalesChannel {
     id: string;
     code: string;
     isDefault: boolean;
@@ -32,9 +31,9 @@ export interface AvailabilityChannel {
 export interface AvailabilityStore {
     id: string;
     code: string;
-    status: ListingStatus;
+    status: StoreListingStatus;
     markets: { items: AvailabilityMarket[]; totalItems: number };
-    salesChannels: { items: AvailabilityChannel[]; totalItems: number };
+    salesChannels: { items: AvailabilitySalesChannel[]; totalItems: number };
 }
 
 export interface PreviewSelection {
@@ -49,8 +48,7 @@ export interface PreviewResult {
     salesChannelId: string;
     current: {
         status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-        isPurchasable?: boolean | null;
-        reason?: NotPurchasableReason | null;
+        reason?: NotPurchasableCause | null;
     };
 }
 
@@ -70,7 +68,7 @@ export type AvailabilityOutcome =
     | { kind: 'purchasable' }
     | { kind: 'unknown'; cause?: 'price-calculation' | 'sales-channels-not-loaded' }
     | { kind: 'paused' }
-    | { kind: 'reason'; reason: NotPurchasableReason }
+    | { kind: 'reason'; reason: NotPurchasableCause }
     | { kind: 'no-sales-channel' }
     | { kind: 'no-market' };
 
@@ -78,7 +76,7 @@ export interface AvailabilityRow {
     key: string;
     market?: AvailabilityMarket;
     /** The sales channels this row covers. Empty for a row about the whole Store or Market. */
-    channels: AvailabilityChannel[];
+    channels: AvailabilitySalesChannel[];
     outcome: AvailabilityOutcome;
 }
 
@@ -87,7 +85,7 @@ export interface AvailabilityRow {
  * merchant opened. A Store without the variant has nothing to check.
  */
 export function storesToCheck(
-    stores: Array<{ id: string; status: ListingStatus }>,
+    stores: Array<{ id: string; status: StoreListingStatus }>,
     opened: ReadonlySet<string>,
 ) {
     return new Set(
@@ -171,7 +169,7 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
 
 // The sales channels of a Market that share an answer share a row. A sales channel that does not
 // offer the variant has a row of its own, since each has its own fix.
-function groupId(outcome: AvailabilityOutcome, channel: AvailabilityChannel) {
+function groupId(outcome: AvailabilityOutcome, channel: AvailabilitySalesChannel) {
     switch (outcome.kind) {
         case 'reason':
             return outcome.reason === 'NOT_IN_SALES_CHANNEL'
@@ -189,13 +187,10 @@ function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined):
     if (current?.status === 'UNKNOWN') {
         return { kind: 'unknown', cause: 'price-calculation' };
     }
-    if (!current || current.isPurchasable == null) {
-        return { kind: 'unknown' };
-    }
-    if (current.isPurchasable) {
+    if (current?.status === 'PRICED') {
         return { kind: 'purchasable' };
     }
-    if (!current.reason) {
+    if (!current?.reason) {
         return { kind: 'unknown' };
     }
     if (current.reason === 'NOT_LISTED' && store.status === 'PAUSED') {

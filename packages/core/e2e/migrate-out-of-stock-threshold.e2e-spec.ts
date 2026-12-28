@@ -16,7 +16,7 @@ import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
-import { migrateOutOfStockThresholdToChannels } from '../src/migration-utils/v4_0_out_of_stock_threshold';
+import { migrateOutOfStockThresholdToStores } from '../src/migration-utils/v4_0_out_of_stock_threshold';
 
 import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 
@@ -97,7 +97,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
 
     // OSS-1299 — the helper needs the v4 schema, so calling it before the generated statements fails loudly
     it('refuses to copy before the generated statements have run', async () => {
-        await expect(migrateOutOfStockThresholdToChannels(queryRunner)).rejects.toThrow('still NOT NULL');
+        await expect(migrateOutOfStockThresholdToStores(queryRunner)).rejects.toThrow('still NOT NULL');
     });
 
     // OSS-1299 — then the generated schema migration applies, keeps the value and leaves no further diff
@@ -118,7 +118,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
     // OSS-1299 — Vendure refuses to start while the v3 value has not been migrated
     it('the startup check throws while the v3 value is pending', async () => {
         await expect(assertGlobalStockSettingsMigrated(queryRunner)).rejects.toThrow(
-            'Call migrateOutOfStockThresholdToChannels() from your v4 migration',
+            'Call migrateOutOfStockThresholdToStores() from your v4 migration',
         );
     });
 
@@ -131,7 +131,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
             const error = await assertGlobalStockSettingsMigrated(queryRunner).catch((e: Error) => e);
             expect(error).toBeInstanceOf(Error);
             expect((error as Error).message).toContain(
-                'Call migrateTrackInventoryToChannels() and migrateOutOfStockThresholdToChannels()',
+                'Call migrateTrackInventoryToStores() and migrateOutOfStockThresholdToStores()',
             );
         } finally {
             await queryRunner.query(`UPDATE ${gs} SET ${esc('trackInventory')} = NULL`);
@@ -140,7 +140,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
 
     // OSS-1299 — copies GlobalSettings.outOfStockThreshold to every Channel and reports overwritten ones
     it('copies GlobalSettings.outOfStockThreshold to every Channel and reports overwritten ones', async () => {
-        const result = await migrateOutOfStockThresholdToChannels(queryRunner);
+        const result = await migrateOutOfStockThresholdToStores(queryRunner);
         expect(result.globalOutOfStockThreshold).toBe(-3);
         expect(result.overwrittenChannels.sort((a, b) => a.code.localeCompare(b.code))).toEqual([
             { code: '__default_channel__', previous: 0 },
@@ -163,7 +163,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
         const options = rawConnection.options as any;
         options.entityPrefix = 'wrong_';
         try {
-            await expect(migrateOutOfStockThresholdToChannels(queryRunner)).rejects.toThrow(
+            await expect(migrateOutOfStockThresholdToStores(queryRunner)).rejects.toThrow(
                 'wrong_global_settings',
             );
         } finally {
@@ -176,7 +176,7 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
         await queryRunner.query(
             `UPDATE ${esc(table('channel'))} SET ${esc('outOfStockThreshold')} = 2 WHERE ${esc('code')} = 'vendor-b'`,
         );
-        const result = await migrateOutOfStockThresholdToChannels(queryRunner);
+        const result = await migrateOutOfStockThresholdToStores(queryRunner);
         expect(result.globalOutOfStockThreshold).toBeUndefined();
         expect(result.overwrittenChannels).toEqual([]);
         expect((await channelThresholds())['vendor-b']).toBe(2);

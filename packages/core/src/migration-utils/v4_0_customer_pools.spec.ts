@@ -149,12 +149,14 @@ describe('migrateCustomersToPools() fast path, dryRun pre-migration, and schema 
 
         const queries: string[] = [];
         const origQuery = queryRunner.query.bind(queryRunner);
-        vi.spyOn(queryRunner, 'query').mockImplementation(
-            (sql: string, params?: any[], useStructuredResult?: boolean) => {
-                queries.push(sql);
-                return origQuery(sql, params, useStructuredResult as any);
-            },
-        );
+        vi.spyOn(queryRunner, 'query').mockImplementation(((
+            sql: string,
+            params?: any[],
+            useStructuredResult?: boolean,
+        ) => {
+            queries.push(sql);
+            return origQuery(sql, params, useStructuredResult as any);
+        }) as typeof queryRunner.query);
 
         const result = await migrateCustomersToPools(queryRunner);
         expect(result).toEqual({

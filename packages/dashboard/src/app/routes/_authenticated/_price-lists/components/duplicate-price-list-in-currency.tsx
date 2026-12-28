@@ -1,6 +1,6 @@
+import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
 
 export interface DuplicatePriceListInCurrencyProps {
@@ -18,7 +18,6 @@ export function DuplicatePriceListInCurrency({
     isPending,
     onDuplicate,
 }: Readonly<DuplicatePriceListInCurrencyProps>) {
-    const { t } = useLingui();
     const [currency, setCurrency] = useState('');
     const picked = currencies.includes(currency) ? currency : (currencies[0] ?? '');
     if (!currencies.length) {
@@ -30,17 +29,12 @@ export function DuplicatePriceListInCurrency({
     }
     return (
         <div className="flex items-center gap-2" data-testid="duplicate-price-list">
-            <NativeSelect
-                aria-label={t`Currency of the copy`}
+            <CurrencySelector
                 value={picked}
-                onChange={event => setCurrency(event.target.value)}
-            >
-                {currencies.map(code => (
-                    <NativeSelectOption key={code} value={code}>
-                        {code}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
+                onChange={setCurrency}
+                multiple={false}
+                availableCurrencyCodes={currencies}
+            />
             <Button type="button" variant="outline" disabled={isPending} onClick={() => onDuplicate(picked)}>
                 <Trans>Duplicate in another currency</Trans>
             </Button>

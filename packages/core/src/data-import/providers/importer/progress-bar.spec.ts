@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { Writable } from 'stream';
 import { describe, expect, it } from 'vitest';
 

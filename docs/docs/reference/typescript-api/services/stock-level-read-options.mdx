@@ -2,7 +2,7 @@
 title: "StockLevelReadOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="43" packageName="@vendure/core" since="3.7.4" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="39" packageName="@vendure/core" since="3.7.4" />
 
 Options which control how the stock levels of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) are read.
 
@@ -29,7 +29,7 @@ locks (SQLite and SQL.js) fall back to an unlocked read.
 The lock covers every StockLevel row of the ProductVariant, whatever its
 [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Store, because that is the set the figures are derived from.
 Two checkouts of the same variant therefore wait for each other even when they draw on
-different stock locations, which [MultiChannelStockLocationStrategy](/reference/typescript-api/products-stock/multi-channel-stock-location-strategy#multichannelstocklocationstrategy) otherwise
+different stock locations, which [MultiStoreStockLocationStrategy](/reference/typescript-api/products-stock/multi-store-stock-location-strategy#multistorestocklocationstrategy) otherwise
 treats as independent.
 ### productVariant
 

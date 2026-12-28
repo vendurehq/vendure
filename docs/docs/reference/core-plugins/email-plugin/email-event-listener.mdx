@@ -2,7 +2,13 @@
 title: "EmailEventListener"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/email-plugin/src/event-listener.ts" sourceLine="13" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/event-listener.ts" sourceLine="22" packageName="@vendure/email-plugin" />
+
+:::warning
+`@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+Define emails with `defineEmail()` of `@vendure/email` instead. See [Email
+templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+:::
 
 An EmailEventListener is used to listen for events and set up a [EmailEventHandler](/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler) which
 defines how an email will be generated from this event.

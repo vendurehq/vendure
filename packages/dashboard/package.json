@@ -85,6 +85,7 @@
         "@rolldown/plugin-babel": "^0.3.0",
         "@tailwindcss/vite": "^4.2.2",
         "@tanstack/eslint-plugin-query": "^5.91.0",
+        "@tanstack/react-hotkeys": "1.1.0",
         "@tanstack/react-query": "^5.91.0",
         "@tanstack/react-query-devtools": "^5.91.0",
         "@tanstack/react-router": "^1.166.0",
@@ -103,7 +104,7 @@
         "@types/react-dom": "^19.0.4",
         "@uidotdev/usehooks": "^2.4.1",
         "@vendure-io/design-tokens": "3.0.0-next.5",
-        "@vendure-io/ui": "3.0.0-next.11",
+        "@vendure-io/ui": "3.0.0-next.13",
         "@vitejs/plugin-react": "^6.1.2",
         "acorn": "^8.16.0",
         "acorn-walk": "^8.3.5",
@@ -136,6 +137,7 @@
         "zod": "^3.25.0 || ^4.0.0"
     },
     "devDependencies": {
+        "@base-ui/react": "^1.8.0",
         "@playwright/test": "^1.58.2",
         "@storybook/addon-a11y": "^10.4.6",
         "@storybook/addon-docs": "^10.4.6",

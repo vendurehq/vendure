@@ -1,5 +1,6 @@
-import { log } from '@clack/prompts';
 import { Node, SourceFile } from 'ts-morph';
+
+import { report } from './report.js';
 
 interface PendingFlag {
     lineStart: number;
@@ -61,7 +62,7 @@ export class FlagCollector {
             const commentsAbove = getCommentLinesAbove(text, flag.lineStart);
             const newMessages = flag.messages.filter(comment => !this.isPresent(comment, commentsAbove));
             for (const message of newMessages) {
-                log.warn(`${filePath}:${flag.line} — ${message}`);
+                report.warn(`${filePath}:${flag.line} — ${message}`);
             }
             if (newMessages.length > 0) {
                 insertions.push({

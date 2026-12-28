@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { useChannelMarketOptions } from '../../_stores/hooks/use-store-settings-lists.js';
+import { useChannelMarketOptions } from '../../../../common/market-setup/use-store-settings-lists.js';
 import {
     addToSalesChannelAssortmentDocument,
     createSalesChannelDocument,
@@ -67,8 +67,8 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
         onSuccess: async data => {
             toast.success(
                 creatingNewEntity
-                    ? t`Successfully created sales channel`
-                    : t`Successfully updated sales channel`,
+                    ? t`Successfully created Sales Channel`
+                    : t`Successfully updated Sales Channel`,
             );
             detail.resetForm();
             if (creatingNewEntity) {
@@ -76,13 +76,13 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
                 await navigate({
                     to: '/sales-channels/$id',
                     params: { id: data.id },
-                    search: { variantId, storeId: storeIdOfNew },
+                    search: { variantId, store: storeIdOfNew },
                 });
             }
         },
         onError: err => {
             toast.error(
-                creatingNewEntity ? t`Failed to create sales channel` : t`Failed to update sales channel`,
+                creatingNewEntity ? t`Failed to create Sales Channel` : t`Failed to update Sales Channel`,
                 {
                     description: err instanceof Error ? err.message : undefined,
                 },

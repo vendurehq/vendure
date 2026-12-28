@@ -7,12 +7,19 @@
 // - Unit tests run in three parts: core, the Dashboard, and the other packages. A part gets no job
 //   when none of its projects with a `test` target is affected.
 // - Core runs its e2e tests in shards (`vitest --shard=<index>/<count>`), because it has most of
-//   the e2e specs. The other packages with an e2e target run in one `plugins` job for each
-//   database. A database gets no jobs when no project with an e2e target is affected.
+//   the e2e specs. The CLI runs in a `cli` job of its own, because it takes longer than all other
+//   packages together. On sqljs that job runs every spec. On the other databases it runs only the
+//   upgrade specs, because the other CLI specs do not use the database of the job. The other
+//   packages with an e2e target run in one `plugins` job for each database. A database gets no jobs
+//   when no project with an e2e target is affected.
 // - The Dashboard Playwright tests run in the shards of dashboard-e2e-plan.js.
 //
-// The focused plan is for pull requests to major (FOCUSED=true). It prints no matrices. Each of
-// its jobs is one job on Node 22, and the e2e job uses sqljs. `planFocused` explains the selection.
+// A manual run can select one scope of the full plan (SCOPE): `dashboard` prints only the
+// `dashboard-e2e` matrix, and `cross-database` prints only the `e2e-<db>` matrices.
+//
+// The focused plan is for pull requests to major (FOCUSED=true). Its unit tests run in the same three
+// parts, in the `focused-unit` matrix. Each of its other jobs is one job. All of them use Node 22, and
+// the e2e job uses sqljs. `planFocused` explains the selection.
 //
 // Usage: node plan-tests.js <affected | run-many>
 //        node plan-tests.js explain [base]   (prints the focused plan of the commits since base)
@@ -29,6 +36,7 @@ const { planDashboardE2e } = require('./dashboard-e2e-plan');
 const root = path.join(__dirname, '../../..');
 
 const CORE = '@vendure/core';
+const CLI = '@vendure/cli';
 const DASHBOARD = '@vendure/dashboard';
 
 /** The number of core shards for each database. The core e2e specs take longer on MySQL and Postgres. */
@@ -41,7 +49,7 @@ const CORE_SHARDS = {
 
 /**
  * Core and the dashboard have the longest unit tests. Each runs alone in a job with more Vitest
- * workers. `exclude` takes Nx project patterns.
+ * workers. `exclude` takes Nx project patterns. The focused plan uses only `id` and `includes`.
  */
 const UNIT_PARTS = [
     { id: 'core', exclude: `*,!${CORE}`, workers: 3, includes: project => project === CORE },
@@ -144,7 +152,7 @@ const DASHBOARD_AREAS = {
 const DASHBOARD_AREA_PATH = /^src\/app\/routes\/_authenticated\/_([\w-]+)\//;
 
 /** The local actions in `.github/actions` that the focused test jobs run. */
-const TEST_ACTIONS = ['setup', 'restore-nx-cache'];
+const TEST_ACTIONS = ['setup', 'restore-nx-cache', 'cache-sqlite-fixtures'];
 /**
  * Files that change no product code and no test: the files in `.github` except `TEST_ACTIONS`,
  * documentation, and the Markdown files at the root. The focused plan gives them no jobs, and
@@ -166,6 +174,42 @@ const ROOT_INPUTS = new RegExp(
 );
 /** The packages that core builds on. A change to them runs the core smoke test. */
 const CORE_INPUTS = /^(?:packages\/(?:common|testing)\/|tools\/e2e\/)/;
+/**
+ * The code of the upgrade of a v3 database to v4: the migration generator and its helpers in core,
+ * the `vendure migrate` commands and the v3 fixture databases.
+ */
+const UPGRADE_INPUTS =
+    /^(?:packages\/core\/src\/(?:migrate\.ts$|migration-utils\/)|packages\/cli\/src\/commands\/migrate\/|tools\/e2e\/v3-fixtures\/)/;
+/**
+ * The e2e specs that upgrade the databases that real v3 releases wrote (tools/e2e/v3-fixtures),
+ * for each project, from the package folder. A change to `UPGRADE_INPUTS` runs them. The specs
+ * of the CLI are also those that the full plan runs on MariaDB, MySQL and Postgres.
+ */
+const UPGRADE_SPECS = {
+    [CORE]: [
+        'e2e/order-pricing-upgrade.e2e-spec.ts',
+        'e2e/v3-upgrade-empty-database.e2e-spec.ts',
+        'e2e/v3-upgrade-verify-finish.e2e-spec.ts',
+    ],
+    [CLI]: [
+        'e2e/upgrade-generate-run.e2e-spec.ts',
+        'e2e/upgrade-plugin-steps.e2e-spec.ts',
+        'e2e/upgrade-previews.e2e-spec.ts',
+        'e2e/upgrade-rehearse.e2e-spec.ts',
+        'e2e/upgrade-resume.e2e-spec.ts',
+        'e2e/upgrade-rolling.e2e-spec.ts',
+    ],
+};
+/**
+ * The tests of the variants of the fixture shop, which run with `UPGRADE_E2E_VARIANTS=true`: their
+ * spec, from packages/cli, and a Vitest test name pattern. A push to major runs only these tests in
+ * upgrade_e2e.yml, except on MariaDB 10.11. The pattern has no space or quote, so that it passes
+ * through `nx run` as one argument.
+ */
+const UPGRADE_VARIANT_TESTS = {
+    spec: 'e2e/upgrade-generate-run.e2e-spec.ts',
+    testNamePattern: 'full.upgrade.of.the..+.variant',
+};
 /** A Dashboard Playwright spec, from the package folder. */
 const PLAYWRIGHT_SPEC = /^e2e\/(?:tests|layout-stability)\/.+\.spec\.ts$/;
 /** The key of the Dashboard Playwright specs in the selections of `planFocused`. */
@@ -269,7 +313,29 @@ function packageRule(name, inPackage, status) {
  * @param {string[]} e2eProjects
  * @returns {E2eRule[]}
  */
-function e2eRules({ status, file }, { name, inPackage }, e2eProjects) {
+function e2eRules(change, owner, e2eProjects) {
+    const rules = baseE2eRules(change, owner, e2eProjects);
+    if (!UPGRADE_INPUTS.test(change.file)) {
+        return rules;
+    }
+    const upgradeRules = Object.entries(UPGRADE_SPECS)
+        .filter(([project]) => e2eProjects.includes(project))
+        .map(([project, specs]) => ({ key: project, specs: existingSpecs(packageDirOf(project), specs) }));
+    return [...rules, ...upgradeRules];
+}
+
+/** @param {string} project A project of `UPGRADE_SPECS`. */
+function packageDirOf(project) {
+    return `packages/${project.replace('@vendure/', '')}`;
+}
+
+/**
+ * @param {{ status: string, file: string }} change
+ * @param {{ name?: string, inPackage: string }} owner
+ * @param {string[]} e2eProjects
+ * @returns {E2eRule[]}
+ */
+function baseE2eRules({ status, file }, { name, inPackage }, e2eProjects) {
     if (ROOT_INPUTS.test(file)) {
         return [{ key: CORE }, { key: PLAYWRIGHT }];
     }
@@ -315,17 +381,36 @@ function planUnit(projects) {
 }
 
 /**
+ * @param {string[]} projects The projects whose unit tests the focused plan selects.
+ * @returns {Array<{ id: string, projects: string }>} The unit test jobs. `projects` is the value of
+ *   the Nx option `--projects`.
+ */
+function planFocusedUnit(projects) {
+    return UNIT_PARTS.map(({ id, includes }) => ({
+        id,
+        projects: projects.filter(includes).join(','),
+    })).filter(part => part.projects);
+}
+
+/**
  * @param {string[]} projects The projects with an e2e target that CI must test.
- * @returns {Record<string, Array<{ id: string, shard?: string }>>} The jobs for each database.
+ * @returns {Record<string, Array<{ id: string, shard?: string, specs?: string }>>} The jobs for
+ *   each database. A `cli` job without `specs` runs every spec.
  */
 function planE2e(projects) {
     const hasCore = projects.includes(CORE);
-    const hasPlugins = projects.some(project => project !== CORE);
+    const hasCli = projects.includes(CLI);
+    const hasPlugins = projects.some(project => project !== CORE && project !== CLI);
     return Object.fromEntries(
         Object.entries(CORE_SHARDS).map(([db, count]) => {
             const jobs = [];
             if (hasPlugins) {
                 jobs.push({ id: 'plugins' });
+            }
+            if (hasCli) {
+                jobs.push(
+                    db === 'sqljs' ? { id: 'cli' } : { id: 'cli', specs: UPGRADE_SPECS[CLI].join(' ') },
+                );
             }
             if (hasCore) {
                 for (let index = 1; index <= count; index++) {
@@ -349,7 +434,10 @@ function planE2e(projects) {
  * - e2e on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e
  *   target runs the whole target of the package, except core: its target has more than 250 specs.
  *   A change to a core area of `CORE_AREAS` runs the spec of that area. Another change to core, to
- *   the packages that core builds on or to the root files runs the core smoke spec.
+ *   the packages that core builds on or to the root files runs the core smoke spec. A change to
+ *   the upgrade of a v3 database (`UPGRADE_INPUTS`) also runs the upgrade specs of core and the
+ *   CLI (`UPGRADE_SPECS`), which upgrade real v3 databases on SQLite. Their MariaDB, MySQL and
+ *   Postgres runs are in the full tests of the push to major.
  * - Dashboard Playwright: a changed spec runs that spec. A change to a route folder of
  *   `DASHBOARD_AREAS` runs the specs of that area. Another change to the Dashboard app, its other
  *   e2e files or the root files runs the Dashboard smoke spec. A change to the Dashboard plugin
@@ -488,8 +576,8 @@ function describeFocused(plan) {
         '',
         `Dashboard Playwright specs:\n${list(plan.playwright)}`,
         '',
-        'Deferred: these e2e suites run in full only on the push to major, also on MariaDB, MySQL,',
-        'Postgres and Node 24, with Publish & Install:',
+        'Deferred: these e2e suites run in full only on the push to major, also on MariaDB, MySQL',
+        'and Postgres (Node 22 only), and on Node 24 with SQL.js, with Publish & Install:',
         list(plan.deferred),
         '',
         `Changed files that select no e2e spec:\n${list(plan.unmapped)}`,
@@ -549,7 +637,7 @@ function focusedOutputs(plan) {
         'dashboard-e2e=[]',
         ...Object.keys(CORE_SHARDS).map(db => `e2e-${db}=[]`),
         `focused-build=${plan.build.join(',')}`,
-        `focused-unit=${plan.unit.join(',')}`,
+        `focused-unit=${JSON.stringify(planFocusedUnit(plan.unit))}`,
         `focused-e2e=${JSON.stringify(plan.e2e)}`,
         `focused-playwright=${plan.playwright.join(' ')}`,
     ];
@@ -577,26 +665,38 @@ function focusedPlan(changes, list, projectName) {
     });
 }
 
+/** The scopes of a manual run other than `full`. Each one is also the name of its plan. */
+const SCOPES = ['dashboard', 'cross-database'];
+
 /**
  * @param {string} nxCommand
  * @param {{
  *   list?: (nxCommand: string, target: string, files?: string[]) => string[],
  *   changes?: Array<{ status: string, file: string }>,
  *   projectName?: (packageDir: string) => string,
- * }} options `changes` selects the focused plan.
+ *   scope?: string,
+ * }} options `changes` selects the focused plan. `scope` selects a part of the full plan.
  * @returns {string[]} The lines for GITHUB_OUTPUT.
  */
-function planTests(nxCommand, { list = listProjects, changes, projectName = readProjectName } = {}) {
+function planTests(
+    nxCommand,
+    { list = listProjects, changes, projectName = readProjectName, scope = 'full' } = {},
+) {
     if (changes) {
         return focusedOutputs(focusedPlan(changes, list, projectName));
     }
+    if (scope !== 'full' && !SCOPES.includes(scope)) {
+        const choices = SCOPES.map(s => `"${s}"`).join(' or ');
+        throw new Error(`Unknown scope "${scope}". Use "full", ${choices}.`);
+    }
+    const unit = scope === 'full' ? planUnit(list(nxCommand, 'test')) : [];
+    const dashboardE2e = scope === 'cross-database' ? [] : planDashboardE2e();
+    const e2eProjects = scope === 'dashboard' ? [] : list(nxCommand, 'e2e');
     return [
-        'plan=full',
-        `unit=${JSON.stringify(planUnit(list(nxCommand, 'test')))}`,
-        `dashboard-e2e=${JSON.stringify(planDashboardE2e())}`,
-        ...Object.entries(planE2e(list(nxCommand, 'e2e'))).map(
-            ([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`,
-        ),
+        `plan=${scope}`,
+        `unit=${JSON.stringify(unit)}`,
+        `dashboard-e2e=${JSON.stringify(dashboardE2e)}`,
+        ...Object.entries(planE2e(e2eProjects)).map(([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`),
     ];
 }
 
@@ -623,7 +723,7 @@ if (require.main === module) {
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, describeFocused(plan));
         }
     } else {
-        lines = planTests(process.argv[2]);
+        lines = planTests(process.argv[2], { scope: process.env.SCOPE });
     }
     if (process.env.GITHUB_OUTPUT) {
         fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
@@ -635,12 +735,16 @@ module.exports = {
     describeFocused,
     planE2e,
     planFocused,
+    planFocusedUnit,
     planTests,
     planUnit,
     listProjects,
     CORE_AREAS,
     CORE_SHARDS,
     DASHBOARD_AREAS,
+    SCOPES,
     SMOKE,
     TEST_ACTIONS,
+    UPGRADE_SPECS,
+    UPGRADE_VARIANT_TESTS,
 };

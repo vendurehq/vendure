@@ -57,7 +57,9 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     });
 
-    test('collapses administration while showing keytips and restores it afterwards', async ({ page }) => {
+    test('shows the main level for keytips on a Settings page and returns to Settings afterwards', async ({
+        page,
+    }) => {
         await page.goto('/global-settings');
         const sidebar = page.locator('[data-slot="sidebar"]');
         const globalSettings = sidebar.getByText('Global Settings', { exact: true });
@@ -66,17 +68,42 @@ test.describe('Dashboard shell sidebar', () => {
         await page.keyboard.down('g');
         await expect(globalSettings).toBeHidden();
         await expect(sidebar.getByText('P', { exact: true })).toBeVisible();
+        await expect(sidebar.getByText('S', { exact: true })).toBeVisible();
 
         await page.keyboard.up('g');
         await expect(globalSettings).toBeVisible();
 
+        // G S opens Settings at its first page
         await page.goto('/');
         await expect(sidebar.getByText('Home', { exact: true })).toBeVisible();
         await page.keyboard.down('g');
         await expect(sidebar.getByText('P', { exact: true })).toBeVisible();
         await page.keyboard.press('s');
         await page.keyboard.up('g');
-        await expect(page).toHaveURL(/\/global-settings$/);
+        await expect(page).toHaveURL(/\/stores(?:\?.*)?$/);
+    });
+
+    test('slides into Settings and back to the page it came from', async ({ page }) => {
+        await page.goto('/orders');
+        const sidebar = page.locator('[data-slot="sidebar"]');
+        await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
+        await expect(page).toHaveURL(/\/stores(?:\?.*)?$/);
+        const back = sidebar.getByRole('link', { name: 'Settings, back' });
+        await expect(back).toBeVisible();
+        await expect(sidebar.getByText('Orders', { exact: true })).toBeHidden();
+
+        // Another Settings page and its detail page keep the Settings level
+        await sidebar.getByRole('link', { name: 'Tax Rates', exact: true }).click();
+        await expect(page).toHaveURL(/\/tax-rates(?:\?.*)?$/);
+        await expect(back).toBeVisible();
+        await page.getByRole('table').getByRole('link').first().click();
+        await expect(page).toHaveURL(/\/tax-rates\/[^/?]+(?:\?.*)?$/);
+        await expect(back).toBeVisible();
+
+        // Back to the list it came from, not to a path under the current Settings page
+        await back.click();
+        await expect(page).toHaveURL(url => /^(\/dashboard)?\/orders$/.test(url.pathname));
+        await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
     });
 
     test('does not trigger navigation while typing', async ({ page }) => {
@@ -119,12 +146,310 @@ test.describe('Dashboard shell sidebar', () => {
                     page.reload(),
                 ]);
                 expect(request.headers()['vendure-store']).toBe(storeId);
-                expect(request.headers()['vendure-token']).toBeUndefined();
+                expect(request.headers()['vendure-sales-channel-token']).toBeUndefined();
                 // The scope is still covered, so it is kept rather than replaced by the first Store
                 await expect(switcher(page)).toContainText(storeCode);
                 await page.waitForLoadState('networkidle');
                 expect(await savedScopes()).toEqual({ active: storeScope, inSettings: storeScope });
             });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // An extension supplies live results to the command palette
+    test('searches a source of an extension in the command palette', async ({ page }) => {
+        const records = [
+            { id: '1', type: 'product', title: 'Laptop', description: 'L2201308', url: '/products/1' },
+            {
+                id: '2',
+                type: 'customer',
+                title: 'Hayden Zieme',
+                description: 'Customer',
+                url: '/customers/1',
+            },
+        ];
+        let release = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        let failing = false;
+        await page.route('**/e2e-command-palette?*', async route => {
+            const filter = new URL(route.request().url()).searchParams.get('filter');
+            await held;
+            await (failing
+                ? route.fulfill({ status: 500 })
+                : route.fulfill({ json: records.filter(({ type }) => !filter || type === filter) }));
+        });
+        const palette = page.getByRole('dialog', { name: 'Search the Dashboard' });
+        const option = (name: string) => palette.getByRole('option', { name });
+        const field = palette.getByRole('combobox', { name: 'Search' });
+
+        await page.goto('/');
+        await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+k');
+        await field.fill('tax');
+
+        // The pages do not wait for the source
+        await expect(option('Tax Rates')).toBeVisible();
+        await expect(palette.locator('[data-slot="loading-state"]')).toHaveCSS('opacity', '1');
+        await saveScreenshot(page, 'command-palette-loading', { fullPage: false });
+        const selected = palette.locator('[role="option"][aria-selected="true"]');
+        const first = await selected.textContent();
+
+        release();
+        await expect(option('Laptop')).toBeVisible();
+        await expect(option('Hayden Zieme')).toBeVisible();
+        await expect(selected).toHaveText(first ?? '');
+        await saveScreenshot(page, 'command-palette-results', { fullPage: false });
+
+        await palette.getByRole('radio', { name: 'Customers' }).click();
+        await expect(option('Laptop')).toBeHidden();
+        await expect(option('Tax Rates')).toBeHidden();
+        await expect(option('Hayden Zieme')).toHaveAttribute('aria-selected', 'true');
+        await expect(field).toBeFocused();
+        await saveScreenshot(page, 'command-palette-filter', { fullPage: false });
+        await palette.getByRole('radio', { name: 'All' }).click();
+
+        failing = true;
+        await field.fill('stock');
+        const retry = option('Could not load search results');
+        await expect(retry).toBeVisible();
+        await expect(option('Stock Locations')).toBeVisible();
+        await saveScreenshot(page, 'command-palette-error', { fullPage: false });
+
+        failing = false;
+        await retry.click();
+        await option('Laptop').click();
+        await expect(page).toHaveURL(/\/products\/1$/);
+        await expect(palette).toBeHidden();
+    });
+
+    // An extension lists recent items above the pages. The unit tests cover the order and the wait.
+    test('opens the command palette with recent items on top, at its final height', async ({ page }) => {
+        await page.addInitScript(() => {
+            const recent = [
+                { id: '1', type: 'product', title: 'Laptop', description: 'L2201308', url: '/products/1' },
+                {
+                    id: '2',
+                    type: 'customer',
+                    title: 'Hayden Zieme',
+                    description: 'Customer',
+                    url: '/customers/1',
+                },
+            ];
+            localStorage.setItem('e2e-command-palette-recent', JSON.stringify(recent));
+        });
+        await page.goto('/');
+        await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+
+        // Records the height of the dialog in each frame, from the first one that shows it
+        const heights = await page.evaluateHandle(() => {
+            const seen = new Set<number>();
+            const sample = () => {
+                const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+                if (dialog) {
+                    seen.add(dialog.offsetHeight);
+                }
+                requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+            return seen;
+        });
+        await page.keyboard.press('ControlOrMeta+k');
+
+        const options = page.getByRole('dialog', { name: 'Search the Dashboard' }).getByRole('option');
+        await expect(options.nth(0)).toContainText('Laptop');
+        await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+        await expect(options.nth(1)).toContainText('Hayden Zieme');
+        await expect(options.nth(2)).toContainText('Home');
+        // One more frame, so that the list with its rows is in the record too
+        const seen = await heights.evaluate(
+            set =>
+                new Promise<number[]>(resolve =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve([...set]))),
+                ),
+        );
+        expect(seen).toHaveLength(1);
+        await saveScreenshot(page, 'command-palette-recent', { fullPage: false });
+    });
+});
+
+test.describe('Keyboard shortcuts', () => {
+    const palette = (page: Page) => page.getByRole('dialog', { name: 'Search the Dashboard' });
+    const help = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]');
+    const openHome = async (page: Page) => {
+        await page.goto('/');
+        await expect(sidebar(page).getByText('Home', { exact: true })).toBeVisible();
+    };
+    const pressWhileHoldingG = async (page: Page, letter: string) => {
+        await page.keyboard.down('g');
+        await page.keyboard.press(letter);
+        await page.keyboard.up('g');
+    };
+
+    test('lists built-in and extension commands once, with the shortcuts that work', async ({ page }) => {
+        await openHome(page);
+        await page.keyboard.press('ControlOrMeta+k');
+        const option = (name: string) => palette(page).getByRole('option', { name });
+        await expect(option('Orders')).toHaveCount(1);
+        await expect(option('Orders')).toContainText('G O');
+        await expect(option('E2E extension page')).toHaveCount(1);
+        await expect(option('E2E extension page')).toContainText('G X');
+        await expect(option('E2E extension action')).toHaveCount(1);
+        await expect(option('E2E extension action')).not.toContainText('G ');
+
+        await option('E2E extension action').click();
+        await expect(page).toHaveURL(/\/e2e-extension-page$/);
+        await openHome(page);
+        await pressWhileHoldingG(page, 'x');
+        await expect(page).toHaveURL(/\/e2e-extension-page$/);
+    });
+
+    test('takes only ⌘K on an Apple platform', async ({ page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+            Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+        });
+        await openHome(page);
+        await page.keyboard.press('Control+k');
+        // Two frames, so that a palette which Ctrl+K opened is drawn
+        await page.evaluate(
+            () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        await expect(palette(page)).toBeHidden();
+        await page.keyboard.press('Meta+k');
+        await expect(palette(page)).toBeVisible();
+        await page.keyboard.press('Meta+k');
+        await expect(palette(page)).toBeHidden();
+    });
+
+    for (const [platform, mod] of [
+        ['MacIntel', 'Meta'],
+        ['Linux x86_64', 'Control'],
+    ]) {
+        test(`names the ${mod} key on the search field and on its icon button`, async ({ page }) => {
+            await page.addInitScript(value => {
+                Object.defineProperty(navigator, 'platform', { get: () => value });
+                Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+            }, platform);
+            await openHome(page);
+            const search = sidebar(page).locator('[aria-keyshortcuts]');
+            const field = sidebar(page).locator('[data-slot="search-trigger"]');
+            await expect(field).toBeVisible();
+            await expect(search).toHaveCount(1);
+            await expect(search).toHaveAttribute('aria-keyshortcuts', `${mod}+K`);
+            await page.keyboard.press(`${mod}+b`);
+            await expect(field).toHaveCount(0);
+            await expect(search).toHaveCount(1);
+            await expect(search).toHaveAttribute('aria-keyshortcuts', `${mod}+K`);
+        });
+    }
+
+    test('keeps the keys in an editor and in an open dialog', async ({ page }) => {
+        await page.goto('/products/1');
+        const editor = page.getByTestId('rich-text-editor').first().locator('.ProseMirror');
+        await editor.click();
+        await page.keyboard.press('ControlOrMeta+End');
+        await page.keyboard.type('gp?');
+        await expect(editor).toContainText('gp?');
+        await expect(help(page)).toBeHidden();
+
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(palette(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(palette(page)).toBeHidden();
+        await expect(editor).toBeFocused();
+
+        // A dialog that a palette entry opens returns the focus to the same place
+        await page.keyboard.press('ControlOrMeta+k');
+        await palette(page).getByRole('option', { name: 'Keyboard shortcuts' }).click();
+        await expect(help(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(help(page)).toBeHidden();
+        await expect(editor).toBeFocused();
+        await expect(editor).toContainText('gp?');
+        await expect(page).toHaveURL(/\/products\/1$/);
+
+        // The editor text is not saved, so the page may ask before it is left
+        page.on('dialog', dialog => void dialog.accept());
+        await openHome(page);
+        await page.keyboard.press('?');
+        await expect(help(page)).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+k');
+        await pressWhileHoldingG(page, 'p');
+        await expect(palette(page)).toBeHidden();
+        await expect(help(page)).toBeVisible();
+        await expect(page).toHaveURL(/\/$/);
+    });
+
+    test('cancels held G when the palette opens', async ({ page }) => {
+        await openHome(page);
+        await page.keyboard.down('g');
+        await expect(sidebar(page).getByText('P', { exact: true })).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(palette(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(palette(page)).toBeHidden();
+        await page.keyboard.press('p');
+        await page.keyboard.up('g');
+        await expect(sidebar(page).getByText('P', { exact: true })).toBeHidden();
+        await expect(page).toHaveURL(/\/$/);
+    });
+
+    test('turns single-key shortcuts off, also after a reload', async ({ browser }) => {
+        // The setting is saved for the administrator, so this needs one of its own
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-shortcuts-${Date.now()}`,
+                ['ReadCatalog'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            await expect(sidebar(page)).toBeVisible();
+
+            await page.keyboard.press('?');
+            await expect(help(page)).toContainText('Products');
+            await expect(help(page)).toContainText('Hold G, then press P');
+            // No permission to read orders
+            await expect(help(page)).not.toContainText('Orders');
+            await saveScreenshot(page, 'keyboard-shortcuts', { fullPage: false });
+
+            await help(page).getByRole('switch', { name: 'Single-key shortcuts' }).click();
+            await expect(help(page)).not.toContainText('Hold G');
+            await expect(help(page)).toContainText('are off');
+            await saveScreenshot(page, 'keyboard-shortcuts-off', { fullPage: false });
+            await page.keyboard.press('Escape');
+            await expect(help(page)).toBeHidden();
+
+            await page.reload();
+            await expect(sidebar(page).getByText('Products', { exact: true }).first()).toBeVisible();
+            const url = page.url();
+            await pressWhileHoldingG(page, 'p');
+            await page.keyboard.press('?');
+            await page.keyboard.press('ControlOrMeta+k');
+            await expect(palette(page)).toBeVisible();
+            await expect(help(page)).toBeHidden();
+            expect(page.url()).toBe(url);
+            const products = palette(page).getByRole('option', { name: 'Products', exact: true });
+            await expect(products).toBeVisible();
+            await expect(products).not.toContainText('G P');
+
+            // The help stays available from the palette and the user menu, to turn them on again
+            await palette(page).getByRole('combobox', { name: 'Search' }).fill('keyboard');
+            await page.keyboard.press('Enter');
+            await expect(help(page)).toBeVisible();
+            await expect(palette(page)).toBeHidden();
+            await page.keyboard.press('Escape');
+            await expect(help(page)).toBeHidden();
+            await sidebar(page).getByRole('button', { name: /E2E/ }).click();
+            await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
+            await help(page).getByRole('switch', { name: 'Single-key shortcuts' }).click();
+            await page.keyboard.press('Escape');
+            await expect(help(page)).toBeHidden();
+            await pressWhileHoldingG(page, 'p');
+            await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
+            await close();
         } finally {
             await fixtures.cleanUp();
         }

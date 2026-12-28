@@ -47,8 +47,8 @@ vi.mock('@/vdb/framework/page/list-page.js', () => ({
 vi.mock('@/vdb/framework/layout-engine/action-bar-item-wrapper.js', () => ({
     ActionBarItem: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('../../../common/settings-store/store-picker.js', () => ({
-    StorePicker: (props: Record<string, unknown>) => {
+vi.mock('@/vdb/components/shared/store-selector.js', () => ({
+    StoreSelector: (props: Record<string, unknown>) => {
         mocks.storePicker = props;
         return null;
     },
@@ -171,7 +171,7 @@ describe('the order list', () => {
         expect(mocks.storePicker).toBeUndefined();
     });
 
-    it('hides the Sales channel column from an administrator who cannot read Sales channels', async () => {
+    it('hides the Sales Channel column from an administrator who cannot read Sales Channels', async () => {
         await renderPage();
         expect(mocks.listPage?.customizeColumns.salesChannelId.enableHiding).toBe(true);
         mocks.permissions = ['ReadOrder'];

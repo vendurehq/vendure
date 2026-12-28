@@ -6,6 +6,7 @@
         "core",
         "create",
         "dev-server",
+        "email",
         "email-plugin",
         "harden-plugin",
         "job-queue-plugin",

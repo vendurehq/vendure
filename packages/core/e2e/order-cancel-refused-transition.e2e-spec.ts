@@ -1,7 +1,9 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
-    CustomOrderProcess,
+    OrderProcess,
     defaultOrderProcess,
     EventBus,
     HistoryEntryEvent,
@@ -16,8 +18,10 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-admin';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
+import { getVariantStock } from './utils/variant-stock';
 
 /**
  * OrderService.cancelOrder() cancels the lines (and writes stock movements) before it transitions the
@@ -33,7 +37,7 @@ let cancelGuard:
     | 'setCustomField' = 'refuse';
 let cancelGuardCalls = 0;
 
-const guardCancelProcess: CustomOrderProcess<never> = {
+const guardCancelProcess: OrderProcess<never> = {
     onTransitionStart(fromState, toState, { order }) {
         if (toState !== 'Cancelled') {
             return;
@@ -57,7 +61,7 @@ const guardCancelProcess: CustomOrderProcess<never> = {
     },
 };
 
-const CANCEL_ORDER = gql`
+const CANCEL_ORDER = graphql(`
     mutation CancelOrder($input: CancelOrderInput!) {
         cancelOrder(input: $input) {
             ... on Order {
@@ -73,7 +77,7 @@ const CANCEL_ORDER = gql`
             }
         }
     }
-`;
+`);
 
 const GET_ORDER = gql`
     query GetOrder($id: ID!) {
@@ -116,23 +120,13 @@ const GET_ORDER_HISTORY_TYPES = gql`
     }
 `;
 
-const TRACK_VARIANT_INVENTORY = gql`
+const TRACK_VARIANT_INVENTORY = graphql(`
     mutation TrackVariantInventory($id: ID!) {
         updateProductVariants(input: [{ id: $id, trackInventory: TRUE }]) {
             id
         }
     }
-`;
-
-const GET_VARIANT_STOCK = gql`
-    query GetVariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            stockOnHand
-            stockAllocated
-        }
-    }
-`;
+`);
 
 // OSS-938 — a cancel refused by an OrderProcess must not cancel lines or release stock
 describe('cancelOrder refused by an OrderProcess', () => {
@@ -215,8 +209,8 @@ describe('cancelOrder refused by an OrderProcess', () => {
     }
 
     async function getStock() {
-        const { productVariant } = await adminClient.query(GET_VARIANT_STOCK, { id: 'T_1' });
-        return { stockOnHand: productVariant.stockOnHand, stockAllocated: productVariant.stockAllocated };
+        const { stockOnHand, stockAllocated } = await getVariantStock(adminClient, 'T_1');
+        return { stockOnHand, stockAllocated };
     }
 
     it('leaves the Order lines untouched when the Cancelled transition is refused', async () => {
@@ -247,7 +241,8 @@ describe('cancelOrder refused by an OrderProcess', () => {
         const { cancelOrder } = await adminClient.query(CANCEL_ORDER, {
             input: { orderId, lines: [{ orderLineId: lineId, quantity: 1 }] },
         });
-        expect(cancelOrder.state).toBe('PaymentSettled');
+        // a partial cancel succeeds, so the union resolves to Order
+        expect((cancelOrder as Extract<typeof cancelOrder, { state: string }>).state).toBe('PaymentSettled');
 
         const { order } = await adminClient.query(GET_ORDER, { id: orderId });
         expect(order.lines.map((l: any) => l.quantity)).toEqual([1]);
@@ -277,7 +272,9 @@ describe('cancelOrder refused by an OrderProcess', () => {
         const { cancelOrder } = await adminClient.query(CANCEL_ORDER, {
             input: { orderId, lines: [{ orderLineId: lineId, quantity: 5 }] },
         });
-        expect(cancelOrder.errorCode).toBe('QUANTITY_TOO_GREAT_ERROR');
+        expect((cancelOrder as Extract<typeof cancelOrder, { errorCode: string }>).errorCode).toBe(
+            'QUANTITY_TOO_GREAT_ERROR',
+        );
     });
 
     it('leaves the Order lines untouched when onTransitionStart returns false', async () => {

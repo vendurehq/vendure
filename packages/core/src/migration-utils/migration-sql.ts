@@ -1,6 +1,13 @@
-import { ObjectLiteral, QueryResult, QueryRunner, TableColumn, TableColumnOptions } from 'typeorm';
+import type {
+    Driver,
+    ObjectLiteral,
+    QueryResult,
+    QueryRunner,
+    TableColumn,
+    TableColumnOptions,
+} from 'typeorm';
 
-import { isPostgresDatabase } from '../connection/timezone-utils';
+import { isPostgresDialect, isSqliteDatabase } from '../connection/database-type';
 
 // SQL helpers shared by the migration helpers.
 
@@ -24,9 +31,7 @@ export function qualifiedTableName(queryRunner: Pick<QueryRunner, 'connection'>,
     const options = queryRunner.connection.options;
     const prefixed = `${options.entityPrefix ?? ''}${table}`;
     const { schema } = options as { schema?: string };
-    return (isPostgresDatabase(options.type) || options.type === 'cockroachdb') && schema
-        ? `${schema}.${prefixed}`
-        : prefixed;
+    return isPostgresDialect(options.type) && schema ? `${schema}.${prefixed}` : prefixed;
 }
 
 /**
@@ -40,6 +45,29 @@ export function escTable(queryRunner: Pick<QueryRunner, 'connection'>, qualified
         .split('.')
         .map(part => queryRunner.connection.driver.escape(part))
         .join('.');
+}
+
+/**
+ * The driver's `escapeQueryWithParameters()`, which replaces the named parameters (`:name`,
+ * `:...names`) of a query with those of the driver. TypeORM 0.3 requires a third argument, the
+ * native parameters, which TypeORM 1 no longer has. The upgrade previews of the CLI run on the
+ * TypeORM 0.3 of a v3 project.
+ *
+ * @internal
+ */
+export function escapeQueryWithParameters(
+    driver: Driver,
+    sql: string,
+    parameters: ObjectLiteral,
+): [string, any[]] {
+    const v03Driver = driver as unknown as {
+        escapeQueryWithParameters(
+            sql: string,
+            parameters: ObjectLiteral,
+            nativeParameters: ObjectLiteral,
+        ): [string, any[]];
+    };
+    return v03Driver.escapeQueryWithParameters(sql, parameters, {});
 }
 
 /**
@@ -80,7 +108,7 @@ export class MigrationSql {
     }
 
     private escape(sql: string, parameters: ObjectLiteral): [string, any[]] {
-        return this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
+        return escapeQueryWithParameters(this.queryRunner.connection.driver, sql, parameters);
     }
 
     async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
@@ -178,7 +206,7 @@ export async function withSqliteForeignKeysOff<T>(
     fn: () => Promise<T>,
 ): Promise<T> {
     const type: string = queryRunner.connection.options.type;
-    if (!['sqlite', 'better-sqlite3', 'sqljs'].includes(type)) {
+    if (!isSqliteDatabase(type)) {
         return fn();
     }
     const [{ foreign_keys: enabled }] = await queryRunner.query('PRAGMA foreign_keys');

@@ -233,11 +233,11 @@ query GetShippingMethods {
 The results can then be displayed to the customer so they can choose the desired shipping method. If there is only a single
 result, then it can be automatically selected.
 
-The desired shipping method's id is then passed to the [`setOrderShippingMethod`](/reference/graphql-api/shop/mutations/#setordershippingmethod) mutation.
+The desired shipping method's id is then passed to the [`setOrderShippingMethod`](/reference/graphql-api/shop/mutations/#setordershippingmethod) mutation, as `shippingMethods: [{ shippingMethodId }]`.
 
 ```graphql
-mutation SetShippingMethod($id: [ID!]!) {
-    setOrderShippingMethod(shippingMethodId: $id) {
+mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+    setOrderShippingMethod(shippingMethods: $shippingMethods) {
         ...ActiveOrder
         ...on ErrorResult {
             errorCode

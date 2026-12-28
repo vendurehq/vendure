@@ -1,4 +1,4 @@
-import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, AssortmentMode } from '@vendure/common/lib/generated-types';
 import gql from 'graphql-tag';
 
 import { SimpleGraphQLClient } from '../simple-graphql-client';
@@ -33,8 +33,8 @@ export interface CreateStoreHelperInput {
     poolId?: string;
     /** Alias for `poolId` */
     customerPoolId?: string;
-    /** Defaults to `SELECTED` */
-    globalCatalog?: StoreGlobalCatalog | 'ALL' | 'SELECTED';
+    /** Defaults to `ONLY` */
+    globalCatalog?: AssortmentMode | 'ALL_EXCEPT' | 'ONLY';
     taxCountryCode?: string;
     trackInventory?: boolean;
     outOfStockThreshold?: number;

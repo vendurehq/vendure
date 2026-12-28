@@ -25,14 +25,11 @@ import { mergeTypesIntoSchema } from './merge-types-into-schema';
  */
 export function generateActiveOrderTypes(
     schema: GraphQLSchema,
-    activeOrderStrategies: ActiveOrderStrategy | ActiveOrderStrategy[],
+    activeOrderStrategies: ActiveOrderStrategy[],
 ): GraphQLSchema {
     const fields: GraphQLInputFieldConfigMap = {};
     const strategySchemas: GraphQLSchema[] = [];
-    const strategiesArray = Array.isArray(activeOrderStrategies)
-        ? activeOrderStrategies
-        : [activeOrderStrategies];
-    for (const strategy of strategiesArray) {
+    for (const strategy of activeOrderStrategies) {
         if (typeof strategy.defineInputType === 'function') {
             const inputSchema = buildASTSchema(strategy.defineInputType());
 
@@ -81,9 +78,9 @@ export function generateActiveOrderTypes(
 
     const queryType = schema.getQueryType();
     const mutationType = schema.getMutationType();
-    const strategyNames = strategiesArray.map(s => s.name).join(', ');
+    const strategyNames = activeOrderStrategies.map(s => s.name).join(', ');
     const description = `Inputs for the configured ${
-        strategiesArray.length === 1 ? 'ActiveOrderStrategy' : 'ActiveOrderStrategies'
+        activeOrderStrategies.length === 1 ? 'ActiveOrderStrategy' : 'ActiveOrderStrategies'
     } ${strategyNames}`;
     for (const operation of activeOrderOperations) {
         const field = operation.isMutation

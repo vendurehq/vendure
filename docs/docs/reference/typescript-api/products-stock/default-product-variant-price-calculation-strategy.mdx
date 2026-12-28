@@ -22,6 +22,7 @@ Zone, and no tax is taken out elsewhere.
 
 ```ts title="Signature"
 class DefaultProductVariantPriceCalculationStrategy implements ProductVariantPriceCalculationStrategy {
+    readonly previewsPriceListChanges = true;
     init(injector: Injector) => ;
     calculate(args: ProductVariantPriceCalculationArgs) => Promise<PriceCalculationResult>;
 }
@@ -31,6 +32,11 @@ class DefaultProductVariantPriceCalculationStrategy implements ProductVariantPri
 
 
 <div className="members-wrapper">
+
+### previewsPriceListChanges
+
+<MemberInfo kind="property" type={``}   />
+
 
 ### init
 

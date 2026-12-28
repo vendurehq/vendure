@@ -1,5 +1,6 @@
-import { log } from '@clack/prompts';
 import { JsxSelfClosingElement, SourceFile, SyntaxKind } from 'ts-morph';
+
+import { report } from '../../shared/report.js';
 
 /**
  * Transforms old React Hook Form + shadcn FormField pattern to FormFieldWrapper.
@@ -168,7 +169,7 @@ function getJsxAttributeValue(element: JsxSelfClosingElement, attrName: string):
 function addTodoComment(formField: JsxSelfClosingElement, reason: string) {
     const filePath = formField.getSourceFile().getFilePath();
     const line = formField.getStartLineNumber();
-    log.warn(`${filePath}:${line} — Cannot auto-convert FormField (${reason}). Added TODO comment.`);
+    report.warn(`${filePath}:${line} — Cannot auto-convert FormField (${reason}). Added TODO comment.`);
 
     const original = formField.getText();
     // Rename the tag so it won't match on re-query, and wrap in a TODO comment

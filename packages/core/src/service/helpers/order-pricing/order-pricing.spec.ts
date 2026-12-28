@@ -1,3 +1,4 @@
+import { ModuleRef } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
@@ -6,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Injector } from '../../../common/injector';
-import { TaxRateLine } from '../../../common/order-pricing/order-price-snapshot-types';
+import { TaxRateLine } from '../../../common/tax-utils';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../../../config';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
@@ -212,7 +213,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
         describe('TaxZoneStrategy.determineTaxCountryCode()', () => {
             const defaultTaxOptions = () => ({
                 taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-                taxRounding: 'line',
+                taxRounding: 'line' as const,
             });
 
             afterEach(() => {
@@ -401,7 +402,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
                                         return [
                                             {
                                                 price: 500,
-                                                priceIncludesTax: requestCtx.channel.pricesIncludeTax,
+                                                priceIncludesTax: requestCtx.requireMarket().pricesIncludeTax,
                                                 taxRate: 20,
                                             },
                                         ];
@@ -1843,8 +1844,41 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
 
                     capShippingDiscounts(order);
 
-                    // 300 and 400 scaled by 500/700; the last takes the rounding remainder
+                    // 300 and 400 scaled by 500/700, rounded so that they add up to 500
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-214, -10, -286]);
+                });
+
+                // Rounding each discount to the nearest unit can overshoot the price; a discount
+                // that took the rest would then be positive
+                it('scales no discount below 0 when rounding the others would overshoot the price', () => {
+                    const shippingLine = new ShippingLine({
+                        listPrice: 2,
+                        listPriceIncludesTax: false,
+                        taxLines: [],
+                        adjustments: [1, 2, 3, 4].map(n => promotionAdjustment(`PROMOTION:${n}`, -1)),
+                    });
+                    const order = new Order({ shippingLines: [shippingLine] });
+
+                    capShippingDiscounts(order);
+
+                    expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-1, -1, 0, 0]);
+                });
+
+                it('gives a positive PROMOTION adjustment no weight when scaling the discounts', () => {
+                    const shippingLine = new ShippingLine({
+                        listPrice: 400,
+                        listPriceIncludesTax: false,
+                        taxLines: [],
+                        adjustments: [
+                            promotionAdjustment('PROMOTION:1', -600),
+                            promotionAdjustment('PROMOTION:2', 100),
+                        ],
+                    });
+                    const order = new Order({ shippingLines: [shippingLine] });
+
+                    capShippingDiscounts(order);
+
+                    expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-400, 0]);
                 });
 
                 it('leaves a discount within the shipping price untouched', () => {
@@ -2790,7 +2824,7 @@ async function createTestModule() {
  */
 async function withDefaultPricingStrategy(module: TestingModule) {
     const strategy = new DefaultOrderPricingStrategy();
-    await strategy.init(new Injector(module));
+    await strategy.init(new Injector(module.get(ModuleRef)));
     const config = module.get<ConfigService, MockConfigService>(ConfigService);
     (config.orderOptions as any).orderPricingStrategy = strategy;
     return module;
@@ -2802,20 +2836,18 @@ type PriceOrder = (
     promotions: Promotion[],
     updatedOrderLines?: OrderLine[],
     options?: OrderPricingOptions,
-    reason?: OrderPricingReason,
 ) => Promise<Order>;
 
 /**
- * Prices the Order and writes the prices to it, as a cart change by default. The list prices of
- * the lines are kept: only the `updatedOrderLines` are rated again.
+ * Prices the Order and writes the prices to it. The list prices of the lines are kept, as a `split`
+ * run keeps them: only the `updatedOrderLines` are rated again.
  */
 function priceOrderWith(module: TestingModule): PriceOrder {
     const runner = module.get(OrderPricingRunner);
-    return async (ctx, order, promotions, updatedOrderLines = [], options = {}, reason = 'cart') => {
+    return async (ctx, order, promotions, updatedOrderLines = [], options = {}) => {
         await runner.priceAndStore(ctx, order, {
             changedLineIds: updatedOrderLines.map(line => line.id),
-            priceLines: false,
-            reason,
+            reason: 'split',
             options,
             promotions,
         });

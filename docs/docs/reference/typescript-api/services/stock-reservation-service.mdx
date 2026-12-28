@@ -2,7 +2,7 @@
 title: "StockReservationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="143" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="144" packageName="@vendure/core" since="4.0.0" />
 
 Reads and writes [StockReservation](/reference/typescript-api/entities/stock-reservation#stockreservation)s, and works out the saleable stock of a
 [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) with them.
@@ -116,8 +116,13 @@ Holds stock outside an Order until `expiresAt`, for example for an accepted quot
 earlier hold with the same `holder` is replaced. Each line holds at most the saleable stock
 of its offer, read under the StockLevel lock: check `held` in the result.
 
-To turn a hold into an Order, release the hold with `StockReservationService.releaseHold`before the lines are added to the Order, in the same transaction. Otherwise the new Order
+To turn a hold into an Order, release the hold with `StockReservationService.releaseHold`
+before the lines are added to the Order, in the same transaction. Otherwise the new Order
 competes with the hold for the same units.
+
+A reservation is short-lived bookkeeping that changes with every cart change and that expires
+on its own, so no event is published for it: a hold, a release and an expiry are not
+observable. [StockMovementEvent](/reference/typescript-api/events/event-types#stockmovementevent) reports the stock that is allocated and sold.
 ### releaseHold
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, holder: string) => Promise<void>`}   />

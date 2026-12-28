@@ -1,7 +1,13 @@
-import { DefaultNamingStrategy, QueryRunner } from 'typeorm';
-import { describe, expect, it } from 'vitest';
+import { DataSource, DefaultNamingStrategy, QueryRunner } from 'typeorm';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { isV3ChannelSchema, migrateChannelsFromV3, PluginEntityMapping } from './v4_0_channels';
+import { MigrationSql } from './migration-sql';
+import {
+    countChannelsMigration,
+    isV3ChannelSchema,
+    migrateChannelsFromV3,
+    PluginEntityMapping,
+} from './v4_0_channels';
 
 class BuyerAccount {}
 
@@ -76,5 +82,71 @@ describe('isV3ChannelSchema()', () => {
     it('is false on a v4 database and on an empty one', async () => {
         expect(await isV3ChannelSchema(fakeQueryRunner(['channel', 'store']))).toBe(false);
         expect(await isV3ChannelSchema(fakeQueryRunner([]))).toBe(false);
+    });
+});
+
+describe('countChannelsMigration()', () => {
+    let dataSource: DataSource;
+    let queryRunner: QueryRunner;
+
+    beforeEach(async () => {
+        dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:' });
+        await dataSource.initialize();
+        queryRunner = dataSource.createQueryRunner();
+        for (const statement of [
+            'CREATE TABLE "store" ("id" integer PRIMARY KEY, "code" varchar)',
+            'CREATE TABLE "market" ("id" integer PRIMARY KEY, "storeId" integer)',
+            'CREATE TABLE "sales_channel" ("id" integer PRIMARY KEY, "storeId" integer)',
+            'CREATE TABLE "listing" ("id" integer PRIMARY KEY, "sellerId" integer)',
+            'CREATE TABLE "order" ("id" integer PRIMARY KEY, "storeId" integer)',
+            // The default Store, a storefront Store with two Markets, and the Store of a pure Seller
+            // which the conversion kept. The SalesChannel of the pure Seller moved to the default Store.
+            `INSERT INTO "store" VALUES (1, '__default_channel__'), (2, 'storefront'), (3, 'bobs-parts')`,
+            'INSERT INTO "market" VALUES (1, 1), (2, 2), (3, 2), (4, 3)',
+            'INSERT INTO "sales_channel" VALUES (1, 1), (2, 2), (3, 1)',
+            'INSERT INTO "listing" VALUES (1, NULL), (2, 7), (3, 7)',
+            'INSERT INTO "order" VALUES (1, 1), (2, 2), (3, 2)',
+        ]) {
+            await queryRunner.query(statement);
+        }
+    });
+
+    afterEach(async () => {
+        await queryRunner.release();
+        await dataSource.destroy();
+    });
+
+    const expected = {
+        stores: 2,
+        markets: 3,
+        salesChannels: 3,
+        sellerListings: 2,
+        ordersByStore: { __default_channel__: 1, storefront: 2 },
+    };
+
+    it('leaves the kept Store of a pure Seller and its Markets out, as it has no SalesChannel', async () => {
+        expect(await countChannelsMigration(new MigrationSql(queryRunner))).toEqual(expected);
+    });
+
+    it('counts the same while v4_seller_channel exists and after it is dropped', async () => {
+        await queryRunner.query(
+            'CREATE TABLE "v4_seller_channel" ("channelId" integer PRIMARY KEY, "sellerId" integer, "kind" varchar)',
+        );
+        await queryRunner.query(`INSERT INTO "v4_seller_channel" VALUES (3, 7, 'seller')`);
+        const sql = new MigrationSql(queryRunner);
+        expect(await countChannelsMigration(sql)).toEqual(expected);
+
+        await queryRunner.query('DROP TABLE "v4_seller_channel"');
+        expect(await countChannelsMigration(sql)).toEqual(expected);
+    });
+
+    it('counts the Store of a "Seller + Store", which keeps its SalesChannel', async () => {
+        await queryRunner.query(`INSERT INTO "sales_channel" VALUES (4, 3)`);
+        expect(await countChannelsMigration(new MigrationSql(queryRunner))).toEqual({
+            ...expected,
+            stores: 3,
+            markets: 4,
+            salesChannels: 4,
+        });
     });
 });

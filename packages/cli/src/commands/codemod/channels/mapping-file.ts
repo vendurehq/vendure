@@ -1,25 +1,16 @@
+import {
+    isUpgradeEntityMappingValue,
+    readUpgradeEntityMappingFile,
+    UPGRADE_ENTITY_MAPPING_FILE,
+    UPGRADE_ENTITY_SHAPES,
+    UpgradeEntityMappingValue,
+    UpgradeEntityShape,
+} from '@vendure/common/lib/upgrade-steps';
 import fs from 'fs-extra';
 import path from 'node:path';
 
-/**
- * The v4 shapes a `ChannelAware` plugin entity can take. The names follow the interfaces in
- * `@vendure/core`:
- * - `StoreAware`: assigned to any number of Stores, with a `stores` relation;
- * - `StoreRecord`: belongs to exactly one Store, with `@StoreRecordColumns()`;
- * - `Owned`: owned by a Store, a Seller or globally, with `@OwnerColumns()`;
- * - `PoolScoped`: a buyer-side root in one CustomerPool, with `@PoolScopedColumn()`;
- * - `Child`: hangs off a parent and is visible wherever the parent is, so it has no scope.
- */
-export const ENTITY_SHAPES = ['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped', 'Child'] as const;
-
-export type EntityShape = (typeof ENTITY_SHAPES)[number];
-
-/**
- * The file in the project root that names the shape of each `ChannelAware` entity. The codemod
- * reads it to rewrite the entities. It does not move their data: each rewritten entity is flagged
- * with the data migration helper of its shape. `null` marks an entity whose shape is not chosen yet.
- */
-export const MAPPING_FILE_NAME = 'vendure-v4-entities.json';
+/** A v4 shape of a `ChannelAware` plugin entity. See `UPGRADE_ENTITY_SHAPES` in `@vendure/common`. */
+export type EntityShape = UpgradeEntityShape;
 
 /**
  * An entry with the name of the v3 join table of the entity's `channels` relation, for a relation
@@ -30,7 +21,8 @@ export interface EntityMappingEntry {
     channelJoinTable?: string;
 }
 
-export type EntityMapping = Record<string, EntityShape | EntityMappingEntry | null>;
+/** The mapping file: also `Skip`, for an entity that the upgrade leaves as it is, which the codemod does not rewrite. */
+export type EntityMapping = Record<string, UpgradeEntityMappingValue | null>;
 
 export interface LoadedMapping {
     /** The entities with a valid shape */
@@ -38,63 +30,43 @@ export interface LoadedMapping {
     /** The file as read, or empty when there is none */
     raw: EntityMapping;
     exists: boolean;
-    /** Entries whose value is neither a shape nor null */
+    /** Entries whose value is neither a shape, `Skip` nor null */
     invalid: string[];
 }
 
 export function isEntityShape(value: unknown): value is EntityShape {
-    return typeof value === 'string' && (ENTITY_SHAPES as readonly string[]).includes(value);
+    return typeof value === 'string' && (UPGRADE_ENTITY_SHAPES as readonly string[]).includes(value);
 }
 
-/** The shape of a mapping value: a shape, or an entry with a shape and a join table name. */
-function shapeOf(value: unknown): EntityShape | undefined {
-    if (isEntityShape(value)) {
-        return value;
-    }
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const { shape, channelJoinTable } = value as Record<string, unknown>;
-        if (
-            isEntityShape(shape) &&
-            (channelJoinTable === undefined || typeof channelJoinTable === 'string')
-        ) {
-            return shape;
-        }
-    }
+/** The v4 shape of a valid mapping value, or `undefined` for `Skip` and `null`. */
+function shapeOf(value: UpgradeEntityMappingValue | null): EntityShape | undefined {
+    const shape = value !== null && typeof value === 'object' ? value.shape : value;
+    return isEntityShape(shape) ? shape : undefined;
 }
 
 /**
- * Reads the mapping file of the project. A file that is not a JSON object throws, so a typo never
- * leads the codemod to treat every entity as unmapped and overwrite the file.
+ * Reads `vendure-v4-entities.json` of the project, which names the shape of each `ChannelAware`
+ * entity. The codemod reads it to rewrite the entities. It does not move their data: each
+ * rewritten entity is flagged with the data migration helper of its shape. `null` marks an entity
+ * whose shape is not chosen yet. A file that is not a JSON object throws, so a typo never leads
+ * the codemod to treat every entity as unmapped and overwrite the file.
  */
 export function readMappingFile(projectDir: string): LoadedMapping {
-    const filePath = path.join(projectDir, MAPPING_FILE_NAME);
-    if (!fs.existsSync(filePath)) {
-        return { shapes: new Map(), raw: {}, exists: false, invalid: [] };
-    }
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-    } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : String(e);
-        throw new Error(`${filePath} is not valid JSON: ${message}`);
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error(
-            `${filePath} must be a JSON object of entity names and shapes (${ENTITY_SHAPES.join(', ')})`,
-        );
-    }
-    const raw = parsed as EntityMapping;
+    const { exists, mapping } = readUpgradeEntityMappingFile(projectDir);
     const shapes = new Map<string, EntityShape>();
     const invalid: string[] = [];
-    for (const [name, value] of Object.entries(raw)) {
+    for (const [name, value] of Object.entries(mapping)) {
+        if (!isUpgradeEntityMappingValue(value)) {
+            invalid.push(name);
+            continue;
+        }
+        // An entity that the upgrade skips is left as it is, as an unmapped one
         const shape = shapeOf(value);
         if (shape) {
             shapes.set(name, shape);
-        } else if (value !== null) {
-            invalid.push(name);
         }
     }
-    return { shapes, raw, exists: true, invalid };
+    return { shapes, raw: mapping as EntityMapping, exists, invalid };
 }
 
 /**
@@ -112,6 +84,9 @@ export function writeStarterMapping(projectDir: string, loaded: LoadedMapping, u
     for (const name of added) {
         next[name] = null;
     }
-    fs.writeFileSync(path.join(projectDir, MAPPING_FILE_NAME), JSON.stringify(next, null, 4) + '\n');
+    fs.writeFileSync(
+        path.join(projectDir, UPGRADE_ENTITY_MAPPING_FILE),
+        JSON.stringify(next, null, 4) + '\n',
+    );
     return added;
 }

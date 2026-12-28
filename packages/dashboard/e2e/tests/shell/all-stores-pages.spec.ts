@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { DEFAULT_STORE_ID } from '../../constants.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { startInAllStores } from '../../utils/scope-fixtures.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -187,7 +186,6 @@ test.describe('Pages in All Stores with several Stores', () => {
             await page.waitForLoadState('networkidle');
             expect(storeHeaders.length).toBeGreaterThan(0);
             // The request asks without a Store, and does not fall back to the default Store
-            expect(storeHeaders).not.toContain(DEFAULT_STORE_ID);
             expect(storeHeaders.every(header => !header)).toBe(true);
         });
     });

@@ -22,10 +22,10 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { graphql } from './graphql/graphql-admin';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope } from './utils/role-scope';
-
 const GET_PRODUCT = gql`
     query GetProductSecret($id: ID!) {
         product(id: $id) {
@@ -37,7 +37,7 @@ const GET_PRODUCT = gql`
         }
     }
 `;
-const UPDATE_PRODUCT = gql`
+const UPDATE_PRODUCT = graphql(`
     mutation UpdateProductSecret($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
@@ -47,8 +47,8 @@ const UPDATE_PRODUCT = gql`
             }
         }
     }
-`;
-const CREATE_PRODUCT = gql`
+`);
+const CREATE_PRODUCT = graphql(`
     mutation CreateProductSecret($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
@@ -58,7 +58,7 @@ const CREATE_PRODUCT = gql`
             }
         }
     }
-`;
+`);
 
 const PLAINTEXT_KEY = 'sk_live_customfield';
 
@@ -146,25 +146,15 @@ describe('secret custom fields', () => {
         });
         await adminClient.asSuperAdmin();
         // A catalog manager who can read/update products but does NOT hold ReadSecret.
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: 'cf-secret-manager',
-                description: 'Catalog manager',
-                permissions: [Permission.ReadCatalog, Permission.CreateCatalog, Permission.UpdateCatalog],
-            },
-        });
-        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-            input: {
-                emailAddress: manager.emailAddress,
-                firstName: 'CF',
-                lastName: 'Manager',
-                password: manager.password,
-                // Global: the Products of the default Channel are global, and editing them needs a
-                // global assignment
-                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
-            },
-        });
-        managerAdminId = createAdministrator.id;
+        // Global: the Products of the default Channel are global, and editing them needs a global
+        // assignment
+        const createdManager = await createAdminWithRole(
+            adminClient,
+            manager,
+            [Permission.ReadCatalog, Permission.CreateCatalog, Permission.UpdateCatalog],
+            [globalScope],
+        );
+        managerAdminId = createdManager.id;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -878,8 +868,11 @@ describe('secret custom fields', () => {
                 }
             `;
             const SET_DRAFT_ORDER_SHIPPING_METHOD = gql`
-                mutation SetDraftOrderShippingMethodSecret($orderId: ID!, $shippingMethodId: ID!) {
-                    setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $shippingMethodId) {
+                mutation SetDraftOrderShippingMethodSecret(
+                    $orderId: ID!
+                    $shippingMethods: [ShippingMethodSelectionInput!]!
+                ) {
+                    setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
                         ... on Order {
                             id
                         }
@@ -946,7 +939,7 @@ describe('secret custom fields', () => {
                 });
                 await adminClient.query(SET_DRAFT_ORDER_SHIPPING_METHOD, {
                     orderId,
-                    shippingMethodId: 'T_1',
+                    shippingMethods: [{ shippingMethodId: 'T_1' }],
                 });
                 await adminClient.query(TRANSITION_ORDER_TO_STATE, {
                     id: orderId,

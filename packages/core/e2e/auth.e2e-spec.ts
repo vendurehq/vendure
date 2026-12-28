@@ -2,7 +2,7 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { ErrorCode, Permission } from '@vendure/common/lib/generated-types';
+import { ErrorCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
@@ -125,7 +125,7 @@ describe('Authorization & permissions', () => {
                         firstName: 'Disabled',
                         lastName: 'Login',
                         password,
-                        roleIds: ['1'],
+                        roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                     },
                 });
                 administratorId = createAdministrator.id;
@@ -251,7 +251,7 @@ describe('Authorization & permissions', () => {
                     firstName: 'First',
                     lastName: 'Last',
                     password: adminPassword,
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 
@@ -450,7 +450,7 @@ describe('Authorization & permissions', () => {
                 firstName: code,
                 lastName: 'Admin',
                 password,
-                roleIds: [role.id],
+                roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
         return {

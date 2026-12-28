@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { coreCommandDefinitions } from '../../command-host/core-commands.js';
 import { kebab } from '../../command-host/naming.js';
-import { builtinCommandDefs } from '../builtins.js';
 
 import { AGENT_GUIDE } from './guide.content.js';
 import { run } from './guide.run.js';
@@ -26,7 +25,8 @@ describe('vendure guide', () => {
     it('names only commands and flags that exist', async () => {
         const manifest = await buildCommandManifest('@vendure/cli', '0.0.0', coreCommandDefinitions);
         const byPath = new Map(manifest.commands.map(command => [command.path.join(' '), command]));
-        const commanderCommands = builtinCommandDefs.map(def => def.name);
+        // `vendure mcp` is registered on Commander directly, not declared with `defineCommand`.
+        const commanderCommands = ['mcp'];
         const lines = commandLines();
         expect(lines.length).toBeGreaterThan(5);
         for (const words of lines) {

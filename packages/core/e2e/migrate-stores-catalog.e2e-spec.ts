@@ -1,9 +1,9 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { migrateStoreCatalog, Seller, TransactionalConnection } from '@vendure/core';
+import { Seller, TransactionalConnection } from '@vendure/core';
+import { escapeQueryWithParameters } from '@vendure/core/dist/migration-utils/migration-sql';
+import { migrateCatalogAssignmentsToStores, migrateStoreCatalog } from '@vendure/core/upgrade';
 import { QueryRunner, TableIndex } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
 import {
     b2bSegments,
@@ -28,9 +28,9 @@ describe('migrateStoreCatalog()', () => {
     storeCatalogMigrationSuite(v3ChannelFixtures, testConfig());
 
     // Only the default Channel's Store becomes ALL: the others keep their rows and Listings
-    describe.each([regions, b2bSegments])("allStores: 'defaultOnly' on $name", fixture => {
+    describe.each([regions, b2bSegments])("allExceptStores: 'defaultOnly' on $name", fixture => {
         it(
-            'makes only the default Store ALL, and each Store lists what its Channel had',
+            'makes only the default Store ALL_EXCEPT, and each Store lists what its Channel had',
             async () => {
                 const loaded = await loadFixture(
                     { ...fixture, name: `${fixture.name}_default_only` },
@@ -44,11 +44,11 @@ describe('migrateStoreCatalog()', () => {
                     await rewindStoreCatalogToV3(queryRunner);
 
                     const result = await migrateStoreCatalog(queryRunner, {
-                        allStores: 'defaultOnly',
+                        allExceptStores: 'defaultOnly',
                         log: { info: () => undefined, warn: () => undefined },
                     });
 
-                    expect(result.allStores).toEqual(['__default_channel__']);
+                    expect(result.allExceptStores).toEqual(['__default_channel__']);
                     expect({ result, rows: await readRows(queryRunner) }).toMatchSnapshot();
                     await expectViewsAsBefore(queryRunner, before);
                 } finally {
@@ -156,7 +156,8 @@ describe('migrateStoreCatalog()', () => {
                 },
             ]);
             await queryRunner.query(
-                ...queryRunner.connection.driver.escapeQueryWithParameters(
+                ...escapeQueryWithParameters(
+                    queryRunner.connection.driver,
                     `UPDATE ${esc('collection')} SET ${esc('filters')} = :filters
                      WHERE ${esc('id')} = ${await translatedIdOf('collection', 'plants')}`,
                     { filters },
@@ -178,7 +179,7 @@ describe('migrateStoreCatalog()', () => {
                 log: { info: () => undefined, warn: () => undefined },
             });
 
-            expect(result.allStores).toEqual(['__default_channel__', 'at', 'de']);
+            expect(result.allExceptStores).toEqual(['__default_channel__', 'at', 'de']);
             expect(result.madeGlobal).toEqual({
                 collections: 1,
                 facets: 1,
@@ -187,12 +188,12 @@ describe('migrateStoreCatalog()', () => {
                 facetValues: 3,
             });
             // The default Channel's lamp was a copy of the lamp of "ch", which owns it
-            expect(result.listings).toEqual({ approved: 2, paused: 2 });
+            expect(result.listings).toEqual({ listed: 2, paused: 2 });
             const rows = await readRows(queryRunner);
             expect(rows.listings).toEqual([
                 'ch MUG global PAUSED',
-                'ch TSHIRT global APPROVED',
-                'ch TSHIRT-L global APPROVED',
+                'ch TSHIRT global LISTED',
+                'ch TSHIRT-L global LISTED',
                 'de TSHIRT-L global PAUSED',
             ]);
             expect(rows.owners.collections.featured).toBe('global');
@@ -213,28 +214,23 @@ describe('migrateStoreCatalog()', () => {
 
     describe('single shop edge cases', () => {
         let loaded: LoadedFixture;
-        let queryRunners: QueryRunner[];
+        let queryRunner: QueryRunner;
         let esc: (name: string) => string;
-        let isSqlite: boolean;
 
         beforeAll(async () => {
             loaded = await loadFixture({ ...singleShop, name: 'single_shop_edge' }, testConfig());
             const connection = loaded.server.app.get(TransactionalConnection).rawConnection;
-            queryRunners = [connection.createQueryRunner(), connection.createQueryRunner()];
+            queryRunner = connection.createQueryRunner();
             esc = (name: string) => connection.driver.escape(name);
-            isSqlite = ['sqljs', 'sqlite', 'better-sqlite3'].includes(connection.options.type);
-            await rewindStoreCatalogToV3(queryRunners[0]);
+            await rewindStoreCatalogToV3(queryRunner);
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
-            for (const queryRunner of queryRunners ?? []) {
-                await queryRunner.release();
-            }
+            await queryRunner?.release();
             await loaded?.server.destroy();
         });
 
-        it('a Product in no Channel is hidden, and two processes starting with synchronize convert once', async () => {
-            const [queryRunner] = queryRunners;
+        it('a Product in no Channel is hidden, and a second run converts nothing', async () => {
             const [mug] = await queryRunner.query(
                 `SELECT ${esc('baseId')} AS ${esc('id')} FROM ${esc('product_translation')} WHERE ${esc('slug')} = 'mug'`,
             );
@@ -247,19 +243,9 @@ describe('migrateStoreCatalog()', () => {
                      WHERE ${esc('productId')} = ${String(mug.id)})`,
             );
 
-            const start = (runner: QueryRunner) =>
-                ensureCatalogAssignmentsMigrated(runner, {
-                    synchronize: true,
-                    log: { info: () => undefined, warn: () => undefined },
-                });
-            // The server and the worker. SQLite has one connection, which runs one transaction at
-            // a time, so there they start one after the other.
-            if (isSqlite) {
-                await start(queryRunners[0]);
-                await start(queryRunners[1]);
-            } else {
-                await Promise.all(queryRunners.map(start));
-            }
+            const log = { info: () => undefined, warn: () => undefined };
+            await migrateCatalogAssignmentsToStores(queryRunner, { log });
+            await migrateStoreCatalog(queryRunner, { log });
 
             const rows = await readRows(queryRunner);
             expect(rows.productStore).toEqual(['__default_channel__ mug global disabled']);
@@ -268,7 +254,7 @@ describe('migrateStoreCatalog()', () => {
             const [store] = await queryRunner.query(
                 `SELECT ${esc('globalCatalog')} AS ${esc('globalCatalog')} FROM ${esc('store')}`,
             );
-            expect(store.globalCatalog).toBe('ALL');
+            expect(store.globalCatalog).toBe('ALL_EXCEPT');
             expect(
                 (
                     await migrateStoreCatalog(queryRunner, {
@@ -313,8 +299,8 @@ describe('migrateStoreCatalog()', () => {
                     '__default_channel__ globex-picks globex enabled',
                 ]);
                 expect(ofDefault(rows.listings)).toEqual([
-                    '__default_channel__ LAMP globex APPROVED',
-                    '__default_channel__ POSTER globex APPROVED',
+                    '__default_channel__ LAMP globex LISTED',
+                    '__default_channel__ POSTER globex LISTED',
                 ]);
                 expect(rows.owners.products).toMatchObject({ mug: 'acme', tshirt: 'acme', lamp: 'globex' });
             } finally {
@@ -350,7 +336,7 @@ describe('migrateStoreCatalog()', () => {
                 }
             };
             const expected = await migrate('regions_clean');
-            expect(expected.result.listings.approved).toBeGreaterThan(1);
+            expect(expected.result.listings.listed).toBeGreaterThan(1);
 
             const rerun = await migrate('regions_failed', async queryRunner => {
                 // A Store can have one shop Listing only, so writing the Listings fails

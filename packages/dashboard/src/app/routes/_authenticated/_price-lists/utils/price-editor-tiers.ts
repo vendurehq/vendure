@@ -1,4 +1,4 @@
-import { validQuantity } from '../../_product-variants/utils/variant-prices.js';
+import { validQuantity } from '../../../../common/prices/variant-prices.js';
 
 import type { EditorVariant } from './price-editor-cells.js';
 import type { Draft } from './price-editor-drafts.js';

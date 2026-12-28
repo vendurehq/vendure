@@ -332,9 +332,15 @@ describe('RequestContext', () => {
                 storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }],
                 sellerPermissions: [],
             });
-            expect(result.userHasPermissions([Permission.UpdateGlobalSettings], 'global')).toBe(true);
-            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '2' })).toBe(true);
-            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '1' })).toBe(false);
+            expect(result.userHasPermissions([Permission.UpdateGlobalSettings], { kind: 'global' })).toBe(
+                true,
+            );
+            expect(result.userHasPermissions([Permission.ReadOrder], { kind: 'store', storeId: '2' })).toBe(
+                true,
+            );
+            expect(result.userHasPermissions([Permission.ReadOrder], { kind: 'store', storeId: '1' })).toBe(
+                false,
+            );
         });
     });
 
@@ -430,17 +436,29 @@ describe('RequestContext', () => {
         it('checks the given channel instead of the active channel', () => {
             const ctx = createRequestContextWithPermissions([], true, undefined, [Permission.ReadProduct]);
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], OTHER_CHANNEL_ID)).toBe(true);
+            expect(
+                ctx.userHasPermissions([Permission.ReadProduct], {
+                    kind: 'store',
+                    storeId: OTHER_CHANNEL_ID,
+                }),
+            ).toBe(true);
         });
 
         it('returns false when user has no permissions on the given channel', () => {
             const ctx = createRequestContextWithPermissions([Permission.ReadProduct]);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], OTHER_CHANNEL_ID)).toBe(false);
+            expect(
+                ctx.userHasPermissions([Permission.ReadProduct], {
+                    kind: 'store',
+                    storeId: OTHER_CHANNEL_ID,
+                }),
+            ).toBe(false);
         });
 
         it('applies globalPermissions on the given channel', () => {
             const ctx = createRequestContextWithPermissions([], true, [Permission.SuperAdmin]);
-            expect(ctx.userHasPermissions([Permission.SuperAdmin], OTHER_CHANNEL_ID)).toBe(true);
+            expect(
+                ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'store', storeId: OTHER_CHANNEL_ID }),
+            ).toBe(true);
         });
     });
 
@@ -508,16 +526,21 @@ describe('RequestContext', () => {
             ]);
             expect(ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct])).toBe(false);
             expect(
-                ctx.userHasAllPermissions(
-                    [Permission.ReadProduct, Permission.UpdateProduct],
-                    OTHER_CHANNEL_ID,
-                ),
+                ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], {
+                    kind: 'store',
+                    storeId: OTHER_CHANNEL_ID,
+                }),
             ).toBe(true);
         });
 
         it('returns false when user has no permissions on the given channel', () => {
             const ctx = createRequestContextWithPermissions([Permission.ReadProduct]);
-            expect(ctx.userHasAllPermissions([Permission.ReadProduct], OTHER_CHANNEL_ID)).toBe(false);
+            expect(
+                ctx.userHasAllPermissions([Permission.ReadProduct], {
+                    kind: 'store',
+                    storeId: OTHER_CHANNEL_ID,
+                }),
+            ).toBe(false);
         });
     });
 
@@ -526,7 +549,7 @@ describe('RequestContext', () => {
 
         it('defaults to the Store of the context', () => {
             const ctx = createRequestContextWithPermissions([Permission.ReadProduct]);
-            expect(ctx.permissionTarget).toEqual({ storeId: '995859' });
+            expect(ctx.permissionTarget).toEqual({ kind: 'store', storeId: '995859' });
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
         });
 
@@ -540,12 +563,12 @@ describe('RequestContext', () => {
                 true,
             );
             expect(ctx.store).toBeUndefined();
-            expect(ctx.permissionTarget).toBe('global');
+            expect(ctx.permissionTarget).toEqual({ kind: 'global' });
             // The Store assignment does not cover the global target
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
             expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(true);
 
-            // Even with a Store (e.g. single-Store global context), permissionTarget is 'global'
+            // Even with a Store (e.g. single-Store global context), permissionTarget is global
             const globalWithStore = new RequestContext({
                 apiType: 'admin',
                 store: new Store({ id: '995859', code: 'default' }),
@@ -556,7 +579,7 @@ describe('RequestContext', () => {
             });
             expect(globalWithStore.store?.id).toBe('995859');
             expect(globalWithStore.isGlobal).toBe(true);
-            expect(globalWithStore.permissionTarget).toBe('global');
+            expect(globalWithStore.permissionTarget).toEqual({ kind: 'global' });
             expect(globalWithStore.userHasPermissions([Permission.ReadProduct])).toBe(false);
             expect(globalWithStore.userHasPermissions([Permission.ReadOrder])).toBe(true);
         });
@@ -565,24 +588,18 @@ describe('RequestContext', () => {
             const ctx = createRequestContextWithPermissions([Permission.ReadProduct], true, [
                 Permission.ReadOrder,
             ]);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], 'global')).toBe(false);
-            expect(ctx.userHasPermissions([Permission.ReadOrder], 'global')).toBe(true);
-            expect(ctx.userHasAllPermissions([Permission.ReadOrder, Permission.ReadProduct], 'global')).toBe(
-                false,
-            );
+            expect(ctx.userHasPermissions([Permission.ReadProduct], { kind: 'global' })).toBe(false);
+            expect(ctx.userHasPermissions([Permission.ReadOrder], { kind: 'global' })).toBe(true);
+            expect(
+                ctx.userHasAllPermissions([Permission.ReadOrder, Permission.ReadProduct], { kind: 'global' }),
+            ).toBe(false);
         });
 
         it('covers every Store, including one it has no entry for, with global permissions', () => {
             const ctx = createRequestContextWithPermissions([], true, [Permission.ReadOrder]);
-            expect(ctx.userHasPermissions([Permission.ReadOrder], { storeId: 'a-later-store' })).toBe(true);
-        });
-
-        it('takes a plain id as a Store id', () => {
-            const ctx = createRequestContextWithPermissions([], true, undefined, [Permission.ReadProduct]);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], OTHER_CHANNEL_ID)).toBe(true);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], { storeId: OTHER_CHANNEL_ID })).toBe(
-                true,
-            );
+            expect(
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'store', storeId: 'a-later-store' }),
+            ).toBe(true);
         });
 
         it('checks a Seller target against the Seller entry', () => {
@@ -593,18 +610,17 @@ describe('RequestContext', () => {
                 undefined,
                 [{ sellerId: SELLER_ID, permissions: [Permission.ReadProduct] }],
             );
-            expect(ctx.userHasPermissions([Permission.ReadProduct], { sellerId: SELLER_ID })).toBe(true);
-            expect(ctx.userHasPermissions([Permission.ReadProduct], { sellerId: '78' })).toBe(false);
+            expect(
+                ctx.userHasPermissions([Permission.ReadProduct], { kind: 'seller', sellerId: SELLER_ID }),
+            ).toBe(true);
+            expect(ctx.userHasPermissions([Permission.ReadProduct], { kind: 'seller', sellerId: '78' })).toBe(
+                false,
+            );
             // A Seller entry does not cover the Store, nor the Store entry the Seller
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
-            expect(ctx.userHasPermissions([Permission.ReadOrder], { sellerId: SELLER_ID })).toBe(false);
-            // A target with both is covered by either
             expect(
-                ctx.userHasAllPermissions([Permission.ReadOrder, Permission.ReadProduct], {
-                    storeId: '995859',
-                    sellerId: SELLER_ID,
-                }),
-            ).toBe(true);
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'seller', sellerId: SELLER_ID }),
+            ).toBe(false);
         });
 
         it('ignores a global-only permission in a Store entry', () => {
@@ -664,7 +680,7 @@ describe('RequestContext', () => {
         it('checks permissions for its Seller, also with a Store', () => {
             const store = new Store({ id: '995859', code: 'default' });
             for (const ctx of [sellerContext(), sellerContext(store)]) {
-                expect(ctx.permissionTarget).toEqual({ sellerId: '77' });
+                expect(ctx.permissionTarget).toEqual({ kind: 'seller', sellerId: '77' });
                 expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
                 // The Store assignment does not count in a Seller context
                 expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(false);
@@ -687,10 +703,10 @@ describe('RequestContext', () => {
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
             // The kind of context decides: Customers and SuperAdmin do not apply to a Seller
             expect(ctx.userHasPermissions([Permission.ReadCustomer])).toBe(false);
-            expect(ctx.userHasPermissions([Permission.SuperAdmin], 'global')).toBe(false);
+            expect(ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'global' })).toBe(false);
             expect(ctx.userHasAllPermissions([Permission.ReadProduct, Permission.ReadCustomer])).toBe(false);
             // Outside a Seller context the global assignment grants them all
-            expect(base.userHasPermissions([Permission.ReadCustomer], 'global')).toBe(true);
+            expect(base.userHasPermissions([Permission.ReadCustomer], { kind: 'global' })).toBe(true);
         });
 
         it('throws on sellerId outside a Seller context', () => {
@@ -785,17 +801,23 @@ describe('RequestContext', () => {
             expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(false);
             expect(ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder])).toBe(false);
             // Explicit targets still check only that target (e.g. writing global SettingsStore fields)
-            expect(ctx.userHasPermissions([Permission.Authenticated], 'global')).toBe(false);
-            expect(ctx.userHasAllPermissions([Permission.Authenticated], 'global')).toBe(false);
-            expect(ctx.userHasPermissions([Permission.Authenticated], { storeId: 'uncovered' })).toBe(false);
-            expect(ctx.userHasPermissions([Permission.Authenticated], { storeId: STORE_ID })).toBe(true);
+            expect(ctx.userHasPermissions([Permission.Authenticated], { kind: 'global' })).toBe(false);
+            expect(ctx.userHasAllPermissions([Permission.Authenticated], { kind: 'global' })).toBe(false);
+            expect(
+                ctx.userHasPermissions([Permission.Authenticated], { kind: 'store', storeId: 'uncovered' }),
+            ).toBe(false);
+            expect(
+                ctx.userHasPermissions([Permission.Authenticated], { kind: 'store', storeId: STORE_ID }),
+            ).toBe(true);
             expect(
                 ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder], {
+                    kind: 'store',
                     storeId: STORE_ID,
                 }),
             ).toBe(true);
             expect(
                 ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder], {
+                    kind: 'store',
                     storeId: OTHER_CHANNEL_ID,
                 }),
             ).toBe(false);
@@ -812,7 +834,7 @@ describe('RequestContext', () => {
             expect(unscoped.userHasPermissions([Permission.Authenticated])).toBe(true);
             expect(unscoped.userHasAllPermissions([Permission.Authenticated])).toBe(true);
             expect(unscoped.userHasPermissions([Permission.ReadCatalog])).toBe(false);
-            expect(unscoped.userHasPermissions([Permission.Authenticated], 'global')).toBe(false);
+            expect(unscoped.userHasPermissions([Permission.Authenticated], { kind: 'global' })).toBe(false);
 
             // Context WITH a Store must keep strict Store isolation (e.g. ctx.copy() into another Store)
             const withStore = unscopedAdminCtx(multiSellerUser, true);

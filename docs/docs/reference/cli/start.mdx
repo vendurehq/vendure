@@ -1,0 +1,46 @@
+---
+title: "vendure start"
+generated: true
+---
+
+
+<a name="start"></a>
+
+## vendure start
+
+Start a built Vendure project.
+
+```bash
+vendure start [target] [options]
+```
+
+- **Behavior:** `service`. Keeps running until it is stopped.
+- **Developer MCP tool:** none. This command runs only on the command line.
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
+| `[target]`, `--target <target>` | `"all"` or `"server"` or `"worker"` | What to start: all, server or worker. Default: `"all"`. |
+| `--server-entry <server-entry>` | string | The compiled server entry file (default: ./dist/index.js). |
+| `--worker-entry <worker-entry>` | string | The compiled worker entry file (default: ./dist/index-worker.js). |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `processExitCode` | number | The exit code the processes ended with, such as 130 after Ctrl+C. The CLI itself exits 0 for a stopped run, and 1 for one a process ended with an error. |
+| `stopped` | boolean | The run was stopped, by Ctrl+C or a signal, rather than ending by itself. |
+
+### Errors
+
+- `start.start-failed` (exit code 1)
+
+### Examples
+
+```bash
+vendure start
+vendure start server
+vendure start all --server-entry ./build/server.js --worker-entry ./build/worker.js
+```

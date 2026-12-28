@@ -1,7 +1,6 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { readWithFrozenPriceInputs } from '../../../common/order-pricing/frozen-price-reads';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -69,16 +68,6 @@ describe('createPricingWorkingCopy() live prices', () => {
         const [shippingLine] = copy.shippingLines;
         shippingLine.adjustments.push(promotion(-100));
         expect(shippingLine.discountedPrice).toBe(400);
-    });
-
-    it('while the inputs are frozen, reads each part once; afterwards it sees a change again', () => {
-        const copy = workingCopy();
-        const [line] = copy.lines;
-        const read = readWithFrozenPriceInputs(copy, () => [line.linePrice, line.linePriceWithTax]);
-        expect(read).toEqual([2000, 2400]);
-        line.quantity = 1;
-        expect(line.linePrice).toBe(1000);
-        expect(readWithFrozenPriceInputs(copy, () => line.linePrice)).toBe(1000);
     });
 
     it('returns a fresh discounts list on each read', () => {

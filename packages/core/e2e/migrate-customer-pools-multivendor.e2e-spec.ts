@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { Customer, Order, Store, V3Channel } from '@vendure/core';
+import { Customer, Order, Store } from '@vendure/core';
+import { V3Channel } from '@vendure/core/upgrade';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

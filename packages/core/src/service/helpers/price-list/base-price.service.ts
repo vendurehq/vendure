@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { isWriteConflict } from '../../../connection/db-errors';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -14,21 +17,19 @@ import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { canActForSeller } from '../seller-access/seller-access';
-import { isWriteConflict } from '../utils/is-write-conflict';
 
 import { newGlobalDefaultPriceList } from './base-price-lists';
-import {
-    GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
-    globalDefaultPriceListCode,
-    isGlobalDefaultPriceList,
-} from './global-default-price-list';
+import { globalDefaultPriceListCode, isGlobalDefaultPriceList } from './global-default-price-list';
+import { globalDefaultPriceListCondition } from './store-price-lists';
 
 /**
  * @description
  * A base price of a ProductVariant: its entry at quantity 1 in a base list, which the Admin API
- * shows as a `ProductVariantPrice`.
+ * shows as a `ProductVariantPrice`. {@link ProductVariantService}`.getProductVariantPrices()`
+ * returns them.
  *
- * @internal
+ * @docsCategory products & stock
+ * @since 4.0.0
  */
 export interface BasePrice {
     productVariantId: ID;
@@ -159,20 +160,20 @@ export class BasePriceService {
      * The base prices of the variants in the lists of the context, in every currency, in one query.
      * With `withGlobalDefaults`, a Store context also reads the global default lists for the
      * variants of global Products, in the currencies for which the Store's base list has no price:
-     * the prices which the Store's catalog falls back to.
+     * the prices which the Store's catalog falls back to. With `withStorePrices`, a global context
+     * also reads the base lists of every Store, so a currency can have several prices.
      */
     async getPrices(
         ctx: RequestContext,
         productVariantIds: ID[],
-        options: { withGlobalDefaults?: boolean } = {},
+        options: { withGlobalDefaults?: boolean; withStorePrices?: boolean } = {},
     ): Promise<Map<string, BasePrice[]>> {
         const result = new Map<string, BasePrice[]>(productVariantIds.map(id => [String(id), []]));
         if (!productVariantIds.length) {
             return result;
         }
-        const chunkSize = 500;
-        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
-            const idChunk = productVariantIds.slice(i, i + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const idChunk of chunk(productVariantIds, chunkSize)) {
             const qb = this.connection
                 .getRepository(ctx, PriceListEntry)
                 .createQueryBuilder('entry')
@@ -181,8 +182,9 @@ export class BasePriceService {
                 .andWhere('entry.minQuantity = 1')
                 .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
             if (ctx.isGlobal) {
-                // The candidate lists first, so that the entries are read from these lists only, rather
-                // than from the base list of every Store and Seller which prices the variants
+                // The candidate lists first, so that the entries are read from these lists only: those of
+                // the owners of the variants' Products, or with `withStorePrices` those of every Store,
+                // and not every list which prices the variants
                 const owners = (column: string) =>
                     qb
                         .subQuery()
@@ -197,7 +199,9 @@ export class BasePriceService {
                     .from(PriceList, 'candidate')
                     .where(
                         baseListCondition(qb, 'candidate', {
-                            ownerStore: `IN ${owners('ownerStoreId')}`,
+                            ownerStore: options.withStorePrices
+                                ? 'IS NOT NULL'
+                                : `IN ${owners('ownerStoreId')}`,
                             ownerSeller: `IN ${owners('ownerSellerId')}`,
                         }),
                     )
@@ -209,7 +213,7 @@ export class BasePriceService {
                     .innerJoin('variant.product', 'product')
                     .andWhere(
                         baseListCondition(qb, 'list', {
-                            ownerStore: '= product.ownerStoreId',
+                            ownerStore: options.withStorePrices ? 'IS NOT NULL' : '= product.ownerStoreId',
                             ownerSeller: '= product.ownerSellerId',
                         }),
                     );
@@ -225,14 +229,8 @@ export class BasePriceService {
                     .andWhere(
                         '((list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId) OR ' +
                             '(product.ownerStoreId IS NULL AND product.ownerSellerId IS NULL AND ' +
-                            'list.ownerStoreId IS NULL AND list.ownerSellerId IS NULL AND list.isBase = :no AND ' +
-                            'list.code LIKE :defaultCode))',
-                        {
-                            yes: true,
-                            no: false,
-                            storeId: ctx.storeId,
-                            defaultCode: `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`,
-                        },
+                            `${globalDefaultPriceListCondition(qb, 'list')}))`,
+                        { yes: true, storeId: ctx.storeId },
                     );
             } else {
                 qb.andWhere(
@@ -279,9 +277,8 @@ export class BasePriceService {
     private async deleteEntries(ctx: RequestContext, list: PriceList, productVariantIds: ID[]) {
         const repository = this.connection.getRepository(ctx, PriceListEntry);
         const entries: PriceListEntry[] = [];
-        const chunkSize = 500;
-        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
-            const idChunk = productVariantIds.slice(i, i + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const idChunk of chunk(productVariantIds, chunkSize)) {
             entries.push(
                 ...(await repository.find({
                     where: { priceListId: list.id, productVariantId: In(idChunk), minQuantity: 1 },
@@ -292,8 +289,8 @@ export class BasePriceService {
             return;
         }
         const deleted = entries.map(e => new PriceListEntry(e));
-        for (let i = 0; i < entries.length; i += chunkSize) {
-            await repository.remove(entries.slice(i, i + chunkSize));
+        for (const entryChunk of chunk(entries, chunkSize)) {
+            await repository.remove(entryChunk);
         }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
     }
@@ -435,11 +432,8 @@ function baseListCondition(
     { ownerStore, ownerSeller }: { ownerStore: string; ownerSeller: string },
 ): string {
     qb.setParameter('baseListIsBase', true);
-    qb.setParameter('baseListIsNotBase', false);
-    qb.setParameter('baseListDefaultCode', `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`);
     return (
-        `((${alias}.ownerStoreId IS NULL AND ${alias}.ownerSellerId IS NULL AND ` +
-        `${alias}.isBase = :baseListIsNotBase AND ${alias}.code LIKE :baseListDefaultCode) OR ` +
+        `(${globalDefaultPriceListCondition(qb, alias)} OR ` +
         `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerStoreId ${ownerStore}) OR ` +
         `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerSellerId ${ownerSeller}))`
     );

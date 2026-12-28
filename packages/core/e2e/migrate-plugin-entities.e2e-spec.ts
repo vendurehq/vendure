@@ -1,12 +1,6 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    migrateOwnedEntity,
-    migrateStoreAwareEntity,
-    migrateStoreRecordEntity,
-    SalesChannel,
-    Seller,
-    TransactionalConnection,
-} from '@vendure/core';
+import { SalesChannel, Seller, TransactionalConnection } from '@vendure/core';
+import { migrateOwnedEntity, migrateStoreAwareEntity, migrateStoreRecordEntity } from '@vendure/core/upgrade';
 import { DataSource, In, IsNull, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

@@ -8,6 +8,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { graphql } from './graphql/graphql-admin';
 type ResponseError = { message: string; extensions?: Record<string, any> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -217,13 +218,13 @@ describe('startup errors', () => {
     });
 });
 
-const GET_ADMINISTRATORS = gql`
+const GET_ADMINISTRATORS = graphql(`
     query GetAdministrators {
         administrators {
             totalItems
         }
     }
-`;
+`);
 
 const GET_ME = gql`
     query GetMe {
@@ -233,13 +234,13 @@ const GET_ME = gql`
     }
 `;
 
-const UPDATE_PRODUCT = gql`
+const UPDATE_PRODUCT = graphql(`
     mutation UpdateProduct($id: ID!) {
         updateProduct(input: { id: $id }) {
             id
         }
     }
-`;
+`);
 
 const INVALID_QUERY = gql`
     query {

@@ -4,7 +4,7 @@ generated: true
 ---
 ## DataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="357" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="365" packageName="@vendure/dashboard" since="3.4.0" />
 
 A data table which includes sorting, filtering, pagination, bulk actions, column controls etc.
 
@@ -42,6 +42,7 @@ interface DataTableProps<TData> {
     onFilterChange?: (table: TableType<TData>, columnFilters: ColumnFilter[]) => void;
     onColumnVisibilityChange?: (table: TableType<TData>, columnVisibility: VisibilityState) => void;
     onSearchTermChange?: (searchTerm: string) => void;
+    searchTerm?: string;
     searchPlaceholder?: string;
     defaultColumnVisibility?: VisibilityState;
     facetedFilters?: { [key: string]: FacetedFilter | undefined };
@@ -145,6 +146,12 @@ interface DataTableProps<TData> {
 <MemberInfo kind="property" type={`(searchTerm: string) => void`}   />
 
 
+### searchTerm
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Use as the current text of the search input. Handle edits and any pagination
+reset in `onSearchTermChange`. Without it, the table keeps the text itself.
 ### searchPlaceholder
 
 <MemberInfo kind="property" type={`string`}  since="3.8.0"  />

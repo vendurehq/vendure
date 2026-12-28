@@ -4,8 +4,8 @@ import { RequestContext } from '../../../api/common/request-context';
 import { EntityInterceptorRejection, InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation, TranslationInput } from '../../../common/types/locale-types';
 import { foundIn, not } from '../../../common/utils';
+import { isUniqueViolation } from '../../../connection/db-errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { isUniqueConstraintViolationError } from '../utils/db-errors';
 
 export type TranslationContructor<T> = new (
     input?: DeepPartial<TranslationInput<T>> | DeepPartial<Translation<T>>,
@@ -80,7 +80,7 @@ export class TranslationDiffer<Entity extends Translatable & { id: ID }> {
                             .save(translation as any),
                     );
                 } catch (err: any) {
-                    if (!isUniqueConstraintViolationError(err)) {
+                    if (!isUniqueViolation(err)) {
                         throw err instanceof EntityInterceptorRejection
                             ? err
                             : new InternalServerError(err.message);

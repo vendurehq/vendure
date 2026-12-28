@@ -1,20 +1,6 @@
 import { defineError } from '@vendure/common/lib/command';
 
 export const consoleErrors = {
-    projectIsDirectory: defineError<{ project: string; organization?: string }>({
-        code: 'console.project-is-directory',
-        exit: 1,
-        message: ({ project }) =>
-            `project names the Console Project to link, by its id or slug, but "${project}" is a Vendure project directory. ` +
-            'Pass the project directory as dir, and the Console Project as project.',
-        fix: ({ project, organization }) => [
-            {
-                description: 'Select the project directory',
-                path: ['console', 'link'],
-                input: { dir: project, ...(organization ? { organization } : {}) },
-            },
-        ],
-    }),
     projectNotFound: defineError<{
         message: string;
         command: string[];
@@ -29,7 +15,7 @@ export const consoleErrors = {
             candidates.map(candidate => ({
                 description: `Select the Vendure project in ${candidate}`,
                 path: command,
-                input: { ...input, dir: candidate },
+                input: { ...input, project: candidate },
             })),
     }),
     linkChanged: defineError<Record<string, never>>({
@@ -48,15 +34,15 @@ export const consoleErrors = {
         exit: 1,
         message: ({ message }) => message,
     }),
-    manifestInvalid: defineError<{ manifestPath: string; reason: string; dir?: string }>({
+    manifestInvalid: defineError<{ manifestPath: string; reason: string; project?: string }>({
         code: 'console.manifest-invalid',
         exit: 1,
         message: ({ manifestPath, reason }) => `Invalid Project Link Manifest at ${manifestPath}: ${reason}`,
-        fix: ({ dir }) => [
+        fix: ({ project }) => [
             {
                 description: 'Remove the manifest, then link the project again',
                 path: ['console', 'unlink'],
-                input: dir ? { dir } : {},
+                input: project ? { project } : {},
             },
         ],
     }),

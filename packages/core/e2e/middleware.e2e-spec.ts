@@ -53,15 +53,17 @@ describe('route-scoped beforeListen middleware (#5028)', () => {
     });
 
     it('parses JSON bodies on the shop API', async () => {
-        const { activeStore } = await shopClient.query(gql`
+        const { activeScope } = await shopClient.query(gql`
             query {
-                activeStore {
-                    id
-                    code
+                activeScope {
+                    store {
+                        id
+                        code
+                    }
                 }
             }
         `);
-        expect(activeStore.code).toBe('default-store');
+        expect(activeScope.store.code).toBe('default-store');
     });
 
     it('parses JSON bodies on the route-scoped admin API', async () => {

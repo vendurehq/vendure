@@ -13,7 +13,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
 
-import { MAX_QUANTITY } from '../../../_product-variants/utils/variant-prices.js';
+import { MAX_QUANTITY } from '../../../../../common/prices/variant-prices.js';
 import { newTierError } from '../../utils/price-editor-tiers.js';
 
 import type { PriceEditorRow } from './price-editor-grid.js';

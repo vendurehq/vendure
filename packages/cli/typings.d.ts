@@ -13,12 +13,13 @@ declare module 'i18next-fs-backend' {
     // default
 }
 
-// Only used by e2e/migrate-command.e2e-spec.ts. A stub avoids adding @types/better-sqlite3
-// as a dependency for one test call site.
+// Used by the specs that write SQLite databases. A stub avoids adding @types/better-sqlite3
+// as a dependency for test code.
 declare module 'better-sqlite3' {
     class Database {
         constructor(filename: string);
         exec(sql: string): this;
+        prepare(sql: string): { run(...params: unknown[]): unknown; all(...params: unknown[]): unknown[] };
         close(): this;
     }
     export default Database;

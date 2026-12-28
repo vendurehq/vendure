@@ -41,7 +41,7 @@ describe('SearchIndexJobBuffer', () => {
             job({ type: 'update-scope', ctx: { a: 3 }, scope: inMarket(12, [1]) }),
         ]);
         expect(reduced.map(j => j.data.type)).toEqual(['update-asset', 'update-scope']);
-        const merged = reduced[1].data;
+        const merged: { ctx: unknown; scope: SearchIndexScope } = reduced[1].data;
         expect(merged.ctx).toEqual({ a: 1 });
         expect(
             merged.scope.markets.map(m => ({ ...m, variants: resolveMarketSelection(merged.scope, m) })),

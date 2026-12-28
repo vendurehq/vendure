@@ -4,20 +4,18 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { Asset, mergeConfig } from '@vendure/core';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import { fail } from 'assert';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ResultOf } from './graphql/graphql-admin';
 import {
-    createAdministratorDocument,
-    createRoleDocument,
     getProductWithCustomFieldsDocument,
     getProductWithPublicCustomFieldsDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { globalScope } from './utils/role-scope';
 
 describe('Custom field permissions', () => {
@@ -71,8 +69,8 @@ describe('Custom field permissions', () => {
         }),
     );
 
-    let readProductUpdateProductAdmin: ResultOf<typeof createAdministratorDocument>['createAdministrator'];
-    let readProductUpdateCustomerAdmin: ResultOf<typeof createAdministratorDocument>['createAdministrator'];
+    let readProductUpdateProductAdmin: Awaited<ReturnType<typeof createAdminWithRole>>;
+    let readProductUpdateCustomerAdmin: Awaited<ReturnType<typeof createAdminWithRole>>;
 
     beforeAll(async () => {
         await server.init({
@@ -82,16 +80,20 @@ describe('Custom field permissions', () => {
         });
         await adminClient.asSuperAdmin();
 
-        readProductUpdateProductAdmin = await createAdminWithPermissions({
+        // Global: the Products of the default Channel are global, and editing them needs a global
+        // assignment
+        readProductUpdateProductAdmin = await createAdminWithRole(
             adminClient,
-            name: 'ReadProductUpdateProduct',
-            permissions: [Permission.ReadProduct, Permission.UpdateProduct],
-        });
-        readProductUpdateCustomerAdmin = await createAdminWithPermissions({
+            { emailAddress: 'ReadProductUpdateProduct@test.com', password: 'test' },
+            [Permission.ReadProduct, Permission.UpdateProduct],
+            [globalScope],
+        );
+        readProductUpdateCustomerAdmin = await createAdminWithRole(
             adminClient,
-            name: 'ReadProductUpdateCustomer',
-            permissions: [Permission.ReadProduct, Permission.UpdateCustomer],
-        });
+            { emailAddress: 'ReadProductUpdateCustomer@test.com', password: 'test' },
+            [Permission.ReadProduct, Permission.UpdateCustomer],
+            [globalScope],
+        );
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -288,31 +290,3 @@ describe('Custom field permissions', () => {
         });
     });
 });
-
-async function createAdminWithPermissions(input: {
-    adminClient: SimpleGraphQLClient;
-    name: string;
-    permissions: Permission[];
-}) {
-    const { adminClient, name, permissions } = input;
-    const { createRole } = await adminClient.query(createRoleDocument, {
-        input: {
-            code: name,
-            description: name,
-            permissions,
-        },
-    });
-
-    const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-        input: {
-            firstName: name,
-            lastName: 'LastName',
-            emailAddress: `${name}@test.com`,
-            // Global: the Products of the default Channel are global, and editing them needs a
-            // global assignment
-            roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
-            password: 'test',
-        },
-    });
-    return createAdministrator;
-}

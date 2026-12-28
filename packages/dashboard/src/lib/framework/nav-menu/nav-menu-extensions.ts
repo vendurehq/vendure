@@ -4,6 +4,7 @@ import { globalRegistry } from '../registry/global-registry.js';
 import type { DashboardUserContext } from '../user-context/dashboard-user-context.js';
 
 import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from './nav-menu-ids.js';
+import { isNavigationShortcutKey } from './navigation-shortcut-key.js';
 
 // Define the placement options for navigation sections
 export type NavMenuSectionPlacement = 'top' | 'bottom';
@@ -57,7 +58,7 @@ export const BUILT_IN_NAVIGATION_SHORTCUTS = {
     m: BUILT_IN_NAV_ITEM_IDS.Promotions,
     o: BUILT_IN_NAV_ITEM_IDS.Orders,
     p: BUILT_IN_NAV_ITEM_IDS.Products,
-    s: BUILT_IN_NAV_ITEM_IDS.GlobalSettings,
+    s: BUILT_IN_NAV_SECTION_IDS.Settings,
 } as const satisfies Partial<Record<NavigationShortcut, string>>;
 
 /** A navigation shortcut which can be assigned by a Dashboard extension. */
@@ -212,7 +213,7 @@ function validateShortcutDeclaration(item: NavMenuItem): { error?: string; exten
     if (!shortcut) {
         return {};
     }
-    if (!/^[a-fh-z0-9]$/.test(shortcut)) {
+    if (!isNavigationShortcutKey(shortcut)) {
         return {
             error:
                 `Invalid navigation shortcut "${shortcut}" declared by "${item.id}". ` +

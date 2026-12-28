@@ -10,7 +10,7 @@ import {
 import { Settings2, Star, Tags } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildCommandPaletteGroups } from './command-palette-items.js';
+import { buildCommandPaletteGroups, filterCommandPaletteGroups } from './command-palette-items.js';
 
 const item = (id: string, shortcut?: NavigationShortcut): NavMenuItem => ({
     id,
@@ -178,5 +178,98 @@ describe('buildCommandPaletteGroups with extension entries', () => {
         });
         expect(groups.map(g => g.id)).toEqual(['catalog']);
         expect(groups[0].items).toHaveLength(1);
+    });
+});
+
+describe('filterCommandPaletteGroups', () => {
+    const groups = [
+        { id: 'top-level', items: [{ id: 'home', title: 'Home', url: '/' }] },
+        {
+            id: 'settings',
+            title: 'Settings',
+            items: [
+                { id: 'a', title: 'Syntax', url: '/a', sectionTitle: 'Settings' },
+                { id: 'b', title: 'Tax rates', url: '/b', sectionTitle: 'Settings' },
+            ],
+        },
+        { id: 'tax', title: 'Tax', items: [{ id: 'tax', title: 'Tax', url: '/c', sectionTitle: 'Tax' }] },
+    ];
+    const ids = (search: string, translate = (text: string) => text) =>
+        filterCommandPaletteGroups(groups, search, translate).map(g => [g.id, ...g.items.map(i => i.id)]);
+
+    it('drops what does not match, and puts the best match first', () => {
+        expect(ids('tax')).toEqual([
+            ['tax', 'tax'],
+            ['settings', 'b', 'a'],
+        ]);
+    });
+
+    it('matches the section title, in the language of the administrator', () => {
+        expect(ids('settings', () => 'Einstellungen')).toEqual([]);
+        expect(ids('einst', text => (text === 'Settings' ? 'Einstellungen' : text))).toEqual([
+            ['settings', 'a', 'b'],
+        ]);
+    });
+
+    const titles = (search: string, ...pages: Array<string | { title: string; keywords: string[] }>) =>
+        filterCommandPaletteGroups(
+            [
+                {
+                    id: 'group',
+                    items: pages.map(page => ({
+                        id: 'page',
+                        url: '/',
+                        ...(typeof page === 'string' ? { title: page } : page),
+                    })),
+                },
+            ],
+            search,
+            text => text,
+        ).flatMap(group => group.items.map(({ title }) => title));
+
+    it('does not match letters that are far apart', () => {
+        const pages = ['Companies', 'Company roles', 'Impersonation sessions', 'Scheduled Tasks'];
+        expect(titles('cam', ...pages, 'Campaigns')).toEqual(['Campaigns']);
+    });
+
+    it.each([
+        ['prod', 'Products'],
+        ['ship meth', 'Shipping Methods'],
+        ['meth ship', 'Shipping Methods'],
+        ['pricelist', 'Price lists'],
+        ['api-key', 'API Keys'],
+        ['e-mail', 'Emails'],
+        ['METHODEN', 'Versandmethoden'],
+        ['expedition', 'Modes d’expédition'],
+        ['Zählung', 'Zahlung'],
+        ['税', '付加税率'],
+        ['ＡＰＩ', 'API キー'],
+        ['세율', '부가세율'],
+    ])('finds "%s" in "%s"', (search, title) => {
+        expect(titles(search, title, 'Zones')).toEqual([title]);
+    });
+
+    it('needs a match for every word, and three letters for a match inside a word', () => {
+        expect(titles('ship zone', 'Shipping Methods', 'Zones')).toEqual([]);
+        expect(titles('on', 'Zones')).toEqual([]);
+        expect(titles('one', 'Zones')).toEqual(['Zones']);
+        expect(titles('%', 'Zones')).toEqual([]);
+    });
+
+    it('ranks the title over the keywords, and the start of a word over a part of it', () => {
+        expect(
+            titles(
+                'store',
+                'Bookstores',
+                { title: 'Shops', keywords: ['store'] },
+                'Settings Store',
+                'Stores',
+                'Store',
+            ),
+        ).toEqual(['Store', 'Stores', 'Settings Store', 'Shops', 'Bookstores']);
+    });
+
+    it('keeps the menu order without a search', () => {
+        expect(ids('').map(([id]) => id)).toEqual(['top-level', 'settings', 'tax']);
     });
 });

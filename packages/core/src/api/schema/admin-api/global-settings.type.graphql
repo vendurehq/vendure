@@ -11,17 +11,6 @@ type OrderProcessState {
     to: [String!]!
 }
 
-"""
-The kind of scope at which a role can be assigned.
-
-Since 4.0.0
-"""
-enum PermissionScope {
-    GLOBAL
-    STORE
-    SELLER
-}
-
 type PermissionDefinition {
     name: String!
     description: String!
@@ -32,7 +21,7 @@ type PermissionDefinition {
 
     Since 4.0.0
     """
-    scopes: [PermissionScope!]!
+    scopes: [OwnerKind!]!
 }
 
 "An AuthenticationStrategy configured for the Admin API."

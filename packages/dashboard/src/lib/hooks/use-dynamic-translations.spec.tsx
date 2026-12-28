@@ -8,7 +8,7 @@ import { useDynamicTranslations } from './use-dynamic-translations.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// The real catalogs: `de` translates "Sales channel" but not "Store", whose msgstr is empty
+// The real catalogs: `de` translates "Sales Channel" but not "Store", whose msgstr is empty
 const catalogs = import.meta.glob<{ messages: Messages }>('../../i18n/locales/{en,de}.po');
 
 async function fieldNamesIn(locale: 'en' | 'de', fieldIds: string[]) {
@@ -33,10 +33,10 @@ async function fieldNamesIn(locale: 'en' | 'de', fieldIds: string[]) {
     return names;
 }
 
-// OSS-2005 — the column settings name the order list's Store and Sales channel columns
+// OSS-2005 — the column settings name the order list's Store and Sales Channel columns
 describe('getTranslatedFieldName()', () => {
     it('names a field by its catalog entry', async () => {
-        expect(await fieldNamesIn('en', ['storeId', 'salesChannelId'])).toEqual(['Store', 'Sales channel']);
+        expect(await fieldNamesIn('en', ['storeId', 'salesChannelId'])).toEqual(['Store', 'Sales Channel']);
         expect(await fieldNamesIn('de', ['salesChannelId'])).toEqual(['Vertriebskanal']);
     });
 

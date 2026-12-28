@@ -1,24 +1,33 @@
-import { ID, Type } from '@vendure/common/lib/shared-types';
+import { Type } from '@vendure/common/lib/shared-types';
+import {
+    DefaultChannelAssignments,
+    defaultChannelJoinTable,
+    isSkippedUpgradeEntity,
+    UPGRADE_ENTITY_SHAPES,
+    UPGRADE_ENTITY_SKIP,
+    UpgradeEntityShape,
+    UpgradeEntitySkip,
+} from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from './seller-channel-record';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
+import { getStoreAssignmentEntities } from '../entity/store-assignment/store-assignment-registry';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
-import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { assertDefaultChannelOrEmpty } from './v3-empty-database';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
+import {
+    type ChannelsMigrationCounts,
+    type ChannelsMigrationPreview,
+    previewChannelsMigration,
+    sortKeys,
+} from './v4_0_channels_preview';
 import {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     migrateCustomersToPools,
 } from './v4_0_customer_pools';
-import { loadChannelPools } from './v4_0_customer_pools_plan';
 import {
     CustomerStoreLinksMigrationResult,
     LegacyCustomerChannelTableRemovalResult,
@@ -38,14 +47,12 @@ import {
 } from './v4_0_order_line_sellers';
 import {
     assertEveryOrderHasStore,
-    countOrdersByChannel,
     migrateOrdersToStores,
-    OrderCountsByChannel,
     OrderStoresMigrationResult,
     requireOrderStores,
 } from './v4_0_order_stores';
 import {
-    migrateOutOfStockThresholdToChannels,
+    migrateOutOfStockThresholdToStores,
     OutOfStockThresholdMigrationResult,
 } from './v4_0_out_of_stock_threshold';
 import { migratePaymentMethodOwners, PaymentMethodOwnersMigrationResult } from './v4_0_payment_method_owners';
@@ -54,22 +61,16 @@ import {
     migrateStoreAwareEntity,
     migrateStoreRecordEntity,
     PluginEntityMigrationResult,
+    requireStoreRecordStores,
 } from './v4_0_plugin_entities';
 import { migratePoolScopedEntity, PoolScopedEntityMigrationResult } from './v4_0_pool_scoped_entity';
 import {
     migratePromotionAndShippingOwners,
     PromotionAndShippingOwnersMigrationResult,
 } from './v4_0_promotion_shipping_owners';
-import {
-    DefaultChannelAssignments,
-    migrateRoleAssignmentData,
-    removeLegacyRoleData,
-} from './v4_0_role_assignments';
-import { previewRoleAssignmentMigration } from './v4_0_role_assignments_preview';
+import { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 import {
     convertSellerChannels,
-    detectSellerChannelsWithOrderCounts,
-    SellerChannelClassification,
     SellerChannelConversionResult,
     SellerChannelDetectionOptions,
 } from './v4_0_seller_channels';
@@ -102,7 +103,7 @@ import {
     ProductVariantPricesMigrationResult,
     removeLegacyProductVariantPriceTable,
 } from './v4_0_stores_prices';
-import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from './v4_0_track_inventory';
+import { migrateTrackInventoryToStores, TrackInventoryMigrationResult } from './v4_0_track_inventory';
 
 /**
  * @description
@@ -118,7 +119,7 @@ import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from '
  * @docsPage migrateChannelsFromV3
  * @since 4.0.0
  */
-export type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRecord' | 'Owned';
+export type PluginEntityShape = UpgradeEntityShape;
 
 /**
  * @description
@@ -130,7 +131,8 @@ export type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRe
  * @since 4.0.0
  */
 export interface PluginEntityMappingEntry {
-    shape: PluginEntityShape;
+    /** The v4 shape, or `'Skip'`, see {@link PluginEntityMapping}. */
+    shape: PluginEntityShape | UpgradeEntitySkip;
     /**
      * @description
      * The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
@@ -148,19 +150,21 @@ export interface PluginEntityMappingEntry {
  * the content of the `vendure-v4-entities.json` file in the project root, which
  * `vendure codemod channels` writes and reads. `null` means not decided yet.
  *
+ * `'Skip'` skips the entity: the migration does not migrate its v3 Channels, and
+ * {@link removeLegacyChannelTables} keeps its join table and rows. It drops only the join table's
+ * foreign key to `channel`, so that `channel` can be dropped. It is for an entity which is
+ * not in the Vendure config, such as one of a plugin package that the project does not use.
+ *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
  * @since 4.0.0
  */
-export type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappingEntry | null>;
+export type PluginEntityMapping = Record<
+    string,
+    PluginEntityShape | UpgradeEntitySkip | PluginEntityMappingEntry | null
+>;
 
-const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = [
-    'PoolScoped',
-    'Child',
-    'StoreAware',
-    'StoreRecord',
-    'Owned',
-];
+const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = UPGRADE_ENTITY_SHAPES;
 
 /**
  * @description
@@ -201,12 +205,12 @@ export interface ChannelsMigrationOptions {
      *
      * @default 'detect'
      */
-    allStores?: StoreCatalogMigrationOptions['allStores'];
+    allExceptStores?: StoreCatalogMigrationOptions['allExceptStores'];
     /**
      * @description
      * The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
-     * `vendure-v4-entities.json`. Every entity must have a shape. The mapping is checked before
-     * anything is written.
+     * `vendure-v4-entities.json`. Every entity must have a shape, or `'Skip'`. The mapping is
+     * checked before anything is written.
      */
     entities?: PluginEntityMapping;
     /**
@@ -230,66 +234,6 @@ export interface ChannelsMigrationOptions {
      * to the Vendure Logger, as info and warnings.
      */
     log?: { info: (message: string) => void; warn: (message: string) => void };
-}
-
-/**
- * @description
- * The counts which {@link previewChannelsMigration} predicts and {@link migrateChannelsFromV3}
- * checks after migrating.
- *
- * @docsCategory migration
- * @docsPage previewChannelsMigration
- * @since 4.0.0
- */
-export interface ChannelsMigrationCounts {
-    /** One Store per Channel, except the Channels of pure Sellers. */
-    stores: number;
-    /** One Market per currency of each Store. */
-    markets: number;
-    /** One SalesChannel per Channel, with the Channel's token. */
-    salesChannels: number;
-    /** The Orders of each Store, by the code of its Channel. A seller Order is counted in the Store of its aggregate Order. */
-    ordersByStore: Record<string, number>;
-    /**
-     * The Listings of Sellers: the shop Listings of a Seller's ProductVariants which become the
-     * Seller's, and those of a "Seller + Store" in its own Store. `null` when the v3 assignments
-     * of ProductVariants are gone, and the prediction can't be made.
-     */
-    sellerListings: number | null;
-}
-
-/**
- * @description
- * The result of {@link previewChannelsMigration}.
- *
- * @docsCategory migration
- * @docsPage previewChannelsMigration
- * @since 4.0.0
- */
-export interface ChannelsMigrationPreview {
-    /** What the v3 tables hold. A count is `null` when its table does not exist. */
-    before: {
-        channels: number;
-        orders: number;
-        customers: number;
-        productAssignments: number | null;
-        variantAssignments: number | null;
-        collectionAssignments: number | null;
-        prices: number | null;
-    };
-    /** The counts after the migration. {@link migrateChannelsFromV3} checks them. */
-    after: ChannelsMigrationCounts;
-    /** The Channels, each with the currencies which become its Store's Markets and base price lists. */
-    channels: Array<{ code: string; currencies: string[]; pool: string }>;
-    /** What each Channel other than the default Channel becomes, and why. See {@link detectSellerChannels}. */
-    sellerChannels: SellerChannelClassification[];
-    /** The CustomerPools after the migration, by code. */
-    pools: string[];
-    /**
-     * The role assignments which {@link migrateRoleAssignmentData} writes, before API keys are
-     * narrowed. `null` when the v3 role tables do not exist.
-     */
-    roleAssignments: number | null;
 }
 
 /**
@@ -406,6 +350,12 @@ export interface LegacyChannelTablesRemovalResult {
     stockLocationChannelsDropped: boolean;
     /** The v3 `channel` table and the other v3 `channels` join tables. */
     channelTables: LegacyChannelTableDropResult;
+    /**
+     * The StoreRecord plugin entities of `entities` whose `storeId` column was not made NOT NULL,
+     * as rows have no Store, with the number of such rows. Their v3 join tables are kept, see
+     * `channelTables`. Give each row its Store, then call {@link removeLegacyChannelTables} again.
+     */
+    storeRecordsWithoutStore: Array<{ entity: string; rows: number }>;
 }
 
 type Log = Required<ChannelsMigrationOptions>['log'];
@@ -438,8 +388,8 @@ function channelsMigrationSteps(
             : { defaultChannelIsStorefront: options.defaultChannelIsStorefront };
     const steps: { [K in keyof ChannelsMigrationStepResults]: Step<K>['run'] } = {
         // These two set Channel values which migrateChannelsToStores copies
-        trackInventory: () => migrateTrackInventoryToChannels(queryRunner),
-        outOfStockThreshold: () => migrateOutOfStockThresholdToChannels(queryRunner),
+        trackInventory: () => migrateTrackInventoryToStores(queryRunner),
+        outOfStockThreshold: () => migrateOutOfStockThresholdToStores(queryRunner),
         channelsToStores: () => migrateChannelsToStores(queryRunner, { log }),
         // Sets the poolId columns NOT NULL, which is DDL: on MySQL and MariaDB it commits. It is
         // skipped once the v3 memberships are gone: an earlier run gave every Customer its pool.
@@ -466,7 +416,8 @@ function channelsMigrationSteps(
                 ? narrowApiKeyRoleAssignments(queryRunner)
                 : undefined,
         catalogAssignments: () => migrateCatalogAssignmentsToStores(queryRunner, { log }),
-        storeCatalog: () => migrateStoreCatalog(queryRunner, { log, allStores: options.allStores }),
+        storeCatalog: () =>
+            migrateStoreCatalog(queryRunner, { log, allExceptStores: options.allExceptStores }),
         // Before sellerChannels, which deletes the rows of the Stores it removes
         storeCustomFieldValues: () => migrateStoreCustomFieldValues(queryRunner),
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),
@@ -492,17 +443,6 @@ function channelsMigrationSteps(
     }));
 }
 
-/**
- * Whether the database has the v3 shape of Channels: a `channel` table and no `store` table. A v4
- * database, and an empty one, has not.
- *
- * @internal
- */
-export async function isV3ChannelSchema(queryRunner: QueryRunner): Promise<boolean> {
-    const sql = new MigrationSql(queryRunner);
-    return (await sql.hasTable('channel')) && !(await sql.hasTable('store'));
-}
-
 async function hasAnyTable(queryRunner: QueryRunner, tables: string[]): Promise<boolean> {
     const sql = new MigrationSql(queryRunner);
     for (const table of tables) {
@@ -517,7 +457,8 @@ async function hasAnyTable(queryRunner: QueryRunner, tables: string[]): Promise<
  * @description
  * The first part of the v4.0 data migration of Channels, which runs **before** the generated
  * statements of the v4 migration: {@link prepareEntityIdForeignKeys}, then
- * {@link prepareOrderLineSellers}. `vendure migrate generate` writes the call.
+ * {@link prepareOrderLineSellers}. `vendure migrate generate` writes the call. It throws, before it
+ * changes anything, on a database with data and no default Channel.
  *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
@@ -526,6 +467,8 @@ async function hasAnyTable(queryRunner: QueryRunner, tables: string[]): Promise<
 export async function prepareChannelsMigration(
     queryRunner: QueryRunner,
 ): Promise<ChannelsMigrationPreparationResult> {
+    // Before the generated statements, which MySQL and MariaDB commit one by one
+    await assertDefaultChannelOrEmpty(new MigrationSql(queryRunner), 'prepareChannelsMigration');
     const entityIdForeignKeys = await prepareEntityIdForeignKeys(queryRunner);
     const orderLineSellers = await prepareOrderLineSellers(queryRunner);
     return { entityIdForeignKeys, orderLineSellers };
@@ -536,7 +479,7 @@ export async function prepareChannelsMigration(
  * v4.0 data migration of a v3 database with Channels, in one call. It runs every data-migration
  * helper of the Channel redesign, in order, after the generated statements of the v4 migration:
  *
- * 1. `migrateTrackInventoryToChannels` and `migrateOutOfStockThresholdToChannels`
+ * 1. `migrateTrackInventoryToStores` and `migrateOutOfStockThresholdToStores`
  * 2. `migrateChannelsToStores`: a Store, Markets and a SalesChannel for each Channel
  * 3. `migrateCustomersToPools` and `migrateCustomerStoreLinks`
  * 4. `migrateRoleAssignmentData` and `narrowApiKeyRoleAssignments`
@@ -549,13 +492,19 @@ export async function prepareChannelsMigration(
  * 10. `migrateSessionActiveScope`: the active Store, Market and SalesChannel of each session
  * 11. the plugin entities of the `entities` mapping
  *
- * It keeps the v3 tables, so that v3 servers keep working during a rolling deployment. Drop them
+ * It keeps the v3 tables, so that v3 servers can serve anonymous catalog reads during a rolling
+ * deployment (writes by v3 servers are not supported). Drop them
  * with {@link removeLegacyChannelTables}: in the same migration once every v3 server has stopped,
  * or in a later one.
  *
  * Before the first step it predicts the counts of the result with {@link previewChannelsMigration},
  * and after the last step it compares them with the database. It throws when they differ, so that
  * the migration fails rather than passing with wrong data.
+ *
+ * On a database with the v3 schema and no data, such as a new database on which the baseline
+ * migration of the project ran, there is nothing to migrate: it only makes the schema changes of
+ * its steps, and the server creates the default Store when it starts. It refuses a database which
+ * has data but no default Channel.
  *
  * Each helper skips work which is already done, so it can be run again. On MySQL and MariaDB a
  * DDL statement commits on its own, so a migration which stops partway leaves the steps before it
@@ -566,7 +515,7 @@ export async function prepareChannelsMigration(
  *
  * @example
  * ```ts
- * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core';
+ * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core/upgrade';
  * import entities from '../vendure-v4-entities.json';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
@@ -591,7 +540,13 @@ export async function migrateChannelsFromV3(
 ): Promise<ChannelsMigrationResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    const skippedEntities = skippedPluginEntities(queryRunner, options.entities ?? {});
     await assertPluginJoinTablesExist(queryRunner, pluginEntities);
+    await assertDefaultChannelOrEmpty(
+        new MigrationSql(queryRunner),
+        'migrateChannelsFromV3',
+        pluginEntities.map(e => e.tablePath),
+    );
     const preview = await previewChannelsMigration(queryRunner, options);
     const result: ChannelsMigrationResult = {
         preview,
@@ -607,10 +562,12 @@ export async function migrateChannelsFromV3(
             stepResult = await step.run();
         } catch (e: unknown) {
             const ran = result.stepsRun.length ? result.stepsRun.join(', ') : 'none';
-            throw new Error(
+            const error = new Error(
                 `migrateChannelsFromV3: the step "${step.name}" failed. Steps which ran before it: ${ran}. ` +
                     `${e instanceof Error ? e.message : String(e)}`,
             );
+            // The CLI prints the stack of the cause when it is a bug, such as a TypeError.
+            throw Object.assign(error, { cause: e });
         }
         if (stepResult === undefined) {
             result.stepsSkipped.push(step.name);
@@ -643,6 +600,15 @@ export async function migrateChannelsFromV3(
             `and ${result.after.salesChannels} SalesChannel(s). Plugin entities: ` +
             `${pluginEntities.length ? pluginEntities.map(e => `${e.name} (${e.shape})`).join(', ') : 'none'}.`,
     );
+    if (skippedEntities.length) {
+        log.warn(
+            'Not applied: the entity mapping skips the plugin entities ' +
+                `${skippedEntities.map(e => `${e.name} (${e.channelJoinTable})`).join(', ')}. Their v3 Channels ` +
+                'were not migrated, and their join tables and rows are kept. removeLegacyChannelTables() drops ' +
+                'the foreign key of each join table to the channel table, so their channelId values will name ' +
+                'Channels which no longer exist.',
+        );
+    }
     return result;
 }
 
@@ -663,11 +629,18 @@ export async function migrateChannelsFromV3(
  * `api_key_channels_channel`, and runs {@link migrateStockLocationsToStores} again, for the
  * StockLocation assignments which v3 servers made since.
  *
+ * It makes the `storeId` column of each `StoreRecord` entity of `entities` NOT NULL, unless rows
+ * have no Store, such as the conflicts of {@link migrateStoreRecordEntity}. It lists those in the
+ * result's `storeRecordsWithoutStore`, logs them as a warning, and keeps their v3 join tables, which
+ * say which Channels the rows were in.
+ *
  * Last, it drops the other v3 `channels` join tables: those of the core entities, and those of the
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
  * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table
  * which an entity of the connection still maps, and a plugin join table which `entities` does not
- * name, as its rows may not have been migrated. It keeps `channel` while another table refers to
+ * name, as its rows may not have been migrated. It keeps the join table of an entity which
+ * `entities` skips (`'Skip'`), with its rows, and drops its foreign key to `channel`, so its
+ * `channelId` values then name Channels which no longer exist. It keeps `channel` while another table refers to
  * it. The result lists each kept table, and it is logged as a warning: migrate or drop it, and
  * call the helper again.
  *
@@ -684,6 +657,7 @@ export async function removeLegacyChannelTables(
 ): Promise<LegacyChannelTablesRemovalResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    const skippedEntities = skippedPluginEntities(queryRunner, options.entities ?? {});
     const sql = new MigrationSql(queryRunner);
     // The refusals come before anything is dropped, as MySQL and MariaDB commit each drop on its
     // own. The Orders which v3 servers created since get their Store while the v3 tables still
@@ -725,10 +699,30 @@ export async function removeLegacyChannelTables(
                     .join('\n'),
         );
     }
+    // The schema migration added the storeId column of the StoreRecord plugin entities nullable
+    const storeRecordsWithoutStore: LegacyChannelTablesRemovalResult['storeRecordsWithoutStore'] = [];
+    const withoutStoreJoinTables: string[] = [];
+    for (const entity of pluginEntities.filter(e => e.shape === 'StoreRecord')) {
+        const rows = await requireStoreRecordStores(queryRunner, entity.target);
+        if (rows) {
+            storeRecordsWithoutStore.push({ entity: entity.name, rows });
+            withoutStoreJoinTables.push(entity.channelJoinTable);
+        }
+    }
+    if (storeRecordsWithoutStore.length) {
+        log.warn(
+            'Not applied: the storeId column of these StoreRecord entities stays nullable, as rows have no ' +
+                `Store: ${storeRecordsWithoutStore.map(e => `${e.entity} (${e.rows} row(s))`).join(', ')}. ` +
+                'Their v3 join tables are kept. Give each row its Store, then call removeLegacyChannelTables() ' +
+                'again, which makes the column NOT NULL.',
+        );
+    }
     // Last: the steps above read the channel table
     const channelTables = await dropLegacyChannelTables(queryRunner, {
         log,
         pluginJoinTables: pluginEntities.map(e => e.channelJoinTable),
+        withoutStoreJoinTables,
+        skippedJoinTables: skippedEntities.map(e => e.channelJoinTable),
     });
     return {
         catalogAssignments,
@@ -741,195 +735,16 @@ export async function removeLegacyChannelTables(
         stockLocationStores,
         stockLocationChannelsDropped: channelTables.dropped.includes('stock_location_channels_channel'),
         channelTables,
+        storeRecordsWithoutStore,
     };
 }
 
 /**
- * @description
- * Predicts, without writing anything, what {@link migrateChannelsFromV3} will write: the Stores,
- * Markets, SalesChannels and CustomerPools, the role assignments and the Orders of each Store. It
- * reads the v3 tables only, so it is safe to run against production, before the v4 migration.
- * `vendure migrate channels` prints it.
+ * The counts of {@link ChannelsMigrationCounts} in the migrated database.
  *
- * Pass the options you will migrate with. The pools are predicted from `poolForChannel`.
- *
- * @docsCategory migration
- * @docsPage previewChannelsMigration
- * @docsWeight 0
- * @since 4.0.0
+ * @internal
  */
-export async function previewChannelsMigration(
-    queryRunner: QueryRunner,
-    options: Pick<
-        ChannelsMigrationOptions,
-        'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels'
-    > = {},
-): Promise<ChannelsMigrationPreview> {
-    const sql = new MigrationSql(queryRunner);
-    const { esc, tbl } = sql;
-    if (!(await sql.hasTable('channel'))) {
-        throw new Error('previewChannelsMigration: the database has no channel table.');
-    }
-    const channelRows = await sql.rows<{
-        id: ID;
-        code: string;
-        defaultCurrencyCode: string;
-        availableCurrencyCodes: string | string[] | null;
-    }>(
-        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')},
-            ${esc('defaultCurrencyCode')} AS ${esc('defaultCurrencyCode')},
-            ${esc('availableCurrencyCodes')} AS ${esc('availableCurrencyCodes')}
-         FROM ${tbl('channel')}`,
-    );
-    const poolOf = options.poolForChannel
-        ? (await loadChannelPools(queryRunner, options.poolForChannel, true)).byChannel
-        : undefined;
-    const channels = channelRows
-        .map(row => ({
-            id: row.id,
-            code: row.code,
-            currencies: channelCurrencies(row.defaultCurrencyCode, row.availableCurrencyCodes),
-            pool: poolOf?.get(String(row.id)) ?? DEFAULT_CUSTOMER_POOL_CODE,
-        }))
-        .sort((a, b) => a.code.localeCompare(b.code));
-    const count = async (table: string) =>
-        (await sql.hasTable(table))
-            ? Number(
-                  (await sql.rows<{ n: unknown }>(`SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)}`))[0].n,
-              )
-            : null;
-    const hasRoleTables =
-        (await sql.hasTable('user_roles_role')) && (await sql.hasTable('role_channels_channel'));
-    const defaultChannel = channels.find(c => c.code === V3_DEFAULT_CHANNEL_CODE);
-    // Read once, for the prediction of the Orders and the detection of Sellers
-    const orderCounts = defaultChannel ? await countOrdersByChannel(sql, defaultChannel.id) : new Map();
-    const sellerChannels = await detectSellerChannelsWithOrderCounts(
-        queryRunner,
-        { sellerChannels: options.sellerChannels },
-        orderCounts,
-    );
-    const pureSellers = new Set(sellerChannels.filter(c => c.kind === 'seller').map(c => c.code));
-    const stores = channels.filter(c => !pureSellers.has(c.code));
-    return {
-        before: {
-            channels: channels.length,
-            orders: (await count('order')) ?? 0,
-            customers: (await count('customer')) ?? 0,
-            productAssignments: await count('product_channels_channel'),
-            variantAssignments: await count('product_variant_channels_channel'),
-            collectionAssignments: await count('collection_channels_channel'),
-            prices: await count('product_variant_price'),
-        },
-        after: {
-            stores: stores.length,
-            markets: stores.reduce((sum, c) => sum + c.currencies.length, 0),
-            // The SalesChannel of a pure Seller moves to the Store where it sells
-            salesChannels: channels.length,
-            ordersByStore: predictOrdersByStore(channels, orderCounts),
-            sellerListings: await predictSellerListings(sql, sellerChannels),
-        },
-        channels: channels.map(({ code, currencies, pool }) => ({ code, currencies, pool })),
-        sellerChannels,
-        pools: [...new Set([DEFAULT_CUSTOMER_POOL_CODE, ...channels.map(c => c.pool)])].sort((a, b) =>
-            a.localeCompare(b),
-        ),
-        roleAssignments: hasRoleTables
-            ? (
-                  await previewRoleAssignmentMigration(queryRunner, {
-                      defaultChannelAssignments: options.defaultChannelAssignments,
-                  })
-              ).migration.assignmentCount
-            : null,
-    };
-}
-
-/** The currencies of a Channel: its default currency, then the others it accepts, each once. */
-/** @internal */
-export function channelCurrencies(
-    defaultCurrencyCode: string,
-    available: string | string[] | null,
-): string[] {
-    // A simple-array column, which a raw query returns as a comma-separated string
-    const list = Array.isArray(available) ? available : (available ?? '').split(',');
-    return [...new Set([defaultCurrencyCode, ...list.filter(code => code)])];
-}
-
-/**
- * The Orders which `migrateOrdersToStores` gives to each Store, by Channel code. A seller Order
- * is counted in the Store of its aggregate Order.
- *
- * It calls the same `chooseOrderChannel()` as the migration, so the check after the migration
- * shows that every Order got a Store, not that the choice is right: the e2e specs check the
- * Orders per Store of each fixture against counts written by hand.
- */
-function predictOrdersByStore(
-    channels: Array<{ id: ID; code: string }>,
-    orderCounts: OrderCountsByChannel,
-): Record<string, number> {
-    const codeOf = new Map(channels.map(c => [String(c.id), c.code]));
-    const result: Record<string, number> = {};
-    for (const [channelId, counts] of orderCounts) {
-        const code = codeOf.get(channelId) ?? channelId;
-        result[code] = (result[code] ?? 0) + counts.orders + counts.sellerOrders;
-    }
-    return sortKeys(result);
-}
-
-/**
- * The Listings which `convertSellerChannels()` gives the Sellers: one per v3 assignment of a
- * Seller's ProductVariant to another Channel, and for a "Seller + Store", one per ProductVariant
- * in its own Store. A Seller converted by an earlier run already has them.
- */
-async function predictSellerListings(
-    sql: MigrationSql,
-    sellerChannels: SellerChannelClassification[],
-): Promise<number | null> {
-    const { esc, tbl } = sql;
-    if (!(await sql.hasTable('product_variant_channels_channel'))) {
-        return null;
-    }
-    const pvcc = tbl('product_variant_channels_channel');
-    // On a v3 schema, the v4 migration has not created the table yet
-    let total = (await sql.hasTable('listing'))
-        ? Number(
-              (
-                  await sql.rows<{ n: unknown }>(
-                      `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('listing')} WHERE ${esc('sellerId')} IS NOT NULL`,
-                  )
-              )[0].n,
-          )
-        : 0;
-    const recorded = await sql.hasTable(SELLER_CHANNEL_TABLE);
-    const pureSellerIds = sellerChannels.filter(c => c.kind === 'seller').map(c => c.channelId);
-    for (const channel of sellerChannels.filter(c => c.kind !== 'store')) {
-        if (
-            recorded &&
-            (await sql.exists(`SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} WHERE ${esc('channelId')} = :id`, {
-                id: channel.channelId,
-            }))
-        ) {
-            continue;
-        }
-        const own = channel.kind === 'seller-and-store' ? '' : ` AND b.${esc('channelId')} <> :id`;
-        const otherPureSellers = pureSellerIds.filter(id => String(id) !== String(channel.channelId));
-        const notPureSeller = otherPureSellers.length
-            ? ` AND b.${esc('channelId')} NOT IN (:...otherPureSellers)`
-            : '';
-        const [row] = await sql.rows<{ n: unknown }>(
-            `SELECT COUNT(*) AS ${esc('n')} FROM ${pvcc} b
-             INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = b.${esc('productVariantId')}
-             WHERE pv.${esc('deletedAt')} IS NULL${own}${notPureSeller}
-             AND EXISTS (SELECT 1 FROM ${pvcc} a WHERE a.${esc('productVariantId')} = b.${esc('productVariantId')}
-                 AND a.${esc('channelId')} = :id)`,
-            { id: channel.channelId, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
-        );
-        total += Number(row.n);
-    }
-    return total;
-}
-
-/** The counts of {@link ChannelsMigrationCounts} in the migrated database. */
-async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrationCounts> {
+export async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrationCounts> {
     const { esc, tbl } = sql;
     const count = async (table: string) =>
         Number((await sql.rows<{ n: unknown }>(`SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)}`))[0].n);
@@ -939,22 +754,23 @@ async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrat
          FROM ${tbl('order')} o INNER JOIN ${tbl('store')} s ON s.${esc('id')} = o.${esc('storeId')}
          GROUP BY s.${esc('code')}`,
     );
-    // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets
-    const notAPureSeller = async (column: string) =>
-        (await sql.hasTable(SELLER_CHANNEL_TABLE))
-            ? `NOT ${isPureSellerChannelSql(esc, tbl(SELLER_CHANNEL_TABLE), esc(column))}`
-            : '1 = 1';
+    // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets.
+    // The conversion moves the SalesChannel of a pure Seller to another Store, so the kept Store is
+    // the one without a SalesChannel. This holds after removeLegacyChannelTables() has dropped the
+    // record of the pure Sellers (v4_seller_channel), so the counts do not change when it goes.
+    const hasSalesChannel = (column: string) =>
+        `EXISTS (SELECT 1 FROM ${tbl('sales_channel')} sc WHERE sc.${esc('storeId')} = t.${esc(column)})`;
     const countWhere = async (table: string, condition: string) =>
         Number(
             (
                 await sql.rows<{ n: unknown }>(
-                    `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)} WHERE ${condition}`,
+                    `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)} t WHERE ${condition}`,
                 )
             )[0].n,
         );
     return {
-        stores: await countWhere('store', await notAPureSeller('id')),
-        markets: await countWhere('market', await notAPureSeller('storeId')),
+        stores: await countWhere('store', hasSalesChannel('id')),
+        markets: await countWhere('market', hasSalesChannel('storeId')),
         salesChannels: await count('sales_channel'),
         sellerListings: await countWhere('listing', `${esc('sellerId')} IS NOT NULL`),
         ordersByStore: sortKeys(Object.fromEntries(orders.map(row => [row.code, Number(row.n)]))),
@@ -984,14 +800,12 @@ function compareCounts(expected: ChannelsMigrationCounts, actual: ChannelsMigrat
     return differences;
 }
 
-function sortKeys<T>(record: Record<string, T>): Record<string, T> {
-    return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
-}
-
 interface ResolvedPluginEntity {
     name: string;
     shape: PluginEntityShape;
     target: Type<any>;
+    /** The path of its table, as TypeORM's metadata has it. */
+    tablePath: string;
     /** The name TypeORM gave the join table of the v3 `channels` relation, without the prefix. */
     channelJoinTable: string;
 }
@@ -1004,13 +818,15 @@ function resolvePluginEntities(
     queryRunner: QueryRunner,
     mapping: PluginEntityMapping,
 ): ResolvedPluginEntity[] {
-    return Object.entries(mapping).map(([name, value]) => {
+    const migrated = Object.entries(mapping).filter(([, value]) => !isSkippedUpgradeEntity(value));
+    return migrated.map(([name, value]) => {
         const entry = value != null && typeof value === 'object' ? value : undefined;
-        const shape: PluginEntityShape | null = entry ? entry.shape : (value as PluginEntityShape | null);
+        const shape = (entry ? entry.shape : value) as PluginEntityShape | null;
         if (shape == null) {
             throw new Error(
                 `migrateChannelsFromV3: the plugin entity "${name}" has no v4 shape in the entity mapping ` +
-                    `(vendure-v4-entities.json). Set it to one of ${PLUGIN_ENTITY_SHAPES.join(', ')}.`,
+                    `(vendure-v4-entities.json). Set it to one of ${PLUGIN_ENTITY_SHAPES.join(', ')}, ` +
+                    `or to ${UPGRADE_ENTITY_SKIP} to leave its v3 Channels as they are.`,
             );
         }
         if (!PLUGIN_ENTITY_SHAPES.includes(shape)) {
@@ -1032,9 +848,37 @@ function resolvePluginEntities(
             name,
             shape,
             target: metadata.target as Type<any>,
+            tablePath: metadata.tablePath,
             channelJoinTable: entry?.channelJoinTable ?? defaultChannelJoinTableName(queryRunner, metadata),
         };
     });
+}
+
+/**
+ * The entities which the mapping skips, with their v3 join table: the one of the entry, else the
+ * one the naming strategy gives an entity of the connection, else the default name. A skipped
+ * entity need not be an entity of the connection.
+ */
+function skippedPluginEntities(
+    queryRunner: QueryRunner,
+    mapping: PluginEntityMapping,
+): Array<{ name: string; channelJoinTable: string }> {
+    return Object.entries(mapping)
+        .filter(([, value]) => isSkippedUpgradeEntity(value))
+        .map(([name, value]) => {
+            const entry = value != null && typeof value === 'object' ? value : undefined;
+            const metadata = queryRunner.connection.entityMetadatas.find(
+                m => typeof m.target === 'function' && m.target.name === name,
+            );
+            return {
+                name,
+                channelJoinTable:
+                    entry?.channelJoinTable ??
+                    (metadata
+                        ? defaultChannelJoinTableName(queryRunner, metadata)
+                        : defaultChannelJoinTable(name)),
+            };
+        });
 }
 
 /**
@@ -1100,9 +944,18 @@ async function migratePluginEntities(
 
 /** The StoreLink subclass declared for a pool root, if any. */
 function findStoreLinkEntity(root: Type<any>): Type<any> | undefined {
-    for (const [linkEntity, options] of getChannelAssignmentEntities()) {
+    for (const [linkEntity, options] of getStoreAssignmentEntities()) {
         if (options.storage === 'entity' && options.entity() === root) {
             return linkEntity;
         }
     }
 }
+
+export {
+    channelCurrencies,
+    type ChannelsMigrationCounts,
+    type ChannelsMigrationPreview,
+    isV3ChannelSchema,
+    previewChannelsMigration,
+    sortKeys,
+} from './v4_0_channels_preview';

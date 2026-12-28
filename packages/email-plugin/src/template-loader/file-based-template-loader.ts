@@ -11,6 +11,10 @@ import { TemplateLoader } from './template-loader';
  * Loads email templates from the local file system. This is the default
  * loader used by the EmailPlugin.
  *
+ * @deprecated `@vendure/email` loads no template files. Templates are part of the email definitions.
+ * See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage TemplateLoader
  */

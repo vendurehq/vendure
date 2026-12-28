@@ -121,3 +121,24 @@ describe('CLI plugin that still declares commands', () => {
         }
     });
 });
+
+describe('CLI plugin that still extends commands', () => {
+    it('is reported with plugin.extend-commands-removed, and the CLI keeps working', async () => {
+        const project = createTestProject('cli-plugin-extensions-removed');
+        try {
+            const packageName = installCliPluginFixture(project, 'removed-extensions-cli-plugin');
+
+            const result = await project.runCliCommand(['plugins']);
+
+            expect(result.exitCode).toBe(0);
+            expect(result.stderr).toContain(`Failed to load CLI plugin "${packageName}"`);
+            expect(result.stderr).toContain('[plugin.extend-commands-removed]');
+            expect(result.stderr).toContain('defineCommandExtension');
+
+            const removed = await project.runCliCommand(['plugins', 'remove', packageName]);
+            expect(removed.exitCode).toBe(0);
+        } finally {
+            project.cleanup();
+        }
+    });
+});

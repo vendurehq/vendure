@@ -208,6 +208,7 @@ export const customerHistoryDocument = graphql(`
             updatedAt
             firstName
             lastName
+            emailAddress
             history(options: $options) {
                 totalItems
                 items {

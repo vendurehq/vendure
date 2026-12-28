@@ -6,7 +6,6 @@ import {
     EventBus,
     ID,
     mergeConfig,
-    migratePoolScopedEntity,
     RequestContext,
     RequestContextService,
     SalesChannel,
@@ -15,6 +14,7 @@ import {
     StoreLinkService,
     TransactionalConnection,
 } from '@vendure/core';
+import { migratePoolScopedEntity } from '@vendure/core/upgrade';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -26,22 +26,14 @@ import {
     BuyerAccountStore,
     PoolScopedEntityTestPlugin,
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { deletePoolDocument } from './graphql/shared-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
         buyerAccountNames
-    }
-`;
-
-const deleteCustomerPool = gql`
-    mutation DeletePoolOfBuyerAccounts($id: ID!) {
-        deleteCustomerPool(id: $id) {
-            result
-            message
-        }
     }
 `;
 
@@ -81,29 +73,6 @@ describe('Pool-scoped plugin entities with Store links', () => {
             customerPoolId: customerPoolId ? `T_${customerPoolId}` : undefined,
         });
         return decodeId(storeId);
-    }
-
-    async function createAdmin(
-        credentials: { emailAddress: string; password: string },
-        extra: Permission[],
-        storeId: number,
-    ) {
-        const { createRole } = await adminClient.query(createRoleDocument, {
-            input: {
-                code: credentials.emailAddress,
-                description: credentials.emailAddress,
-                permissions: [Permission.ReadCustomer, ...extra],
-            },
-        });
-        await adminClient.query(createAdministratorDocument, {
-            input: {
-                firstName: 'Test',
-                lastName: 'Admin',
-                emailAddress: credentials.emailAddress,
-                password: credentials.password,
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${storeId}`) }],
-            },
-        });
     }
 
     async function namesSeenBy(
@@ -205,8 +174,14 @@ describe('Pool-scoped plugin entities with Store links', () => {
         firstStoreId = await addStore('first');
         secondStoreId = await addStore('second');
         otherStoreId = await addStore('other', otherPoolId);
-        await createAdmin(admins.store, [], firstStoreId);
-        await createAdmin(admins.pool, ['ReadPoolBuyerAccounts' as Permission], firstStoreId);
+        const scopes = [storeScope(`T_${firstStoreId}`)];
+        await createAdminWithRole(adminClient, admins.store, [Permission.ReadCustomer], scopes);
+        await createAdminWithRole(
+            adminClient,
+            admins.pool,
+            [Permission.ReadCustomer, 'ReadPoolBuyerAccounts'],
+            scopes,
+        );
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         shared = await createAccount('shared');
         unlinked = await createAccount('unlinked');
@@ -276,7 +251,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             .save(new CustomerPool({ code: 'held' }));
         const account = await createAccount('held', Number(pool.id));
 
-        const { deleteCustomerPool: held } = await adminClient.query(deleteCustomerPool, {
+        const { deleteCustomerPool: held } = await adminClient.query(deletePoolDocument, {
             id: `T_${pool.id}`,
         });
         expect(held).toEqual({
@@ -286,7 +261,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
         });
 
         await connection().getRepository(BuyerAccount).delete(account.id);
-        const { deleteCustomerPool: afterwards } = await adminClient.query(deleteCustomerPool, {
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deletePoolDocument, {
             id: `T_${pool.id}`,
         });
         expect(afterwards.result).toBe('DELETED');

@@ -1,5 +1,6 @@
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { useQuery } from '@tanstack/react-query';
 
 import { priceListSalesChannelsDocument } from '../price-lists.graphql.js';
@@ -39,7 +40,11 @@ export function usePriceListTargetLabel(type: string, targetId: string | null | 
             }
             const result = await api.query(customerNameDocument, { id: targetId! });
             const c = result.customer;
-            return c ? `${c.firstName} ${c.lastName} (${c.emailAddress})` : undefined;
+            if (!c) {
+                return undefined;
+            }
+            const name = getCustomerName(c);
+            return name === c.emailAddress ? name : `${name} (${c.emailAddress})`;
         },
     });
     return data;

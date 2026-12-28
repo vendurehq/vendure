@@ -4,8 +4,8 @@ import { NavMenuConfig } from '../nav-menu/nav-menu-extensions.js';
 import { DashboardCustomProviderDefinition } from './custom-providers.js';
 import {
     DashboardActionBarItem,
-    DashboardAlertDefinition,
     DashboardCommandPaletteItemDefinition,
+    DashboardCommandPaletteSourceDefinition,
     DashboardCustomFormComponents,
     DashboardDataTableExtensionDefinition,
     DashboardDetailFormExtensionDefinition,
@@ -33,7 +33,6 @@ import {
  * - Data tables
  * - Detail forms
  * - Login page customisation
- * - Alerts
  * - History entries
  * - Toolbar items
  * - Command palette entries
@@ -95,13 +94,6 @@ export interface DashboardExtension {
      * Allows you to define custom action bar items for any page in the dashboard.
      */
     actionBarItems?: DashboardActionBarItem[];
-    /**
-     * @description
-     * Allows you to define custom alerts that can be displayed in the dashboard.
-     *
-     * @deprecated Alerts are removed in Vendure 4. The field still compiles, and the alerts it lists are ignored.
-     */
-    alerts?: DashboardAlertDefinition[];
     /**
      * @description
      * Groups all Insights page extension options, such as custom widgets and
@@ -179,6 +171,14 @@ export interface DashboardExtension {
      * @since 4.0.0
      */
     commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
+    /**
+     * @description
+     * Adds sources of live results to the ⌘K command palette, for example to search records on
+     * the server.
+     *
+     * @since 4.0.0
+     */
+    commandPaletteSources?: DashboardCommandPaletteSourceDefinition[];
 
     /**
      * @description

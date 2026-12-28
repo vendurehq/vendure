@@ -6,12 +6,13 @@ import { Asset } from '../../../entity/asset/asset.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { EntityLoaderService } from '../../../service/helpers/entity-loader/entity-loader.service';
 import { RequestContext } from '../../common/request-context';
 
 import { OrderLineGroupEntityResolver } from './order-line-group-entity.resolver';
 
 describe('OrderLineGroupEntityResolver', () => {
-    const resolver = new OrderLineGroupEntityResolver(null as any, new RequestContextCacheService());
+    const resolver = new OrderLineGroupEntityResolver(null as any);
     const ctx = {} as RequestContext;
 
     beforeAll(async () => {
@@ -61,8 +62,7 @@ describe('OrderLineGroupEntityResolver', () => {
             },
         };
         const batchedResolver = new OrderLineGroupEntityResolver(
-            connection as any,
-            new RequestContextCacheService(),
+            new EntityLoaderService(connection as any, new RequestContextCacheService()),
         );
         const reqCtx = {} as RequestContext;
         const g1 = new OrderLineGroup({ id: 1, productVariantId: 101, featuredAssetId: 201 });

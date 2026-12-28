@@ -1,5 +1,6 @@
 import { LS_KEY_SELECTED_CHANNEL_TOKEN } from '@/vdb/constants.js';
 import { forgetRememberedNavEntries } from '@/vdb/framework/nav-menu/remembered-nav-menu.js';
+import { forgetRememberedTerms } from '@/vdb/framework/page/remembered-search-terms.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
@@ -367,6 +368,11 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         },
         [queryClient, isAuthenticated, refetchCurrentUser, resetServerSettings],
     );
+
+    // The search terms of a session end with it, also when no list is open to forget them
+    const administratorId = currentUserData?.activeAdministrator?.id;
+    const assignments = currentUserData?.me?.scopes;
+    React.useEffect(() => forgetRememberedTerms, [administratorId, assignments]);
 
     // Handle status transitions based on query state
     React.useEffect(() => {
