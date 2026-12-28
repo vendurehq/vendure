@@ -21,6 +21,7 @@ import type { TrackInventorySetting } from '../utils/stock-settings.js';
 import { MAX_PLAIN_ROWS } from '../utils/store-rows.js';
 import {
     getSaleableByStore,
+    getSaleableRange,
     getSharedValue,
     groupStoresByValue,
     tracksVariant,
@@ -532,18 +533,22 @@ function SaleableStock({
         );
     }
     const [main, ...others] = saleable;
-    if (!main || main.value === undefined) {
-        return <NoNumber label={!main && unused ? t`No Store sells from here` : t`Unknown`} />;
+    if (!main) {
+        return <NoNumber label={unused ? t`No Store sells from here` : t`Unknown`} />;
     }
-    const text = (value: number | null | undefined) => (value == null ? t`not tracked` : String(value));
     const storeCount = saleable.reduce((count, { stores }) => count + stores.length, 0);
     if (others.length && storeCount > MAX_PLAIN_ROWS) {
-        const numbers = saleable.flatMap(({ value }) => (value == null ? [] : [value]));
-        const lowest = Math.min(...numbers);
-        const highest = Math.max(...numbers);
+        const range = getSaleableRange(saleable);
         return (
             <>
-                {lowest === highest ? lowest : `${lowest}–${highest}`}
+                {!range ? (
+                    // Without a number, the groups are the Stores without a limit and the unknown ones
+                    <NoNumber label={t`Unknown`} />
+                ) : range.lowest === range.highest ? (
+                    range.lowest
+                ) : (
+                    `${range.lowest}–${range.highest}`
+                )}
                 <p className="text-xs whitespace-normal text-muted-foreground">
                     <Trans>depends on the Store</Trans>
                 </p>
@@ -552,10 +557,15 @@ function SaleableStock({
     }
     return (
         <>
-            {main.value === null ? <NoNumber label={t`Not tracked`} /> : main.value}
+            {main.value == null ? (
+                <NoNumber label={main.value === null ? t`Not tracked` : t`Unknown`} />
+            ) : (
+                main.value
+            )}
             {others.map(({ value, stores }) => (
                 <p key={String(value)} className="text-xs whitespace-normal text-muted-foreground">
-                    {stores.map(store => storeCodeLabel(store.code)).join(', ')}: {text(value)}
+                    {stores.map(store => storeCodeLabel(store.code)).join(', ')}:{' '}
+                    {value === undefined ? t`Unknown` : (value ?? t`not tracked`)}
                 </p>
             ))}
         </>

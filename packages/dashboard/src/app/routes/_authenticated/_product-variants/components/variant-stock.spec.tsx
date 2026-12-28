@@ -168,6 +168,35 @@ describe('VariantStock', () => {
         expect(container.textContent).toContain('Store defaults: alpha 0 · beta -5');
     });
 
+    describe('with more Stores than it names', () => {
+        /** Seven Stores, of which the first ones have the settings given. */
+        const manyStores = (...settings: Array<Partial<typeof alpha>>) =>
+            Array.from({ length: 7 }, (_, index) => {
+                const id = `s${index}`;
+                storeLocations[id] = ['1'];
+                return { ...alpha, id, code: id, ...settings[index] };
+            });
+
+        it('shows the range of the numbers, and that it depends on the Store', async () => {
+            const stores = manyStores({ outOfStockThreshold: -5 }, { trackInventory: false });
+            await render({ stores, levels: [{ location: '1', stockOnHand: 10 }] });
+            await waitFor(() => expect(cells('1')[3]).toBe('9–14depends on the Store'));
+        });
+
+        it('shows no number when no Store has one', async () => {
+            const untracked = Array.from({ length: 6 }, () => ({ trackInventory: false }));
+            const stores = manyStores(...untracked, { outOfStockThreshold: undefined });
+            await render({ stores, levels: [{ location: '1', stockOnHand: 10 }] });
+            await waitFor(() => expect(cells('1')[3]).toBe('—Unknowndepends on the Store'));
+        });
+
+        it('says that a number depends on the Store when the settings of a Store are not known', async () => {
+            const stores = manyStores({ outOfStockThreshold: undefined });
+            await render({ stores, levels: [{ location: '1', stockOnHand: 10 }] });
+            await waitFor(() => expect(cells('1')[3]).toBe('9depends on the Store'));
+        });
+    });
+
     it('names no Store when the variant has its own threshold', async () => {
         await render({
             stores: [alpha, beta],

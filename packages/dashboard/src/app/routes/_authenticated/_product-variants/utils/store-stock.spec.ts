@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getSaleableByStore, getSharedValue, type StockStore } from './store-stock.js';
+import { getSaleableByStore, getSaleableRange, getSharedValue, type StockStore } from './store-stock.js';
 
 function store(code: string, outOfStockThreshold = 0, trackInventory = true): StockStore {
     return { id: code, code, outOfStockThreshold, trackInventory };
@@ -48,6 +48,21 @@ describe('getSaleableByStore()', () => {
         expect(saleable(tracked, inheriting, [store('alpha'), store('beta', 0, false)])).toEqual([
             [112, ['alpha', 'beta']],
         ]);
+    });
+});
+
+describe('getSaleableRange()', () => {
+    const range = (...values: Array<number | null | undefined>) =>
+        getSaleableRange(values.map(value => ({ value, stores: [store('alpha')] })));
+
+    it('is the lowest and the highest number of the Stores', () => {
+        expect(range(9, 4, 12)).toEqual({ lowest: 4, highest: 12 });
+        expect(range(null, 9, undefined)).toEqual({ lowest: 9, highest: 9 });
+    });
+
+    it('is undefined when no Store has a number', () => {
+        expect(range(null, undefined)).toBeUndefined();
+        expect(range()).toBeUndefined();
     });
 });
 

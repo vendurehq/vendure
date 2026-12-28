@@ -52,6 +52,12 @@ export function tracksVariant(settings: Pick<VariantStockSettings, 'trackInvento
     return settings.trackInventory === 'INHERIT' ? store.trackInventory : settings.trackInventory === 'TRUE';
 }
 
+/** The lowest and the highest number of the Stores, or undefined when no Store has one. */
+export function getSaleableRange(saleable: Array<StoreValue<number | null | undefined>>) {
+    const numbers = saleable.flatMap(({ value }) => (value == null ? [] : [value]));
+    return numbers.length ? { lowest: Math.min(...numbers), highest: Math.max(...numbers) } : undefined;
+}
+
 /**
  * What each Store can still sell from a stock level: `null` for a Store that does not track it. The
  * Stores differ when the variant takes the threshold or the tracking of its Store.
