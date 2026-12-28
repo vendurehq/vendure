@@ -233,9 +233,13 @@ function StoreRow(props: Readonly<StoreActionsProps>) {
                     {checking ? (
                         <Skeleton className="h-4 w-20" />
                     ) : (
-                        <span className="min-w-20 truncate text-end">
-                            <StoreSummary listing={listing} reach={reach} />
-                        </span>
+                        // The exceptions of the row say it all for the others
+                        listing.status !== 'PAUSED' &&
+                        reach?.reached !== 0 && (
+                            <span className="min-w-20 truncate text-end">
+                                <StoreSummary listing={listing} reach={reach} />
+                            </span>
+                        )
                     )}
                     {(actions.length > 0 || onShowPreview) && (
                         <DropdownMenu>
@@ -365,17 +369,10 @@ function StoreSummary({
     if (status === 'NOT_LISTED') {
         return <Trans>Not listed</Trans>;
     }
-    if (status === 'PAUSED') {
-        return null;
-    }
     if (!reach) {
         return <Trans>Listed</Trans>;
     }
     const { reached, checked, more } = reach;
-    // The exceptions of the row say why
-    if (!reached) {
-        return null;
-    }
     if (reached < checked) {
         return (
             <Trans>

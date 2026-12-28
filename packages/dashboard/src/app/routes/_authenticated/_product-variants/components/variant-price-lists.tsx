@@ -923,7 +923,9 @@ export function VariantPriceLists({
                         </Button>
                     )}
                 </div>
-                {!(onlyMarket && onlyGroup) && <div className="w-48">{taxCategory}</div>}
+                {!(onlyMarket && onlyGroup) && (
+                    <div className="w-48 **:data-[slot=select-trigger]:w-full">{taxCategory}</div>
+                )}
             </div>
         </fieldset>
     );
