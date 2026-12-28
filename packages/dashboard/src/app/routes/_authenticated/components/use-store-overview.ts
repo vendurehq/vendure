@@ -21,6 +21,8 @@ export interface StoreOverviewRow {
     store: OverviewStore;
     /** Its orders in the period. Undefined while they load, and when they can't be read. */
     summary: StoreSummary | undefined;
+    /** Its orders are on their way. False in a Store whose orders can't be read. */
+    isLoadingSummary: boolean;
 }
 
 /**
@@ -95,12 +97,19 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
 
     const queries = isMany && !isListed ? [top, ...others] : others;
     const summaries = [...known, ...others.flatMap(({ data }) => data ?? [])];
+    const isLoadingSummaries = queries.some(
+        ({ isPending, isPlaceholderData }) => isPending || isPlaceholderData,
+    );
     const failed = queries.filter(({ isError }) => isError);
     return {
-        rows: rowStores.map((store): StoreOverviewRow => ({
-            store,
-            summary: summaries.find(summary => summary.store.id === store.id),
-        })),
+        rows: rowStores.map((store): StoreOverviewRow => {
+            const summary = summaries.find(({ store: { id } }) => id === store.id);
+            return {
+                store,
+                summary,
+                isLoadingSummary: !summary && isLoadingSummaries && canReadOrdersIn(store.id),
+            };
+        }),
         selectedStoreId: selectedStore?.id,
         /** Without it in any Store on screen, the figures have no column. */
         canReadOrders: rowStores.some(({ id }) => canReadOrdersIn(id)),
@@ -108,10 +117,6 @@ export function useStoreOverview(dateRange: DefinedDateRange) {
         isMany,
         isListed,
         isLoading,
-        /** The figures of a row without a summary are on their way. */
-        isLoadingSummaries: queries.some(
-            ({ isPending, isPlaceholderData }) => isPending || isPlaceholderData,
-        ),
         isError: failed.length > 0,
         retry: () => failed.forEach(({ refetch }) => void refetch()),
         searchTerm,

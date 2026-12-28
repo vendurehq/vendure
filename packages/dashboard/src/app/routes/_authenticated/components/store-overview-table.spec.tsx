@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
     count: 3,
     selectedId: 1,
     permissions: ['ReadOrder'],
+    /** A Store in which the administrator has no permissions. */
+    closedStoreId: '',
     api: vi.fn(),
     listTerms: [] as string[],
 }));
@@ -37,7 +39,8 @@ vi.mock('@/vdb/hooks/use-auth.js', () => ({
     useAuth: () => ({ scopes: { global: { permissions: state.permissions }, stores: [], sellers: [] } }),
 }));
 vi.mock('@/vdb/utils/scope-permissions.js', () => ({
-    getPermissionsInStore: () => new Set(state.permissions),
+    getPermissionsInStore: (_scopes: unknown, storeId: string) =>
+        new Set(storeId === state.closedStoreId ? [] : state.permissions),
 }));
 vi.mock('@/vdb/hooks/use-scope-lists.js', () => ({
     useScopeStoreList: (enabled: boolean, term: string) => {
@@ -99,8 +102,8 @@ describe('StoreOverviewTable', () => {
         }
         expect(queryClient.isFetching()).toBe(0);
     };
-    const render = async () => {
-        await act(async () => {
+    const mount = () =>
+        act(async () => {
             root.render(
                 <QueryClientProvider client={queryClient}>
                     <I18nProvider i18n={setupI18n({ locale: 'en', messages: { en: {} } })}>
@@ -109,6 +112,8 @@ describe('StoreOverviewTable', () => {
                 </QueryClientProvider>,
             );
         });
+    const render = async () => {
+        await mount();
         await settle();
     };
     const rows = () =>
@@ -124,7 +129,7 @@ describe('StoreOverviewTable', () => {
     };
 
     beforeEach(() => {
-        Object.assign(state, { count: 3, selectedId: 1, permissions: ['ReadOrder'] });
+        Object.assign(state, { count: 3, selectedId: 1, permissions: ['ReadOrder'], closedStoreId: '' });
         state.api.mockReset().mockImplementation(async ({ input }) => ({
             dashboardStoreSummaries: input.take
                 ? [summary(8, 5, [['EUR', 700]]), summary(2, 3, [['CHF', 40]])]
@@ -222,6 +227,20 @@ describe('StoreOverviewTable', () => {
         await click('Retry');
         expect(container.querySelector('[role="alert"]')).toBeNull();
         expect(rows()[0]).toEqual(['store-1', 'EUR', 'EUR 0', '0']);
+    });
+
+    it('waits only for the figures of the Stores whose orders can be read', async () => {
+        state.closedStoreId = '2';
+        state.api.mockReturnValue(new Promise(() => undefined));
+        await mount();
+        const skeletons = [...container.querySelectorAll('tbody tr')].map(
+            row => row.querySelectorAll('[data-slot="skeleton"]').length,
+        );
+        expect(skeletons).toEqual([2, 0, 2]);
+        expect(rows()[1]).toEqual(['store-2', 'CHF', '—', '—']);
+        expect(state.api).toHaveBeenCalledWith({
+            input: expect.objectContaining({ storeIds: ['1', '3'] }),
+        });
     });
 
     it('has no figures for an administrator who cannot read orders', async () => {

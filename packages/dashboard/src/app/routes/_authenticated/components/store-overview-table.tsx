@@ -81,7 +81,6 @@ export function StoreOverviewTable({ dateRange }: Readonly<{ dateRange: DefinedD
                                       row={row}
                                       isSelected={row.store.id === overview.selectedStoreId}
                                       showsFigures={showsFigures}
-                                      isLoadingSummary={!row.summary && overview.isLoadingSummaries}
                                   />
                               ))}
                     </TableBody>
@@ -111,14 +110,12 @@ interface StoreRowProps {
     row: StoreOverviewRow;
     isSelected: boolean;
     showsFigures: boolean;
-    isLoadingSummary: boolean;
 }
 
 function StoreRow({
-    row: { store, summary },
+    row: { store, summary, isLoadingSummary },
     isSelected,
     showsFigures,
-    isLoadingSummary,
 }: Readonly<StoreRowProps>) {
     const storeCodeLabel = useStoreCodeLabel();
     const { formatNumber } = useLocalFormat();
