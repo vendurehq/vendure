@@ -221,6 +221,7 @@ function ProductVariantList() {
                     ? disabledColumn
                     : {
                           header: t`Purchasable`,
+                          meta: { width: '9rem' },
                           cell: ({ row: { original } }) => (
                               <PurchasableStatus status={original.purchasable} compact />
                           ),
