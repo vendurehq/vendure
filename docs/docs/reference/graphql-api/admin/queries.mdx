@@ -721,6 +721,7 @@ type Query {
   typeLinks={{
     MarketList: '/reference/graphql-api/admin/object-types#marketlist',
     ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
   }}
 >
@@ -735,7 +736,7 @@ only sees the Markets of its own Store. A Seller context, which needs ReadPriceL
 pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
 """
 type Query {
-  markets(storeId: ID, sellerId: ID, options: MarketListOptions): MarketList!
+  markets(storeId: ID, sellerId: ID, allStores: Boolean, options: MarketListOptions): MarketList!
 }`}
 </GraphQLDoc>
 
@@ -1385,6 +1386,7 @@ type Query {
   typeLinks={{
     SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
     ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
   }}
 >
@@ -1393,7 +1395,7 @@ Lists the SalesChannels of a Store: the given Store in a global context, and oth
 context's Store. Since 4.0.0
 """
 type Query {
-  salesChannels(storeId: ID, options: SalesChannelListOptions): SalesChannelList!
+  salesChannels(storeId: ID, allStores: Boolean, options: SalesChannelListOptions): SalesChannelList!
 }`}
 </GraphQLDoc>
 

@@ -6,6 +6,7 @@
         "core.administrator-invite-requires-email-address",
         "core.administrator-invite-token-expired-error",
         "core.administrator-invite-token-invalid-error",
+        "core.all-stores-with-store-id",
         "core.already-logged-in-error",
         "core.already-refunded-error",
         "core.api-key-cannot-hold-superadmin-role",

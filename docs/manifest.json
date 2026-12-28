@@ -4760,7 +4760,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-28T09:55:07Z"
                 },
                 {
                   "title": "OrderService",
@@ -4868,7 +4868,7 @@
                   "title": "SalesChannelService",
                   "slug": "sales-channel-service",
                   "file": "docs/reference/typescript-api/services/sales-channel-service.mdx",
-                  "lastModified": "2026-12-22T16:35:35Z"
+                  "lastModified": "2026-12-28T09:55:07Z"
                 },
                 {
                   "title": "SavedPriceListEntryChanges",
@@ -6136,7 +6136,7 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-28T09:55:07Z"
                 },
                 {
                   "title": "Types",

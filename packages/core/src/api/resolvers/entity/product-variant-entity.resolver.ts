@@ -18,6 +18,10 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import {
+    BasePriceSummaryService,
+    VariantBasePriceSummary,
+} from '../../../service/helpers/price-list/base-price-summary.service';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
 import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
@@ -222,6 +226,7 @@ export class ProductVariantAdminEntityResolver {
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
         private priceListService: PriceListService,
+        private basePriceSummaryService: BasePriceSummaryService,
         private idArgumentDecoder: IdArgumentDecoder,
     ) {}
 
@@ -234,6 +239,14 @@ export class ProductVariantAdminEntityResolver {
     ): Promise<PaginatedList<PriceListEntry>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
         return this.priceListService.findEntriesOfVariant(ctx, productVariant.id, options ?? undefined);
+    }
+
+    @ResolveField()
+    basePriceSummaries(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+    ): Promise<VariantBasePriceSummary[]> {
+        return this.basePriceSummaryService.getSummaries(ctx, productVariant.id);
     }
 
     @ResolveField()

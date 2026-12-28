@@ -31,7 +31,9 @@ export class SalesChannelResolver {
         @Args() args: QuerySalesChannelsArgs,
         @Relations(SalesChannel) relations: RelationPaths<SalesChannel>,
     ): Promise<PaginatedList<SalesChannel>> {
-        return this.salesChannelService.findAll(ctx, args.storeId, args.options || undefined, relations);
+        return this.salesChannelService.findAll(ctx, args.storeId, args.options || undefined, relations, {
+            allStores: args.allStores,
+        });
     }
 
     @Query()

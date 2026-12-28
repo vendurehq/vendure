@@ -48,8 +48,10 @@ import {
     getActiveOrderDocument,
     setOrderMarketDocument,
 } from './graphql/shop-definitions';
+import { createAdminWithRole } from './utils/admin-with-role';
 import { expectRejects } from './utils/expect-rejects';
-import { storeScope } from './utils/role-scope';
+import { createSellerDocument } from './utils/marketplace-fixture';
+import { sellerScope, storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
 /** The code of the Store, Market and SalesChannel which Vendure creates on a new install. */
 const DEFAULT_STORE_CODE = 'default-store';
@@ -127,8 +129,8 @@ const salesChannelFragment = graphql(`
 
 const salesChannelsDocument = graphql(
     `
-        query SalesChannels($storeId: ID) {
-            salesChannels(storeId: $storeId) {
+        query SalesChannels($storeId: ID, $allStores: Boolean, $options: SalesChannelListOptions) {
+            salesChannels(storeId: $storeId, allStores: $allStores, options: $options) {
                 items {
                     ...SalesChannelFields
                 }
@@ -138,6 +140,16 @@ const salesChannelsDocument = graphql(
     `,
     [salesChannelFragment],
 );
+
+const storeIdsDocument = graphql(`
+    query SalesChannelStoreIds {
+        stores {
+            items {
+                id
+            }
+        }
+    }
+`);
 
 const salesChannelDocument = graphql(
     `
@@ -277,6 +289,12 @@ describe('SalesChannels', () => {
             });
             // The default SalesChannel names no Market of its own: it takes the Store's default Market
             expect(salesChannel.defaultMarket).toBeNull();
+        });
+
+        it('is listed in a global context with and without allStores while its Store is the only one', async () => {
+            const { salesChannels } = await adminClient.query(salesChannelsDocument, { allStores: true });
+            expect(salesChannels.totalItems).toBe(1);
+            expect(salesChannels).toEqual((await adminClient.query(salesChannelsDocument, {})).salesChannels);
         });
 
         it('serves a Shop API request without a token while it is the only one', async () => {
@@ -1002,6 +1020,119 @@ describe('SalesChannels', () => {
             ]);
             shopClient.setSalesChannelToken(later.token);
             expect(await probe()).toMatchObject({ storeId: later.storeId, salesChannelCode: 'later-store' });
+        });
+
+        describe('with allStores', () => {
+            const byCode = { sort: { code: 'ASC' } } as const;
+
+            afterEach(async () => {
+                adminClient.setSellerHeader(undefined);
+                adminClient.setStoreHeader(undefined);
+                adminClient.setSalesChannelToken(null);
+                await adminClient.asSuperAdmin();
+            });
+
+            it('lists the SalesChannels of every Store in a global context', async () => {
+                const { stores } = await adminClient.query(storeIdsDocument);
+                expect(stores.items).toHaveLength(4);
+                const ofEachStore: Array<[string, string]> = [];
+                for (const { id: storeId } of stores.items) {
+                    const { salesChannels } = await adminClient.query(salesChannelsDocument, { storeId });
+                    ofEachStore.push(
+                        ...salesChannels.items.map((s): [string, string] => [s.code, s.storeId]),
+                    );
+                }
+                const { salesChannels: all } = await adminClient.query(salesChannelsDocument, {
+                    allStores: true,
+                    options: byCode,
+                });
+                expect(all.items.map(s => [s.code, s.storeId])).toEqual(
+                    ofEachStore.sort((a, b) => a[0].localeCompare(b[0])),
+                );
+                expect(all.totalItems).toBe(ofEachStore.length);
+            });
+
+            it('filters, sorts and pages them as one list', async () => {
+                const { salesChannels } = await adminClient.query(salesChannelsDocument, {
+                    allStores: true,
+                    options: { ...byCode, filter: { code: { contains: '-store' } }, skip: 1, take: 2 },
+                });
+                expect(salesChannels.items.map(s => s.code)).toEqual(['eu-store', 'later-store']);
+                expect(salesChannels.totalItems).toBe(4);
+            });
+
+            it('still needs a storeId in a global context without it, or when it is false', async () => {
+                for (const allStores of [undefined, null, false]) {
+                    await expectRejects(
+                        () => adminClient.query(salesChannelsDocument, { allStores }),
+                        'A SalesChannel belongs to a Store: pass a storeId in a global context',
+                    );
+                }
+            });
+
+            it('rejects a storeId, which contradicts it', async () => {
+                await expectRejects(
+                    () =>
+                        adminClient.query(salesChannelsDocument, {
+                            allStores: true,
+                            storeId: euStore.storeId,
+                        }),
+                    'The arguments allStores and storeId contradict each other',
+                );
+            });
+
+            it('lists only the Store of a Store context', async () => {
+                adminClient.setStoreHeader(euStore.storeId);
+                const { salesChannels } = await adminClient.query(salesChannelsDocument, {
+                    allStores: true,
+                    options: byCode,
+                });
+                expect(salesChannels.items.map(s => s.code)).toEqual(['eu-app', 'eu-store']);
+                expect(salesChannels.totalItems).toBe(2);
+            });
+
+            it('gives a Store administrator the SalesChannels of the Store only', async () => {
+                const storeAdmin = { emailAddress: 'eu-sales-channels@test.com', password: 'test-password' };
+                await createAdminWithRole(
+                    adminClient,
+                    storeAdmin,
+                    [Permission.ReadSalesChannel],
+                    [storeScope(euStore.storeId)],
+                );
+                await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
+                const { salesChannels } = await adminClient.query(salesChannelsDocument, {
+                    allStores: true,
+                    options: byCode,
+                });
+                expect(salesChannels.items.map(s => s.code)).toEqual(['eu-app', 'eu-store']);
+                expect(salesChannels.totalItems).toBe(2);
+            });
+
+            it('refuses a Seller context, as without it', async () => {
+                const { createSeller } = await adminClient.query(createSellerDocument, {
+                    input: { name: 'SalesChannel Seller' },
+                });
+                const sellerAdmin = { emailAddress: 'seller-channels@test.com', password: 'test-password' };
+                await createAdminWithRole(
+                    adminClient,
+                    sellerAdmin,
+                    [Permission.ReadSalesChannel, Permission.ReadProduct],
+                    [sellerScope(createSeller.id)],
+                );
+                const expectRefused = async () => {
+                    for (const allStores of [undefined, true]) {
+                        await expectRejects(
+                            () => adminClient.query(salesChannelsDocument, { allStores }),
+                            'You are not currently authorized to perform this action',
+                        );
+                    }
+                };
+                // A global administrator who acts for the Seller, then its own administrator
+                adminClient.setSellerHeader(createSeller.id);
+                await expectRefused();
+                await adminClient.asUserWithCredentials(sellerAdmin.emailAddress, sellerAdmin.password);
+                await expectRefused();
+            });
         });
 
         it('needs a SalesChannel or Settings permission', async () => {
