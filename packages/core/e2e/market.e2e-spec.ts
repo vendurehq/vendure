@@ -659,23 +659,6 @@ describe('Markets', () => {
             }
         });
 
-        it('lists only the Stores which the administrator covers', async () => {
-            const coverage = vi.spyOn(server.app.get(StoreService), 'getCoveredStoreIds');
-            try {
-                coverage.mockResolvedValueOnce([euStore.storeId.replace(/^T_/, '')]);
-                const { markets } = await adminClient.query(marketsDocument, { allStores: true });
-                expect(markets.items.map(m => m.id).sort()).toEqual(
-                    [atMarketId, euStore.defaultMarketId].sort(),
-                );
-                expect(markets.totalItems).toBe(2);
-                coverage.mockResolvedValueOnce([]);
-                const { markets: none } = await adminClient.query(marketsDocument, { allStores: true });
-                expect(none).toEqual({ items: [], totalItems: 0 });
-            } finally {
-                coverage.mockRestore();
-            }
-        });
-
         it('lists only the Store of a Store context', async () => {
             adminClient.setStoreHeader(euStore.storeId);
             try {

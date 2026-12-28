@@ -1034,7 +1034,7 @@ describe('SalesChannels', () => {
 
             it('lists the SalesChannels of every Store in a global context', async () => {
                 const { stores } = await adminClient.query(storeIdsDocument);
-                expect(stores.items.length).toBeGreaterThan(2);
+                expect(stores.items).toHaveLength(4);
                 const ofEachStore: Array<[string, string]> = [];
                 for (const { id: storeId } of stores.items) {
                     const { salesChannels } = await adminClient.query(salesChannelsDocument, { storeId });
