@@ -6595,7 +6595,7 @@
                   "title": "UseAuth",
                   "slug": "use-auth",
                   "file": "docs/reference/dashboard/hooks/use-auth.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-28T06:08:45Z"
                 },
                 {
                   "title": "UseContentLanguages",
@@ -6813,13 +6813,13 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-12-27T09:05:11Z"
+                  "lastModified": "2026-12-28T06:08:45Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-27T09:05:11Z"
+                  "lastModified": "2026-12-28T06:08:45Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
