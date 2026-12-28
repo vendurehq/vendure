@@ -4,11 +4,17 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { registerMcpCommand } from '../commands/mcp/register-mcp-command.js';
 
-import { explainProjectFlag, misplacedProjectInput } from './command-flags.js';
+import { commandOptions, explainProjectFlag, misplacedProjectInput } from './command-flags.js';
 import { loadCoreManifest } from './manifest.js';
 
 /** The commands whose `--project` names a Console Project, by its id or slug. */
 const CONSOLE_PROJECT_COMMANDS = ['console link'];
+
+/**
+ * The one other option with "project" in its name: `--console-project`, the spelling of 3.x, is a
+ * hidden alias of `--project` on `console link`, because Vendure Console prints it.
+ */
+const PROJECT_ALIASES = ['console link --console-project'];
 
 const WHY =
     '--project is reserved for a Vendure Cloud or Console project, and @vendure/cloud uses it for that. ' +
@@ -60,6 +66,23 @@ describe('the option for the project directory, over every command of the CLI', 
         }
     });
 
+    it('has one hidden alias of --project, on console link, and no other option for a project', () => {
+        const spellings = coreCommands.flatMap(command =>
+            commandOptions(command)
+                .filter(option => /project/.test(option.long ?? ''))
+                .map(option => ({ name: `${command.path.join(' ')} ${option.long}`, hidden: option.hidden })),
+        );
+
+        expect(spellings, WHY).toEqual([
+            ...CONSOLE_PROJECT_COMMANDS.map(name => ({ name: `${name} --project`, hidden: false })),
+            ...PROJECT_ALIASES.map(name => ({ name, hidden: true })),
+        ]);
+        // The manifest is what the reference, `vendure commands` and the Developer MCP list.
+        for (const { name, options } of commands) {
+            expect(options.has('consoleProject'), `vendure ${name}. ${WHY}`).toBe(false);
+        }
+    });
+
     it('names the project directory --dir, and nothing else --dir', () => {
         for (const { name, options, projectInput } of commands) {
             if (projectInput) {
@@ -101,10 +124,20 @@ describe('the option for the project directory, over every command of the CLI', 
         const command = (name: string) =>
             coreCommands.find(candidate => candidate.path.join(' ') === name) as ManifestCommand;
 
-        expect(misplacedProjectInput(command('build'), { project: 'apps/server' })).toContain(
-            'Use --dir <dir>',
+        // A Developer MCP caller has input fields and no flags.
+        expect(misplacedProjectInput(command('build'), { project: 'apps/server' })).toBe(
+            '"project" is not an input of "build". It is reserved for a Vendure Cloud or Console project. ' +
+                'Use the input "dir" to select the directory of the Vendure project.',
         );
         expect(misplacedProjectInput(command('build'), { dir: 'apps/server' })).toBeUndefined();
         expect(misplacedProjectInput(command('console link'), { project: 'storefront' })).toBeUndefined();
+    });
+
+    it('refuses the consoleProject input of console link, which was renamed to project', () => {
+        const link = coreCommands.find(({ path }) => path.join(' ') === 'console link') as ManifestCommand;
+
+        expect(misplacedProjectInput(link, { consoleProject: 'storefront' })).toBe(
+            '"consoleProject" is not an input of "console link". Use the input "project" to name the Console Project.',
+        );
     });
 });

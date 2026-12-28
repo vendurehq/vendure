@@ -664,7 +664,8 @@ export interface CommandDefinition {
          * The command takes a `dir` input that names the Vendure project to work on. The host
          * runs the command in that project, so `ctx.cwd` is its directory, and resolves the path
          * inputs `config`, `out` and `decisions` against the directory the CLI was started in. The
-         * command must declare the `dir` input.
+         * command must declare the `dir` input: without it, the build of the manifest fails, and
+         * the CLI refuses the manifest.
          *
          * @since 4.0.0
          */

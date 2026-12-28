@@ -310,6 +310,30 @@ describe('buildCommandManifest pluginLists', () => {
     });
 });
 
+describe('requires.projectInput', () => {
+    const build = (field: string) =>
+        buildCommandManifest('@acme/shop', '1.0.0', [
+            defineCommand({
+                path: ['acme', 'sync'],
+                description: 'Sync',
+                behavior: 'readonly',
+                requires: { projectInput: true },
+                schemas: () =>
+                    Promise.resolve({
+                        input: schema({ type: 'object', properties: { [field]: { type: 'string' } } }, {}),
+                    }),
+                run: () => Promise.resolve({ run: () => Promise.resolve({}) }),
+            }),
+        ]);
+
+    it('fails the build of a command that declares no dir input', async () => {
+        await expect(build('project')).rejects.toThrow(
+            '@acme/shop declares the command "acme sync" with requires.projectInput, but without the input "dir"',
+        );
+        await expect(build('dir')).resolves.toBeDefined();
+    });
+});
+
 describe('writeCommandManifest', () => {
     it('writes a manifest that readManifestFile reads back', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-manifest-'));

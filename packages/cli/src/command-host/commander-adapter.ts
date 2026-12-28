@@ -18,6 +18,7 @@ import {
     commandOptions,
     explainProjectFlag,
     misplacedProjectInput,
+    readConsoleProjectAlias,
 } from './command-flags.js';
 import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
@@ -265,8 +266,11 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         command.addOption(option);
     }
 
+    // In a plugin command, `dir` can be something else than the directory of the Vendure project.
+    const explain = (text: string) =>
+        manifestCommand.source === CORE_SOURCE ? explainProjectFlag(command, text) : text;
     command.configureOutput({
-        outputError: (text, write) => write(explainProjectFlag(command, text)),
+        outputError: (text, write) => write(explain(text)),
         writeErr: text => {
             if (!jsonRequested(process.argv)) {
                 process.stderr.write(text);
@@ -277,7 +281,7 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         const passThrough =
             error.exitCode === 0 || error.code === 'commander.help' || error.code === 'commander.version';
         if (jsonRequested(process.argv) && !passThrough) {
-            const message = explainProjectFlag(command, error.message).replace(/^error: /, '');
+            const message = explain(error.message).replace(/^error: /, '');
             stop(errorResult(hostErrors.usage, { message }));
         }
         process.exit(error.exitCode);
@@ -419,9 +423,13 @@ async function runLeaf(
         return finish(errorResult(hostErrors.inputUnreadable, { reason: (e as Error).message }));
     }
     if (manifestCommand.source === CORE_SOURCE) {
-        const misplaced = misplacedProjectInput(manifestCommand, input);
-        if (misplaced) {
-            return finish(errorResult(hostErrors.usage, { message: misplaced }));
+        const { project, refused } = readConsoleProjectAlias(manifestCommand, command);
+        const message = misplacedProjectInput(manifestCommand, input) ?? refused;
+        if (message) {
+            return finish(errorResult(hostErrors.usage, { message }));
+        }
+        if (project !== undefined) {
+            input.project = project;
         }
     }
     Object.assign(input, collectFlagInput(command, properties, positionalValues));

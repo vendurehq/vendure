@@ -15,6 +15,13 @@ import { kebab } from './naming.js';
  */
 export const PROJECT_DIR_FLAG = '--dir';
 
+/**
+ * `--console-project` of `vendure console link`, the spelling of 3.x, which Vendure Console prints
+ * in the command it gives a person to run. It is a hidden alias of `--project` on that command only,
+ * and no input field, so the manifest does not have it. The guard test permits no other alias.
+ */
+const CONSOLE_PROJECT_ALIAS = { command: 'console link', flag: '--console-project', field: 'consoleProject' };
+
 /** What the CLI says when `--project` is given to a command that takes `--dir`, as `dev` did in 3.x. */
 const PROJECT_FLAG_ADVICE =
     '--project is reserved for a Vendure Cloud or Console project. ' +
@@ -33,7 +40,8 @@ export function explainProjectFlag(command: Command, text: string): string {
 }
 
 /**
- * Why a `project` in the input document of a command of the CLI is refused, or undefined. The
+ * Why a `project`, or the `consoleProject` of earlier versions, in the input document of a command
+ * of the CLI is refused, or undefined. The
  * schemas drop a field they do not know, so the command would run in another project than the one
  * the caller named.
  */
@@ -42,9 +50,41 @@ export function misplacedProjectInput(
     input: Record<string, unknown>,
 ): string | undefined {
     const fields = propertiesOf(command);
-    return 'project' in input && 'dir' in fields && !('project' in fields)
-        ? `"project" is not an input of "${command.path.join(' ')}". ${PROJECT_FLAG_ADVICE}`
-        : undefined;
+    const name = command.path.join(' ');
+    if ('project' in input && 'dir' in fields && !('project' in fields)) {
+        return (
+            `"project" is not an input of "${name}". It is reserved for a Vendure Cloud or Console project. ` +
+            'Use the input "dir" to select the directory of the Vendure project.'
+        );
+    }
+    if (hasConsoleProjectAlias(command) && CONSOLE_PROJECT_ALIAS.field in input) {
+        return `"${CONSOLE_PROJECT_ALIAS.field}" is not an input of "${name}". Use the input "project" to name the Console Project.`;
+    }
+    return undefined;
+}
+
+/**
+ * The `project` that `--console-project` of `vendure console link` gives, or why it is refused:
+ * `--project` on the same command line has another value.
+ */
+export function readConsoleProjectAlias(
+    manifestCommand: ManifestCommand,
+    command: Command,
+): { project?: string; refused?: string } {
+    if (!hasConsoleProjectAlias(manifestCommand)) {
+        return {};
+    }
+    const { project, [CONSOLE_PROJECT_ALIAS.field]: alias } = command.opts<Record<string, string>>();
+    if (alias !== undefined && project !== undefined && alias !== project) {
+        return {
+            refused: `${CONSOLE_PROJECT_ALIAS.flag} is another name of --project, and the two have different values. Pass only --project.`,
+        };
+    }
+    return alias === undefined ? {} : { project: alias };
+}
+
+function hasConsoleProjectAlias(command: ManifestCommand): boolean {
+    return command.path.join(' ') === CONSOLE_PROJECT_ALIAS.command;
 }
 
 /**
@@ -76,6 +116,9 @@ export function commandOptions(command: ManifestCommand): Option[] {
     );
     return [
         ...fields,
+        ...(hasConsoleProjectAlias(command)
+            ? [new Option(`${CONSOLE_PROJECT_ALIAS.flag} <id|slug>`).hideHelp()]
+            : []),
         new Option('--json', 'Write one JSON document to stdout, and events to stderr'),
         new Option('--input <json|->', 'Pass the whole input as a JSON document'),
         // Only `json`, and `text` for the output a person reads, mean something. Any other value is

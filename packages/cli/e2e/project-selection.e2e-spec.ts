@@ -107,10 +107,13 @@ describe('selecting a project from a folder above it', () => {
 
             const flag = cli(['dev', '--project=apps/two', '--json'], root);
             const input = cli(['build', '--input', '{"project":"apps/two"}', '--json'], root);
-            for (const result of [flag, input]) {
+            for (const [result, text] of [
+                [flag, advice],
+                [input, 'Use the input "dir" to select the directory of the Vendure project.'],
+            ] as const) {
                 const { error } = JSON.parse(result.stdout);
                 expect(error.code).toBe('cli.usage');
-                expect(error.message).toContain(advice);
+                expect(error.message).toContain(text);
             }
             expect(existsSync(path.join(root, 'apps', 'two', 'dist'))).toBe(false);
         },

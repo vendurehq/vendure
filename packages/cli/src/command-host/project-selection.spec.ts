@@ -110,6 +110,16 @@ describe('readProjectSelection()', () => {
         expect(select(['schema', '--out', '--dir', 'x'], root)).toEqual({});
     });
 
+    it('reads --dir next to the hidden --console-project of console link', () => {
+        const dir = path.join(root, 'apps/server');
+        for (const args of [
+            ['--console-project', 'storefront', '--dir', dir],
+            ['--dir', dir, '--console-project', 'storefront'],
+        ]) {
+            expect(select(['console', 'link', ...args], root)).toEqual({ project: dir });
+        }
+    });
+
     it('never reads --project, which names a Cloud or Console project', () => {
         expect(select(['dev', '--project', 'apps/server'], root)).toEqual({});
         expect(select(['console', 'link', '--project', 'storefront', '--dir', 'x'], root)).toEqual({

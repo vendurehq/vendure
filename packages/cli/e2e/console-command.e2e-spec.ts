@@ -39,6 +39,34 @@ describe('CLI Console Command E2E', () => {
         expect(link.stdout).toContain('--project <id|slug>');
         expect(link.stdout).toContain('--organization');
         expect(link.stdout).toContain('--replace-link');
+        expect(link.stdout).not.toContain('--console-project');
+    });
+
+    // Vendure Console prints `npx @vendure/cli@latest console link --console-project <id>`.
+    it('takes --console-project of console link as a hidden alias of --project', async () => {
+        testProject = createTestProject('console-alias');
+        const link = async (...args: string[]) =>
+            envelopeOf(
+                (
+                    await testProject.runCliCommand(['console', 'link', ...args, '--json'], {
+                        expectError: true,
+                    })
+                ).stdout,
+            ).error;
+
+        // The check of `--project` for a directory runs before any request to Console.
+        expect((await link('--console-project', '.')).code).toBe('console.project-is-directory');
+        expect((await link('--console-project', '.', '--project', '.')).code).toBe(
+            'console.project-is-directory',
+        );
+        expect(await link('--console-project', 'one', '--project', 'two')).toMatchObject({
+            code: 'cli.usage',
+            message: expect.stringContaining('--console-project is another name of --project'),
+        });
+        expect(await link('--input', '{"consoleProject":"storefront"}')).toMatchObject({
+            code: 'cli.usage',
+            message: expect.stringContaining('Use the input "project"'),
+        });
     });
 
     it('reports an unlinked project without contacting Console', async () => {

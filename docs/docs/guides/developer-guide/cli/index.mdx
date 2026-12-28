@@ -1348,7 +1348,7 @@ load. In a monorepo, run a plugin command from inside the project that enables t
 
 A command with `requires: { projectInput: true }` must declare a `dir` field that names a Vendure project
 directory. The CLI runs the command in that project, but only after the plugin has loaded, so `dir` does not
-change which plugins load.
+change which plugins load. Without a `dir` field, the build of the manifest fails.
 
 A command with `requires: { auth: 'cloud' }` receives the credential the CLI found as
 `ctx.credential`, `{ source: 'stored-login' | 'environment', token }`. The token is a secret: never

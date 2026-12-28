@@ -233,8 +233,8 @@ export function readManifestFile(file: string): CommandManifest {
 /**
  * Merges the manifests of the packages in a project. It refuses a command path that two packages
  * declare, a path that starts with a reserved word, a field that uses a reserved name, two
- * fields of one command that share a short flag, and an error code that is not
- * `<namespace>.<kebab-name>`.
+ * fields of one command that share a short flag, an error code that is not
+ * `<namespace>.<kebab-name>`, and a command with `requires.projectInput` that has no `dir` input.
  */
 export function mergeManifests(manifests: CommandManifest[]): MergedManifestCommand[] {
     const merged: MergedManifestCommand[] = [];
@@ -268,6 +268,14 @@ export function mergeManifests(manifests: CommandManifest[]): MergedManifestComm
                 `${manifest.package} declares the command ${label}`,
                 manifest.package,
             );
+            // Without it, the host would run the command in the project of the working directory,
+            // whichever project the caller named in another field, such as `project`.
+            const fields = (command.input.properties ?? {}) as Record<string, unknown>;
+            if (command.requires?.projectInput && !('dir' in fields)) {
+                throw new Error(
+                    `${manifest.package} declares the command ${label} with requires.projectInput, but without the input "dir", which names the directory of the Vendure project`,
+                );
+            }
             merged.push({ ...command, source: manifest.package });
         }
         for (const extension of manifest.extensions ?? []) {
