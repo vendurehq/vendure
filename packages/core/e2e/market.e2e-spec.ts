@@ -143,8 +143,8 @@ const marketFragment = graphql(`
 
 const marketsDocument = graphql(
     `
-        query Markets($storeId: ID, $sellerId: ID, $options: MarketListOptions) {
-            markets(storeId: $storeId, sellerId: $sellerId, options: $options) {
+        query Markets($storeId: ID, $sellerId: ID, $allStores: Boolean, $options: MarketListOptions) {
+            markets(storeId: $storeId, sellerId: $sellerId, allStores: $allStores, options: $options) {
                 items {
                     ...MarketFields
                 }
@@ -167,8 +167,8 @@ async function marketCurrencyCodes(client: SimpleGraphQLClient) {
 
 // The fields of a Market which a Seller context reads, as the Dashboard's price list page does
 const sellerMarketsDocument = graphql(`
-    query SellerMarkets($storeId: ID, $sellerId: ID) {
-        markets(storeId: $storeId, sellerId: $sellerId) {
+    query SellerMarkets($storeId: ID, $sellerId: ID, $allStores: Boolean) {
+        markets(storeId: $storeId, sellerId: $sellerId, allStores: $allStores) {
             items {
                 id
                 storeId
@@ -620,6 +620,88 @@ describe('Markets', () => {
         });
     });
 
+    describe('with allStores', () => {
+        it('lists the Markets of every Store in a global context', async () => {
+            const { markets } = await adminClient.query(marketsDocument, {
+                allStores: true,
+                options: { sort: { code: 'ASC' } },
+            });
+            expect(markets.items.map(m => [m.code, m.storeId, m.isDefault])).toEqual([
+                ['at', euStore.storeId, false],
+                ['default-store', defaultStoreId, true],
+                ['eu-store', euStore.storeId, true],
+            ]);
+            expect(markets.totalItems).toBe(3);
+        });
+
+        it('filters, sorts and pages them as one list', async () => {
+            const { markets: page } = await adminClient.query(marketsDocument, {
+                allStores: true,
+                options: { sort: { code: 'DESC' }, skip: 1, take: 1 },
+            });
+            expect(page.items.map(m => m.code)).toEqual(['default-store']);
+            expect(page.totalItems).toBe(3);
+
+            const { markets: inEuro } = await adminClient.query(marketsDocument, {
+                allStores: true,
+                options: { filter: { currencyCode: { eq: CurrencyCode.EUR } }, take: 1 },
+            });
+            expect(inEuro.items).toHaveLength(1);
+            expect(inEuro.totalItems).toBe(2);
+        });
+
+        it('still needs a storeId in a global context without it, or when it is false', async () => {
+            for (const allStores of [undefined, null, false]) {
+                await expectRejects(
+                    () => adminClient.query(marketsDocument, { allStores }),
+                    'A Market belongs to a Store: pass a storeId in a global context',
+                );
+            }
+        });
+
+        it('lists only the Stores which the administrator covers', async () => {
+            const coverage = vi.spyOn(server.app.get(StoreService), 'getCoveredStoreIds');
+            try {
+                coverage.mockResolvedValueOnce([euStore.storeId.replace(/^T_/, '')]);
+                const { markets } = await adminClient.query(marketsDocument, { allStores: true });
+                expect(markets.items.map(m => m.id).sort()).toEqual(
+                    [atMarketId, euStore.defaultMarketId].sort(),
+                );
+                expect(markets.totalItems).toBe(2);
+                coverage.mockResolvedValueOnce([]);
+                const { markets: none } = await adminClient.query(marketsDocument, { allStores: true });
+                expect(none).toEqual({ items: [], totalItems: 0 });
+            } finally {
+                coverage.mockRestore();
+            }
+        });
+
+        it('lists only the Store of a Store context', async () => {
+            adminClient.setStoreHeader(euStore.storeId);
+            try {
+                const { markets } = await adminClient.query(marketsDocument, { allStores: true });
+                expect(markets.items.map(m => m.id).sort()).toEqual(
+                    [atMarketId, euStore.defaultMarketId].sort(),
+                );
+                expect(markets.totalItems).toBe(2);
+            } finally {
+                adminClient.setStoreHeader(undefined);
+            }
+        });
+
+        it('rejects a storeId, which contradicts it', async () => {
+            await expectRejects(
+                () => adminClient.query(marketsDocument, { allStores: true, storeId: euStore.storeId }),
+                'The arguments allStores and storeId contradict each other',
+            );
+            const { markets } = await adminClient.query(marketsDocument, {
+                allStores: false,
+                storeId: euStore.storeId,
+            });
+            expect(markets.totalItems).toBe(2);
+        });
+    });
+
     describe('Market resolution', () => {
         it("uses the Store's default Market without a Market header", async () => {
             shopClient.setSalesChannelToken(euStore.token);
@@ -699,6 +781,12 @@ describe('Markets', () => {
         it("lists the Markets of the context's Store", async () => {
             const { markets } = await adminClient.query(marketsDocument, {});
             expect(markets.items.map(m => m.id).sort()).toEqual([atMarketId, euStore.defaultMarketId].sort());
+        });
+
+        it('lists only them with allStores', async () => {
+            const { markets } = await adminClient.query(marketsDocument, { allStores: true });
+            expect(markets.items.map(m => m.id).sort()).toEqual([atMarketId, euStore.defaultMarketId].sort());
+            expect(markets.totalItems).toBe(2);
         });
 
         it("can't read a Market of another Store", async () => {
@@ -957,6 +1045,40 @@ describe('Markets', () => {
                 storeId: sellerStore.storeId,
             });
             expect(inSellerStore.items.map(m => m.id)).toEqual([sellerStore.defaultMarketId]);
+        });
+
+        it("gives a Seller's admin the same Markets with allStores", async () => {
+            await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
+            adminClient.setSellerHeader(sellerId);
+            const { markets } = await adminClient.query(sellerMarketsDocument, { sellerId, allStores: true });
+            expect(markets.items.map(m => m.id).sort()).toEqual(
+                [atMarketId, euStore.defaultMarketId, sellerStore.defaultMarketId].sort(),
+            );
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, { allStores: true }),
+                'You are not currently authorized to perform this action',
+            );
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, { sellerId: idleSellerId, allStores: true }),
+                'You are not currently authorized to perform this action',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(sellerMarketsDocument, {
+                        sellerId,
+                        storeId: sellerStore.storeId,
+                        allStores: true,
+                    }),
+                'The arguments allStores and storeId contradict each other',
+            );
+
+            // A global administrator who acts for the Seller is in its context too
+            await adminClient.asSuperAdmin();
+            adminClient.setSellerHeader(sellerId);
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, { allStores: true }),
+                'You are not currently authorized to perform this action',
+            );
         });
 
         it('offers no Store or global currencies in an implicit or explicit Seller context', async () => {
@@ -1957,6 +2079,14 @@ describe('marketCurrencyCodes', () => {
             () => marketCurrencyCodes(adminClient),
             'You are not currently authorized to perform this action',
         );
+    });
+
+    // Here, because the other describe has a second Store from the start
+    it('lists the Markets of the only Store with and without allStores', async () => {
+        await adminClient.asSuperAdmin();
+        const { markets } = await adminClient.query(marketsDocument, { allStores: true });
+        expect(markets.totalItems).toBe(1);
+        expect(markets).toEqual((await adminClient.query(marketsDocument, {})).markets);
     });
 
     it('includes non-default Markets in a single Store and ignores retained and migrated base prices', async () => {

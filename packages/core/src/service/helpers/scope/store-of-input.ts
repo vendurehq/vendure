@@ -9,6 +9,7 @@ import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Store } from '../../../entity/store/store.entity';
 import type { RoleService } from '../../services/role.service';
+import type { StoreService } from '../../services/store.service';
 
 /**
  * True if the context may read and write the rows of the Store: those of its own Store, or of any
@@ -44,6 +45,42 @@ export async function resolveStoreOfInput(
     }
     await connection.getEntityOrThrow(ctx, Store, storeId);
     return storeId;
+}
+
+/**
+ * The Stores which a list of rows of a Store takes: that of {@link resolveStoreOfInput}, or with
+ * `allStores` in a global context every Store which the active user covers. `undefined` stands for
+ * every Store, as in `StoreService.getCoveredStoreIds()`. A context which is not global never gets
+ * more Stores for `allStores`: it only has its own.
+ *
+ * @internal
+ */
+export async function resolveStoresOfListInput(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    storeService: StoreService,
+    input: { storeId?: ID | null; allStores?: boolean | null },
+    storeRequiredError: string,
+): Promise<ID[] | undefined> {
+    assertNotAllStoresOfOneStore(input);
+    if (input.allStores && ctx.isGlobal) {
+        return storeService.getCoveredStoreIds(ctx, { contextStoreOnly: true });
+    }
+    return [await resolveStoreOfInput(ctx, connection, input.storeId, storeRequiredError)];
+}
+
+/**
+ * Throws a {@link UserInputError} if the input of a list names one Store and asks for all of them.
+ *
+ * @internal
+ */
+export function assertNotAllStoresOfOneStore(input: {
+    storeId?: ID | null;
+    allStores?: boolean | null;
+}): void {
+    if (input.allStores && input.storeId != null) {
+        throw new UserInputError('error.all-stores-with-store-id');
+    }
 }
 
 /**

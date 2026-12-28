@@ -36,7 +36,11 @@ import {
     getCatalogLinkIds,
     removeCatalogLinks,
 } from '../helpers/scope/catalog-links';
-import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-input';
+import {
+    canAccessStore,
+    resolveStoreOfInput,
+    resolveStoresOfListInput,
+} from '../helpers/scope/store-of-input';
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -73,21 +77,26 @@ export class SalesChannelService {
     /**
      * @description
      * Returns the SalesChannels of a Store: the given Store in a global context, and otherwise the
-     * context's Store. The arguments are in the order of `MarketService.findAll()`.
+     * context's Store. With `allStores`, a global context gets the SalesChannels of every Store
+     * which the active user covers (see {@link StoreService}.getCoveredStoreIds()) in one list. It
+     * has no effect in another context, and fails with a `UserInputError` together with a
+     * `storeId`. The arguments are in the order of `MarketService.findAll()`.
      */
     async findAll(
         ctx: RequestContext,
         storeId?: ID | null,
         options?: ListQueryOptions<SalesChannel>,
         relations?: RelationPaths<SalesChannel>,
+        { allStores }: { allStores?: boolean | null } = {},
     ): Promise<PaginatedList<SalesChannel>> {
-        const id = await resolveStoreOfInput(
+        const storeIds = await resolveStoresOfListInput(
             ctx,
             this.connection,
-            storeId,
+            this.storeService,
+            { storeId, allStores },
             'error.sales-channel-store-required',
         );
-        return this.findByStore(ctx, id, options, relations);
+        return this.findInStores(ctx, storeIds, options, relations);
     }
 
     /**
@@ -104,14 +113,7 @@ export class SalesChannelService {
         options?: ListQueryOptions<SalesChannel>,
         relations?: RelationPaths<SalesChannel>,
     ): Promise<PaginatedList<SalesChannel>> {
-        return this.listQueryBuilder
-            .build(SalesChannel, options, {
-                ctx,
-                relations: relations ?? ['defaultMarket'],
-                where: { storeId },
-            })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({ items, totalItems }));
+        return this.findInStores(ctx, [storeId], options, relations);
     }
 
     /**
@@ -428,6 +430,23 @@ export class SalesChannelService {
                 input.stockLocationIds,
             );
         }
+    }
+
+    /** The SalesChannels of the given Stores, or of every Store without them. */
+    private async findInStores(
+        ctx: RequestContext,
+        storeIds: ID[] | undefined,
+        options?: ListQueryOptions<SalesChannel>,
+        relations?: RelationPaths<SalesChannel>,
+    ): Promise<PaginatedList<SalesChannel>> {
+        const [items, totalItems] = await this.listQueryBuilder
+            .build(SalesChannel, options, {
+                ctx,
+                relations: relations ?? ['defaultMarket'],
+                where: storeIds && { storeId: In(storeIds) },
+            })
+            .getManyAndCount();
+        return { items, totalItems };
     }
 
     private async getMarketsOfStore(ctx: RequestContext, storeId: ID, ids: ID[]): Promise<Market[]> {

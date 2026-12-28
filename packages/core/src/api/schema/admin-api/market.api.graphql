@@ -17,6 +17,11 @@ type Query {
         and the Store header does not narrow its Markets: only the storeId argument does.
         """
         sellerId: ID
+        """
+        In a global context, lists the Markets of every Store the administrator covers. In any other
+        context it has no effect, and it can't be combined with a storeId. Since 4.0.0
+        """
+        allStores: Boolean
         options: MarketListOptions
     ): MarketList!
     """

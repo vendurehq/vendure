@@ -7850,6 +7850,7 @@ export type QueryMarketArgs = {
 
 
 export type QueryMarketsArgs = {
+  allStores?: InputMaybe<Scalars['Boolean']['input']>;
   options?: InputMaybe<MarketListOptions>;
   sellerId?: InputMaybe<Scalars['ID']['input']>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
@@ -8010,6 +8011,7 @@ export type QuerySalesChannelArgs = {
 
 
 export type QuerySalesChannelsArgs = {
+  allStores?: InputMaybe<Scalars['Boolean']['input']>;
   options?: InputMaybe<SalesChannelListOptions>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
