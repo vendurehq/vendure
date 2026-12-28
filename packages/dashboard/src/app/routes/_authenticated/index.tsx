@@ -2,7 +2,7 @@ import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
-import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -44,6 +44,7 @@ import {
     FullWidthPageBlock,
     Page,
     PageActionBar,
+    PageBlock,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -68,6 +69,7 @@ import { ALL_STORES_SEARCH, getStoreSearch, validateStoreSearch } from '../../co
 
 import { canPickHomeStore, resolveHomeScope } from './components/home-store.js';
 import { SetupChecklist, useLateFindingsToast, useSetupChecklist } from './components/setup-checklist.js';
+import { StoreOverviewTable } from './components/store-overview-table.js';
 
 // `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
 const homeSearchSchema = z.object({
@@ -75,7 +77,7 @@ const homeSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/_authenticated/')({
-    // `?store=` names the Store which Home shows, as its Store select sets it
+    // `?store=` names the Store which Home shows, as its table of Stores sets it
     validateSearch: (search: Record<string, unknown>) => ({
         ...homeSearchSchema.parse(search),
         ...validateStoreSearch(search),
@@ -459,20 +461,12 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
 
     const isMobile = useIsMobile();
-    const { scope, coverage, setScope } = useScope();
+    const { store, coverage } = useScope();
     const storeCount = useStoreCount();
+    const storeCodeLabel = useStoreCodeLabel();
+    const hasSeveralStores = canPickHomeStore({ scope: dashboardScope, coverage, storeCount });
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
-        ...(canPickHomeStore({ coverage, storeCount })
-            ? [
-                  <ActionBarItem key="store-picker" itemId="store-picker">
-                      <StoreSelector
-                          value={scope?.kind === 'STORE' ? scope.storeId : undefined}
-                          onChange={storeId => setScope({ kind: 'STORE', storeId })}
-                      />
-                  </ActionBarItem>,
-              ]
-            : []),
         <ActionBarItem key="date-range-picker" itemId="date-range-picker">
             <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
         </ActionBarItem>,
@@ -593,6 +587,22 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                 >
                     <PageLayout>
                         {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
+                        {hasSeveralStores && (
+                            <PageBlock
+                                key="home-stores"
+                                column="full"
+                                blockId="stores"
+                                title={<Trans>Stores at a glance</Trans>}
+                                description={
+                                    <Trans>
+                                        Each Store reports in its own currency. Select one to see its trend
+                                        below.
+                                    </Trans>
+                                }
+                            >
+                                <StoreOverviewTable dateRange={dateRange} />
+                            </PageBlock>
+                        )}
                         {setupChecklist.visible && !setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
                                 <SetupChecklist state={setupChecklist} dashboardScope={dashboardScope} />
@@ -601,6 +611,15 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
                         <FullWidthPageBlock key="home-widgets" blockId="widgets">
                             {/* The mobile action bar shows only its last item, so the filters get their own row. */}
                             {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
+                            {/* The widgets don't name the Store they show */}
+                            {hasSeveralStores && store && (
+                                <h2 className="mb-3 text-style-section-title" data-testid="home-store">
+                                    {storeCodeLabel(store.code)}{' '}
+                                    <span className="text-muted-foreground">
+                                        {store.defaultMarket.currencyCode}
+                                    </span>
+                                </h2>
+                            )}
                             <div className="w-full">
                                 {!isInitialized ? null : widgets.length > 0 ? (
                                     <WidgetFiltersProvider filters={{ dateRange, filters: filterValues }}>

@@ -108,7 +108,7 @@ export class StoreSummariesService {
             totals.set(String(storeId), store);
         }
         for (const { revenue } of totals.values()) {
-            revenue.sort((a, b) => b.totalWithTax - a.totalWithTax);
+            revenue.sort((a, b) => a.currencyCode.localeCompare(b.currencyCode));
         }
         return totals;
     }
