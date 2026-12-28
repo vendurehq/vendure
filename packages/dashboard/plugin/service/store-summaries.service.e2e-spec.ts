@@ -1,16 +1,17 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, ID, LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ID, LanguageCode, OrderType, Permission } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     CustomerPool,
     mergeConfig,
     Order,
     RequestContext,
     Store,
-    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import gql from 'graphql-tag';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DashboardPlugin } from '../dashboard.plugin.js';
 import type { DashboardStoreSummary } from '../types.js';
@@ -18,7 +19,9 @@ import type { DashboardStoreSummary } from '../types.js';
 import { StoreSummariesService } from './store-summaries.service.js';
 
 describe('Dashboard Store summaries', () => {
-    const { server } = createTestEnvironment(mergeConfig(testConfig(), { plugins: [DashboardPlugin] }));
+    const { server, adminClient } = createTestEnvironment(
+        mergeConfig(testConfig(), { plugins: [DashboardPlugin] }),
+    );
     const period = {
         startDate: new Date(2026, 6, 14, 12).toISOString(),
         endDate: new Date(2026, 6, 16, 12).toISOString(),
@@ -67,8 +70,6 @@ describe('Dashboard Store summaries', () => {
             ]);
     }, TEST_SETUP_TIMEOUT_MS);
 
-    afterEach(() => vi.restoreAllMocks());
-
     afterAll(async () => {
         await server.destroy();
     });
@@ -101,19 +102,97 @@ describe('Dashboard Store summaries', () => {
         ]);
     });
 
-    it('leaves out the Stores in which the user cannot read orders', async () => {
-        const storeService = server.app.get(StoreService);
-        const covered = vi.spyOn(storeService, 'getCoveredStoreIds').mockResolvedValue([first.id]);
-        expect((await service.getSummaries(ctx, period)).map(s => s.store.code)).toEqual([first.code]);
-        expect(
-            (await service.getSummaries(ctx, { ...period, storeIds: [second.id, first.id] })).map(
-                s => s.store.code,
-            ),
-        ).toEqual([first.code]);
-        expect(covered).toHaveBeenCalledWith(ctx, { permissions: ['ReadOrder'] });
+    // More Stores than one page of a list can have
+    it('does not depend on the page size limit of the Admin API', async () => {
+        const { apiOptions } = server.app.get(ConfigService);
+        const limit = apiOptions.adminListQueryLimit;
+        apiOptions.adminListQueryLimit = 1;
+        try {
+            const storeIds = [first.id, second.id, quiet.id];
+            expect(await service.getSummaries(ctx, { ...period, storeIds })).toHaveLength(3);
+            expect(await service.getSummaries(ctx, period)).toHaveLength(2);
+        } finally {
+            apiOptions.adminListQueryLimit = limit;
+        }
+    });
 
-        covered.mockResolvedValue([]);
-        expect(await service.getSummaries(ctx, period)).toEqual([]);
+    describe('Admin API', () => {
+        const password = 'test-password';
+
+        async function getStoreCodes(storeIds?: string[]): Promise<string[]> {
+            const { dashboardStoreSummaries } = await adminClient.query(storeSummariesDocument, {
+                input: { ...period, storeIds },
+            });
+            return dashboardStoreSummaries.map(({ store }: { store: Store }) => store.code);
+        }
+
+        /** Signs in as a new administrator with the permission in that Store only. */
+        async function signInWith(permission: Permission, storeId: string) {
+            await adminClient.asSuperAdmin();
+            const code = `${permission}-in-${storeId}`;
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: { code, description: '', permissions: [permission] },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Store',
+                    lastName: 'Admin',
+                    emailAddress: `${code}@test.com`,
+                    password,
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: 'STORE', storeId } }],
+                },
+            });
+            await adminClient.asUserWithCredentials(`${code}@test.com`, password);
+        }
+
+        let ids: Record<string, string>;
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            const { stores } = await adminClient.query(storesDocument);
+            ids = Object.fromEntries(
+                stores.items.map(({ id, code }: { id: string; code: string }) => [code, id]),
+            );
+        });
+
+        it('returns the orders of every Store to a superadmin', async () => {
+            await adminClient.asSuperAdmin();
+            const { dashboardStoreSummaries } = await adminClient.query(storeSummariesDocument, {
+                input: period,
+            });
+            expect(dashboardStoreSummaries).toEqual([
+                {
+                    store: { id: ids.second, code: 'second' },
+                    orderCount: 3,
+                    revenue: [
+                        { currencyCode: 'CHF', totalWithTax: 9000 },
+                        { currencyCode: 'EUR', totalWithTax: 1200 },
+                    ],
+                },
+                {
+                    store: { id: ids[first.code], code: first.code },
+                    orderCount: 1,
+                    revenue: [{ currencyCode: 'USD', totalWithTax: 1000 }],
+                },
+            ]);
+        });
+
+        it('leaves out the Stores in which the administrator cannot read orders', async () => {
+            await signInWith(Permission.ReadOrder, ids[first.code]);
+            expect(await getStoreCodes()).toEqual([first.code]);
+            expect(await getStoreCodes([ids.second, ids[first.code]])).toEqual([first.code]);
+        });
+
+        it('returns nothing to an administrator who cannot read orders', async () => {
+            await signInWith(Permission.ReadCatalog, ids[first.code]);
+            expect(await getStoreCodes()).toEqual([]);
+            expect(await getStoreCodes([ids[first.code]])).toEqual([]);
+        });
+
+        it('refuses a request without a session', async () => {
+            await adminClient.asAnonymousUser();
+            await expect(getStoreCodes()).rejects.toThrow('You are not currently authorized');
+        });
     });
 });
 
@@ -147,3 +226,46 @@ function createOrder(
         type,
     });
 }
+
+const storesDocument = gql`
+    query {
+        stores {
+            items {
+                id
+                code
+            }
+        }
+    }
+`;
+
+const storeSummariesDocument = gql`
+    query ($input: DashboardStoreSummariesInput!) {
+        dashboardStoreSummaries(input: $input) {
+            store {
+                id
+                code
+            }
+            orderCount
+            revenue {
+                currencyCode
+                totalWithTax
+            }
+        }
+    }
+`;
+
+const createRoleDocument = gql`
+    mutation ($input: CreateRoleInput!) {
+        createRole(input: $input) {
+            id
+        }
+    }
+`;
+
+const createAdministratorDocument = gql`
+    mutation ($input: CreateAdministratorInput!) {
+        createAdministrator(input: $input) {
+            id
+        }
+    }
+`;

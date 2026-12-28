@@ -5,6 +5,7 @@ import {
     ID,
     Order,
     RequestContext,
+    Store,
     StoreService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -64,10 +65,12 @@ export class StoreSummariesService {
         if (listedIds.length === 0) {
             return [];
         }
-        const { items: stores } = await this.storeService.findAll(ctx, {
-            filter: { id: { in: listedIds } },
-            take: listedIds.length,
-        });
+        // Not a list query, whose `take` has a limit that depends on the configuration
+        const stores = await this.connection
+            .getRepository(ctx, Store)
+            .createQueryBuilder('store')
+            .where('store.id IN (:...listedIds)', { listedIds })
+            .getMany();
         return listedIds.flatMap(id => {
             const store = stores.find(s => String(s.id) === id);
             return store ? { store, ...(totals.get(id) ?? { orderCount: 0, revenue: [] }) } : [];
