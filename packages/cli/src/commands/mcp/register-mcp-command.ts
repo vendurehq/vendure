@@ -1,5 +1,6 @@
 import { Command, Option } from 'commander';
 
+import { explainProjectFlag, PROJECT_DIR_FLAG } from '../../command-host/command-flags.js';
 import { runCliCommand } from '../../shared/cli-command-exit.js';
 
 /**
@@ -8,12 +9,13 @@ import { runCliCommand } from '../../shared/cli-command-exit.js';
  * envelope.
  */
 export function registerMcpCommand(program: Command): void {
-    program
-        .command('mcp')
+    const command = program.command('mcp');
+    command
+        .configureOutput({ outputError: (text, write) => write(explainProjectFlag(command, text)) })
         .description('Run the Developer MCP server over stdio')
         .addOption(
             new Option(
-                '--project <dir>',
+                `${PROJECT_DIR_FLAG} <dir>`,
                 'The Vendure project directory. By default it is found by walking up from the current directory',
             ),
         )
@@ -23,7 +25,7 @@ export function registerMcpCommand(program: Command): void {
                 'discovery (default) offers search and one executor per behavior, direct lists every command',
             ).default('discovery'),
         )
-        .action(async (options: { project?: string; mode?: string }) => {
+        .action(async (options: { dir?: string; mode?: string }) => {
             let exitCode: number;
             try {
                 exitCode = await runCliCommand(async () => {

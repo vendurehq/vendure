@@ -24,6 +24,11 @@ Headless e-commerce framework. Nx monorepo with fixed versioning.
 - New plugin package: `bunx nx g ./tools/nx-plugin:package <name>-plugin`.
 - A new package need not end in `-plugin`. `@vendure/email` replaces `@vendure/email-plugin` and keeps the plain name, so the two can be installed side by side. `@vendure/email-plugin` is deprecated, and both packages export a class named `EmailPlugin`: new code imports it from `@vendure/email`.
 
+## CLI options
+
+- `--dir <dir>` (input field `dir`) selects the directory of the Vendure project, on every command of `@vendure/cli`. Never name that option `--project`: it is reserved for a Vendure Cloud or Console project, by id or slug, and `@vendure/cloud` uses it. The reason is at `PROJECT_DIR_FLAG` in `packages/cli/src/command-host/command-flags.ts`, and `project-dir-option.spec.ts` next to it checks every command.
+- `--out` names where a command writes its output, and `--config` names the config file.
+
 ## Testing
 
 - **E2E cache**: Seed data gets cached in `packages/<name>/e2e/__data__/`. To reset after a schema change, delete the cached DBs — `rm -f e2e/__data__/*.sqlite`.

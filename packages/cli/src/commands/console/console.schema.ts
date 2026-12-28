@@ -1,11 +1,9 @@
 import { z } from 'zod';
 
-const project = z
+const dir = z
     .string()
     .optional()
-    .describe(
-        'The Vendure project directory, not a Console Project. Without it, the project is found from the working directory',
-    );
+    .describe('The Vendure project directory. Without it, the project is found from the working directory');
 
 const named = z.object({ id: z.string(), name: z.string() });
 
@@ -26,8 +24,8 @@ const linkOutput = z.object({
 
 export const link = {
     input: z.object({
-        project,
-        consoleProject: z
+        dir,
+        project: z
             .string()
             .optional()
             .describe(
@@ -72,7 +70,7 @@ const statusOutput = z.union([
 ]);
 
 export const status = {
-    input: z.object({ project }),
+    input: z.object({ dir }),
     output: statusOutput,
 };
 
@@ -84,9 +82,9 @@ const unlinkOutput = z.object({
 });
 
 export const unlink = {
-    input: z.object({ project }),
+    input: z.object({ dir }),
     output: unlinkOutput,
 };
 
-export type ProjectInput = z.infer<typeof unlink.input>;
+export type DirInput = z.infer<typeof unlink.input>;
 export type UnlinkOutput = z.infer<typeof unlinkOutput>;

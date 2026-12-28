@@ -1,3 +1,3 @@
 export async function run(input) {
-    return { project: input.project, config: input.config };
+    return { project: input.project, dir: input.dir, config: input.config };
 }

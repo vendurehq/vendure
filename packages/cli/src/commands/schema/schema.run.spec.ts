@@ -231,10 +231,10 @@ describe('vendure schema in a monorepo', () => {
         return seen;
     }
 
-    it('runs in the project that --project selects, and writes the schema to its directory by default', async () => {
+    it('runs in the project that --dir selects, and writes the schema to its directory by default', async () => {
         const seen = recordWorkingDirectory();
 
-        await generateSchema({ api: 'admin', project: 'apps/other' });
+        await generateSchema({ api: 'admin', dir: 'apps/other' });
 
         expect(seen.cwd).toBe(path.join(root, 'apps/other'));
         expect(process.cwd()).toBe(root);
@@ -269,7 +269,7 @@ describe('vendure schema in a monorepo', () => {
         );
     });
 
-    it('names --project when several projects are found and none is selected', async () => {
+    it('names --dir when several projects are found and none is selected', async () => {
         const seen = recordWorkingDirectory();
 
         const result = await generateSchema({ api: 'admin' });
@@ -277,20 +277,18 @@ describe('vendure schema in a monorepo', () => {
         expect(result.exitCode).toBe(1);
         expect(result.envelope.error).toMatchObject({
             code: 'project.invalid',
-            message: expect.stringMatching(
-                /Multiple Vendure projects found .*Use --project <dir> to select one/,
-            ),
+            message: expect.stringMatching(/Multiple Vendure projects found .*Use --dir <dir> to select one/),
         });
         expect(seen.cwd).toBeUndefined();
         expect(process.cwd()).toBe(root);
     });
 
-    it('reports a --project that is not a Vendure project', async () => {
-        const result = await generateSchema({ api: 'admin', project: 'apps' });
+    it('reports a --dir that is not a Vendure project', async () => {
+        const result = await generateSchema({ api: 'admin', dir: 'apps' });
 
         expect(result.envelope.error).toMatchObject({
             code: 'project.invalid',
-            message: expect.stringContaining('Invalid --project directory'),
+            message: expect.stringContaining('Invalid --dir directory'),
         });
     });
 });

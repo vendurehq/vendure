@@ -396,11 +396,11 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
         });
     });
 
-    // OSS-2119: `--project` of a plugin command is an option of that command, such as the slug of a
-    // Cloud project. It does not select the directory whose plugins load.
-    describe('a plugin command with its own --project and --config', () => {
-        const FLAGS = ['--project', 'my-shop', '--config', 'production'];
-        const OUTPUT = { project: 'my-shop', config: 'production' };
+    // OSS-2119: `--project`, `--dir` and `--config` of a plugin command are options of that command,
+    // such as the slug of a Cloud project. They do not select the project whose plugins load.
+    describe('a plugin command with its own --project, --dir and --config', () => {
+        const FLAGS = ['--project', 'my-shop', '--dir', 'dist', '--config', 'production'];
+        const OUTPUT = { project: 'my-shop', dir: 'dist', config: 'production' };
 
         it('gets the values, and the plugins of the working directory load', async () => {
             const p = projectWith(['cloud-cli-plugin']);
@@ -433,7 +433,7 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toContain('1 package provides CLI commands');
             expect(result.stderr).toContain('It is provided by @vendure-e2e/cloud-cli-plugin');
-            expect(result.stderr).not.toContain('Invalid --project directory');
+            expect(result.stderr).not.toContain('Invalid --dir directory');
         });
     });
 

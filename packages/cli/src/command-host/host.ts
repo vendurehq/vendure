@@ -567,7 +567,7 @@ export async function executeCommand(
     try {
         const commandName = def.path.join(' ');
         // The one place that selects the project of a command. A command with `requires.projectInput`
-        // runs in the project its `project` input names, or else the project its `config` file
+        // runs in the project its `dir` input names, or else the project its `config` file
         // belongs to, or else the project found from the working directory: `ctx.cwd` is that
         // project's directory, and so is the process working directory while it runs, because the
         // config and the code it loads may resolve paths from it. The paths the caller gave, such as
@@ -579,9 +579,9 @@ export async function executeCommand(
         // Developer MCP server takes the exact directory of the project it serves.
         if (def.requires?.projectInput) {
             const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
-            const selected = text(rawInput.project) ?? text(rawInput.config);
+            const selected = text(rawInput.dir) ?? text(rawInput.config);
             const found = resolveProjectRoot(env.cwd, {
-                project: text(rawInput.project),
+                project: text(rawInput.dir),
                 config: text(rawInput.config),
             });
             if (found.kind === 'invalid' || found.kind === 'ambiguous') {

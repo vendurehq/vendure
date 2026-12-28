@@ -661,10 +661,10 @@ export interface CommandDefinition {
         /** The host refuses to run the command outside a Vendure project. */
         project?: boolean;
         /**
-         * The command takes a `project` input that names the Vendure project to work on. The host
+         * The command takes a `dir` input that names the Vendure project to work on. The host
          * runs the command in that project, so `ctx.cwd` is its directory, and resolves the path
          * inputs `config`, `out` and `decisions` against the directory the CLI was started in. The
-         * command must declare the `project` input.
+         * command must declare the `dir` input.
          *
          * @since 4.0.0
          */

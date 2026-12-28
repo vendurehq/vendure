@@ -170,7 +170,7 @@ describe('Project Link Manifest', () => {
         vendureProject(path.join(workspace, 'server'));
 
         expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
-            'Found a Vendure project in `server`. Run the command there, or pass `server` as project.',
+            'Found a Vendure project in `server`. Run the command there, or pass `server` as dir.',
         );
     });
 
@@ -193,13 +193,13 @@ describe('Project Link Manifest', () => {
         );
     });
 
-    it('names the project option when the directory has no candidate', () => {
+    it('names the dir option when the directory has no candidate', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
         fs.ensureDirSync(path.join(workspace, 'docs'));
 
         expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
-            /^Could not find a Vendure project\. Run this command from a project that depends on @vendure\/core, or pass its path as project\.$/,
+            /^Could not find a Vendure project\. Run this command from a project that depends on @vendure\/core, or pass its path as dir\.$/,
         );
     });
 

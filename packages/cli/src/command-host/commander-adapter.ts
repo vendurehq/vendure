@@ -13,7 +13,7 @@ import { describeAccount, renewCredential, requireCredential } from '../auth/cre
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
-import { fieldFlags, HOST_FLAGS } from './command-flags.js';
+import { explainProjectFlag, fieldFlags, HOST_FLAGS, misplacedProjectInput } from './command-flags.js';
 import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
@@ -290,6 +290,7 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
     );
 
     command.configureOutput({
+        outputError: (text, write) => write(explainProjectFlag(command, text)),
         writeErr: text => {
             if (!jsonRequested(process.argv)) {
                 process.stderr.write(text);
@@ -300,7 +301,8 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         const passThrough =
             error.exitCode === 0 || error.code === 'commander.help' || error.code === 'commander.version';
         if (jsonRequested(process.argv) && !passThrough) {
-            stop(errorResult(hostErrors.usage, { message: error.message.replace(/^error: /, '') }));
+            const message = explainProjectFlag(command, error.message).replace(/^error: /, '');
+            stop(errorResult(hostErrors.usage, { message }));
         }
         process.exit(error.exitCode);
     });
@@ -439,6 +441,12 @@ async function runLeaf(
         }
     } catch (e) {
         return finish(errorResult(hostErrors.inputUnreadable, { reason: (e as Error).message }));
+    }
+    if (manifestCommand.source === CORE_SOURCE) {
+        const misplaced = misplacedProjectInput(manifestCommand, input);
+        if (misplaced) {
+            return finish(errorResult(hostErrors.usage, { message: misplaced }));
+        }
     }
     Object.assign(input, collectFlagInput(command, properties, positionalValues));
 

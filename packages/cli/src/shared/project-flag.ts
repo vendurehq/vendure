@@ -2,36 +2,33 @@ import type { JsonSchema } from '@vendure/common/lib/command';
 import type { ManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
 
-import { fieldFlags, HOST_FLAGS } from '../command-host/command-flags.js';
+import { fieldFlags, HOST_FLAGS, PROJECT_DIR_FLAG } from '../command-host/command-flags.js';
 import { kebab } from '../command-host/naming.js';
 import { registerMcpCommand } from '../commands/mcp/register-mcp-command.js';
 
 import { resolveProjectRoot } from './project-root.js';
 
-/** The option that selects the Vendure project of every command of the CLI that takes one. */
-export const PROJECT_FLAG = '--project';
-
 /**
- * The command-line arguments that pass a `project` given as input, so a process started with the
+ * The command-line arguments that pass a `dir` given as input, so a process started with the
  * input on stdin, such as a Developer MCP tool call, loads the plugins of the same project. Empty
- * without a `project`. Every command with a `project` input has the `--project` option. For a plugin
+ * without a `dir`. Every command with a `dir` input has the `--dir` option. For a plugin
  * command it selects no project, and only repeats the value of the input.
  */
 export function projectArgs(input: Record<string, unknown>): string[] {
-    return typeof input.project === 'string' && input.project.trim() ? [PROJECT_FLAG, input.project] : [];
+    return typeof input.dir === 'string' && input.dir.trim() ? [PROJECT_DIR_FLAG, input.dir] : [];
 }
 
 /**
  * The project whose plugins load, read from the command line before any plugin loads. It is the
- * directory of `--project`, or else the project that the file of `--config` belongs to. The plugins
+ * directory of `--dir`, or else the project that the file of `--config` belongs to. The plugins
  * of the working directory's project load when neither names a project.
  *
  * Only an option that a command of the CLI itself declares is read, so `coreCommands` are the
  * commands of the CLI's own manifest. In a command of a plugin, or one the CLI does not know,
- * `--project` can mean something else, such as the slug of a Vendure Cloud project, and belongs to
- * that command alone. The same is true for an option that a plugin's extension adds to a command.
+ * `--dir` and `--config` can mean something else, such as an output directory, and belong to that
+ * command alone. The same is true for an option that a plugin's extension adds to a command.
  *
- * It does not check `--project`: an invalid directory is reported when the plugins load, and by
+ * It does not check `--dir`: an invalid directory is reported when the plugins load, and by
  * the command. A value that is missing is left to the full parse of the command line, which
  * reports it once.
  */
@@ -64,7 +61,7 @@ export function readProjectSelection(
         parsed
             .map((entry): unknown => entry.getOptionValue(name))
             .find((value): value is string => typeof value === 'string');
-    const project = read('project');
+    const project = read('dir');
     const config = read('config');
     if (project !== undefined || config === undefined) {
         return { project };
@@ -81,8 +78,8 @@ function childOf(command: Command, name: string | undefined): Command | undefine
 function coreCommandLine(coreCommands: readonly ManifestCommand[]): Command {
     // Set before any command is added, because Commander copies both into each one.
     const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
-    // The options before the name of a command. `vendure --project <dir> --help` lists the commands
-    // of that project. The full parse refuses `--project` before the name of a command.
+    // The options before the name of a command. `vendure --dir <dir> --help` lists the commands
+    // of that project. The full parse refuses `--dir` before the name of a command.
     withProjectOptions(program).passThroughOptions();
     program.helpOption(false).option('-h, --help').option('-V, --version');
     // Commander's own `help`, which no plugin may declare.
@@ -111,5 +108,5 @@ function coreCommandLine(coreCommands: readonly ManifestCommand[]): Command {
 }
 
 function withProjectOptions(command: Command): Command {
-    return command.option(`${PROJECT_FLAG} <dir>`).option('--config <path>');
+    return command.option(`${PROJECT_DIR_FLAG} <dir>`).option('--config <path>');
 }
