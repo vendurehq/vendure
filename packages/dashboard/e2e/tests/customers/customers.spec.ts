@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { createBackToListSuite, deleteCustomer } from '../../utils/back-to-list-suite.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
@@ -24,6 +25,21 @@ createCrudTestSuite({
     ],
     searchTerm: 'TestCustomer',
     updateFields: [{ label: 'Last name', value: 'TestCustomerUpdated' }],
+});
+
+createBackToListSuite({
+    title: 'Customers',
+    path: '/customers',
+    searchPlaceholder: 'Search customers...',
+    query: 'GetCustomerList',
+    search: {
+        sort: 'emailAddress',
+        filters: JSON.stringify([{ id: 'emailAddress', value: { contains: '@example.com' } }]),
+    },
+    detailPath: /\/customers\/[^/]+$/,
+    permissions: ['ReadCustomer'],
+    create: async (_, customerId) => customerId,
+    remove: deleteCustomer,
 });
 
 // #5080 - a whitespace-only first name must be rejected by the form instead of being saved
@@ -139,6 +155,8 @@ test('should show new history entries after updating the customer', async ({ pag
                 emailAddress: `history-refresh-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     const customerId = result.createCustomer.id;
     expect(customerId).toBeTruthy();
@@ -174,6 +192,8 @@ test('should report a missing password inline, then verify the account', async (
                 emailAddress: `verify-dialog-test-${Date.now()}@example.com`,
             },
         },
+        // With a second customer pool, only the Store tells which pool to use
+        DEFAULT_STORE_SALES_CHANNEL_TOKEN,
     );
     expect(result.createCustomer.__typename).toBe('Customer');
     const customerId = result.createCustomer.id;
@@ -255,6 +275,8 @@ test.describe('Address form country dropdown', () => {
                     emailAddress: `country-${name.toLowerCase()}-${suffix}@example.com`,
                 },
             },
+            // With a second customer pool, only the Store tells which pool to use
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
         );
         if (!('id' in customerResult.createCustomer)) {
             throw new Error(customerResult.createCustomer.message);

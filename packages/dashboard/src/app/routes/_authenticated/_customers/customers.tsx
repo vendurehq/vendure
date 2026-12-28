@@ -45,6 +45,8 @@ function CustomerListPage() {
                     : {};
             }}
             route={Route}
+            // Users search for names, email addresses and phone numbers, so not in the URL
+            restoreOnBack={{ searchInUrl: false }}
             customizeColumns={{
                 emailAddress: {
                     meta: { width: '15rem' },

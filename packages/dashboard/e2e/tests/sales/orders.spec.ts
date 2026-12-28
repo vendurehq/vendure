@@ -4,6 +4,7 @@ import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } fro
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { createBackToListSuite } from '../../utils/back-to-list-suite.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
@@ -23,6 +24,38 @@ function mutationResponse(page: Page, name: string) {
             (resp.request().postData() ?? '').includes(`mutation ${name}(`),
     );
 }
+
+// The route of an order redirects to the page of the draft
+createBackToListSuite({
+    title: 'Orders',
+    path: '/orders',
+    searchPlaceholder: 'Search orders...',
+    query: 'GetOrders',
+    search: { sort: 'code', filters: JSON.stringify([{ id: 'state', value: ['Draft'] }]) },
+    detailPath: /\/orders\/draft\/[^/]+$/,
+    permissions: ['ReadOrder', 'ReadCustomer'],
+    create: async (fixtures, customerId) => {
+        const { createDraftOrder } = await fixtures.gql(
+            `mutation { createDraftOrder { id } }`,
+            undefined,
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        );
+        await fixtures.gql(
+            `mutation ($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) { __typename }
+            }`,
+            { orderId: createDraftOrder.id, customerId },
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        );
+        return createDraftOrder.id;
+    },
+    remove: (fixtures, id) =>
+        fixtures.gql(
+            `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
+            { id },
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        ),
+});
 
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an

@@ -8,15 +8,18 @@ import { getObjectPathToPaginatedList } from '@/vdb/framework/document-introspec
 import { useListQueryFields } from '@/vdb/framework/document-introspection/hooks.js';
 import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
+import { checkSession } from '@/vdb/framework/page/session-check.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useRestoreRowFocus } from '@/vdb/hooks/use-restore-row-focus.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
+import { getApiErrorCode } from '@/vdb/utils/api-error.js';
+import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { Trans } from '@lingui/react/macro';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnFiltersState, ColumnSort, SortingState, Table } from '@tanstack/react-table';
 import { ColumnDef, Row, TableOptions, VisibilityState } from '@tanstack/table-core';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -496,6 +499,46 @@ export interface PaginatedListDataTableProps<
 
 export const PaginatedListDataTableKey = 'PaginatedListDataTable';
 
+/** Names the list and the scope of a query, whatever page, filters and columns it asks for. */
+interface RowsMeta extends Record<string, unknown> {
+    rowsScopeKey: string;
+    /** The path of the list in the Admin API, such as `orders`. */
+    listPath: string;
+}
+
+/**
+ * Removes the cached rows of lists with a `rowsScope`, so that no page of these lists shows them again.
+ * With `refused`, only those of that list in that scope go, for each filter and column selection. A late
+ * answer to a query that is removed here changes nothing.
+ */
+function forgetRows(queryClient: QueryClient, refused?: RowsMeta) {
+    const queryCache = queryClient.getQueryCache();
+    for (const query of queryCache.findAll({ queryKey: [PaginatedListDataTableKey] })) {
+        const meta = query.meta as RowsMeta | undefined;
+        if (!meta?.rowsScopeKey) {
+            continue;
+        }
+        if (refused && (meta.rowsScopeKey !== refused.rowsScopeKey || meta.listPath !== refused.listPath)) {
+            continue;
+        }
+        // Also a paused query, which is not active: its table would keep the rows as placeholder data
+        if (query.getObserversCount() > 0) {
+            query.setState({ data: undefined });
+        } else {
+            queryCache.remove(query);
+        }
+    }
+}
+
+/**
+ * FORBIDDEN is about one list, unless the session has expired: the server gives the same code then, so
+ * the session is checked. UNAUTHORIZED means that there is no session.
+ */
+function handleRefusal(queryClient: QueryClient, error: unknown, refused: RowsMeta) {
+    forgetRows(queryClient, getApiErrorCode(error) === 'UNAUTHORIZED' ? undefined : refused);
+    checkSession(queryClient, () => forgetRows(queryClient));
+}
+
 /**
  * @description
  * A wrapper around the {@link DataTable} component, which automatically configures functionality common to
@@ -774,6 +817,10 @@ export function PaginatedListDataTable<
     // scope, such as the Store picked before: their prices and stock are that scope's
     const rowsScopeKey = React.useRef(localScopeKey);
     const keepsRows = rowsScopeKey.current === localScopeKey;
+    const rowsMeta: RowsMeta | undefined = rowsScope && {
+        rowsScopeKey: rowsScope.queryKey,
+        listPath: paginatedListObjectPath.join('.'),
+    };
 
     const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
         queryFn: () => {
@@ -797,17 +844,29 @@ export function PaginatedListDataTable<
             } as V;
 
             const transformedVariables = transformVariables ? transformVariables(variables) : variables;
-            return api.query(minimalListQuery, transformedVariables, rowsRequest?.requestHeaders);
+            return api
+                .query(minimalListQuery, transformedVariables, rowsRequest?.requestHeaders)
+                .catch(queryError => {
+                    if (rowsMeta && isForbiddenError(queryError)) {
+                        handleRefusal(queryClient, queryError, rowsMeta);
+                    }
+                    throw queryError;
+                });
         },
         queryKey,
+        meta: rowsMeta,
         enabled: queryEnabled,
         placeholderData: queryEnabled && keepsRows ? keepPreviousData : undefined,
     });
+    // The next query must not show the rows from before the refusal as its placeholder
+    const isDenied = !!rowsScope && isForbiddenError(error);
     React.useEffect(() => {
-        if (data !== undefined && !isPlaceholderData) {
+        if (isDenied) {
+            rowsScopeKey.current = undefined;
+        } else if (data !== undefined && !isPlaceholderData) {
             rowsScopeKey.current = localScopeKey;
         }
-    }, [data, isPlaceholderData, localScopeKey]);
+    }, [data, isDenied, isPlaceholderData, localScopeKey]);
     let listData = data as any;
     for (const path of paginatedListObjectPath) {
         listData = listData?.[path];

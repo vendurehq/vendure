@@ -30,6 +30,8 @@ import {
     PageTitle,
 } from '../layout-engine/page-layout.js';
 
+import { useSessionCheck } from './session-check.js';
+import { useRememberedSearchTerm } from './use-remembered-search-term.js';
 import { useRowsScope } from './use-rows-scope.js';
 import { useUrlSearchTerm } from './use-url-search-term.js';
 
@@ -520,15 +522,19 @@ export interface ListPageProps<
      * @description
      * When true, Back from a page that a row opened shows the list as the user left it: the search
      * term, which the URL then keeps in its `search` param, and the focus on the row. The rows of
-     * another Store, Seller, Market or content language are never shown from the cache.
+     * another Store, Seller, Market, content language or administrator are never shown from the cache.
+     *
+     * With `{ searchInUrl: false }`, the search term is kept in memory instead of the URL, until the
+     * page is reloaded. Use it for a list whose users search for personal data, such as an email
+     * address. The list then ignores a `search` param.
      *
      * It replaces `debouncedSearchTerm` and `onSearchInputChange`: the list does not use these props.
-     * A route with `validateSearch` must keep the `search` param.
+     * A route with `validateSearch` must keep the `search` param, unless `searchInUrl` is false.
      *
      * @default false
      * @since 4.0.0
      */
-    restoreOnBack?: boolean;
+    restoreOnBack?: boolean | { searchInUrl: boolean };
 }
 
 /**
@@ -673,9 +679,13 @@ export function ListPage<
     // scope starts with its own.
     const selectionStorageKey = scope ? `${route.id}:${getScopeTargetKey(scope)}` : undefined;
 
-    const urlSearch = useUrlSearchTerm(route, restoreOnBack);
-    const rowFocus = useRowFocus(restoreOnBack);
-    const rowsScope = useRowsScope(restoreOnBack);
+    const restores = restoreOnBack !== false;
+    const searchInUrl = restoreOnBack === true || (restores && restoreOnBack.searchInUrl);
+    const urlSearch = useUrlSearchTerm(route, searchInUrl);
+    const sessionCheck = useSessionCheck();
+    const rememberedSearch = useRememberedSearchTerm(route, restores && !searchInUrl, sessionCheck);
+    const rowFocus = useRowFocus(restores);
+    const rowsScope = useRowsScope(restores);
 
     const pagination = {
         page: routeSearch.page ? Number.parseInt(routeSearch.page) : 1,
@@ -811,7 +821,8 @@ export function ListPage<
         debouncedSearchTerm,
         onSearchInputChange,
         onRefresh,
-        ...(restoreOnBack && { ...urlSearch, rowFocus, rowsScope }),
+        ...(restores && { ...(searchInUrl ? urlSearch : rememberedSearch), rowFocus, rowsScope }),
+        ...(restores && sessionCheck.isWaiting && { queryEnabled: false, isLoading: true }),
     };
 
     return (

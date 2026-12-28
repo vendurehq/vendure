@@ -52,6 +52,10 @@ const EXCLUDED_PATHS = [
     'graphql/content-language-headers.ts',
     'graphql/scope-request-headers.ts',
     'framework/page/use-url-search-term.ts',
+    'framework/page/remembered-search-terms.ts',
+    'framework/page/session-check.ts',
+    'framework/page/use-remembered-search-term.ts',
+    'framework/page/use-access-key.ts',
     'hooks/use-restore-row-focus.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
