@@ -54,7 +54,14 @@ describe('Dashboard Store summaries', () => {
         [first] = await stores.find({ order: { id: 'ASC' } });
         [second, quiet] = await stores.save(
             ['second', 'quiet'].map(
-                code => new Store({ code, pool, defaultLanguageCode: LanguageCode.en, customFields: {} }),
+                code =>
+                    new Store({
+                        code,
+                        pool,
+                        defaultMarketId: first.defaultMarketId,
+                        defaultLanguageCode: LanguageCode.en,
+                        customFields: {},
+                    }),
             ),
         );
         const day = new Date(2026, 6, 15, 12);
@@ -125,6 +132,7 @@ describe('Dashboard Store summaries', () => {
 
     describe('Admin API', () => {
         const password = 'test-password';
+        const defaultMarket = { currencyCode: 'USD' };
 
         async function getStoreCodes(storeIds?: string[]): Promise<string[]> {
             const { dashboardStoreSummaries } = await adminClient.query(storeSummariesDocument, {
@@ -169,7 +177,7 @@ describe('Dashboard Store summaries', () => {
             });
             expect(dashboardStoreSummaries).toEqual([
                 {
-                    store: { id: ids.second, code: 'second' },
+                    store: { id: ids.second, code: 'second', defaultMarket },
                     orderCount: 3,
                     revenue: [
                         { currencyCode: 'CHF', totalWithTax: 9000 },
@@ -177,7 +185,7 @@ describe('Dashboard Store summaries', () => {
                     ],
                 },
                 {
-                    store: { id: ids[first.code], code: first.code },
+                    store: { id: ids[first.code], code: first.code, defaultMarket },
                     orderCount: 1,
                     revenue: [{ currencyCode: 'USD', totalWithTax: 1000 }],
                 },
@@ -186,7 +194,13 @@ describe('Dashboard Store summaries', () => {
 
         it('leaves out the Stores in which the administrator cannot read orders', async () => {
             await signInWith(Permission.ReadOrder, ids[first.code]);
-            expect(await getStoreCodes()).toEqual([first.code]);
+            const { dashboardStoreSummaries } = await adminClient.query(storeSummariesDocument, {
+                input: period,
+            });
+            // With the currency of its default Market, which Home shows
+            expect(dashboardStoreSummaries.map(({ store }: { store: Store }) => store)).toEqual([
+                { id: ids[first.code], code: first.code, defaultMarket },
+            ]);
             expect(await getStoreCodes([ids.second, ids[first.code]])).toEqual([first.code]);
         });
 
@@ -251,6 +265,9 @@ const storeSummariesDocument = gql`
             store {
                 id
                 code
+                defaultMarket {
+                    currencyCode
+                }
             }
             orderCount
             revenue {
