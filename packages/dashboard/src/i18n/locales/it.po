@@ -93,6 +93,10 @@ msgstr "Cliente · {id}"
 msgid "Product options"
 msgstr "Opzioni prodotto"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols. Turn them off if they start by accident."
+msgstr "Scorciatoie che usano solo lettere, cifre o simboli. Disattivarle se si attivano per errore."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
 msgstr "Gli acquirenti che ordinano almeno questa quantità di {variantName} pagano i prezzi dello scaglione. Inseriscili nella nuova riga."
@@ -574,6 +578,10 @@ msgstr "Vai al pannello di controllo"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {{fulfilled} processo annullato correttamente} other {{fulfilled} processi annullati correttamente}}"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Single-key shortcuts"
+msgstr "Scorciatoie a tasto singolo"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -1805,6 +1813,13 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "Inserisci l'ID transazione per questo completamento rimborso"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/nav-user.tsx
+msgid "Keyboard shortcuts"
+msgstr "Scorciatoie da tastiera"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "Sei sicuro di voler eliminare questa bozza di ordine?"
@@ -2913,6 +2928,7 @@ msgstr "Nessun paese trovato"
 #: src/lib/components/layout/app-layout.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Mostra/nascondi barra laterale"
@@ -3716,6 +3732,10 @@ msgstr "Precedente"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "Variante prodotto creata con successo"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "The shortcuts that work on this page."
+msgstr "Le scorciatoie che funzionano in questa pagina."
 
 #: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
@@ -7025,6 +7045,10 @@ msgstr ""
 msgid "Load {0} more ({remaining} remaining)"
 msgstr "Carica altri {0} ({remaining} rimanenti)"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Hold <0>G</0>, then press <1>{key}</1>"
+msgstr "Tenere premuto <0>G</0>, quindi premere <1>{key}</1>"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Not found"
 msgstr "Non trovato"
@@ -7057,6 +7081,7 @@ msgstr "Acquirente"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -7774,6 +7799,10 @@ msgstr "Inserisci immagine"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
 msgstr "Impossibile aggiornare venditore"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols are off."
+msgstr "Le scorciatoie che usano solo lettere, cifre o simboli sono disattivate."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No payments"

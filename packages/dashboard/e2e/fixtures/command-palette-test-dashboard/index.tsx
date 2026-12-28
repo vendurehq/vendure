@@ -18,6 +18,25 @@ function toItems(records: TestRecord[]) {
 
 // The palette spec answers this URL with `page.route`, so it decides when and how a search ends.
 defineDashboardExtension({
+    routes: [
+        {
+            path: '/e2e-extension-page',
+            component: () => <h1>E2E extension page</h1>,
+            navMenuItem: {
+                sectionId: 'system',
+                id: 'e2e-extension-page',
+                title: 'E2E extension page',
+                shortcut: 'x',
+            },
+        },
+    ],
+    commandPaletteItems: [
+        {
+            id: 'e2e-extension-action',
+            title: 'E2E extension action',
+            onSelect: ({ navigate }) => navigate('/e2e-extension-page'),
+        },
+    ],
     commandPaletteSources: [
         {
             id: 'e2e-records',

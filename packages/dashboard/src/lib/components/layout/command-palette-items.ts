@@ -45,6 +45,8 @@ export interface CommandPaletteExtensionOptions {
      * is a section the administrator cannot see still gets that section's heading.
      */
     sectionTitles?: ReadonlyMap<string, string>;
+    /** Whether the pages show their `G` shortcut. On by default. */
+    showShortcuts?: boolean;
 }
 
 /**
@@ -57,9 +59,14 @@ export interface CommandPaletteExtensionOptions {
  */
 export function buildCommandPaletteGroups(
     resolved: Array<NavMenuSection | NavMenuItem>,
-    { extensionItems = [], hasPermissions = () => true, sectionTitles }: CommandPaletteExtensionOptions = {},
+    {
+        extensionItems = [],
+        hasPermissions = () => true,
+        sectionTitles,
+        showShortcuts = true,
+    }: CommandPaletteExtensionOptions = {},
 ): CommandPaletteGroup[] {
-    const groups = buildNavGroups(resolved);
+    const groups = buildNavGroups(resolved, showShortcuts);
     const permitted = extensionItems.filter(item => isPermitted(item, hasPermissions));
     return addExtensionItems(groups, permitted, sectionTitles);
 }
@@ -228,7 +235,10 @@ function addExtensionItems(
     return groups;
 }
 
-function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandPaletteGroup[] {
+function buildNavGroups(
+    resolved: Array<NavMenuSection | NavMenuItem>,
+    showShortcuts: boolean,
+): CommandPaletteGroup[] {
     // The sidebar order: the top placement, then the bottom one. Entries with neither
     // do not show in the sidebar, so they do not show here.
     const ordered = [
@@ -238,7 +248,7 @@ function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandP
     // The same shortcut map as the chord handler in the sidebar.
     const shortcutMap = buildShortcutMap(ordered);
     const shortcutOf = (item: NavMenuItem) =>
-        item.shortcut && shortcutMap.get(item.shortcut) === item ? item.shortcut : undefined;
+        showShortcuts && item.shortcut && shortcutMap.get(item.shortcut) === item ? item.shortcut : undefined;
     const topLevel: CommandPaletteItem[] = [];
     const sections: CommandPaletteGroup[] = [];
     for (const entry of ordered) {

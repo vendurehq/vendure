@@ -93,6 +93,10 @@ msgstr "Kupac · {id}"
 msgid "Product options"
 msgstr "Opcije proizvoda"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols. Turn them off if they start by accident."
+msgstr "Prečaci koji koriste samo slova, znamenke ili simbole. Isključite ih ako se pokreću slučajno."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
 msgstr "Kupci koji naruče barem ovu količinu proizvoda {variantName} plaćaju cijene tog količinskog praga. Upišite ih u novi redak."
@@ -574,6 +578,10 @@ msgstr "Idi na nadzornu ploču"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {Uspješno otkazan {fulfilled} zadatak} few {Uspješno otkazana {fulfilled} zadatka} other {Uspješno otkazano {fulfilled} zadataka}}"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Single-key shortcuts"
+msgstr "Prečaci s jednom tipkom"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -1805,6 +1813,13 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "Unesite ID transakcije za ovo izvršenje povrata"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+#: src/lib/components/layout/nav-user.tsx
+msgid "Keyboard shortcuts"
+msgstr "Tipkovni prečaci"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "Jeste li sigurni da želite obrisati ovu skicu narudžbe?"
@@ -2913,6 +2928,7 @@ msgstr "Nisu pronađene države"
 #: src/lib/components/layout/app-layout.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Prikaži/sakrij bočnu traku"
@@ -3716,6 +3732,10 @@ msgstr "Prethodna"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "Varijanta proizvoda uspješno stvorena"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "The shortcuts that work on this page."
+msgstr "Prečaci koji rade na ovoj stranici."
 
 #: src/app/common/market-setup/store-market-setup.tsx
 msgid "Checking prices…"
@@ -7025,6 +7045,10 @@ msgstr ""
 msgid "Load {0} more ({remaining} remaining)"
 msgstr "Učitaj još {0} ({remaining} preostalo)"
 
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Hold <0>G</0>, then press <1>{key}</1>"
+msgstr "Držite <0>G</0>, zatim pritisnite <1>{key}</1>"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Not found"
 msgstr "Nije pronađeno"
@@ -7057,6 +7081,7 @@ msgstr "Kupac"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Search the Dashboard"
 msgstr ""
 
@@ -7774,6 +7799,10 @@ msgstr "Umetni sliku"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
 msgstr "Ažuriranje prodavača nije uspjelo"
+
+#: src/lib/components/layout/keyboard-shortcuts.tsx
+msgid "Shortcuts that use only letters, digits or symbols are off."
+msgstr "Prečaci koji koriste samo slova, znamenke ili simbole su isključeni."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No payments"

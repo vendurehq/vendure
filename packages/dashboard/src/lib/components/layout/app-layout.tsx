@@ -2,6 +2,7 @@ import { AppSidebar } from '@/vdb/components/layout/app-sidebar.js';
 import { CommandPaletteProvider } from '@/vdb/components/layout/command-palette.js';
 import { DevModeIndicator } from '@/vdb/components/layout/dev-mode-indicator.js';
 import { GeneratedBreadcrumbs } from '@/vdb/components/layout/generated-breadcrumbs.js';
+import { KeyboardShortcutsProvider } from '@/vdb/components/layout/keyboard-shortcuts.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { AppShellHeader, AppShellMain, pageFrameClassName } from '@/vdb/components/ui/app-shell.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
@@ -158,77 +159,79 @@ export function AppLayout() {
     const [pageActionsSlot, setPageActionsSlot] = React.useState<HTMLElement | null>(null);
     return (
         <SidebarProvider className="h-svh">
-            <CommandPaletteProvider>
-                <AppSidebar />
-                <SidebarInset render={<div />} className="overflow-hidden">
-                    <PageActionsSlotContext.Provider value={pageActionsSlot}>
-                        <div className={cn(headerGrid.container, 'sticky top-0 z-10 shrink-0')}>
-                            <AppShellHeader
-                                className={cn('h-auto min-h-13 flex-wrap gap-y-0', headerGrid.columns)}
-                            >
-                                <div
-                                    className={cn(
-                                        'flex h-13 flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 sm:basis-96',
-                                        headerGrid.group,
-                                    )}
+            <KeyboardShortcutsProvider>
+                <CommandPaletteProvider>
+                    <AppSidebar />
+                    <SidebarInset render={<div />} className="overflow-hidden">
+                        <PageActionsSlotContext.Provider value={pageActionsSlot}>
+                            <div className={cn(headerGrid.container, 'sticky top-0 z-10 shrink-0')}>
+                                <AppShellHeader
+                                    className={cn('h-auto min-h-13 flex-wrap gap-y-0', headerGrid.columns)}
                                 >
-                                    <div className="flex shrink-0 items-center gap-1.5">
-                                        <Tooltip>
-                                            <TooltipTrigger
-                                                render={
-                                                    <SidebarTrigger
-                                                        aria-label={t`Toggle sidebar`}
-                                                        className="-ml-1 shrink-0"
-                                                    />
-                                                }
+                                    <div
+                                        className={cn(
+                                            'flex h-13 flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 sm:basis-96',
+                                            headerGrid.group,
+                                        )}
+                                    >
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            <Tooltip>
+                                                <TooltipTrigger
+                                                    render={
+                                                        <SidebarTrigger
+                                                            aria-label={t`Toggle sidebar`}
+                                                            className="-ml-1 shrink-0"
+                                                        />
+                                                    }
+                                                />
+                                                <TooltipContent>
+                                                    <Trans>Toggle sidebar</Trans>{' '}
+                                                    <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                            <Separator
+                                                orientation="vertical"
+                                                className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
                                             />
-                                            <TooltipContent>
-                                                <Trans>Toggle sidebar</Trans>{' '}
-                                                <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                        <Separator
-                                            orientation="vertical"
-                                            className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
-                                        />
-                                    </div>
-                                    <GeneratedBreadcrumbs />
-                                </div>
-                                {/*
-                                 * `invisible` is for this box only, not for the toolbar items and the page
-                                 * actions in it. The box grows to the left when the page actions arrive, and
-                                 * the browser reports that as a layout shift of the box, although it draws
-                                 * nothing itself. An invisible box is not reported.
-                                 */}
-                                <div
-                                    className={cn(
-                                        'invisible *:visible ms-auto flex h-13 items-center justify-end gap-1.5 max-sm:contents',
-                                        headerGrid.actions,
-                                    )}
-                                >
-                                    <div className="flex items-center justify-end gap-2 shrink-0 empty:hidden">
-                                        <ToolbarItems />
+                                        </div>
+                                        <GeneratedBreadcrumbs />
                                     </div>
                                     {/*
-                                     * On phones the actions get their own row so they cannot squeeze the page name.
+                                     * `invisible` is for this box only, not for the toolbar items and the page
+                                     * actions in it. The box grows to the left when the page actions arrive, and
+                                     * the browser reports that as a layout shift of the box, although it draws
+                                     * nothing itself. An invisible box is not reported.
                                      */}
                                     <div
-                                        ref={setPageActionsSlot}
-                                        className="contents max-sm:flex max-sm:w-full max-sm:justify-end max-sm:pb-2 max-sm:empty:hidden"
-                                    />
-                                </div>
-                            </AppShellHeader>
-                        </div>
-                        <AppShellMain>
-                            <div className={pageFrameClassName}>
-                                <CustomProviders location={'layout'}>
-                                    <Outlet />
-                                </CustomProviders>
+                                        className={cn(
+                                            'invisible *:visible ms-auto flex h-13 items-center justify-end gap-1.5 max-sm:contents',
+                                            headerGrid.actions,
+                                        )}
+                                    >
+                                        <div className="flex items-center justify-end gap-2 shrink-0 empty:hidden">
+                                            <ToolbarItems />
+                                        </div>
+                                        {/*
+                                         * On phones the actions get their own row so they cannot squeeze the page name.
+                                         */}
+                                        <div
+                                            ref={setPageActionsSlot}
+                                            className="contents max-sm:flex max-sm:w-full max-sm:justify-end max-sm:pb-2 max-sm:empty:hidden"
+                                        />
+                                    </div>
+                                </AppShellHeader>
                             </div>
-                        </AppShellMain>
-                    </PageActionsSlotContext.Provider>
-                </SidebarInset>
-            </CommandPaletteProvider>
+                            <AppShellMain>
+                                <div className={pageFrameClassName}>
+                                    <CustomProviders location={'layout'}>
+                                        <Outlet />
+                                    </CustomProviders>
+                                </div>
+                            </AppShellMain>
+                        </PageActionsSlotContext.Provider>
+                    </SidebarInset>
+                </CommandPaletteProvider>
+            </KeyboardShortcutsProvider>
         </SidebarProvider>
     );
 }

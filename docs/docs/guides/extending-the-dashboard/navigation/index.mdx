@@ -490,7 +490,7 @@ The titles of the source and its groups and the labels of the filter are passed 
 
 ### Opening the palette from your own component
 
-The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
+The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K (Ctrl+K on Windows and Linux) on every page. The shortcut does nothing while another dialog is open. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
@@ -515,6 +515,38 @@ defineDashboardExtension({
     ],
 });
 ```
+
+## Keyboard Shortcuts
+
+An administrator can hold G and press a letter to open a page. The keys show in the sidebar while G is held. Set `shortcut` on a `navMenuItem` to give your page a letter or a digit:
+
+```tsx title="src/plugins/reviews/dashboard/index.tsx"
+import { defineDashboardExtension } from '@vendure/dashboard';
+
+import { ReviewListPage } from './review-list-page';
+
+defineDashboardExtension({
+    routes: [
+        {
+            path: '/reviews',
+            component: () => <ReviewListPage />,
+            navMenuItem: {
+                sectionId: 'catalog',
+                id: 'reviews',
+                title: 'Reviews',
+                // Hold G, then press R
+                shortcut: 'r',
+            },
+        },
+    ],
+});
+```
+
+- **Reserved keys**: the built-in pages keep A, C, D, M, O, P and S, and G starts the shortcut. An extension cannot take these keys.
+- **Collisions**: when two extensions use the same key, neither shortcut works. Both pages stay in the menu and in the command palette. Development reports an error with both ids.
+- **Permissions**: a page that the administrator cannot see has no shortcut.
+
+The shortcuts do not start in a text field or while a dialog is open. The administrator can press `?`, or select **Keyboard shortcuts** in the user menu or the command palette, to list the shortcuts. The same dialog has the **Single-key shortcuts** setting, which turns off `?` and the G shortcuts for that administrator. The Dashboard then hides their key hints. ⌘K still works.
 
 ## Unauthenticated Routes
 

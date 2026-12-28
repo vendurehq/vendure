@@ -19,6 +19,7 @@ import {
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { useLingui } from '@lingui/react/macro';
+import { formatForAria } from '@tanstack/react-hotkeys';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
@@ -26,7 +27,8 @@ import * as React from 'react';
 import { CommandPaletteTrigger } from './command-palette.js';
 import { NavItemWrapper } from './nav-item-wrapper.js';
 import { getNavSectionLink } from './nav-section-link.js';
-import { buildShortcutMap, isEditableTarget } from './navigation-shortcuts.js';
+import { useNavigationChord } from './use-navigation-chord.js';
+import { useNavigationShortcuts } from './use-navigation-shortcuts.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 /**
@@ -41,9 +43,6 @@ const HOVER_OPEN_DELAY = 150;
 function ShortcutBadge({ shortcut }: { shortcut?: string }) {
     return shortcut ? <Kbd className="ms-auto">{shortcut.toUpperCase()}</Kbd> : null;
 }
-
-// The palette opens with either key, whatever the platform.
-const SEARCH_KEY_SHORTCUTS = 'Meta+K Control+K';
 
 /**
  * The entry above the nav items which opens the command palette: a search field, or an
@@ -65,7 +64,7 @@ function NavSearch({ collapsed }: Readonly<{ collapsed: boolean }>) {
                         <SidebarMenuButton
                             tooltip={label}
                             onClick={openPalette}
-                            aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
+                            aria-keyshortcuts={formatForAria('Mod+K')}
                         >
                             <SearchIcon />
                             <span>{label}</span>
@@ -76,11 +75,7 @@ function NavSearch({ collapsed }: Readonly<{ collapsed: boolean }>) {
                 // As high as the icon button, so the items below stay in place when the
                 // sidebar collapses.
                 <div className="flex h-8 items-center">
-                    <CommandPaletteTrigger
-                        className="w-full"
-                        collapse="never"
-                        aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
-                    />
+                    <CommandPaletteTrigger className="w-full" collapse="never" />
                 </div>
             )}
         </SidebarGroup>
@@ -211,19 +206,16 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     const topSections = React.useMemo(() => resolved.filter(s => s.placement === 'top'), [resolved]);
     const bottomSections = React.useMemo(() => resolved.filter(s => s.placement === 'bottom'), [resolved]);
 
-    const shortcutMap = React.useMemo(
-        () => buildShortcutMap([...topSections, ...bottomSections]),
-        [topSections, bottomSections],
+    const shortcutMap = useNavigationShortcuts(items);
+    const isShortcutOf = React.useCallback(
+        (item: NavMenuItem) => shortcutMap.get(item.shortcut ?? '')?.id === item.id,
+        [shortcutMap],
     );
-    const [navigationChordActive, setNavigationChordActive] = React.useState(false);
-    const navigationChordActiveRef = React.useRef(false);
     const previousSidebarOpenRef = React.useRef(open);
     const previousTopSectionsRef = React.useRef<Set<string>>(new Set());
     const previousBottomSectionRef = React.useRef<string | null>(null);
 
-    const cancelNavigationChord = React.useCallback(() => {
-        navigationChordActiveRef.current = false;
-        setNavigationChordActive(false);
+    const endNavigationChord = React.useCallback(() => {
         setOpen(previousSidebarOpenRef.current);
         setOpenTopSectionIds(previousTopSectionsRef.current);
         setOpenBottomSectionId(previousBottomSectionRef.current);
@@ -233,14 +225,10 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
         previousSidebarOpenRef.current = open;
         previousTopSectionsRef.current = new Set(openTopSectionIds);
         previousBottomSectionRef.current = openBottomSectionId;
-        navigationChordActiveRef.current = true;
-        setNavigationChordActive(true);
         setOpen(true);
 
         const shortcutSections = [...topSections, ...bottomSections].filter(
-            (item): item is NavMenuSection =>
-                'items' in item &&
-                item.items?.some(child => shortcutMap.get(child.shortcut ?? '') === child) === true,
+            (item): item is NavMenuSection => 'items' in item && item.items?.some(isShortcutOf) === true,
         );
         setOpenTopSectionIds(
             new Set(shortcutSections.filter(item => item.placement === 'top').map(item => item.id)),
@@ -248,63 +236,16 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
         // Keep the less frequently used administration navigation out of the way while
         // showing keytips. Its previous state is restored when the chord is cancelled.
         setOpenBottomSectionId(null);
-    }, [bottomSections, open, openBottomSectionId, openTopSectionIds, setOpen, shortcutMap, topSections]);
+    }, [bottomSections, open, openBottomSectionId, openTopSectionIds, setOpen, isShortcutOf, topSections]);
 
-    React.useEffect(() => {
-        if (isMobile) {
-            return;
-        }
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (
-                event.defaultPrevented ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                isEditableTarget(event.target) ||
-                // The command palette has its own keys; a G pressed in it starts no chord.
-                (event.target instanceof Element && event.target.closest('[data-command-palette]'))
-            ) {
-                return;
-            }
-            const key = event.key.toLowerCase();
-            if (key === 'g') {
-                event.preventDefault();
-                if (!navigationChordActiveRef.current && !event.repeat) {
-                    startNavigationChord();
-                }
-                return;
-            }
-            if (!navigationChordActiveRef.current) {
-                return;
-            }
-            if (key === 'escape') {
-                event.preventDefault();
-                cancelNavigationChord();
-                return;
-            }
-            const destination = shortcutMap.get(key);
-            if (destination) {
-                event.preventDefault();
-                cancelNavigationChord();
-                router.navigate({ to: destination.url });
-            }
-        };
-        const onKeyUp = (event: KeyboardEvent) => {
-            if (event.key.toLowerCase() === 'g' && navigationChordActiveRef.current) {
-                event.preventDefault();
-                cancelNavigationChord();
-            }
-        };
-        window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
-        const onBlur = () => navigationChordActiveRef.current && cancelNavigationChord();
-        window.addEventListener('blur', onBlur);
-        return () => {
-            window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp);
-            window.removeEventListener('blur', onBlur);
-        };
-    }, [cancelNavigationChord, isMobile, router, shortcutMap, startNavigationChord]);
+    const navigationChordActive = useNavigationChord({
+        shortcuts: shortcutMap,
+        onStart: startNavigationChord,
+        onEnd: endNavigationChord,
+        onSelect: item => void router.navigate({ to: item.url }),
+    });
+    const keytip = (item: NavMenuItem) =>
+        navigationChordActive && isShortcutOf(item) ? <ShortcutBadge shortcut={item.shortcut} /> : null;
 
     // Handle top section open/close (only one section open at a time)
     const handleTopSectionToggle = (sectionId: string, isOpen: boolean) => {
@@ -375,7 +316,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                         >
                             {item.icon && <item.icon />}
                             <span>{i18n.t(item.title)}</span>
-                            {navigationChordActive ? <ShortcutBadge shortcut={item.shortcut} /> : null}
+                            {keytip(item)}
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </NavItemWrapper>
@@ -399,7 +340,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                             >
                                 {Icon && <Icon />}
                                 <span>{i18n.t(shape.title)}</span>
-                                {navigationChordActive ? <ShortcutBadge shortcut={link.shortcut} /> : null}
+                                {keytip(link)}
                             </SidebarMenuButton>
                         </SidebarMenuItem>
                     </NavItemWrapper>
@@ -457,9 +398,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                             >
                                 {item.icon && <item.icon />}
                                 <span>{title}</span>
-                                {navigationChordActive && linkIsSectionPage ? (
-                                    <ShortcutBadge shortcut={link.shortcut} />
-                                ) : null}
+                                {linkIsSectionPage ? keytip(link) : null}
                             </SidebarMenuButton>
                             <CollapsibleTrigger
                                 render={<SidebarMenuAction aria-label={t`Show ${title} pages`} />}
@@ -493,9 +432,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                                             <span className="min-w-0 flex-1 truncate">
                                                 {i18n.t(subItem.title)}
                                             </span>
-                                            {navigationChordActive ? (
-                                                <ShortcutBadge shortcut={subItem.shortcut} />
-                                            ) : null}
+                                            {keytip(subItem)}
                                         </SidebarMenuSubButton>
                                     </SidebarMenuSubItem>
                                 </NavItemWrapper>

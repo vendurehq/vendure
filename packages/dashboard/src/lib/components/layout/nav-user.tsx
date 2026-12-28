@@ -16,6 +16,7 @@ import {
 import { SidebarMenu, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { useOpenKeyboardShortcuts } from '@/vdb/hooks/use-open-keyboard-shortcuts.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Theme } from '@/vdb/providers/theme-provider.js';
@@ -35,6 +36,7 @@ export function NavUser() {
     const { user, ...auth } = useAuth();
     const { settings, setTheme, setDevMode } = useUserSettings();
     const { hasPermissions } = usePermissions();
+    const openKeyboardShortcuts = useOpenKeyboardShortcuts();
 
     // AuthLayout goes to the login page once the session has ended. A refused or failed logout
     // leaves the administrator where they are.
@@ -116,6 +118,11 @@ export function NavUser() {
                                         </DropdownMenuRadioGroup>
                                     </DropdownMenuSubContent>
                                 </DropdownMenuSub>
+                                {openKeyboardShortcuts && (
+                                    <DropdownMenuItem onClick={openKeyboardShortcuts}>
+                                        <Trans>Keyboard shortcuts</Trans>
+                                    </DropdownMenuItem>
+                                )}
                             </DropdownMenuGroup>
                             {isDevMode && (
                                 <DropdownMenuSub>

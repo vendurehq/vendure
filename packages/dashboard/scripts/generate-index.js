@@ -41,6 +41,7 @@ const EXCLUDED_PATHS = [
     'components/ui/issued-secret.tsx',
     'framework/dashboard-widget/widget-skeletons.tsx',
     'framework/layout-engine/page-actions-slot-context.ts',
+    'framework/nav-menu/navigation-shortcut-key.ts',
     'framework/nav-menu/remembered-nav-menu.ts',
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
@@ -57,6 +58,11 @@ const EXCLUDED_PATHS = [
     'framework/page/use-remembered-search-term.ts',
     'framework/page/use-access-key.ts',
     'hooks/use-restore-row-focus.ts',
+    'hooks/use-open-keyboard-shortcuts.ts',
+    'components/layout/keyboard-shortcuts.tsx',
+    'components/layout/shortcut-layers.ts',
+    'components/layout/use-navigation-chord.ts',
+    'components/layout/use-navigation-shortcuts.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');
