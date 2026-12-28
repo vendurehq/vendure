@@ -6391,7 +6391,7 @@
                   "title": "CommandPalette",
                   "slug": "command-palette",
                   "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
-                  "lastModified": "2026-12-26T14:09:28+01:00"
+                  "lastModified": "2026-12-28T07:37:24Z"
                 },
                 {
                   "title": "Custom Providers",
@@ -6445,7 +6445,7 @@
                   "title": "Navigation",
                   "slug": "navigation",
                   "file": "docs/reference/dashboard/extensions-api/navigation.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-28T07:37:24Z"
                 },
                 {
                   "title": "Page Blocks",
