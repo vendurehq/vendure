@@ -1052,8 +1052,10 @@ describe('@vendure/email', () => {
                 e.recipient === `${customer}@example.com` && e.subject.startsWith('Refund');
             await expect.poll(() => sent.some(isRefundEmail), { timeout: 10_000 }).toBe(true);
             const { body } = sent.find(isRefundEmail) as EmailDetails;
-            expect(body.includes('original payment method')).toBe(!destination);
-            expect(body.includes('in a different way than you paid')).toBe(!!destination);
+            expect(body.includes('The refund goes to your original payment method.')).toBe(!destination);
+            expect(body.includes('This refund does not go to your original payment method.')).toBe(
+                !!destination,
+            );
             expect(body).not.toContain(storeCreditDestination.code);
         });
 

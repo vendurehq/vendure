@@ -54,7 +54,7 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
         destinationNote: {
             label: 'Note (other refund destination)',
             default:
-                'You receive this refund in a different way than you paid. If you have questions about it, contact us.',
+                'This refund does not go to your original payment method. If you have questions about it, contact us.',
             multiline: true,
         },
     },

@@ -157,6 +157,8 @@ describe('default emails', () => {
     });
 
     describe('order-refunded', () => {
+        const originalNote =
+            'The refund goes to your original payment method. Your bank or payment provider decides when the money arrives.';
         const renderRefund = (destination: string | null) =>
             render('order-refunded', LanguageCode.en, {
                 data: { order, refund: { total: 5000, method: 'card', reason: 'Damaged', destination } },
@@ -164,15 +166,16 @@ describe('default emails', () => {
 
         it('names the original payment method and gives no fixed number of days', async () => {
             const { text } = await renderRefund(null);
-            expect(text).toContain('original payment method');
-            expect(text).toContain('bank or payment provider');
+            expect(text.replace(/\s+/g, ' ')).toContain(originalNote);
             expect(text).not.toMatch(/\bdays?\b/i);
         });
 
-        it('does not mention the payment method, a bank or the code for another destination', async () => {
+        it('does not mention a bank, a number of days or the code for another destination', async () => {
             const { html, text } = await renderRefund('store-credit');
-            expect(text).toContain('You receive this refund in a different way than you paid.');
-            expect(text).not.toMatch(/original payment method|\bbank\b|\bdays?\b/i);
+            const singleLine = text.replace(/\s+/g, ' ');
+            expect(singleLine).toContain('This refund does not go to your original payment method.');
+            expect(singleLine).not.toContain(originalNote);
+            expect(text).not.toMatch(/\bbank\b|\bdays?\b/i);
             expect(html).not.toContain('store-credit');
         });
     });
