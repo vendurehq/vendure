@@ -62,10 +62,12 @@ export class StoreSummariesService {
             endOfDay(new Date(endDate)),
             includedIds,
         );
+        // The Stores asked for are all listed, also those without orders
+        const limit = requestedIds ? undefined : Math.min(Math.max(take ?? MAX_STORES, 0), MAX_STORES);
         const countOrders = (id: string) => totals.get(id)?.orderCount ?? 0;
         const listedIds = (requestedIds ? [...new Set(requestedIds)] : [...totals.keys()])
             .sort((a, b) => countOrders(b) - countOrders(a) || a.localeCompare(b, 'en', { numeric: true }))
-            .slice(0, requestedIds ? undefined : Math.min(Math.max(take ?? MAX_STORES, 0), MAX_STORES));
+            .slice(0, limit);
         if (listedIds.length === 0) {
             return [];
         }
