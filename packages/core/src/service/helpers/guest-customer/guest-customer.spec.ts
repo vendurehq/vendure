@@ -54,7 +54,8 @@ describe('mergeGuestCustomerDetails()', () => {
     });
 
     it('clears a value with null', () => {
-        const input = {
+        // The API accepts null, which the generated input type leaves out
+        const input: any = {
             emailAddress: 'jane@test.com',
             ...names,
             title: null,
