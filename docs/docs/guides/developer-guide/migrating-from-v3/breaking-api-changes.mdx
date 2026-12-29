@@ -299,6 +299,21 @@ Inventory tracking is resolved per stock level, then per variant, then per Store
 
 For the full list, see [Updating your code](/developer-guide/migrating-from-v3/inventory-tracking#updating-your-code).
 
+## Orders that ship before they are paid
+
+An order can ship while its payment is only authorized. In v3 it stayed in `PaymentSettled` after the payment, and staff had to set `Shipped` or `Delivered` by hand. In v4 it [moves on by itself](/core-concepts/orders/#orders-that-ship-before-they-are-paid) to the state that matches its fulfillments. Check these points in your code:
+
+- `OrderService.transitionToState()` and `transitionOrderToState` with `PaymentSettled` can return the order in `PartiallyShipped`, `Shipped`, `PartiallyDelivered` or `Delivered`. The same goes for the order that is read after `settlePayment`. To find out if an order is paid, do not only compare its state with `PaymentSettled`.
+- Code that moves such an order to `Shipped` or `Delivered` itself after the payment now gets an `OrderStateTransitionError`, because the order is already in that state. Remove that code.
+- Subscribers still get one `OrderStateTransitionEvent` to `PaymentSettled`, and then a second event for the next state. The order can already be in the next state when a subscriber gets the first event, so use `event.toState` and not the state of the order.
+- A custom `OrderProcess` now also runs its hooks for the second transition. If a hook refuses the transition or throws an error, the order stays in `PaymentSettled` and the payment stays settled.
+
+Orders that are already in `PaymentSettled` do not change. Staff can still move them by hand.
+
+## Order transitions refused with `false`
+
+When the `onTransitionStart()` of an `OrderProcess` refuses a transition by returning `false`, Vendure no longer publishes an `OrderStateTransitionEvent` for it, and does not save the order. In v3, subscribers got an event for a transition that did not happen.
+
 ## Shipping options
 
 A ShippingMethod can now offer several priced [shipping options](/core-concepts/shipping/#several-options-per-shippingmethod), such as the services of a carrier API. Existing ShippingCalculators keep working unchanged. What can break:

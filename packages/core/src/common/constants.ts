@@ -13,6 +13,18 @@ import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } fr
 export const DEFAULT_LANGUAGE_CODE = LanguageCode.en;
 export const TRANSACTION_MANAGER_KEY = Symbol('TRANSACTION_MANAGER');
 /**
+ * Set on a RequestContext, and so on its copies, to an {@link EventScope}. The EventBus drops the
+ * events of a scope that is discarded, or that is inside a discarded scope. Use it for a nested
+ * transaction that can be rolled back while the outer transaction commits, because the EventBus
+ * waits for the outer transaction only.
+ */
+export const EVENT_SCOPE_KEY = Symbol('EVENT_SCOPE');
+export interface EventScope {
+    discarded: boolean;
+    /** The scope in which this one started. */
+    parent?: EventScope;
+}
+/**
  * The code of the CustomerPool which a new Store joins when it names none.
  *
  * @internal
