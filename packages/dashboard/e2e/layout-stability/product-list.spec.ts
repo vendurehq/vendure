@@ -84,7 +84,7 @@ for (const viewport of VIEWPORTS) {
             });
         }
 
-        // The Store picker of the page names the Store from the first frame
+        // The Store filter of the list names the Store from the first frame
         test('cold reload, in the Store of the link', async ({ layout }) => {
             const path = `/products?store=${DEFAULT_STORE_ID}`;
             await forEachOrder(layout, {
