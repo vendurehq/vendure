@@ -1,3 +1,4 @@
+import { CommandDialog } from '@/vdb/components/ui/command.js';
 import {
     CommandPaletteSourceGroup,
     CommandPaletteSourceSearchOptions,
@@ -8,7 +9,7 @@ import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { CommandPaletteProvider } from './command-palette.js';
 
@@ -607,7 +608,7 @@ describe('command palette sources', () => {
             expect(palette()).not.toBeNull();
         });
 
-        it('returns the focus on close, to the page content when the element is gone', async () => {
+        it('returns the focus on close, to the heading or the content when the element is gone', async () => {
             render();
             const main = container.appendChild(document.createElement('main'));
             main.tabIndex = -1;
@@ -624,6 +625,15 @@ describe('command palette sources', () => {
             opener.remove();
             await press('Escape');
             expect(document.activeElement).toBe(main);
+
+            // The page heading comes before the page content
+            const heading = main.appendChild(document.createElement('h1'));
+            const other = container.appendChild(document.createElement('button'));
+            act(() => other.focus());
+            await press('k', { ctrlKey: true });
+            other.remove();
+            await press('Escape');
+            expect(document.activeElement).toBe(heading);
         });
 
         it('changes the state once for each press, however long the keys are held', async () => {
@@ -672,6 +682,33 @@ describe('command palette sources', () => {
             dialog.dataset.slot = 'popover-content';
             await press('k', { ctrlKey: true });
             expect(palette()).not.toBeNull();
+        });
+
+        it('leaves the keys to the command dialog of an extension until that closes', async () => {
+            const host = document.body.appendChild(document.createElement('div'));
+            const extension = createRoot(host);
+            onTestFinished(() => {
+                act(() => extension.unmount());
+                host.remove();
+            });
+            const showExtensionDialog = (shown: boolean) =>
+                act(() =>
+                    extension.render(
+                        <CommandDialog title="Move to" open={shown}>
+                            {null}
+                        </CommandDialog>,
+                    ),
+                );
+            render();
+            showExtensionDialog(true);
+            await press('k', { ctrlKey: true });
+            expect(input()).toBeNull();
+
+            showExtensionDialog(false);
+            await press('k', { ctrlKey: true });
+            expect(input()).not.toBeNull();
+            await press('k', { ctrlKey: true });
+            expect(input()).toBeNull();
         });
     });
 

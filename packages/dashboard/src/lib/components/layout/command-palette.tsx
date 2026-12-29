@@ -33,6 +33,7 @@ import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.j
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
+import { isPaletteBlocked } from '@vendure-io/ui/lib/shortcut-layers';
 import { KeyboardIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -51,7 +52,6 @@ import {
     useCommandPaletteSources,
     useSourcePlaces,
 } from './command-palette-sources.js';
-import { isModalOpen } from './shortcut-layers.js';
 import { useNavigationShortcutsEnabled } from './use-navigation-shortcuts.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
@@ -64,6 +64,12 @@ const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
  * its rows and after that.
  */
 const FULL_LIST_HEIGHT = 'min-h-95';
+
+/**
+ * An open command dialog: the palette, or the `CommandDialog` of an extension. The
+ * `data-command-palette` attribute comes from `CommandDialog` of `@vendure-io/ui`.
+ */
+const OPEN_COMMAND_DIALOG = '[data-command-palette]:not([data-closed])';
 
 /**
  * @description
@@ -86,12 +92,10 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
     const openRef = React.useRef(false);
     // Each open starts a new search.
     const [session, setSession] = React.useState(0);
-    const returnFocusRef = React.useRef<Element | null>(null);
 
     const change = React.useCallback((next: boolean) => {
         if (next && !openRef.current) {
             setSession(current => current + 1);
-            returnFocusRef.current = document.activeElement;
         }
         openRef.current = next;
         setOpen(next);
@@ -103,28 +107,20 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
             // With another dialog open, the palette would lead away from that dialog and its draft.
             // The check is not in `enabled`: a disabled shortcut leaves the key to the browser, and
             // some browsers focus their own search on Mod+K.
-            if (openRef.current || !isModalOpen()) {
+            //
+            // `isPaletteBlocked` ignores all `CommandDialog`s, so that Mod+K can close the palette.
+            // Thus the Dashboard must protect the dialog of an extension itself. While the palette
+            // is closed, an open `CommandDialog` belongs to an extension, and the palette must not
+            // open over it.
+            const isOtherCommandDialogOpen =
+                !openRef.current && document.querySelector(OPEN_COMMAND_DIALOG) !== null;
+            if (!isOtherCommandDialogOpen && !isPaletteBlocked()) {
                 change(!openRef.current);
             }
         },
         // One change for each press, also while the keys are held.
         { requireReset: true },
     );
-
-    // The dialog cannot return the focus: the search field takes it before the dialog reads which
-    // element had it. This runs before the action of a picked entry, so a dialog that the action
-    // opens returns the focus to the same element.
-    React.useLayoutEffect(() => {
-        const element = returnFocusRef.current;
-        if (open || !element) {
-            return;
-        }
-        returnFocusRef.current = null;
-        const target = element.isConnected ? element : document.querySelector('main');
-        if (target instanceof HTMLElement && target !== document.body) {
-            target.focus({ preventScroll: true });
-        }
-    }, [open]);
 
     const openPalette = React.useCallback(() => change(true), [change]);
 
