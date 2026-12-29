@@ -4,6 +4,7 @@ import {
     CommandItemDetail,
     CommandItemLabel,
 } from '@/vdb/components/ui/command.js';
+import { ScrollRow, ScrollRowViewport } from '@/vdb/components/ui/scroll-row.js';
 import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -250,28 +251,37 @@ export function CommandPaletteSourceFilters({
                     <span className="text-muted-foreground shrink-0 text-xs font-medium">
                         {i18n.t(source.title)}
                     </span>
-                    <div className="min-w-0 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                        <SegmentedControl
-                            size="sm"
-                            aria-label={i18n.t(source.filter?.label ?? '')}
-                            value={filter === undefined ? ALL : OPTION_PREFIX + filter}
-                            onValueChange={next => {
-                                const picked = String(next);
-                                setFilter(picked === ALL ? undefined : picked.slice(OPTION_PREFIX.length));
-                            }}
-                            // `detail` is 0 for a click from the keyboard
-                            onClick={event => event.detail > 0 && onPointerPick()}
-                        >
-                            <SegmentedControlItem value={ALL}>
-                                <Trans>All</Trans>
-                            </SegmentedControlItem>
-                            {filterOptions.map(option => (
-                                <SegmentedControlItem key={option.value} value={OPTION_PREFIX + option.value}>
-                                    {i18n.t(option.label)}
+                    {/* A long list of options scrolls sideways: the hidden edge fades, and a mouse gets
+                        scroll buttons. The padding keeps the focus ring inside the row. */}
+                    <ScrollRow>
+                        <ScrollRowViewport className="p-1">
+                            <SegmentedControl
+                                size="sm"
+                                aria-label={i18n.t(source.filter?.label ?? '')}
+                                value={filter === undefined ? ALL : OPTION_PREFIX + filter}
+                                onValueChange={next => {
+                                    const picked = String(next);
+                                    setFilter(
+                                        picked === ALL ? undefined : picked.slice(OPTION_PREFIX.length),
+                                    );
+                                }}
+                                // `detail` is 0 for a click from the keyboard
+                                onClick={event => event.detail > 0 && onPointerPick()}
+                            >
+                                <SegmentedControlItem value={ALL}>
+                                    <Trans>All</Trans>
                                 </SegmentedControlItem>
-                            ))}
-                        </SegmentedControl>
-                    </div>
+                                {filterOptions.map(option => (
+                                    <SegmentedControlItem
+                                        key={option.value}
+                                        value={OPTION_PREFIX + option.value}
+                                    >
+                                        {i18n.t(option.label)}
+                                    </SegmentedControlItem>
+                                ))}
+                            </SegmentedControl>
+                        </ScrollRowViewport>
+                    </ScrollRow>
                 </div>
             ))}
         </div>

@@ -11,6 +11,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { expectInOneScrollRow } from '../../../testing/scroll-row.js';
+
 import { CommandPaletteProvider } from './command-palette.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -564,6 +566,20 @@ describe('command palette sources', () => {
         expect(options).toHaveBeenCalledTimes(2);
         expect(radio('All')?.getAttribute('aria-checked')).toBe('true');
         expect(rows()).toEqual(['Products', 'Orders', 'Type any', 'Other']);
+    });
+
+    it('puts the filter options of a source in a row that scrolls sideways', async () => {
+        const search = vi.fn<Search>(async () => results('Type any'));
+        await open({
+            id: 'records',
+            title: 'Records',
+            search,
+            filter: { label: 'Type', options: [{ value: 'a', label: 'Type A' }] },
+        });
+
+        const radios = [...document.querySelectorAll('[role="radio"]')];
+        expect(radios.map(radio => radio.textContent)).toEqual(['All', 'Type A']);
+        expectInOneScrollRow(radios);
     });
 
     describe('Mod+K', () => {
