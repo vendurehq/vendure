@@ -577,7 +577,7 @@ describe('command palette sources', () => {
         const radios = [...document.querySelectorAll('[role="radio"]')];
         expect(radios.map(radio => radio.textContent)).toEqual(['All', 'Type A']);
         const viewport = radios[0].closest('[data-slot="scroll-row-viewport"]');
-        expect(viewport?.closest('[data-scroll-row]')).not.toBeNull();
+        expect(viewport?.closest('[data-scroll-row]')).toBeInstanceOf(HTMLElement);
         expect(viewport?.contains(radios[1])).toBe(true);
     });
 

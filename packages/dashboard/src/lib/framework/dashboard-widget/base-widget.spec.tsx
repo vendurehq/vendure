@@ -52,7 +52,7 @@ describe('DashboardBaseWidget', () => {
         const viewport = container.querySelector(
             '[data-slot="card-action"] [data-slot="scroll-row-viewport"]',
         );
-        expect(viewport?.closest('[data-scroll-row]')).not.toBeNull();
+        expect(viewport?.closest('[data-scroll-row]')).toBeInstanceOf(HTMLElement);
         expect([...(viewport?.querySelectorAll('button') ?? [])].map(button => button.textContent)).toEqual([
             'Day',
             'Week',

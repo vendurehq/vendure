@@ -79,7 +79,7 @@ describe('DataTableViewsTabs', () => {
         const tabs = [...container.querySelectorAll('[role="tab"]')];
         expect(tabs.map(tab => tab.textContent)).toEqual(['All', 'Enabled products', 'Laptops']);
         const viewport = tabs[0].closest('[data-slot="scroll-row-viewport"]');
-        expect(viewport?.closest('[data-scroll-row]')).not.toBeNull();
+        expect(viewport?.closest('[data-scroll-row]')).toBeInstanceOf(HTMLElement);
         expect(tabs.every(tab => viewport?.contains(tab))).toBe(true);
     });
 });
