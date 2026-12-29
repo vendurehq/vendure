@@ -13073,7 +13073,7 @@ msgstr "Återbetalning genomförd"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Target"
-msgstr "Mål"
+msgstr "Zon eller region"
 
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"

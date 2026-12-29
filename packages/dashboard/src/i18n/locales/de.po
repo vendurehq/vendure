@@ -7941,7 +7941,7 @@ msgstr "Ein anderer Preis in diesem Speichervorgang konnte nicht gespeichert wer
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this Market"
-msgstr "Wählen Sie aus den weltweit verfügbaren Sprachen die Sprachen für diesen Markt aus"
+msgstr "Wählen Sie für diesen Markt aus den global verfügbaren Sprachen aus"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -13073,7 +13073,7 @@ msgstr "Rückerstattung abgerechnet"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Target"
-msgstr "Ziel"
+msgstr "Zone oder Region"
 
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
