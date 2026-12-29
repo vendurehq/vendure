@@ -157,6 +157,20 @@ describe('I18nService', () => {
             }
             expect(errors).toEqual([]);
         });
+
+        // The code reads a key from one section only, so a key in the other section has no effect
+        it.each(languageCodes)('%s has each key in the same section as English', languageCode => {
+            const misplaced: string[] = [];
+            for (const key of readMessages(languageCode).keys()) {
+                const otherSection = key.startsWith('error > ')
+                    ? key.replace('error > ', 'message > ')
+                    : key.replace('message > ', 'error > ');
+                if (!english.has(key) && otherSection !== key && english.has(otherSection)) {
+                    misplaced.push(key);
+                }
+            }
+            expect(misplaced).toEqual([]);
+        });
     });
 
     describe('getConfigurableOperationTranslation', () => {
