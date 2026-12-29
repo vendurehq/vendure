@@ -1,8 +1,6 @@
-import { setupI18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
-import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { expectInOneScrollRow, setupSpecRoot } from '../../../testing/scroll-row.js';
 
 import { DataTableViewsTabs } from './data-table-views-tabs.js';
 
@@ -45,41 +43,13 @@ vi.mock('./user-views-sheet.js', () => ({ UserViewsSheet: () => null }));
 vi.mock('./save-view-dialog.js', () => ({ SaveViewDialog: () => null }));
 
 describe('DataTableViewsTabs', () => {
-    let container: HTMLDivElement;
-    let root: Root;
-
-    beforeEach(() => {
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                observe() {}
-                unobserve() {}
-                disconnect() {}
-            },
-        );
-        container = document.body.appendChild(document.createElement('div'));
-        root = createRoot(container);
-    });
-
-    afterEach(() => {
-        act(() => root.unmount());
-        container.remove();
-        vi.unstubAllGlobals();
-    });
+    const spec = setupSpecRoot();
 
     it('puts the saved-view tabs in a row that scrolls sideways', () => {
-        act(() => {
-            root.render(
-                <I18nProvider i18n={setupI18n({ locale: 'en', messages: { en: {} } })}>
-                    <DataTableViewsTabs />
-                </I18nProvider>,
-            );
-        });
+        spec.render(<DataTableViewsTabs />);
 
-        const tabs = [...container.querySelectorAll('[role="tab"]')];
+        const tabs = [...spec.container().querySelectorAll('[role="tab"]')];
         expect(tabs.map(tab => tab.textContent)).toEqual(['All', 'Enabled products', 'Laptops']);
-        const viewport = tabs[0].closest('[data-slot="scroll-row-viewport"]');
-        expect(viewport?.closest('[data-scroll-row]')).toBeInstanceOf(HTMLElement);
-        expect(tabs.every(tab => viewport?.contains(tab))).toBe(true);
+        expectInOneScrollRow(tabs);
     });
 });

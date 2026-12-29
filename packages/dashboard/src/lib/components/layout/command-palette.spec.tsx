@@ -11,6 +11,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { expectInOneScrollRow } from '../../../testing/scroll-row.js';
+
 import { CommandPaletteProvider } from './command-palette.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -577,9 +579,7 @@ describe('command palette sources', () => {
 
         const radios = [...document.querySelectorAll('[role="radio"]')];
         expect(radios.map(radio => radio.textContent)).toEqual(['All', 'Type A']);
-        const viewport = radios[0].closest('[data-slot="scroll-row-viewport"]');
-        expect(viewport?.closest('[data-scroll-row]')).toBeInstanceOf(HTMLElement);
-        expect(viewport?.contains(radios[1])).toBe(true);
+        expectInOneScrollRow(radios);
     });
 
     describe('Mod+K', () => {
