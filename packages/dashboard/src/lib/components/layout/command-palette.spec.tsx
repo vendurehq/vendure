@@ -565,6 +565,22 @@ describe('command palette sources', () => {
         expect(rows()).toEqual(['Products', 'Orders', 'Type any', 'Other']);
     });
 
+    it('puts the filter options of a source in a row that scrolls sideways', async () => {
+        const search = vi.fn<Search>(async () => results('Type any'));
+        await open({
+            id: 'records',
+            title: 'Records',
+            search,
+            filter: { label: 'Type', options: [{ value: 'a', label: 'Type A' }] },
+        });
+
+        const radios = [...document.querySelectorAll('[role="radio"]')];
+        expect(radios.map(radio => radio.textContent)).toEqual(['All', 'Type A']);
+        const viewport = radios[0].closest('[data-slot="scroll-row-viewport"]');
+        expect(viewport?.closest('[data-scroll-row]')).not.toBeNull();
+        expect(viewport?.contains(radios[1])).toBe(true);
+    });
+
     describe('Mod+K', () => {
         const palette = () => document.querySelector('[data-command-palette][data-open]');
         const render = (platform?: 'mac') =>
