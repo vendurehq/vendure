@@ -6,6 +6,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/vdb/components/ui/card.js';
+import { ScrollRow, ScrollRowViewport } from '@/vdb/components/ui/scroll-row.js';
 import { DashboardBaseWidgetProps } from '@/vdb/framework/extension-api/types/index.js';
 import { Trans } from '@lingui/react/macro';
 import { createContext, useEffect, useRef, useState } from 'react';
@@ -77,9 +78,16 @@ export function DashboardBaseWidget({
                         </CardDescription>
                     )}
                     {actions && (
-                        // In a narrow widget the actions move below the title instead of overflowing the card.
-                        <CardAction className="@max-md/card-header:col-span-2 @max-md/card-header:col-start-1 @max-md/card-header:row-span-1 @max-md/card-header:row-start-3 @max-md/card-header:mt-2 @max-md/card-header:h-auto @max-md/card-header:max-w-full @max-md/card-header:justify-self-start @max-md/card-header:overflow-x-auto">
-                            {actions}
+                        // In a narrow widget the actions move below the title instead of overflowing the
+                        // card, and scroll sideways when they are still wider: the hidden edge fades, and
+                        // a mouse gets scroll buttons. The row reaches 4px past the actions, so the
+                        // viewport's padding keeps their focus rings inside it.
+                        <CardAction className="@max-md/card-header:col-span-2 @max-md/card-header:col-start-1 @max-md/card-header:row-span-1 @max-md/card-header:row-start-3 @max-md/card-header:mt-2 @max-md/card-header:h-auto @max-md/card-header:max-w-full @max-md/card-header:min-w-0 @max-md/card-header:justify-self-start">
+                            <ScrollRow className="-m-1">
+                                <ScrollRowViewport className="flex items-center gap-2 p-1">
+                                    {actions}
+                                </ScrollRowViewport>
+                            </ScrollRow>
                         </CardAction>
                     )}
                 </CardHeader>

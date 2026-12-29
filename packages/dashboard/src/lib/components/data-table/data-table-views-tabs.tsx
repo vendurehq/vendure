@@ -160,7 +160,9 @@ export const DataTableViewsTabs: React.FC = () => {
             <Tabs
                 value={activeTabValue}
                 onValueChange={handleTabChange}
-                className="max-w-full overflow-x-auto"
+                // The list scrolls sideways itself (a ScrollRow inside TabsList), so the root only
+                // keeps it to the row's width.
+                className="max-w-full min-w-0"
                 onFocus={showFocusedTab}
             >
                 <TabsList variant="line">
