@@ -16,6 +16,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
+import { filterCustomFieldsByScope } from '@/vdb/utils/filter-custom-fields-by-scope.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { isWithoutStore } from '@/vdb/utils/scope.js';
 import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
@@ -54,6 +55,12 @@ interface CustomFieldsFormProps {
      * for a new record it would also change where the record is created.
      */
     canPickStore?: boolean;
+    /**
+     * Shows only the custom fields of one scope. With `STORE`, the form holds the values of one
+     * Store, which the page loads and saves itself, so the fields don't need a Store in the page's
+     * scope.
+     */
+    fieldScope?: 'GLOBAL' | 'STORE';
 }
 
 export function CustomFieldsForm({
@@ -63,12 +70,17 @@ export function CustomFieldsForm({
     disabled,
     baseDataReadOnly,
     canPickStore,
+    fieldScope,
 }: Readonly<CustomFieldsFormProps>) {
     // Custom field paths come from the server config at runtime, so they cannot be
     // checked against the form's field types.
     const control = formControl as Control<any>;
     const { t } = useLingui();
-    const customFields = useCustomFieldConfig(entityType);
+    const allCustomFields = useCustomFieldConfig(entityType);
+    const customFields = useMemo(
+        () => filterCustomFieldsByScope(allCustomFields, fieldScope),
+        [allCustomFields, fieldScope],
+    );
     // A tab that is not open unmounts its fields, so the block keeps its language select for them here
     useTranslatedFieldInPageBlock(hasTranslatedCustomField(customFields));
 
@@ -89,7 +101,7 @@ export function CustomFieldsForm({
     const getReadonlyRelationValuePath = (fieldDef: CustomFieldConfig) =>
         fieldDef.type === 'relation' && fieldDef.readonly ? getCustomFieldPath(fieldDef.name) : undefined;
 
-    const withoutStore = isWithoutStore(useScope());
+    const withoutStore = isWithoutStore(useScope()) && fieldScope !== 'STORE';
     const renderField = (fieldDef: CustomFieldConfig) => {
         const isStoreScoped = fieldDef.scope === 'STORE';
         const needsStore = isStoreScoped && withoutStore;

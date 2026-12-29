@@ -126,7 +126,9 @@ msgstr "篩選商店..."
 msgid "This price list no longer exists"
 msgstr "此價目表已不存在"
 
+#. placeholder {0}: exception.count
 #. placeholder {0}: row.pendingSellerListings
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "{0} pending"
 msgstr "{0} 項待處理"
@@ -199,8 +201,12 @@ msgid "Select payment methods"
 msgstr "選取付款方式"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
-msgstr "此變體在這間商店中已暫停。<0>在「商店」中恢復</0>。"
+msgid "The variant is paused in this Store. <0>Resume it under Availability</0>."
+msgstr "此變體在這間商店中已暫停。<0>在「可售狀態」中恢復</0>。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+#~ msgstr "此變體在這間商店中已暫停。<0>在「商店」中恢復</0>。"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -274,7 +280,7 @@ msgstr "已成功履行訂單"
 msgid "Failed to update listing status"
 msgstr "更新上架狀態失敗"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from variant"
 msgstr "繼承變體設定"
 
@@ -495,8 +501,8 @@ msgid "Draft order completed"
 msgstr "草稿訂單已完成"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Tracking at {stockLocationName}"
-msgstr "在 {stockLocationName} 追蹤庫存"
+#~ msgid "Tracking at {stockLocationName}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -690,11 +696,9 @@ msgstr "{0, plural, other {正在將 # 個集合移動到所選集合}}"
 msgid "Dismiss"
 msgstr "關閉"
 
-#. placeholder {0}: formatCurrency(inherited, list.currencyCode)
-#. placeholder {1}: source.list.name
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Catalog inherits {0} from {1}"
-msgstr "目錄沿用 {1} 的價格 {0}"
+#~ msgid "Catalog inherits {0} from {1}"
+#~ msgstr "目錄沿用 {1} 的價格 {0}"
 
 #~ msgid "All resources are up and running"
 #~ msgstr "所有資源正在執行"
@@ -743,6 +747,10 @@ msgstr "開啟列動作"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr "上傳圖片、影片或檔案，開始建立資源庫。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "{reached} of {checked, plural, one {# Market} other {# Markets}}"
+msgstr "{checked, plural, other {# 個市場}}中的 {reached} 個"
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}: {allErrors}"
@@ -829,6 +837,7 @@ msgstr "未檢查：檢查失敗"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -848,6 +857,7 @@ msgstr "未知錯誤"
 msgid "Uploading image..."
 msgstr "正在上傳圖片..."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "List"
 msgstr "上架"
@@ -895,7 +905,7 @@ msgstr "已成功建立客戶"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
 msgstr "{cancellableCount, plural, one {要取消 {cancellableCount} 個工作嗎？} other {要取消 {cancellableCount} 個工作嗎？}}"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Track inventory"
 msgstr "追蹤庫存"
 
@@ -907,12 +917,15 @@ msgid "More"
 msgstr "更多"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Global"
 msgstr "全域"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "{shownStores, plural, one {Show # Store} other {Show all # Stores}}"
+#~ msgstr ""
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -940,7 +953,6 @@ msgstr "新增角色"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Percentage off"
 msgstr "折扣百分比"
 
@@ -963,6 +975,10 @@ msgstr "可見性"
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Choose a Market"
 msgstr "選擇市場"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Tracking at {name}"
+msgstr "{name} 的庫存追蹤"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -988,6 +1004,10 @@ msgstr "已移除"
 #: src/lib/providers/format-messages.ts
 msgid "{count} filters"
 msgstr "{count} 個篩選器"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "Search Stores"
+msgstr "搜尋商店"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Choose a password to finish setting up your administrator account."
@@ -1148,6 +1168,10 @@ msgstr "請先解決這些問題，商店才能接受訂單。"
 msgid "We couldn't load the stock levels"
 msgstr "無法載入庫存水準"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#~ msgid "{text} {label}"
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillments appear here once items are shipped."
 msgstr "商品出貨後，履行紀錄會顯示在這裡。"
@@ -1163,6 +1187,7 @@ msgid "Default billing"
 msgstr "預設帳單地址"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -1196,6 +1221,10 @@ msgstr "前往下一頁"
 #: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Add role"
 msgstr "新增角色"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store-scoped custom fields"
+msgstr "依商店設定的自訂欄位"
 
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
@@ -1649,7 +1678,6 @@ msgstr "訂單草稿已準備就緒可以完成"
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
 msgstr "市場"
@@ -1953,6 +1981,7 @@ msgstr "{0, plural, one {結束 # 個工作階段？} other {結束 # 個工作�
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -2056,6 +2085,11 @@ msgstr "{count, plural, one {已在所選商店上架 # 件商品} other {已在
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
 msgstr "每個部分要麼全部儲存，要麼都不儲存。如果某個部分失敗，之前的部分仍保持已儲存。"
+
+#. placeholder {0}: list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {0}"
+msgstr "{0} 的更多動作"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2162,6 +2196,10 @@ msgstr "選取訂單的下一個狀態"
 msgid "Locale"
 msgstr "地區設定"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {name}"
+msgstr "檢查 {name}"
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled Tasks"
@@ -2184,8 +2222,8 @@ msgstr "重新整理資料"
 msgid "Add widget"
 msgstr "新增小工具"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Custom"
 msgstr "自訂"
@@ -2216,6 +2254,10 @@ msgstr "已成功向訂單新增付款"
 msgid "Set up shipping"
 msgstr "設定配送"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Store defaults: {defaults}"
+msgstr "商店預設值：{defaults}"
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No assets"
 msgstr "沒有資源"
@@ -2232,7 +2274,7 @@ msgstr "營收"
 msgid "Failed to update zone"
 msgstr "更新區域失敗"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Saleable"
 msgstr "可售庫存"
 
@@ -2296,7 +2338,7 @@ msgstr "稅率"
 msgid "Every variant this Store sells in {0} has a {1} price."
 msgstr "此商店在 {0} 銷售的每個變體都有 {1} 價格。"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from variant (Track)"
 msgstr "繼承變體設定（追蹤）"
 
@@ -2426,7 +2468,7 @@ msgid "Transaction ID"
 msgstr "交易 ID"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Allocated"
 msgstr "已配置"
 
@@ -2502,6 +2544,8 @@ msgstr "已成功建立集合"
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -2678,6 +2722,8 @@ msgstr "選擇此商店的共用標記顏色。"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
@@ -2937,8 +2983,8 @@ msgid "View job result"
 msgstr "檢視工作結果"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant is not in these Stores. <0>List it under Stores</0>."
-msgstr "此變體不在這些商店中。<0>在「商店」中上架</0>。"
+#~ msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+#~ msgstr "此變體不在這些商店中。<0>在「商店」中上架</0>。"
 
 #. placeholder {0}: market.code
 #: src/app/common/prices/market-price/set-market-price.tsx
@@ -2961,7 +3007,7 @@ msgstr "開啟市場以新增共用其價格和設定的國家。"
 msgid "Phone (optional)"
 msgstr "電話（選填）"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from Store (Do not track)"
 msgstr "繼承商店設定（不追蹤）"
 
@@ -3084,7 +3130,7 @@ msgstr "優先順序 {0}"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, one {取消 {cancellableCount} 個任務} other {取消 {cancellableCount} 個任務}}"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from Store (Track)"
 msgstr "繼承商店設定（追蹤）"
 
@@ -3243,8 +3289,8 @@ msgid "is before"
 msgstr "在之前"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Whether a guest can buy this variant in each Market, and what to fix."
-msgstr "訪客能否在每個市場購買此變體，以及需要修正什麼。"
+#~ msgid "Whether a guest can buy this variant in each Market, and what to fix."
+#~ msgstr "訪客能否在每個市場購買此變體，以及需要修正什麼。"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
@@ -3331,6 +3377,7 @@ msgstr "履行詳細資料"
 msgid "Discard remaining stock"
 msgstr "捨棄剩餘庫存"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Unlist"
 msgstr "下架"
@@ -3363,6 +3410,7 @@ msgstr "現在"
 #~ msgstr "通路"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Audience"
 msgstr "適用對象"
 
@@ -3673,6 +3721,10 @@ msgstr "移除 {tag}"
 #~ msgid "Select a target collection to move {0} to."
 #~ msgstr "選取要將 {0} 移動到的目標集合。"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Inherit from Store (differs by Store)"
+msgstr "繼承自商店（因商店而異）"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to unset billing address for order: {0}"
@@ -3728,6 +3780,10 @@ msgstr "使用這些選項的變體已存在：{0}（{1}）"
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to last page"
 #~ msgstr "前往最後一頁"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Buyer preview"
+msgstr "買家預覽"
 
 #: src/app/common/market-setup/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -4008,7 +4064,7 @@ msgstr "更新檢視"
 msgid "Stored price, from quantity {minQuantity}"
 msgstr "已儲存的價格，數量 {minQuantity} 起"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
 msgstr "購物車等在保留期限內占用的庫存數量，未指定庫存位置。"
 
@@ -4143,7 +4199,7 @@ msgstr "僅列出此商店 {total} 個銷售通路中的前 {listed} 個。"
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "已標記 {label}。再按一次 Backspace 鍵即可移除。"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "On hand"
 msgstr "現有庫存"
 
@@ -4191,7 +4247,10 @@ msgstr "需要提供退款原因"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Unknown"
 msgstr "未知"
 
@@ -4397,6 +4456,7 @@ msgstr "選取客戶群組"
 msgid "No results"
 msgstr "無結果"
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Not saved. {failed}"
 msgstr "未儲存。{failed}"
@@ -4580,6 +4640,10 @@ msgstr "唯讀"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "複製全域檢視失敗"
+
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
+msgid "Could not load the values of this Store."
+msgstr "無法載入此商店的值。"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Showing {shown} of {total} • {selected} selected"
@@ -5173,6 +5237,7 @@ msgstr "第 {0} 頁，共 {1} 頁"
 msgid "Rate"
 msgstr "費率"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Failed to load Store listings."
 msgstr "載入商店上架紀錄失敗。"
@@ -5334,6 +5399,10 @@ msgstr "由 {0} 授予"
 msgid "Price list access is required to add prices."
 msgstr "必須有權存取價目表才能新增價格。"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "Search Stores…"
+msgstr "搜尋商店…"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
@@ -5453,6 +5522,10 @@ msgstr "更新產品選項失敗"
 
 #~ msgid "<0>Forgot password?</0><1>Request reset</1>"
 #~ msgstr "<0>忘記密碼？</0><1>請求重設</1>"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "{reached}+ Markets"
+msgstr "{reached}+ 個市場"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
@@ -5579,7 +5652,6 @@ msgstr "移除目標"
 #~ msgstr "已成功從通路中移除 {successCount} 個屬性"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity} 件起"
 
@@ -5797,10 +5869,9 @@ msgstr "複製"
 msgid "Amount"
 msgstr "金額"
 
-#. placeholder {0}: list.currencyCode
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "No {0} base price at quantity one"
-msgstr "尚未設定單件商品的 {0} 基本價格"
+#~ msgid "No {0} base price at quantity one"
+#~ msgstr "尚未設定單件商品的 {0} 基本價格"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -6014,6 +6085,10 @@ msgstr "從商店移除"
 msgid "This server cannot check the Store setup."
 msgstr "此伺服器無法檢查商店設定。"
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
+msgid "Show values"
+msgstr "顯示值"
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -6037,6 +6112,7 @@ msgid "Next"
 msgstr "下一頁"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "No Sales Channel"
 msgstr "無銷售通路"
 
@@ -6098,7 +6174,8 @@ msgid "Check the SKUs, prices and stock, then try again."
 msgstr "請檢查各變體的 SKU、價格和庫存，然後再試一次。"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -6298,6 +6375,8 @@ msgstr "符合正規表示式"
 #~ msgstr ""
 
 #: src/app/common/listings/listing-status-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pause"
@@ -6439,6 +6518,10 @@ msgstr "新增客戶"
 msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
 msgstr "{changed, plural, other {已調整 # 個價格}}"
 
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
+msgid "Preview for a guest"
+msgstr "以訪客身分預覽"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6492,7 +6575,7 @@ msgstr "您編輯期間，其他人變更了此市場價格。下方價格已重
 msgid "Market coverage unknown"
 msgstr "適用市場不明"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from Store"
 msgstr "繼承商店設定"
 
@@ -6551,10 +6634,7 @@ msgstr "檢視選項"
 msgid "Removing {0} item(s)"
 msgstr "正在移除 {0} 個項目"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Track"
 msgstr "追蹤"
 
@@ -6641,6 +6721,10 @@ msgstr "已開始"
 msgid "{0} countries"
 msgstr "{0} 個國家"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "depends on the Store"
+msgstr "取決於商店"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
 msgstr "要求新連結"
@@ -6669,6 +6753,10 @@ msgstr "圖片上傳失敗"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
 msgstr "沒有符合這些篩選條件的資源"
+
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
+msgid "Qty {option}"
+msgstr "數量 {option}"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option value name"
@@ -6797,6 +6885,7 @@ msgid "Sales Channels"
 msgstr "銷售通路"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "More actions for {name}"
 msgstr "{name} 的更多動作"
 
@@ -7047,6 +7136,7 @@ msgstr "無法載入資源"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
@@ -7066,6 +7156,10 @@ msgstr "成功更新配送方式"
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr "對修改後的訂單重新套用促銷會變更折扣。請選擇訂單應套用的折扣。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "No Store sells from here"
+msgstr "沒有商店從此處銷售"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
@@ -7273,6 +7367,11 @@ msgstr "未檢查：沒有銷售管道在此市場銷售"
 msgid "Error transitioning to state"
 msgstr "轉換到狀態時發生錯誤"
 
+#. placeholder {0}: rows.length
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "{0, plural, one {Show # location} other {Show all # locations}}"
+msgstr "{0, plural, other {顯示全部 # 個位置}}"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Search index out of date"
 msgstr "搜尋索引已過期"
@@ -7310,7 +7409,7 @@ msgstr "選取一個國家"
 msgid "Market"
 msgstr "市場"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
@@ -7527,6 +7626,10 @@ msgstr "新增庫存位置"
 msgid "Enter a valid amount of zero or more."
 msgstr "請輸入大於或等於零的有效金額。"
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
+#~ msgid "{0, plural, one {Show # Store} other {Show all # Stores}}"
+#~ msgstr ""
+
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "選取項目"
@@ -7578,6 +7681,10 @@ msgstr "無法載入清單"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Min qty"
+msgstr "最低數量"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -7674,6 +7781,10 @@ msgstr "預設通路"
 msgid "Other prices in this Market"
 msgstr "此市場中的其他價格"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "{name} in {storeName}"
+msgstr "{storeName} 中的 {name}"
+
 #: src/app/common/owner/new-entity-owner-scope.tsx
 #: src/app/common/owner/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
@@ -7728,6 +7839,10 @@ msgstr "選取一個稅務類別"
 msgid "Changes only"
 msgstr "僅變更"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "not tracked"
+msgstr "不追蹤"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
 msgstr "結束：{date}"
@@ -7770,6 +7885,7 @@ msgstr "選取可用語言"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Edit prices"
 msgstr "編輯價格"
@@ -8176,6 +8292,7 @@ msgstr "找不到結果。"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -8249,7 +8366,6 @@ msgstr "API Key 輪換成功"
 
 #: src/app/common/role-assignment/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8446,6 +8562,10 @@ msgstr "選取下一個狀態"
 msgid "Test"
 msgstr "測試"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Store defaults: {lowest} to {highest}."
+msgstr "商店預設值：{lowest} 至 {highest}。"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "between"
 msgstr "之間"
@@ -8561,6 +8681,7 @@ msgid "Every refund destination must draw from a payment"
 msgstr "每個退款目的地都必須指定一筆付款作為退款來源"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "No Market"
 msgstr "無市場"
 
@@ -8655,6 +8776,7 @@ msgid "Add a manual payment of {0}"
 msgstr "新增 {0} 的手動付款"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
 msgid "Guest"
 msgstr "訪客"
 
@@ -9048,8 +9170,8 @@ msgid "Failed to update the price list"
 msgstr "更新價目表失敗"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Store default ({storeOutOfStockThreshold})"
-msgstr "商店預設值（{storeOutOfStockThreshold}）"
+#~ msgid "Store default ({storeOutOfStockThreshold})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
@@ -9066,6 +9188,7 @@ msgstr "移除價格"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices"
 msgstr "價格"
 
@@ -9117,6 +9240,10 @@ msgstr "每間商店都有自己的值。您可以在儲存後設定。"
 #~ msgid "Insert link"
 #~ msgstr "插入連結"
 
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
+msgid "{count, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{count, plural, other {顯示全部 # 間商店}}"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Created the price list"
 msgstr "已建立價目表"
@@ -9149,6 +9276,10 @@ msgstr "測試配送方式"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment settled successfully"
 msgstr "付款已成功完成"
+
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
+msgid "Show the values of {name}"
+msgstr "顯示 {name} 的值"
 
 #~ msgid "Removed {0} {1} from zone"
 #~ msgstr "已從區域移除 {0} {1}"
@@ -9516,8 +9647,8 @@ msgid "Apply changes"
 msgstr "套用變更"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/layout/generated-breadcrumbs.tsx
 #: src/lib/components/layout/route-pending.tsx
@@ -9631,7 +9762,7 @@ msgstr "顏色 4"
 msgid "Verified"
 msgstr "已驗證"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/show-all-stores.tsx
 msgid "Showing {shownStores} of {totalStores} Stores."
 msgstr "顯示 {totalStores} 間商店中的 {shownStores} 間。"
 
@@ -9686,6 +9817,17 @@ msgstr "在您編輯期間，其他人已將此價格設為 {stored}。點擊「
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "已成功更新集合"
+
+#. placeholder {0}: groups.length
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0, plural, one {Show # price list} other {Show all # price lists}}"
+msgstr "{0, plural, other {顯示全部 # 個價目表}}"
+
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Add price in {0} ({1})"
+msgstr "在 {0} 中新增價格（{1}）"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "You can't see these variants"
@@ -9748,7 +9890,15 @@ msgstr "管理標籤"
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "依輸入含稅，稅率不明"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Availability</0>."
+msgstr "此變體不在這些商店中。<0>在「可售狀態」中上架</0>。"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "The values of some Stores are unsaved."
+msgstr "部分商店的值尚未儲存。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Inherit from variant (Do not track)"
 msgstr "繼承變體設定（不追蹤）"
 
@@ -9785,6 +9935,7 @@ msgid "{entityIdsLength, plural, one {Successfully updated facet values for # pr
 msgstr "{entityIdsLength, plural, other {已成功更新 # 個商品的屬性值}}"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
 msgid "Choose customer"
 msgstr "選擇客戶"
 
@@ -9896,6 +10047,11 @@ msgstr "移動"
 #~ msgid "Edit or delete existing tags"
 #~ msgstr "編輯或刪除現有標籤"
 
+#. placeholder {0}: customer?.name ?? t`Guest`
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
+msgid "Buyer: {0}"
+msgstr "買家：{0}"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
 msgstr "在商店上架集合"
@@ -9914,8 +10070,8 @@ msgid "Add coupon code"
 msgstr "新增優惠券代碼"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "On hand at {stockLocationName}"
-msgstr "{stockLocationName} 的現有庫存"
+#~ msgid "On hand at {stockLocationName}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
@@ -10097,7 +10253,7 @@ msgstr "此變體的價格多於頁面讀取的數量。開啟變體以查看它
 msgid "Failed to update customer group"
 msgstr "更新客戶群組失敗"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Not tracked"
 msgstr "不追蹤"
 
@@ -10236,10 +10392,7 @@ msgstr "選取產品變體"
 msgid "Create listing"
 msgstr "建立上架紀錄"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Do not track"
 msgstr "不追蹤"
 
@@ -10396,6 +10549,10 @@ msgstr "尚未設定店面網址"
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Alerts"
 #~ msgstr "警示"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Store defaults"
+msgstr "商店預設值"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -10659,6 +10816,7 @@ msgid "Show JSON"
 msgstr "顯示 JSON"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list"
 msgstr "價目表"
 
@@ -10699,6 +10857,10 @@ msgstr "已選取 {0} 個項目"
 #: src/app/routes/_authenticated/index.tsx
 msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "所有小工具均已隱藏。請使用「新增小工具」按鈕將其重新加入。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{more, plural, one {and # more Store} other {and # more Stores}}"
+msgstr "{more, plural, other {及另外 # 間商店}}"
 
 #. placeholder {0}: audiences.channels.get(id) ?? id
 #: src/app/common/prices/market-price/set-market-price.tsx
@@ -10999,6 +11161,10 @@ msgstr "搜尋客戶"
 msgid "New product variant"
 msgstr "新增商品變體"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "On hand at {name}"
+msgstr "{name} 的現有庫存"
+
 #: src/app/common/prices/market-price/use-market-price.ts
 msgid "Could not save the Market price."
 msgstr "無法儲存市場價格。"
@@ -11044,8 +11210,8 @@ msgid "Failed to update Store listing: {0}"
 msgstr "更新商店上架紀錄失敗：{0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Stock by location"
-msgstr "各位置的庫存"
+#~ msgid "Stock by location"
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
@@ -11235,7 +11401,7 @@ msgstr "{title}，返回"
 msgid "Save option group"
 msgstr "儲存選項群組"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Tracking"
 msgstr "庫存追蹤"
 
@@ -11335,6 +11501,7 @@ msgstr "刪除 {selectionLength} 個資源失敗"
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pending"
@@ -11398,6 +11565,14 @@ msgstr "店面未驗證"
 msgid "Low Stock"
 msgstr "低庫存"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Store default ({storeThreshold})"
+msgstr "商店預設值（{storeThreshold}）"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No Store uses this price"
+msgstr "沒有商店使用此價格"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Unchanged"
 msgstr "未變更"
@@ -11415,6 +11590,10 @@ msgstr "錯誤"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Show all tiers"
 msgstr "顯示所有數量級距"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
+msgid "Inherit from variant (differs by Store)"
+msgstr "繼承自變體（因商店而異）"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "A discount is above 0% and at most 100%."
@@ -11517,6 +11696,9 @@ msgstr "預設追蹤庫存"
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -11568,7 +11750,7 @@ msgstr "側邊欄"
 msgid "Successfully created option group"
 msgstr "已成功建立選項群組"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Reserved"
 msgstr "已保留"
 
@@ -11614,8 +11796,8 @@ msgid "New facet values to add:"
 msgstr "要新增的屬性值："
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "Check {code}"
-msgstr "檢查 {code}"
+#~ msgid "Check {code}"
+#~ msgstr "檢查 {code}"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -11645,6 +11827,8 @@ msgid "Select customer groups"
 msgstr "選取客戶群組"
 
 #: src/app/common/listings/listing-status-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Resume"
@@ -11704,6 +11888,7 @@ msgstr "未驗證"
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
+#: src/app/routes/_authenticated/_product-variants/components/buyer-preview.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "數量"
@@ -11847,6 +12032,11 @@ msgstr "上個月"
 msgid "Add Country"
 msgstr "新增國家"
 
+#. placeholder {0}: exception.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "Missing {0}"
+msgstr "缺少 {0}"
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Next asset"
 msgstr "下一個資源"
@@ -11906,6 +12096,7 @@ msgstr "無法載入此變體的商店。"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Missing"
 msgstr "缺少"
 
@@ -12048,6 +12239,10 @@ msgstr "在之間"
 #~ msgid "Refund & Cancel"
 #~ msgstr "退款並取消"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "{reached, plural, one {# Market} other {# Markets}}"
+msgstr "{reached, plural, other {# 個市場}}"
+
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
 msgstr "調整 {rowLabel} 的順序"
@@ -12175,7 +12370,7 @@ msgstr "套件"
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Location"
 msgstr "庫存位置"
 
@@ -12381,6 +12576,11 @@ msgstr "檢視訂單流程"
 msgid "Failed to duplicate view"
 msgstr "複製檢視失敗"
 
+#. placeholder {0}: rows.length
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "Showing {0} of {total} Stores. Search to find the others."
+msgstr "顯示 {total} 間商店中的 {0} 間。搜尋即可找到其他商店。"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
 msgstr "{skipped, plural, other {已略過 # 個所選儲存格：它們為空、繼承而來、唯讀或為折扣。}}"
@@ -12513,7 +12713,7 @@ msgstr "移動到頂層"
 msgid "Markets in the same currency can share a base price. A price list applies to the whole Market."
 msgstr "相同幣別的市場可以共用基本價格。價目表適用於整個市場。"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Negative values allow backorders."
 msgstr "負值允許缺貨訂購。"
 
@@ -12590,6 +12790,7 @@ msgstr "錯誤訊息"
 #~ msgid "Add stock level for another location"
 #~ msgstr "為另一個位置新增庫存水平"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -12647,6 +12848,10 @@ msgstr "編輯自訂欄位"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facets"
 msgstr "選取屬性"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#~ msgid "{total, plural, one {Show # Store} other {Show all # Stores}}"
+#~ msgstr ""
 
 #. placeholder {0}: row.variants.listed
 #. placeholder {1}: row.variants.paused
@@ -12738,7 +12943,6 @@ msgstr "庫存已配置"
 msgid "greater than or equal"
 msgstr "大於或等於"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
@@ -13263,6 +13467,7 @@ msgid "Actions for {rowLabel}"
 msgstr "{rowLabel} 的動作"
 
 #: src/app/common/listings/listing-status-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
 msgstr "核准"
@@ -13271,7 +13476,7 @@ msgstr "核准"
 msgid "Show {title} pages"
 msgstr "顯示{title}頁面"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Custom out-of-stock threshold"
 msgstr "自訂缺貨門檻"
 
@@ -13302,7 +13507,7 @@ msgstr "您要尋找的頁面不存在或可能已被移動。"
 msgid "Failed to delete {failed} {entityName}"
 msgstr "刪除 {failed} {entityName} 失敗"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Out-of-stock threshold"
 msgstr "缺貨臨界值"
 
@@ -13340,6 +13545,7 @@ msgstr "建立 API Key 失敗"
 msgid "Customize Store colors"
 msgstr "自訂商店顏色"
 
+#: src/app/routes/_authenticated/_product-variants/components/store-custom-fields.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Store has this variant."
 msgstr "沒有商店包含此變體。"
@@ -13361,6 +13567,10 @@ msgstr "完成退款"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "付款方式為必填欄位"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{more, plural, one {and # more Market} other {and # more Markets}}"
+msgstr "{more, plural, other {及另外 # 個市場}}"
 
 #. placeholder {0}: item.label
 #: src/lib/components/shared/asset/hotspot-canvas.tsx
@@ -13429,6 +13639,10 @@ msgstr "取消訂單失敗"
 msgid "Search sellers..."
 msgstr "搜尋賣家..."
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "The values of some Stores and the variant changes are unsaved."
+msgstr "部分商店的值和變體變更尚未儲存。"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "The token of the Store's default Sales Channel."
 msgstr "商店預設銷售通路的權杖。"
@@ -13448,6 +13662,10 @@ msgstr "選項"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Up to {max} price lists. Remove one to add another."
 msgstr "最多 {max} 個價格表。移除一個以新增另一個。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+msgid "Show buyer preview"
+msgstr "顯示買家預覽"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend invite"

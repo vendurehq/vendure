@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { savePricesThenVariant } from './variant-price-save.js';
 
-function page({ pricesDirty = true, variantDirty = false, pricesSave = true, valid = true } = {}) {
+function page({
+    pricesDirty = true,
+    storesDirty = false,
+    variantDirty = false,
+    pricesSave = true,
+    storesSave = true,
+    valid = true,
+} = {}) {
     const calls: string[] = [];
     const pricesSaved = { current: false };
     const prices = {
@@ -14,15 +21,24 @@ function page({ pricesDirty = true, variantDirty = false, pricesSave = true, val
             return pricesSave;
         }),
     };
+    const storeFields = {
+        isDirty: storesDirty,
+        save: vi.fn(async () => {
+            calls.push('stores');
+            return storesSave;
+        }),
+    };
     const options = {
         prices,
+        storeFields,
         variantDirty,
         pricesSaved,
         validate: vi.fn(async () => {
             calls.push('validate');
             return valid;
         }),
-        onPricesSaved: vi.fn(() => calls.push('done')),
+        onDraftsSaved: vi.fn(() => calls.push('done')),
+        onStoreFieldsFailed: vi.fn(() => calls.push('stores failed')),
         // The detail page's mutation reports a failure in its onError, which reads pricesSaved.
         saveVariant: vi.fn(async () => calls.push(`variant:${pricesSaved.current}`)),
     };
@@ -41,7 +57,7 @@ describe('savePricesThenVariant', () => {
         const { options, calls } = page({ variantDirty: true });
         await savePricesThenVariant(options);
         expect(calls).toEqual(['validate', 'prices:true', 'variant:true']);
-        expect(options.onPricesSaved).not.toHaveBeenCalled();
+        expect(options.onDraftsSaved).not.toHaveBeenCalled();
     });
 
     it('does not save the variant when a price is not saved', async () => {
@@ -71,5 +87,28 @@ describe('savePricesThenVariant', () => {
         await savePricesThenVariant(options);
         expect(calls).toEqual(['variant:false']);
         expect(pricesSaved.current).toBe(false);
+    });
+
+    it('saves the values of the Stores after the prices and before the variant', async () => {
+        const { options, calls } = page({ storesDirty: true, variantDirty: true });
+        await savePricesThenVariant(options);
+        expect(calls).toEqual(['validate', 'prices:true', 'stores', 'variant:true']);
+    });
+
+    it('ends a save of Store values only without the variant mutation', async () => {
+        const { options, calls } = page({ pricesDirty: false, storesDirty: true });
+        await savePricesThenVariant(options);
+        expect(calls).toEqual(['validate', 'stores', 'done']);
+    });
+
+    it('does not save the variant when a Store refused its values', async () => {
+        const { options, calls } = page({
+            pricesDirty: false,
+            storesDirty: true,
+            variantDirty: true,
+            storesSave: false,
+        });
+        await savePricesThenVariant(options);
+        expect(calls).toEqual(['validate', 'stores', 'stores failed']);
     });
 });
