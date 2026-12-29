@@ -440,6 +440,15 @@ The move to `ArrangingPayment` now prices the Order once, and the customer pays 
 - **`OrderService.revalidateCouponCodes(ctx, order)` checks the coupon codes of an Order.** It removes the codes which are no longer valid from the given Order and returns them. It does not price or save the Order, and it needs a transaction. The default `OrderProcess` calls it on the move to `ArrangingPayment`. Code which calls it itself then calls `OrderService.repriceOrder()` with the same Order, which prices it and saves the remaining codes.
 - **Unassigning a ShippingMethod from a Channel leaves the Orders in `ArrangingPayment` alone.** They keep their shipping line and price.
 
+## An Order that is already paid
+
+A customer can pay for a part of an Order and then make the cart cheaper than the amount already paid.
+
+- **`addPaymentToOrder` no longer calls the PaymentMethodHandler for such an Order.** In v3 the handler got an amount of 0 or less. The Order is now completed with the payments it has. The `method` of the input is ignored, so its eligibility is not checked. For an Order that was placed before, the mutation returns an `OrderPaymentStateError`.
+- **`addManualPaymentToOrder` no longer adds a payment to such an Order in `ArrangingPayment`.** In v3 it added a payment of 0 or less. The Order is now completed with the payments it has, and a private note gives the `method` and the `transactionId` of the input. The `metadata` of the input is not saved. A plugin that looks for its payment by `transactionId` finds none in this case. If an `OrderProcess` refuses to complete the Order, the mutation throws an error and changes nothing.
+- **`addManualPaymentToOrder` adds no payment to an Order in `ArrangingAdditionalPayment` when nothing is left to pay.** This applies when every modification is settled. In v3 it added a payment of 0, or a negative one when the customer had paid more than the total. The Order now only gets the private note, and stays as it is. Staff refund what the customer paid above the total.
+- **The excess is refunded in the new `refund-overpaid-orders` job queue.** If your workers have a fixed [`activeQueues`](/reference/typescript-api/job-queue/job-queue-options#activequeues) list, add this queue to one of them. The job publishes the `RefundEvent` before it asks the payment provider, so the refund in the event is `Pending`. Use the `RefundStateTransitionEvent` for the result. See [When the order is already paid](/core-concepts/payment/#when-the-order-is-already-paid).
+
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade runs in the default currency of its Store's default Market.
