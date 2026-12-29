@@ -24,7 +24,7 @@ const HIDDEN: Record<string, boolean> = { [STORE_FILTER_ID]: false };
 /**
  * Returns what a list in a `StoreFilterScope` needs for its Store filter. Without the filter, the
  * list shows the records of the Dashboard's scope: every Store, or the Store picked in the sidebar.
- * With one Store, for the administrator of one Store and for a Seller there is no filter.
+ * There is no filter in a shop with one Store, for an administrator of one Store, and for a Seller.
  *
  * Spread the returned objects into the props of the list, and pass the list's own
  * `transformVariables` through `transformVariables`.

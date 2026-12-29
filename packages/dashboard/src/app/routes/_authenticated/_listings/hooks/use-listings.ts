@@ -27,8 +27,8 @@ export interface ListingsPageMode {
 }
 
 /**
- * Pure helper deriving how the Listings page adapts to the active scope. The Store column shows
- * where the listings can be of several Stores.
+ * Pure helper deriving how the Listings page adapts to the active scope. The Store column shows for
+ * a Seller, and with several Stores unless the list is of one of them.
  */
 export function getListingsPageMode(
     scope: DashboardScope | undefined,
