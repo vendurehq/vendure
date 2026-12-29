@@ -76,7 +76,7 @@ describe('getLocationStoreSearch', () => {
     });
 });
 
-// OSS-2005 — the Store picker of a list, such as Listings, sets its `store` search param
+// OSS-2005 — the Store filter of a list, such as Listings, sets its `store` search param
 describe('validateStoreListSearch', () => {
     it("keeps the Store and the list's own params", () => {
         expect(validateStoreListSearch({ store: 2, page: 3, sort: 'code' })).toEqual({

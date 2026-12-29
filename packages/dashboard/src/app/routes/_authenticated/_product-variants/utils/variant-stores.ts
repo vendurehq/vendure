@@ -150,3 +150,22 @@ export function storesToShowFirst(
         .filter(({ rank }, index) => rank === 0 || index < MAX_PLAIN_ROWS)
         .map(({ id }) => id);
 }
+
+/**
+ * The Stores that the page shows and checks first, none when there are few enough to show them all.
+ * Null while the order is not known: the prices tell which Stores miss one. Prices or listings that
+ * fail to load count as known, so that the Stores are still checked, in the order of the server.
+ */
+export function getFirstStoreIds(
+    listings: { isLoading: boolean; totalItems: number; items: ProductVariantStoreListingRow[] },
+    missingByStore: ReadonlyMap<string, string[]>,
+    pricesSettled: boolean,
+) {
+    if (listings.isLoading) {
+        return null;
+    }
+    if (listings.totalItems <= MAX_PLAIN_ROWS) {
+        return [];
+    }
+    return pricesSettled ? storesToShowFirst(listings.items, missingByStore) : null;
+}

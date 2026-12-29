@@ -1,15 +1,12 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { FacetValueFacetedFilter } from '@/vdb/components/data-table/data-table-facet-value-faceted-filter.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
-import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { isWithoutListStore } from '@/vdb/utils/scope.js';
@@ -19,8 +16,13 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 
-import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
-import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { hiddenFilterColumn } from '../../../common/list-filter.js';
+import { useCatalogOwnerColumn } from '../../../common/owner/use-catalog-owner-column.js';
+import { useBasePricesColumn } from '../../../common/prices/use-base-prices-column.js';
+import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
+import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
+import { useStoresColumn } from '../../../common/store-filter/use-stores-column.js';
+import { useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
@@ -48,23 +50,32 @@ const variantOwnerColumn = {
     dependencies: ['product'],
 };
 
-// Hoisted to module scope so re-renders (e.g. "Load more" in the dropdown) do not unmount the cell
-const PickAStoreForPriceCell = () => <PickAStorePrompt />;
-const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
-const PickAStoreForPurchasableCell = () => (
-    <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />
-);
 const disabledColumn = { meta: { disabled: true } };
 
+interface VariantProductCellProps {
+    row: { original: { product?: { id: string; name: string } } };
+}
+
+/** The link to the product of a variant. It opens in the Store of the list's Store filter. */
+function VariantProductCell({ row }: Readonly<VariantProductCellProps>) {
+    const storeSearch = useLocalStoreSearch();
+    const { product } = row.original;
+    // The rows have no product until the list has loaded with this column
+    return product ? (
+        <DetailPageButton href={`/products/${product.id}`} label={product.name} search={storeSearch} />
+    ) : null;
+}
+
 /**
- * The variant list works in the Store of its `store` search param, which its "Sold in" picker and
- * its "Pick a Store" prompts set. Prices, stock and purchasable status then show for that Store.
+ * The variant list works in the Store of its `store` search param, which its Store filter sets. It
+ * then shows the price, the stock and the purchasable status in that Store. Without a Store it shows
+ * the base prices, the stock at all locations and the Stores of each variant.
  */
 function ProductVariantListPage() {
     return (
-        <StoreSearchScope>
+        <StoreSearchFilterScope>
             <ProductVariantList />
-        </StoreSearchScope>
+        </StoreSearchFilterScope>
     );
 }
 
@@ -73,12 +84,16 @@ function ProductVariantList() {
     const { t } = useLingui();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
-    const owner = useOwnerColumn(variantOwnerColumn);
+    const owner = useCatalogOwnerColumn(variantOwnerColumn);
+    const storeFilter = useStoreFilter();
+    const stores = useStoresColumn();
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
     const { scope, store } = useScope();
-    // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
+    // The price which a buyer pays and the purchasable status exist per Store (global or Seller
+    // without a Store has none)
     const hasNoStore = isWithoutListStore({ scope, store });
-    // A variant or product of the picked Store opens in that Store, which can read it
+    const basePrices = useBasePricesColumn({ isShown: hasNoStore });
+    // A variant or product of the filter's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
 
     const filterBanner = purchasableFilter.error ? (
@@ -141,13 +156,12 @@ function ProductVariantList() {
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
-                product: true,
                 sku: true,
                 enabled: true,
-                ...(hasNoStore
-                    ? { pricePrompt: true, stockPrompt: true, purchasablePrompt: true }
-                    : { priceWithTax: true, stockLevels: true, purchasable: true }),
-                ...owner.defaultVisibility,
+                stockLevels: true,
+                ...(hasNoStore ? {} : { priceWithTax: true, purchasable: true }),
+                ...basePrices.defaultVisibility,
+                ...stores.defaultVisibility,
             }}
             bulkActions={[
                 [
@@ -162,6 +176,8 @@ function ProductVariantList() {
             ]}
             customizeColumns={{
                 ...owner.customizeColumns,
+                ...basePrices.customizeColumns,
+                ...stores.customizeColumns,
                 name: {
                     // Truncation can hide the size or other distinguishing option at the end of the name.
                     cell: ({ row: { original } }) => (
@@ -177,13 +193,7 @@ function ProductVariantList() {
                     header: t`Product`,
                     meta: { width: '10rem' },
                     enableSorting: false,
-                    cell: ({ row: { original } }) => (
-                        <DetailPageButton
-                            href={`/products/${original.product.id}`}
-                            label={original.product.name}
-                            search={storeSearch}
-                        />
-                    ),
+                    cell: VariantProductCell,
                 },
                 currencyCode: hasNoStore
                     ? disabledColumn
@@ -212,57 +222,33 @@ function ProductVariantList() {
                                   <Money value={original.priceWithTax} currency={original.currencyCode} />
                               ) : null,
                       },
-                stockLevels: hasNoStore
-                    ? disabledColumn
-                    : {
-                          cell: ({ row: { original } }) => (
-                              <StockLevelLabel stockLevels={original.stockLevels} />
-                          ),
-                      },
+                stockLevels: {
+                    cell: ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
+                },
                 purchasable: hasNoStore
                     ? disabledColumn
                     : {
                           header: t`Purchasable`,
+                          meta: { width: '9rem' },
                           cell: ({ row: { original } }) => (
                               <PurchasableStatus status={original.purchasable} compact />
                           ),
                       },
             }}
             additionalColumns={{
+                ...storeFilter.additionalColumns,
                 ...owner.additionalColumns,
                 ...purchasableFilter.additionalColumns,
-                ...(hasNoStore
-                    ? {
-                          pricePrompt: {
-                              header: t`Price with tax`,
-                              enableSorting: false,
-                              cell: PickAStoreForPriceCell,
-                          },
-                          stockPrompt: {
-                              header: t`Stock levels`,
-                              enableSorting: false,
-                              cell: PickAStoreForStockCell,
-                          },
-                          purchasablePrompt: {
-                              header: t`Purchasable`,
-                              enableSorting: false,
-                              cell: PickAStoreForPurchasableCell,
-                          },
-                      }
-                    : {}),
-                facetValueId: {
-                    header: '',
-                    cell: () => null,
-                    enableSorting: false,
-                    enableHiding: false,
-                    enableColumnFilter: false,
-                },
+                facetValueId: hiddenFilterColumn,
             }}
             transformVariables={variables =>
-                purchasableFilter.transformVariables(owner.transformVariables(variables))
+                purchasableFilter.transformVariables(
+                    owner.transformVariables(storeFilter.transformVariables(variables)),
+                )
             }
             transformQueryKey={purchasableFilter.transformQueryKey}
             facetedFilters={{
+                ...storeFilter.facetedFilters,
                 ...owner.facetedFilters,
                 ...purchasableFilter.facetedFilters,
                 facetValueId: {
@@ -279,10 +265,6 @@ function ProductVariantList() {
                     : {}
             }
             route={Route}
-        >
-            <ActionBarItem itemId="store-picker">
-                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
-            </ActionBarItem>
-        </ListPage>
+        />
     );
 }

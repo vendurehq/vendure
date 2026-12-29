@@ -20,9 +20,9 @@ import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { KeyboardShortcutsContext } from '@/vdb/providers/keyboard-shortcuts-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { HotkeysProvider, useHotkey } from '@tanstack/react-hotkeys';
+import { hasPageKeyboard } from '@vendure-io/ui/lib/shortcut-layers';
 import * as React from 'react';
 
-import { hasPageKeyboard } from './shortcut-layers.js';
 import { useNavigationShortcuts, useSingleKeyShortcuts } from './use-navigation-shortcuts.js';
 
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];

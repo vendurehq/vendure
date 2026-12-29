@@ -26,7 +26,7 @@ export function validateStoreSearch(search: Record<string, unknown>): StoreSearc
 }
 
 /**
- * Validates the search of a list page whose Store picker sets its `store` search param, such as the
+ * Validates the search of a list page whose Store filter sets its `store` search param, such as the
  * order list: the `store`, and the list's own params, such as its page and filters.
  */
 export function validateStoreListSearch(

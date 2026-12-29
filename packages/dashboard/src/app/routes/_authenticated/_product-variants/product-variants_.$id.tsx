@@ -95,10 +95,10 @@ import {
 } from './product-variants.graphql.js';
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
-import { hasSeveralStores, MAX_PLAIN_ROWS } from './utils/store-rows.js';
+import { hasSeveralStores } from './utils/store-rows.js';
 import { getVariantPageScope } from './utils/variant-page-scope.js';
 import { savePricesThenVariant } from './utils/variant-price-save.js';
-import { getMarketProblems, storesToShowFirst } from './utils/variant-stores.js';
+import { getFirstStoreIds, getMarketProblems } from './utils/variant-stores.js';
 
 const pageId = 'product-variant-detail';
 
@@ -399,10 +399,7 @@ function ProductVariantForm() {
             missingByStore.set(storeId, [...(missingByStore.get(storeId) ?? []), list.currencyCode]);
         }
     }
-    const firstStoreIds =
-        storeListings.totalItems > MAX_PLAIN_ROWS
-            ? storesToShowFirst(storeListings.items, missingByStore)
-            : [];
+    const firstStoreIds = getFirstStoreIds(storeListings, missingByStore, priceView.settled);
 
     // The Store-scoped custom fields have a value per Store. With several Stores they have a block
     // of their own, and each Store saves its values with its own request.
@@ -1033,7 +1030,9 @@ function ProductVariantForm() {
                                 <BuyerPreview
                                     {...previewProps}
                                     firstStoreIds={
-                                        previewStoreId ? [previewStoreId, ...firstStoreIds] : firstStoreIds
+                                        previewStoreId && firstStoreIds
+                                            ? [previewStoreId, ...firstStoreIds]
+                                            : firstStoreIds
                                     }
                                 />
                             </TabsContent>
@@ -1083,7 +1082,7 @@ function ProductVariantForm() {
                             missingByStore={missingByStore}
                             firstStoreIds={firstStoreIds}
                             onShowPreview={smallShop ? undefined : showPreview}
-                            problems={onlyStore && <OnlyStoreProblems {...previewProps!} />}
+                            problems={onlyStore && previewProps && <OnlyStoreProblems {...previewProps} />}
                         />
                     </PageBlock>
                 )}

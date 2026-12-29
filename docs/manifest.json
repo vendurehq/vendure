@@ -6391,7 +6391,7 @@
                   "title": "CommandPalette",
                   "slug": "command-palette",
                   "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
-                  "lastModified": "2026-12-28T07:37:24Z"
+                  "lastModified": "2026-12-29T18:10:38Z"
                 },
                 {
                   "title": "Custom Providers",
@@ -6403,7 +6403,7 @@
                   "title": "DataTables",
                   "slug": "data-tables",
                   "file": "docs/reference/dashboard/extensions-api/data-tables.mdx",
-                  "lastModified": "2026-12-17T23:37:17Z"
+                  "lastModified": "2026-12-29T16:50:48Z"
                 },
                 {
                   "title": "DefineDashboardExtension",
@@ -6777,13 +6777,13 @@
                   "title": "Bulk Actions",
                   "slug": "bulk-actions",
                   "file": "docs/reference/dashboard/list-views/bulk-actions.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-29T17:51:10+01:00"
                 },
                 {
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-12-29T14:24:48Z"
+                  "lastModified": "2026-12-29T17:17:13Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6813,13 +6813,13 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-12-28T06:08:45Z"
+                  "lastModified": "2026-12-28T14:01:48+01:00"
                 },
                 {
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-28T06:08:45Z"
+                  "lastModified": "2026-12-29T17:17:13Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"

@@ -16,13 +16,15 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { OrderSalesChannelLabel, OrderStoreLabel } from '../../../common/orders/order-list-cells.js';
-import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { OrderSalesChannelLabel, OrderStoreCell } from '../../../common/orders/order-list-cells.js';
+import { useHasSellers } from '../../../common/owner/use-has-sellers.js';
+import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
+import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import { useCreateDraftOrder } from './hooks/use-create-draft-order.js';
@@ -36,12 +38,12 @@ export const Route = createFileRoute('/_authenticated/_orders/orders')({
     loader: () => ({ breadcrumb: () => <Trans>Orders</Trans> }),
 });
 
-/** The order list works in the Store of its `store` search param, which its Store picker sets. */
+/** The order list works in the Store of its `store` search param, which its Store filter sets. */
 function OrderListPage() {
     return (
-        <StoreSearchScope>
+        <StoreSearchFilterScope>
             <OrderList />
-        </StoreSearchScope>
+        </StoreSearchFilterScope>
     );
 }
 
@@ -50,7 +52,13 @@ function OrderList() {
     const { scope } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
+    const storeFilter = useStoreFilter();
+    const severalStores = useStoreCount() > 1;
+    // In a list of one Store's orders, the column says the same in every row
+    const showStoreColumn = isSellerScope || (severalStores && scope?.kind !== 'STORE');
     const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
+    const hasSellers = useHasSellers();
+    const showSellerColumn = !isSellerScope && hasSellers;
     const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
     const draftOrder = useCreateDraftOrder();
     const { t } = useLingui();
@@ -87,14 +95,17 @@ function OrderList() {
             route={Route}
             // Users search for names, email addresses, phone numbers and transaction ids, so not in the URL
             restoreOnBack={{ searchInUrl: false }}
-            transformVariables={input => transformOrderListVariables(input, { isSellerScope })}
+            transformVariables={input =>
+                transformOrderListVariables(storeFilter.transformVariables(input), { isSellerScope })
+            }
             setTableOptions={options => ({
                 ...options,
                 state: {
                     ...options.state,
                     columnVisibility: {
                         ...options.state?.columnVisibility,
-                        ...(isSellerScope ? { seller: false } : {}),
+                        ...(showSellerColumn ? {} : { seller: false }),
+                        ...(showStoreColumn ? {} : { storeId: false }),
                         ...(canReadSalesChannels ? {} : { salesChannelId: false }),
                     },
                 },
@@ -122,8 +133,11 @@ function OrderList() {
                 },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
-                    cell: ({ row }) =>
-                        row.original.storeId ? <OrderStoreLabel storeId={row.original.storeId} /> : null,
+                    meta: { width: '9rem', dependencies: ['market'] },
+                    enableHiding: showStoreColumn,
+                    // The Store filter picks a Store by its name. A Seller has no Store filter.
+                    enableColumnFilter: isSellerScope,
+                    cell: OrderStoreCell,
                 },
                 market: {
                     header: () => <Trans>Market</Trans>,
@@ -140,6 +154,7 @@ function OrderList() {
                 },
                 seller: {
                     header: () => <Trans>Seller</Trans>,
+                    enableHiding: showSellerColumn,
                     cell: ({ row }) => {
                         const seller = row.original.seller;
                         return seller ? <Badge variant="outline">{seller.name}</Badge> : null;
@@ -154,6 +169,7 @@ function OrderList() {
                 },
             }}
             additionalColumns={{
+                ...storeFilter.additionalColumns,
                 customerEmailAddress: {
                     header: () => getTranslatedFieldName('customerEmailAddress'),
                     meta: { dependencies: ['customer'] },
@@ -173,8 +189,10 @@ function OrderList() {
                 sellerId: false,
                 market: false,
                 salesChannelId: false,
+                ...storeFilter.defaultVisibility,
             }}
             facetedFilters={{
+                ...storeFilter.facetedFilters,
                 state: {
                     title: t`State`,
                     options:
@@ -203,9 +221,6 @@ function OrderList() {
                     : {}),
             }}
         >
-            <ActionBarItem itemId="store-picker">
-                <ScopeStorePicker />
-            </ActionBarItem>
             <ActionBarItem itemId="create-draft-button">
                 <Button onClick={draftOrder.create} disabled={draftOrder.isPending}>
                     <PlusIcon className="mr-2 h-4 w-4" />

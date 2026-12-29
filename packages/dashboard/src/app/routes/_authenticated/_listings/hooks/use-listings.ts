@@ -5,6 +5,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,9 +27,13 @@ export interface ListingsPageMode {
 }
 
 /**
- * Pure helper deriving how the Listings page adapts to the active scope.
+ * Pure helper deriving how the Listings page adapts to the active scope. The Store column shows for
+ * a Seller, and with several Stores unless the list is of one of them.
  */
-export function getListingsPageMode(scope: DashboardScope | undefined): ListingsPageMode {
+export function getListingsPageMode(
+    scope: DashboardScope | undefined,
+    { severalStores }: { severalStores: boolean },
+): ListingsPageMode {
     const isSellerScope = scope?.kind === 'SELLER';
     const isStoreScope = scope?.kind === 'STORE';
     return {
@@ -36,7 +41,7 @@ export function getListingsPageMode(scope: DashboardScope | undefined): Listings
         isStoreScope,
         showPendingPreset: !isSellerScope,
         showSellerColumn: !isSellerScope,
-        showStoreColumn: !isStoreScope,
+        showStoreColumn: isSellerScope || (severalStores && !isStoreScope),
         sellerId: scope?.kind === 'SELLER' ? scope.sellerId : undefined,
         storeId: scope?.kind === 'STORE' || scope?.kind === 'SELLER' ? scope.storeId : undefined,
     };
@@ -73,17 +78,23 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
     };
 }
 
+/** A Seller without a role in a Store can't read the Stores, and so not their names. */
+export function useHasStoreAccess(): boolean {
+    const { scopes } = useAuth();
+    return (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
+}
+
 export function useListings() {
     const { scope } = useScope();
-    const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
     const { t } = useLingui();
-    const mode = useMemo(() => getListingsPageMode(scope), [scope]);
+    const severalStores = useStoreCount() > 1;
+    const mode = useMemo(() => getListingsPageMode(scope, { severalStores }), [scope, severalStores]);
     const [pendingOnly, setPendingOnly] = useState(false);
     const [newDialogOpen, setNewDialogOpen] = useState(false);
 
-    const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
+    const hasStoreAccess = useHasStoreAccess();
     const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess);
 
     const statusMutation = useSetListingStatus({
@@ -121,7 +132,6 @@ export function useListings() {
 
     return {
         ...mode,
-        hasStoreAccess,
         canCreateListing,
         newDialogOpen,
         setNewDialogOpen,

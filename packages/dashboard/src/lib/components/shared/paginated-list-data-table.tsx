@@ -28,6 +28,7 @@ import React from 'react';
 
 import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
 import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
+import { getFilterControls, withControlledFilters } from '../data-table/filter-controls.js';
 import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
 
@@ -886,7 +887,9 @@ export function PaginatedListDataTable<
     const retry = () => refetch();
     // The remembered total is the unfiltered list's: a filtered or searched load
     // neither reads nor overwrites it.
-    const filtered = Boolean(debouncedSearchTerm) || (columnFilters?.length ?? 0) > 0;
+    const filtered =
+        Boolean(debouncedSearchTerm) ||
+        withControlledFilters(columnFilters ?? [], getFilterControls(facetedFilters)).length > 0;
     const loadError =
         failed && !hasRows ? (
             <ErrorState

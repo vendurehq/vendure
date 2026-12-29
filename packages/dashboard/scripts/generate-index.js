@@ -21,6 +21,7 @@ const EXCLUDED_PATHS = [
     'framework/page/strip-unchanged-translations.ts',
     'components/data-table/row-label.ts',
     'components/data-table/date-field.ts',
+    'components/data-table/filter-controls.ts',
     'components/data-table/bulk-action-menu.tsx',
     'components/data-table/bulk-action-menu-context.ts',
     'hooks/use-bulk-action-menu.ts',
@@ -46,6 +47,7 @@ const EXCLUDED_PATHS = [
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
     'hooks/use-store-list-headers.ts',
+    'hooks/use-remembered-total.ts',
     'hooks/use-store-count.ts',
     'components/data-table/filters/filter-input-values.ts',
     'components/data-table/filters/use-text-filter-state.ts',
@@ -60,7 +62,6 @@ const EXCLUDED_PATHS = [
     'hooks/use-restore-row-focus.ts',
     'hooks/use-open-keyboard-shortcuts.ts',
     'components/layout/keyboard-shortcuts.tsx',
-    'components/layout/shortcut-layers.ts',
     'components/layout/use-navigation-chord.ts',
     'components/layout/use-navigation-shortcuts.ts',
 ];

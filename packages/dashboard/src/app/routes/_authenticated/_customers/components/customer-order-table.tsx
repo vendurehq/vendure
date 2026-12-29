@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
-import { OrderStoreLabel } from '../../../../common/orders/order-list-cells.js';
+import { OrderStoreCell } from '../../../../common/orders/order-list-cells.js';
 import { customerOrderListDocument } from '../customers.graphql.js';
 
 interface CustomerOrderTableProps {
@@ -84,8 +84,7 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                     cell: OrderCodeCell,
                 },
                 storeId: {
-                    cell: ({ row }) =>
-                        row.original.storeId ? <OrderStoreLabel storeId={row.original.storeId} /> : null,
+                    cell: OrderStoreCell,
                 },
             }}
             page={page}

@@ -146,14 +146,15 @@ export function useAvailabilityRechecks(productVariantId: string | undefined, re
  * sales channel of the Stores that have it. The answers are the server's previewBuyerPrices, one
  * check per Store, so a Store the role cannot check does not hide the others. A Store scope checks
  * only its own Store. In the global scope the first Stores are checked at once, and the others when
- * the merchant opens them. The Stores of `firstStoreIds` come before the others.
+ * the merchant opens them. The Stores of `firstStoreIds` come before the others. It is null while
+ * the page does not know them yet: no Store is checked until then, because it could be another one.
  *
  * Every part of the page that asks about the same buyer shares the answers.
  */
 export function useVariantAvailability(
     productVariantId: string | undefined,
     buyer: PreviewBuyer = {},
-    firstStoreIds: readonly string[] = [],
+    firstStoreIds: readonly string[] | null = [],
 ) {
     const { user, scopes } = useAuth();
     const { scope, isLoading: scopeLoading } = useScope();
@@ -188,9 +189,9 @@ export function useVariantAvailability(
     }));
     const items = [
         ...[...new Set(firstStoreIds)].flatMap(id => loaded.find(item => item.id === id) ?? []),
-        ...loaded.filter(item => !firstStoreIds.includes(item.id)),
+        ...loaded.filter(item => !firstStoreIds?.includes(item.id)),
     ];
-    const toCheck = storesToCheck(items, opened);
+    const toCheck = firstStoreIds ? storesToCheck(items, opened) : new Set<string>();
     const listed = items.filter(item => item.status !== 'NOT_LISTED');
     const checks = useQueries({
         queries: listed.map(item => ({
@@ -262,7 +263,7 @@ export function useVariantAvailability(
     });
     return {
         unavailable: unavailableReason(),
-        isLoading: !permissionsLoaded || scopeLoading || listings.isLoading,
+        isLoading: !permissionsLoaded || scopeLoading || listings.isLoading || !firstStoreIds,
         error: listings.error,
         refetch: () => void listings.refetch(),
         totalStores: listings.data?.totalItems ?? 0,

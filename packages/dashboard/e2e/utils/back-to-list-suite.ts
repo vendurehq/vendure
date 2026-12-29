@@ -6,6 +6,7 @@ import { LoginPage } from '../page-objects/login-page.js';
 import { attemptAll } from './clean-up.js';
 import { withOwnSession } from './own-session.js';
 import { E2E_ADMIN_PASSWORD, ScopeFixtures, startInAllStores } from './scope-fixtures.js';
+import { addStoreFilter, storeFilterChip } from './store-filter.js';
 
 const RECORD_COUNT = 14;
 const PER_PAGE = 10;
@@ -21,6 +22,8 @@ interface BackToListConfig {
     /** The path of the page that a row opens. */
     detailPath: RegExp;
     permissions: string[];
+    /** Whether the list has a Store filter, which then has to survive too. */
+    hasStoreFilter?: boolean;
     /** Creates a record that the list finds by the last name of its customer. */
     create: (fixtures: ScopeFixtures, customerId: string) => Promise<string>;
     remove: (fixtures: ScopeFixtures, id: string) => Promise<unknown>;
@@ -236,6 +239,35 @@ export function createBackToListSuite(config: BackToListConfig) {
                 });
             });
         });
+
+        if (config.hasStoreFilter) {
+            test('keeps the Store filter, with the rows and the search of its Store', async ({ browser }) => {
+                await withRecords(browser, async ({ fixtures, prefix }) => {
+                    // With one Store there is no Store filter
+                    await fixtures.createStore(`${prefix}-store`);
+                    await withOwnSession(browser, async page => {
+                        await startInAllStores(page);
+                        await openList(page, prefix);
+                        await addStoreFilter(page, 'default-store');
+                        await expect(busy(page)).toHaveCount(0);
+                        await searchInput(page).fill(prefix);
+                        await expect(page.locator('[data-slot="table-pagination"]')).toContainText(
+                            String(RECORD_COUNT),
+                        );
+                        const { url } = await currentEntry(page);
+                        expect(new URL(url).searchParams.get('store')).toBeTruthy();
+                        const rows = await rowLinks(page).allTextContents();
+                        await openRow(page, 0);
+
+                        await page.goBack();
+                        await expect(page).toHaveURL(url);
+                        await expect(storeFilterChip(page)).toContainText('default-store');
+                        await expect(rowLinks(page)).toHaveText(rows);
+                        await expect(searchInput(page)).toHaveValue(prefix);
+                    });
+                });
+            });
+        }
 
         test('focuses the row that took the place of a record that left the list', async ({ browser }) => {
             await withRecords(browser, async ({ fixtures, prefix, ids }) => {

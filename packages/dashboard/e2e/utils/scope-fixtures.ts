@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page } from '@playwright/test';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage-keys.js';
-import { DEFAULT_STORE_ID } from '../constants.js';
+import { DEFAULT_SELLER_ID, DEFAULT_STORE_ID } from '../constants.js';
 import { LoginPage } from '../page-objects/login-page.js';
 
 import { attemptAll } from './clean-up.js';
@@ -89,6 +89,25 @@ export class ScopeFixtures {
             `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
         );
         return stores.items[0].id;
+    }
+
+    /**
+     * Whether the variant page has too many Stores to show them all at once: `all` for a card with
+     * every Store, `selling` for one with only the Stores that have the variant. Other tests can
+     * leave Stores behind, so a test asks for it and does not assume it.
+     */
+    async hasManyStores(variantId: string): Promise<{ all: boolean; selling: boolean }> {
+        const { productVariantStoreListings: listings } = await this.gql(
+            `query ($id: ID!) {
+                productVariantStoreListings(productVariantId: $id, options: { take: 100 }) {
+                    totalItems
+                    items { status }
+                }
+            }`,
+            { id: variantId },
+        );
+        const selling = listings.items.filter(({ status }: { status: string }) => status !== 'NOT_LISTED');
+        return { all: listings.totalItems > 6, selling: selling.length > 6 };
     }
 
     /**
@@ -341,8 +360,9 @@ export async function startInAllStores(page: Page) {
 
 /**
  * Makes the page work as in an installation with one Store, the default Store: it lists no other
- * Store, and a request in All Stores works in the default Store. The Stores which other tests create
- * and delete meanwhile then change nothing for the page. Call it before the first navigation.
+ * Store and only the Seller that every server has, and a request in All Stores works in the default
+ * Store. The Stores and Sellers which other tests create and delete meanwhile then change nothing for
+ * the page. Call it before the first navigation.
  */
 export async function showOnlyDefaultStore(page: Page) {
     await page.route('**/admin-api**', async route => {
@@ -351,6 +371,11 @@ export async function showOnlyDefaultStore(page: Page) {
         if (body.includes('query ScopeStores(')) {
             const { query, variables } = JSON.parse(body);
             const options = { ...variables.options, filter: { id: { eq: DEFAULT_STORE_ID } } };
+            return route.fallback({ postData: { query, variables: { options } } });
+        }
+        if (body.includes('query ScopeSellers(')) {
+            const { query, variables } = JSON.parse(body);
+            const options = { ...variables.options, filter: { id: { eq: DEFAULT_SELLER_ID } } };
             return route.fallback({ postData: { query, variables: { options } } });
         }
         return route.fallback({ headers: { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() } });

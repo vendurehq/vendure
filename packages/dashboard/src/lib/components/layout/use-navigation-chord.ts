@@ -1,9 +1,9 @@
 import { NavMenuItem } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { useHotkey, useHotkeys, type HotkeyChord } from '@tanstack/react-hotkeys';
+import { hasPageKeyboard } from '@vendure-io/ui/lib/shortcut-layers';
 import * as React from 'react';
 
 import { isEditableTarget } from './navigation-shortcuts.js';
-import { hasPageKeyboard, isInLayer } from './shortcut-layers.js';
 
 interface NavigationChordOptions {
     /** The pages by letter. */
@@ -82,7 +82,7 @@ export function useNavigationChord({ shortcuts, onStart, onEnd, onSelect }: Navi
             }
         };
         const onFocusIn = (event: FocusEvent) => {
-            if (isEditableTarget(event.target) || isInLayer(event.target)) {
+            if (isEditableTarget(event.target) || !hasPageKeyboard()) {
                 end();
             }
         };
