@@ -330,7 +330,7 @@ msgstr "Успішно видалено"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Продавці"
+msgstr "продавці"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Видалити з поточного каналу"
@@ -381,7 +381,7 @@ msgstr "Вибрати {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Клієнти"
+msgstr "клієнти"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Не вдалося створити адміністратора"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Ні"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Канали продажів"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Під час оновлення вилучити ціну для кіл
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Адміністратори"
+msgstr "адміністратори"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Нове місце зберігання"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Податкові ставки"
+msgstr "податкові ставки"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "Ціна {variantName} у {listName}, від кількості {minQuan
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Ринки"
+msgstr "ринки"
 
 #~ msgid "Add another option group"
 #~ msgstr "Додати ще одну групу опцій"
@@ -4351,7 +4347,7 @@ msgstr "Немає основного ресурсу"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Групи клієнтів"
+msgstr "групи клієнтів"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Вчора"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Ролі"
+msgstr "ролі"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Ви впевнені, що хочете видалити {0} {1} з цієї зони?"
@@ -6603,7 +6599,7 @@ msgstr "Введені ціни очищено через зміну валют�
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Способи оплати"
+msgstr "способи оплати"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "Черга завдань"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Чернетка замовлення створюється в цьому магазині з його товарами, цінами й клієнтами."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {Збережено {saved} ціну} few {Збер�
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Варіанти товару"
+msgstr "варіанти товару"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Продається в"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Податкові категорії"
+msgstr "податкові категорії"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "Не вдалося оновити магазин"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Країни"
+msgstr "країни"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "не містить"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Пули клієнтів"
+msgstr "пули клієнтів"
 
 #~ msgid "Option Group"
 #~ msgstr "Група опцій"
@@ -9078,7 +9075,7 @@ msgstr "Суперадміністратор"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Прайс-листи"
+msgstr "прайс-листи"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Деякі ресурси недоступні"
@@ -10295,7 +10292,7 @@ msgstr "Ваша роль не дає змоги перевірити, скіл�
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Зони"
+msgstr "зони"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Вилучити з асортименту магазину"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Магазини"
+msgstr "магазини"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

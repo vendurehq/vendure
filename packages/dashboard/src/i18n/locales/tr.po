@@ -330,7 +330,7 @@ msgstr "Başarıyla silindi"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Satıcılar"
+msgstr "satıcılar"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Mevcut kanaldan kaldır"
@@ -381,7 +381,7 @@ msgstr "{0} seç"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Müşteriler"
+msgstr "müşteriler"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Yönetici oluşturulamadı"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Hayır"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Satış kanalları"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Güncelleme sırasında {minQuantity} adet için belirlenen fiyatı kald
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Yöneticiler"
+msgstr "yöneticiler"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Yeni stok konumu"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Vergi Oranları"
+msgstr "vergi oranları"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "{listName} içinde {variantName} fiyatı, {minQuantity} adetten itibaren
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Pazarlar"
+msgstr "pazarlar"
 
 #~ msgid "Add another option group"
 #~ msgstr "Başka bir seçenek grubu ekle"
@@ -4351,7 +4347,7 @@ msgstr "Öne çıkan varlık yok"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Müşteri grupları"
+msgstr "müşteri grupları"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Dün"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Roller"
+msgstr "roller"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "{0} {1} öğesini bu bölgeden kaldırmak istediğinizden emin misiniz?"
@@ -6603,7 +6599,7 @@ msgstr "Para birimi {previous} yerine {currencyCode} olarak değiştiği için f
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Ödeme Yöntemleri"
+msgstr "ödeme yöntemleri"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "İş Kuyruğu"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Taslak sipariş, bu mağazanın ürünleri, fiyatları ve müşterileri kullanılarak bu mağazada oluşturulur."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {{saved} fiyat kaydedildi} other {{saved} fiyat kayd
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Ürün varyantları"
+msgstr "ürün varyantları"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Satıldığı mağaza"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Vergi Kategorileri"
+msgstr "vergi kategorileri"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "Mağaza güncellenemedi"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Ülkeler"
+msgstr "ülkeler"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "içermez"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Müşteri havuzları"
+msgstr "müşteri havuzları"
 
 #~ msgid "Option Group"
 #~ msgstr "Seçenek Grubu"
@@ -9078,7 +9075,7 @@ msgstr "Süper Yönetici"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Fiyat listeleri"
+msgstr "fiyat listeleri"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Bazı kaynaklar çalışmıyor"
@@ -10295,7 +10292,7 @@ msgstr "Rolünüz alıcıların burada ne ödediğini kontrol edemiyor. Fiyatı 
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Bölgeler"
+msgstr "bölgeler"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Mağaza listesinden çıkar"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Mağazalar"
+msgstr "mağazalar"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

@@ -330,7 +330,7 @@ msgstr "Borttagen"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Säljare"
+msgstr "säljare"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Ta bort från nuvarande kanal"
@@ -381,7 +381,7 @@ msgstr "Välj {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Kunder"
+msgstr "kunder"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Misslyckades med att skapa administratör"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Nej"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Försäljningskanaler"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Ta bort priset för antalet {minQuantity} vid uppdatering."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administratörer"
+msgstr "administratörer"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Ny lagerplats"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Skattesatser"
+msgstr "skattesatser"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "Pris för {variantName} i {listName}, från antal {minQuantity}"
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Marknader"
+msgstr "marknader"
 
 #~ msgid "Add another option group"
 #~ msgstr "Lägg till en till alternativgrupp"
@@ -4351,7 +4347,7 @@ msgstr "Ingen utvald tillgång"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Kundgrupper"
+msgstr "kundgrupper"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Igår"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Roller"
+msgstr "roller"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Är du säker på att du vill ta bort {0} {1} från denna zon?"
@@ -6603,7 +6599,7 @@ msgstr "Priserna rensades eftersom valutan ändrades från {previous} till {curr
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Betalningsmetoder"
+msgstr "betalningsmetoder"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "Jobbkö"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Beställningsutkastet skapas i den här butiken med dess produkter, priser och kunder."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {{saved} pris sparat} other {{saved} priser sparade}
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Produktvarianter"
+msgstr "produktvarianter"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Säljs i"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Skattekategorier"
+msgstr "skattekategorier"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "Det gick inte att uppdatera butiken"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Länder"
+msgstr "länder"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "innehåller inte"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Kundpooler"
+msgstr "kundpooler"
 
 #~ msgid "Option Group"
 #~ msgstr "Alternativgrupp"
@@ -9078,7 +9075,7 @@ msgstr "Superadministratör"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Prislistor"
+msgstr "prislistor"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Vissa resurser är nere"
@@ -10295,7 +10292,7 @@ msgstr "Din roll kan inte kontrollera vad köpare betalar här. Be en administra
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zoner"
+msgstr "zoner"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Avlista i butik"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Butiker"
+msgstr "butiker"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

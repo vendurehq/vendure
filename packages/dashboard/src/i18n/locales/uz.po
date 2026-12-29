@@ -330,7 +330,7 @@ msgstr "Muvaffaqiyatli o'chirildi"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Sotuvchilar"
+msgstr "sotuvchilar"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
@@ -378,7 +378,7 @@ msgstr "{0} ni tanlang"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Mijozlar"
+msgstr "mijozlar"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -715,10 +715,6 @@ msgstr "Administrator yaratib bo'lmadi"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Yo'q"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Savdo kanallari"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2248,7 +2244,7 @@ msgstr "Yangilashda {minQuantity} dona uchun belgilangan narx olib tashlanadi."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administratorlar"
+msgstr "administratorlar"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2274,7 +2270,7 @@ msgstr "Yangi zaxira joylashuvi"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Soliq stavkalari"
+msgstr "soliq stavkalari"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2423,7 +2419,7 @@ msgstr "{listName} ro‘yxatida {variantName} narxi, {minQuantity} donadan boshl
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Bozorlar"
+msgstr "bozorlar"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a Sales Channel"
@@ -4302,7 +4298,7 @@ msgstr "Asosiy asset yo‘q"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Mijozlar guruhlari"
+msgstr "mijozlar guruhlari"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6121,7 +6117,7 @@ msgstr "Kecha"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Rollar"
+msgstr "rollar"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Ushbu hududdan {0} {1} ni olib tashlaysizmi?"
@@ -6535,7 +6531,7 @@ msgstr "Valyuta {previous} dan {currencyCode} ga o‘zgargani uchun narxlar toza
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "To'lov usullari"
+msgstr "to'lov usullari"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6723,6 +6719,7 @@ msgstr "Vazifalar navbati"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Qoralama buyurtma shu do‘konning mahsulotlari, narxlari va mijozlaridan foydalanib, shu do‘konda yaratiladi."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7060,7 +7057,7 @@ msgstr "{saved, plural, one {{saved} ta narx saqlandi} other {{saved} ta narx sa
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Mahsulot variantlari"
+msgstr "mahsulot variantlari"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7492,7 +7489,7 @@ msgstr "Sotiladigan do‘kon"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Soliq toifalari"
+msgstr "soliq toifalari"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8311,7 +8308,7 @@ msgstr "Do‘konni yangilab bo‘lmadi"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Mamlakatlar"
+msgstr "mamlakatlar"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8699,7 +8696,7 @@ msgstr "o'z ichiga olmaydi"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Mijozlar havzalari"
+msgstr "mijozlar havzalari"
 
 #~ msgid "Option Group"
 #~ msgstr "Optsiya guruhi"
@@ -8986,7 +8983,7 @@ msgstr "Super Admin"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Narxlar ro‘yxatlari"
+msgstr "narxlar ro‘yxatlari"
 
 #: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
@@ -10185,7 +10182,7 @@ msgstr "Rolingiz xaridorlar bu yerda qancha to‘lashini tekshira olmaydi. Narxn
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Hududlar"
+msgstr "hududlar"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12295,7 +12292,7 @@ msgstr "Do‘kondagi savdodan olish"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Do‘konlar"
+msgstr "do‘konlar"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

@@ -330,7 +330,7 @@ msgstr "Supprimé avec succès"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Vendeurs"
+msgstr "vendeurs"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Supprimer du canal actuel"
@@ -381,7 +381,7 @@ msgstr "Sélectionner {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Clients"
+msgstr "clients"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Échec de la création de l'administrateur"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Non"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Canaux de vente"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Supprimer le prix pour la quantité {minQuantity} lors de la mise à jou
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administrateurs"
+msgstr "administrateurs"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Nouvel emplacement de stock"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Taux de taxe"
+msgstr "taux de taxe"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "Prix de {variantName} dans {listName}, à partir de la quantité {minQua
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Marchés"
+msgstr "marchés"
 
 #~ msgid "Add another option group"
 #~ msgstr "Ajouter un autre groupe d'options"
@@ -4351,7 +4347,7 @@ msgstr "Aucune ressource à la une"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Groupes de clients"
+msgstr "groupes de clients"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Hier"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Rôles"
+msgstr "rôles"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Êtes-vous sûr de vouloir supprimer {0} {1} de cette zone ?"
@@ -6603,7 +6599,7 @@ msgstr "Les prix ont été effacés car la devise est passée de {previous} à {
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Méthodes de paiement"
+msgstr "méthodes de paiement"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "File de tâches"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Le brouillon de commande est créé dans cette boutique, avec ses produits, ses prix et ses clients."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {{saved} prix enregistré} many {{saved} prix enregi
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Variantes de produit"
+msgstr "variantes de produit"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Vendu dans"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Catégories de taxe"
+msgstr "catégories de taxe"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "Impossible de mettre à jour la boutique"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Pays"
+msgstr "pays"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "ne contient pas"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Bases de clients"
+msgstr "bases de clients"
 
 #~ msgid "Option Group"
 #~ msgstr "Groupe d'options"
@@ -9078,7 +9075,7 @@ msgstr "Super Administrateur"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Listes de prix"
+msgstr "listes de prix"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Certaines ressources sont indisponibles"
@@ -10295,7 +10292,7 @@ msgstr "Votre rôle ne permet pas de vérifier ce que paient les acheteurs ici. 
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zones"
+msgstr "zones"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Retirer de la boutique"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Boutiques"
+msgstr "boutiques"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

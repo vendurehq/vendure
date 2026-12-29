@@ -184,7 +184,7 @@ must be disabled while this is not empty, or load these rows first.
 </div>
 ## BulkAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="152" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="156" packageName="@vendure/dashboard" since="3.4.0" />
 
 A bulk action is a component that will be rendered in the bulk actions dropdown.
 
@@ -246,16 +246,20 @@ For the common action of deletion, we provide a ready-made helper component:
 *Example*
 
 ```tsx
-import { BulkActionComponent, DeleteProductsBulkAction } from '@vendure/dashboard';
+import { useLingui } from '@lingui/react/macro';
+import { BulkActionComponent } from '@vendure/dashboard';
+import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
+import { deleteProductsDocument } from '../products.graphql.js';
 
 // Define the BulkAction component. This one uses
 // a built-in wrapper for "delete" actions, which includes
 // a confirmation dialog.
 export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductsDocument}
-            entityName="products"
+            entityName={t`products`}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
             table={table}
@@ -289,7 +293,7 @@ The React component that will be rendered as the bulk action item.
 </div>
 ## BulkActionGroup
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="175" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="179" packageName="@vendure/dashboard" since="3.4.0" />
 
 A group of bulk actions that are visually separated in the dropdown menu.
 Optionally includes a translatable label rendered as a `DropdownMenuLabel`.
@@ -318,7 +322,7 @@ The bulk actions in this group.
 </div>
 ## BulkActionsInput
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="222" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="226" packageName="@vendure/dashboard" since="3.4.0" />
 
 Bulk actions input supports three formats:
 

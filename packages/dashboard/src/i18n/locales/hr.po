@@ -330,7 +330,7 @@ msgstr "Uspješno obrisano"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Prodavači"
+msgstr "prodavači"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Ukloni iz trenutnog kanala"
@@ -381,7 +381,7 @@ msgstr "Odaberi {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Kupci"
+msgstr "kupci"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Neuspješno kreiranje administratora"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Ne"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Prodajni kanali"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Pri ažuriranju ukloni cijenu za količinu {minQuantity}."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administratori"
+msgstr "administratori"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Nova lokacija zaliha"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Porezne stope"
+msgstr "porezne stope"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "Cijena za {variantName} u {listName}, od količine {minQuantity}"
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Tržišta"
+msgstr "tržišta"
 
 #~ msgid "Add another option group"
 #~ msgstr "Dodaj još jednu grupu opcija"
@@ -4351,7 +4347,7 @@ msgstr "Nema istaknute datoteke"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Grupe kupaca"
+msgstr "grupe kupaca"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Jučer"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Uloge"
+msgstr "uloge"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Jeste li sigurni da želite ukloniti {0} {1} iz ove zone?"
@@ -6603,7 +6599,7 @@ msgstr "Cijene su izbrisane zbog promjene valute iz {previous} u {currencyCode}.
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Načini plaćanja"
+msgstr "načini plaćanja"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "Red zadataka"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Nacrt narudžbe stvara se u ovoj trgovini s njezinim proizvodima, cijenama i kupcima."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {Spremljena je {saved} cijena} few {Spremljene su {s
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Varijante proizvoda"
+msgstr "varijante proizvoda"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Prodaje se u"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Porezne kategorije"
+msgstr "porezne kategorije"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "Ažuriranje trgovine nije uspjelo"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Države"
+msgstr "države"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "ne sadrži"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Baze kupaca"
+msgstr "baze kupaca"
 
 #~ msgid "Option Group"
 #~ msgstr "Grupa opcija"
@@ -9078,7 +9075,7 @@ msgstr "Super administrator"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Cjenici"
+msgstr "cjenici"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Neki resursi nisu dostupni"
@@ -10295,7 +10292,7 @@ msgstr "Vaša uloga ne može provjeriti koliko kupci ovdje plaćaju. Zatražite 
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zone"
+msgstr "zone"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Ukloni iz ponude trgovine"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Trgovine"
+msgstr "trgovine"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

@@ -731,10 +731,6 @@ msgstr "ایجاد مدیر ناموفق بود"
 msgid "No"
 msgstr "خیر"
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "کانال‌های فروش"
-
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -6791,6 +6787,7 @@ msgstr "صف کارها"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "پیش‌نویس سفارش با محصولات، قیمت‌ها و مشتریان این فروشگاه در همین فروشگاه ایجاد می‌شود."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx

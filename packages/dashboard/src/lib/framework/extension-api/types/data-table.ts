@@ -127,16 +127,20 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *
  * @example
  * ```tsx
- * import { BulkActionComponent, DeleteProductsBulkAction } from '\@vendure/dashboard';
+ * import { useLingui } from '\@lingui/react/macro';
+ * import { BulkActionComponent } from '\@vendure/dashboard';
+ * import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
+ * import { deleteProductsDocument } from '../products.graphql.js';
  *
  * // Define the BulkAction component. This one uses
  * // a built-in wrapper for "delete" actions, which includes
  * // a confirmation dialog.
  * export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+ *     const { t } = useLingui();
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteProductsDocument}
- *             entityName="products"
+ *             entityName={t`products`}
  *             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
  *             selection={selection}
  *             table={table}

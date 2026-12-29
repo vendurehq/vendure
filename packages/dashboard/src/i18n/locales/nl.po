@@ -330,7 +330,7 @@ msgstr "Succesvol verwijderd"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Verkopers"
+msgstr "verkopers"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Verwijderen uit huidig kanaal"
@@ -381,7 +381,7 @@ msgstr "Selecteer {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Klanten"
+msgstr "klanten"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Aanmaken van beheerder mislukt"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Nee"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Verkoopkanalen"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2269,7 +2265,7 @@ msgstr "Verwijder bij het bijwerken de prijs voor aantal {minQuantity}."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Beheerders"
+msgstr "beheerders"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2295,7 +2291,7 @@ msgstr "Nieuwe voorraadlocatie"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Belastingtarieven"
+msgstr "belastingtarieven"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2444,7 +2440,7 @@ msgstr "Prijs van {variantName} in {listName}, vanaf aantal {minQuantity}"
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Markten"
+msgstr "markten"
 
 #~ msgid "Add another option group"
 #~ msgstr "Voeg nog een optiegroep toe"
@@ -4347,7 +4343,7 @@ msgstr "Geen uitgelicht bestand"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Klantengroepen"
+msgstr "klantengroepen"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6179,7 +6175,7 @@ msgstr "Gisteren"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Rollen"
+msgstr "rollen"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Weet u zeker dat u {0} {1} uit deze zone wilt verwijderen?"
@@ -6596,7 +6592,7 @@ msgstr "De prijzen zijn gewist omdat de valuta is gewijzigd van {previous} naar 
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Betaalmethoden"
+msgstr "betaalmethoden"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6784,6 +6780,7 @@ msgstr "Taakwachtrij"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "De conceptbestelling wordt in deze winkel aangemaakt met de producten, prijzen en klanten van deze winkel."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7121,7 +7118,7 @@ msgstr "{saved, plural, one {{saved} prijs opgeslagen} other {{saved} prijzen op
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Productvarianten"
+msgstr "productvarianten"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7556,7 +7553,7 @@ msgstr "Verkocht in"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Belastingcategorieën"
+msgstr "belastingcategorieën"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8384,7 +8381,7 @@ msgstr "Winkel bijwerken mislukt"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Landen"
+msgstr "landen"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8781,7 +8778,7 @@ msgstr "bevat niet"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Klantenbestanden"
+msgstr "klantenbestanden"
 
 #~ msgid "Option Group"
 #~ msgstr "Optiegroep"
@@ -9071,7 +9068,7 @@ msgstr "Superbeheerder"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Prijslijsten"
+msgstr "prijslijsten"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Sommige bronnen zijn offline"
@@ -10288,7 +10285,7 @@ msgstr "Uw rol kan niet controleren wat kopers hier betalen. Vraag een beheerder
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zones"
+msgstr "zones"
 
 #~ msgid "Welcome back!"
 #~ msgstr "Welkom terug!"
@@ -12434,7 +12431,7 @@ msgstr "Uit het winkelaanbod verwijderen"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Winkels"
+msgstr "winkels"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

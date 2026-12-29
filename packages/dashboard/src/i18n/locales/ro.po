@@ -330,7 +330,7 @@ msgstr "Șters(e) cu succes"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Vânzători"
+msgstr "vânzători"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
@@ -378,7 +378,7 @@ msgstr "Selectează {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Clienți"
+msgstr "clienți"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -715,10 +715,6 @@ msgstr "Nu s-a putut crea administratorul"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "Nu"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Canale de vânzări"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2248,7 +2244,7 @@ msgstr "La actualizare se va elimina prețul pentru cantitatea {minQuantity}."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administratori"
+msgstr "administratori"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2274,7 +2270,7 @@ msgstr "Locație stoc nouă"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Cote de taxă"
+msgstr "cote de taxă"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2423,7 +2419,7 @@ msgstr "Prețul pentru {variantName} în {listName}, de la cantitatea {minQuanti
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Piețe"
+msgstr "piețe"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a Sales Channel"
@@ -4302,7 +4298,7 @@ msgstr "Nicio resursă principală"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Grupuri de clienți"
+msgstr "grupuri de clienți"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6121,7 +6117,7 @@ msgstr "Ieri"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Roluri"
+msgstr "roluri"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Ești sigur că vrei să elimini {0} {1} din această zonă?"
@@ -6535,7 +6531,7 @@ msgstr "Prețurile au fost șterse deoarece moneda s-a schimbat din {previous} �
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Metode de Plată"
+msgstr "metode de plată"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6723,6 +6719,7 @@ msgstr "Coadă de joburi"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Ciorna comenzii se creează în acest magazin, cu produsele, prețurile și clienții săi."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7060,7 +7057,7 @@ msgstr "{saved, plural, one {S-a salvat {saved} preț} few {S-au salvat {saved} 
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Variante de produs"
+msgstr "variante de produs"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7492,7 +7489,7 @@ msgstr "Vândut în"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Categorii de taxă"
+msgstr "categorii de taxă"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8311,7 +8308,7 @@ msgstr "Nu s-a putut actualiza magazinul"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Țări"
+msgstr "țări"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8699,7 +8696,7 @@ msgstr "nu conține"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Baze de clienți"
+msgstr "baze de clienți"
 
 #~ msgid "Option Group"
 #~ msgstr "Grup de opțiuni"
@@ -8986,7 +8983,7 @@ msgstr "Super Administrator"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Liste de prețuri"
+msgstr "liste de prețuri"
 
 #: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
@@ -10185,7 +10182,7 @@ msgstr "Rolul dvs. nu poate verifica ce plătesc cumpărătorii aici. Cereți un
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zone"
+msgstr "zone"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12295,7 +12292,7 @@ msgstr "Retrage din magazin"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Magazine"
+msgstr "magazine"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx

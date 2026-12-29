@@ -330,7 +330,7 @@ msgstr "Eliminado exitosamente"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 msgid "sellers"
-msgstr "Vendedores"
+msgstr "vendedores"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Eliminar del canal actual"
@@ -381,7 +381,7 @@ msgstr "Seleccionar {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 msgid "customers"
-msgstr "Clientes"
+msgstr "clientes"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -730,10 +730,6 @@ msgstr "Error al crear el administrador"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "No"
 msgstr "No"
-
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
-msgid "sales channels"
-msgstr "Canales de ventas"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2266,7 +2262,7 @@ msgstr "Al actualizar se eliminará el precio para la cantidad {minQuantity}."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "administrators"
-msgstr "Administradores"
+msgstr "administradores"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2292,7 +2288,7 @@ msgstr "Nueva ubicación de stock"
 
 #: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 msgid "tax rates"
-msgstr "Tasas de impuestos"
+msgstr "tasas de impuestos"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2441,7 +2437,7 @@ msgstr "Precio de {variantName} en {listName}, desde la cantidad {minQuantity}"
 
 #: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 msgid "markets"
-msgstr "Mercados"
+msgstr "mercados"
 
 #~ msgid "Add another option group"
 #~ msgstr "Agregar otro grupo de opciones"
@@ -4351,7 +4347,7 @@ msgstr "Sin recurso destacado"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 msgid "customer groups"
-msgstr "Grupos de clientes"
+msgstr "grupos de clientes"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -6186,7 +6182,7 @@ msgstr "Ayer"
 
 #: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 msgid "roles"
-msgstr "Roles"
+msgstr "roles"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "¿Está seguro de que desea eliminar {0} {1} de esta zona?"
@@ -6603,7 +6599,7 @@ msgstr "Se borraron los precios porque la moneda cambió de {previous} a {curren
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "payment methods"
-msgstr "Métodos de pago"
+msgstr "métodos de pago"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6791,6 +6787,7 @@ msgstr "Cola de trabajos"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "El borrador del pedido se crea en esta tienda con sus productos, precios y clientes."
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -7128,7 +7125,7 @@ msgstr "{saved, plural, one {Se guardó {saved} precio} many {Se guardaron {save
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "product variants"
-msgstr "Variantes de producto"
+msgstr "variantes de producto"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7563,7 +7560,7 @@ msgstr "Se vende en"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
-msgstr "Categorías de impuestos"
+msgstr "categorías de impuestos"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8391,7 +8388,7 @@ msgstr "No se pudo actualizar la tienda"
 
 #: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 msgid "countries"
-msgstr "Países"
+msgstr "países"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8788,7 +8785,7 @@ msgstr "no contiene"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 msgid "customer pools"
-msgstr "Conjuntos de clientes"
+msgstr "conjuntos de clientes"
 
 #~ msgid "Option Group"
 #~ msgstr "Grupo de opciones"
@@ -9078,7 +9075,7 @@ msgstr "Super Administrador"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 msgid "price lists"
-msgstr "Listas de precios"
+msgstr "listas de precios"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Algunos recursos están inactivos"
@@ -10295,7 +10292,7 @@ msgstr "Su rol no puede comprobar lo que pagan los compradores aquí. Pida a un 
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "zones"
-msgstr "Zonas"
+msgstr "zonas"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -12438,7 +12435,7 @@ msgstr "Retirar de la tienda"
 
 #: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 msgid "stores"
-msgstr "Tiendas"
+msgstr "tiendas"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
