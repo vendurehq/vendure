@@ -99,7 +99,7 @@
           "title": "Payment",
           "slug": "payment",
           "file": "docs/guides/core-concepts/payment/index.mdx",
-          "lastModified": "2026-12-06T20:45:24+01:00"
+          "lastModified": "2026-12-29T13:22:38+01:00"
         },
         {
           "title": "Customers",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-28T17:07:20+01:00"
+              "lastModified": "2026-12-29T13:22:38+01:00"
             },
             {
               "title": "Storefront Migration",
