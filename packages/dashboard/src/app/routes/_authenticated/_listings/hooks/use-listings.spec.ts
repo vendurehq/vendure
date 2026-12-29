@@ -4,7 +4,7 @@ import { buildListingFilterVariables, getListingsPageMode } from './use-listings
 
 describe('getListingsPageMode', () => {
     it('shows My listings without Pending preset or Seller column in a Seller scope', () => {
-        expect(getListingsPageMode({ kind: 'SELLER', sellerId: '5' })).toEqual({
+        expect(getListingsPageMode({ kind: 'SELLER', sellerId: '5' }, { severalStores: false })).toEqual({
             isSellerScope: true,
             isStoreScope: false,
             showPendingPreset: false,
@@ -16,7 +16,7 @@ describe('getListingsPageMode', () => {
     });
 
     it('shows Pending preset and hides Store column in a Store scope', () => {
-        expect(getListingsPageMode({ kind: 'STORE', storeId: '2' })).toEqual({
+        expect(getListingsPageMode({ kind: 'STORE', storeId: '2' }, { severalStores: true })).toEqual({
             isSellerScope: false,
             isStoreScope: true,
             showPendingPreset: true,
@@ -28,7 +28,7 @@ describe('getListingsPageMode', () => {
     });
 
     it('shows both Seller and Store columns and Pending preset in a Global scope', () => {
-        expect(getListingsPageMode({ kind: 'GLOBAL' })).toEqual({
+        expect(getListingsPageMode({ kind: 'GLOBAL' }, { severalStores: true })).toEqual({
             isSellerScope: false,
             isStoreScope: false,
             showPendingPreset: true,
@@ -37,6 +37,10 @@ describe('getListingsPageMode', () => {
             sellerId: undefined,
             storeId: undefined,
         });
+    });
+
+    it('hides the Store column with one Store', () => {
+        expect(getListingsPageMode({ kind: 'GLOBAL' }, { severalStores: false }).showStoreColumn).toBe(false);
     });
 });
 

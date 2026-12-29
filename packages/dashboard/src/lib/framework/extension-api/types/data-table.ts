@@ -80,9 +80,9 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *
  * The `table` object can be used to clear row selection after the action completes.
  *
- * A list can show the rows of another Store than the Dashboard's, such as the Store which the
- * "Sold in" picker of the product list picked. The server then only finds those rows in that
- * Store. Send the action's requests with `useScopedApi()` instead of `api`, so they run in the
+ * A list can show the rows of another Store than the Dashboard's, such as the Store in the Store
+ * filter of the product list. The server then only finds those rows in that Store.
+ * Send the action's requests with `useScopedApi()` instead of `api`, so they run in the
  * Store which lists the rows. Outside such a list, `useScopedApi()` returns `api`.
  *
  * @example

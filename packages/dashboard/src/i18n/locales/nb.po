@@ -1187,6 +1187,8 @@ msgid "Default billing"
 msgstr "Standard fakturaadresse"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -2540,6 +2542,7 @@ msgstr "En butikk"
 msgid "Successfully created collection"
 msgstr "Samling opprettet"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -2550,7 +2553,6 @@ msgstr "Samling opprettet"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
@@ -2843,6 +2845,7 @@ msgstr "Grense for lagerbeholdning"
 msgid "Search facets..."
 msgstr "Søk etter fasetter..."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -3596,8 +3599,8 @@ msgid "Filters"
 msgstr "Filtre"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-msgid "Price with tax"
-msgstr "Pris med avgift"
+#~ msgid "Price with tax"
+#~ msgstr "Pris med avgift"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Select variant"
@@ -4092,6 +4095,10 @@ msgstr "Gå over til {0}"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Tax Categories"
 msgstr "Skattekategorier"
+
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "No Store"
+msgstr "Ingen butikk"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
@@ -5399,6 +5406,7 @@ msgstr "Gitt av {0}"
 msgid "Price list access is required to add prices."
 msgstr "Du trenger tilgang til prislister for å legge til priser."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Search Stores…"
 msgstr "Søk i butikker…"
@@ -5679,6 +5687,11 @@ msgstr "Nytt produkt"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "Ny ressurs"
+
+#. placeholder {0}: storeIds.length
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "{0, plural, one {# Store} other {# Stores}}"
+msgstr "{0, plural, one {# butikk} other {# butikker}}"
 
 #: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
@@ -7658,8 +7671,8 @@ msgstr "Oppføringer"
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "Selges i"
+#~ msgid "Sold in"
+#~ msgstr "Selges i"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
@@ -8284,6 +8297,7 @@ msgstr "Ingen resultater funnet."
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-filter/use-store-filter.ts
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8365,6 +8379,7 @@ msgid "API key rotated successfully"
 msgstr "API-nøkkelen ble rotert"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -9185,6 +9200,7 @@ msgstr "Tagger"
 msgid "Remove price"
 msgstr "Fjern pris"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -9352,8 +9368,8 @@ msgstr "Ingen salgskanal selger i dette markedet, så det finnes ingen kjøperpr
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Stock levels"
-msgstr "Lagernivåer"
+#~ msgid "Stock levels"
+#~ msgstr "Lagernivåer"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 #~ msgid "Only the first {MAX_STORES} Stores were checked."
@@ -11430,6 +11446,7 @@ msgstr "Ingen valgt"
 msgid "Successfully updated administrator"
 msgstr "Administrator oppdatert"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -11613,7 +11630,6 @@ msgstr "Opsjonsverdi lagt til"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
@@ -12033,6 +12049,8 @@ msgid "Add Country"
 msgstr "Legg til land"
 
 #. placeholder {0}: exception.currencyCode
+#. placeholder {0}: missing.join(', ')
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Missing {0}"
 msgstr "Mangler {0}"
@@ -12779,8 +12797,8 @@ msgstr "Legg til pristrinn"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Pick a Store to see stock"
-msgstr "Velg en butikk for å se lagerbeholdningen"
+#~ msgid "Pick a Store to see stock"
+#~ msgstr "Velg en butikk for å se lagerbeholdningen"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -12944,7 +12962,6 @@ msgid "greater than or equal"
 msgstr "større enn eller lik"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "Velg en butikk for å se kjøpsstatus"
 
@@ -13445,6 +13462,7 @@ msgid "Add payment to order"
 msgstr "Legg til betaling til bestilling"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "Laster..."

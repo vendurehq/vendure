@@ -334,3 +334,17 @@ export function calculateSiblingIndex<T extends HierarchicalItem>(params: {
 
     return newSiblingIndex;
 }
+
+/**
+ * @description
+ * Holds the value of a faceted filter outside the filters of the list, see `control` of a
+ * `FacetedFilter`.
+ *
+ * @since 4.0.0
+ */
+export interface FacetedFilterControl {
+    /** The values picked, or `undefined` while nothing is filtered. */
+    value: string[] | undefined;
+    /** Called with the values picked in the filter, and with `undefined` when it is cleared. */
+    onChange: (value: string[] | undefined) => void;
+}

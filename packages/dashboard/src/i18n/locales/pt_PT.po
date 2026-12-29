@@ -1187,6 +1187,8 @@ msgid "Default billing"
 msgstr "Faturação predefinida"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -2540,6 +2542,7 @@ msgstr "Uma loja"
 msgid "Successfully created collection"
 msgstr "Coleção criada com sucesso"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -2550,7 +2553,6 @@ msgstr "Coleção criada com sucesso"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
@@ -2843,6 +2845,7 @@ msgstr "Limite de stock"
 msgid "Search facets..."
 msgstr "Pesquisar facetas..."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -3596,8 +3599,8 @@ msgid "Filters"
 msgstr "Filtros"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-msgid "Price with tax"
-msgstr "Preço com imposto"
+#~ msgid "Price with tax"
+#~ msgstr "Preço com imposto"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Select variant"
@@ -4092,6 +4095,10 @@ msgstr "Transitar para {0}"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Tax Categories"
 msgstr "Categorias fiscais"
+
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "No Store"
+msgstr "Nenhuma loja"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
@@ -5399,6 +5406,7 @@ msgstr "Concedido por {0}"
 msgid "Price list access is required to add prices."
 msgstr "É necessário ter acesso às listas de preços para adicionar preços."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Search Stores…"
 msgstr "Pesquisar lojas…"
@@ -5679,6 +5687,11 @@ msgstr "Novo produto"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "Novo recurso"
+
+#. placeholder {0}: storeIds.length
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "{0, plural, one {# Store} other {# Stores}}"
+msgstr "{0, plural, one {# loja} other {# lojas}}"
 
 #: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
@@ -7658,8 +7671,8 @@ msgstr "Anúncios"
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "Vendido em"
+#~ msgid "Sold in"
+#~ msgstr "Vendido em"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
@@ -8284,6 +8297,7 @@ msgstr "Não foram encontrados resultados."
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-filter/use-store-filter.ts
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8365,6 +8379,7 @@ msgid "API key rotated successfully"
 msgstr "API Key rodada com sucesso"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -9185,6 +9200,7 @@ msgstr "Etiquetas"
 msgid "Remove price"
 msgstr "Remover preço"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -9352,8 +9368,8 @@ msgstr "Nenhum canal de vendas vende neste mercado, pelo que não há preços pa
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Stock levels"
-msgstr "Níveis de stock"
+#~ msgid "Stock levels"
+#~ msgstr "Níveis de stock"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 #~ msgid "Only the first {MAX_STORES} Stores were checked."
@@ -11430,6 +11446,7 @@ msgstr "Nenhum selecionado"
 msgid "Successfully updated administrator"
 msgstr "Administrador atualizado com sucesso"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -11613,7 +11630,6 @@ msgstr "Valor de opção adicionado com sucesso"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
@@ -12033,6 +12049,8 @@ msgid "Add Country"
 msgstr "Adicionar país"
 
 #. placeholder {0}: exception.currencyCode
+#. placeholder {0}: missing.join(', ')
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Missing {0}"
 msgstr "Falta {0}"
@@ -12779,8 +12797,8 @@ msgstr "Adicionar escalão de quantidade"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Pick a Store to see stock"
-msgstr "Escolha uma loja para ver o stock"
+#~ msgid "Pick a Store to see stock"
+#~ msgstr "Escolha uma loja para ver o stock"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -12944,7 +12962,6 @@ msgid "greater than or equal"
 msgstr "maior ou igual a"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "Escolha uma loja para ver o estado de compra"
 
@@ -13445,6 +13462,7 @@ msgid "Add payment to order"
 msgstr "Adicionar pagamento à encomenda"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "A carregar..."

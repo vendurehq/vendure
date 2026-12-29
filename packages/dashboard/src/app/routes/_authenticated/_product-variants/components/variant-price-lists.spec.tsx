@@ -216,6 +216,7 @@ describe('variant price editor', () => {
     let editor: VariantPriceEditor;
     let otherStores: Array<typeof nordics>;
     let isSmallShop: boolean;
+    let settled: boolean;
 
     beforeEach(() => {
         vi.resetAllMocks();
@@ -254,7 +255,7 @@ describe('variant price editor', () => {
             prices: role.prices,
             taxCategoryId: 'standard',
         });
-        isSmallShop = useVariantPriceGroups(editor).isSmallShop;
+        ({ isSmallShop, settled } = useVariantPriceGroups(editor));
         return <VariantPriceLists editor={editor} taxCategory="Tax category" />;
     }
 
@@ -370,6 +371,32 @@ describe('variant price editor', () => {
         });
         expect(await screen.findByText('Could not load prices')).toBeTruthy();
         expect(screen.getByText('Tax category')).toBeTruthy();
+        // The order of the Stores waits for the prices, but not for ever
+        expect(settled).toBe(true);
+    });
+
+    it('is not settled while the prices load', async () => {
+        seed([]);
+        client.setQueryDefaults(['variantPriceListEntries'], {});
+        let answer: (value: unknown) => void = () => undefined;
+        query.mockReturnValue(new Promise(resolve => (answer = resolve)));
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={client}>
+                    <I18nProvider i18n={i18n}>
+                        <Editor />
+                    </I18nProvider>
+                </QueryClientProvider>,
+            );
+        });
+        expect(settled).toBe(false);
+        await act(async () => {
+            answer({
+                productVariant: { priceListEntries: { items: [entry(base, 4900)], totalItems: 1 } },
+            });
+        });
+        await waitFor(() => expect(settled).toBe(true));
+        expect(editor.rows).toHaveLength(1);
     });
 
     it('keeps the single regular price compact and discloses its list and empty custom fields on demand', async () => {

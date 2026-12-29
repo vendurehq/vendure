@@ -1187,6 +1187,8 @@ msgid "Default billing"
 msgstr "默认账单地址"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -2540,6 +2542,7 @@ msgstr "某个店铺"
 msgid "Successfully created collection"
 msgstr "已成功创建集合"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -2550,7 +2553,6 @@ msgstr "已成功创建集合"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
@@ -2843,6 +2845,7 @@ msgstr "库存阈值"
 msgid "Search facets..."
 msgstr "搜索属性..."
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -3596,8 +3599,8 @@ msgid "Filters"
 msgstr "筛选器"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-msgid "Price with tax"
-msgstr "含税价格"
+#~ msgid "Price with tax"
+#~ msgstr "含税价格"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Select variant"
@@ -4092,6 +4095,10 @@ msgstr "转换到 {0}"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Tax Categories"
 msgstr "税务类别"
+
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "No Store"
+msgstr "无店铺"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
@@ -5399,6 +5406,7 @@ msgstr "由 {0} 授予"
 msgid "Price list access is required to add prices."
 msgstr "需要有权访问价目表才能添加价格。"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Search Stores…"
 msgstr "搜索店铺…"
@@ -5679,6 +5687,11 @@ msgstr "新商品"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "新资源"
+
+#. placeholder {0}: storeIds.length
+#: src/app/common/store-filter/use-stores-column.tsx
+msgid "{0, plural, one {# Store} other {# Stores}}"
+msgstr "{0, plural, other {# 个店铺}}"
 
 #: src/app/common/prices/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
@@ -7658,8 +7671,8 @@ msgstr "上架记录"
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "销售门店"
+#~ msgid "Sold in"
+#~ msgstr "销售门店"
 
 #: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 msgid "tax categories"
@@ -8284,6 +8297,7 @@ msgstr "未找到结果。"
 
 #: src/app/common/page-store-label.tsx
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/common/store-filter/use-store-filter.ts
 #: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -8365,6 +8379,7 @@ msgid "API key rotated successfully"
 msgstr "API Key 轮换成功"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/common/store-filter/use-stores-column.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -9185,6 +9200,7 @@ msgstr "标签"
 msgid "Remove price"
 msgstr "移除价格"
 
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -9352,8 +9368,8 @@ msgstr "没有销售渠道在此市场销售，因此没有可检查的买家价
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Stock levels"
-msgstr "库存水平"
+#~ msgid "Stock levels"
+#~ msgstr "库存水平"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 #~ msgid "Only the first {MAX_STORES} Stores were checked."
@@ -11430,6 +11446,7 @@ msgstr "未选择"
 msgid "Successfully updated administrator"
 msgstr "成功更新管理员"
 
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -11613,7 +11630,6 @@ msgstr "已成功添加选项值"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
@@ -12033,6 +12049,8 @@ msgid "Add Country"
 msgstr "添加国家"
 
 #. placeholder {0}: exception.currencyCode
+#. placeholder {0}: missing.join(', ')
+#: src/app/common/prices/use-base-prices-column.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
 msgid "Missing {0}"
 msgstr "缺少 {0}"
@@ -12779,8 +12797,8 @@ msgstr "添加数量阶梯"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-msgid "Pick a Store to see stock"
-msgstr "选择店铺以查看库存"
+#~ msgid "Pick a Store to see stock"
+#~ msgstr "选择店铺以查看库存"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -12944,7 +12962,6 @@ msgid "greater than or equal"
 msgstr "大于或等于"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "选择店铺以查看可购买状态"
 
@@ -13445,6 +13462,7 @@ msgid "Add payment to order"
 msgstr "向订单添加支付"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
+#: src/app/common/store-filter/store-faceted-filter.tsx
 #: src/lib/components/shared/store-selector.tsx
 msgid "Loading..."
 msgstr "正在加载..."

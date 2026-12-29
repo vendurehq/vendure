@@ -2,23 +2,33 @@ import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { getStoreSearch, getStoreSearchScope, validateStoreSearch } from './store-search.js';
 
+/** The scope of the `store` search param of the page, or `undefined` without one. */
+export function useStoreSearchScope(): DashboardScope | undefined {
+    // Validated here too: a route without `validateStoreSearch` parses `?store=2` to the number 2
+    const store = useSearch({
+        strict: false,
+        select: search => validateStoreSearch({ store: search.store }).store,
+    });
+    return useMemo(() => getStoreSearchScope(store), [store]);
+}
+
 /**
  * The `onScopeChange` of a page which works in the Store of its `store` search param: it sets the
- * param and goes back to the first page of a list.
+ * param, or removes it without a scope, and goes back to the first page of a list.
  */
 export function useSetStoreSearch() {
     const navigate = useNavigate();
     return useCallback(
-        (next: DashboardScope) => {
+        (next: DashboardScope | undefined) => {
             void navigate({
                 to: '.',
                 search: (prev: Record<string, unknown>) => ({
                     ...prev,
-                    store: getStoreSearch(next),
+                    store: next && getStoreSearch(next),
                     page: undefined,
                 }),
             });
@@ -29,26 +39,21 @@ export function useSetStoreSearch() {
 
 /**
  * Runs a page in the Store of its `store` search param, or in the Dashboard's scope without one.
- * `setScope()` on the page, such as from its `ScopeStorePicker`, sets the param and goes back to
- * the first page of a list.
+ * `setScope()` on the page sets the param.
  */
 export function StoreSearchScope({ children }: Readonly<{ children: ReactNode }>) {
-    // Validated here too: a route without `validateStoreSearch` parses `?store=2` to the number 2
-    const store = useSearch({
-        strict: false,
-        select: search => validateStoreSearch({ store: search.store }).store,
-    });
+    const scope = useStoreSearchScope();
     const onScopeChange = useSetStoreSearch();
     return (
-        <LocalScopeProvider scope={getStoreSearchScope(store)} onScopeChange={onScopeChange}>
+        <LocalScopeProvider scope={scope} onScopeChange={onScopeChange}>
             {children}
         </LocalScopeProvider>
     );
 }
 
 /**
- * The search of a link to a record of the page's rows, such as a row of a list whose "Sold in"
- * picker picked a Store: `{ store }`, so the record opens in the Store which lists it. Outside a
+ * The search of a link to a record of the page's rows, such as a row of a list with a Store
+ * filter: `{ store }`, so the record opens in the Store which lists it. Outside a
  * page scope there is none, and the record opens in the Dashboard's scope. Only for a link to a
  * page which reads its `store` search param, such as a page with `storeSearchRouteOptions`.
  */

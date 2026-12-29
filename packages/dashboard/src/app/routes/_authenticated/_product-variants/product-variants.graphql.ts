@@ -18,6 +18,11 @@ export const productVariantListDocument = graphql(
                     currencyCode
                     price
                     priceWithTax
+                    basePriceSummaries {
+                        currencyCode
+                        price
+                        storeId
+                    }
                     purchasable {
                         isPurchasable
                         reason
@@ -36,6 +41,7 @@ export const productVariantListDocument = graphql(
                         stockOnHand
                         stockAllocated
                     }
+                    storeIds
                     customFields
                 }
                 totalItems

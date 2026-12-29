@@ -54,8 +54,11 @@ export interface VariantStoresProps {
     isSellerOwned: boolean;
     /** The currencies in which a Store sells the variant without a price, by Store. */
     missingByStore: ReadonlyMap<string, string[]>;
-    /** The Stores to show first, and to check, when there are too many to show them all. */
-    firstStoreIds: string[];
+    /**
+     * The Stores to show first, and to check, when there are too many to show them all. Null while
+     * the page does not know them yet.
+     */
+    firstStoreIds: string[] | null;
     /** Shows, on the same page, why the variant sells or not in each Market of a Store. */
     onShowPreview?: (storeId: string) => void;
     /** Why the variant does not sell in a Market of the only Store. */
@@ -85,7 +88,7 @@ export function VariantStores({
     if (!searching && !listings.isFetching && listings.totalItems !== total) {
         setTotal(listings.totalItems);
     }
-    if (listings.isLoading) {
+    if (listings.isLoading || !firstStoreIds) {
         return <StoresSkeleton stores={storeCount} />;
     }
     if (listings.isError) {

@@ -391,8 +391,8 @@ export interface ListPageProps<
      * - Bulk editing some aspect of the rows
      *
      * See the {@link BulkAction} docs for an example of how to build the component. The rows can
-     * come from another Store than the Dashboard's, such as the Store of the list's "Sold in"
-     * picker, so a bulk action sends its requests with `useScopedApi()`.
+     * come from another Store than the Dashboard's, such as the Store in the list's Store filter,
+     * so a bulk action sends its requests with `useScopedApi()`.
      *
      * @example
      * ```tsx

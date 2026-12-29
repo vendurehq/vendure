@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StoreSearchScope, useLocalStoreSearch } from './store-search-scope.js';
+import { StoreSearchScope, useLocalStoreSearch, useSetStoreSearch } from './store-search-scope.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,6 +62,23 @@ describe('StoreSearchScope', () => {
         expect(to).toBe('.');
         expect(search({ store: '2', page: 3, sort: 'name' })).toEqual({
             store: '5',
+            page: undefined,
+            sort: 'name',
+        });
+    });
+
+    it('removes the `store` param without a scope', () => {
+        let setStoreSearch: ReturnType<typeof useSetStoreSearch> | undefined;
+        function Probe() {
+            setStoreSearch = useSetStoreSearch();
+            return null;
+        }
+        act(() => root.render(<Probe />));
+        setStoreSearch?.(undefined);
+
+        const { search } = mocks.navigate.mock.lastCall![0];
+        expect(search({ store: '2', page: 3, sort: 'name' })).toEqual({
+            store: undefined,
             page: undefined,
             sort: 'name',
         });

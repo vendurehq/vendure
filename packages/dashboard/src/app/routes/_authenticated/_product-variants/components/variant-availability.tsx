@@ -52,8 +52,8 @@ export interface VariantAvailabilityProps {
     productId: string;
     /** Who buys. A guest who buys one unit when left out. */
     buyer?: PreviewBuyer;
-    /** The Stores to show and to check first. */
-    firstStoreIds?: readonly string[];
+    /** The Stores to show and to check first. Null while the page does not know them yet. */
+    firstStoreIds?: readonly string[] | null;
     /** Chooses the buyer. It shows above the answers, when the role can run the check. */
     controls?: ReactNode;
     /** The price lists of the page by id, which name the list a price comes from. */

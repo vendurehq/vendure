@@ -282,10 +282,15 @@ export function useVariantPriceGroups(editor: VariantPriceEditor) {
     if (!editor.isDirty && smallAsSaved !== small) {
         setSmallAsSaved(small);
     }
+    // The editor takes over the prices of another variant or scope one render after they arrive.
+    const isFilling =
+        editor.changedScope && !!context.entries.data && !context.entries.isError && !editor.isDirty;
     return {
         options,
         groups,
         inheriting: grouped.inheriting,
+        /** The prices and the price lists have loaded or failed, or this role does not read them. */
+        settled: context.settled && !options.isLoading && !isFilling,
         /** The rows of the price editor that the operator is changing, by index. */
         changed,
         severalStores: hasSeveralStores(stores),
