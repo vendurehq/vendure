@@ -15,6 +15,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -494,7 +495,7 @@ export function DataTable<TData>({
         onReorder,
         disabled: disableDragAndDrop,
         onError: error => {
-            toast.error(t`Failed to reorder items`, { description: error.message });
+            toast.error(t`Failed to reorder items`, { description: getUserFacingErrorMessage(error) });
         },
     });
 

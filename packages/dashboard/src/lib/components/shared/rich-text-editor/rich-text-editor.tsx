@@ -1,4 +1,5 @@
 import { cn } from '@/vdb/lib/utils.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { FloatingMenu } from '@tiptap/extension-floating-menu';
@@ -192,7 +193,7 @@ export function RichTextEditor({
             .catch(error => {
                 toast.dismiss(toastId);
                 toast.error(t`Failed to upload image`, {
-                    description: error instanceof Error ? error.message : undefined,
+                    description: getUserFacingErrorMessage(error),
                 });
             });
     };

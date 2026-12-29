@@ -1,5 +1,6 @@
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { useDataTableContext } from '@/vdb/hooks/use-data-table-context.js';
+import { getSavedViewErrorMessage } from '@/vdb/utils/saved-view-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Copy, Edit, Globe, MoreHorizontal, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
@@ -68,7 +69,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
         } catch (error) {
             const message = isGlobal ? t`Failed to rename global view` : t`Failed to rename view`;
             toast.error(message, {
-                description: error instanceof Error ? error.message : undefined,
+                description: getSavedViewErrorMessage(error),
             });
         }
     };
@@ -89,7 +90,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
         } catch (error) {
             const message = isGlobal ? t`Failed to delete global view` : t`Failed to delete view`;
             toast.error(message, {
-                description: error instanceof Error ? error.message : undefined,
+                description: getSavedViewErrorMessage(error),
             });
         }
     };
@@ -104,7 +105,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
         } catch (error) {
             const message = isGlobal ? t`Failed to duplicate global view` : t`Failed to duplicate view`;
             toast.error(message, {
-                description: error instanceof Error ? error.message : undefined,
+                description: getSavedViewErrorMessage(error),
             });
         }
     };
@@ -115,7 +116,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             toast.success(t`Global view converted to personal view successfully`);
         } catch (error) {
             toast.error(t`Failed to convert global view to personal view`, {
-                description: error instanceof Error ? error.message : undefined,
+                description: getSavedViewErrorMessage(error),
             });
         }
     };
@@ -127,7 +128,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             toast.success(t`View converted to global successfully`);
         } catch (error) {
             toast.error(t`Failed to convert view to global`, {
-                description: error instanceof Error ? error.message : undefined,
+                description: getSavedViewErrorMessage(error),
             });
         }
     };

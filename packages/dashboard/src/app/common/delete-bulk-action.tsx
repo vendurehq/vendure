@@ -2,6 +2,7 @@ import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-
 import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TrashIcon } from 'lucide-react';
@@ -167,7 +168,9 @@ export function DeleteBulkAction({
             onSuccess?.();
         },
         onError: error => {
-            toast.error(t`Failed to delete ${count} ${entityName}`, { description: error.message });
+            toast.error(t`Failed to delete ${count} ${entityName}`, {
+                description: getUserFacingErrorMessage(error),
+            });
         },
     });
 

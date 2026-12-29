@@ -4,6 +4,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TrashIcon } from 'lucide-react';
@@ -33,7 +34,9 @@ export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({
             queryClient.invalidateQueries({ queryKey: [PaginatedListDataTableKey] });
         },
         onError: error => {
-            toast.error(t`Failed to delete ${selectionLength} assets`, { description: error.message });
+            toast.error(t`Failed to delete ${selectionLength} assets`, {
+                description: getUserFacingErrorMessage(error),
+            });
         },
     });
 

@@ -1,6 +1,7 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { GraphQLRequestError } from 'awesome-graphql-client';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
@@ -137,12 +138,23 @@ describe('DeleteBulkAction', () => {
         expect(toast.success).toHaveBeenCalledExactlyOnceWith(expect.any(String), { description: message });
     });
 
-    it('shows why the request failed', async () => {
-        mocks.respond = () => Promise.reject(new Error('Not allowed'));
+    it.each([
+        { code: 'FORBIDDEN', shown: 'Not allowed' },
+        { code: 'INTERNAL_SERVER_ERROR', shown: undefined },
+    ])('shows why the request failed only when the user can act on it: $code', async ({ code, shown }) => {
+        const extensions = { code };
+        mocks.respond = () =>
+            Promise.reject(
+                new GraphQLRequestError({
+                    query: 'mutation { deleteThing(id: 1) { result } }',
+                    response: new Response(),
+                    message: 'Not allowed',
+                    extensions,
+                    fieldErrors: [{ message: 'Not allowed', locations: [], extensions }],
+                }),
+            );
         await deleteRows(true);
 
-        expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
-            description: 'Not allowed',
-        });
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), { description: shown });
     });
 });

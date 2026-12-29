@@ -15,6 +15,7 @@ import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -64,7 +65,9 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
             }
         },
         onError: error => {
-            toast.error(t`Failed to update fulfillment state`, { description: error.message });
+            toast.error(t`Failed to update fulfillment state`, {
+                description: getUserFacingErrorMessage(error),
+            });
         },
     });
 

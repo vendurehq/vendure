@@ -21,6 +21,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
             }
         },
         onError: error => {
-            toast.error(t`Failed to settle payment`, { description: error.message });
+            toast.error(t`Failed to settle payment`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -79,7 +80,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
             }
         },
         onError: error => {
-            toast.error(t`Failed to update payment state`, { description: error.message });
+            toast.error(t`Failed to update payment state`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -94,7 +95,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
             }
         },
         onError: error => {
-            toast.error(t`Failed to cancel payment`, { description: error.message });
+            toast.error(t`Failed to cancel payment`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -110,7 +111,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
             }
         },
         onError: error => {
-            toast.error(t`Failed to settle refund`, { description: error.message });
+            toast.error(t`Failed to settle refund`, { description: getUserFacingErrorMessage(error) });
         },
     });
 

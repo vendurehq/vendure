@@ -35,6 +35,7 @@ import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -209,7 +210,7 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
             refreshEntity();
         },
         onError: error => {
-            toast.error(t`Failed to create address`, { description: error.message });
+            toast.error(t`Failed to create address`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -219,7 +220,7 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
             refreshEntity();
         },
         onError: error => {
-            toast(t`Failed to add customer to group`, { description: error.message });
+            toast(t`Failed to add customer to group`, { description: getUserFacingErrorMessage(error) });
         },
     });
 

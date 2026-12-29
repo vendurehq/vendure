@@ -270,6 +270,9 @@ describe('CollectionListPage', () => {
             await expect(dropBetween()).rejects.toThrow('position among all');
             expect(mocks.api.mutate).not.toHaveBeenCalled();
             expect(mocks.reload).toHaveBeenCalledTimes(1);
+            expect(mocks.toast.error).toHaveBeenCalledWith(expect.any(String), {
+                description: 'Unable to determine the position among all siblings',
+            });
         });
 
         it.each([

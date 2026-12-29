@@ -57,7 +57,7 @@ interface OrderModificationPreviewDialogProps {
      */
     onResolve: (saved?: SavedModification) => void;
     /**
-     * Called with true when Confirm sends the modification, and with false when it is not saved. The
+     * Called with true when "Apply changes" sends the modification, and with false when it is not saved. The
      * dialog cannot be dismissed meanwhile, so the page keeps it open.
      */
     onConfirmingChange?: (confirming: boolean) => void;
@@ -220,12 +220,12 @@ export function OrderModificationPreviewDialog({
     const errorProblems = reapplied.error ? reapplied.problems : kept.problems;
     const loading = !previewIsCurrent || previewMutation.isPending || !!keptDiscountsPreview?.isPending;
     // The error result of the last confirmation. The server saved nothing, so the preview and the
-    // choices made for it stay, and Confirm sends the same modification again.
+    // choices made for it stay, and "Apply changes" sends the same modification again.
     const confirmResult = previewIsCurrent ? confirmMutation.data?.modifyOrder : undefined;
     const rejection =
         confirmResult && confirmResult.__typename !== 'Order' ? describeError(confirmResult) : null;
 
-    // Confirm is at the foot of the dialog and the error at the top of its scroll region. Each error
+    // "Apply changes" is at the foot of the dialog and the error at the top of its scroll region. Each error
     // result scrolls the region to it. The page does not move, and the focus stays where it is.
     useEffect(() => {
         const region = scrollRegionRef.current;
@@ -234,9 +234,9 @@ export function OrderModificationPreviewDialog({
         region.scrollTop += alert.getBoundingClientRect().top - region.getBoundingClientRect().top;
     }, [confirmResult]);
 
-    // A refetch which changes the modification while it is confirmed replaces the preview. Confirm
+    // A refetch which changes the modification while it is confirmed replaces the preview. "Apply changes"
     // then waits for the new preview, and leaves the tab order when the confirmation ends. If it
-    // has the focus, the focus moves once to the title, before Confirm loses it to the page.
+    // has the focus, the focus moves once to the title, before "Apply changes" loses it to the page.
     const previewReplacedWhileConfirming = confirmMutation.isPending && !previewIsCurrent;
     useLayoutEffect(() => {
         if (previewReplacedWhileConfirming && document.activeElement === confirmButtonRef.current) {
@@ -270,7 +270,7 @@ export function OrderModificationPreviewDialog({
     const isRefundComplete = priceDifference > 0 || totalRefundAmount >= Math.abs(priceDifference);
     const remainingAmount = Math.abs(priceDifference) - totalRefundAmount;
 
-    // Confirm handler
+    // Handler of "Apply changes"
     const handleConfirm = async () => {
         if (!previewOrder || loading || confirmingRef.current) return;
         // The modification this preview shows, as the page gave it
@@ -327,7 +327,7 @@ export function OrderModificationPreviewDialog({
         <Dialog
             open={open}
             onOpenChange={next => {
-                // Not from Confirm until the modification is rejected, or the page closes the dialog
+                // Not from "Apply changes" until the modification is rejected, or the page closes the dialog
                 if (next || !confirmingRef.current) {
                     onOpenChange(next);
                     return;
@@ -582,7 +582,7 @@ export function OrderModificationPreviewDialog({
                                     if (!confirmingRef.current) onResolve();
                                 }}
                                 // While the modification is sent, and after it is saved, Cancel keeps the
-                                // focus but ignores clicks and keys, as Confirm does
+                                // focus but ignores clicks and keys, as "Apply changes" does
                                 focusableWhenDisabled={locked}
                                 disabled={locked}
                             />
@@ -595,7 +595,7 @@ export function OrderModificationPreviewDialog({
                         type="button"
                         variant="default"
                         onClick={handleConfirm}
-                        // While the modification is sent, and after it is saved, Confirm keeps the focus but
+                        // While the modification is sent, and after it is saved, "Apply changes" keeps the focus but
                         // ignores clicks and keys, so the keyboard can confirm again after an error
                         // result. When it is disabled for another reason, it leaves the tab order as before.
                         focusableWhenDisabled={locked}
