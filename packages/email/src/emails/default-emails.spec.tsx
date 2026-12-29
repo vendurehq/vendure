@@ -156,6 +156,27 @@ describe('default emails', () => {
         expect(result.html).toContain('€0.9595');
     });
 
+    describe('order-refunded', () => {
+        const renderRefund = (destination: string | null) =>
+            render('order-refunded', LanguageCode.en, {
+                data: { order, refund: { total: 5000, method: 'card', reason: 'Damaged', destination } },
+            });
+
+        it('names the original payment method and gives no fixed number of days', async () => {
+            const { text } = await renderRefund(null);
+            expect(text).toContain('original payment method');
+            expect(text).toContain('bank or payment provider');
+            expect(text).not.toMatch(/\bdays?\b/i);
+        });
+
+        it('does not mention the payment method, a bank or the code for another destination', async () => {
+            const { html, text } = await renderRefund('store-credit');
+            expect(text).toContain('You receive this refund in a different way than you paid.');
+            expect(text).not.toMatch(/original payment method|\bbank\b|\bdays?\b/i);
+            expect(html).not.toContain('store-credit');
+        });
+    });
+
     it('lists the surcharges and the shipping option in the order summary', async () => {
         const result = await render('order-confirmation', LanguageCode.en, {
             data: {

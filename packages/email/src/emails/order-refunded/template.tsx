@@ -19,6 +19,11 @@ export interface EmailRefund {
     total: number;
     method?: string | null;
     reason?: string | null;
+    /**
+     * The code of the `RefundDestinationStrategy`. Not set for a refund to the original payment
+     * method. The code is not text for customers.
+     */
+    destination?: string | null;
 }
 
 export interface OrderRefundedProps {
@@ -34,14 +39,22 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
         title: { label: 'Title', default: 'We have issued a refund' },
         intro: {
             label: 'Introduction',
-            default: 'We have refunded part or all of order {{ orderCode }} to your original payment method.',
+            default: 'We have refunded part or all of order {{ orderCode }}.',
             multiline: true,
         },
         amountLabel: { label: 'Amount label', default: 'Refund amount' },
         note: {
-            label: 'Note',
+            label: 'Note (original payment method)',
             default:
-                'Depending on your bank, it can take 5 to 10 business days for the money to reach your account.',
+                'The refund goes to your original payment method. Your bank or payment provider decides when the money arrives.',
+            multiline: true,
+        },
+        // The description of a RefundDestinationStrategy is written for administrators, for example
+        // "Refund as store credit", so the default text does not use it.
+        destinationNote: {
+            label: 'Note (other refund destination)',
+            default:
+                'You receive this refund in a different way than you paid. If you have questions about it, contact us.',
             multiline: true,
         },
     },
@@ -82,7 +95,9 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
                 </EmailSection>
                 <EmailExtensionRows extensionPoint={emailDetails} />
                 <EmailSection>
-                    <EmailText style={{ margin: '16px 0 0' }}>{content.note}</EmailText>
+                    <EmailText style={{ margin: '16px 0 0' }}>
+                        {refund.destination ? content.destinationNote : content.note}
+                    </EmailText>
                 </EmailSection>
             </EmailLayout>
         );

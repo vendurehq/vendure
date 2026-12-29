@@ -136,6 +136,28 @@ describe('rendering with content', () => {
         });
     });
 
+    it('uses the stored text of the refund email for each destination', async () => {
+        const allStores = { intro: 'Own intro', note: 'Own note', destinationNote: 'Own credit note' };
+        const renderRefund = async (destination: string | null) => {
+            const { text } = await service({ allStores }).render(RequestContext.empty(), {
+                type: 'order-refunded',
+                from: 'x',
+                templateVars: { order, refund: { total: 5000, destination } },
+                languageCode: LanguageCode.en,
+                storeCode: 'default',
+            });
+            return text;
+        };
+        const original = await renderRefund(null);
+        expect(original).toContain('Own intro');
+        expect(original).toContain('Own note');
+        expect(original).not.toContain('Own credit note');
+        const credit = await renderRefund('store-credit');
+        expect(credit).toContain('Own intro');
+        expect(credit).toContain('Own credit note');
+        expect(credit).not.toContain('Own note');
+    });
+
     it('marks the text for editing and shows variables in curly brackets', async () => {
         const result = await service({ allStores: { title: 'Money back for {{ orderCode }}' } }).render(
             RequestContext.empty(),

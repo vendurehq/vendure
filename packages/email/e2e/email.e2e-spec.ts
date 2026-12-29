@@ -6,6 +6,7 @@ import {
     Order,
     OrderService,
     PaymentMethodHandler,
+    RefundDestinationStrategy,
     RequestContext,
     TransactionalConnection,
     VendureEvent,
@@ -255,11 +256,22 @@ const UPDATE_EMAIL_CONTENT = gql`
     }
 `;
 
+/** Refunds to a place that is not the original payment method. */
+const storeCreditDestination: RefundDestinationStrategy = {
+    code: 'email-e2e-store-credit',
+    description: [{ languageCode: LanguageCode.en, value: 'Refund as store credit' }],
+    isAvailable: () => true,
+    createRefund: () => ({ state: 'Settled', transactionId: 'credit-1' }),
+};
+
 describe('@vendure/email', () => {
     const sent: EmailDetails[] = [];
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            paymentOptions: { paymentMethodHandlers: [refundablePaymentHandler, decliningPaymentHandler] },
+            paymentOptions: {
+                paymentMethodHandlers: [refundablePaymentHandler, decliningPaymentHandler],
+                refundDestinations: [storeCreditDestination],
+            },
             plugins: [
                 EmailPlugin.init({
                     emails: [
@@ -1003,6 +1015,46 @@ describe('@vendure/email', () => {
             const { previewEmail } = await adminClient.query(PREVIEW_EMAIL, { input: { type } });
             expect(previewEmail.type).toBe(type);
             expect(previewEmail.subject).toContain(`#${which === 'shipped' ? shippedCode : declinedCode}`);
+        });
+
+        it.each([
+            ['the original payment method', 'refund-original', undefined],
+            ['another destination', 'refund-credit', storeCreditDestination.code],
+        ])('says where a refund to %s goes', async (_, customer, destination) => {
+            await placeOrder(customer, refundablePaymentHandler.code);
+            const { orders } = await adminClient.query(gql`
+                query {
+                    orders(options: { sort: { id: DESC }, take: 1 }) {
+                        items {
+                            payments {
+                                id
+                            }
+                        }
+                    }
+                }
+            `);
+            const { refundOrder } = await adminClient.query(
+                gql`
+                    mutation ($input: RefundOrderInput!) {
+                        refundOrder(input: $input) {
+                            ... on Refund {
+                                state
+                                destination
+                            }
+                        }
+                    }
+                `,
+                { input: { paymentId: orders.items[0].payments[0].id, amount: 100, destination } },
+            );
+            expect(refundOrder).toEqual({ state: 'Settled', destination: destination ?? null });
+
+            const isRefundEmail = (e: EmailDetails) =>
+                e.recipient === `${customer}@example.com` && e.subject.startsWith('Refund');
+            await expect.poll(() => sent.some(isRefundEmail), { timeout: 10_000 }).toBe(true);
+            const { body } = sent.find(isRefundEmail) as EmailDetails;
+            expect(body.includes('original payment method')).toBe(!destination);
+            expect(body.includes('in a different way than you paid')).toBe(!!destination);
+            expect(body).not.toContain(storeCreditDestination.code);
         });
 
         it('check() renders every email without a failure or a skipped email', async () => {
