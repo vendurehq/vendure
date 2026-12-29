@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
-import { canPickHomeStore, getFindingLink, resolveHomeScope } from './home-store.js';
+import { canShowHomeStoreTable, getFindingLink, resolveHomeScope } from './home-store.js';
 
 const allStores = { global: true, storeIds: [], sellerIds: [] };
 const twoStores = { global: false, storeIds: ['1', '2'], sellerIds: [] };
 const scope = { kind: 'GLOBAL' as const };
 
-describe('canPickHomeStore', () => {
+describe('canShowHomeStoreTable', () => {
     it('lists the Stores for an administrator with a global role assignment', () => {
-        expect(canPickHomeStore({ scope, coverage: allStores, storeCount: 2 })).toBe(true);
+        expect(canShowHomeStoreTable({ scope, coverage: allStores, storeCount: 2 })).toBe(true);
     });
 
     it('lists them for an administrator of several Stores', () => {
-        expect(canPickHomeStore({ scope, coverage: twoStores, storeCount: 2 })).toBe(true);
+        expect(canShowHomeStoreTable({ scope, coverage: twoStores, storeCount: 2 })).toBe(true);
     });
 
     it('offers nothing to the administrator of one Store', () => {
         expect(
-            canPickHomeStore({
+            canShowHomeStoreTable({
                 scope,
                 coverage: { global: false, storeIds: ['1'], sellerIds: [] },
                 storeCount: 1,
@@ -26,12 +26,12 @@ describe('canPickHomeStore', () => {
     });
 
     it('offers nothing to the superadmin of an installation with one Store', () => {
-        expect(canPickHomeStore({ scope, coverage: allStores, storeCount: 1 })).toBe(false);
+        expect(canShowHomeStoreTable({ scope, coverage: allStores, storeCount: 1 })).toBe(false);
     });
 
     it('offers nothing in a Seller scope, where Home shows the orders of the Seller', () => {
         expect(
-            canPickHomeStore({
+            canShowHomeStoreTable({
                 scope: { kind: 'SELLER', sellerId: '5' },
                 coverage: allStores,
                 storeCount: 2,

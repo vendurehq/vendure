@@ -68,7 +68,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ALL_STORES_SEARCH, getStoreSearch, validateStoreSearch } from '../../common/store-search.js';
 
-import { canPickHomeStore, resolveHomeScope } from './components/home-store.js';
+import { canShowHomeStoreTable, resolveHomeScope } from './components/home-store.js';
 import { SetupChecklist, useLateFindingsToast, useSetupChecklist } from './components/setup-checklist.js';
 import { StoreOverviewTable } from './components/store-overview-table.js';
 
@@ -465,7 +465,7 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
     const { store, coverage } = useScope();
     const storeCount = useStoreCount();
     const storeCodeLabel = useStoreCodeLabel();
-    const showsStoreTable = canPickHomeStore({ scope: dashboardScope, coverage, storeCount });
+    const showsStoreTable = canShowHomeStoreTable({ scope: dashboardScope, coverage, storeCount });
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
         <ActionBarItem key="date-range-picker" itemId="date-range-picker">

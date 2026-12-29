@@ -1,11 +1,11 @@
 import { DashboardScope, isScopeCovered, ScopeCoverage } from '@/vdb/utils/scope.js';
 
 /**
- * True when Home lists the Stores to pick one: for an administrator with a global role assignment,
+ * True when Home has the table of the Stores: for an administrator with a global role assignment,
  * or one with role assignments in several Stores, when there are several Stores to pick from. In a
  * Seller scope Home shows the orders of the Seller, not of a Store.
  */
-export function canPickHomeStore(input: {
+export function canShowHomeStoreTable(input: {
     /** The Dashboard's scope. */
     scope: DashboardScope | undefined;
     coverage: ScopeCoverage;
@@ -17,10 +17,10 @@ export function canPickHomeStore(input: {
 }
 
 /**
- * The scope Home works in. Home shows one Store, never all of them: the metrics of several Stores
- * would add up amounts in different currencies, and the setup checklist is a Store's.
- * - The Store picked on Home (the `store` search param), when there are several Stores and the
- *   role assignments cover it. In a Seller scope there is nothing to pick.
+ * The scope Home works in. Its widgets show one Store, never all of them: the metrics of several
+ * Stores would add up amounts in different currencies, and the setup checklist is a Store's.
+ * - The Store picked in the table of the Stores (the `store` search param), when there are several
+ *   Stores and the role assignments cover it. In a Seller scope there is nothing to pick.
  * - Else, in the All Stores scope with several Stores, the first Store.
  * - Else undefined: Home works in the Dashboard's scope, a Store or a Seller, or the global scope
  *   of an installation with one Store, where the server works in that Store.
