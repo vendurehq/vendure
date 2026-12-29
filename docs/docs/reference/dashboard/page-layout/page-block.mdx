@@ -4,7 +4,7 @@ generated: true
 ---
 ## PageBlock
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1071" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1072" packageName="@vendure/dashboard" since="3.3.0" />
 
 *
 A component for displaying a block of content on a page. This should be used inside the [PageLayout](/reference/dashboard/page-layout/#pagelayout) component.
@@ -30,7 +30,7 @@ Parameters
 
 ## PageBlockProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1005" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1006" packageName="@vendure/dashboard" since="3.3.0" />
 
 Props used to configure the [PageBlock](/reference/dashboard/page-layout/page-block#pageblock) component.
 
@@ -95,7 +95,7 @@ title and description are rendered as a heading above the content.
 </div>
 ## FullWidthPageBlock
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1190" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1191" packageName="@vendure/dashboard" since="3.3.0" />
 
 **Status: Developer Preview**
 
@@ -113,7 +113,7 @@ Parameters
 
 ## CustomFieldsPageBlock
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1225" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="1226" packageName="@vendure/dashboard" since="3.3.0" />
 
 *
 A component for displaying an auto-generated form for custom fields on a page.
@@ -141,11 +141,17 @@ function CustomFieldsPageBlock(props: Readonly<{
      * Since 4.0.0
      */
     baseDataReadOnly?: boolean;
+    /**
+     * Shows only the custom fields of one scope. GLOBAL leaves out the Store-scoped custom fields,
+     * for a page which shows their values per Store in a block of its own.
+     * Since 4.0.0
+     */
+    fieldScope?: 'GLOBAL' | 'STORE';
 }>): void
 ```
 Parameters
 
 ### props
 
-<MemberInfo kind="parameter" type={`Readonly<{     column: 'main' | 'side';     entityType: string;     control: AnyFormControl;     /**      * When true, all custom fields are disabled.      * Since 4.0.0      */     disabled?: boolean;     /**      * When true, only the <a href='/reference/typescript-api/entities/store#store'>Store</a>-scoped custom fields can be edited: see <a href='/reference/dashboard/hooks/use-editable-base-data#useeditablebasedata'>useEditableBaseData</a>.      * Since 4.0.0      */     baseDataReadOnly?: boolean; }>`} />
+<MemberInfo kind="parameter" type={`Readonly<{     column: 'main' | 'side';     entityType: string;     control: AnyFormControl;     /**      * When true, all custom fields are disabled.      * Since 4.0.0      */     disabled?: boolean;     /**      * When true, only the <a href='/reference/typescript-api/entities/store#store'>Store</a>-scoped custom fields can be edited: see <a href='/reference/dashboard/hooks/use-editable-base-data#useeditablebasedata'>useEditableBaseData</a>.      * Since 4.0.0      */     baseDataReadOnly?: boolean;     /**      * Shows only the custom fields of one scope. GLOBAL leaves out the <a href='/reference/typescript-api/entities/store#store'>Store</a>-scoped custom fields,      * for a <a href='/reference/mcp-sdk/page#page'>page</a> which shows their values per <a href='/reference/typescript-api/entities/store#store'>Store</a> in a block of its own.      * Since 4.0.0      */     fieldScope?: 'GLOBAL' | 'STORE'; }>`} />
 
