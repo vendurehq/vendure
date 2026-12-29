@@ -1,6 +1,7 @@
 import { api } from '@/vdb/graphql/api.js';
 import type { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { getPermissionsInStore } from '@/vdb/utils/scope-permissions.js';
 import { useQuery } from '@tanstack/react-query';
@@ -13,9 +14,9 @@ export type OnlyMarket = NonNullable<
 
 export interface StoreSetup {
     /**
-     * True for the only Store of the administrator while it has one Market and one Sales Channel,
-     * which a line of text describes better than two tables. Also true while they load, because most
-     * shops with one Store have one of each.
+     * True for the only Store of the shop while it has one Market and one Sales Channel, which a line
+     * of text describes better than two tables. Also true while they load, because most shops with
+     * one Store have one of each.
      */
     isSimple: boolean;
     /** The Market of a simple Store. Undefined while it loads. */
@@ -27,7 +28,11 @@ export interface StoreSetup {
  */
 export function useStoreSetup(storeId: string | undefined): StoreSetup {
     const { scopes } = useAuth();
-    const isOnlyStore = useStoreCount() === 1;
+    const { coverage } = useScope();
+    const storeCount = useStoreCount();
+    // Only an administrator of all Stores sees how many there are. With role assignments in one Store,
+    // the count is 1 in every shop.
+    const isOnlyStore = coverage.global && storeCount === 1;
     const permissions = getPermissionsInStore(scopes, storeId);
     // The server refuses the Sales Channels without one of these, and any reader of the Store reads
     // its Markets. Someone who can't see the Sales Channels gets the line for one Market.

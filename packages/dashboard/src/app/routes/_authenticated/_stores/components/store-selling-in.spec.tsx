@@ -9,6 +9,8 @@ const ALL_SETTINGS = ['ReadSettings', 'CreateSettings'];
 
 const state = vi.hoisted(() => ({
     storeCount: 1,
+    /** The role assignments cover all Stores. */
+    isGlobal: true,
     permissions: [] as string[],
     scope: { kind: 'GLOBAL' } as object,
     countries: ['Germany'],
@@ -25,7 +27,9 @@ vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ scopes: undefined 
 vi.mock('@/vdb/utils/scope-permissions.js', () => ({
     getPermissionsInStore: () => new Set(state.permissions),
 }));
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: state.scope }) }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: state.scope, coverage: { global: state.isGlobal } }),
+}));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({
         hasPermissions: (list: string[]) => list.some(name => state.permissions.includes(name)),
@@ -75,6 +79,7 @@ describe('the Markets of a Store', () => {
     beforeEach(() => {
         Object.assign(state, {
             storeCount: 1,
+            isGlobal: true,
             permissions: ALL_SETTINGS,
             scope: { kind: 'GLOBAL' },
             countries: ['Germany'],
@@ -144,6 +149,13 @@ describe('the Markets of a Store', () => {
 
     it('are tables without a request in a shop with several Stores', async () => {
         state.storeCount = 2;
+        await render();
+        expect(text()).toBe('Tables');
+        expect(state.api).not.toHaveBeenCalled();
+    });
+
+    it('are tables for an administrator of one Store, who can not see whether there are others', async () => {
+        state.isGlobal = false;
         await render();
         expect(text()).toBe('Tables');
         expect(state.api).not.toHaveBeenCalled();
