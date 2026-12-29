@@ -3068,7 +3068,7 @@
                   "title": "Relations Decorator",
                   "slug": "relations-decorator",
                   "file": "docs/reference/typescript-api/request/relations-decorator.mdx",
-                  "lastModified": "2026-12-22T16:50:24Z"
+                  "lastModified": "2026-12-22T16:51:19Z"
                 },
                 {
                   "title": "RequestContext",
@@ -3296,7 +3296,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-05T09:40:26Z"
+                  "lastModified": "2026-12-29T20:43:53Z"
                 },
                 {
                   "title": "OrderTestingService",
@@ -3380,7 +3380,7 @@
                   "title": "SettingsStoreService",
                   "slug": "settings-store-service",
                   "file": "docs/reference/typescript-api/services/settings-store-service.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-29T20:43:53Z"
                 },
                 {
                   "title": "ShippingMethodService",
