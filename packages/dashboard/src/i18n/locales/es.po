@@ -1470,7 +1470,7 @@ msgstr "Vista de cuadrícula"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
 msgid "API keys"
-msgstr ""
+msgstr "claves API"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
@@ -8450,7 +8450,7 @@ msgstr "Limpiar rango de fechas"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 msgid "facet values"
-msgstr ""
+msgstr "valores de faceta"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"

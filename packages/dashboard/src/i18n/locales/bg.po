@@ -1476,7 +1476,7 @@ msgstr "Изглед мрежа"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
 msgid "API keys"
-msgstr ""
+msgstr "API ключове"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
@@ -8465,7 +8465,7 @@ msgstr "Изчистване на периода"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 msgid "facet values"
-msgstr ""
+msgstr "атрибутни стойности"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"

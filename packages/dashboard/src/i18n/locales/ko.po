@@ -1461,7 +1461,7 @@ msgstr "그리드 보기"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
 msgid "API keys"
-msgstr ""
+msgstr "API 키"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
@@ -8425,7 +8425,7 @@ msgstr "날짜 범위 지우기"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 msgid "facet values"
-msgstr ""
+msgstr "속성 값"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"

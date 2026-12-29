@@ -1452,7 +1452,7 @@ msgstr "Jadval ko'rinishi"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
 msgid "API keys"
-msgstr ""
+msgstr "API kalitlari"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
@@ -8370,7 +8370,7 @@ msgstr "Sana oralig'ini tozalash"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 msgid "facet values"
-msgstr ""
+msgstr "faset qiymatlari"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
