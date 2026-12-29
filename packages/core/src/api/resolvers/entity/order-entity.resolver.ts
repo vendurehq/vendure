@@ -14,7 +14,7 @@ import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { getDryRunLineGroups } from '../../../service/helpers/order-modifier/dry-run-line-groups';
-import { CustomerService, TranslatorService } from '../../../service/index';
+import { TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SellerService } from '../../../service/services/seller.service';
@@ -31,7 +31,6 @@ import { assertCanReadSalesChannelsOfStore } from './store-entity.resolver';
 export class OrderEntityResolver {
     constructor(
         private orderService: OrderService,
-        private customerService: CustomerService,
         private historyService: HistoryService,
         private translator: TranslatorService,
         private idArgumentDecoder: IdArgumentDecoder,
@@ -69,12 +68,7 @@ export class OrderEntityResolver {
 
     @ResolveField()
     async customer(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        if (order.customer) {
-            return order.customer;
-        }
-        if (order.customerId) {
-            return this.customerService.findOne(ctx, order.customerId);
-        }
+        return this.orderService.getOrderCustomer(ctx, order);
     }
 
     @ResolveField()

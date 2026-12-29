@@ -7,6 +7,7 @@ import { Address } from '../../../entity/address/address.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { GuestCustomer } from '../../../service/helpers/guest-customer/guest-customer';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { HistoryService } from '../../../service/services/history.service';
@@ -31,7 +32,7 @@ export class CustomerEntityResolver {
         @Parent() customer: Customer,
         @Api() apiType: ApiType,
     ): Promise<Address[]> {
-        if (apiType === 'shop' && !ctx.activeUserId) {
+        if (apiType === 'shop' && (!ctx.activeUserId || customer instanceof GuestCustomer)) {
             // Guest customers should not be able to see this data
             return [];
         }
@@ -47,7 +48,7 @@ export class CustomerEntityResolver {
         @Api() apiType: ApiType,
         @Relations(Order) relations: RelationPaths<Order>,
     ): Promise<PaginatedList<Order>> {
-        if (apiType === 'shop' && !ctx.activeUserId) {
+        if (apiType === 'shop' && (!ctx.activeUserId || customer instanceof GuestCustomer)) {
             // Guest customers should not be able to see this data
             return { items: [], totalItems: 0 };
         }
@@ -57,6 +58,9 @@ export class CustomerEntityResolver {
 
     @ResolveField()
     async user(@Ctx() ctx: RequestContext, @Parent() customer: Customer) {
+        if (customer instanceof GuestCustomer) {
+            return null;
+        }
         if (customer.user) {
             return customer.user;
         }

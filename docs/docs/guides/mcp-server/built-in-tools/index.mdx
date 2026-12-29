@@ -245,7 +245,9 @@ Order and cart responses contain:
 
 - Customer and address details, product variant names, payments, refunds, and fulfillments. Amounts follow the
   integer and `Decimal` format above.
-- `customer` is `{ id, emailAddress, firstName, lastName }`, or `null` on a cart nobody has claimed yet.
+- `customer` is `{ id, emailAddress, firstName, lastName }`, or `null` on a cart nobody has claimed yet. The shop
+  tools return the details entered in the checkout of a guest order, and `null` to a guest if none were entered.
+  The admin tools return the customer record.
 - Each payment carries `publicMetadata`, which holds only the `public` key of whatever the payment handler stored.
 - An empty `shippingLines` means no shipping method has been chosen.
 - Each entry in `fulfillments` is `{ id, state, method, trackingCode, lines: [{ orderLineId, quantity }] }`. The

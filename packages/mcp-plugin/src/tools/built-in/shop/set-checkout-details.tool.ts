@@ -166,7 +166,11 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
         if (isGraphQlErrorResult(customer)) {
             return customer;
         }
-        return this.orderService.addCustomerToOrder(ctx, order.id, customer);
+        const updatedOrder = await this.orderService.addCustomerToOrder(ctx, order.id, customer);
+        if (isGraphQlErrorResult(updatedOrder)) {
+            return updatedOrder;
+        }
+        return this.orderService.setGuestCustomerDetails(ctx, updatedOrder, input);
     }
 
     // Lets the agent tell the shopper when the address change swapped or dropped the shipping method.

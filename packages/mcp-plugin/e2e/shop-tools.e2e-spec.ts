@@ -2203,6 +2203,165 @@ describe('MCP built-in shop tools', () => {
             expect(restarted.body.result.structuredContent.order.totalQuantity).toBe(1);
         });
 
+        describe('customer details of a guest checkout', () => {
+            const emailAddress = 'mcp-returning-guest@e2e.example.com';
+            const buyer = { emailAddress, firstName: 'Jane', lastName: 'Doe' };
+            let sessionToken: string;
+            let orderCode: string;
+            let customerId: string;
+
+            const call = (name: string, args: Record<string, unknown> = {}) =>
+                postMcp(baseUrl(), 'shop', callTool(name, { ...args, sessionToken }));
+
+            // The storefront session of the same cart
+            async function activeOrderCustomer() {
+                const response = await fetch(`${baseUrl()}/shop-api`, {
+                    method: 'POST',
+                    headers: {
+                        'content-type': 'application/json',
+                        Authorization: `Bearer ${sessionToken}`,
+                        [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                    },
+                    body: JSON.stringify({
+                        query: `query {
+                            activeOrder { code customer { emailAddress firstName lastName phoneNumber } }
+                        }`,
+                    }),
+                });
+                const { data } = (await response.json()) as { data: { activeOrder: any } };
+                expect(data.activeOrder.code).toBe(orderCode);
+                return data.activeOrder.customer;
+            }
+
+            beforeAll(async () => {
+                const cart = await anonymousCart();
+                sessionToken = cart.sessionToken;
+                orderCode = cart.order.code;
+            });
+
+            it('set_checkout_details stores the entered details for the tools and activeOrder', async () => {
+                const set = await call('set_checkout_details', { customer: buyer });
+
+                expect(set.body.result.isError).toBeUndefined();
+                expect(set.body.result.structuredContent.order.customer).toMatchObject(buyer);
+                expect(await activeOrderCustomer()).toEqual({ ...buyer, phoneNumber: null });
+            });
+
+            it('the shop tools return the entered details of a customer with more stored data', async () => {
+                const { customers } = await adminClient.query(
+                    gql`
+                        query McpGuestCustomer($emailAddress: String!) {
+                            customers(options: { filter: { emailAddress: { eq: $emailAddress } } }) {
+                                items {
+                                    id
+                                }
+                            }
+                        }
+                    `,
+                    { emailAddress },
+                );
+                customerId = customers.items[0].id;
+                const { updateCustomer } = await adminClient.query(
+                    gql`
+                        mutation McpUpdateGuestCustomer($input: UpdateCustomerInput!) {
+                            updateCustomer(input: $input) {
+                                ... on Customer {
+                                    firstName
+                                    phoneNumber
+                                }
+                            }
+                        }
+                    `,
+                    { input: { id: customerId, firstName: 'Stored', phoneNumber: '555555' } },
+                );
+                expect(updateCustomer).toEqual({ firstName: 'Stored', phoneNumber: '555555' });
+
+                const results = [
+                    await call('get_cart'),
+                    await call('add_to_cart', { variantId, quantity: 1 }),
+                    await call('set_checkout_details', { shippingAddress: UK_ADDRESS }),
+                    await postMcp(baseUrl(), 'shop', callTool('get_order', { code: orderCode })),
+                ];
+                for (const { body } of results) {
+                    expect(body.result.structuredContent.order.code).toBe(orderCode);
+                    expect(body.result.structuredContent.order.customer).toMatchObject(buyer);
+                }
+                expect(await activeOrderCustomer()).toEqual({ ...buyer, phoneNumber: null });
+            });
+
+            it('the admin get_order tool returns the customer record', async () => {
+                const { access_token: token } = await runAuthorizationCodeFlow({
+                    baseUrl: baseUrl(),
+                    issuer: getIssuer(),
+                    superAdminToken: adminClient.getAuthToken(),
+                    salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                });
+                const response = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_order', { code: orderCode }),
+                    { token },
+                );
+                expect(response.body.result.structuredContent.order.customer).toMatchObject({
+                    emailAddress,
+                    firstName: 'Stored',
+                });
+            });
+
+            it('the shop tools return no customer to a guest if no details were entered', async () => {
+                const { createCustomer: otherCustomer } = await adminClient.query(
+                    gql`
+                        mutation McpOtherCustomer($input: CreateCustomerInput!) {
+                            createCustomer(input: $input) {
+                                ... on Customer {
+                                    id
+                                }
+                            }
+                        }
+                    `,
+                    {
+                        input: {
+                            emailAddress: 'mcp-other-customer@e2e.example.com',
+                            firstName: 'Other',
+                            lastName: 'Customer',
+                        },
+                    },
+                );
+                const order = await adminClient.query(
+                    gql`
+                        query McpGuestOrder($code: String!) {
+                            orders(options: { filter: { code: { eq: $code } } }) {
+                                items {
+                                    id
+                                }
+                            }
+                        }
+                    `,
+                    { code: orderCode },
+                );
+                const { setOrderCustomer } = await adminClient.query(
+                    gql`
+                        mutation McpSetOrderCustomer($input: SetOrderCustomerInput!) {
+                            setOrderCustomer(input: $input) {
+                                customer {
+                                    id
+                                }
+                            }
+                        }
+                    `,
+                    {
+                        input: { orderId: order.orders.items[0].id, customerId: otherCustomer.id },
+                    },
+                );
+                expect(setOrderCustomer.customer.id).toBe(otherCustomer.id);
+
+                const cart = await call('get_cart');
+                expect(cart.body.result.structuredContent.order.code).toBe(orderCode);
+                expect(cart.body.result.structuredContent.order.customer).toBeNull();
+                expect(await activeOrderCustomer()).toBeNull();
+            });
+        });
+
         // This test uses the customer created for it on purpose. It leaves an order sitting in
         // `ArrangingPayment`, and `OrderService.findByCustomerId` only leaves out `Draft` orders, so
         // an unplaced order on the shared customer would show up in the `list_my_orders` test below

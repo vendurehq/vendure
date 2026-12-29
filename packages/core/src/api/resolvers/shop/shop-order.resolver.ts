@@ -595,7 +595,11 @@ export class ShopOrderResolver {
                 if (isGraphQlErrorResult(result)) {
                     return result;
                 }
-                return this.orderService.addCustomerToOrder(ctx, sessionOrder.id, result);
+                const updatedOrder = await this.orderService.addCustomerToOrder(ctx, sessionOrder.id, result);
+                if (isGraphQlErrorResult(updatedOrder)) {
+                    return updatedOrder;
+                }
+                return this.orderService.setGuestCustomerDetails(ctx, updatedOrder, args.input);
             }
         }
         return new NoActiveOrderError();

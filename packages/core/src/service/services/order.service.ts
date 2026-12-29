@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import {
     AddPaymentToOrderResult,
     ApplyCouponCodeResult,
+    CreateCustomerInput,
     PaymentInput,
     PaymentMethodQuote,
     RemoveOrderItemsResult,
@@ -149,6 +150,7 @@ import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-
 import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
+import { createGuestCustomer, mergeGuestCustomerDetails } from '../helpers/guest-customer/guest-customer';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderMarketFollower } from '../helpers/order-market-follower/order-market-follower';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
@@ -3283,6 +3285,10 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         order.customer = customer;
+        if (customerChanged) {
+            // The details were entered for the previous Customer
+            order.guestCustomerDetails = null;
+        }
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
         let updatedOrder = customerChanged
             ? await this.applyPriceAdjustmentsForNewCustomer(ctx, order)
@@ -3310,6 +3316,77 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         return updatedOrder;
+    }
+
+    /**
+     * @description
+     * Stores the customer details entered in a guest checkout on the Order, so that the Shop API
+     * returns them as the `customer` of the Order. Call it after `addCustomerToOrder()`, which clears
+     * the details of another Customer.
+     *
+     * Input with the same email address adds to the stored details. Relation, secret, read-only and
+     * non-public custom fields are not stored.
+     *
+     * @since 4.0.0
+     */
+    async setGuestCustomerDetails(
+        ctx: RequestContext,
+        order: Order,
+        input: CreateCustomerInput,
+    ): Promise<Order> {
+        order.guestCustomerDetails = mergeGuestCustomerDetails(
+            order.guestCustomerDetails,
+            input,
+            this.configService.customFields.Customer,
+        );
+        // Only this column, as the given Order can be older than the stored one
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { guestCustomerDetails: order.guestCustomerDetails });
+        return order;
+    }
+
+    /**
+     * @description
+     * Returns the Customer of the Order as the API of the RequestContext may read it. In the Shop API:
+     *
+     * - the Customer record, if the active User is the User of that Customer;
+     * - otherwise the details entered in the guest checkout, see `setGuestCustomerDetails()`;
+     * - if no details were entered, the Customer record for a signed-in User, and `null` for an
+     *   anonymous session.
+     *
+     * Any other API gets the Customer record.
+     *
+     * @since 4.0.0
+     */
+    async getOrderCustomer(ctx: RequestContext, order: Order): Promise<Customer | null | undefined> {
+        if (ctx.apiType === 'shop') {
+            const details = order.guestCustomerDetails;
+            if (details && !(await this.isOrderOfActiveUser(ctx, order))) {
+                return createGuestCustomer(order, details, this.configService.customFields.Customer);
+            }
+            if (!details && !ctx.activeUserId) {
+                return null;
+            }
+        }
+        if (order.customer) {
+            return order.customer;
+        }
+        if (order.customerId) {
+            return this.customerService.findOne(ctx, order.customerId);
+        }
+    }
+
+    private async isOrderOfActiveUser(ctx: RequestContext, order: Order): Promise<boolean> {
+        const customerId = order.customer?.id ?? order.customerId;
+        if (!ctx.activeUserId || !customerId) {
+            return false;
+        }
+        const customer =
+            order.customer?.user !== undefined
+                ? order.customer
+                : await this.customerService.findOne(ctx, customerId, ['user']);
+        return idsAreEqual(ctx.activeUserId, customer?.user?.id);
     }
 
     /**

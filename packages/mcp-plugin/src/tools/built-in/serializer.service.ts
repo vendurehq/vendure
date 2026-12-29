@@ -30,6 +30,7 @@ import {
     Order,
     OrderLine,
     OrderLineGroup,
+    OrderService,
     Payment,
     PaymentMethod,
     Product,
@@ -67,6 +68,7 @@ export class McpToolSerializerService {
         private readonly configService: ConfigService,
         private readonly configArgService: ConfigArgService,
         private readonly connection: TransactionalConnection,
+        private readonly orderService: OrderService,
     ) {}
 
     // Tool results carry the raw whole-number amount as well as this formatted string, so a
@@ -356,16 +358,18 @@ export class McpToolSerializerService {
                   .getRepository(ctx, OrderLineGroup)
                   .find({ where: { orderId: In(orderIds) }, order: { id: 'ASC' } })
             : [];
-        return orders.map(order =>
-            this.serializeOrder(
-                ctx,
-                order,
-                groups.filter(group => idsAreEqual(group.orderId, order.id)),
+        return Promise.all(
+            orders.map(order =>
+                this.serializeOrder(
+                    ctx,
+                    order,
+                    groups.filter(group => idsAreEqual(group.orderId, order.id)),
+                ),
             ),
         );
     }
 
-    private serializeOrder(ctx: RequestContext, order: Order, groups: OrderLineGroup[]) {
+    private async serializeOrder(ctx: RequestContext, order: Order, groups: OrderLineGroup[]) {
         return {
             id: order.id,
             code: order.code,
@@ -429,7 +433,7 @@ export class McpToolSerializerService {
                       this.fulfillment(fulfillment, fulfillment.lines ?? []),
                   )
                 : undefined,
-            customer: this.orderCustomer(order.customer),
+            customer: await this.orderCustomer(ctx, order),
             shippingAddress: this.orderAddress(order.shippingAddress),
             billingAddress: this.orderAddress(order.billingAddress),
             shippingWithTax: order.shippingWithTax,
@@ -448,9 +452,12 @@ export class McpToolSerializerService {
         };
     }
 
-    private orderCustomer(customer: Order['customer']) {
-        if (customer === undefined) return undefined;
-        if (customer === null) return null;
+    // Core decides what the caller reads: a guest gets the details entered in the checkout.
+    private async orderCustomer(ctx: RequestContext, order: Order) {
+        // The relation was not loaded
+        if (order.customer === undefined) return undefined;
+        const customer = await this.orderService.getOrderCustomer(ctx, order);
+        if (!customer) return null;
         return {
             id: customer.id,
             emailAddress: customer.emailAddress,

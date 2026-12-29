@@ -74,6 +74,7 @@ export class OrderSplitter {
                     active: false,
                     orderPlacedAt: new Date(),
                     customer: order.customer,
+                    guestCustomerDetails: order.guestCustomerDetails,
                     state: partialOrder.state,
                     lines,
                     surcharges: [],
