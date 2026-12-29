@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import {
     AddPaymentToOrderResult,
     ApplyCouponCodeResult,
+    CreateCustomerInput,
     PaymentInput,
     PaymentMethodQuote,
     RemoveOrderItemsResult,
@@ -149,6 +150,7 @@ import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-
 import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
+import { mergeGuestCustomerDetails } from '../helpers/guest-customer/guest-customer';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderMarketFollower } from '../helpers/order-market-follower/order-market-follower';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
@@ -3283,6 +3285,10 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         order.customer = customer;
+        if (customerChanged) {
+            // The details were entered for the previous Customer
+            order.guestCustomerDetails = null;
+        }
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
         let updatedOrder = customerChanged
             ? await this.applyPriceAdjustmentsForNewCustomer(ctx, order)
@@ -3310,6 +3316,27 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         return updatedOrder;
+    }
+
+    /**
+     * @description
+     * Stores the customer details entered in a guest checkout on the Order. Call it after
+     * `addCustomerToOrder()`, which clears the details of another Customer.
+     *
+     * @internal
+     */
+    async setGuestCustomerDetails(
+        ctx: RequestContext,
+        order: Order,
+        input: CreateCustomerInput,
+    ): Promise<Order> {
+        order.guestCustomerDetails = mergeGuestCustomerDetails(
+            order.guestCustomerDetails,
+            input,
+            this.configService.customFields.Customer,
+        );
+        await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+        return order;
     }
 
     /**

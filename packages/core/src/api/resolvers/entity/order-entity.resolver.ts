@@ -8,11 +8,13 @@ import {
 import { GraphQLResolveInfo } from 'graphql';
 
 import { assertFound, idsAreEqual } from '../../../common/utils';
+import { ConfigService } from '../../../config/config.service';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { createGuestCustomer } from '../../../service/helpers/guest-customer/guest-customer';
 import { getDryRunLineGroups } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
@@ -36,6 +38,7 @@ export class OrderEntityResolver {
         private translator: TranslatorService,
         private idArgumentDecoder: IdArgumentDecoder,
         private storeService: StoreService,
+        private configService: ConfigService,
     ) {}
 
     @ResolveField()
@@ -68,13 +71,33 @@ export class OrderEntityResolver {
     }
 
     @ResolveField()
-    async customer(@Ctx() ctx: RequestContext, @Parent() order: Order) {
+    async customer(@Ctx() ctx: RequestContext, @Api() apiType: ApiType, @Parent() order: Order) {
+        if (apiType === 'shop') {
+            const details = order.guestCustomerDetails;
+            if (details && !(await this.isOrderOfActiveUser(ctx, order))) {
+                return createGuestCustomer(order, details, this.configService.customFields.Customer);
+            }
+            if (!details && !ctx.activeUserId) {
+                return null;
+            }
+        }
         if (order.customer) {
             return order.customer;
         }
         if (order.customerId) {
             return this.customerService.findOne(ctx, order.customerId);
         }
+    }
+
+    private async isOrderOfActiveUser(ctx: RequestContext, order: Order): Promise<boolean> {
+        const customerId = order.customer?.id ?? order.customerId;
+        if (!ctx.activeUserId || !customerId) {
+            return false;
+        }
+        const customer = order.customer?.user
+            ? order.customer
+            : await this.customerService.findOne(ctx, customerId, ['user']);
+        return idsAreEqual(ctx.activeUserId, customer?.user?.id);
     }
 
     @ResolveField()

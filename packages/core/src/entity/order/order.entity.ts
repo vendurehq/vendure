@@ -61,6 +61,26 @@ export interface OrderSellerTaxTarget {
 
 /**
  * @description
+ * The customer details entered in a guest checkout, stored in `Order.guestCustomerDetails`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
+ */
+export interface GuestCustomerDetails {
+    emailAddress: string;
+    title?: string | null;
+    firstName: string;
+    lastName: string;
+    phoneNumber?: string | null;
+    /**
+     * @description
+     * The public, writable custom fields which were entered, except relation and secret fields.
+     */
+    customFields?: Record<string, any>;
+}
+
+/**
+ * @description
  * An Order is created whenever a {@link Customer} adds an item to the cart. It contains all the
  * information required to fulfill an order: which {@link ProductVariant}s in what quantities;
  * the shipping address and price; any applicable promotions; payments etc.
@@ -219,6 +239,18 @@ export class Order extends VendureEntity implements HasCustomFields, StoreRecord
 
     @EntityId({ nullable: true })
     customerId?: ID;
+
+    /**
+     * @description
+     * The customer details entered in this checkout with the `setCustomerForOrder` mutation. The
+     * Shop API returns them as the `customer` of the Order, unless the active User is the User of
+     * that Customer. `null` if no details were entered for the current Customer, in which case an
+     * anonymous session reads no `customer`.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    guestCustomerDetails?: GuestCustomerDetails | null;
 
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];

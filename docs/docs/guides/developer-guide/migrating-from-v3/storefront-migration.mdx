@@ -111,6 +111,18 @@ The customer pays exactly the price of the Order when it moves to `ArrangingPaym
 - `ShippingLine.shippingMethod` is nullable, for the shipping of an Order imported from another platform.
 - An OrderLine with a `pricingKey`, such as a free gift that the pricing strategy adds, may not allow the customer to remove it or change its quantity. Read `customerCanRemove` and `customerCanChangeQuantity` to hide the controls.
 
+## The customer of an order placed as a guest
+
+An order placed as a guest returns the details entered in that checkout. In the Shop API, `Order.customer` is:
+
+- the Customer record, if the active customer is the customer of the order;
+- otherwise the details entered with `setCustomerForOrder` on this order. Fields that were left out are `null`, also when a Customer with the same email address already exists. A second `setCustomerForOrder` with the same email address adds to the details;
+- `null` for an anonymous session, if no details were entered on the order. Examples are an order placed before the upgrade, a draft order created by an administrator, and an order of a signed-in customer that is read with `orderByCode`.
+
+With the entered details, `Customer.id` is the id of the Customer, `createdAt` and `updatedAt` are the dates of the order, `user` is `null`, and `addresses` and `orders` are empty. Relation, secret and read-only custom fields are `null`, or an empty list.
+
+Handle a `null` customer on the order confirmation page, and ask for every detail that you want to show.
+
 ## New members of result unions
 
 These Shop API mutations can return results which they did not return in v3. Handle each one, and regenerate your types.

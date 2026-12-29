@@ -388,6 +388,15 @@ An Order records the Store, Market and SalesChannel it was placed in, in the new
 - **The `ActiveTaxZone` cache key takes the Order's id**, and is per Store and Market.
 - **`migrateOrdersToStores()` fills the columns of existing Orders.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then an Order has no Market and is priced in the Market of the request. Every Order has a Store: `Order.storeId` is `NOT NULL`. The generated migration adds the column nullable, as v3 servers which still run during a rolling deployment place Orders without a Store. `removeLegacyChannelTables()` gives those Orders their Store and then sets `NOT NULL`. It refuses to go on while an Order has no Store, and the result of `migrateOrdersToStores()` counts these Orders in `withoutStore`. See [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers).
 
+## Orders record the details of a guest checkout
+
+An order placed as a guest returns the details entered in that checkout. They are stored in the new nullable `Order.guestCustomerDetails` column, which the generated schema migration adds. It needs no data migration, and it is not part of the GraphQL APIs. See [what a storefront reads](/developer-guide/migrating-from-v3/storefront-migration#the-customer-of-an-order-placed-as-a-guest).
+
+- The `setCustomerForOrder` mutation stores the details, with any `GuestCheckoutStrategy`.
+- `OrderService.addCustomerToOrder()` clears the details when the customer of the order changes, and does not store new ones. If your plugin calls it in its own mutation, an anonymous session reads `null` for `Order.customer`. To return the entered details, set `order.guestCustomerDetails` after the call and save the order.
+- A resolver that a plugin adds to the `Customer` type of the Shop API also gets the entered details as its parent, with the id of the Customer. Do not load data by that id without checking the active user.
+- In the Admin API, `Order.customer` is the Customer record.
+
 ## Order lines record their Seller
 
 In v3 an `OrderSellerStrategy` decided the seller of each line, after the line was added, and recorded the seller's Channel in `OrderLine.sellerChannel`. In v4 the customer chooses the Seller of a line when adding it, and the line records the `Seller` itself.

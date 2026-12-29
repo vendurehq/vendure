@@ -72,6 +72,8 @@ const columnsOutsideTheList: Record<OrderPricingSnapshotColumn['entity'], string
         'sellerTaxTargets',
         // Not a price: the customer's refusals of strategy-owned lines. Existing orders keep null.
         'refusedPricingKeys',
+        // Not a price: the details entered in a guest checkout. Existing orders keep null.
+        'guestCustomerDetails',
     ],
     OrderLine: [
         'initialListPrice',
