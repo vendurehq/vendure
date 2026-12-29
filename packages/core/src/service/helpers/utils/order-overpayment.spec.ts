@@ -9,6 +9,8 @@ import type { OrderState } from '../order-state-machine/order-state';
 import {
     getOverpaymentToRefund,
     getRecordedOverpayment,
+    getRefundedOverpayment,
+    getUnfinishedRefundTotal,
     isFirstCompletion,
     OVERPAYMENT_REFUND_METADATA,
     recordOverpayment,
@@ -105,6 +107,33 @@ describe('recordOverpayment()', () => {
 
         expect(recordOverpayment(order)).toEqual([]);
     });
+});
+
+describe('getUnfinishedRefundTotal()', () => {
+    it.each<[string, Array<Partial<Refund>>, number]>([
+        ['no refund', [], 500],
+        ['a part refunded by staff', [{ total: 200, state: 'Settled' }], 300],
+        ['all refunded by staff', [{ total: 500, state: 'Settled' }], 0],
+        ['a pending refund', [{ total: 500, state: 'Pending', metadata: OVERPAYMENT_REFUND_METADATA }], 500],
+        ['a failed refund', [{ total: 500, state: 'Failed', metadata: OVERPAYMENT_REFUND_METADATA }], 500],
+    ])('of a recorded excess of 500 with %s', (_, refunds, expected) => {
+        const order = createOrder(1000, [
+            {
+                amount: 1500,
+                metadata: { vendureOverpaidAmount: 500 },
+                refunds: refunds.map(input => new Refund(input)),
+            },
+        ]);
+
+        expect(getUnfinishedRefundTotal(order)).toBe(expected);
+    });
+});
+
+it('reads no amounts from an order without loaded payments', () => {
+    const order = new Order({ totalWithTax: 1000 });
+
+    expect(getRecordedOverpayment(order)).toBe(0);
+    expect(getRefundedOverpayment(order)).toBe(0);
 });
 
 describe('isFirstCompletion()', () => {

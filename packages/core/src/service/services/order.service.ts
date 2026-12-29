@@ -179,6 +179,7 @@ import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
+    getUnfinishedRefundTotal,
     isCoveredByEarlierPayments,
     isFirstCompletion,
     recordOverpayment,
@@ -2574,7 +2575,8 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * In `ArrangingAdditionalPayment`, no Payment is added either when nothing is left to pay and every
      * modification is settled. The Order then only gets the private note. Staff refund what the
-     * customer paid above the total.
+     * customer paid above the total. If a modification raised the total while such a refund is not
+     * finished, a `UserInputError` asks to finish the refund first.
      */
     async addManualPaymentToOrder(
         ctx: RequestContext,
@@ -2610,7 +2612,12 @@ export class OrderService implements OnApplicationBootstrap {
         }
         if (0 < unsettledModifications.length) {
             const outstandingModificationsTotal = summate(unsettledModifications, 'priceChange');
-            if (outstandingModificationsTotal !== amount) {
+            const excess = outstandingModificationsTotal - amount;
+            if (0 < excess && excess <= getUnfinishedRefundTotal(order)) {
+                // The excess would pay a part of the modification, and then be refunded as well
+                throw new UserInputError('error.manual-payment-refund-not-finished');
+            }
+            if (excess !== 0) {
                 throw new InternalServerError(
                     `The outstanding order amount (${amount}) should equal the unsettled OrderModifications total (${outstandingModificationsTotal})`,
                 );

@@ -137,8 +137,20 @@ export function getOverpaymentToRefund(order: Order): number {
 
 /** The total of the Refunds of the excess, with the pending ones. */
 export function getRefundedOverpayment(order: Order): number {
-    const refunds = order.payments.flatMap(getNonFailedRefunds).filter(isOverpaymentRefund);
+    const refunds = (order.payments ?? []).flatMap(getNonFailedRefunds).filter(isOverpaymentRefund);
     return summate(refunds, 'total');
+}
+
+/**
+ * What is still to be returned to the customer: the Refunds which are not settled yet, and the part
+ * of the recorded excess which has no Refund yet. A Refund by staff counts for the excess too: the record
+ * is lowered only when the job runs, and the job waits while staff change the Order.
+ */
+export function getUnfinishedRefundTotal(order: Order): number {
+    const refunds = order.payments.flatMap(getNonFailedRefunds);
+    const pendingRefunds = refunds.filter(refund => refund.state !== 'Settled');
+    const withoutRefund = Math.max(0, getRecordedOverpayment(order) - summate(refunds, 'total'));
+    return summate(pendingRefunds, 'total') + withoutRefund;
 }
 
 export function hasFailedOverpaymentRefund(payment: Payment): boolean {
@@ -147,6 +159,11 @@ export function hasFailedOverpaymentRefund(payment: Payment): boolean {
 
 function isActivePayment(payment: Payment): boolean {
     return payment.state === 'Settled' || payment.state === 'Authorized';
+}
+
+/** Whether the Payment can still be captured. A custom PaymentProcess can add more states before the capture. */
+export function isUncapturedPayment(payment: Payment): boolean {
+    return !['Settled', 'Cancelled', 'Declined', 'Error'].includes(payment.state);
 }
 
 function getNonFailedRefunds(payment: Payment) {
