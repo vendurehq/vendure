@@ -6777,7 +6777,7 @@
                   "title": "Bulk Actions",
                   "slug": "bulk-actions",
                   "file": "docs/reference/dashboard/list-views/bulk-actions.mdx",
-                  "lastModified": "2026-12-29T17:48:58+01:00"
+                  "lastModified": "2026-12-29T17:51:10+01:00"
                 },
                 {
                   "title": "DataTable",
@@ -6813,7 +6813,7 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-12-28T06:08:45Z"
+                  "lastModified": "2026-12-28T14:01:48+01:00"
                 },
                 {
                   "title": "PaginatedListDataTable",
