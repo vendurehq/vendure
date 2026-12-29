@@ -382,6 +382,27 @@ test.describe('Keyboard shortcuts', () => {
         await expect(page).toHaveURL(/\/$/);
     });
 
+    test('leaves Mod+K and Escape to the input method while it composes text', async ({ page }) => {
+        await openHome(page);
+        await page.keyboard.press('ControlOrMeta+k');
+        const search = palette(page).getByRole('combobox', { name: 'Search' });
+        await expect(search).toBeFocused();
+        // Keys count as part of a composition only while the browser itself holds one
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+        // Escape comes last: after a wrong close, Mod+K would open the palette again
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.keyboard.press('Escape');
+        // Two frames, so that a palette which closed is drawn as closed
+        await page.evaluate(
+            () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        await expect(search).toBeFocused();
+        await cdp.send('Input.insertText', { text: 'に' });
+        await page.keyboard.press('Escape');
+        await expect(palette(page)).toBeHidden();
+    });
+
     test('cancels held G when the palette opens', async ({ page }) => {
         await openHome(page);
         await page.keyboard.down('g');

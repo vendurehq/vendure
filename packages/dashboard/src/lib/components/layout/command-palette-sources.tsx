@@ -250,7 +250,7 @@ export function CommandPaletteSourceFilters({
                     <span className="text-muted-foreground shrink-0 text-xs font-medium">
                         {i18n.t(source.title)}
                     </span>
-                    <div className="no-scrollbar min-w-0 overflow-x-auto p-1">
+                    <div className="min-w-0 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         <SegmentedControl
                             size="sm"
                             aria-label={i18n.t(source.filter?.label ?? '')}

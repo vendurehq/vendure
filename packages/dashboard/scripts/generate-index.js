@@ -60,7 +60,6 @@ const EXCLUDED_PATHS = [
     'hooks/use-restore-row-focus.ts',
     'hooks/use-open-keyboard-shortcuts.ts',
     'components/layout/keyboard-shortcuts.tsx',
-    'components/layout/shortcut-layers.ts',
     'components/layout/use-navigation-chord.ts',
     'components/layout/use-navigation-shortcuts.ts',
 ];
