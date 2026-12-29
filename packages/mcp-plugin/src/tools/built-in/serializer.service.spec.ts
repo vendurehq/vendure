@@ -3,6 +3,7 @@ import {
     InsufficientStockError,
     Order,
     OrderLineGroup,
+    OrderService,
     RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
@@ -57,6 +58,11 @@ const shippingDefinitions: Record<string, unknown[]> = {
     ],
 };
 
+/** An OrderService which returns the loaded customer of the order, as it does for an admin tool */
+const customerReader = {
+    getOrderCustomer: (_ctx: RequestContext, order: Order) => Promise.resolve(order.customer),
+} as unknown as OrderService;
+
 /** A connection which returns the given kits (OrderLineGroups) */
 function kitConnection(groups: Array<Partial<OrderLineGroup>>): TransactionalConnection {
     return {
@@ -65,7 +71,12 @@ function kitConnection(groups: Array<Partial<OrderLineGroup>>): TransactionalCon
 }
 
 describe('McpToolSerializerService', () => {
-    const service = new McpToolSerializerService(configWithPrecision(2), noSecretArgs, kitConnection([]));
+    const service = new McpToolSerializerService(
+        configWithPrecision(2),
+        noSecretArgs,
+        kitConnection([]),
+        customerReader,
+    );
     const ctx = RequestContext.empty();
 
     it('serializes a variant with the same fields the old function returned', () => {

@@ -3,7 +3,7 @@ import { CustomerService, OrderService, Permission, RequestContext, TranslatorSe
 import { McpTool, McpToolHandler, page, paginationFields } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
-import { ORDER_LIST_RELATIONS, orderListOptions, translateLineVariants } from '../order-list-helpers';
+import { ORDER_DETAIL_RELATIONS, orderListOptions, translateLineVariants } from '../order-list-helpers';
 import { McpToolSerializerService } from '../serializer.service';
 
 const listMyOrdersInput = z.strictObject({
@@ -45,7 +45,7 @@ export class ListMyOrdersTool implements McpToolHandler<ListMyOrdersInput> {
             ctx,
             customer.id,
             orderListOptions(input, 'createdAt'),
-            ORDER_LIST_RELATIONS,
+            ORDER_DETAIL_RELATIONS,
         );
         translateLineVariants(result.items, this.translator, ctx);
         return page(await this.serializer.orders(ctx, result.items), result.totalItems, input);
