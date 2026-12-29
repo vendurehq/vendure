@@ -11,6 +11,7 @@
     "url": "https://github.com/vendurehq/vendure"
   },
   "scripts": {
+    "prepare": "test \"$GITHUB_ACTIONS\" = true || husky || true",
     "watch": "nx run-many -t watch --parallel=100 --output-style=stream",
     "watch:core-common": "nx run-many -t watch -p @vendure/common,@vendure/core --parallel=2 --output-style=stream",
     "build:core-common": "nx run-many -t build -p @vendure/common,@vendure/core",
@@ -33,8 +34,8 @@
     "check-core-type-defs": "tsx scripts/check-core-type-defs.ts",
     "generate-changelog": "tsx scripts/changelogs/generate-changelog.ts",
     "release:version": "tsx scripts/release-version.ts",
-    "publish-release": "bun run release:version --message \"chore: Publish v{version}\"",
-    "publish-prerelease": "bun run release:version prerelease --preid next --message \"chore: Pre-release v{version}\"",
+    "publish-release": "bun run release:version --message \"chore: publish v{version}\"",
+    "publish-prerelease": "bun run release:version prerelease --preid next --message \"chore: pre-release v{version}\"",
     "publish-local": "bun run release:version --skip-git && cd scripts && ./publish-to-verdaccio.sh",
     "typeorm:use": "node scripts/typeorm/use-version.mjs",
     "typeorm:verify": "node scripts/typeorm/verify.mjs",
@@ -59,8 +60,8 @@
     "find": "^0.3.0",
     "gql.tada": "^1.11.4",
     "graphql": "^16.14.2",
-    "husky": "^4.3.0",
-    "lint-staged": "^10.5.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "nx": "24.1.1",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
@@ -85,7 +86,6 @@
     "lucide-react": "^0.577.0"
   },
   "trustedDependencies": [
-    "husky",
     "better-sqlite3",
     "re2"
   ],
@@ -98,13 +98,6 @@
     "extends": [
       "@commitlint/config-conventional"
     ]
-  },
-  "husky": {
-    "hooks": {
-      "commit-msg": "commitlint -e $HUSKY_GIT_PARAMS",
-      "post-commit": "git update-index --again",
-      "pre-commit": "NODE_OPTIONS=\"--max-old-space-size=8096\" lint-staged"
-    }
   },
   "dependencies": {
     "@types/nodemailer": "^8.0.1"

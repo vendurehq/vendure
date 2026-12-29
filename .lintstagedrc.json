@@ -1,7 +1,7 @@
 {
-    "packages/!(dev-server)/**/*.ts": ["oxlint --fix", "oxfmt", "git add"],
-    "packages/dashboard/src/lib/**/*.{ts,tsx}": [
-        "node packages/dashboard/scripts/check-lib-imports.js",
-        "git add"
-    ]
+    "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
+        "oxlint -c .oxlintrc.staged.json --fix --no-error-on-unmatched-pattern",
+        "oxfmt --no-error-on-unmatched-pattern"
+    ],
+    "packages/dashboard/src/lib/**/*.{ts,tsx}": ["node packages/dashboard/scripts/check-lib-imports.js"]
 }

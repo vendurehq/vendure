@@ -1,0 +1,4 @@
+# `git commit <path>` commits from a temporary index, so the real index keeps the content from before
+# lint-staged formatted the file. This updates the index for the files of the new commit only, so
+# other partially staged files stay as they are.
+git diff-tree -r --no-commit-id --name-only -z HEAD | xargs -0 -r git update-index --again --

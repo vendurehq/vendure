@@ -19,6 +19,8 @@ runs:
               GH_TOKEN: ${{ inputs.token }}
               APP_SLUG: ${{ inputs.app-slug }}
               MESSAGE: ${{ inputs.message }}
+              # The Git hooks are for commits by people. commitlint refuses some bot messages.
+              HUSKY: '0'
           run: |
               user_id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
               git config user.name "${APP_SLUG}[bot]"

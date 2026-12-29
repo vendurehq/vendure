@@ -39,6 +39,11 @@ const CONTEXT_PATTERN_ALLOWLIST = [
     'components/ui/toggle-group.tsx',
 ];
 
+// With file arguments, as lint-staged passes them, each rule checks only those files.
+// Without arguments, each rule checks all the files in its scope.
+const requestedFiles = new Set(process.argv.slice(2).map(file => path.resolve(file)));
+const onlyRequested = files => (requestedFiles.size ? files.filter(file => requestedFiles.has(file)) : files);
+
 function findHookFiles(dir) {
     const files = [];
 
@@ -48,7 +53,7 @@ function findHookFiles(dir) {
         const fullPath = normalizePath(path.join(dir, item));
         const stat = fs.statSync(fullPath);
 
-        if (stat.isFile() && item.startsWith('use-') && (item.endsWith('.ts') || item.endsWith('.tsx'))) {
+        if (stat.isFile() && item.startsWith('use-') && /(?<!\.spec)\.tsx?$/.test(item)) {
             files.push(fullPath);
         }
     }
@@ -233,7 +238,7 @@ function main() {
         process.exit(1);
     }
 
-    const hookFiles = findHookFiles(HOOKS_DIR);
+    const hookFiles = onlyRequested(findHookFiles(HOOKS_DIR));
     let hasBadImports = false;
     let totalBadImports = 0;
 
@@ -274,7 +279,7 @@ function main() {
         process.exit(1);
     }
 
-    const dashboardFiles = findDashboardFiles(DASHBOARD_SRC_DIR);
+    const dashboardFiles = onlyRequested(findDashboardFiles(DASHBOARD_SRC_DIR));
     let hasBannedImports = false;
     let totalBannedImports = 0;
 
@@ -319,7 +324,7 @@ function main() {
         process.exit(1);
     }
 
-    const libFiles = findLibFiles(LIB_DIR);
+    const libFiles = onlyRequested(findLibFiles(LIB_DIR));
     let hasContextIssues = false;
     let totalContextIssues = 0;
 
