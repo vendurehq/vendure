@@ -77,10 +77,15 @@ const NEW_PAGES = [
 
 /**
  * Queries which fail in the e2e server whatever the scope is. It does not register the user settings
- * of the Dashboard, and it has no dashboard metrics. The sign-in lands on Home, whose widgets ask for
- * them, so a request of Home can still be in flight when a page opens.
+ * of the Dashboard, and it has no dashboard metrics. The sign-in lands on Home, whose widgets and
+ * table of Stores ask for them, so a request of Home can still be in flight when a page opens.
  */
-const NO_STORE_MATTER = new Set(['GetSettingsStoreValue', 'GetOrderChartData', 'GetOrderSummaryComparison']);
+const NO_STORE_MATTER = new Set([
+    'GetSettingsStoreValue',
+    'GetOrderChartData',
+    'GetOrderSummaryComparison',
+    'HomeStoreSummaries',
+]);
 
 /**
  * Collects what a page does wrong while it loads: Admin API errors, and error toasts, which
