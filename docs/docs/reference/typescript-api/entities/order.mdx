@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="73" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="93" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -61,6 +61,8 @@ class Order extends VendureEntity implements HasCustomFields, StoreRecord {
     customer?: Customer;
     @EntityId({ nullable: true })
     customerId?: ID;
+    @Column('simple-json', { nullable: true })
+    guestCustomerDetails?: GuestCustomerDetails | null;
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];
     @OneToMany(type => OrderLineGroup, group => group.order)
@@ -263,6 +265,14 @@ Shipping method eligibility and rates are NOT included in read-time recalculatio
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
+### guestCustomerDetails
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/guest-customer-details#guestcustomerdetails'>GuestCustomerDetails</a> | null`}  since="4.0.0"  />
+
+The customer details entered in this checkout with the `setCustomerForOrder` mutation. The
+Shop API returns them as the `customer` of the Order, unless the active User is the User of
+that Customer. `null` if no details were entered for the current Customer, in which case an
+anonymous session reads no `customer`.
 ### lines
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]`}   />

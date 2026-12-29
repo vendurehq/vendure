@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="307" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="309" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -72,6 +72,8 @@ class OrderService implements OnApplicationBootstrap {
     getRefundDestinations(ctx: RequestContext, orderId: ID) => Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>>;
     settleRefund(ctx: RequestContext, input: SettleRefundInput) => Promise<Refund>;
     addCustomerToOrder(ctx: RequestContext, orderIdOrOrder: ID | Order, customer: Customer) => Promise<Order | OrderModificationError>;
+    setGuestCustomerDetails(ctx: RequestContext, order: Order, input: CreateCustomerInput) => Promise<Order>;
+    getOrderCustomer(ctx: RequestContext, order: Order) => Promise<Customer | null | undefined>;
     addNoteToOrder(ctx: RequestContext, input: AddNoteToOrderInput) => Promise<Order>;
     updateOrderNote(ctx: RequestContext, input: UpdateOrderNoteInput) => Promise<HistoryEntry>;
     deleteOrderNote(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -571,6 +573,28 @@ Settles a Refund by transitioning it to the `Settled` state.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderIdOrOrder: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/entities/order#order'>Order</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Associates a Customer with the Order.
+### setGuestCustomerDetails
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, input: CreateCustomerInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0"  />
+
+Stores the customer details entered in a guest checkout on the Order, so that the Shop API
+returns them as the `customer` of the Order. Call it after `addCustomerToOrder()`, which clears
+the details of another Customer.
+
+Input with the same email address adds to the stored details. Relation, secret, read-only and
+non-public custom fields are not stored.
+### getOrderCustomer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/customer#customer'>Customer</a> | null | undefined>`}  since="4.0.0"  />
+
+Returns the Customer of the Order as the API of the RequestContext may read it. In the Shop API:
+
+- the Customer record, if the active User is the User of that Customer;
+- otherwise the details entered in the guest checkout, see `setGuestCustomerDetails()`;
+- if no details were entered, the Customer record for a signed-in User, and `null` for an
+  anonymous session.
+
+Any other API gets the Customer record.
 ### addNoteToOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AddNoteToOrderInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
@@ -649,7 +673,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="265" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="267" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

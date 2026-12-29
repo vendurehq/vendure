@@ -1,0 +1,54 @@
+---
+title: "GuestCustomerDetails"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+
+The customer details entered in a guest checkout, stored in `Order.guestCustomerDetails`.
+
+```ts title="Signature"
+interface GuestCustomerDetails {
+    emailAddress: string;
+    title?: string | null;
+    firstName: string;
+    lastName: string;
+    phoneNumber?: string | null;
+    customFields?: Record<string, any>;
+}
+```
+
+<div className="members-wrapper">
+
+### emailAddress
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### title
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### firstName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### lastName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### phoneNumber
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Record<string, any>`}   />
+
+The public, writable custom fields which were entered, except relation and secret fields.
+
+
+</div>
