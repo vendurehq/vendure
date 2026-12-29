@@ -1273,7 +1273,7 @@ msgstr "필터 상속"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
-msgstr "선택한 기간에 {currencyCode} 통화로 결제된 최근 주문 {ORDER_SAMPLE_SIZE}건의 베스트셀러"
+msgstr "선택한 기간에 {currencyCode} 통화로 접수된 최근 주문 {ORDER_SAMPLE_SIZE}건의 베스트셀러"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
@@ -4999,7 +4999,7 @@ msgstr "재고 수준"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "스토어 ID"
+msgstr "스토어"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5296,7 +5296,7 @@ msgstr "국가 검색..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "부여자: {0}"
+msgstr "권한을 부여하는 역할: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."
@@ -6302,7 +6302,7 @@ msgstr "필터 적용"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "None means every Market of the currency."
-msgstr "선택하지 않으면 이 통화를 사용하는 모든 마켓이 적용됩니다."
+msgstr "선택하지 않으면 이 통화를 사용하는 모든 마켓에 적용됩니다."
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #~ msgid "Last Result"

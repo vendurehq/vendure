@@ -1489,7 +1489,7 @@ msgstr "Teglarni tahrirlang yoki o'chiring. Saqlaganingizda, o'chirilgan teglar 
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
-msgstr "{count, plural, one {Tanlangan do‘konlarda # ta to‘plam savdoga qo‘yildi} other {Tanlangan do‘konlarda # ta to‘plam savdoga qo‘yildi}}"
+msgstr "{count, plural, one {Tanlangan do‘konlarda # ta to‘plam ko‘rsatildi} other {Tanlangan do‘konlarda # ta to‘plam ko‘rsatildi}}"
 
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
@@ -2374,7 +2374,7 @@ msgstr "Fasetni yaratib bo'lmadi"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
-msgstr "{count, plural, one {Tanlangan # ta to‘plamni} other {Tanlangan # ta to‘plamni}} savdoga qo‘yish uchun bir yoki bir nechta do‘kon tanlang."
+msgstr "{count, plural, one {Tanlangan # ta to‘plamni} other {Tanlangan # ta to‘plamni}} ko‘rsatish uchun bir yoki bir nechta do‘kon tanlang."
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
@@ -5260,7 +5260,7 @@ msgstr "Mamlakatlarni qidirish..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "Ruxsat bergan: {0}"
+msgstr "Ruxsat beruvchi rollar: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."
@@ -6915,7 +6915,7 @@ msgstr "Assetlarni tanlang"
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Charges"
-msgstr "To‘lovlar"
+msgstr "Yig‘imlar"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
@@ -7713,7 +7713,7 @@ msgstr "Variantlarni qidirish..."
 
 #: src/app/routes/_authenticated/_orders/components/order-charges.tsx
 msgid "Charge: {description} (<0/>)"
-msgstr "To‘lov: {description} (<0/>)"
+msgstr "Yig‘im: {description} (<0/>)"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -9746,7 +9746,7 @@ msgstr "Ko'chirish"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
-msgstr "To‘plamlarni do‘konda savdoga qo‘yish"
+msgstr "To‘plamlarni do‘konda ko‘rsatish"
 
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -11846,7 +11846,7 @@ msgstr "Bozorlarni tanlash"
 #. placeholder {0}: roleLabel(group)
 #: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
-msgstr "{label} joyidagi {0} elementini olib tashlash"
+msgstr "{label} qamrovidan {0} rolini olib tashlash"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)

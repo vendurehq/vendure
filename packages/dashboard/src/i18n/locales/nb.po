@@ -1783,7 +1783,7 @@ msgstr "Kunne ikke filtrere etter kjøpbarhet"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "{refundedAmount} ble refundert i {refundCount} refusjoner, men «{failedTargetLabel}» mislyktes: {failureReason}. Kontroller betalingene for bestillingen før du prøver på nytt."
+msgstr "Refundert beløp: {refundedAmount}. Antall refusjoner: {refundCount}. «{failedTargetLabel}» mislyktes: {failureReason}. Kontroller betalingene for bestillingen før du prøver på nytt."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -5012,7 +5012,7 @@ msgstr "Lagernivåer"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "Butikk-ID"
+msgstr "Butikk"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "Leilighet 4B (valgfritt)"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Vis"
+msgstr "Visning"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8671,7 +8671,7 @@ msgstr "Dette kan ikke angres."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
-msgstr "Ingen betaling eller mål er valgt"
+msgstr "Verken betaling eller mål er valgt"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage your personal saved views for this table"
@@ -8809,7 +8809,7 @@ msgstr "Produkt med opsjoner"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "Slette {selectionLength} ressurser?"
+msgstr "Slette valgte ressurser ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "Enhetspris"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "La feltet stå tomt for å tilby varen i alle butikkens markeder."
+msgstr "La feltet stå tomt for å tilby betalingsmåten i alle butikkens markeder."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Kunne ikke laste inn salgskanalene"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "La feltet stå tomt for å tilby varen gjennom alle butikkens salgskanaler."
+msgstr "La feltet stå tomt for å tilby betalingsmåten gjennom alle butikkens salgskanaler."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -11284,7 +11284,7 @@ msgstr "Last opp ressurser"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "Kunne ikke slette {selectionLength} ressurser"
+msgstr "Kunne ikke slette valgte ressurser ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -13389,7 +13389,7 @@ msgstr "Søk etter selgere..."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "The token of the Store's default Sales Channel."
-msgstr "Tokenet for butikkens standard salgskanal."
+msgstr "Tokenet for butikkens standardkanal for salg."
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
 msgid "Another price in this part failed."

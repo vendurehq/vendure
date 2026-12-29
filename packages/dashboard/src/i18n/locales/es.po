@@ -1054,7 +1054,7 @@ msgstr "Tasa de impuestos"
 #. placeholder {1}: groupToRemove.assignments.length
 #: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} from {1} scopes?"
-msgstr "¿Quitar a {0} de {1} ámbitos?"
+msgstr "¿Quitar {0} de {1} ámbitos?"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
@@ -1783,7 +1783,7 @@ msgstr "No se pudo filtrar por disponibilidad para la compra"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "Se reembolsó {refundedAmount} en {refundCount} operaciones de reembolso, pero se produjo un error en «{failedTargetLabel}»: {failureReason}. Revise los pagos del pedido antes de volver a intentarlo."
+msgstr "Importe reembolsado: {refundedAmount}. Número de reembolsos: {refundCount}. Se produjo un error en «{failedTargetLabel}»: {failureReason}. Revise los pagos del pedido antes de volver a intentarlo."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -4129,7 +4129,7 @@ msgstr "{label} marcado. Pulse Retroceso de nuevo para quitarlo."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
-msgstr "Disponible"
+msgstr "Existencias físicas"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -5012,7 +5012,7 @@ msgstr "Niveles de stock"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID de la tienda"
+msgstr "Tienda"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "Piso 4B (opcional)"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Ver"
+msgstr "Vista"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8809,7 +8809,7 @@ msgstr "Producto con opciones"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "¿Eliminar {selectionLength} recursos?"
+msgstr "¿Eliminar los recursos seleccionados ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "Precio unitario"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Deje el campo vacío para ofrecerlo en todos los mercados de la tienda."
+msgstr "Deje el campo vacío para ofrecer este método de pago en todos los mercados de la tienda."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "No se pudieron cargar los canales de venta"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Deje el campo vacío para ofrecerlo en todos los canales de ventas de la tienda."
+msgstr "Deje el campo vacío para ofrecer este método de pago en todos los canales de ventas de la tienda."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -9873,7 +9873,7 @@ msgstr "Agregar código de cupón"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand at {stockLocationName}"
-msgstr "Stock disponible en {stockLocationName}"
+msgstr "Existencias físicas en {stockLocationName}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
@@ -11284,7 +11284,7 @@ msgstr "Subir recursos"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "No se pudieron eliminar {selectionLength} recursos"
+msgstr "No se pudieron eliminar los recursos seleccionados ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx

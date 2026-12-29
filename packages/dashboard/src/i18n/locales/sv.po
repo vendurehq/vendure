@@ -5012,7 +5012,7 @@ msgstr "Lagernivåer"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "Butiks-ID"
+msgstr "Butik"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Visa"
+msgstr "Visningsläge"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8809,7 +8809,7 @@ msgstr "Produkt med alternativ"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "Ta bort {selectionLength} tillgångar?"
+msgstr "Ta bort valda tillgångar ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "Enhetspris"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Lämna tomt för att erbjuda artikeln på alla butikens marknader."
+msgstr "Lämna tomt för att erbjuda betalningsmetoden på alla butikens marknader."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Det gick inte att läsa in försäljningskanalerna"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Lämna tomt för att erbjuda artikeln via alla butikens försäljningskanaler."
+msgstr "Lämna tomt för att erbjuda betalningsmetoden via alla butikens försäljningskanaler."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -11284,7 +11284,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "Det gick inte att ta bort {selectionLength} tillgångar"
+msgstr "Det gick inte att ta bort valda tillgångar ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx

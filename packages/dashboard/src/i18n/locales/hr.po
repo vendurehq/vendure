@@ -3687,7 +3687,7 @@ msgstr "Pretraži porezne stope..."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Navigate"
-msgstr "Idi na"
+msgstr "Kretanje"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New product option"
@@ -5012,7 +5012,7 @@ msgstr "Razine zaliha"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID trgovine"
+msgstr "Trgovina"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5309,7 +5309,7 @@ msgstr "Pretraži države..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "Dodijelio/la {0}"
+msgstr "Dopuštenje daju uloge: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."
@@ -9243,7 +9243,7 @@ msgstr "Jedinična cijena"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Ostavite prazno kako bi ponuda vrijedila na svim tržištima trgovine."
+msgstr "Ostavite prazno kako bi metoda plaćanja bila dostupna na svim tržištima trgovine."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Nije moguće učitati prodajne kanale"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Ostavite prazno kako bi ponuda vrijedila u svim prodajnim kanalima trgovine."
+msgstr "Ostavite prazno kako bi metoda plaćanja bila dostupna u svim prodajnim kanalima trgovine."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."

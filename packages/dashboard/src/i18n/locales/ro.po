@@ -1765,7 +1765,7 @@ msgstr "Nu s-a putut filtra după disponibilitatea pentru cumpărare"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "S-a restituit suma de {refundedAmount} prin {refundCount} operațiuni de rambursare, dar „{failedTargetLabel}” a eșuat: {failureReason}. Verifică plățile comenzii înainte de a încerca din nou."
+msgstr "Sumă rambursată: {refundedAmount}. Număr de rambursări: {refundCount}. Operațiunea „{failedTargetLabel}” a eșuat: {failureReason}. Verifică plățile comenzii înainte de a încerca din nou."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -4963,7 +4963,7 @@ msgstr "Niveluri stoc"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID magazin"
+msgstr "Magazin"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6711,7 +6711,7 @@ msgstr "Ap. 4B (opțional)"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Vezi"
+msgstr "Vizualizare"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -9148,7 +9148,7 @@ msgstr "Preț unitar"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Lasă câmpul gol pentru a face oferta disponibilă pe toate piețele magazinului."
+msgstr "Lasă câmpul gol pentru a face metoda de plată disponibilă pe toate piețele magazinului."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9466,7 +9466,7 @@ msgstr "Nu s-au putut încărca canalele de vânzare"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Lasă câmpul gol pentru a face oferta disponibilă prin toate canalele de vânzări ale magazinului."
+msgstr "Lasă câmpul gol pentru a face metoda de plată disponibilă prin toate canalele de vânzări ale magazinului."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."

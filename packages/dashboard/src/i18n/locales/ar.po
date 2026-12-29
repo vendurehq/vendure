@@ -2827,7 +2827,7 @@ msgstr "تغيير حجم الصورة من اليمين"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Settings Store"
-msgstr "متجر الإعدادات"
+msgstr "مخزن الإعدادات"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -3997,7 +3997,7 @@ msgstr "وحدات تحجزها سلات التسوق والحجوزات الأ�
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
-msgstr "يختار المدعوون كلمات مرورهم بأنفسهم. يعمل الرابط مرة واحدة."
+msgstr "يختار المسؤول كلمة مروره بنفسه. يعمل الرابط مرة واحدة."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -5012,7 +5012,7 @@ msgstr "مستويات المخزون"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "معرّف المتجر"
+msgstr "المتجر"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5640,7 +5640,7 @@ msgstr "إضافة قيمة خاصية"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "How will they sign in?"
-msgstr "كيف سيسجّلون الدخول؟"
+msgstr "كيف سيسجّل المسؤول الدخول؟"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -8036,7 +8036,7 @@ msgstr "{0, plural, zero {تعذر حذف {2} موقع مخزون} one {تعذر
 #. placeholder {0}: page + 1
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Page {0} of {totalPages} ({totalItems, plural, one {# Store} other {# Stores}})"
-msgstr "الصفحة {0} من {totalPages} ({totalItems, plural, zero {عدد المتاجر: #} one {متجر واحد: #} two {متجران: #} few {# متاجر} many {# متجرًا} other {# متجر}})"
+msgstr "الصفحة {0} من {totalPages} ({totalItems, plural, zero {عدد المتاجر: #} one {عدد المتاجر: #} two {عدد المتاجر: #} few {# متاجر} many {# متجرًا} other {# متجر}})"
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
 msgid "Duplicate in another currency"
@@ -9243,7 +9243,7 @@ msgstr "سعر الوحدة"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "اتركه فارغًا لعرضه في كل أسواق المتجر."
+msgstr "اترك الحقل فارغًا لإتاحة طريقة الدفع في كل أسواق المتجر."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "تعذر تحميل قنوات البيع"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "اتركه فارغًا لعرضه عبر جميع قنوات مبيعات المتجر."
+msgstr "اترك الحقل فارغًا لإتاحة طريقة الدفع عبر جميع قنوات مبيعات المتجر."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -13016,7 +13016,7 @@ msgstr "عنوان 6"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid from"
-msgstr "ساري المفعول من"
+msgstr "بداية الصلاحية"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Added coupon codes"
@@ -13483,4 +13483,4 @@ msgstr "سعر متجر {label}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"
-msgstr "ساري المفعول حتى"
+msgstr "نهاية الصلاحية"

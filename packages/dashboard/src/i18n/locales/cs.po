@@ -5012,7 +5012,7 @@ msgstr "Skladové stavy"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID obchodu"
+msgstr "Obchod"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5309,7 +5309,7 @@ msgstr "Hledat země..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "Oprávnění udělil(a) {0}"
+msgstr "Oprávnění vyplývá z rolí: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."
@@ -7941,7 +7941,7 @@ msgstr "Jinou cenu v tomto uložení se nepodařilo uložit."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this Market"
-msgstr "Vyberte pro tento trh některý z globálně dostupných jazyků"
+msgstr "Vyberte pro tento trh jazyky z globálně dostupných jazyků"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -9243,7 +9243,7 @@ msgstr "Jednotková cena"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Pokud pole ponecháte prázdné, nabídka bude platit na všech trzích obchodu."
+msgstr "Pokud pole ponecháte prázdné, platební metoda bude dostupná na všech trzích obchodu."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Prodejní kanály se nepodařilo načíst"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Pokud pole ponecháte prázdné, nabídka bude platit ve všech prodejních kanálech obchodu."
+msgstr "Pokud pole ponecháte prázdné, platební metoda bude dostupná ve všech prodejních kanálech obchodu."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."

@@ -1783,7 +1783,7 @@ msgstr "Não foi possível filtrar por disponibilidade para compra"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "O valor de {refundedAmount} foi devolvido em {refundCount} operações de reembolso, mas houve uma falha em “{failedTargetLabel}”: {failureReason}. Confira os pagamentos do pedido antes de tentar novamente."
+msgstr "Valor reembolsado: {refundedAmount}. Número de reembolsos: {refundCount}. Houve uma falha em “{failedTargetLabel}”: {failureReason}. Confira os pagamentos do pedido antes de tentar novamente."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -2166,7 +2166,7 @@ msgstr "Tarefas agendadas"
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "{count, plural, one {Approved # pending seller listing} other {Approved # pending seller listings}}"
-msgstr "{count, plural, one {# anúncio pendente de vendedor aprovado} many {# anúncios pendentes de vendedores aprovados} other {# anúncios pendentes de vendedores aprovados}}"
+msgstr "{count, plural, one {Foi aprovado # anúncio pendente de um vendedor} many {Foram aprovados # anúncios pendentes de vendedores} other {Foram aprovados # anúncios pendentes de vendedores}}"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Enter transaction ID"
@@ -5012,7 +5012,7 @@ msgstr "Níveis de estoque"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID da loja"
+msgstr "Loja"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "Apto. 4B (opcional)"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Ver"
+msgstr "Visualização"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8809,7 +8809,7 @@ msgstr "Produto com opcoes"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "Excluir {selectionLength} recursos?"
+msgstr "Excluir os recursos selecionados ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9873,7 +9873,7 @@ msgstr "Adicionar código de cupom"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand at {stockLocationName}"
-msgstr "Estoque disponível em {stockLocationName}"
+msgstr "Estoque físico em {stockLocationName}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
@@ -11284,7 +11284,7 @@ msgstr "Enviar recursos"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "Não foi possível excluir {selectionLength} recursos"
+msgstr "Não foi possível excluir os recursos selecionados ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -12607,7 +12607,7 @@ msgstr "Selecione facetas"
 #. placeholder {2}: row.variants.notListed
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "{0} listed, {1} paused, {2} not listed"
-msgstr "Anunciados: {0}, em pausa: {1}, não anunciados: {2}"
+msgstr "Anunciadas: {0}, em pausa: {1}, não anunciadas: {2}"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx

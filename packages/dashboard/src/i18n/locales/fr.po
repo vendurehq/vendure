@@ -5012,7 +5012,7 @@ msgstr "Niveaux de stock"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID de la boutique"
+msgstr "Boutique"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "Appartement 4B (facultatif)"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Afficher"
+msgstr "Affichage"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8809,7 +8809,7 @@ msgstr "Produit avec options"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "Supprimer {selectionLength} ressources ?"
+msgstr "Supprimer les ressources sélectionnées ({selectionLength}) ?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "Prix unitaire"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Laissez ce champ vide pour proposer cette offre sur tous les marchés de la boutique."
+msgstr "Laissez ce champ vide pour proposer ce moyen de paiement sur tous les marchés de la boutique."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Impossible de charger les canaux de vente"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Laissez ce champ vide pour proposer cette offre via tous les canaux de vente de la boutique."
+msgstr "Laissez ce champ vide pour proposer ce moyen de paiement via tous les canaux de vente de la boutique."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -11284,7 +11284,7 @@ msgstr "Téléverser des ressources"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "Impossible de supprimer {selectionLength} ressources"
+msgstr "Impossible de supprimer les ressources sélectionnées ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -12607,7 +12607,7 @@ msgstr "Sélectionner des facettes"
 #. placeholder {2}: row.variants.notListed
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "{0} listed, {1} paused, {2} not listed"
-msgstr "Publications : {0}, en pause : {1}, hors ligne : {2}"
+msgstr "Publiées : {0}, suspendues : {1}, non publiées : {2}"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx

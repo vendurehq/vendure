@@ -570,7 +570,7 @@ msgstr "已创建上架记录"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant is available in every Store where it is listed"
-msgstr "启用后，此变体在所有已上架的店铺中均可用"
+msgstr "启用后，此变体在所有上架该变体的店铺中均可用"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
@@ -2247,7 +2247,7 @@ msgstr "密码"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
-msgstr "这是共享角色，可分配给任意店铺和任意卖家。"
+msgstr "这是共享角色，可在任意店铺为任意卖家分配。"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Ranked by"
@@ -3206,7 +3206,7 @@ msgstr "订单已转换"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in every Store where it is listed"
-msgstr "启用后，商品在所有已上架的店铺中均可用"
+msgstr "启用后，商品在所有上架该商品的店铺中均可用"
 
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "此商品有现有变体，但未定义选项组。您需要在创建新变体之前添加选项组。"
@@ -3359,7 +3359,7 @@ msgstr "为订单设置客户失败：{0}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Show fulfillment lines"
-msgstr "显示履行行"
+msgstr "显示履行明细"
 
 #: src/lib/components/layout/dev-mode-indicator.tsx
 msgid "Turn off dev mode"
@@ -5012,7 +5012,7 @@ msgstr "库存水平"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "店铺 ID"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "4B 室（可选）"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "查看"
+msgstr "视图"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -11815,7 +11815,7 @@ msgstr "创建您的第一个促销"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default language."
-msgstr "默认使用默认语言。"
+msgstr "未选择时使用默认语言。"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading date"

@@ -5024,7 +5024,7 @@ msgstr "Нива на наличност"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "ID на магазина"
+msgstr "Магазин"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5321,7 +5321,7 @@ msgstr "Търсене на държави..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "Предоставено от {0}"
+msgstr "Роли, които дават достъп: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."
@@ -9261,7 +9261,7 @@ msgstr "Единична цена"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Оставете празно, за да важи офертата за всички пазари на магазина."
+msgstr "Оставете празно, за да е достъпен този начин на плащане за всички пазари на магазина."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9588,7 +9588,7 @@ msgstr "Каналите за продажби не можаха да бъдат
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Оставете празно, за да важи офертата за всички канали за продажби на магазина."
+msgstr "Оставете празно, за да е достъпен този начин на плащане за всички канали за продажби на магазина."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."

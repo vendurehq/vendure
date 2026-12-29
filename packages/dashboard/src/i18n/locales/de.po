@@ -5012,7 +5012,7 @@ msgstr "Lagerbestände"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "Shop-ID"
+msgstr "Shop"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "Anzeigen"
+msgstr "Ansicht"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -8809,7 +8809,7 @@ msgstr "Produkt mit Optionen"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "{selectionLength} Assets löschen?"
+msgstr "Ausgewählte Assets löschen ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "Stückpreis"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Leer lassen, um den Artikel in jedem Markt des Shops anzubieten."
+msgstr "Leer lassen, um die Zahlungsmethode in jedem Markt des Shops anzubieten."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "Vertriebskanäle konnten nicht geladen werden"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Leer lassen, um den Artikel über alle Vertriebskanäle des Shops anzubieten."
+msgstr "Leer lassen, um die Zahlungsmethode über alle Vertriebskanäle des Shops anzubieten."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -9898,7 +9898,7 @@ msgstr "Gemeinsamen Preis bearbeiten"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
-msgstr "Legt fest, ab welchem Lagerbestand eine Variante in diesem Shop als ausverkauft gilt. Ein negativer Wert erlaubt Nachbestellungen. Sie können diese Einstellung für einzelne Produktvarianten überschreiben."
+msgstr "Legt fest, ab welchem Lagerbestand eine Variante in diesem Shop als ausverkauft gilt. Ein negativer Wert erlaubt Bestellungen auch bei ausverkaufter Ware. Sie können diese Einstellung für einzelne Produktvarianten überschreiben."
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -11284,7 +11284,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "{selectionLength} Assets konnten nicht gelöscht werden"
+msgstr "Ausgewählte Assets konnten nicht gelöscht werden ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -12468,7 +12468,7 @@ msgstr "Märkte mit derselben Währung können einen gemeinsamen Basispreis habe
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Negative values allow backorders."
-msgstr "Negative Werte erlauben Nachbestellungen."
+msgstr "Negative Werte erlauben Bestellungen auch bei ausverkaufter Ware."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts

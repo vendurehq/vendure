@@ -1286,7 +1286,7 @@ msgstr "پرفروش‌ترین‌ها از {ORDER_SAMPLE_SIZE} سفارش اخ�
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
-msgstr "قیمت با درخواست"
+msgstr "قیمت در صورت درخواست اعلام می‌شود"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
@@ -2827,7 +2827,7 @@ msgstr "تغییر اندازه تصویر از راست"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Settings Store"
-msgstr "فروشگاه تنظیمات"
+msgstr "مخزن تنظیمات"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -3997,7 +3997,7 @@ msgstr "تعداد واحدهایی که سبدهای خرید و رزروهای
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
-msgstr "افراد گذرواژهٔ خود را انتخاب می‌کنند. پیوند فقط یک بار کار می‌کند."
+msgstr "مدیر گذرواژهٔ خود را انتخاب می‌کند. پیوند فقط یک بار کار می‌کند."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -5012,7 +5012,7 @@ msgstr "سطوح موجودی"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "شناسهٔ فروشگاه"
+msgstr "فروشگاه"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5574,7 +5574,7 @@ msgstr "این کار ممکن است قیمت‌های پایه آن‌ها د�
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "The clipboard is not available. Select the API key and copy it by hand."
-msgstr "حافظهٔ موقت در دسترس نیست. کلید API را انتخاب و به‌صورت دستی کپی کنید."
+msgstr "کلیپ‌بورد در دسترس نیست. کلید API را انتخاب و به‌صورت دستی کپی کنید."
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -5640,7 +5640,7 @@ msgstr "افزودن مقدار ویژگی"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "How will they sign in?"
-msgstr "چگونه وارد حساب می‌شوند؟"
+msgstr "مدیر چگونه وارد حساب می‌شود؟"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -5902,7 +5902,7 @@ msgstr "فهرست این قیمت بازار فقط قیمت این بازار 
 
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Select an item, then click the drawing to place its hotspot."
-msgstr "یک مورد انتخاب کنید و سپس روی نقشه کلیک کنید تا نقطهٔ تعاملی آن را قرار دهید."
+msgstr "یک مورد را انتخاب کنید و سپس روی تصویر کلیک کنید تا نقطهٔ تعاملی آن را قرار دهید."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -9243,7 +9243,7 @@ msgstr "قیمت واحد"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "برای عرضه در همهٔ بازارهای فروشگاه، این قسمت را خالی بگذارید."
+msgstr "برای فعال بودن این روش پرداخت در همهٔ بازارهای فروشگاه، این قسمت را خالی بگذارید."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "بارگذاری کانال‌های فروش ممکن نبود"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "برای عرضه از طریق همهٔ کانال‌های فروش فروشگاه، این قسمت را خالی بگذارید."
+msgstr "برای فعال بودن این روش پرداخت در همهٔ کانال‌های فروش فروشگاه، این قسمت را خالی بگذارید."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."

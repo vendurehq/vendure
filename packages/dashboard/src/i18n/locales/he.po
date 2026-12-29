@@ -248,7 +248,7 @@ msgstr "פרויקטים"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
-msgstr "{days, plural, one {תוקף הקישור יפוג בעוד יום #.} two {תוקף הקישור יפוג בעוד # ימים.} other {תוקף הקישור יפוג בעוד # ימים.}}"
+msgstr "{days, plural, one {תוקף הקישור יפוג בעוד # יום.} two {תוקף הקישור יפוג בעוד # ימים.} other {תוקף הקישור יפוג בעוד # ימים.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
 msgid "A Sales Channel can have a different default Market."
@@ -882,7 +882,7 @@ msgstr "הלקוח נוצר בהצלחה"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
-msgstr "{cancellableCount, plural, one {לבטל משימה {cancellableCount}?} two {לבטל {cancellableCount} משימות?} other {לבטל {cancellableCount} משימות?}}"
+msgstr "{cancellableCount, plural, one {לבטל את המשימה שנבחרה ({cancellableCount})?} two {לבטל {cancellableCount} משימות?} other {לבטל {cancellableCount} משימות?}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Track inventory"
@@ -1783,7 +1783,7 @@ msgstr "לא ניתן לסנן לפי זמינות לרכישה"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "בוצע החזר בסך {refundedAmount} במסגרת {refundCount} החזרים, אך ההחזר עבור „{failedTargetLabel}” נכשל: {failureReason}. בדוק את התשלומים בהזמנה לפני ניסיון נוסף."
+msgstr "סכום שהוחזר: {refundedAmount}. מספר ההחזרים: {refundCount}. ההחזר עבור „{failedTargetLabel}” נכשל: {failureReason}. בדוק את התשלומים בהזמנה לפני ניסיון נוסף."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -2827,7 +2827,7 @@ msgstr "שנה גודל תמונה מימין"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Settings Store"
-msgstr "חנות הגדרות"
+msgstr "מאגר הגדרות"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -5012,7 +5012,7 @@ msgstr "רמות מלאי"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "מזהה חנות"
+msgstr "חנות"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -7083,7 +7083,7 @@ msgstr "הערה"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
-msgstr "{count, plural, one {להסיר לקוח {count} מקבוצה זו?} two {להסיר {count} לקוחות מקבוצה זו?} other {להסיר {count} לקוחות מקבוצה זו?}}"
+msgstr "{count, plural, one {להסיר את הלקוח שנבחר ({count}) מקבוצה זו?} two {להסיר {count} לקוחות מקבוצה זו?} other {להסיר {count} לקוחות מקבוצה זו?}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Excluded"
@@ -8809,7 +8809,7 @@ msgstr "מוצר עם אפשרויות"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "למחוק {selectionLength} קבצים?"
+msgstr "למחוק את הקבצים שנבחרו ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9243,7 +9243,7 @@ msgstr "מחיר ליחידה"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "השאר ריק כדי להציע את הפריט בכל שוק של החנות."
+msgstr "השאר ריק כדי להציע את אמצעי התשלום בכל שוק של החנות."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9567,7 +9567,7 @@ msgstr "לא ניתן לטעון את ערוצי המכירה"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "השאר ריק כדי להציע את הפריט בכל ערוצי המכירה של החנות."
+msgstr "השאר ריק כדי להציע את אמצעי התשלום בכל ערוצי המכירה של החנות."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -9873,7 +9873,7 @@ msgstr "הוסף קוד קופון"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand at {stockLocationName}"
-msgstr "מלאי זמין במיקום {stockLocationName}"
+msgstr "מלאי בפועל במיקום {stockLocationName}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
@@ -10802,7 +10802,7 @@ msgstr "בחר מבצעים"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
-msgstr "מקור החיוב"
+msgstr "מקור ההחזר"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Remove option groups?"
@@ -11284,7 +11284,7 @@ msgstr "העלה קבצים"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "מחיקת {selectionLength} קבצים נכשלה"
+msgstr "מחיקת הקבצים שנבחרו נכשלה ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -13065,7 +13065,7 @@ msgstr "המחיר נשמר"
 #. placeholder {0}: daysLeft(invite.expiresAt)
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "{0, plural, one {# day left} other {# days left}}"
-msgstr "{0, plural, one {נותר יום #} two {נותרו # ימים} other {נותרו # ימים}}"
+msgstr "{0, plural, one {נותר עוד # יום} two {נותרו # ימים} other {נותרו # ימים}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -13192,7 +13192,7 @@ msgstr "הקונים משלמים {amount} כולל מס"
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}: נמחקו ({deleted})"
+msgstr "{entityName}: המחיקה הושלמה ({deleted})"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"

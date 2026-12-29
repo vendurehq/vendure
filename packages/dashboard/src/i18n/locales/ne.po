@@ -5309,7 +5309,7 @@ msgstr "देशहरू खोज्नुहोस्..."
 #. placeholder {0}: grantingRoles(permission.name) .map(role => role.description || role.code) .join(', ')
 #: src/app/common/role-assignment/role-permissions-display.tsx
 msgid "Granted by {0}"
-msgstr "{0} ले प्रदान गर्नुभएको"
+msgstr "अनुमति दिने भूमिकाहरू: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list access is required to add prices."

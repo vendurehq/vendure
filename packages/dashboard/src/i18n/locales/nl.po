@@ -1783,7 +1783,7 @@ msgstr "Filteren op bestelbaarheid mislukt"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr "Er is {refundedAmount} terugbetaald via {refundCount} restituties, maar ‘{failedTargetLabel}’ is mislukt: {failureReason}. Controleer de betalingen van de bestelling voordat u het opnieuw probeert."
+msgstr "Terugbetaald bedrag: {refundedAmount}. Aantal restituties: {refundCount}. De restitutie voor ‘{failedTargetLabel}’ is mislukt: {failureReason}. Controleer de betalingen van de bestelling voordat u het opnieuw probeert."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -5008,7 +5008,7 @@ msgstr "Voorraadniveaus"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "Winkel-ID"
+msgstr "Winkel"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5706,7 +5706,7 @@ msgstr "Product bijwerken mislukt"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "For scripts, seeding, or shops without email set up."
-msgstr "Voor scripts, het laden van voorbeeldgegevens of winkels zonder e-mailconfiguratie."
+msgstr "Voor scripts, het laden van startgegevens of winkels zonder e-mailconfiguratie."
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -8802,7 +8802,7 @@ msgstr "Product met opties"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Delete {selectionLength} assets?"
-msgstr "{selectionLength} middelen verwijderen?"
+msgstr "Geselecteerde middelen verwijderen ({selectionLength})?"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -9236,7 +9236,7 @@ msgstr "Stukprijs"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it in every Market of the Store."
-msgstr "Laat dit veld leeg om het artikel in elke markt van de winkel aan te bieden."
+msgstr "Laat dit veld leeg om de betaalmethode in elke markt van de winkel aan te bieden."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9560,7 +9560,7 @@ msgstr "Verkoopkanalen laden mislukt"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
-msgstr "Laat dit veld leeg om het artikel via alle verkoopkanalen van de winkel aan te bieden."
+msgstr "Laat dit veld leeg om de betaalmethode via alle verkoopkanalen van de winkel aan te bieden."
 
 #: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Pick a Store to choose Markets."
@@ -11280,7 +11280,7 @@ msgstr "Middelen uploaden"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete {selectionLength} assets"
-msgstr "Verwijderen van {selectionLength} middelen mislukt"
+msgstr "Verwijderen van geselecteerde middelen mislukt ({selectionLength})"
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx

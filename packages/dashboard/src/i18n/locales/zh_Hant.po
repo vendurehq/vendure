@@ -5012,7 +5012,7 @@ msgstr "庫存水準"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.storeId"
-msgstr "商店 ID"
+msgstr "商店"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -6779,7 +6779,7 @@ msgstr "4 樓 B 室（選填）"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "View"
-msgstr "檢視"
+msgstr "檢視模式"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Tax"
@@ -11815,7 +11815,7 @@ msgstr "建立您的第一個促銷"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default language."
-msgstr "預設使用預設語言。"
+msgstr "未選取時使用預設語言。"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading date"

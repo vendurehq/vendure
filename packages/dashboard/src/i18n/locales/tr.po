@@ -11983,7 +11983,7 @@ msgstr "Pazarları seç"
 #. placeholder {0}: roleLabel(group)
 #: src/app/common/role-assignment/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
-msgstr "{label} konumundaki {0} öğesini kaldır"
+msgstr "{label} kapsamından {0} rolünü kaldır"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
