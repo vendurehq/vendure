@@ -113,7 +113,7 @@ async function expectWrappingVariantNameLinks(container: HTMLElement) {
         expect(link.getAttribute('href')).toBe(`/product-variants/${id}`);
         await user.tab();
         expect(document.activeElement).toBe(link);
-        expect(link.closest('[data-slot="fit-to-column"]')?.classList).toContain('truncate');
+        expect(link.closest('[data-slot="fit-to-column"]')?.classList).toContain('whitespace-nowrap');
         expect.soft(link.classList, name).toContain('whitespace-normal');
         expect.soft(link.classList, name).toContain('wrap-anywhere');
     }
