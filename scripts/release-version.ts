@@ -44,7 +44,7 @@ async function main() {
         allowPositionals: true,
         options: {
             preid: { type: 'string' },
-            message: { type: 'string', default: 'chore: Publish v{version}' },
+            message: { type: 'string', default: 'chore: publish v{version}' },
             'skip-git': { type: 'boolean', default: false },
             'dry-run': { type: 'boolean', default: false },
         },

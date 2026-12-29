@@ -1,0 +1,30 @@
+{
+    // The lint config of the pre-commit hook. The rules are in .oxlintrc.json.
+    //
+    // In a checkout without a build, the types of the other packages do not resolve. The two rules below
+    // then report correct code, and `--fix` removes it from the commit without a message.
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "extends": ["./.oxlintrc.json"],
+    // `extends` does not include these patterns. Keep them the same as in .oxlintrc.json.
+    "ignorePatterns": [
+        "**/generated*",
+        "**/*.d.ts",
+        "packages/dev-server/load-testing/**",
+        "packages/dashboard/storybook-static/**",
+        "packages/dashboard/.temp/**",
+        "packages/dashboard/e2e/.dist/**",
+        "**/__temp/**",
+        "**/fake_node_modules/**",
+        "docs/**",
+        "packages/cli/e2e/fixtures/ts5-project/**"
+    ],
+    "overrides": [
+        {
+            "files": ["**/*.{ts,tsx,mts,cts}"],
+            "rules": {
+                "typescript/no-duplicate-type-constituents": "off",
+                "typescript/no-unnecessary-type-assertion": "off"
+            }
+        }
+    ]
+}

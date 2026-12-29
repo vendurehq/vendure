@@ -74,7 +74,7 @@ jobs:
             # Nx needs the installed workspace to compute the project graph.
             - uses: $/.github/actions/setup
             - name: Test the workflow scripts
-              run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js
+              run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js tools/scripts/*.spec.mjs
             # On a push, the base is the commit of the last successful push run, so that the changes of
             # a run which a later push cancelled are still tested.
             - uses: nrwl/nx-set-shas@v5.1.0

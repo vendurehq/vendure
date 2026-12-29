@@ -111,7 +111,10 @@ The root directory has a `package.json` which contains build-related dependencie
 
 - Building & deploying the docs
 - Generating TypeScript types from the GraphQL schema
-- Linting, formatting & testing tasks to run on git commit & push
+- Linting & formatting tasks to run on git commit
+
+`bun install` also sets up the [Git hooks](#git-hooks). Run it in each clone and each Git worktree, because a
+checkout without an install runs no hooks.
 
 ### 2. Build all packages
 
@@ -411,6 +414,19 @@ Relates to #123. This commit adds the "foo" field to the Custom entity.
 BREAKING CHANGE: A DB migration will be required in order to add the new "foo" field to the customer table.
 ```
 
+#### Git hooks
+
+[Husky](https://typicode.github.io/husky/) runs the hooks in [`.husky`](./.husky) on each commit:
+
+- `pre-commit` runs `lint-staged`, which lints and formats the staged files (see `.lintstagedrc.json`). Build the
+  packages first: without a build, the lint can report false errors and refuse the commit.
+- `commit-msg` checks the commit message with commitlint.
+- `post-commit` updates the index after `git commit <path>`, so that the formatting does not show as a staged
+  change.
+
+To commit without the hooks, set `HUSKY=0`, for example `HUSKY=0 git commit`. A branch that has no `.husky`
+folder runs no hooks. An install on GitHub Actions does not set up the hooks.
+
 #### Linting
 
 Commit messages are linted on commit, so you'll know if your message is not quite right. Pull request titles are
@@ -511,7 +527,7 @@ Finally, the command will create changelog entries for this release and create a
 
 #### 2. `git push origin master --follow-tags`
 
-Push the version commit and the new tag to `master`. (The release script does not push, so that pushing is a deliberate, separate step — the repo has a lengthy pre-push hook that runs the full test suite and builds the Dashboard.)
+Push the version commit and the new tag to `master`. (The release script does not push, so that pushing is a deliberate, separate step.)
 
 Publishing itself happens in CI, not locally: it is triggered by creating the GitHub release in the next step, using OIDC trusted publishing (no npm token or local OTP is involved).
 
