@@ -66,6 +66,12 @@ const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
 const FULL_LIST_HEIGHT = 'min-h-95';
 
 /**
+ * An open command dialog: the palette, or the `CommandDialog` of an extension. The
+ * `data-command-palette` attribute comes from `CommandDialog` of `@vendure-io/ui`.
+ */
+const OPEN_COMMAND_DIALOG = '[data-command-palette]:not([data-closed])';
+
+/**
  * @description
  * Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
  * Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
@@ -102,12 +108,12 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
             // The check is not in `enabled`: a disabled shortcut leaves the key to the browser, and
             // some browsers focus their own search on Mod+K.
             //
-            // `isPaletteBlocked` skips each command dialog, so that the same shortcut closes the
-            // palette. An extension can open a `CommandDialog` too: while the palette is closed, an
-            // open one is not the palette.
+            // `isPaletteBlocked` ignores all `CommandDialog`s, so that Mod+K can close the palette.
+            // Thus the Dashboard must protect the dialog of an extension itself. While the palette
+            // is closed, an open `CommandDialog` belongs to an extension, and the palette must not
+            // open over it.
             const isOtherCommandDialogOpen =
-                !openRef.current &&
-                document.querySelector('[data-command-palette]:not([data-closed])') !== null;
+                !openRef.current && document.querySelector(OPEN_COMMAND_DIALOG) !== null;
             if (!isOtherCommandDialogOpen && !isPaletteBlocked()) {
                 change(!openRef.current);
             }
