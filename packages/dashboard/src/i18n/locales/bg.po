@@ -241,6 +241,10 @@ msgstr "Изтриване на проекта"
 msgid "Projects"
 msgstr "Проекти"
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "методи за доставка"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #~ msgid "New store"
@@ -324,6 +328,10 @@ msgstr "Дублиране... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "Изтрито успешно"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "sellers"
+msgstr "Продавачи"
+
 #~ msgid "Remove from current channel"
 #~ msgstr "Премахване от текущия канал"
 
@@ -332,8 +340,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "Няма цена от количество {minQuantity} в тази листа. Купувачите получават следващата приложима листа."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Delete {count} {entityName}?"
-#~ msgstr ""
+msgid "Delete {count} {entityName}?"
+msgstr "{entityName}: да се изтрият ли избраните елементи ({count})?"
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -370,6 +378,10 @@ msgstr "Тип"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Изберете {0}"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "customers"
+msgstr "Клиенти"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -521,8 +533,8 @@ msgid "You can copy or download the API key only now."
 msgstr "Можете да копирате или изтеглите API ключа само сега."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Deleted {deleted} {entityName}"
-#~ msgstr "Изтрито {deleted} {entityName}"
+msgid "Deleted {deleted} {entityName}"
+msgstr "Изтрито {deleted} {entityName}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -542,7 +554,6 @@ msgid "File Size"
 msgstr "Размер на файла"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -723,6 +734,10 @@ msgstr "Неуспешно създаване на администратор"
 msgid "No"
 msgstr "Не"
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
+msgid "sales channels"
+msgstr "Канали за продажби"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -737,8 +752,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr "Качете изображения, видеоклипове или файлове, за да започнете да създавате медийната си библиотека."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
-#~ msgstr "Неуспешно изтриване на {failed} {entityName}: {allErrors}"
+msgid "Failed to delete {failed} {entityName}: {allErrors}"
+msgstr "Неуспешно изтриване на {failed} {entityName}: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -960,7 +975,6 @@ msgid "Choose a Market"
 msgstr "Изберете пазар"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1177,7 +1191,6 @@ msgstr "Всички магазини"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr "Администратори"
 
@@ -1458,7 +1471,6 @@ msgstr "Възстановяването се отбелязва като при
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1641,7 +1653,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Черновата на поръчката е готова за завършване"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1971,10 +1982,6 @@ msgstr "Отстъпки"
 msgid "Enter refund note"
 msgstr "Въведете бележка за възстановяване"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed})"
-msgstr "{entityName}: неуспешно изтриване ({failed})"
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr "Поканата е оттеглена"
@@ -2263,6 +2270,10 @@ msgstr "Класиране по"
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "При обновяване премахни цената за количество {minQuantity}."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "administrators"
+msgstr "Администратори"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
 msgstr "{count, plural, one {Показване на # праг за {variantName}} other {Показване на # прага за {variantName}}}"
@@ -2284,6 +2295,10 @@ msgstr "Планираната задача ще бъде изпълнена"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "New stock location"
 msgstr "Ново складово местоположение"
+
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
+msgid "tax rates"
+msgstr "Данъчни ставки"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2429,6 +2444,10 @@ msgstr "Разпределени"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "Цена на {variantName} в {listName}, от количество {minQuantity}"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "markets"
+msgstr "Пазари"
 
 #~ msgid "Add another option group"
 #~ msgstr "Добавете друга група опции"
@@ -2581,7 +2600,6 @@ msgid "Not placed"
 msgstr "Не е поставено"
 
 #: src/app/common/market-setup/store-market-setup.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -2600,6 +2618,10 @@ msgstr "Ширина"
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "a global admin"
 msgstr "глобален администратор"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "атрибути"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
@@ -3257,6 +3279,10 @@ msgstr "Цените са ориентировъчни"
 msgid "Delete draft order"
 msgstr "Изтриване на чернова на поръчка"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "колекции"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 #~ msgid "Catalog"
@@ -3612,10 +3638,6 @@ msgstr "Изтриването важи за всички магазини."
 msgid "Loading global settings..."
 msgstr "Глобалните настройки се зареждат..."
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
-msgstr "{entityName}: неуспешно изтриване ({failed}): {allErrors}"
-
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Споделяне на проекта"
@@ -3926,7 +3948,6 @@ msgstr "Задайте потребителски полета"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "колекции"
 
@@ -4023,7 +4044,6 @@ msgstr "Адрес за доставка"
 msgid "Transition to {0}"
 msgstr "Преход към {0}"
 
-#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -4340,6 +4360,10 @@ msgstr "Премахната"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
 msgstr "Няма основен ресурс"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "customer groups"
+msgstr "Групи клиенти"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -5299,7 +5323,6 @@ msgstr "Да се изтрие ли този елемент?"
 msgid "Failed to delete the price"
 msgstr "Цената не можа да се изтрие"
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6154,6 +6177,10 @@ msgstr "Неуспешно премахване на държави от зон�
 msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 msgstr "Клиентът ще бъде част от клиентската база на магазина по подразбиране. За да създадете клиент за друга витрина, първо превключете към съответния магазин."
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "промоции"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
@@ -6171,6 +6198,10 @@ msgstr "Вчера"
 
 #~ msgid "Option name"
 #~ msgstr "Име на опцията"
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "roles"
+msgstr "Роли"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Сигурни ли сте, че искате да премахнете {0} {1} от тази зона?"
@@ -6200,10 +6231,6 @@ msgstr "Добавяне на {0} надценка(и)"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Група клиенти"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({count})"
-msgstr "{entityName}: неуспешно изтриване ({count})"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -6577,6 +6604,10 @@ msgstr "Новата парола е потвърдена"
 msgid "These languages will be available for all Stores to use"
 msgstr "Тези езици ще бъдат достъпни за всички магазини"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "групи опции"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Неуспешно изтриване на изглед"
@@ -6584,6 +6615,10 @@ msgstr "Неуспешно изтриване на изглед"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "Цените са изчистени, защото валутата се промени от {previous} на {currencyCode}."
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "Начини на плащане"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6771,7 +6806,6 @@ msgstr "Опашка от задачи"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Черновата на поръчката се създава в този магазин с неговите продукти, цени и клиенти."
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6846,8 +6880,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "Всички администратори губят тази селекция. Цените не се променят."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {count} {entityName}"
-#~ msgstr ""
+msgid "Failed to delete {count} {entityName}"
+msgstr "{entityName}: неуспешно изтриване ({count})"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7072,7 +7106,6 @@ msgstr "Плъзнете, за да пренаредите"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "Вариантът или неговият продукт не е активиран в този магазин или няма цена тук."
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7107,6 +7140,10 @@ msgstr "Не е включен"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Запазена е {saved} цена} other {Запазени са {saved} цени}}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+msgid "product variants"
+msgstr "Варианти на продукта"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7170,7 +7207,6 @@ msgstr "Не е намерено"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "Изберете един или повече магазини, от които да премахнете {count, plural, one {# избран продукт} other {# избрани продукта}}."
 
-#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7318,7 +7354,6 @@ msgstr "{deleted, plural, one {Изтрита е {deleted} складова ло
 msgid "Reorder {label}"
 msgstr "Промяна на позицията на {label}"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7540,6 +7575,10 @@ msgstr "Оферти"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Sold in"
 msgstr "Продава се в"
+
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
+msgid "tax categories"
+msgstr "Данъчни категории"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7849,7 +7888,6 @@ msgstr "Черновата на поръчката е изтрита"
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage}% надценка за цялата листа"
 
-#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8172,7 +8210,6 @@ msgid "Failed to create role"
 msgstr "Неуспешно създаване на роля"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "Начини на плащане"
 
@@ -8199,7 +8236,6 @@ msgstr "Състоянието на изпълнение е актуализир
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8233,7 +8269,6 @@ msgstr "Ротацията на API key е успешна"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8369,8 +8404,11 @@ msgstr "Възстановената сума №{0} е прехвърлена �
 msgid "Failed to update Store"
 msgstr "Неуспешна актуализация на магазина"
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
+msgid "countries"
+msgstr "Държави"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8499,8 +8537,8 @@ msgid "Clear date range"
 msgstr "Изчистване на периода"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-#~ msgid "facet values"
-#~ msgstr "атрибутни стойности"
+msgid "facet values"
+msgstr "атрибутни стойности"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8548,7 +8586,6 @@ msgstr "Няма пазар"
 msgid "Your password is set. Signing you in…"
 msgstr "Паролата е зададена. Влизане в профила…"
 
-#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8763,6 +8800,10 @@ msgstr "не съдържа"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #~ msgid "Successfully created store"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
+msgid "customer pools"
+msgstr "Клиентски бази"
 
 #~ msgid "Option Group"
 #~ msgstr "Група опции"
@@ -9054,8 +9095,8 @@ msgid "Super Admin"
 msgstr "Супер администратор"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-#~ msgid "price lists"
-#~ msgstr ""
+msgid "price lists"
+msgstr "Ценови листи"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Някои ресурси не работят"
@@ -9547,6 +9588,10 @@ msgstr "Търсене на магазини и продавачи"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Премахнати кодове на купони"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "продукти"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
@@ -10271,6 +10316,10 @@ msgstr "Вашата роля не може да провери какво пл�
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "zones"
+msgstr "Зони"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -11553,7 +11602,6 @@ msgstr "Успешно създадена група опции"
 msgid "Reserved"
 msgstr "Резервирано"
 
-#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11782,7 +11830,6 @@ msgstr "Добавяне на ценови листи"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, one {# стойност} other {# стойности}}"
 
-#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Групи клиенти"
@@ -11795,7 +11842,6 @@ msgstr "Групи клиенти"
 msgid "Check for missing prices"
 msgstr "Проверка за липсващи цени"
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12417,6 +12463,10 @@ msgstr "Преизчисляване на данъка и замяна на пл
 msgid "Unlist from Store"
 msgstr "Изваждане от асортимента на магазина"
 
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "stores"
+msgstr "Магазини"
+
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
@@ -12544,7 +12594,6 @@ msgstr "Кодът на пазара по подразбиране на мага
 msgid "Continue"
 msgstr "Продължи"
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13223,10 +13272,6 @@ msgstr "Добавяне на артикул към поръчката..."
 msgid "Buyers pay {amount} incl. tax"
 msgstr "Купувачите плащат {amount} с данъци"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}: изтрити ({deleted})"
-
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Добавете плащане към поръчката"
@@ -13290,8 +13335,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "Страницата, която търсите, не съществува или може да е била преместена."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}"
-#~ msgstr "Неуспешно изтриване на {failed} {entityName}"
+msgid "Failed to delete {failed} {entityName}"
+msgstr "Неуспешно изтриване на {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13455,10 +13500,6 @@ msgstr "Няма зададени роли"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "Няма данъчна зона по подразбиране"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Delete selection ({count})?"
-msgstr "{entityName}: да се изтрият ли избраните елементи ({count})?"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

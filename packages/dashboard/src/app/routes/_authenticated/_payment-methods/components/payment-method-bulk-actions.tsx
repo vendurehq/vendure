@@ -13,7 +13,7 @@ export const DeletePaymentMethodsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deletePaymentMethodsDocument}
-            entityName={t`Payment methods`}
+            entityName={t`payment methods`}
             requiredPermissions={['DeletePaymentMethod']}
             selection={selection}
             selectedRowIds={selectedRowIds}

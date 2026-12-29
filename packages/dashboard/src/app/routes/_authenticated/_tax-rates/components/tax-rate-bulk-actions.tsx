@@ -9,7 +9,7 @@ export const DeleteTaxRatesBulkAction: BulkActionComponent<any> = ({ selection, 
     return (
         <DeleteBulkAction
             mutationDocument={deleteTaxRatesDocument}
-            entityName={t`Tax Rates`}
+            entityName={t`tax rates`}
             requiredPermissions={['DeleteTaxRate']}
             selection={selection}
             selectedRowIds={selectedRowIds}

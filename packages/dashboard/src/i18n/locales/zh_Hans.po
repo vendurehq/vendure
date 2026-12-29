@@ -241,6 +241,10 @@ msgstr "删除项目"
 msgid "Projects"
 msgstr "项目"
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "配送方式"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #~ msgid "New store"
@@ -324,6 +328,10 @@ msgstr "正在复制... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "成功删除"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "sellers"
+msgstr "卖家"
+
 #~ msgid "Remove from current channel"
 #~ msgstr "从当前渠道中删除"
 
@@ -332,8 +340,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "此价目表中没有数量 {minQuantity} 起的价格。买家获得下一个适用的价目表。"
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Delete {count} {entityName}?"
-#~ msgstr ""
+msgid "Delete {count} {entityName}?"
+msgstr "{entityName}：删除所选项（{count}）？"
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -370,6 +378,10 @@ msgstr "类型"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "选择 {0}"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "customers"
+msgstr "客户"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -521,8 +533,8 @@ msgid "You can copy or download the API key only now."
 msgstr "您只能在此时复制或下载 API 密钥。"
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Deleted {deleted} {entityName}"
-#~ msgstr "已删除 {deleted} {entityName}"
+msgid "Deleted {deleted} {entityName}"
+msgstr "已删除 {deleted} {entityName}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -542,7 +554,6 @@ msgid "File Size"
 msgstr "文件大小"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -720,6 +731,10 @@ msgstr "创建管理员失败"
 msgid "No"
 msgstr "否"
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
+msgid "sales channels"
+msgstr "销售渠道"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -734,8 +749,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr "上传图片、视频或文件，开始建立资源库。"
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
-#~ msgstr "删除 {failed} {entityName} 失败：{allErrors}"
+msgid "Failed to delete {failed} {entityName}: {allErrors}"
+msgstr "删除 {failed} {entityName} 失败：{allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -954,7 +969,6 @@ msgid "Choose a Market"
 msgstr "选择市场"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1171,7 +1185,6 @@ msgstr "所有店铺"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr "管理员"
 
@@ -1452,7 +1465,6 @@ msgstr "这会将退款标记为已完成并记录交易 ID，不会向客户付
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1635,7 +1647,6 @@ msgid "Order draft is ready to be completed"
 msgstr "订单草稿已准备就绪可以完成"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1965,10 +1976,6 @@ msgstr "折扣"
 msgid "Enter refund note"
 msgstr "输入退款备注"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed})"
-msgstr "{entityName}：删除失败（{failed}）"
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr "邀请已撤销"
@@ -2257,6 +2264,10 @@ msgstr "排名依据"
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "更新时将移除数量为 {minQuantity} 时的价格。"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "administrators"
+msgstr "管理员"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
 msgstr "{count, plural, other {显示 {variantName} 的 # 个数量阶梯}}"
@@ -2278,6 +2289,10 @@ msgstr "将执行计划任务"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "New stock location"
 msgstr "新库存位置"
+
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
+msgid "tax rates"
+msgstr "税率"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2423,6 +2438,10 @@ msgstr "已分配"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "{variantName} 在 {listName} 中的价格，数量 {minQuantity} 起"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "markets"
+msgstr "市场"
 
 #~ msgid "Add another option group"
 #~ msgstr "添加另一个选项组"
@@ -2575,7 +2594,6 @@ msgid "Not placed"
 msgstr "未放置"
 
 #: src/app/common/market-setup/store-market-setup.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -2594,6 +2612,10 @@ msgstr "宽度"
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "a global admin"
 msgstr "全局管理员"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "属性"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
@@ -3251,6 +3273,10 @@ msgstr "价格为估算值"
 msgid "Delete draft order"
 msgstr "删除草稿订单"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "集合"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 #~ msgid "Catalog"
@@ -3603,10 +3629,6 @@ msgstr "删除适用于所有店铺。"
 msgid "Loading global settings..."
 msgstr "正在加载全局设置..."
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
-msgstr "{entityName}：删除失败（{failed}）：{allErrors}"
-
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "分享项目"
@@ -3917,7 +3939,6 @@ msgstr "设置自定义字段"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "集合"
 
@@ -4014,7 +4035,6 @@ msgstr "配送地址"
 msgid "Transition to {0}"
 msgstr "转换到 {0}"
 
-#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -4328,6 +4348,10 @@ msgstr "已移除"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
 msgstr "无主图资源"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "customer groups"
+msgstr "客户组"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -5287,7 +5311,6 @@ msgstr "删除此项目？"
 msgid "Failed to delete the price"
 msgstr "无法删除价格"
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6139,6 +6162,10 @@ msgstr "从区域移除国家/地区失败"
 msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 msgstr "此客户将加入默认店铺的客户池。若要为其他店铺前台创建客户，请先切换到该店铺。"
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "促销"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
@@ -6156,6 +6183,10 @@ msgstr "昨天"
 
 #~ msgid "Option name"
 #~ msgstr "选项名称"
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "roles"
+msgstr "角色"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "确定要从此区域移除 {0} {1} 吗？"
@@ -6185,10 +6216,6 @@ msgstr "正在添加 {0} 项附加费"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "客户组"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({count})"
-msgstr "{entityName}：删除失败（{count}）"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -6562,6 +6589,10 @@ msgstr "密码重置已验证"
 msgid "These languages will be available for all Stores to use"
 msgstr "所有店铺均可使用这些语言"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "选项组"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "删除视图失败"
@@ -6569,6 +6600,10 @@ msgstr "删除视图失败"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "货币已从 {previous} 更改为 {currencyCode}，已清空输入的价格。"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "支付方式"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6756,7 +6791,6 @@ msgstr "作业队列"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "草稿订单将在此店铺创建，并使用该店铺的商品、价格和客户。"
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6831,8 +6865,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "所有管理员都将失去此选择。价格不变。"
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {count} {entityName}"
-#~ msgstr ""
+msgid "Failed to delete {count} {entityName}"
+msgstr "{entityName}：删除失败（{count}）"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7057,7 +7091,6 @@ msgstr "拖动以重新排序"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "此变体或其商品未在此店铺中启用，或在此没有价格。"
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7092,6 +7125,10 @@ msgstr "不含税"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, other {已保存 {saved} 个价格}}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+msgid "product variants"
+msgstr "产品变体"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7155,7 +7192,6 @@ msgstr "未找到"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "选择一个或多个店铺，将{count, plural, one {选定的 # 个产品} other {选定的 # 个产品}}从中下架。"
 
-#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7303,7 +7339,6 @@ msgstr "{deleted, plural, other {已删除 {deleted} 个库存地点}}"
 msgid "Reorder {label}"
 msgstr "调整 {label} 的顺序"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7525,6 +7560,10 @@ msgstr "上架记录"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Sold in"
 msgstr "销售门店"
+
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
+msgid "tax categories"
+msgstr "税务类别"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7834,7 +7873,6 @@ msgstr "草稿订单已删除"
 msgid "{percentage}% markup list-wide"
 msgstr "整个价目表加价 {percentage}%"
 
-#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8157,7 +8195,6 @@ msgid "Failed to create role"
 msgstr "创建角色失败"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "支付方式"
 
@@ -8184,7 +8221,6 @@ msgstr "履行状态已成功更新"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8218,7 +8254,6 @@ msgstr "API Key 轮换成功"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8354,8 +8389,11 @@ msgstr "退款 #{0} 已转换到 {1}"
 msgid "Failed to update Store"
 msgstr "更新店铺失败"
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
+msgid "countries"
+msgstr "国家"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8484,8 +8522,8 @@ msgid "Clear date range"
 msgstr "清除日期范围"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-#~ msgid "facet values"
-#~ msgstr "属性值"
+msgid "facet values"
+msgstr "属性值"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8533,7 +8571,6 @@ msgstr "无市场"
 msgid "Your password is set. Signing you in…"
 msgstr "密码已设置。正在登录…"
 
-#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8748,6 +8785,10 @@ msgstr "不包含"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #~ msgid "Successfully created store"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
+msgid "customer pools"
+msgstr "客户池"
 
 #~ msgid "Option Group"
 #~ msgstr "选项组"
@@ -9036,8 +9077,8 @@ msgid "Super Admin"
 msgstr "超级管理员"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-#~ msgid "price lists"
-#~ msgstr ""
+msgid "price lists"
+msgstr "价目表"
 
 #~ msgid "Some resources are down"
 #~ msgstr "某些资源已关闭"
@@ -9526,6 +9567,10 @@ msgstr "搜索店铺和卖家"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "已删除优惠券代码"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "商品"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
@@ -10247,6 +10292,10 @@ msgstr "您的角色无法检查买家在此支付的价格。请联系管理此
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "zones"
+msgstr "区域"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -11526,7 +11575,6 @@ msgstr "已成功创建选项组"
 msgid "Reserved"
 msgstr "已预留"
 
-#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11755,7 +11803,6 @@ msgstr "添加价目表"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, other {# 个值}}"
 
-#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "客户组"
@@ -11768,7 +11815,6 @@ msgstr "客户组"
 msgid "Check for missing prices"
 msgstr "检查缺失价格"
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12390,6 +12436,10 @@ msgstr "重新计算税费，替换已支付的税费"
 msgid "Unlist from Store"
 msgstr "从店铺下架"
 
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "stores"
+msgstr "店铺"
+
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
@@ -12517,7 +12567,6 @@ msgstr "店铺默认市场的代码与店铺代码相同。"
 msgid "Continue"
 msgstr "继续"
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13190,10 +13239,6 @@ msgstr "向订单添加商品..."
 msgid "Buyers pay {amount} incl. tax"
 msgstr "买家支付 {amount}（含税）"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}：已删除（{deleted}）"
-
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "向订单添加支付"
@@ -13257,8 +13302,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "您查找的页面不存在或可能已被移动。"
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}"
-#~ msgstr "删除 {failed} {entityName} 失败"
+msgid "Failed to delete {failed} {entityName}"
+msgstr "删除 {failed} {entityName} 失败"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13422,10 +13467,6 @@ msgstr "未分配角色"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "没有默认税务区域"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Delete selection ({count})?"
-msgstr "{entityName}：删除所选项（{count}）？"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

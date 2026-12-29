@@ -241,6 +241,10 @@ msgstr "Șterge proiectul"
 msgid "Projects"
 msgstr "Proiecte"
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "metode de livrare"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #~ msgid "New store"
@@ -324,13 +328,17 @@ msgstr "Se duplică... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "Șters(e) cu succes"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "sellers"
+msgstr "Vânzători"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
 msgstr "Niciun preț de la cantitatea {minQuantity} în această listă. Cumpărătorii primesc următoarea listă aplicabilă."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Delete {count} {entityName}?"
-#~ msgstr ""
+msgid "Delete {count} {entityName}?"
+msgstr "{entityName}: Ștergi selecția ({count})?"
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -367,6 +375,10 @@ msgstr "Tip"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Selectează {0}"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "customers"
+msgstr "Clienți"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -512,8 +524,8 @@ msgid "You can copy or download the API key only now."
 msgstr "Poți copia sau descărca cheia API doar acum."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Deleted {deleted} {entityName}"
-#~ msgstr "{deleted} {entityName} șterse"
+msgid "Deleted {deleted} {entityName}"
+msgstr "{deleted} {entityName} șterse"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -533,7 +545,6 @@ msgid "File Size"
 msgstr "Dimensiunea fișierului"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -705,6 +716,10 @@ msgstr "Nu s-a putut crea administratorul"
 msgid "No"
 msgstr "Nu"
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
+msgid "sales channels"
+msgstr "Canale de vânzări"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -719,8 +734,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr "Încarcă imagini, videoclipuri sau fișiere pentru a începe să îți creezi biblioteca de resurse."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
-#~ msgstr "Nu s-au putut șterge {failed} {entityName}: {allErrors}"
+msgid "Failed to delete {failed} {entityName}: {allErrors}"
+msgstr "Nu s-au putut șterge {failed} {entityName}: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -939,7 +954,6 @@ msgid "Choose a Market"
 msgstr "Alegeți o piață"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1153,7 +1167,6 @@ msgstr "Toate magazinele"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr "Administratori"
 
@@ -1434,7 +1447,6 @@ msgstr "Rambursarea este marcată ca finalizată, iar ID-ul tranzacției este î
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1617,7 +1629,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Ciorna comenzii este gata pentru finalizare"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1947,10 +1958,6 @@ msgstr "Reduceri"
 msgid "Enter refund note"
 msgstr "Introdu notă rambursare"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed})"
-msgstr "{entityName}: Ștergere eșuată ({failed})"
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr "Invitație revocată"
@@ -2239,6 +2246,10 @@ msgstr "Clasificare după"
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "La actualizare se va elimina prețul pentru cantitatea {minQuantity}."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "administrators"
+msgstr "Administratori"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
 msgstr "{count, plural, one {Afișează # prag de cantitate pentru {variantName}} few {Afișează # praguri de cantitate pentru {variantName}} other {Afișează # de praguri de cantitate pentru {variantName}}}"
@@ -2260,6 +2271,10 @@ msgstr "Sarcina planificată va fi executată"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "New stock location"
 msgstr "Locație stoc nouă"
+
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
+msgid "tax rates"
+msgstr "Cote de taxă"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2405,6 +2420,10 @@ msgstr "Alocat"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "Prețul pentru {variantName} în {listName}, de la cantitatea {minQuantity}"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "markets"
+msgstr "Piețe"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a Sales Channel"
@@ -2554,7 +2573,6 @@ msgid "Not placed"
 msgstr "Neplasat"
 
 #: src/app/common/market-setup/store-market-setup.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -2573,6 +2591,10 @@ msgstr "Lățime"
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "a global admin"
 msgstr "un administrator global"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "atribute"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
@@ -3218,6 +3240,10 @@ msgstr "Prețurile sunt estimative"
 msgid "Delete draft order"
 msgstr "Șterge comanda ciornă"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "colecții"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 #~ msgid "Catalog"
@@ -3567,10 +3593,6 @@ msgstr "Ștergerea se aplică tuturor magazinelor."
 msgid "Loading global settings..."
 msgstr "Se încarcă setările globale..."
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
-msgstr "{entityName}: Ștergere eșuată ({failed}): {allErrors}"
-
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Partajează proiectul"
@@ -3875,7 +3897,6 @@ msgstr "Setează câmpuri personalizate"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "colecții"
 
@@ -3972,7 +3993,6 @@ msgstr "Adresă de livrare"
 msgid "Transition to {0}"
 msgstr "Tranziție la {0}"
 
-#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -4279,6 +4299,10 @@ msgstr "Eliminat"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
 msgstr "Nicio resursă principală"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "customer groups"
+msgstr "Grupuri de clienți"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -5238,7 +5262,6 @@ msgstr "Ștergi acest articol?"
 msgid "Failed to delete the price"
 msgstr "Nu s-a putut șterge prețul"
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6077,6 +6100,10 @@ msgstr "Nu s-au putut elimina țările din zonă"
 msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 msgstr "Acest client va face parte din baza de clienți a magazinului implicit. Pentru a crea un client pentru alt magazin online, treci mai întâi la magazinul respectiv."
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "promoții"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
@@ -6091,6 +6118,10 @@ msgstr "Astăzi"
 msgctxt "date-range"
 msgid "Yesterday"
 msgstr "Ieri"
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "roles"
+msgstr "Roluri"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Ești sigur că vrei să elimini {0} {1} din această zonă?"
@@ -6120,10 +6151,6 @@ msgstr "Se adaugă suprataxa ({0})"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Grup de clienți"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({count})"
-msgstr "{entityName}: Ștergere eșuată ({count})"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -6494,6 +6521,10 @@ msgstr "Resetare parolă verificată"
 msgid "These languages will be available for all Stores to use"
 msgstr "Aceste limbi vor fi disponibile pentru toate magazinele"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "grupuri de opțiuni"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Nu s-a putut șterge vizualizarea"
@@ -6501,6 +6532,10 @@ msgstr "Nu s-a putut șterge vizualizarea"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "Prețurile au fost șterse deoarece moneda s-a schimbat din {previous} în {currencyCode}."
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "Metode de Plată"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6688,7 +6723,6 @@ msgstr "Coadă de joburi"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Ciorna comenzii se creează în acest magazin, cu produsele, prețurile și clienții săi."
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6763,8 +6797,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "Toți administratorii pierd această selecție. Prețurile nu se schimbă."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {count} {entityName}"
-#~ msgstr ""
+msgid "Failed to delete {count} {entityName}"
+msgstr "{entityName}: Ștergere eșuată ({count})"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -6989,7 +7023,6 @@ msgstr "Trage pentru a reordona"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "Varianta sau produsul ei nu este activat în acest magazin ori nu are preț aici."
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7024,6 +7057,10 @@ msgstr "Exclusă"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {S-a salvat {saved} preț} few {S-au salvat {saved} prețuri} other {S-au salvat {saved} de prețuri}}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+msgid "product variants"
+msgstr "Variante de produs"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7087,7 +7124,6 @@ msgstr "Nu a fost găsit"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "Selectează unul sau mai multe magazine din care să retragi {count, plural, one {# produs selectat} few {# produse selectate} other {# de produse selectate}}."
 
-#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7235,7 +7271,6 @@ msgstr "{deleted, plural, one {S-a șters {deleted} locație de stoc} few {S-au 
 msgid "Reorder {label}"
 msgstr "Reordonează {label}"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7454,6 +7489,10 @@ msgstr "Listări"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Sold in"
 msgstr "Vândut în"
+
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
+msgid "tax categories"
+msgstr "Categorii de taxă"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7757,7 +7796,6 @@ msgstr "Comandă ciornă ștearsă"
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage}% adaos pe toată lista"
 
-#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8080,7 +8118,6 @@ msgid "Failed to create role"
 msgstr "Nu s-a putut crea rolul"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "Metode de Plată"
 
@@ -8107,7 +8144,6 @@ msgstr "Status livrare actualizat cu succes"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8138,7 +8174,6 @@ msgstr "Cheia API a fost rotită cu succes"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8274,8 +8309,11 @@ msgstr "Rambursarea #{0} a trecut la {1}"
 msgid "Failed to update Store"
 msgstr "Nu s-a putut actualiza magazinul"
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
+msgid "countries"
+msgstr "Țări"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8404,8 +8442,8 @@ msgid "Clear date range"
 msgstr "Șterge intervalul de date"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-#~ msgid "facet values"
-#~ msgstr "valori atribut"
+msgid "facet values"
+msgstr "valori atribut"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8453,7 +8491,6 @@ msgstr "Nicio piață"
 msgid "Your password is set. Signing you in…"
 msgstr "Parola a fost setată. Se efectuează autentificarea…"
 
-#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8659,6 +8696,10 @@ msgstr "nu conține"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #~ msgid "Successfully created store"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
+msgid "customer pools"
+msgstr "Baze de clienți"
 
 #~ msgid "Option Group"
 #~ msgstr "Grup de opțiuni"
@@ -8944,8 +8985,8 @@ msgid "Super Admin"
 msgstr "Super Administrator"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-#~ msgid "price lists"
-#~ msgstr ""
+msgid "price lists"
+msgstr "Liste de prețuri"
 
 #: src/lib/components/shared/country-select.tsx
 msgid "Select countries"
@@ -9425,6 +9466,10 @@ msgstr "Caută magazine și vânzători"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Coduri cupon eliminate"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "produse"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
@@ -10137,6 +10182,10 @@ msgstr "Rolul dvs. nu poate verifica ce plătesc cumpărătorii aici. Cereți un
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "zones"
+msgstr "Zone"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -11392,7 +11441,6 @@ msgstr "Grupul de opțiuni a fost creat cu succes"
 msgid "Reserved"
 msgstr "Rezervat"
 
-#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11621,7 +11669,6 @@ msgstr "Adăugați liste de prețuri"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, one {# valoare} few {# valori} other {# de valori}}"
 
-#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Grupuri de clienți"
@@ -11634,7 +11681,6 @@ msgstr "Grupuri de clienți"
 msgid "Check for missing prices"
 msgstr "Verificați dacă lipsesc prețuri"
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12247,6 +12293,10 @@ msgstr "Recalculează taxa și înlocuiește taxa plătită"
 msgid "Unlist from Store"
 msgstr "Retrage din magazin"
 
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "stores"
+msgstr "Magazine"
+
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
@@ -12374,7 +12424,6 @@ msgstr "Codul pieței implicite a unui magazin este codul magazinului."
 msgid "Continue"
 msgstr "Continuă"
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13041,10 +13090,6 @@ msgstr "Adaugă articol la comandă..."
 msgid "Buyers pay {amount} incl. tax"
 msgstr "Cumpărătorii plătesc {amount} cu taxe"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}: Ștergere finalizată ({deleted})"
-
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Adaugă plată la comandă"
@@ -13108,8 +13153,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "Pagina pe care o cauți nu există sau este posibil să fi fost mutată."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}"
-#~ msgstr "Nu s-au putut șterge {failed} {entityName}"
+msgid "Failed to delete {failed} {entityName}"
+msgstr "Nu s-au putut șterge {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13270,10 +13315,6 @@ msgstr "Niciun rol atribuit"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "Nicio zonă de taxare implicită"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Delete selection ({count})?"
-msgstr "{entityName}: Ștergi selecția ({count})?"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

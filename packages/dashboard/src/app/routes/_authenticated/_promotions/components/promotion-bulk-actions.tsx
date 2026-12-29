@@ -14,7 +14,7 @@ export const DeletePromotionsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deletePromotionsDocument}
-            entityName={t`Promotions`}
+            entityName={t`promotions`}
             requiredPermissions={['DeletePromotion']}
             selection={selection}
             selectedRowIds={selectedRowIds}

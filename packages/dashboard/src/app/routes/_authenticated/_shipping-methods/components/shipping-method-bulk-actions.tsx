@@ -13,7 +13,7 @@ export const DeleteShippingMethodsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deleteShippingMethodsDocument}
-            entityName={t`Shipping Methods`}
+            entityName={t`shipping methods`}
             requiredPermissions={['DeleteShippingMethod']}
             selection={selection}
             selectedRowIds={selectedRowIds}

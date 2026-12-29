@@ -241,6 +241,10 @@ msgstr "Slett prosjekt"
 msgid "Projects"
 msgstr "Prosjekter"
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "fraktmetoder"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #~ msgid "New store"
@@ -324,6 +328,10 @@ msgstr "Dupliserer... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "Slettet"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "sellers"
+msgstr "Selgere"
+
 #~ msgid "Remove from current channel"
 #~ msgstr "Fjern fra gjeldende kanal"
 
@@ -332,8 +340,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "Ingen pris fra antall {minQuantity} i denne listen. Kjøpere får den neste listen som gjelder."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Delete {count} {entityName}?"
-#~ msgstr ""
+msgid "Delete {count} {entityName}?"
+msgstr "{entityName}: Slette valgte oppføringer ({count})?"
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -370,6 +378,10 @@ msgstr "Type"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Velg {0}"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "customers"
+msgstr "Kunder"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -521,8 +533,8 @@ msgid "You can copy or download the API key only now."
 msgstr "Du kan bare kopiere eller laste ned API-nøkkelen nå."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Deleted {deleted} {entityName}"
-#~ msgstr "Slettet {deleted} {entityName}"
+msgid "Deleted {deleted} {entityName}"
+msgstr "Slettet {deleted} {entityName}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -542,7 +554,6 @@ msgid "File Size"
 msgstr "Filstørrelse"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -720,6 +731,10 @@ msgstr "Kunne ikke opprette administrator"
 msgid "No"
 msgstr "Nei"
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
+msgid "sales channels"
+msgstr "Salgskanaler"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -734,8 +749,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr "Last opp bilder, videoer eller filer for å begynne å bygge opp ressursbiblioteket."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
-#~ msgstr "Kunne ikke slette {failed} {entityName}: {allErrors}"
+msgid "Failed to delete {failed} {entityName}: {allErrors}"
+msgstr "Kunne ikke slette {failed} {entityName}: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -954,7 +969,6 @@ msgid "Choose a Market"
 msgstr "Velg et marked"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1171,7 +1185,6 @@ msgstr "Alle butikker"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr "Administratorer"
 
@@ -1452,7 +1465,6 @@ msgstr "Dette markerer refusjonen som gjennomført og lagrer transaksjons-ID-en.
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1635,7 +1647,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Ordreutkastet er klart til å fullføres"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1965,10 +1976,6 @@ msgstr "Rabatter"
 msgid "Enter refund note"
 msgstr "Skriv inn refusjonsnotat"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed})"
-msgstr "{entityName}: Kunne ikke slette ({failed})"
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr "Invitasjonen er trukket tilbake"
@@ -2257,6 +2264,10 @@ msgstr "Rangert etter"
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "Fjern prisen for antall {minQuantity} ved oppdatering."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "administrators"
+msgstr "Administratorer"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
 msgstr "{count, plural, one {Vis # pristrinn for {variantName}} other {Vis # pristrinn for {variantName}}}"
@@ -2278,6 +2289,10 @@ msgstr "Planlagt oppgave vil bli utført"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "New stock location"
 msgstr "Ny lagerlokasjon"
+
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
+msgid "tax rates"
+msgstr "Skattesatser"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2423,6 +2438,10 @@ msgstr "Allokert"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "Pris for {variantName} i {listName}, fra antall {minQuantity}"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "markets"
+msgstr "Markeder"
 
 #~ msgid "Add another option group"
 #~ msgstr "Legg til en annen opsjonsgruppe"
@@ -2575,7 +2594,6 @@ msgid "Not placed"
 msgstr "Ikke plassert"
 
 #: src/app/common/market-setup/store-market-setup.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -2594,6 +2612,10 @@ msgstr "Bredde"
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "a global admin"
 msgstr "en global administrator"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "fasetter"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
@@ -3251,6 +3273,10 @@ msgstr "Prisene er anslag"
 msgid "Delete draft order"
 msgstr "Slett utkastbestilling"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "samlinger"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 #~ msgid "Catalog"
@@ -3603,10 +3629,6 @@ msgstr "Slettingen gjelder alle butikker."
 msgid "Loading global settings..."
 msgstr "Laster globale innstillinger..."
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
-msgstr "{entityName}: Kunne ikke slette ({failed}): {allErrors}"
-
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Del prosjekt"
@@ -3917,7 +3939,6 @@ msgstr "Sett egendefinerte felt"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "samlinger"
 
@@ -4014,7 +4035,6 @@ msgstr "Leveringsadresse"
 msgid "Transition to {0}"
 msgstr "Gå over til {0}"
 
-#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -4328,6 +4348,10 @@ msgstr "Fjernet"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
 msgstr "Ingen fremhevet ressurs"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "customer groups"
+msgstr "Kundegrupper"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -5287,7 +5311,6 @@ msgstr "Slette denne oppføringen?"
 msgid "Failed to delete the price"
 msgstr "Kunne ikke slette prisen"
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6139,6 +6162,10 @@ msgstr "Kunne ikke fjerne land fra sonen"
 msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 msgstr "Denne kunden vil tilhøre standardbutikkens kundeutvalg. Bytt først til en annen butikk hvis du vil opprette en kunde for den nettbutikken."
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "kampanjer"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
@@ -6156,6 +6183,10 @@ msgstr "I går"
 
 #~ msgid "Option name"
 #~ msgstr "Opsjonsnavn"
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "roles"
+msgstr "Roller"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Er du sikker på at du vil fjerne {0} {1} fra denne sonen?"
@@ -6185,10 +6216,6 @@ msgstr "Legger til {0} tillegg"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Kundegruppe"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({count})"
-msgstr "{entityName}: Kunne ikke slette ({count})"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -6562,6 +6589,10 @@ msgstr "Tilbakestilling av passord verifisert"
 msgid "These languages will be available for all Stores to use"
 msgstr "Disse språkene blir tilgjengelige for alle butikkene"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "opsjonsgrupper"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Kunne ikke slette visning"
@@ -6569,6 +6600,10 @@ msgstr "Kunne ikke slette visning"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
 msgstr "Prisene ble fjernet fordi valutaen ble endret fra {previous} til {currencyCode}."
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "Betalingsmetoder"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6756,7 +6791,6 @@ msgstr "Jobbkø"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "Bestillingsutkastet opprettes i denne butikken med butikkens produkter, priser og kunder."
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6831,8 +6865,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "Alle administratorer mister dette utvalget. Prisene endres ikke."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {count} {entityName}"
-#~ msgstr ""
+msgid "Failed to delete {count} {entityName}"
+msgstr "{entityName}: Kunne ikke slette ({count})"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7057,7 +7091,6 @@ msgstr "Dra for å endre rekkefølge"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "Varianten eller produktet er ikke aktivert i denne butikken, eller har ingen pris her."
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7092,6 +7125,10 @@ msgstr "Ikke inkludert"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} pris lagret} other {{saved} priser lagret}}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+msgid "product variants"
+msgstr "Produktvarianter"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7155,7 +7192,6 @@ msgstr "Ikke funnet"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "Velg én eller flere butikker som {count, plural, one {# valgt produkt} other {# valgte produkter}} skal fjernes fra."
 
-#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7303,7 +7339,6 @@ msgstr "{deleted, plural, one {Slettet {deleted} lagerplassering} other {Slettet
 msgid "Reorder {label}"
 msgstr "Endre rekkefølgen på {label}"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7525,6 +7560,10 @@ msgstr "Oppføringer"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Sold in"
 msgstr "Selges i"
+
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
+msgid "tax categories"
+msgstr "Skattekategorier"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7834,7 +7873,6 @@ msgstr "Utkastbestilling slettet"
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage} % påslag på hele listen"
 
-#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8157,7 +8195,6 @@ msgid "Failed to create role"
 msgstr "Kunne ikke opprette rolle"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "Betalingsmetoder"
 
@@ -8184,7 +8221,6 @@ msgstr "Oppfyllelsestilstand oppdatert"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8218,7 +8254,6 @@ msgstr "API-nøkkelen ble rotert"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8354,8 +8389,11 @@ msgstr "Refusjon #{0} endret til {1}"
 msgid "Failed to update Store"
 msgstr "Kunne ikke oppdatere butikken"
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
+msgid "countries"
+msgstr "Land"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8484,8 +8522,8 @@ msgid "Clear date range"
 msgstr "Tøm datoområde"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-#~ msgid "facet values"
-#~ msgstr "fasettverdier"
+msgid "facet values"
+msgstr "fasettverdier"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8533,7 +8571,6 @@ msgstr "Ikke noe marked"
 msgid "Your password is set. Signing you in…"
 msgstr "Passordet er angitt. Logger deg inn…"
 
-#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8748,6 +8785,10 @@ msgstr "inneholder ikke"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #~ msgid "Successfully created store"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
+msgid "customer pools"
+msgstr "Kundeutvalg"
 
 #~ msgid "Option Group"
 #~ msgstr "Opsjonsgruppe"
@@ -9036,8 +9077,8 @@ msgid "Super Admin"
 msgstr "Superadministrator"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-#~ msgid "price lists"
-#~ msgstr ""
+msgid "price lists"
+msgstr "Prislister"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Noen ressurser er nede"
@@ -9526,6 +9567,10 @@ msgstr "Søk etter butikker og selgere"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Kupongkoder fjernet"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "produkter"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
@@ -10247,6 +10292,10 @@ msgstr "Rollen din kan ikke kontrollere hva kjøpere betaler her. Be en administ
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "zones"
+msgstr "Soner"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -11526,7 +11575,6 @@ msgstr "Opsjonsgruppe opprettet"
 msgid "Reserved"
 msgstr "Reservert"
 
-#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11755,7 +11803,6 @@ msgstr "Legg til prislister"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, one {# verdi} other {# verdier}}"
 
-#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Kundegrupper"
@@ -11768,7 +11815,6 @@ msgstr "Kundegrupper"
 msgid "Check for missing prices"
 msgstr "Se etter manglende priser"
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12390,6 +12436,10 @@ msgstr "Beregn avgiften på nytt og erstatt avgiften som ble betalt"
 msgid "Unlist from Store"
 msgstr "Fjern fra butikkens sortiment"
 
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "stores"
+msgstr "Butikker"
+
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
@@ -12517,7 +12567,6 @@ msgstr "Koden for butikkens standardmarked er den samme som butikkens kode."
 msgid "Continue"
 msgstr "Fortsett"
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13190,10 +13239,6 @@ msgstr "Legg til vare i bestillingen..."
 msgid "Buyers pay {amount} incl. tax"
 msgstr "Kjøpere betaler {amount} inkl. avgift"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}: Slettet ({deleted})"
-
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Legg til betaling til bestilling"
@@ -13257,8 +13302,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "Siden du leter etter finnes ikke, eller den kan ha blitt flyttet."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}"
-#~ msgstr "Kunne ikke slette {failed} {entityName}"
+msgid "Failed to delete {failed} {entityName}"
+msgstr "Kunne ikke slette {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13422,10 +13467,6 @@ msgstr "Ingen roller er tildelt"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "Ingen standard avgiftssone"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Delete selection ({count})?"
-msgstr "{entityName}: Slette valgte oppføringer ({count})?"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

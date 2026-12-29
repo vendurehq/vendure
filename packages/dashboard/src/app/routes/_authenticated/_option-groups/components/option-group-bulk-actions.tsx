@@ -13,7 +13,7 @@ export const DeleteOptionGroupsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deleteOptionGroupsDocument}
-            entityName={t`Option Groups`}
+            entityName={t`option groups`}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
             selectedRowIds={selectedRowIds}

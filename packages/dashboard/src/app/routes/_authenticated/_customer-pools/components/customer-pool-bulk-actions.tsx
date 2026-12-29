@@ -10,7 +10,7 @@ export const DeleteCustomerPoolsBulkAction: BulkActionComponent<any> = ({ select
         <DeleteBulkAction
             mutationDocument={deleteCustomerPoolDocument}
             deletesOne={true}
-            entityName={t`Customer pools`}
+            entityName={t`customer pools`}
             requiredPermissions={['DeleteCustomerPool']}
             selection={selection}
             table={table}

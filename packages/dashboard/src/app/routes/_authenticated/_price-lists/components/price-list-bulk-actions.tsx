@@ -10,7 +10,7 @@ export const DeletePriceListsBulkAction: BulkActionComponent<any> = ({ selection
     return (
         <DeleteBulkAction
             mutationDocument={deletePriceListsDocument}
-            entityName={t`Price lists`}
+            entityName={t`price lists`}
             requiredPermissions={['DeletePriceList', 'DeleteCatalog']}
             selection={selection.filter(list => !list.isBase)}
             table={table}

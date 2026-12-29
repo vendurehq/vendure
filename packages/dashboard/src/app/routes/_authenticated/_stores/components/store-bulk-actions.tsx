@@ -12,7 +12,7 @@ export const DeleteStoresBulkAction: BulkActionComponent<any> = ({ selection, ta
         <DeleteBulkAction
             mutationDocument={deleteStoreDocument}
             deletesOne={true}
-            entityName={t`Stores`}
+            entityName={t`stores`}
             description={
                 <Trans>
                     Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are

@@ -122,7 +122,7 @@ export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deleteCollectionsDocument}
-            entityName={t`Collections`}
+            entityName={t`collections`}
             description={<Trans>This also deletes all subcollections.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
             invalidateQueries={['childCollections']}

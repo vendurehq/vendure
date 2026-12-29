@@ -16,7 +16,7 @@ export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, sel
     return (
         <DeleteBulkAction
             mutationDocument={deleteZonesDocument}
-            entityName={t`Zones`}
+            entityName={t`zones`}
             requiredPermissions={['DeleteZone']}
             selection={selection}
             selectedRowIds={selectedRowIds}

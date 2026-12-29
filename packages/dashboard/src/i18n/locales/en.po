@@ -246,8 +246,8 @@ msgid "Projects"
 msgstr "Projects"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
-#~ msgid "shipping methods"
-#~ msgstr "shipping methods"
+msgid "shipping methods"
+msgstr "shipping methods"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -336,6 +336,10 @@ msgstr "Duplicating... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "Deleted successfully"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "sellers"
+msgstr "sellers"
+
 #~ msgid "Remove from current channel"
 #~ msgstr "Remove from current channel"
 
@@ -344,8 +348,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Delete {count} {entityName}?"
-#~ msgstr "Delete {count} {entityName}?"
+msgid "Delete {count} {entityName}?"
+msgstr "Delete {count} {entityName}?"
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -382,6 +386,10 @@ msgstr "Type"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Select {0}"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "customers"
+msgstr "customers"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from channel"
@@ -533,8 +541,8 @@ msgid "You can copy or download the API key only now."
 msgstr "You can copy or download the API key only now."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Deleted {deleted} {entityName}"
-#~ msgstr "Deleted {deleted} {entityName}"
+msgid "Deleted {deleted} {entityName}"
+msgstr "Deleted {deleted} {entityName}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -554,7 +562,6 @@ msgid "File Size"
 msgstr "File Size"
 
 #: src/app/common/role-assignment/scope-picker.tsx
-#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -740,6 +747,10 @@ msgstr "Failed to create administrator"
 msgid "No"
 msgstr "No"
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
+msgid "sales channels"
+msgstr "sales channels"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
@@ -754,8 +765,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr "Upload images, videos, or files to start building your asset library."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
-#~ msgstr "Failed to delete {failed} {entityName}: {allErrors}"
+msgid "Failed to delete {failed} {entityName}: {allErrors}"
+msgstr "Failed to delete {failed} {entityName}: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -974,7 +985,6 @@ msgid "Choose a Market"
 msgstr "Choose a Market"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
-#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1191,7 +1201,6 @@ msgstr "All Stores"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr "Administrators"
 
@@ -1472,7 +1481,6 @@ msgstr "This marks the refund as settled and records the transaction ID. It does
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
-#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1655,7 +1663,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Order draft is ready to be completed"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1989,10 +1996,6 @@ msgstr "Discounts"
 msgid "Enter refund note"
 msgstr "Enter refund note"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed})"
-msgstr "{entityName}: Failed to delete ({failed})"
-
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr "Invite revoked"
@@ -2281,6 +2284,10 @@ msgstr "Ranked by"
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "Remove at quantity {minQuantity} on update."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "administrators"
+msgstr "administrators"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
 msgstr "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
@@ -2302,6 +2309,10 @@ msgstr "Scheduled task will be executed"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "New stock location"
 msgstr "New stock location"
+
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
+msgid "tax rates"
+msgstr "tax rates"
 
 #. placeholder {0}: result.marketCode
 #. placeholder {1}: result.currencyCode
@@ -2447,6 +2458,10 @@ msgstr "Allocated"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
 msgstr "Price of {variantName} in {listName}, from quantity {minQuantity}"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "markets"
+msgstr "markets"
 
 #~ msgid "Add another option group"
 #~ msgstr "Add another option group"
@@ -2599,7 +2614,6 @@ msgid "Not placed"
 msgstr "Not placed"
 
 #: src/app/common/market-setup/store-market-setup.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -2620,8 +2634,8 @@ msgid "a global admin"
 msgstr "a global admin"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-#~ msgid "facets"
-#~ msgstr "facets"
+msgid "facets"
+msgstr "facets"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
@@ -3303,8 +3317,8 @@ msgid "Delete draft order"
 msgstr "Delete draft order"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#~ msgid "collections"
-#~ msgstr "collections"
+msgid "collections"
+msgstr "collections"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -3674,10 +3688,6 @@ msgstr "The deletion applies to every Store."
 msgid "Loading global settings..."
 msgstr "Loading global settings..."
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
-msgstr "{entityName}: Failed to delete ({failed}): {allErrors}"
-
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Share Project"
@@ -3992,7 +4002,6 @@ msgstr "Set custom fields"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "Collections"
 
@@ -4093,7 +4102,6 @@ msgstr "Shipping address"
 msgid "Transition to {0}"
 msgstr "Transition to {0}"
 
-#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -4420,6 +4428,10 @@ msgstr "Removed"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
 msgstr "No featured asset"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "customer groups"
+msgstr "customer groups"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
@@ -5395,7 +5407,6 @@ msgstr "Delete this item?"
 msgid "Failed to delete the price"
 msgstr "Failed to delete the price"
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6256,8 +6267,8 @@ msgid "This customer will belong to the default Store's customer pool. To create
 msgstr "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
-#~ msgid "promotions"
-#~ msgstr "promotions"
+msgid "promotions"
+msgstr "promotions"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -6276,6 +6287,10 @@ msgstr "Yesterday"
 
 #~ msgid "Option name"
 #~ msgstr "Option name"
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "roles"
+msgstr "roles"
 
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Are you sure you want to remove {0} {1} from this zone?"
@@ -6305,10 +6320,6 @@ msgstr "Adding {0} surcharge(s)"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer group"
 msgstr "Customer group"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Failed to delete ({count})"
-msgstr "{entityName}: Failed to delete ({count})"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -6691,8 +6702,8 @@ msgid "These languages will be available for all Stores to use"
 msgstr "These languages will be available for all Stores to use"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-#~ msgid "option groups"
-#~ msgstr "option groups"
+msgid "option groups"
+msgstr "option groups"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
@@ -6703,8 +6714,8 @@ msgid "Prices cleared because the currency changed from {previous} to {currencyC
 msgstr "Prices cleared because the currency changed from {previous} to {currencyCode}."
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
-#~ msgid "payment methods"
-#~ msgstr "payment methods"
+msgid "payment methods"
+msgstr "payment methods"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -6896,7 +6907,6 @@ msgstr "Job Queue"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr "The draft order is created in this Store, with its products, prices and customers."
 
-#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6971,8 +6981,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "Every administrator loses this selection. Prices do not change."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {count} {entityName}"
-#~ msgstr "Failed to delete {count} {entityName}"
+msgid "Failed to delete {count} {entityName}"
+msgstr "Failed to delete {count} {entityName}"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7205,7 +7215,6 @@ msgstr "Drag to reorder"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "The variant or its product is not enabled in this Store, or has no price here."
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7240,6 +7249,10 @@ msgstr "Excluded"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+msgid "product variants"
+msgstr "product variants"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7303,7 +7316,6 @@ msgstr "Not found"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 
-#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7451,7 +7463,6 @@ msgstr "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted 
 msgid "Reorder {label}"
 msgstr "Reorder {label}"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7673,6 +7684,10 @@ msgstr "Listings"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Sold in"
 msgstr "Sold in"
+
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
+msgid "tax categories"
+msgstr "tax categories"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -7982,7 +7997,6 @@ msgstr "Draft order deleted"
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage}% markup list-wide"
 
-#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8313,7 +8327,6 @@ msgid "Failed to create role"
 msgstr "Failed to create role"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "Payment methods"
 
@@ -8340,7 +8353,6 @@ msgstr "Fulfillment state updated successfully"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8374,7 +8386,6 @@ msgstr "API key rotated successfully"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8510,8 +8521,11 @@ msgstr "Refund #{0} transitioned to {1}"
 msgid "Failed to update Store"
 msgstr "Failed to update Store"
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
+msgid "countries"
+msgstr "countries"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8640,8 +8654,8 @@ msgid "Clear date range"
 msgstr "Clear date range"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-#~ msgid "facet values"
-#~ msgstr "facet values"
+msgid "facet values"
+msgstr "facet values"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8693,7 +8707,6 @@ msgstr "No Market"
 msgid "Your password is set. Signing you in…"
 msgstr "Your password is set. Signing you in…"
 
-#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8908,6 +8921,10 @@ msgstr "does not contain"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #~ msgid "Successfully created store"
 #~ msgstr "Successfully created store"
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
+msgid "customer pools"
+msgstr "customer pools"
 
 #~ msgid "Option Group"
 #~ msgstr "Option Group"
@@ -9200,8 +9217,8 @@ msgid "Super Admin"
 msgstr "Super Admin"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-#~ msgid "price lists"
-#~ msgstr "price lists"
+msgid "price lists"
+msgstr "price lists"
 
 #~ msgid "Some resources are down"
 #~ msgstr "Some resources are down"
@@ -9692,8 +9709,8 @@ msgid "Removed coupon codes"
 msgstr "Removed coupon codes"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
-#~ msgid "products"
-#~ msgstr "products"
+msgid "products"
+msgstr "products"
 
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
@@ -10419,6 +10436,10 @@ msgstr "Your role cannot check what buyers pay here. Ask an administrator who ma
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr "Filter channels"
+
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "zones"
+msgstr "zones"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
@@ -11714,7 +11735,6 @@ msgstr "Successfully created option group"
 msgid "Reserved"
 msgstr "Reserved"
 
-#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11947,7 +11967,6 @@ msgstr "Add price lists"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, one {# value} other {# values}}"
 
-#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Customer groups"
@@ -11960,7 +11979,6 @@ msgstr "Customer groups"
 msgid "Check for missing prices"
 msgstr "Check for missing prices"
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12582,6 +12600,10 @@ msgstr "Recalculate tax, replacing the tax that was paid"
 msgid "Unlist from Store"
 msgstr "Unlist from Store"
 
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "stores"
+msgstr "stores"
+
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store…"
@@ -12713,7 +12735,6 @@ msgstr "The code of a Store's default Market is the Store's code."
 msgid "Continue"
 msgstr "Continue"
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13394,10 +13415,6 @@ msgstr "Add item to order..."
 msgid "Buyers pay {amount} incl. tax"
 msgstr "Buyers pay {amount} incl. tax"
 
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Deleted ({deleted})"
-msgstr "{entityName}: Deleted ({deleted})"
-
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Add payment to order"
@@ -13469,8 +13486,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "The page you are looking for does not exist or may have been moved."
 
 #: src/app/common/delete-bulk-action.tsx
-#~ msgid "Failed to delete {failed} {entityName}"
-#~ msgstr "Failed to delete {failed} {entityName}"
+msgid "Failed to delete {failed} {entityName}"
+msgstr "Failed to delete {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13634,10 +13651,6 @@ msgstr "No roles assigned"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "No default tax zone"
-
-#: src/app/common/delete-bulk-action.tsx
-msgid "{entityName}: Delete selection ({count})?"
-msgstr "{entityName}: Delete selection ({count})?"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

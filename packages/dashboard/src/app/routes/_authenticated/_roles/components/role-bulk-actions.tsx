@@ -9,7 +9,7 @@ export const DeleteRolesBulkAction: BulkActionComponent<any> = ({ selection, sel
     return (
         <DeleteBulkAction
             mutationDocument={deleteRolesDocument}
-            entityName={t`Roles`}
+            entityName={t`roles`}
             description={
                 <Trans>Each role is removed from every administrator and API key that has it.</Trans>
             }

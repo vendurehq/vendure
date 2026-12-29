@@ -10,7 +10,7 @@ export const DeleteFacetsBulkAction: BulkActionComponent<any> = ({ selection, se
     return (
         <DeleteBulkAction
             mutationDocument={deleteFacetsDocument}
-            entityName={t`Facets`}
+            entityName={t`facets`}
             requiredPermissions={['DeleteCatalog', 'DeleteFacet']}
             selection={selection}
             selectedRowIds={selectedRowIds}

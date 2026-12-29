@@ -13,7 +13,7 @@ export const DeleteCustomerGroupsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deleteCustomerGroupsDocument}
-            entityName={t`Customer groups`}
+            entityName={t`customer groups`}
             description={
                 <Trans>
                     The customers are kept. Price lists and promotions for a deleted group stop applying to

@@ -36,7 +36,7 @@ export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, 
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductsDocument}
-            entityName={t`Products`}
+            entityName={t`products`}
             description={<Trans>This also deletes the variants, in every Store.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}

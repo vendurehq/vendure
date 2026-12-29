@@ -9,7 +9,7 @@ export const DeleteCountriesBulkAction: BulkActionComponent<any> = ({ selection,
     return (
         <DeleteBulkAction
             mutationDocument={deleteCountriesDocument}
-            entityName={t`Countries`}
+            entityName={t`countries`}
             requiredPermissions={['DeleteCountry']}
             invalidateQueries={['availableCountries']}
             selection={selection}

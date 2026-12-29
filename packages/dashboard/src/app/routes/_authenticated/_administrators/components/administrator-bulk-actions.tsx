@@ -13,7 +13,7 @@ export const DeleteAdministratorsBulkAction: BulkActionComponent<any> = ({
     return (
         <DeleteBulkAction
             mutationDocument={deleteAdministratorsDocument}
-            entityName={t`Administrators`}
+            entityName={t`administrators`}
             description={<Trans>API keys that a deleted administrator created keep working.</Trans>}
             requiredPermissions={['DeleteAdministrator']}
             selection={selection}

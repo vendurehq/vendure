@@ -103,11 +103,11 @@ async function deleteRows(deletesOne: boolean, description?: ReactNode) {
 // OSS-2005 — 24 lists share DeleteBulkAction. A list with a scope of its own, such as the customer
 // pools' global one, deletes in that scope, and every other list as before.
 describe('DeleteBulkAction', () => {
-    it('keeps the entity label separate from the count in the confirmation and result', async () => {
+    it('uses the count and entity name in English delete messages', async () => {
         await deleteRows(true);
 
-        expect(container.querySelector('strong')?.textContent).toBe('things: Delete selection (2)?');
-        expect(toast.success).toHaveBeenCalledWith('things: Deleted (2)', expect.anything());
+        expect(container.querySelector('strong')?.textContent).toBe('Delete 2 things?');
+        expect(toast.success).toHaveBeenCalledWith('Deleted 2 things', expect.anything());
     });
 
     it("sends each delete in the page's scope inside a LocalScopeProvider", async () => {

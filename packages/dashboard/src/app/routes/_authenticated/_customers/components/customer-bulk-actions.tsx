@@ -9,7 +9,7 @@ export const DeleteCustomersBulkAction: BulkActionComponent<any> = ({ selection,
     return (
         <DeleteBulkAction
             mutationDocument={deleteCustomersDocument}
-            entityName={t`Customers`}
+            entityName={t`customers`}
             description={
                 <Trans>Customers that other Stores also use might be removed from this Store only.</Trans>
             }
