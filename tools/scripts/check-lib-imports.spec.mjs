@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -46,6 +46,16 @@ test('refuses a file with a violation', () => {
         assert.equal(status, 1, output);
         assert.match(output, new RegExp(path.basename(file)));
     }
+});
+
+test('refuses a file with a violation when its path contains a symbolic link', () => {
+    const link = path.join(root, 'link');
+    symlinkSync(root, link, 'junction');
+    const file = path.join(link, lib, 'hooks/use-bad.ts');
+    const { status, stdout } = spawnSync(process.execPath, [script, file], { cwd: root, encoding: 'utf8' });
+
+    assert.equal(status, 1, stdout);
+    assert.match(stdout, /use-bad\.ts/);
 });
 
 test('does not apply the hooks rule to a spec file', () => {

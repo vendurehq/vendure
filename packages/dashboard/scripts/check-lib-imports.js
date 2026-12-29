@@ -41,8 +41,10 @@ const CONTEXT_PATTERN_ALLOWLIST = [
 
 // With file arguments, as lint-staged passes them, each rule checks only those files.
 // Without arguments, each rule checks all the files in its scope.
-const requestedFiles = new Set(process.argv.slice(2).map(file => path.resolve(file)));
-const onlyRequested = files => (requestedFiles.size ? files.filter(file => requestedFiles.has(file)) : files);
+// Real paths, because an argument can have another form than the scanned path, for example through a symbolic link.
+const requestedFiles = new Set(process.argv.slice(2).map(file => fs.realpathSync.native(file)));
+const onlyRequested = files =>
+    requestedFiles.size ? files.filter(file => requestedFiles.has(fs.realpathSync.native(file))) : files;
 
 function findHookFiles(dir) {
     const files = [];
