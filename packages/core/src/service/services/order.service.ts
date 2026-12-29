@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import {
     AddPaymentToOrderResult,
     ApplyCouponCodeResult,
+    CreateCustomerInput,
     CurrencyCode,
     PaymentInput,
     PaymentMethodQuote,
@@ -102,6 +103,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 import { Session } from '../../entity/session/session.entity';
+import { SettingsStoreEntry } from '../../entity/settings-store-entry/settings-store-entry.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
@@ -116,6 +118,12 @@ import { RefundEvent } from '../../event-bus/events/refund-event';
 import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-transition-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
+import {
+    createGuestCustomer,
+    GUEST_CUSTOMER_DETAILS_KEY,
+    GuestCustomerDetails,
+    mergeGuestCustomerDetails,
+} from '../helpers/guest-customer/guest-customer';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions, OrderCalculator } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
@@ -2339,6 +2347,10 @@ export class OrderService implements OnApplicationBootstrap {
     /**
      * @description
      * Associates a Customer with the Order.
+     *
+     * This method does not know which details were entered in a guest checkout. If your plugin calls it
+     * in its own mutation, instead of the `setCustomerForOrder` mutation, the Shop API returns the
+     * `customer` of the Order to an anonymous session with an empty `firstName` and `lastName`.
      */
     async addCustomerToOrder(
         ctx: RequestContext,
@@ -2367,6 +2379,100 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         return updatedOrder;
+    }
+
+    /**
+     * Stores the customer details entered in a guest checkout, so that the Shop API returns them as the
+     * `customer` of the Order. Call it after `addCustomerToOrder()`.
+     *
+     * @internal
+     */
+    async setGuestCustomerDetails(
+        ctx: RequestContext,
+        order: Order,
+        input: CreateCustomerInput,
+    ): Promise<void> {
+        const customerId = order.customer?.id ?? order.customerId;
+        if (!customerId) {
+            return;
+        }
+        const value = mergeGuestCustomerDetails(
+            await this.findGuestCustomerDetails(ctx, order.id, customerId),
+            customerId,
+            input,
+            this.configService.customFields.Customer,
+        );
+        // An upsert, because two requests can store the first details of the same Order. The entity is
+        // not updated, because MySQL returns no id for a row which already has these values.
+        await this.connection
+            .getRepository(ctx, SettingsStoreEntry)
+            .createQueryBuilder()
+            .insert()
+            .values(
+                new SettingsStoreEntry({ key: GUEST_CUSTOMER_DETAILS_KEY, scope: String(order.id), value }),
+            )
+            .orUpdate(['value'], ['key', 'scope'])
+            .updateEntity(false)
+            .execute();
+    }
+
+    /**
+     * Returns the Customer of the Order as the API of the RequestContext may read it. An anonymous
+     * session of the Shop API gets the details entered in the guest checkout. If there are none, it
+     * gets the id, empty names, and the email address if the Customer has no User.
+     *
+     * @internal
+     */
+    async getOrderCustomer(ctx: RequestContext, order: Order): Promise<Customer | null | undefined> {
+        const customerId = order.customer?.id ?? order.customerId;
+        if (ctx.apiType === 'shop' && !ctx.activeUserId && customerId) {
+            // A seller Order has the details of the Order which the guest placed
+            const details = await this.findGuestCustomerDetails(
+                ctx,
+                order.aggregateOrderId ?? order.id,
+                customerId,
+            );
+            return createGuestCustomer(
+                order,
+                details ?? {
+                    customerId,
+                    emailAddress: await this.getEmailAddressWithoutUser(ctx, order, customerId),
+                    firstName: '',
+                    lastName: '',
+                },
+                this.configService.customFields.Customer,
+            );
+        }
+        if (order.customer) {
+            return order.customer;
+        }
+        if (order.customerId) {
+            return this.customerService.findOne(ctx, order.customerId);
+        }
+    }
+
+    private async findGuestCustomerDetails(
+        ctx: RequestContext,
+        orderId: ID,
+        customerId: ID,
+    ): Promise<GuestCustomerDetails | undefined> {
+        const entry = await this.connection.getRepository(ctx, SettingsStoreEntry).findOne({
+            where: { key: GUEST_CUSTOMER_DETAILS_KEY, scope: String(orderId) },
+        });
+        const details: GuestCustomerDetails | undefined = entry?.value;
+        return details && idsAreEqual(details.customerId, customerId) ? details : undefined;
+    }
+
+    private async getEmailAddressWithoutUser(
+        ctx: RequestContext,
+        order: Order,
+        customerId: ID,
+    ): Promise<string> {
+        const customer =
+            order.customer?.user !== undefined
+                ? order.customer
+                : await this.customerService.findOne(ctx, customerId, ['user']);
+        return customer && !customer.user ? customer.emailAddress : '';
     }
 
     /**
@@ -2441,6 +2547,9 @@ export class OrderService implements OnApplicationBootstrap {
         }
         const deletedOrder = new Order(orderToDelete);
         await this.connection.getRepository(ctx, Order).delete(orderToDelete.id);
+        await this.connection
+            .getRepository(ctx, SettingsStoreEntry)
+            .delete({ key: GUEST_CUSTOMER_DETAILS_KEY, scope: String(deletedOrder.id) });
         await this.eventBus.publish(new OrderEvent(ctx, deletedOrder, 'deleted'));
     }
 

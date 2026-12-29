@@ -20,6 +20,7 @@ import {
 import { Logger } from '../../config/logger/vendure-logger';
 import { Region } from '../../entity/region/region.entity';
 import { getPluginAPIExtensions } from '../../plugin/plugin-metadata';
+import { GuestCustomer } from '../../service/helpers/guest-customer/guest-customer';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
 import { ApiType } from '../common/get-api-type';
 import { normalizeStructCustomFieldValue } from '../common/normalize-struct-custom-field-value';
@@ -238,7 +239,11 @@ function generateCustomFieldResolvers(
                 }
                 // Both keys are internal. They are non-enumerable, so field resolvers can read them
                 // but the `JSON` scalar leaves them out of the response.
-                Object.defineProperty(result, ENTITY_ID_KEY, { value: source.id, enumerable: false });
+                Object.defineProperty(result, ENTITY_ID_KEY, {
+                    // Without the id, the relations of the Customer record are not loaded
+                    value: source instanceof GuestCustomer ? undefined : source.id,
+                    enumerable: false,
+                });
                 // Retain the owning entity so that field resolvers (e.g. secret-field redaction) can
                 // pass the real VendureEntity to strategies, rather than this customFields wrapper.
                 Object.defineProperty(result, ENTITY_KEY, { value: source, enumerable: false });
