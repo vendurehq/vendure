@@ -87,6 +87,10 @@ export class I18nService implements OnModuleInit, ConfigurableOperationTranslato
                     loadPath: path.join(__dirname, 'messages/{{lng}}.json'),
                     jsonIndent: 2,
                 },
+                i18nFormat: {
+                    // `Intl` accepts only a hyphen in a language code (`pt-BR`), and Vendure uses an underscore
+                    parseLngForICU: (lng: string) => lng.replace(/_/g, '-'),
+                },
             });
     }
 
