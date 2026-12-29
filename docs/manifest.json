@@ -6833,25 +6833,25 @@
                   "title": "Page",
                   "slug": "page",
                   "file": "docs/reference/dashboard/page-layout/page.mdx",
-                  "lastModified": "2026-12-17T22:09:56+01:00"
+                  "lastModified": "2026-12-29T16:03:49Z"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-17T22:09:56+01:00"
+                  "lastModified": "2026-12-29T16:03:49Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-17T22:09:56+01:00"
+                  "lastModified": "2026-12-29T16:03:49Z"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-12-17T22:09:56+01:00"
+                  "lastModified": "2026-12-29T16:03:49Z"
                 },
                 {
                   "title": "UsePageBlock",
@@ -6860,7 +6860,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-12-17T22:09:56+01:00"
+              "lastModified": "2026-12-29T16:03:49Z"
             },
             {
               "title": "Providers",
