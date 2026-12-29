@@ -2123,6 +2123,18 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
+                  "title": "GuestCustomer",
+                  "slug": "guest-customer",
+                  "file": "docs/reference/typescript-api/entities/guest-customer.mdx",
+                  "lastModified": "2026-12-29T19:29:14Z"
+                },
+                {
+                  "title": "GuestCustomerDetails",
+                  "slug": "guest-customer-details",
+                  "file": "docs/reference/typescript-api/entities/guest-customer-details.mdx",
+                  "lastModified": "2026-12-29T19:29:14Z"
+                },
+                {
                   "title": "HistoryEntry",
                   "slug": "history-entry",
                   "file": "docs/reference/typescript-api/entities/history-entry.mdx",
@@ -2150,7 +2162,7 @@
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-12-21T22:26:48Z"
+                  "lastModified": "2026-12-29T19:29:14Z"
                 },
                 {
                   "title": "OrderableAsset",
@@ -4766,7 +4778,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-29T13:43:08Z"
+                  "lastModified": "2026-12-29T19:29:14Z"
                 },
                 {
                   "title": "OrderTestingService",
