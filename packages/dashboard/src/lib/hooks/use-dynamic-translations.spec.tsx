@@ -1,5 +1,7 @@
+import { createCompiledCatalog, getCatalogs } from '@lingui/cli/api';
 import { type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
@@ -8,11 +10,11 @@ import { useDynamicTranslations } from './use-dynamic-translations.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// The real catalogs: `de` translates "Sales Channel" but not "Store", whose msgstr is empty
+// Load the shipped catalogs through Vite for the translated field names.
 const catalogs = import.meta.glob<{ messages: Messages }>('../../i18n/locales/{en,de}.po');
 
-async function fieldNamesIn(locale: 'en' | 'de', fieldIds: string[]) {
-    const { messages } = await catalogs[`../../i18n/locales/${locale}.po`]();
+async function fieldNamesIn(locale: 'en' | 'de', fieldIds: string[], fixture?: Messages) {
+    const messages = fixture ?? (await catalogs[`../../i18n/locales/${locale}.po`]()).messages;
     const i18n = setupI18n();
     i18n.loadAndActivate({ locale, messages });
     let names: string[] = [];
@@ -37,11 +39,31 @@ async function fieldNamesIn(locale: 'en' | 'de', fieldIds: string[]) {
 describe('getTranslatedFieldName()', () => {
     it('names a field by its catalog entry', async () => {
         expect(await fieldNamesIn('en', ['storeId', 'salesChannelId'])).toEqual(['Store', 'Sales Channel']);
-        expect(await fieldNamesIn('de', ['salesChannelId'])).toEqual(['Vertriebskanal']);
+        expect(await fieldNamesIn('de', ['storeId', 'salesChannelId'])).toEqual(['Shop', 'Vertriebskanal']);
     });
 
     it('names a field by the English text when the locale has no translation', async () => {
-        expect(await fieldNamesIn('de', ['storeId'])).toEqual(['Store']);
+        // Vite only compiles catalogs at the configured path. Use the same compiler with a test catalog.
+        const root = join(__dirname, '../../..');
+        const { default: config } = await import('../../../lingui.config.js');
+        const [catalog] = await getCatalogs({
+            ...config,
+            rootDir: root,
+            catalogs: [
+                {
+                    ...config.catalogs[0],
+                    path: join(root, 'vite/tests/fixtures-field-names/{locale}'),
+                },
+            ],
+        });
+        const { messages, missing } = await catalog.getTranslations('de', {
+            sourceLocale: config.sourceLocale,
+            fallbackLocales: config.fallbackLocales ?? {},
+        });
+        expect(missing.map(message => message.id)).toEqual(['fieldName.storeId']);
+        const { source, errors } = createCompiledCatalog('de', messages, { namespace: 'json' });
+        expect(errors).toEqual([]);
+        expect(await fieldNamesIn('de', ['storeId'], JSON.parse(source).messages)).toEqual(['Store']);
     });
 
     it('names a field without a catalog entry by its id in words', async () => {
