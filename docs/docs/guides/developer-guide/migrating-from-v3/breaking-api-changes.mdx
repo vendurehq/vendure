@@ -993,6 +993,8 @@ These APIs were deprecated during v3 or earlier and are removed in v4. Each has 
 
 `Refund.items`, `Refund.shipping` and `Refund.adjustment` are kept for Refunds created before v4.0, and are 0 for Refunds created since. Plugin code which computes from them, such as `refund.items`, gets 0 and no error: use `refund.total`, and `refund.lines` for the OrderLines and quantities. In `modifyOrder`, a refund without an `amount` still refunds the whole difference in the order total, and still draws on the Order's other Payments if the selected one does not cover it.
 
+`modifyOrder` throws an error when the `paymentId` of a refund is not a Payment of the Order, also in a dry run and when the total does not go down. In v3 such a refund was ignored without an error.
+
 ## Next steps
 
 - Preview and run the database migration: see [Database migration](/developer-guide/migrating-from-v3/database-migration).

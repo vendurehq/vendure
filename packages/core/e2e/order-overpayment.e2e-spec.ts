@@ -804,6 +804,21 @@ describe('Order paid with more than its total', () => {
         });
 
         describe('to an order in ArrangingAdditionalPayment', () => {
+            async function addSurcharge(id: string, price: number) {
+                await transition(id, 'Modifying');
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId: id,
+                        surcharges: [
+                            { description: 'Express service', price, priceIncludesTax: true, taxRate: 0 },
+                        ],
+                    },
+                });
+                expect(modifyOrder).toMatchObject({ id });
+                await transition(id, 'ArrangingAdditionalPayment');
+            }
+
             async function transition(id: string, state: string) {
                 const result = await adminClient.query(adminTransitionToStateDocument, { id, state });
                 expect(result.transitionOrderToState).toMatchObject({ state });
@@ -857,6 +872,70 @@ describe('Order paid with more than its total', () => {
                     [{ total: amount, state: 'Settled', reason: 'Cancelled' }],
                 ]);
             });
+
+            it('asks to settle the pending refund of the overpayment first', async () => {
+                const id = await startGuestOrder(shopClient, 'T_1', 3);
+                const paid = (await getTotal()) - 100;
+                await pay({ amount: paid, refund: 'later' });
+                const excess = paid - (await changeQuantity(1));
+                await pay();
+                expect((await getOrder(id)).payments?.[0].refunds).toEqual([refund(excess, 'Pending')]);
+                await addSurcharge(id, excess + 500);
+
+                await expect(addManualPayment(id)).rejects.toThrow('has a pending refund, settle it first');
+
+                expect((await getOrder(id)).payments).toHaveLength(1);
+                const pending = await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(Refund)
+                    .findOneByOrFail({ payment: { order: { id: +id.replace('T_', '') } } });
+                await adminClient.query(settleRefundDocument, {
+                    input: { id: `T_${pending.id}`, transactionId: 'by-hand' },
+                });
+                await addManualPayment(id);
+                expect((await getOrder(id)).payments?.map(p => p.amount)).toEqual([paid, excess + 500]);
+            });
+
+            it('asks to refund the overpayment first when its refund did not start', async () => {
+                const id = await startGuestOrder(shopClient, 'T_1', 3);
+                const paid = (await getTotal()) - 100;
+                await pay({ amount: paid });
+                const excess = paid - (await changeQuantity(1));
+                const run = vi
+                    .spyOn(server.app.get<OverpaymentRefunderType>(OverpaymentRefunder), 'refundOverpayment')
+                    .mockResolvedValue(undefined);
+                await pay();
+                const { payments } = await getOrder(id);
+                run.mockRestore();
+                await addSurcharge(id, excess + 500);
+
+                await expect(addManualPayment(id)).rejects.toThrow('has a pending refund, settle it first');
+
+                await adminClient.query(refundOrderDocument, {
+                    input: { paymentId: payments?.[0].id as string, amount: excess, reason: 'By hand' },
+                });
+                await addManualPayment(id);
+                await transition(id, 'PaymentSettled');
+                const order = await getOrder(id);
+                expect(order.payments?.map(p => p.amount)).toEqual([paid, excess + 500]);
+                expect(order.payments?.[0].refunds.map(r => r.total)).toEqual([excess]);
+            });
+
+            it('keeps the internal error when the difference is not an overpayment', async () => {
+                const id = await startGuestOrder(shopClient, 'T_1', 1);
+                await pay();
+                await addSurcharge(id, 500);
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                // The customer pays a part of the modification
+                await server.app.get(TransactionalConnection).withTransaction(ctx, txCtx =>
+                    server.app.get(OrderService).addPaymentToOrder(txCtx, +id.replace('T_', ''), {
+                        method: testMethod.code,
+                        metadata: { amount: 200 },
+                    }),
+                );
+
+                await expect(addManualPayment(id)).rejects.toThrow('should equal the unsettled');
+            });
         });
     });
 
@@ -870,6 +949,14 @@ describe('Order paid with more than its total', () => {
 
         const getRefunder = () => server.app.get<OverpaymentRefunderType>(OverpaymentRefunder);
         const refundOverpayment = () => getRefunder().refundOverpayment(+id.replace('T_', ''));
+
+        async function getRecord() {
+            const [payment] = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Payment)
+                .findBy({ order: { id: +id.replace('T_', '') } });
+            return payment.metadata.vendureOverpaidAmount;
+        }
 
         it('refunds once when the job runs twice', async () => {
             const total = await changeQuantity(1);
@@ -1034,6 +1121,77 @@ describe('Order paid with more than its total', () => {
                 expect(order.payments?.[0].refunds).toEqual([]);
             });
             add.mockRestore();
+        });
+
+        it('adds no job for an excess that is already refunded', async () => {
+            await changeQuantity(1);
+            await pay();
+            await getOrder(id);
+            const add = vi.spyOn((getRefunder() as any).jobQueue, 'add');
+
+            for (const state of ['Modifying', 'PaymentSettled']) {
+                await adminClient.query(adminTransitionToStateDocument, { id, state });
+            }
+
+            const order = await getOrder(id);
+            expect(order.state).toBe('PaymentSettled');
+            expect(add).not.toHaveBeenCalled();
+            expect(order.history.items).toEqual([]);
+            add.mockRestore();
+        });
+
+        it('closes the excess when staff refunded more than that', async () => {
+            const total = await changeQuantity(1);
+            const run = vi.spyOn(getRefunder(), 'refundOverpayment').mockResolvedValue(undefined);
+            await pay();
+            const { payments } = await getOrder(id);
+            run.mockRestore();
+            const { id: paymentId, amount: paid } = payments?.[0] as { id: string; amount: number };
+            await adminClient.query(refundOrderDocument, {
+                input: { paymentId, amount: paid - total + 100, reason: 'By hand' },
+            });
+
+            await refundOverpayment();
+
+            expect(await getRecord()).toBe(0);
+        });
+
+        it('keeps the excess open while a payment is not captured', async () => {
+            id = await startGuestOrder(shopClient, 'T_1', 3);
+            await pay({ amount: (await getTotal()) - 100, authorize: true });
+            await changeQuantity(1);
+            await pay();
+            const record = await getRecord();
+            expect(record).toBeGreaterThan(0);
+            // A custom process can leave PaymentAuthorized before the capture
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .update(+id.replace('T_', ''), { state: 'PartiallyShipped' });
+
+            await refundOverpayment();
+
+            expect(await getRecord()).toBe(record);
+        });
+
+        it('tries again without a note when the order cannot be read to cancel a payment', async () => {
+            await pay({ amount: 60, authorize: true });
+            await changeQuantity(1);
+            const run = vi.spyOn(getRefunder(), 'refundOverpayment').mockResolvedValue(undefined);
+            await pay();
+            await getOrder(id);
+            run.mockRestore();
+            const read = vi
+                .spyOn(getRefunder() as any, 'getLockedOrder')
+                .mockRejectedValueOnce(new Error('Lock timeout'));
+
+            await expect(refundOverpayment()).rejects.toThrow('Lock timeout');
+            read.mockRestore();
+            await refundOverpayment();
+
+            const order = await getOrder(id);
+            expect(order.payments?.map(p => p.state)).toEqual(['Settled', 'Cancelled']);
+            expect(order.history.items).toEqual([]);
         });
 
         it('refunds only what a refund by hand left', async () => {

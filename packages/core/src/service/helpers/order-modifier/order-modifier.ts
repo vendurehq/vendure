@@ -1132,6 +1132,11 @@ export class OrderModifier {
             : input.refund
               ? [input.refund]
               : [];
+        // Refused before anything is written, also when the total is not lowered
+        const existingPayments = refundInputArray.length ? await this.getOrderPayments(ctx, order.id) : [];
+        for (const { paymentId } of refundInputArray) {
+            this.getPaymentOfOrderOrThrow(existingPayments, paymentId);
+        }
         const run: ModificationRun = {
             ctx,
             // Saleable stock is judged in the Order's Store, not the Administrator's, and the lock
@@ -1468,7 +1473,11 @@ export class OrderModifier {
                     }
                     orderLine.quantity = quantity;
                     writeOrderLineSnapshot(orderLine, structuredClone(kept));
-                    if (!customFields) {
+                    if (customFields) {
+                        // The cancellation published only `cancelled`, before the custom fields changed
+                        await this.connection.getRepository(ctx, OrderLine).save(orderLine);
+                        await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'updated'));
+                    } else {
                         keptLines.push(kept);
                     }
                 } else {
@@ -1733,24 +1742,20 @@ export class OrderModifier {
 
             for (const refundInput of refunds) {
                 const existingPayments = await this.getOrderPayments(ctx, order.id);
-                const payment = existingPayments.find(p => idsAreEqual(p.id, refundInput.paymentId));
-                if (payment) {
-                    // A refund given without an amount refunds the whole difference, drawing on the
-                    // Order's other Payments if this one does not cover it.
-                    const total =
-                        refundInput === primaryRefund && refundInput.amount == null
-                            ? Math.abs(delta)
-                            : undefined;
-                    const refund = await this.paymentService.createRefund(ctx, refundInput, order, payment, {
-                        total,
-                    });
-                    if (!isGraphQlErrorResult(refund)) {
-                        if (idsAreEqual(payment.id, primaryRefund.paymentId)) {
-                            modification.refund = refund;
-                        }
-                    } else {
-                        throw new InternalServerError(refund.message);
+                const payment = this.getPaymentOfOrderOrThrow(existingPayments, refundInput.paymentId);
+                // A refund given without an amount refunds the whole difference, drawing on the
+                // Order's other Payments if this one does not cover it.
+                const total =
+                    refundInput === primaryRefund && refundInput.amount == null ? Math.abs(delta) : undefined;
+                const refund = await this.paymentService.createRefund(ctx, refundInput, order, payment, {
+                    total,
+                });
+                if (!isGraphQlErrorResult(refund)) {
+                    if (idsAreEqual(payment.id, primaryRefund.paymentId)) {
+                        modification.refund = refund;
                     }
+                } else {
+                    throw new InternalServerError(refund.message);
                 }
             }
         }
@@ -1927,6 +1932,14 @@ export class OrderModifier {
                 order: { id: orderId } as any,
             },
         });
+    }
+
+    private getPaymentOfOrderOrThrow(payments: Payment[], paymentId: ID): Payment {
+        const payment = payments.find(p => idsAreEqual(p.id, paymentId));
+        if (!payment) {
+            throw new UserInputError('error.refund-payment-not-on-order', { paymentId: String(paymentId) });
+        }
+        return payment;
     }
 
     private async customFieldsAreEqual(

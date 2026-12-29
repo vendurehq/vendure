@@ -32,6 +32,7 @@ import {
     getSettledExcess,
     hasFailedOverpaymentRefund,
     isOverpaymentRefund,
+    isUncapturedPayment,
     OVERPAID_AMOUNT_KEY,
     OVERPAYMENT_REFUND_METADATA,
     OVERPAYMENT_REFUND_REASON,
@@ -89,7 +90,7 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
                     event =>
                         // The job skips an Order which staff are changing, so it runs again after that
                         (event.toState === 'PaymentSettled' || isBeingChanged(event.fromState)) &&
-                        0 < getRecordedOverpayment(event.order),
+                        getRefundedOverpayment(event.order) < getRecordedOverpayment(event.order),
                 ),
             )
             .subscribe(event => this.addJob(event.ctx, event.order));
@@ -149,8 +150,8 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
             }
             const overpayment = getOverpaymentToRefund(order);
             if (overpayment <= 0) {
-                if (getSettledExcess(order) < 0) {
-                    // A Payment is not captured yet, so the excess can still come
+                if (getSettledExcess(order) < 0 && order.payments.some(isUncapturedPayment)) {
+                    // The excess can still come with the capture
                     return;
                 }
                 await this.closeRecordedOverpayment(txCtx, order);
@@ -276,6 +277,7 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
             .getRepository(ctx, Payment)
             .find({ where: { order: { id: orderId }, state: 'Authorized' } });
         for (const { id, method } of authorized) {
+            let isUnneeded = false;
             try {
                 await this.connection.withTransaction(ctx, async txCtx => {
                     const order = await this.getLockedOrder(txCtx, orderId);
@@ -284,6 +286,7 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
                     if (!order || payment?.state !== 'Authorized' || getSettledExcess(order) < 0) {
                         return;
                     }
+                    isUnneeded = true;
                     // Without that function, the Payment would be `Cancelled` while the hold stays
                     if (!(await this.paymentService.canCancelWithHandler(txCtx, order, payment))) {
                         await this.addCancelFailedNote(txCtx, orderId, method);
@@ -299,6 +302,10 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
                 });
             } catch (e: unknown) {
                 this.logError(`Could not cancel the Payment ${id} of the Order ${orderId}`, e);
+                if (!isUnneeded) {
+                    // The Order could not be read, so the job tries again
+                    throw e;
+                }
                 const reason = e instanceof Error ? e.message : String(e);
                 await this.addCancelFailedNote(ctx, orderId, method, reason);
             }
@@ -309,7 +316,7 @@ export class OverpaymentRefunder implements OnModuleInit, OnApplicationBootstrap
         const note =
             `The authorized payment "${method}" is not needed, because the other payments cover the total ` +
             `of this order, but it could not be cancelled${reason ? `: "${reason}"` : ''}. Cancel it by hand at the payment provider, and then cancel the payment of this order.`;
-        // The job runs again each time the Order returns to PaymentSettled
+        // The job can run more than once, for example after an error or when a refund fails later
         const notes = await this.connection
             .getRepository(ctx, OrderHistoryEntry)
             .find({ where: { order: { id: orderId }, type: HistoryEntryType.ORDER_NOTE } });

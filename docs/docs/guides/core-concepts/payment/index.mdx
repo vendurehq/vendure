@@ -94,6 +94,9 @@ on the order names the payment method, so that an administrator can check this. 
 In the `ArrangingAdditionalPayment` state, `addManualPaymentToOrder` adds no payment either when nothing is left to pay and every modification is settled. The order only gets
 the private note. An administrator refunds what the customer paid above the total.
 
+If staff raise the total while a refund is not finished, `addManualPaymentToOrder` throws an error. If the order has a pending refund, settle it first. If it has none, first refund
+what the customer paid above the earlier total. Then add the payment.
+
 ## Code Examples
 
 ### Creating a PaymentMethodHandler
