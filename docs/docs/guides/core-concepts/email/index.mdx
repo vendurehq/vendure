@@ -129,6 +129,14 @@ The account emails link to the storefront pages set in `verifyEmailAddressUrl`, 
 the password reset page of your Dashboard. The `admin-invite` email links to `adminInviteUrl`, which should point
 to the accept-invite page of your Dashboard. See [Inviting administrators](/core-concepts/user-management/#inviting-administrators).
 
+The `order-refunded` email has two notes, and shows the one that fits the refund. `note` is for a refund to the
+original payment method. `destinationNote` is for a refund to a
+[`RefundDestinationStrategy`](/reference/typescript-api/payment/refund-destination-strategy), such as store credit.
+Its default text does not name the destination, because the strategy's description is written for administrators.
+If you use refund destinations, change `destinationNote` to tell customers where to find the refund. To edit it in the
+Dashboard, preview an order with such a refund. To show a different text for each destination, eject the email and read
+`refund.destination`, the code of the strategy, in the template.
+
 Each default email is exported on its own, for example `orderConfirmationEmail`, together with its template, for
 example `OrderConfirmationTemplate`.
 

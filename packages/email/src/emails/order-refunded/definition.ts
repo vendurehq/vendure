@@ -56,7 +56,12 @@ export const orderRefundedEmail = defineEmail({
         const { refund } = event;
         return {
             order,
-            refund: { total: refund.total, method: refund.method ?? null, reason: refund.reason ?? null },
+            refund: {
+                total: refund.total,
+                method: refund.method ?? null,
+                reason: refund.reason ?? null,
+                destination: refund.destination ?? null,
+            },
         };
     },
     recipient: ({ data }) => data.order.customer?.emailAddress ?? '',
