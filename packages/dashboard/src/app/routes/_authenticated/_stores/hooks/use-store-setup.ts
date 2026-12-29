@@ -39,6 +39,7 @@ export function useStoreSetup(storeId: string | undefined): StoreSetup {
     const canReadSalesChannels = permissions.has('ReadSettings') || permissions.has('ReadSalesChannel');
     const { data, isError, isFetchedAfterMount } = useQuery({
         queryKey: ['store-setup', storeId, canReadSalesChannels],
+        // Without the headers of a scope, because the shop has no other Store
         queryFn: () => api.query(storeSetupDocument, { id: storeId ?? '', canReadSalesChannels }),
         enabled: !!storeId && isOnlyStore,
         retry: false,

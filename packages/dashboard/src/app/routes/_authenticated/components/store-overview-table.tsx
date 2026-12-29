@@ -88,7 +88,8 @@ export function StoreOverviewTable({ dateRange }: Readonly<{ dateRange: DefinedD
             )}
             {overview.isMany && !overview.isListed && (
                 <Button variant="ghost" size="sm" className="-ms-2.5 self-start" onClick={overview.showAll}>
-                    {/* Always more than six, but "one" is also the form of 21 in some languages */}
+                    {/* "one" is for languages in which 21 takes the singular, such as Russian. English never
+                        uses it, because there are more than six Stores. */}
                     <Plural value={storeCount} one="Show # Store" other="Show all # Stores" />
                 </Button>
             )}
