@@ -53,10 +53,11 @@ interface DeleteBulkActionProps {
  * ```tsx
  * // Basic usage
  * export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+ *     const { t } = useLingui();
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteProductsDocument}
- *             entityName="products"
+ *             entityName={t`products`}
  *             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
  *             selection={selection}
  *             selectedRowIds={selectedRowIds}
@@ -67,10 +68,11 @@ interface DeleteBulkActionProps {
  *
  * // With additional cleanup
  * export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+ *     const { t } = useLingui();
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteCollectionsDocument}
- *             entityName="collections"
+ *             entityName={t`collections`}
  *             requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
  *             invalidateQueries={['childCollections']}
  *             onSuccess={() => {

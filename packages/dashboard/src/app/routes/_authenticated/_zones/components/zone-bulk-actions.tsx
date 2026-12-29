@@ -12,10 +12,11 @@ import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteZonesDocument, removeCountryFromZoneMutation } from '../zones.graphql.js';
 
 export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteZonesDocument}
-            entityName="zones"
+            entityName={t`zones`}
             requiredPermissions={['DeleteZone']}
             selection={selection}
             selectedRowIds={selectedRowIds}

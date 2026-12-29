@@ -1,13 +1,15 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteTaxRatesDocument } from '../tax-rates.graphql.js';
 
 export const DeleteTaxRatesBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteTaxRatesDocument}
-            entityName="tax rates"
+            entityName={t`tax rates`}
             requiredPermissions={['DeleteTaxRate']}
             selection={selection}
             selectedRowIds={selectedRowIds}
