@@ -203,8 +203,8 @@ msgstr ""
 msgid "This tool only reads data. It never changes anything."
 msgstr ""
 
-msgid "This tool creates or updates data, but does not delete anything."
-msgstr ""
+msgid "This tool can create, update or remove data."
+msgstr "כלי זה יכול ליצור, לעדכן או להסיר נתונים."
 
 msgid "No actions available for a revoked grant"
 msgstr ""

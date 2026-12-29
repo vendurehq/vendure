@@ -47,7 +47,7 @@ function safetyPresentation(behavior: McpTool['behavior']) {
     return {
         variant: 'warning' as const,
         label: <Trans>Mutating</Trans>,
-        explanation: <Trans>This tool creates or updates data, but does not delete anything.</Trans>,
+        explanation: <Trans>This tool can create, update or remove data.</Trans>,
     };
 }
 

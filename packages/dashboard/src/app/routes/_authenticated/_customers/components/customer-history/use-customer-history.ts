@@ -1,6 +1,7 @@
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { useLingui } from '@lingui/react/macro';
 import { QueryKey, useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -107,8 +108,8 @@ export function useCustomerHistory({
             toast.success(i18n.t('Note added successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to add note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to add note'), { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -128,8 +129,8 @@ export function useCustomerHistory({
             toast.success(i18n.t('Note updated successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to update note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to update note'), { description: getUserFacingErrorMessage(error) });
         },
     });
     const updateNote = (noteId: string, note: string, isPrivate: boolean) => {
@@ -148,8 +149,8 @@ export function useCustomerHistory({
             toast.success(i18n.t('Note deleted successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to delete note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to delete note'), { description: getUserFacingErrorMessage(error) });
         },
     });
     const deleteNote = (noteId: string) => {

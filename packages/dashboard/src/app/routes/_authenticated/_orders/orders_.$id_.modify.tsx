@@ -211,7 +211,7 @@ function ModifyOrder() {
     }
 
     const [previewOpen, setPreviewOpen] = useState(false);
-    // From Confirm until the result. The preview stays open, so no change is made on the page meanwhile.
+    // From "Apply changes" until the result. The preview stays open, so no change is made on the page meanwhile.
     const [confirming, setConfirming] = useState(false);
     // The modification the server saved, and the order it was previewed against, while the page moves
     // the order on. Its changes have left the pending ones. The preview keeps showing it and stays
@@ -257,7 +257,7 @@ function ModifyOrder() {
 
     const handleModificationSubmit = async (saved?: SavedModification) => {
         if (!saved) {
-            // the preview was cancelled, which the dialog allows only before Confirm
+            // the preview was cancelled, which the dialog allows only before "Apply changes"
             if (!locked) setPreviewOpen(false);
         } else {
             setSubmission({ input: saved.input, order: entity });

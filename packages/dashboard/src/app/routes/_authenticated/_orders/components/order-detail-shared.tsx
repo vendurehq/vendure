@@ -186,7 +186,7 @@ export function OrderDetailShared({
             <PermissionGuard requires={['UpdateOrder']}>
                 <DropdownMenuItem onClick={() => refundDialogRef.current?.open()}>
                     <RotateCcw className="w-4 h-4" />
-                    <Trans>Refund & Cancel</Trans>
+                    <Trans>Refund order</Trans>
                 </DropdownMenuItem>
             </PermissionGuard>
         ),

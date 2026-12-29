@@ -12,6 +12,7 @@ import {
 import { pickChangedCustomFields } from '@/vdb/framework/form-engine/utils.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -48,8 +49,8 @@ export function CustomerAddressCard({
             toast.success(t`Address deleted successfully`);
             onDelete?.();
         },
-        onError: () => {
-            toast.error(t`Failed to delete address`);
+        onError: error => {
+            toast.error(t`Failed to delete address`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -61,7 +62,7 @@ export function CustomerAddressCard({
             onUpdate?.();
         },
         onError: error => {
-            toast.error(t`Failed to update address`);
+            toast.error(t`Failed to update address`, { description: getUserFacingErrorMessage(error) });
             console.error('Error updating address:', error);
         },
     });
@@ -156,7 +157,8 @@ export function CustomerAddressCard({
                     {deletable && (
                         <ConfirmationDialog
                             title={t`Delete Address`}
-                            description={t`Are you sure you want to delete this address?`}
+                            description={t`This cannot be undone.`}
+                            confirmText={t`Delete`}
                             destructive
                             onConfirm={() => {
                                 deleteAddress({ id: address.id });

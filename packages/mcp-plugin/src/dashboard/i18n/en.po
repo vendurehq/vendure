@@ -203,8 +203,8 @@ msgstr "This tool can delete data or make changes that cannot be undone."
 msgid "This tool only reads data. It never changes anything."
 msgstr "This tool only reads data. It never changes anything."
 
-msgid "This tool creates or updates data, but does not delete anything."
-msgstr "This tool creates or updates data, but does not delete anything."
+msgid "This tool can create, update or remove data."
+msgstr "This tool can create, update or remove data."
 
 msgid "No actions available for a revoked grant"
 msgstr "No actions available for a revoked grant"

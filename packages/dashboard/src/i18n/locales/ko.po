@@ -183,6 +183,10 @@ msgstr "모두 토글"
 msgid "Edit JSON value"
 msgstr "JSON 값 편집"
 
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#~ msgid "The deletion applies to every Store. This cannot be undone."
+#~ msgstr ""
+
 #~ msgid "item"
 #~ msgstr "항목"
 
@@ -300,6 +304,10 @@ msgstr "한 마켓의 국가들은 가격과 설정을 공유합니다."
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "이 대상에게는 마켓 가격보다 우선합니다."
+
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+msgid "Discarding also removes stock that is allocated to open orders."
+msgstr "폐기하면 미완료 주문에 할당된 재고도 제거됩니다."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -655,8 +663,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "아직 옵션 그룹이 정의되지 않았습니다. 변형이 공유 속성에 따라 다를 때 옵션 그룹을 추가하세요(예: 사이즈, 색상, 소재). 옵션 그룹이 없으면 아래에서 변형을 하나씩 추가하세요."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "Are you sure you want to delete this variant?"
-msgstr "이 변형을 삭제하시겠습니까?"
+#~ msgid "Are you sure you want to delete this variant?"
+#~ msgstr "이 변형을 삭제하시겠습니까?"
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -929,8 +937,8 @@ msgid "List variants in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Return to stock"
-msgstr "재고로 반환"
+#~ msgid "Return to stock"
+#~ msgstr "재고로 반환"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
@@ -1420,6 +1428,10 @@ msgstr "저장한 후 공유 위치를 지정하거나 <0>재고 위치</0>에�
 msgid "Move Collections"
 msgstr "컬렉션 이동"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "This marks the refund as settled and records the transaction ID. It does not send money to the customer."
+msgstr "환불을 정산됨으로 표시하고 거래 ID를 기록합니다. 고객에게 돈을 보내지는 않습니다."
+
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1447,6 +1459,10 @@ msgstr ""
 msgid "Grid view"
 msgstr "그리드 보기"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "API keys"
+msgstr "API 키"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
 msgstr "주소 삭제 실패"
@@ -1466,6 +1482,10 @@ msgstr "이행이 전환되었습니다"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #~ msgid "Are you sure you want to delete {selectionLength} assets?"
 #~ msgstr "{selectionLength}개 에셋을 삭제하시겠습니까?"
+
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Edit or delete tags. When you save, deleted tags are removed from every asset."
+msgstr "태그를 편집하거나 삭제합니다. 저장하면 삭제된 태그가 모든 애셋에서 제거됩니다."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1802,8 +1822,8 @@ msgid "Find pages and settings."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-msgid "Enter the transaction ID for this refund settlement"
-msgstr "이 환불 정산의 거래 ID를 입력하세요"
+#~ msgid "Enter the transaction ID for this refund settlement"
+#~ msgstr "이 환불 정산의 거래 ID를 입력하세요"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/keyboard-shortcuts.tsx
@@ -1813,8 +1833,8 @@ msgid "Keyboard shortcuts"
 msgstr "키보드 단축키"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-msgid "Are you sure you want to delete this draft order?"
-msgstr "이 임시 저장 주문을 삭제하시겠습니까?"
+#~ msgid "Are you sure you want to delete this draft order?"
+#~ msgstr "이 임시 저장 주문을 삭제하시겠습니까?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -1895,6 +1915,11 @@ msgstr "회사"
 msgid "Add column after"
 msgstr "뒤에 열 추가"
 
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End # session?} other {End # sessions?}}"
+msgstr "{0, plural, one {세션 #개를 종료할까요?} other {세션 #개를 종료할까요?}}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1924,6 +1949,10 @@ msgstr "환불 메모 입력"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1970,7 +1999,6 @@ msgstr "키"
 #~ msgid "Username"
 #~ msgstr "사용자명"
 
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -1989,6 +2017,10 @@ msgstr "{entityIdsLength, plural, other {변형 #개의 속성 값 추가 또는
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
 msgstr "컬렉션 생성 실패"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The Store's base prices change to the new currency without conversion: the amounts stay the same. They do not change if the Store already has a base price list in the new currency, or if another Market of the Store keeps the old currency."
+msgstr "스토어의 기본 가격은 환산 없이 새 통화로 바뀌며 금액은 그대로 유지됩니다. 스토어에 새 통화의 기본 가격표가 이미 있거나 스토어의 다른 마켓이 기존 통화를 유지하면 바뀌지 않습니다."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
@@ -2080,6 +2112,10 @@ msgstr "주문 이력 로딩 오류: {0}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "주문의 배송 주소가 설정됨"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Select items to refund. Items with “Cancel items” checked are also cancelled and returned to available stock."
+msgstr "환불할 상품을 선택하세요. “상품 취소”를 선택한 상품은 취소도 되며 사용 가능한 재고로 되돌아갑니다."
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
@@ -3071,6 +3107,10 @@ msgstr "판매자 생성 실패"
 msgid "Configure duplication settings for {0}s"
 msgstr "{0} 복제 설정 구성"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept. The items are still on the order."
+msgstr "{cancelError}. 환불은 유지되었습니다. 상품은 아직 주문에 있습니다."
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "현재 필터와 일치하는 변형이 없습니다."
@@ -3130,6 +3170,10 @@ msgstr "{parts}개 중 {part}번째 부분 확인 중…"
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "고객 선택"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "Customers that other Stores also use might be removed from this Store only."
+msgstr "다른 스토어에서도 사용하는 고객은 이 스토어에서만 제거될 수 있습니다."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search pages and settings…"
@@ -3366,6 +3410,7 @@ msgstr "탐색 단축키를 사용할 수 있습니다. 강조 표시된 키를 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -3527,6 +3572,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Select a zone or a country"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "The deletion applies to every Store."
+msgstr "삭제는 모든 스토어에 적용됩니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
@@ -3859,6 +3909,7 @@ msgid "Add Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "변형 삭제"
 
@@ -4063,6 +4114,10 @@ msgstr "주문 이행"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#~ msgid "If you change the currency, price lists in other currencies stop applying to this Market. A price list that applies only to this Market is disabled."
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 #~ msgid "You don't have permission to view channel settings"
@@ -4375,8 +4430,8 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-msgid "Are you sure you want to delete this address?"
-msgstr "이 주소를 삭제하시겠습니까?"
+#~ msgid "Are you sure you want to delete this address?"
+#~ msgstr "이 주소를 삭제하시겠습니까?"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
@@ -5133,6 +5188,10 @@ msgstr "배송됨"
 msgid "Return to variant"
 msgstr "변형으로 돌아가기"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Cancel items"
+msgstr "상품 취소"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "뷰 저장"
@@ -5466,6 +5525,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity}개부터"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This can also delete their base prices in those Stores."
+msgstr "해당 스토어의 기본 가격도 삭제될 수 있습니다."
 
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
@@ -5922,6 +5986,10 @@ msgstr "판매 채널 없음"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "전역 뷰 삭제"
+
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are also deleted."
+msgstr "삭제된 스토어의 판매 채널, 마켓, 가격표, 역할, 장바구니, 임시 저장 주문도 삭제됩니다."
 
 #: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -6795,7 +6863,7 @@ msgstr "전역 뷰 관리"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
-msgstr ""
+msgstr "{count, plural, one {선택한 변형 #개} other {선택한 변형 #개}}의 등록을 해제할 스토어를 하나 이상 선택하세요."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
@@ -7038,7 +7106,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
-msgstr ""
+msgstr "{count, plural, one {선택한 상품 #개} other {선택한 상품 #개}}의 등록을 해제할 스토어를 하나 이상 선택하세요."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7109,8 +7177,8 @@ msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
-msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
-msgstr "이 옵션 그룹은 기존 변형에서 사용 중입니다. 강제로 제거하면 해당 변형에 영향을 줄 수 있습니다. 계속하시겠습니까?"
+#~ msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
+#~ msgstr "이 옵션 그룹은 기존 변형에서 사용 중입니다. 강제로 제거하면 해당 변형에 영향을 줄 수 있습니다. 계속하시겠습니까?"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -7745,6 +7813,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "일부 가격이 저장되지 않았습니다."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
 msgstr ""
@@ -7764,6 +7836,11 @@ msgstr "{markets, plural, other {마켓 #개}}"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
 #~ msgstr ""
+
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End session} other {End sessions}}"
+msgstr "{0, plural, one {세션 종료} other {세션 종료}}"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -8065,6 +8142,11 @@ msgstr "상품"
 msgid "Address created"
 msgstr "주소가 생성되었습니다"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund order"
+msgstr "주문 환불"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "This channel can take orders. These items are worth a look."
@@ -8341,6 +8423,10 @@ msgstr ""
 msgid "Clear date range"
 msgstr "날짜 범위 지우기"
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
+msgid "facet values"
+msgstr "속성 값"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "뷰가 복제되었습니다"
@@ -8507,10 +8593,14 @@ msgstr "관리자 업데이트 실패"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "This cannot be undone."
-msgstr ""
+msgstr "이 작업은 되돌릴 수 없습니다."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -9310,6 +9400,10 @@ msgstr ""
 msgid "New seller"
 msgstr "새 판매자"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "Apply changes"
+msgstr "변경 사항 적용"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -9611,8 +9705,8 @@ msgid "Variant paused in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+#~ msgid "{cancelError}. The refund was kept; cancel the items separately."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -9684,8 +9778,8 @@ msgstr "이동"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-msgid "Edit or delete existing tags"
-msgstr "기존 태그 편집 또는 삭제"
+#~ msgid "Edit or delete existing tags"
+#~ msgstr "기존 태그 편집 또는 삭제"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
@@ -10122,6 +10216,10 @@ msgstr "멤버 편집"
 msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
 msgstr "{seller, plural, other {판매자 가격에 대한 변경 #건은 확인되지 않습니다.}}"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "API keys that a deleted administrator created keep working."
+msgstr "삭제된 관리자가 만든 API 키는 계속 작동합니다."
+
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "보유 재고"
@@ -10198,6 +10296,10 @@ msgstr "변경사항 미리보기"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
 msgstr "변형이 삭제되었습니다"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This also deletes the variants, in every Store."
+msgstr "모든 스토어의 변형도 삭제됩니다."
 
 #~ msgid "Edit the selected link properties"
 #~ msgstr "선택한 링크 속성 편집"
@@ -10296,6 +10398,10 @@ msgstr "판매자"
 #: src/lib/components/layout/settings-level.ts
 msgid "Selling"
 msgstr "판매"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "Price lists that apply only to deleted Markets are disabled."
+msgstr "삭제된 마켓에만 적용되는 가격표는 비활성화됩니다."
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
@@ -10678,8 +10784,8 @@ msgid "Stock locations"
 msgstr "재고 위치"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Select items to refund and optionally return to stock"
-msgstr "환불할 항목을 선택하고 필요하면 재고로 반환하세요"
+#~ msgid "Select items to refund and optionally return to stock"
+#~ msgstr "환불할 항목을 선택하고 필요하면 재고로 반환하세요"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
@@ -11240,6 +11346,10 @@ msgstr "읽기 전용"
 msgid "Transition to selected state"
 msgstr "선택한 상태로 전환"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request."
+msgstr "선택한 각 세션은 다음 요청 시 스토어프런트에서 로그아웃됩니다."
+
 #: src/app/common/owner/new-entity-owner-picker.tsx
 msgid "Pick a Seller to create this for."
 msgstr ""
@@ -11737,8 +11847,8 @@ msgstr "현재 역할로는 이 마켓의 가격을 저장할 수 없습니다. 
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Refund and cancel order"
-msgstr "환불 및 주문 취소"
+#~ msgid "Refund and cancel order"
+#~ msgstr "환불 및 주문 취소"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11795,8 +11905,8 @@ msgid "is between"
 msgstr "사이"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-msgid "Refund & Cancel"
-msgstr "환불 및 취소"
+#~ msgid "Refund & Cancel"
+#~ msgstr "환불 및 취소"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
@@ -11834,9 +11944,17 @@ msgstr ""
 msgid "We could not check this Store."
 msgstr "이 스토어를 확인할 수 없습니다."
 
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+#~ msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it. Discarding also removes stock that is allocated to open orders. This cannot be undone."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "Roles and role assignments of a deleted Seller are also deleted."
+msgstr "삭제된 판매자의 역할과 역할 할당도 삭제됩니다."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
@@ -11851,6 +11969,7 @@ msgstr "새 관리자"
 msgid "Re-apply the promotions to the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft"
 msgstr "임시 저장 삭제"
@@ -12040,6 +12159,10 @@ msgstr "활성화 설정"
 #~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 #~ msgstr "{cancellableCount, plural, other {{cancellableCount}개 작업을 취소하시겠습니까? 취소하면 되돌릴 수 없습니다.}}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "This also deletes all subcollections."
+msgstr "모든 하위 컬렉션도 삭제됩니다."
+
 #. placeholder {0}: price.currencyCode
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Remove {0} price"
@@ -12048,6 +12171,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
+msgid "Cancel fulfillment"
+msgstr "이행 취소"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
@@ -12065,6 +12192,10 @@ msgstr "다음 실행"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Saleable stock at or below {threshold}, from a sample of {CANDIDATE_POOL_SIZE} variants"
 msgstr ""
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "The customers are kept. Price lists and promotions for a deleted group stop applying to them."
+msgstr "고객은 유지됩니다. 삭제된 그룹의 가격표와 프로모션은 더 이상 고객에게 적용되지 않습니다."
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Note is private"
@@ -12183,6 +12314,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "Store (legacy)"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "Each role is removed from every administrator and API key that has it."
+msgstr "각 역할은 해당 역할이 있는 모든 관리자와 API 키에서 제거됩니다."
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -12395,8 +12530,8 @@ msgid "Search tax categories..."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
-msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
-msgstr ""
+#~ msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -12818,6 +12953,10 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
+msgid "Variants of this product still use this option group. Force removing it clears their options in this group. The variants and the group are kept."
+msgstr "이 상품의 변형이 아직 이 옵션 그룹을 사용합니다. 강제로 제거하면 변형에서 이 그룹의 옵션이 지워집니다. 변형과 그룹은 유지됩니다."
+
 #: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
@@ -12875,6 +13014,10 @@ msgstr "재고 위치가 변경되어 입력한 재고를 지웠습니다."
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "Apps that use a deleted API key lose access."
+msgstr "삭제된 API 키를 사용하는 앱은 액세스 권한을 잃습니다."
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
@@ -13180,6 +13323,10 @@ msgstr "전화번호"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "If you change the currency, price lists in other currencies stop applying to this Market. If such a list applies only to this Market, it is disabled."
+msgstr "통화를 변경하면 다른 통화의 가격표는 이 마켓에 더 이상 적용되지 않습니다. 그러한 가격표가 이 마켓에만 적용되는 경우 비활성화됩니다."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx

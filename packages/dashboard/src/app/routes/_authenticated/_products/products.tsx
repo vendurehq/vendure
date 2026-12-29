@@ -12,6 +12,7 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -76,8 +77,10 @@ function ProductList() {
         onSuccess: () => {
             toast.success(t`Search index rebuild started`);
         },
-        onError: () => {
-            toast.error(t`Search index rebuild could not be started`);
+        onError: error => {
+            toast.error(t`Search index rebuild could not be started`, {
+                description: getUserFacingErrorMessage(error),
+            });
         },
     });
 

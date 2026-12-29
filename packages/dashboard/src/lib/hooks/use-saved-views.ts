@@ -5,6 +5,7 @@ import {
 } from '@/vdb/graphql/settings-store-operations.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { SavedView, SavedViewsStore, SaveViewInput, UpdateViewInput } from '@/vdb/types/saved-views.js';
+import { SavedViewError } from '@/vdb/utils/saved-view-error.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnFiltersState } from '@tanstack/react-table';
 
@@ -75,7 +76,9 @@ export function useSavedViews() {
             });
             // The server reports a failed write in the result instead of an error
             if (!response.setSettingsStoreValue.result) {
-                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${userViewsKey}`);
+                throw new SavedViewError(
+                    response.setSettingsStoreValue.error ?? `Failed to save ${userViewsKey}`,
+                );
             }
             return response;
         },
@@ -104,7 +107,9 @@ export function useSavedViews() {
             });
             // The server reports a failed write in the result instead of an error
             if (!response.setSettingsStoreValue.result) {
-                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${globalViewsKey}`);
+                throw new SavedViewError(
+                    response.setSettingsStoreValue.error ?? `Failed to save ${globalViewsKey}`,
+                );
             }
             return response;
         },

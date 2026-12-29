@@ -183,6 +183,10 @@ msgstr "Összes be-/kikapcsolása"
 msgid "Edit JSON value"
 msgstr "JSON érték szerkesztése"
 
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#~ msgid "The deletion applies to every Store. This cannot be undone."
+#~ msgstr ""
+
 #~ msgid "item"
 #~ msgstr "elem"
 
@@ -300,6 +304,10 @@ msgstr "Egy piac országai közös árakat és beállításokat használnak."
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "Ennél a célközönségnél megelőzi a piaci árat."
+
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+msgid "Discarding also removes stock that is allocated to open orders."
+msgstr "Az elvetés a nyitott megrendelésekhez lefoglalt készletet is eltávolítja."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -658,8 +666,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "Még nincsenek opciócsoportok megadva. Adjon hozzá opciócsoportokat, ha a változatok egy közös tulajdonságban különböznek (pl. Méret, Szín, Anyag). Ezek nélkül adja hozzá a változatokat egyenként lent."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "Are you sure you want to delete this variant?"
-msgstr "Biztosan törli ezt a termékváltozatot?"
+#~ msgid "Are you sure you want to delete this variant?"
+#~ msgstr "Biztosan törli ezt a termékváltozatot?"
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -932,8 +940,8 @@ msgid "List variants in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Return to stock"
-msgstr "Visszahelyezés a készletbe"
+#~ msgid "Return to stock"
+#~ msgstr "Visszahelyezés a készletbe"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
@@ -1429,6 +1437,10 @@ msgstr "Mentés után rendeljen hozzá egy közös helyet, vagy hozzon létre eg
 msgid "Move Collections"
 msgstr "Gyűjtemények áthelyezése"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "This marks the refund as settled and records the transaction ID. It does not send money to the customer."
+msgstr "Ez rendezettnek jelöli a visszatérítést, és rögzíti a tranzakció ID-t. Nem küld pénzt a vásárlónak."
+
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1456,6 +1468,10 @@ msgstr ""
 msgid "Grid view"
 msgstr "Rácsnézet"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "API keys"
+msgstr "API-kulcsok"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
 msgstr "Cím törlése sikertelen"
@@ -1475,6 +1491,10 @@ msgstr "Teljesítési állapot megváltozott"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #~ msgid "Are you sure you want to delete {selectionLength} assets?"
 #~ msgstr "Biztosan törli a kiválasztott {selectionLength} médiafájlt?"
+
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Edit or delete tags. When you save, deleted tags are removed from every asset."
+msgstr "Címkék szerkesztése vagy törlése. Mentéskor a törölt címkék minden médiaelemről lekerülnek."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1811,8 +1831,8 @@ msgid "Find pages and settings."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-msgid "Enter the transaction ID for this refund settlement"
-msgstr "Adja meg a tranzakció ID-t ehhez a visszatérítési elszámoláshoz"
+#~ msgid "Enter the transaction ID for this refund settlement"
+#~ msgstr "Adja meg a tranzakció ID-t ehhez a visszatérítési elszámoláshoz"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/keyboard-shortcuts.tsx
@@ -1822,8 +1842,8 @@ msgid "Keyboard shortcuts"
 msgstr "Billentyűparancsok"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-msgid "Are you sure you want to delete this draft order?"
-msgstr "Biztosan törli ezt a piszkozat megrendelést?"
+#~ msgid "Are you sure you want to delete this draft order?"
+#~ msgstr "Biztosan törli ezt a piszkozat megrendelést?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -1904,6 +1924,11 @@ msgstr "Cég"
 msgid "Add column after"
 msgstr "Oszlop hozzáadása utána"
 
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End # session?} other {End # sessions?}}"
+msgstr "{0, plural, one {Befejez # munkamenetet?} other {Befejez # munkamenetet?}}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1933,6 +1958,10 @@ msgstr "Adja meg a visszatérítési megjegyzést"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1976,7 +2005,6 @@ msgstr ""
 msgid "Key"
 msgstr "Kulcs"
 
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -1995,6 +2023,10 @@ msgstr "{entityIdsLength, plural, one {Tulajdonságértékek hozzáadása vagy e
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
 msgstr "Gyűjtemény létrehozása sikertelen"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The Store's base prices change to the new currency without conversion: the amounts stay the same. They do not change if the Store already has a base price list in the new currency, or if another Market of the Store keeps the old currency."
+msgstr "Az áruház alapárai átváltás nélkül az új pénznemre váltanak: az összegek nem változnak. Az alapárak a régi pénznemben maradnak, ha az áruháznak már van alapárlistája az új pénznemben, vagy ha az áruház egy másik piaca megtartja a régi pénznemet."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
@@ -2086,6 +2118,10 @@ msgstr "Hiba a megrendelés előzmények betöltésekor: {0}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "Szállítási cím beállítva a megrendeléshez"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Select items to refund. Items with “Cancel items” checked are also cancelled and returned to available stock."
+msgstr "Válassza ki a visszatérítendő tételeket. Azok a tételek, amelyeknél a „Tételek törlése” be van jelölve, a rendelésből is törlődnek, és visszakerülnek az elérhető készletbe."
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
@@ -3077,6 +3113,10 @@ msgstr "Eladó létrehozása sikertelen"
 msgid "Configure duplication settings for {0}s"
 msgstr "Duplikálási beállítások konfigurálása a(z) {0}s számára"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept. The items are still on the order."
+msgstr "{cancelError}. A visszatérítés megmaradt. A tételek továbbra is a megrendelésben vannak."
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "Egyetlen változat sem felel meg az aktuális szűrőnek."
@@ -3136,6 +3176,10 @@ msgstr "{part}/{parts}. rész ellenőrzése…"
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Válasszon vásárlót"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "Customers that other Stores also use might be removed from this Store only."
+msgstr "Azok a vásárlók, akiket más áruházak is használnak, lehet, hogy csak ebből az áruházból kerülnek ki."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search pages and settings…"
@@ -3372,6 +3416,7 @@ msgstr "Navigációs billentyűparancsok érhetők el. Nyomja meg a kiemelt bill
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -3533,6 +3578,11 @@ msgstr "Hozza létre első gyűjteményét"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Select a zone or a country"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "The deletion applies to every Store."
+msgstr "A törlés minden áruházra vonatkozik."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
@@ -3865,6 +3915,7 @@ msgid "Add Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "Variáns törlése"
 
@@ -4069,6 +4120,10 @@ msgstr "Megrendelés teljesítése"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr "Visszaállítási link küldése"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#~ msgid "If you change the currency, price lists in other currencies stop applying to this Market. A price list that applies only to this Market is disabled."
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 #~ msgid "You don't have permission to view channel settings"
@@ -4381,8 +4436,8 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-msgid "Are you sure you want to delete this address?"
-msgstr "Biztosan törli ezt a címet?"
+#~ msgid "Are you sure you want to delete this address?"
+#~ msgstr "Biztosan törli ezt a címet?"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
@@ -5139,6 +5194,10 @@ msgstr "Elküldve"
 msgid "Return to variant"
 msgstr "Vissza a termékváltozathoz"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Cancel items"
+msgstr "Tételek törlése"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Nézet mentése"
@@ -5472,6 +5531,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity} darabtól"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This can also delete their base prices in those Stores."
+msgstr "Ez az alapáraikat is törölheti ezekben az áruházakban."
 
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
@@ -5928,6 +5992,10 @@ msgstr "Nincs értékesítési csatorna"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Globális nézet törlése"
+
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are also deleted."
+msgstr "A törölt áruház értékesítési csatornái, piacai, árlistái, szerepkörei, kosarai és piszkozat megrendelései is törlődnek."
 
 #: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -6804,7 +6872,7 @@ msgstr "Globális nézetek kezelése"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
-msgstr ""
+msgstr "Válasszon ki egy vagy több áruházat, amelyből kivesz {count, plural, one {# kiválasztott variánst} other {# kiválasztott variánst}}."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
@@ -7047,7 +7115,7 @@ msgstr "Nem található"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
-msgstr ""
+msgstr "Válasszon ki egy vagy több áruházat, amelyből kivesz {count, plural, one {# kiválasztott terméket} other {# kiválasztott terméket}}."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7118,8 +7186,8 @@ msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
-msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
-msgstr "Ez az opciócsoport meglévő változatok által használatban van. A kényszerített eltávolítás hatással lehet azokra a változatokra. Biztosan folytatja?"
+#~ msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
+#~ msgstr "Ez az opciócsoport meglévő változatok által használatban van. A kényszerített eltávolítás hatással lehet azokra a változatokra. Biztosan folytatja?"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -7754,6 +7822,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "Egyes árak nincsenek mentve."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
 msgstr ""
@@ -7773,6 +7845,11 @@ msgstr "{markets, plural, one {# piac} other {# piac}}"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
 #~ msgstr ""
+
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End session} other {End sessions}}"
+msgstr "{0, plural, one {Munkamenet befejezése} other {Munkamenetek befejezése}}"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -8077,6 +8154,11 @@ msgstr "termék"
 msgid "Address created"
 msgstr "Cím létrehozva"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund order"
+msgstr "Megrendelés visszatérítése"
+
 #~ msgid "Add an option group to get started with variants."
 #~ msgstr ""
 
@@ -8356,6 +8438,10 @@ msgstr ""
 msgid "Clear date range"
 msgstr "Dátumtartomány törlése"
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
+msgid "facet values"
+msgstr "tulajdonságértékek"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Nézet sikeresen másolva"
@@ -8528,10 +8614,14 @@ msgstr "Rendszergazda frissítése sikertelen"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "This cannot be undone."
-msgstr ""
+msgstr "Ez nem vonható vissza."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -9337,6 +9427,10 @@ msgstr "Tömeges műveletek"
 msgid "New seller"
 msgstr "Új eladó"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "Apply changes"
+msgstr "Módosítások alkalmazása"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -9638,8 +9732,8 @@ msgid "Variant paused in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+#~ msgid "{cancelError}. The refund was kept; cancel the items separately."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -9711,8 +9805,8 @@ msgstr "Áthelyezés"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-msgid "Edit or delete existing tags"
-msgstr "Meglévő címkék szerkesztése vagy törlése"
+#~ msgid "Edit or delete existing tags"
+#~ msgstr "Meglévő címkék szerkesztése vagy törlése"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
@@ -10146,6 +10240,10 @@ msgstr "Tagok szerkesztése"
 msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
 msgstr "{seller, plural, one {# módosítás az eladói árakban nincs ellenőrizve.} other {# módosítás az eladói árakban nincs ellenőrizve.}}"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "API keys that a deleted administrator created keep working."
+msgstr "A törölt adminisztrátor által létrehozott API-kulcsok továbbra is működnek."
+
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "Aktuális készlet"
@@ -10222,6 +10320,10 @@ msgstr "Módosítások előnézete"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
 msgstr "Termékváltozat sikeresen törölve"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This also deletes the variants, in every Store."
+msgstr "Ez a variánsokat is törli, minden áruházban."
 
 #~ msgid "Edit the selected link properties"
 #~ msgstr "A kiválasztott hivatkozás tulajdonságainak szerkesztése"
@@ -10320,6 +10422,10 @@ msgstr "Eladók"
 #: src/lib/components/layout/settings-level.ts
 msgid "Selling"
 msgstr "Értékesítés"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "Price lists that apply only to deleted Markets are disabled."
+msgstr "A csak törölt piacokra vonatkozó árlisták letiltásra kerülnek."
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
@@ -10711,8 +10817,8 @@ msgid "Stock locations"
 msgstr "Raktárhelyek"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Select items to refund and optionally return to stock"
-msgstr "Válassza ki a visszatérítendő elemeket, és szükség esetén adja vissza őket a készletbe"
+#~ msgid "Select items to refund and optionally return to stock"
+#~ msgstr "Válassza ki a visszatérítendő elemeket, és szükség esetén adja vissza őket a készletbe"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
@@ -11282,6 +11388,10 @@ msgstr "Csak olvasható"
 msgid "Transition to selected state"
 msgstr "Átváltás a kiválasztott állapotra"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request."
+msgstr "Minden kiválasztott munkamenet a következő kérésnél kijelentkezik a webáruházból."
+
 #: src/app/common/owner/new-entity-owner-picker.tsx
 msgid "Pick a Seller to create this for."
 msgstr ""
@@ -11785,8 +11895,8 @@ msgstr "Az Ön szerepköre nem menthet árakat ehhez a piachoz. Forduljon egy ad
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Refund and cancel order"
-msgstr "Megrendelés visszatérítése és törlése"
+#~ msgid "Refund and cancel order"
+#~ msgstr "Megrendelés visszatérítése és törlése"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11843,8 +11953,8 @@ msgid "is between"
 msgstr "közötte van"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-msgid "Refund & Cancel"
-msgstr "Visszatérítés és törlés"
+#~ msgid "Refund & Cancel"
+#~ msgstr "Visszatérítés és törlés"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
@@ -11882,9 +11992,17 @@ msgstr "Új regisztrációk a kiválasztott időszakban"
 msgid "We could not check this Store."
 msgstr "Nem sikerült ellenőrizni ezt az áruházat."
 
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+#~ msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it. Discarding also removes stock that is allocated to open orders. This cannot be undone."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "Roles and role assignments of a deleted Seller are also deleted."
+msgstr "A törölt eladó szerepkörei és szerepkör-hozzárendelései is törlődnek."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
@@ -11899,6 +12017,7 @@ msgstr "Új rendszergazda"
 msgid "Re-apply the promotions to the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft"
 msgstr "Piszkozat törlése"
@@ -12091,6 +12210,10 @@ msgstr "Engedélyezési beállítás"
 #~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 #~ msgstr "{cancellableCount, plural, one {Biztosan meg szeretné szakítani a kijelölt {cancellableCount} feladatot? Ez a művelet nem vonható vissza.} other {Biztosan meg szeretné szakítani a kijelölt {cancellableCount} feladatot? Ez a művelet nem vonható vissza.}}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "This also deletes all subcollections."
+msgstr "Ez az összes algyűjteményt is törli."
+
 #. placeholder {0}: price.currencyCode
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Remove {0} price"
@@ -12099,6 +12222,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
+msgid "Cancel fulfillment"
+msgstr "Teljesítés megszakítása"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
@@ -12116,6 +12243,10 @@ msgstr "Következő végrehajtás"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Saleable stock at or below {threshold}, from a sample of {CANDIDATE_POOL_SIZE} variants"
 msgstr "Eladható készlet {threshold} vagy az alatti, {CANDIDATE_POOL_SIZE} termékváltozatból vett minta alapján"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "The customers are kept. Price lists and promotions for a deleted group stop applying to them."
+msgstr "A vásárlók megmaradnak. A törölt csoportra vonatkozó árlisták és promóciók többé nem érvényesek rájuk."
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Note is private"
@@ -12234,6 +12365,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "Store (legacy)"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "Each role is removed from every administrator and API key that has it."
+msgstr "Minden szerepkör lekerül az összes olyan adminisztrátorról és API-kulcsról, amely rendelkezik vele."
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -12446,8 +12581,8 @@ msgid "Search tax categories..."
 msgstr "Adókategóriák keresése..."
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
-msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
-msgstr ""
+#~ msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -12866,6 +13001,10 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
+msgid "Variants of this product still use this option group. Force removing it clears their options in this group. The variants and the group are kept."
+msgstr "A termék variánsai még használják ezt az opciócsoportot. A kényszerített eltávolítás törli a csoportba tartozó opcióikat. A variánsok és a csoport megmaradnak."
+
 #: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
@@ -12923,6 +13062,10 @@ msgstr "A készlet törlődött, mert a készlethely megváltozott."
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "Apps that use a deleted API key lose access."
+msgstr "A törölt API-kulcsot használó alkalmazások elveszítik a hozzáférést."
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
@@ -13231,6 +13374,10 @@ msgstr "Telefonszám"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "If you change the currency, price lists in other currencies stop applying to this Market. If such a list applies only to this Market, it is disabled."
+msgstr "Ha módosítja a pénznemet, a más pénznemű árlisták többé nem vonatkoznak erre a piacra. Ha egy ilyen lista csak erre a piacra vonatkozik, letiltásra kerül."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx

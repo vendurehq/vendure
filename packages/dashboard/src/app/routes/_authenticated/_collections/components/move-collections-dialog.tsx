@@ -11,6 +11,7 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { api } from '@/vdb/graphql/api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -383,7 +384,7 @@ export function MoveCollectionsDialog({
             onOpenChange(false);
         },
         onError: error => {
-            toast.error(t`Failed to move collections`);
+            toast.error(t`Failed to move collections`, { description: getUserFacingErrorMessage(error) });
             console.error('Move collections error:', error);
         },
     });

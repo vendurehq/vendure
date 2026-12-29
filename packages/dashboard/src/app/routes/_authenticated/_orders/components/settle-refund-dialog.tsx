@@ -49,7 +49,10 @@ export function SettleRefundDialog({
                         <Trans>Settle refund</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Enter the transaction ID for this refund settlement</Trans>
+                        <Trans>
+                            This marks the refund as settled and records the transaction ID. It does not send
+                            money to the customer.
+                        </Trans>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">

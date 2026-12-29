@@ -135,10 +135,33 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                             name="currencyCode"
                             label={<Trans>Currency</Trans>}
                             description={
-                                <Trans>
-                                    Markets in the same currency can share a base price. A price list applies
-                                    to the whole Market.
-                                </Trans>
+                                <>
+                                    <Trans>
+                                        Markets in the same currency can share a base price. A price list
+                                        applies to the whole Market.
+                                    </Trans>
+                                    {entity && (
+                                        <>
+                                            {' '}
+                                            <Trans>
+                                                If you change the currency, price lists in other currencies
+                                                stop applying to this Market. If such a list applies only to
+                                                this Market, it is disabled.
+                                            </Trans>
+                                        </>
+                                    )}
+                                    {entity?.isDefault && (
+                                        <>
+                                            {' '}
+                                            <Trans>
+                                                The Store's base prices change to the new currency without
+                                                conversion: the amounts stay the same. They do not change if
+                                                the Store already has a base price list in the new currency,
+                                                or if another Market of the Store keeps the old currency.
+                                            </Trans>
+                                        </>
+                                    )}
+                                </>
                             }
                             render={({ field }) => (
                                 <CurrencySelector

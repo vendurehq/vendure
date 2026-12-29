@@ -1167,7 +1167,7 @@ test.describe('Orders', () => {
             const choice = dialog.getByTestId('promotion-freeze-choice');
             await expect(choice).toBeVisible({ timeout: 10_000 });
             await expect(choice.getByText('E2E 10% off paid orders')).toBeVisible();
-            const confirmButton = dialog.getByRole('button', { name: 'Confirm' });
+            const confirmButton = dialog.getByRole('button', { name: 'Apply changes' });
             await expect(confirmButton).toBeDisabled();
 
             await choice.getByText('Keep the discounts the order was paid with').click();
@@ -2070,13 +2070,13 @@ test.describe('Orders', () => {
                 timeout: 10_000,
             });
 
-            // The "Refund & Cancel" option is in the page action bar dropdown
+            // The "Refund order" option is in the page action bar dropdown
             // Open the more actions dropdown (ellipsis in the action bar)
             const actionBarEllipsis = page.getByTestId('action-bar-dropdown-trigger');
             await expect(actionBarEllipsis).toBeVisible({ timeout: 10_000 });
             await actionBarEllipsis.click();
 
-            // Click "Refund & Cancel"
+            // Click "Refund order"
             const menu = page.locator('[data-slot="dropdown-menu-content"]');
             await expect(menu).toBeVisible();
             await menu
@@ -2678,7 +2678,7 @@ test.describe('Orders', () => {
             expect(refunds[0].destination).toBeNull();
         });
 
-        // #5803 — Refund & Cancel must not cancel the order items when the refund fails
+        // #5803 — A refund must not cancel the order items when the refund fails
         test('should not cancel the order items when the refund fails', async ({ page }) => {
             test.setTimeout(60_000);
 
@@ -2888,7 +2888,7 @@ test.describe('Orders', () => {
             });
         });
 
-        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        // #6037 — "Refund order" must open the refund dialog on a mobile viewport
         test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
             page,
         }) => {
@@ -3274,7 +3274,7 @@ async function createFulfilledOrder(client: VendureAdminClient): Promise<string>
 async function deleteCurrentDraft(page: Page) {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Delete draft/i }).click();
-    await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+    await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete draft' }).click();
     await expect(page).not.toHaveURL(/\/draft\//, { timeout: 15_000 });
 }
 
@@ -3697,7 +3697,7 @@ async function confirmQuantityChangeAnsweredWith(page: Page, confirmResponse: ob
     await quantityInput.press('Enter');
     await page.getByRole('button', { name: /Preview/i }).click();
 
-    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Apply changes' });
     await expect(confirmButton).toBeEnabled({ timeout: 10_000 });
     await confirmButton.click();
 

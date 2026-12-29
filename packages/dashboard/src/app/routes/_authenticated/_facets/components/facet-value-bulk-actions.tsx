@@ -1,4 +1,5 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteFacetValuesDocument } from '../facets.graphql.js';
@@ -8,10 +9,11 @@ export const DeleteFacetValuesBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteFacetValuesDocument}
-            entityName="facets"
+            entityName={t`facet values`}
             requiredPermissions={['DeleteCatalog', 'DeleteFacet']}
             selection={selection}
             selectedRowIds={selectedRowIds}

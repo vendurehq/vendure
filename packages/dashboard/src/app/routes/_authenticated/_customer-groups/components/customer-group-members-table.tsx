@@ -7,6 +7,7 @@ import {
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { getCustomerName } from '@/vdb/utils/customer-name.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -71,8 +72,10 @@ export function CustomerGroupMembersTable({
                 queryKey: [PaginatedListDataTableKey, customerGroupMemberListDocument],
             });
         },
-        onError: () => {
-            toast.error(t`Failed to add customer to group`);
+        onError: error => {
+            toast.error(t`Failed to add customer to group`, {
+                description: getUserFacingErrorMessage(error),
+            });
         },
     });
 
