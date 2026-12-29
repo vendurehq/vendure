@@ -141,10 +141,13 @@ describe('Dashboard Store summaries', () => {
             return dashboardStoreSummaries.map(({ store }: { store: Store }) => store.code);
         }
 
-        /** Signs in as a new administrator with the permission in that Store only. */
-        async function signInWith(permission: Permission, storeId: string) {
+        /** Signs in as a new administrator with the permission in that Store or Seller only. */
+        async function signInWith(
+            permission: Permission,
+            scope: { kind: 'STORE'; storeId: string } | { kind: 'SELLER'; sellerId: string },
+        ) {
             await adminClient.asSuperAdmin();
-            const code = `${permission}-in-${storeId}`;
+            const code = `${permission}-${Object.values(scope).join('-')}`;
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code, description: '', permissions: [permission] },
             });
@@ -154,7 +157,7 @@ describe('Dashboard Store summaries', () => {
                     lastName: 'Admin',
                     emailAddress: `${code}@test.com`,
                     password,
-                    roleAssignments: [{ roleId: createRole.id, scope: { kind: 'STORE', storeId } }],
+                    roleAssignments: [{ roleId: createRole.id, scope }],
                 },
             });
             await adminClient.asUserWithCredentials(`${code}@test.com`, password);
@@ -193,7 +196,7 @@ describe('Dashboard Store summaries', () => {
         });
 
         it('leaves out the Stores in which the administrator cannot read orders', async () => {
-            await signInWith(Permission.ReadOrder, ids[first.code]);
+            await signInWith(Permission.ReadOrder, { kind: 'STORE', storeId: ids[first.code] });
             const { dashboardStoreSummaries } = await adminClient.query(storeSummariesDocument, {
                 input: period,
             });
@@ -205,9 +208,20 @@ describe('Dashboard Store summaries', () => {
         });
 
         it('returns nothing to an administrator who cannot read orders', async () => {
-            await signInWith(Permission.ReadCatalog, ids[first.code]);
+            await signInWith(Permission.ReadCatalog, { kind: 'STORE', storeId: ids[first.code] });
             expect(await getStoreCodes()).toEqual([]);
             expect(await getStoreCodes([ids[first.code]])).toEqual([]);
+        });
+
+        // Their orders are parts of the orders of a Store, whose totals are not theirs to read
+        it('returns nothing to an administrator of a Seller', async () => {
+            await adminClient.asSuperAdmin();
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'Seller' },
+            });
+            await signInWith(Permission.ReadOrder, { kind: 'SELLER', sellerId: createSeller.id });
+            expect(await getStoreCodes()).toEqual([]);
+            expect(await getStoreCodes([ids.second])).toEqual([]);
         });
 
         it('refuses a request without a session', async () => {
@@ -274,6 +288,14 @@ const storeSummariesDocument = gql`
                 currencyCode
                 totalWithTax
             }
+        }
+    }
+`;
+
+const createSellerDocument = gql`
+    mutation ($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
         }
     }
 `;
