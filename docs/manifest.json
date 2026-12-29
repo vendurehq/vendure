@@ -333,13 +333,13 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-29T14:41:23+01:00"
+              "lastModified": "2026-12-29T20:27:21+01:00"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-23T18:51:44+01:00"
+              "lastModified": "2026-12-29T20:27:21+01:00"
             },
             {
               "title": "Order Pricing",
@@ -969,7 +969,7 @@
           "title": "Built-in Tool Reference",
           "slug": "built-in-tools",
           "file": "docs/guides/mcp-server/built-in-tools/index.mdx",
-          "lastModified": "2026-12-21T18:15:56+01:00"
+          "lastModified": "2026-12-29T20:27:21+01:00"
         },
         {
           "title": "OAuth Protocol Reference",
