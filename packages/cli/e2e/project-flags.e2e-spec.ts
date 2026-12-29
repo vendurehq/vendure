@@ -1,8 +1,9 @@
 /*
- * Runs `--help` of every command of the CLI and checks that the three options that name a
- * directory or a file mean one thing in every command: `--project` selects the Vendure project,
- * `--out` names where a command writes its output, and `--config` names the config file. The old spellings are
- * gone.
+ * Runs `--help` of every command of the CLI and checks that each option that names a
+ * directory, a file or a project means one thing in every command: `--dir` selects the directory of
+ * the Vendure project, `--project` names a Console Project, `--out` names where a command writes its
+ * output, and `--config` names the config file. The old spellings are gone. Why `--dir` is not
+ * `--project` is in `src/command-host/command-flags.ts`.
  */
 import { MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { spawn } from 'node:child_process';
@@ -20,18 +21,19 @@ const TIMEOUT_MS = 60_000;
 
 /** What the help text of each option must say, so the option cannot drift to another meaning. */
 const MEANING: Record<string, RegExp> = {
-    '--project': /Vendure project/,
+    '--dir': /Vendure project/,
+    '--project': /Console Project/,
     '--out': /\b(directory|folder|file)\b/i,
     '--config': /config file/i,
 };
 
-/** Spellings that named one of the three before. */
-const REMOVED = ['--dir', '--output-dir', '--outputDir', '--output'];
+/** Spellings that named one of them before. */
+const REMOVED = ['--console-project', '--output-dir', '--outputDir', '--output'];
 
 // `vendure mcp` serves MCP over stdio, so it is not in the manifest, but it selects a project.
 const paths = [...manifest.commands.map(command => command.path), ['mcp']];
 
-describe('--project, --out and --config in the help of every command', () => {
+describe('--dir, --project, --out and --config in the help of every command', () => {
     let home: string;
 
     beforeAll(() => {
@@ -41,29 +43,29 @@ describe('--project, --out and --config in the help of every command', () => {
 
     // The check above passes for a command whose options were not read, so pin where each one is.
     it.each([
-        { path: ['dev'], flags: ['--project'] },
-        { path: ['mcp'], flags: ['--project'] },
-        { path: ['mcp', 'install'], flags: ['--project'] },
-        { path: ['console', 'link'], flags: ['--project', '--console-project'] },
-        { path: ['console', 'status'], flags: ['--project'] },
-        { path: ['schema'], flags: ['--project', '--out', '--config'] },
+        { path: ['dev'], flags: ['--dir'] },
+        { path: ['mcp'], flags: ['--dir'] },
+        { path: ['mcp', 'install'], flags: ['--dir'] },
+        { path: ['console', 'link'], flags: ['--dir', '--project'] },
+        { path: ['console', 'status'], flags: ['--dir'] },
+        { path: ['schema'], flags: ['--dir', '--out', '--config'] },
         { path: ['add', 'plugin'], flags: ['--out', '--config'] },
-        { path: ['migrate', 'generate'], flags: ['--project', '--out', '--config'] },
-        { path: ['migrate', 'upgrade', 'generate'], flags: ['--project', '--out'] },
-        { path: ['seed'], flags: ['--project', '--config'] },
-        { path: ['build'], flags: ['--project'] },
-        { path: ['start'], flags: ['--project'] },
-        { path: ['devserver', 'start'], flags: ['--project'] },
-        { path: ['devserver', 'status'], flags: ['--project'] },
-        { path: ['devserver', 'logs'], flags: ['--project'] },
-        { path: ['devserver', 'stop'], flags: ['--project'] },
-        { path: ['migrate', 'run'], flags: ['--project', '--config'] },
-        { path: ['migrate', 'revert'], flags: ['--project', '--config'] },
-        { path: ['migrate', 'upgrade', 'status'], flags: ['--project'] },
-        { path: ['migrate', 'upgrade', 'preview'], flags: ['--project', '--out', '--compare'] },
-        { path: ['migrate', 'upgrade', 'verify'], flags: ['--project', '--compare'] },
-        { path: ['migrate', 'upgrade', 'run'], flags: ['--project', '--out'] },
-        { path: ['migrate', 'upgrade', 'finish'], flags: ['--project', '--out'] },
+        { path: ['migrate', 'generate'], flags: ['--dir', '--out', '--config'] },
+        { path: ['migrate', 'upgrade', 'generate'], flags: ['--dir', '--out'] },
+        { path: ['seed'], flags: ['--dir', '--config'] },
+        { path: ['build'], flags: ['--dir'] },
+        { path: ['start'], flags: ['--dir'] },
+        { path: ['devserver', 'start'], flags: ['--dir'] },
+        { path: ['devserver', 'status'], flags: ['--dir'] },
+        { path: ['devserver', 'logs'], flags: ['--dir'] },
+        { path: ['devserver', 'stop'], flags: ['--dir'] },
+        { path: ['migrate', 'run'], flags: ['--dir', '--config'] },
+        { path: ['migrate', 'revert'], flags: ['--dir', '--config'] },
+        { path: ['migrate', 'upgrade', 'status'], flags: ['--dir'] },
+        { path: ['migrate', 'upgrade', 'preview'], flags: ['--dir', '--out', '--compare'] },
+        { path: ['migrate', 'upgrade', 'verify'], flags: ['--dir', '--compare'] },
+        { path: ['migrate', 'upgrade', 'run'], flags: ['--dir', '--out'] },
+        { path: ['migrate', 'upgrade', 'finish'], flags: ['--dir', '--out'] },
     ])(
         'vendure $path declares $flags',
         async ({ path, flags }) => {

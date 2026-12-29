@@ -1,16 +1,33 @@
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
-import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
 
 import { orderSalesChannelDocument } from '../../routes/_authenticated/_orders/orders.graphql.js';
+import { type RowStoreCellProps, useRowStoreLabels } from '../store-filter/use-row-store-labels.js';
 
-/** The Store of an order in the order list, by its code. */
-export function OrderStoreLabel({ storeId }: Readonly<{ storeId: string }>) {
-    const scopes = useMemo(() => [{ kind: 'STORE' as const, storeId }], [storeId]);
-    const { labelFor } = useScopeLabels(scopes);
-    return <>{labelFor(scopes[0])}</>;
+type OrderStoreRow = { storeId?: string | null; market?: { code: string } | null };
+
+const getOrderStoreIds = ({ storeId }: OrderStoreRow) => (storeId ? [storeId] : []);
+
+/**
+ * The Store of an order in the order list, by its code, and the Market in which the buyer ordered.
+ * A Store with one Market often gives it its own code, and the Market can have its own column. It is
+ * not repeated then.
+ */
+export function OrderStoreCell({ row, table }: Readonly<RowStoreCellProps<OrderStoreRow>>) {
+    const labelFor = useRowStoreLabels(table, getOrderStoreIds);
+    const { storeId, market } = row.original;
+    if (!storeId) {
+        return null;
+    }
+    const store = labelFor(storeId);
+    const showsMarket = !!market && market.code !== store && !table.getColumn('market')?.getIsVisible();
+    return (
+        <div className="flex min-w-0 flex-col">
+            <span className="truncate">{store}</span>
+            {showsMarket && <span className="truncate text-xs text-muted-foreground">{market.code}</span>}
+        </div>
+    );
 }
 
 /**

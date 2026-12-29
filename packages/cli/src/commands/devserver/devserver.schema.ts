@@ -68,13 +68,13 @@ export const logLine = z.object({
 });
 
 export const status = {
-    input: z.object({ project: projectField }),
+    input: z.object({ dir: projectField }),
     output: statusReport,
 };
 
 export const wait = {
     input: z.object({
-        project: projectField,
+        dir: projectField,
         until: z.enum(['ready']).optional().describe('The status to wait for (default: ready)'),
         timeout,
         afterRestarts: z
@@ -94,7 +94,7 @@ export const wait = {
 
 export const logs = {
     input: z.object({
-        project: projectField,
+        dir: projectField,
         since: z
             .string()
             .optional()
@@ -115,7 +115,7 @@ export const logs = {
 
 export const start = {
     input: z.object({
-        project: projectField,
+        dir: projectField,
         target: z
             .enum(['all', 'server'])
             .optional()
@@ -133,7 +133,7 @@ export const start = {
 };
 
 export const stop = {
-    input: z.object({ project: projectField }),
+    input: z.object({ dir: projectField }),
     output: z.object({
         wasRunning: z.boolean().describe('False when no run was serving the project'),
         stopped: z.boolean(),

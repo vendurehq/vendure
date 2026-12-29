@@ -169,3 +169,26 @@ test('a cell cut to its column shows its full text in a tooltip', async ({ page 
     await row.locator('[data-slot="fit-to-column"]').first().hover();
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
 });
+
+// The browser scrolled a cut name into view when its link got the focus. The router saves the position
+// of one element in 100 ms, so it lost the position of the page, and Back opened the list elsewhere.
+test('a cell cut to its column does not scroll', async ({ page }) => {
+    await page.route('**/admin-api**', async route => {
+        if (!(route.request().postData() ?? '').includes('query ProductList')) return route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        json.data.products.items[0].name =
+            'A product with a name that is far too long for its column '.repeat(3);
+        await route.fulfill({ response, json });
+    });
+    await page.goto('/products');
+    const cell = page
+        .locator(ROWS)
+        .first()
+        .locator('[data-slot="fit-to-column"]', { has: page.locator('[data-slot="data-table-row-link"]') });
+    const scrolled = await cell.evaluate(el => {
+        el.scrollLeft = 20;
+        return { isCut: el.scrollWidth > el.clientWidth, scrollLeft: el.scrollLeft };
+    });
+    expect(scrolled).toEqual({ isCut: true, scrollLeft: 0 });
+});

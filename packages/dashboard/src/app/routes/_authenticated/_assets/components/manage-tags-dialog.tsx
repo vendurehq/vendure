@@ -123,7 +123,9 @@ export function ManageTagsDialog({ open, onOpenChange, onTagsUpdated }: Readonly
                         <Trans>Manage Tags</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Edit or delete existing tags</Trans>
+                        <Trans>
+                            Edit or delete tags. When you save, deleted tags are removed from every asset.
+                        </Trans>
                     </DialogDescription>
                 </DialogHeader>
 

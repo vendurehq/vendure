@@ -17,12 +17,12 @@ async function inputFields(): Promise<Record<string, any>> {
 }
 
 describe('vendure schema', () => {
-    it('declares --project for the project and --out for the output directory', async () => {
+    it('declares --dir for the project and --out for the output directory', async () => {
         const fields = await inputFields();
 
-        expect(fields.project.description).toContain('directory of the Vendure project');
+        expect(fields.dir.description).toContain('directory of the Vendure project');
         expect(fields.out.description).toContain('directory to write the schema file to');
-        expect(fields.dir).toBeUndefined();
+        expect(fields.project).toBeUndefined();
     });
 
     // `--format json` is the host's alias of `--json`, so the schema's own format has another name.

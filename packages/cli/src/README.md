@@ -207,6 +207,9 @@ export const helloDefinition = defineCommand({
 
 Add the definition to `coreCommandDefinitions` in `packages/cli/src/command-host/core-commands.ts`. The `import()` calls are lazy so that a command's code does not load at CLI startup. `packages/cli/src/commands/store/check/` is a small complete example, and `commands/dev/` one with a long-running `service`.
 
+Name the option that selects the directory of the Vendure project `--dir` (input field `dir`), never `--project`, which
+is reserved for a Vendure Cloud or Console project. `command-host/project-dir-option.spec.ts` checks every command.
+
 ## Extending the CLI with Plugins
 
 For how the CLI signs in, the credential rule, `VENDURE_CLOUD_TOKEN` and the login API, see

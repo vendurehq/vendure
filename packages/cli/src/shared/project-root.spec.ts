@@ -190,7 +190,7 @@ describe('resolveProjectRoot() options', () => {
         });
         expect(resolveProjectRoot(root, { project: 'missing' })).toMatchObject({ kind: 'invalid' });
         expect(() => projectRootOrThrow(resolveProjectRoot(root, { project: 'apps/web' }), root)).toThrow(
-            /Invalid --project directory/,
+            /Invalid --dir directory/,
         );
     });
 
@@ -218,14 +218,14 @@ describe('resolveProjectRoot() options', () => {
         });
     });
 
-    it('names --project when a workspace has several projects and none is selected', () => {
+    it('names --dir when a workspace has several projects and none is selected', () => {
         const root = monorepo();
 
         expect(() => projectRootOrThrow(resolveProjectRoot(root), root)).toThrow(
             AmbiguousVendureProjectError,
         );
         expect(() => projectRootOrThrow(resolveProjectRoot(root), root)).toThrow(
-            /Multiple Vendure projects found .*apps\/other, apps\/server\. Use --project <dir> to select one/,
+            /Multiple Vendure projects found .*apps\/other, apps\/server\. Use --dir <dir> to select one/,
         );
     });
 
@@ -236,11 +236,11 @@ describe('resolveProjectRoot() options', () => {
         expect(resolveProjectRoot(root)).toMatchObject({ kind: 'ambiguous' });
     });
 
-    it('names --project when there is no project', () => {
+    it('names --dir when there is no project', () => {
         const root = tree({ 'package.json': '{}' });
 
         expect(() => projectRootOrThrow(resolveProjectRoot(root), root)).toThrow(
-            /No Vendure project found .* Use --project <dir>/,
+            /No Vendure project found .* Use --dir <dir>/,
         );
     });
 

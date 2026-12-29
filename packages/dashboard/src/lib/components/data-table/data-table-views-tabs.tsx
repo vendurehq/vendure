@@ -2,6 +2,7 @@ import { toast } from '@/vdb/components/ui/sonner.js';
 import { useDataTableContext } from '@/vdb/hooks/use-data-table-context.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { getSavedViewErrorMessage } from '@/vdb/utils/saved-view-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -124,7 +125,9 @@ export const DataTableViewsTabs: React.FC = () => {
             });
             toast.success(t`View "${viewName}" updated`);
         } catch (error) {
-            toast.error(t`Failed to update view "${viewName}"`);
+            toast.error(t`Failed to update view "${viewName}"`, {
+                description: getSavedViewErrorMessage(error),
+            });
         } finally {
             setUpdating(false);
         }

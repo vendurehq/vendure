@@ -20,7 +20,7 @@ type SchemaInput = {
 
 /**
  * Writes the schema of one GraphQL API of the project. The host runs it in the project that
- * `--project` or `--config` selects, so `ctx.cwd` is its directory, and the paths the caller gave
+ * `--dir` or `--config` selects, so `ctx.cwd` is its directory, and the paths the caller gave
  * are absolute.
  */
 export async function run(input: SchemaInput, ctx: CommandContext) {

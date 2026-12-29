@@ -1386,6 +1386,35 @@ describe('Order modification', () => {
             });
         });
 
+        it.each([true, false])('refuses a refund of a Payment of another Order, dryRun: %s', async dryRun => {
+            const other = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 2 },
+            ]);
+            const paymentId = other.payments![0].id;
+            const { order: before } = await adminClient.query(getOrderDocument, { id: order.id });
+
+            // The second one raises the total, so it needs no refund
+            for (const quantity of [1, 3]) {
+                await expect(
+                    adminClient.query(modifyOrderDocument, {
+                        input: {
+                            dryRun,
+                            orderId: order.id,
+                            adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity }],
+                            refunds: [{ paymentId: order.payments![0].id }, { paymentId }],
+                        },
+                    }),
+                ).rejects.toThrow('does not belong to this Order');
+            }
+
+            await assertOrderIsUnchanged(before!);
+            const { order: after } = await adminClient.query(getOrderWithModificationsDocument, {
+                id: order.id,
+            });
+            expect(after!.modifications).toEqual([]);
+        });
+
         it('adjustOrderLines handles quantity correctly', async () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [
@@ -3641,6 +3670,51 @@ describe('Order modification', () => {
                 }),
             ).rejects.toThrow('The custom field "readonlyField" is readonly');
         });
+
+        it.each([true, false])(
+            'publishes the update of a lowered OrderLine with changed customFields, dryRun: %s',
+            async dryRun => {
+                const order = await createOrderAndTransitionToModifyingState([
+                    { productVariantId: 'T_1', quantity: 2, customFields: { color: 'green' } as any },
+                ]);
+                const events: Array<{ type: string; quantity: number; color: string }> = [];
+                let recording = true;
+                server.app.get(EventBus).registerBlockingEventHandler({
+                    event: OrderLineEvent,
+                    id: `lowered-line-recorder-${String(dryRun)}`,
+                    handler: ({ type, orderLine }) => {
+                        if (recording) {
+                            const { color } = orderLine.customFields as any;
+                            events.push({ type, quantity: orderLine.quantity, color });
+                        }
+                    },
+                });
+                const modify = async (row: Record<string, unknown>) => {
+                    const result = await adminClient.query(modifyOrderDocument, {
+                        input: {
+                            dryRun,
+                            orderId: order.id,
+                            adjustOrderLines: [{ orderLineId: order.lines[0].id, ...row } as any],
+                            refunds: [{ paymentId: order.payments![0].id }],
+                        },
+                    });
+                    orderWithModificationsGuard.assertSuccess(result.modifyOrder);
+                };
+                try {
+                    await modify({ quantity: 1, customFields: { color: 'black' } });
+                    expect(events).toEqual([
+                        { type: 'cancelled', quantity: 1, color: 'green' },
+                        { type: 'updated', quantity: 1, color: 'black' },
+                    ]);
+
+                    events.length = 0;
+                    await modify({ quantity: 0 });
+                    expect(events.map(e => e.type)).toEqual(['cancelled']);
+                } finally {
+                    recording = false;
+                }
+            },
+        );
     });
 
     // https://github.com/vendurehq/vendure/issues/5671

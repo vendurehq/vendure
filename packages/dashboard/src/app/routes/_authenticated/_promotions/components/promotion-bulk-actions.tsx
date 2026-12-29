@@ -1,4 +1,5 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
@@ -9,10 +10,11 @@ export const DeletePromotionsBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deletePromotionsDocument}
-            entityName="promotions"
+            entityName={t`promotions`}
             requiredPermissions={['DeletePromotion']}
             selection={selection}
             selectedRowIds={selectedRowIds}

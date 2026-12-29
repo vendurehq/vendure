@@ -138,6 +138,7 @@
         "core.listing-shop-status",
         "core.listing-store-required",
         "core.listing-variant-not-allowed",
+        "core.manual-payment-refund-not-finished",
         "core.manual-payment-state-error",
         "core.market-code-not-found",
         "core.market-code-taken",

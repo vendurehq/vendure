@@ -20,7 +20,7 @@ export type ProjectRootResult =
     | { kind: 'not-found'; hints: string[] };
 
 export interface ResolveProjectRootOptions {
-    /** The `--project` option: the project directory, resolved against `cwd`. It is not searched for. */
+    /** The `--dir` option: the project directory, resolved against `cwd`. It is not searched for. */
     project?: string;
     /**
      * The `--config` option of a command that takes one: the project the config file belongs to is
@@ -140,23 +140,23 @@ export class AmbiguousVendureProjectError extends Error {}
 
 /**
  * The directory of a found project. Any other result throws an error that names the directory that
- * was searched and the `--project` option that selects a project.
+ * was searched and the `--dir` option that selects a project.
  */
 export function projectRootOrThrow(result: ProjectRootResult, cwd: string): string {
     switch (result.kind) {
         case 'found':
             return result.dir;
         case 'invalid':
-            throw new Error(`Invalid --project directory "${result.dir}". Expected ${result.expected}.`);
+            throw new Error(`Invalid --dir directory "${result.dir}". Expected ${result.expected}.`);
         case 'ambiguous':
             throw new AmbiguousVendureProjectError(
                 `Multiple Vendure projects found in "${result.root}": ${result.candidates
                     .map(candidate => path.relative(result.root, candidate))
-                    .join(', ')}. Use --project <dir> to select one.`,
+                    .join(', ')}. Use --dir <dir> to select one.`,
             );
         default:
             throw new Error(
-                `No Vendure project found in "${cwd}". Use --project <dir> to select a project directory.`,
+                `No Vendure project found in "${cwd}". Use --dir <dir> to select a project directory.`,
             );
     }
 }

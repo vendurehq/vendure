@@ -20,7 +20,7 @@ export const OrderCancelledTemplate = defineEmailTemplate<OrderCancelledProps>({
         intro: {
             label: 'Introduction',
             default:
-                'Order {{ orderCode }} has been cancelled. If you already paid, we will email you when the refund is issued.',
+                'Order {{ orderCode }} has been cancelled. If you have questions about a payment or refund, contact us.',
             multiline: true,
         },
         itemsHeading: { label: 'Items heading', default: 'Cancelled items' },

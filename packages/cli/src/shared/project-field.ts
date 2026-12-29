@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * The `project` input of a command that works on a Vendure project found from the working
+ * The `dir` input of a command that works on a Vendure project found from the working
  * directory. The host runs the command in the project it names, so the command reads
  * `ctx.cwd` as it does without the option.
  */

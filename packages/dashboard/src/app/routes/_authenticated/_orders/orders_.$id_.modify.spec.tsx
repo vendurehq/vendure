@@ -688,7 +688,7 @@ describe('ModifyOrderPage', () => {
                 openPreview();
                 return mocks.previewDialogProps.modifyOrderInput;
             }
-            /** Confirm in the dialog: from here until the result, the modification is sent */
+            /** "Apply changes" in the dialog: from here until the result, the modification is sent */
             const confirm = () => act(() => mocks.previewDialogProps.onConfirmingChange(true));
             /** A transition which returns only when the test settles it */
             function heldTransition(transition: ReturnType<typeof vi.fn>) {
@@ -827,7 +827,7 @@ describe('ModifyOrderPage', () => {
                 expect(mocks.previewDialogProps.modifyOrderInput).toBe(pending());
             });
 
-            it('keeps the preview open from Confirm until the modification is rejected', async () => {
+            it('keeps the preview open from "Apply changes" until the modification is rejected', async () => {
                 await refetch(orderWithShirt());
                 adjustShirt(12);
                 openPreview();

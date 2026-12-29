@@ -43,12 +43,12 @@ describe('vendure dev on the command host', () => {
         runDev.mockReset();
     });
 
-    it('offers its options, with --project for the project directory', async () => {
+    it('offers its options, with --dir for the project directory', async () => {
         const { dev } = await commandLine();
         const flags = dev.options.map(option => option.flags);
         expect(flags).toEqual(
             expect.arrayContaining([
-                '--project <project>',
+                '--dir <dir>',
                 '--server-entry <server-entry>',
                 '--inspect [host:port]',
                 '--inspect-brk [host:port]',
@@ -65,9 +65,9 @@ describe('vendure dev on the command host', () => {
             reload: false,
             inspect: true,
         });
-        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--project', 'apps/server'])).toEqual({
+        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--dir', 'apps/server'])).toEqual({
             inspectBrk: '0.0.0.0:9229',
-            project: 'apps/server',
+            dir: 'apps/server',
         });
         expect(await parse(['--reload-ignored-paths', 'src/gql', 'generated'])).toEqual({
             reloadIgnoredPaths: ['src/gql', 'generated'],
@@ -91,7 +91,7 @@ describe('vendure dev on the command host', () => {
         );
         const result = await runCommandInHarness(
             devDefinition,
-            { target: 'server', project: projectDir, reload: false },
+            { target: 'server', dir: projectDir, reload: false },
             { signal },
         );
 

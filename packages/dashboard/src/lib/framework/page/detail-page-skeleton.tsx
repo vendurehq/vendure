@@ -12,6 +12,7 @@ import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { PageSkeletonContext } from '@/vdb/framework/layout-engine/page-skeleton-context.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { useLingui } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
@@ -70,6 +71,8 @@ export interface DetailPageSkeletonBlock {
      * as it will draw. Without it, a table of five columns and `rows` rows.
      */
     table?: DetailPageSkeletonTable;
+    /** The page shows the block only to an administrator of several Stores. */
+    severalStores?: boolean;
 }
 
 /**
@@ -317,6 +320,9 @@ function CustomFieldsSkeleton({ column, blockId, entityType }: Readonly<DetailPa
  */
 function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
     const { column, blockId, content = 'form', title } = block;
+    if (block.severalStores) {
+        return <SeveralStoresBlockSkeleton {...block} />;
+    }
     if (content === 'custom-fields') {
         return <CustomFieldsSkeleton {...block} />;
     }
@@ -355,6 +361,10 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
             )}
         </PageBlock>
     );
+}
+
+function SeveralStoresBlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
+    return useStoreCount() > 1 ? <BlockSkeleton {...block} severalStores={false} /> : null;
 }
 
 /**

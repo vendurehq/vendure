@@ -88,14 +88,9 @@ const PAGES: Array<{
         allow: [RELATION_ASSET_ARRIVES],
     },
     // OSS-1710 — the assets are in the main card, and its skeleton keeps their place.
+    // With two Stores, the page has a card with a row per Store, and one with the Store-scoped custom
+    // field of each Store.
     { name: 'Product Variant', list: '/product-variants' },
-    // The Store picker in the top bar names the Store of the link. With two Stores, a Store-scoped
-    // custom field names the Store whose value it holds.
-    {
-        name: 'Product Variant in a Store',
-        list: '/product-variants',
-        search: `?store=${DEFAULT_STORE_ID}`,
-    },
     { name: 'Facet', list: '/facets' },
     {
         name: 'Customer',

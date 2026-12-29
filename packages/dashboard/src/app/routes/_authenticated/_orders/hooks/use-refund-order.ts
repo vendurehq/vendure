@@ -1,6 +1,7 @@
 import { getRefundDestinationExtension } from '@/vdb/framework/refund-destination/refund-destination-extensions.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -514,13 +515,13 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                         cancelError = cancelResult.cancelOrder.message;
                     }
                 } catch (error) {
-                    cancelError = error instanceof Error ? error.message : String(error);
+                    cancelError = getUserFacingErrorMessage(error) ?? t`Unknown error`;
                 }
                 if (cancelError !== undefined) {
                     // The refund has already been made, so the Order is reloaded instead of keeping the dialog
                     // open (resubmitting would refund again). The items stay as they were.
                     toast.warning(t`Refund processed, but the order items were not cancelled`, {
-                        description: t`${cancelError}. The refund was kept; cancel the items separately.`,
+                        description: t`${cancelError}. The refund was kept. The items are still on the order.`,
                         duration: Infinity,
                     });
                     onSuccess?.();

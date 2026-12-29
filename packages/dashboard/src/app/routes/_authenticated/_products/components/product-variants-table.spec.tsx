@@ -27,9 +27,14 @@ vi.mock('virtual:admin-api-schema', async () => {
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-detail' }) }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
-    useScope: () => ({ scope: { kind: 'GLOBAL' }, coverage: { global: false, storeIds: [], sellerIds: [] } }),
+    useScope: () => ({
+        scope: { kind: 'GLOBAL' },
+        coverage: { global: false, storeIds: [], sellerIds: [] },
+        stores: { items: [], totalItems: 1, isLoading: false },
+        sellers: { items: [], totalItems: 0 },
+    }),
 }));
-// The table picks its Store in its own scope: the stand-in keeps the props it gets
+// The table filters by Store in its own scope: the stand-in keeps the props it gets
 const localScopeProps = vi.hoisted(() => ({ current: undefined as any }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
     ...(await importOriginal()),
@@ -212,7 +217,7 @@ describe('ProductVariantsTable', () => {
     });
 
     // OSS-2005 — the Store picked for one product is not the next product's
-    it('forgets the Store picked in the table when the product changes', async () => {
+    it('forgets the Store filter of the table when the product changes', async () => {
         show(LAPTOP);
         expect(localScopeProps.current.scope).toBeUndefined();
 
@@ -221,6 +226,17 @@ describe('ProductVariantsTable', () => {
 
         show(TABLET);
         expect(localScopeProps.current.scope).toBeUndefined();
+    });
+
+    it('goes back to the first page when the Store filter changes', async () => {
+        show(LAPTOP);
+        await respond(LAPTOP);
+        click('next');
+        expect(table()?.dataset.page).toBe('2');
+
+        localScope.current = { scope: { kind: 'STORE', storeId: '2' }, queryKey: 'local-scope:STORE:2' };
+        show(LAPTOP);
+        expect(table()?.dataset.page).toBe('1');
     });
 
     it('remembers the number of variants for each product and Store', () => {

@@ -6,7 +6,7 @@ import { setProductVariantsStoreListingDocument } from '@/vdb/graphql/store-list
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
-import { Plural, Trans } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -38,10 +38,12 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductVariantsDocument}
-            entityName="product variants"
+            entityName={t`product variants`}
+            description={<Trans>The deletion applies to every Store.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
             selectedRowIds={selectedRowIds}
@@ -173,10 +175,13 @@ export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> 
             label={<Trans>Unlist from Store…</Trans>}
             dialogTitle={<Trans>Unlist variants from Store</Trans>}
             dialogDescription={
-                <Trans>
-                    Select one or more Stores to unlist{' '}
-                    <Plural value={count} one="# selected variant" other="# selected variants" /> from.
-                </Trans>
+                <>
+                    <Trans>
+                        Select one or more Stores to unlist{' '}
+                        <Plural value={count} one="# selected variant" other="# selected variants" /> from.
+                    </Trans>{' '}
+                    <Trans>This can also delete their base prices in those Stores.</Trans>
+                </>
             }
             confirmLabel={<Trans>Unlist from Store</Trans>}
             icon={XCircleIcon}

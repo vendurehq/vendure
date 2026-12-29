@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="300" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="307" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -415,7 +415,9 @@ Without a code, the cheapest option is used.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, state: <a href='/reference/typescript-api/orders/order-process#orderstate'>OrderState</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderStateTransitionError | OrderLinesNotPurchasableError>`}   />
 
-Transitions the Order to the given state.
+Transitions the Order to the given state. When this completes the Order for the first time and
+its Payments cover more than its total, the excess is recorded in the metadata of a Payment. A
+job refunds it once the Order is in `PaymentSettled`.
 ### transitionFulfillmentToState
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, fulfillmentId: <a href='/reference/typescript-api/common/id#id'>ID</a>, state: <a href='/reference/typescript-api/fulfillment/fulfillment-state#fulfillmentstate'>FulfillmentState</a>) => Promise<<a href='/reference/typescript-api/entities/fulfillment#fulfillment'>Fulfillment</a> | FulfillmentStateTransitionError>`}   />
@@ -453,6 +455,14 @@ Transitions the given [Payment](/reference/typescript-api/entities/payment#payme
 
 Adds a new Payment to the Order. If the Order totalWithTax is covered by Payments, then the Order
 state will get automatically transitioned to the `PaymentSettled` or `PaymentAuthorized` state.
+
+When the customer paid a part and then made the cart cheaper, the Payments of the Order can
+already cover its total. No Payment is added then, and the method of the input is ignored,
+so its eligibility is not checked. The Order goes to `PaymentSettled`, or to `PaymentAuthorized`
+if it needs an authorized Payment. What was paid above the total is refunded in a job, the
+newest Payment first, once the Order is in `PaymentSettled`. The excess is refunded only when the
+Order is completed for the first time, and not after staff modified it. An Order which was
+already placed is refused with an `OrderPaymentStateError`.
 ### revalidateCouponCodes
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<string[]>`}  since="4.0.0"  />
@@ -477,6 +487,17 @@ pay.
 
 This method allows you to add a new Payment and assumes the actual processing has been done manually, e.g. in the
 dashboard of your payment provider.
+
+It also accepts an Order in `ArrangingPayment`. When the Payments of that Order already cover its
+total, no Payment is added, and the Order goes to `PaymentSettled`, or to `PaymentAuthorized` if
+it needs an authorized Payment. What was paid above the total is refunded as with
+`addPaymentToOrder()`. A private note on the Order names the method and the transaction ID of
+the input. It throws a `UserInputError` if the [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) refuses to complete the Order.
+
+In `ArrangingAdditionalPayment`, no Payment is added either when nothing is left to pay and every
+modification is settled. The Order then only gets the private note. Staff refund what the
+customer paid above the total. If a modification raised the total while such a refund is not
+finished, a `UserInputError` asks to finish the refund first.
 ### settlePayment
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><<a href='/reference/typescript-api/payment/payment-method-types#settlepaymentresult'>SettlePaymentResult</a>, <a href='/reference/typescript-api/entities/payment#payment'>Payment</a>>>`}   />
@@ -628,7 +649,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="258" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="265" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

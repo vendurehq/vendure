@@ -72,6 +72,7 @@
     "list-query-limit-exceeded": "Cannot take more than { limit } results from a list query",
     "tax-rate-region-must-be-country": "A TaxRate can only target a Region of type \"country\", but the selected Region has type \"{ type }\"",
     "tax-rate-requires-exactly-one-target": "A TaxRate must target exactly one of zoneId or regionId",
+    "manual-payment-refund-not-finished": "The payment cannot be added yet, because the Order was modified before the customer got back all that is owed to them. If the Order has a pending refund, settle it first. If it has none, first refund what the customer paid above the earlier total. Then add the payment",
     "no-active-market": "No active Market is set on the RequestContext.",
     "no-active-sales-channel": "No active SalesChannel is set on the RequestContext.",
     "no-active-store": "No active Store is set on the RequestContext.",

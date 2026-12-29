@@ -20,7 +20,7 @@ export const rootCannotSelectProject = defineError<{
             ? [
                   {
                       path: ['mcp', 'install'],
-                      input: { client, project, scope: 'local' },
+                      input: { client, dir: project, scope: 'local' },
                       description: "Register the server in Claude Code's local scope",
                   },
               ]
@@ -49,7 +49,7 @@ export const rootCannotResolveCli = defineError<{
             ? [
                   {
                       path: ['mcp', 'install'],
-                      input: { client, project, scope: 'local' },
+                      input: { client, dir: project, scope: 'local' },
                       description: "Register the server in Claude Code's local scope instead",
                   },
               ]

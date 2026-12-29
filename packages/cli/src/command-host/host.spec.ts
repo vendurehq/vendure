@@ -440,7 +440,7 @@ describe('executeCommand', () => {
                 const seen: string[] = [];
                 const result = await runCommandInHarness(
                     command(seen),
-                    { project: path.join(root, 'apps/server') },
+                    { dir: path.join(root, 'apps/server') },
                     { projectRoot: undefined },
                 );
                 expect(result.envelope.status).toBe('ok');
@@ -459,7 +459,7 @@ describe('executeCommand', () => {
                 },
                 { schemas: async () => ({ input: withProject }) },
             );
-            await runCommandInHarness(undeclared, { project: '/nowhere' }, { cwd: '/work' });
+            await runCommandInHarness(undeclared, { dir: '/nowhere' }, { cwd: '/work' });
             expect(seen).toEqual(['/work']);
         });
 
@@ -484,7 +484,7 @@ describe('executeCommand', () => {
                 );
                 await runCommandInHarness(
                     cmd,
-                    { project: 'apps/server', out: 'apps/server/src/migrations' },
+                    { dir: 'apps/server', out: 'apps/server/src/migrations' },
                     { cwd: root, projectRoot: undefined },
                 );
                 expect(seenOut).toBe(path.join(root, 'apps/server/src/migrations'));
@@ -531,7 +531,7 @@ describe('executeCommand', () => {
 
         it('refuses a `project` that is not a Vendure project', async () => {
             const seen: string[] = [];
-            const result = await runCommandInHarness(command(seen), { project: os.tmpdir() });
+            const result = await runCommandInHarness(command(seen), { dir: os.tmpdir() });
             expect(result.envelope.error?.code).toBe('project.invalid');
             expect(seen).toEqual([]);
         });

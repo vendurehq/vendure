@@ -130,6 +130,22 @@ function plugin(packageName: string, ...paths: string[][]): ResolvedCommandManif
 const core = manifest('@vendure/cli', ['doctor'], ['auth', 'login'], ['migrate', 'generate']);
 
 describe('mergeProjectManifests', () => {
+    // As a plugin built for a 4.0 preview, where the field was `project`.
+    it('refuses a built manifest with requires.projectInput and no dir input', () => {
+        const old = plugin('acme-cli', ['acme', 'sync']);
+        old.manifest.commands[0].requires = { projectInput: true };
+        old.manifest.commands[0].input = { type: 'object', properties: { project: { type: 'string' } } };
+
+        const { commands, refused } = mergeProjectManifests(core, [old, plugin('other-cli', ['other'])]);
+
+        expect(refused.map(({ package: name, error }) => [name, error.code])).toEqual([
+            ['acme-cli', 'plugin.manifest-invalid'],
+        ]);
+        expect(refused[0].error.message).toContain('"dir"');
+        expect(commands.map(command => command.source)).toContain('other-cli');
+        expect(commands.map(command => command.source)).not.toContain('acme-cli');
+    });
+
     it("adds a plugin's commands after the CLI's own, with the plugin as their source", () => {
         const { commands, refused } = mergeProjectManifests(core, [
             plugin('acme-cli', ['acme', 'sync'], ['acme', 'status']),

@@ -6,6 +6,13 @@ import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import {
+    addStoreFilter,
+    changeStoreFilter,
+    expectNoStoreFilter,
+    removeStoreFilter,
+    storeFilterChip,
+} from '../../utils/store-filter.js';
 
 test.describe('Product List', () => {
     const listPage = (page: import('@playwright/test').Page) =>
@@ -710,15 +717,12 @@ test.describe('owners in the product list', () => {
                 await expect(lp.getRows().first()).toContainText(storeCode);
                 await saveScreenshot(page, 'b2a-owner-filter');
 
-                // Picking another Store while the Owner filter is active strips the stale filter
+                // A Store filter strips the Owner filter, which does not exist in a Store
                 const otherStoreCode = `e2e-owner-other-${stamp}`;
                 const otherStoreId = await fixtures.createStore(otherStoreCode);
                 const otherProductName = `E2E Other Store Product ${stamp}`;
                 await fixtures.createProduct(otherProductName, { salesChannelToken: otherStoreCode });
-                const picker = page.getByTestId('store-picker');
-                await picker.click();
-                await page.getByPlaceholder('Search Stores...').fill(otherStoreCode);
-                await page.getByRole('option', { name: otherStoreCode, exact: true }).click();
+                await addStoreFilter(page, otherStoreCode);
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${otherStoreId}\\b`));
                 await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: otherProductName })).toHaveCount(1);
@@ -800,9 +804,9 @@ test.describe('Edit prices from the product list', () => {
     });
 });
 
-// OSS-2005 — the "Sold in" picker sets the Store whose products the list shows
+// OSS-2005 — the Store filter sets the Store whose products the list shows
 test.describe('the Store which sells the products of the list', () => {
-    test('lists the products of the Store picked, while the Dashboard stays on All Stores', async ({
+    test('lists the products of the Store in the filter, while the Dashboard stays on All Stores', async ({
         browser,
     }) => {
         const fixtures = await ScopeFixtures.open(browser);
@@ -828,24 +832,24 @@ test.describe('the Store which sells the products of the list', () => {
                 // The default Store does not sell the product of the other Store
                 await expect(rows).toHaveCount(0);
 
-                const picker = page.getByTestId('store-picker');
-                await expect(picker).toContainText('Sold in');
+                await expect(storeFilterChip(page)).toContainText('default-store');
                 const listRequest = page.waitForRequest(
                     request =>
                         request.url().includes('/admin-api') &&
                         (request.postData() ?? '').includes('products(') &&
                         request.headers()['vendure-store'] === storeId,
                 );
-                await picker.click();
-                await page.getByPlaceholder('Search Stores...').fill(storeCode);
-                await page.getByRole('option', { name: storeCode, exact: true }).click();
-                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
+                await changeStoreFilter(page, storeCode);
                 await listRequest;
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                await expect(picker).toContainText(storeCode);
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
                 await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-8-products-sold-in-store');
+
+                // Without the filter the list has every product, with the Stores that sell it
+                await removeStoreFilter(page);
+                await expect(page).not.toHaveURL(/[?&]store=/);
+                await expect(rows).toContainText(storeCode, { timeout: 15_000 });
             });
         } finally {
             await fixtures.cleanUp();
@@ -908,9 +912,9 @@ test.describe('the Store which sells the products of the list', () => {
         }
     });
 
-    // OSS-2005 — the links to a new product keep the Store picked, so the product is created in that
-    // Store and opens there. The new Store sells nothing, so its list also shows the first-product link.
-    test('creates a product in the Store picked', async ({ browser }) => {
+    // OSS-2005 — the link to a new product keeps the Store of the filter, so the product is created in
+    // that Store and opens there
+    test('creates a product in the Store of the filter', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
             const suffix = Date.now();
@@ -927,15 +931,12 @@ test.describe('the Store which sells the products of the list', () => {
                 });
                 await lp.goto();
                 await lp.expectLoaded();
-                await page.getByTestId('store-picker').click();
-                await page.getByPlaceholder('Search Stores...').fill(storeCode);
-                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await addStoreFilter(page, storeCode);
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 
                 const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
                 await expect(lp.newButton).toHaveAttribute('href', newProductUrl);
-                await page.getByRole('link', { name: 'Create your first product' }).click();
+                await lp.newButton.click();
                 await expect(page).toHaveURL(newProductUrl);
                 const dp = new BaseDetailPage(page, {
                     newPath: '/products/new',
@@ -1010,7 +1011,7 @@ test.describe('the Store which sells the products of the list', () => {
                             response.url().includes('/admin-api') &&
                             (response.request().postData() ?? '').includes('DeleteProductVariant'),
                     ),
-                    page.getByRole('button', { name: 'Continue' }).click(),
+                    page.getByRole('button', { name: 'Delete variant' }).click(),
                 ]);
                 expect(response.request().headers()['vendure-store']).toBe(storeId);
                 expect((await response.json()).errors).toBeUndefined();
@@ -1167,7 +1168,7 @@ test.describe('the Store which sells the products of the list', () => {
         }
     });
 
-    test('offers no Store to pick to a Seller', async ({ browser }) => {
+    test('offers no Store filter to a Seller', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
             const suffix = Date.now();
@@ -1183,7 +1184,7 @@ test.describe('the Store which sells the products of the list', () => {
                 await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible({
                     timeout: 15_000,
                 });
-                await expect(page.getByTestId('store-picker')).toHaveCount(0);
+                await expectNoStoreFilter(page);
             } finally {
                 await close();
             }
@@ -1309,6 +1310,23 @@ test.describe('Back from a product to the list', () => {
             await expect(page.locator('tbody[aria-busy="true"]')).toHaveCount(0);
             await expect(rowLink(page, name(14))).toBeFocused();
             expect(await scrollTop(page)).toBe(before.scroll);
+        });
+    });
+
+    test('keeps the Store filter', async ({ browser }) => {
+        await withProducts(browser, async ({ page, fixtures, prefix, name }) => {
+            // With one Store there is no Store filter
+            await fixtures.createStore(`${prefix.replace(' ', '-').toLowerCase()}-store`);
+            await page.goto(listUrl(prefix));
+            await addStoreFilter(page, 'default-store');
+            const url = page.url();
+            expect(new URL(url).searchParams.get('store')).toBeTruthy();
+            await openProduct(page, name(3));
+
+            await page.goBack();
+            await expect(page).toHaveURL(url);
+            await expect(storeFilterChip(page)).toContainText('default-store');
+            await expect(rowLink(page, name(3))).toBeFocused();
         });
     });
 

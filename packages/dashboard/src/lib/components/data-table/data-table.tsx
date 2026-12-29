@@ -15,6 +15,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -56,7 +57,13 @@ import {
 import { DataTableFilterChipLabel } from './data-table-filter-chip-label.js';
 import { DataTableFilterEditor } from './data-table-filter-editor.js';
 import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
-import { SORTING_TABLE_OPTIONS } from './data-table-utils.js';
+import { type FacetedFilterControl, SORTING_TABLE_OPTIONS } from './data-table-utils.js';
+import {
+    getFilterControls,
+    updateFilterControls,
+    withControlledFilters,
+    withoutControlledFilters,
+} from './filter-controls.js';
 
 // Skeleton rows are capped so a large pageSize doesn't bloat the DOM during
 // the initial fetch.
@@ -145,6 +152,16 @@ export interface FacetedFilter {
     optionsFn?: () => Promise<DataTableFacetedFilterOption[]>;
     options?: DataTableFacetedFilterOption[];
     component?: React.ComponentType<DataTableFacetedFilterProps<any, any>>;
+    /**
+     * @description
+     * Holds the value of the filter, when it is not a condition of the list query. An example is
+     * the Store in which a page sends its requests. The table shows, changes and clears the filter
+     * like every other filter, and a saved view keeps it, but it is never in `columnFilters` and
+     * `onFilterChange` does not report it.
+     *
+     * @since 4.0.0
+     */
+    control?: FacetedFilterControl;
 }
 
 /**
@@ -407,9 +424,16 @@ export function DataTable<TData>({
     const [localColumnFilters, setLocalColumnFilters] = React.useState(
         columnFiltersProp ?? NO_COLUMN_FILTERS,
     );
-    const columnFilters = controlledColumnFilters
+    const ownColumnFilters = controlledColumnFilters
         ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
         : localColumnFilters;
+    // The filters which the table shows, with those that a faceted filter holds outside the list's
+    // own. Keyed on the held values: pages pass a new `facetedFilters` object each render.
+    const filterControls = getFilterControls(facetedFilters);
+    const columnFilters = useMemo(
+        () => withControlledFilters(ownColumnFilters, filterControls),
+        [ownColumnFilters, JSON.stringify(filterControls)],
+    );
     const [localSearchTerm, setSearchTerm] = React.useState<string>('');
     const searchTerm = controlledSearchTerm ?? localSearchTerm;
     const { market, store } = useScope();
@@ -437,18 +461,30 @@ export function DataTable<TData>({
     // is open. Once it has a value, its chip opens it again.
     const [openFacetedFilterKey, setOpenFacetedFilterKey] = React.useState<string | null>(null);
     const prevSearchTermRef = useRef(searchTerm);
-    const prevColumnFiltersRef = useRef(columnFilters);
+    const prevColumnFiltersRef = useRef(ownColumnFilters);
 
     // The TanStack table instance is created inside the @vendure-io/ui DataTable
     // molecule. The ref feeds change callbacks without causing renders; the state
     // copy feeds the DataTableProvider so saved-view components can reach it.
     const tableRef = useRef<TableType<TData>>(undefined as any);
-    const setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>> = update => {
+    const setOwnColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>> = update => {
         if (controlledColumnFilters) {
-            const filters = typeof update === 'function' ? update(columnFilters) : update;
+            const filters = typeof update === 'function' ? update(ownColumnFilters) : update;
             onFilterChange?.(tableRef.current, filters);
         } else {
             setLocalColumnFilters(update);
+        }
+    };
+    const setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>> = update => {
+        if (Object.keys(filterControls).length === 0) {
+            setOwnColumnFilters(update);
+            return;
+        }
+        const filters = typeof update === 'function' ? update(columnFilters) : update;
+        updateFilterControls(filters, filterControls);
+        const ownFilters = withoutControlledFilters(filters, filterControls);
+        if (JSON.stringify(ownFilters) !== JSON.stringify(ownColumnFilters)) {
+            setOwnColumnFilters(ownFilters);
         }
     };
     const [tableInstance, setTableInstance] = React.useState<TableType<TData>>();
@@ -494,7 +530,7 @@ export function DataTable<TData>({
         onReorder,
         disabled: disableDragAndDrop,
         onError: error => {
-            toast.error(t`Failed to reorder items`);
+            toast.error(t`Failed to reorder items`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -588,12 +624,12 @@ export function DataTable<TData>({
         if (controlledColumnFilters) {
             return;
         }
-        onFilterChange?.(tableRef.current, columnFilters);
+        onFilterChange?.(tableRef.current, ownColumnFilters);
         if (
             page &&
             page > 1 &&
             itemsPerPage &&
-            JSON.stringify(prevColumnFiltersRef.current) !== JSON.stringify(columnFilters)
+            JSON.stringify(prevColumnFiltersRef.current) !== JSON.stringify(ownColumnFilters)
         ) {
             // Set the page back to 1 when filters change
             setPagination({
@@ -601,8 +637,8 @@ export function DataTable<TData>({
                 pageIndex: 0,
             });
         }
-        prevColumnFiltersRef.current = columnFilters;
-    }, [columnFilters]);
+        prevColumnFiltersRef.current = ownColumnFilters;
+    }, [ownColumnFilters]);
 
     const handleSearchChange = (value: string) => {
         setSearchTerm(value);
@@ -870,7 +906,10 @@ export function DataTable<TData>({
             sorting={sorting}
             setSorting={setSorting}
             pageId={pageId}
-            onFilterChange={onFilterChange}
+            onFilterChange={
+                onFilterChange &&
+                ((table, filters) => onFilterChange(table, withoutControlledFilters(filters, filterControls)))
+            }
             controlledColumnFilters={controlledColumnFilters}
             onSearchTermChange={onSearchTermChange}
             onRefresh={onRefresh}

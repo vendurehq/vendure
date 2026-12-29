@@ -1,5 +1,7 @@
 import type { ColumnFiltersState } from '@tanstack/react-table';
 
+import { stripListFilter } from '../list-filter.js';
+
 /**
  * The id of the Purchasable faceted filter on the Product Variants list. It is not a field of
  * `ProductVariantFilterParameter`: {@link applyPurchasableVariantIds} strips it and constrains
@@ -104,26 +106,7 @@ export function getPurchasableFilterSelection(
  * restrict the list.
  */
 export function stripPurchasableFilter<V>(variables: V): V {
-    const options = (variables as ListVariables).options;
-    const filter = options?.filter;
-    if (!filter) {
-        return variables;
-    }
-    const hasTopLevel = PURCHASABLE_FILTER_ID in filter;
-    const conditions = filter._and;
-    const hasInAnd = !!conditions?.some(c => PURCHASABLE_FILTER_ID in c);
-    if (!hasTopLevel && !hasInAnd) {
-        return variables;
-    }
-    const { [PURCHASABLE_FILTER_ID]: _removedTop, _and: _removedAnd, ...restFilter } = filter;
-    const remaining = conditions?.filter(c => !(PURCHASABLE_FILTER_ID in c)) ?? [];
-    const nextFilter =
-        remaining.length > 0
-            ? { ...restFilter, _and: remaining }
-            : Object.keys(restFilter).length > 0
-              ? restFilter
-              : undefined;
-    return { ...variables, options: { ...options, filter: nextFilter } };
+    return stripListFilter(variables, PURCHASABLE_FILTER_ID);
 }
 
 /**

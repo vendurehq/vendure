@@ -450,6 +450,22 @@ export class PaymentMethodHandler<T extends ConfigArgs = ConfigArgs> extends Con
 
     /**
      * @internal
+     * Whether a `createRefund` function is configured.
+     */
+    get hasCreateRefund(): boolean {
+        return typeof this.createRefundFn === 'function';
+    }
+
+    /**
+     * @internal
+     * Whether a `cancelPayment` function is configured.
+     */
+    get hasCancelPayment(): boolean {
+        return typeof this.cancelPaymentFn === 'function';
+    }
+
+    /**
+     * @internal
      * Whether an `onStateTransitionStart` hook is configured.
      */
     get hasOnStateTransitionStart(): boolean {

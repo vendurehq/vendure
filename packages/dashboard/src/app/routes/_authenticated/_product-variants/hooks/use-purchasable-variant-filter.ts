@@ -10,6 +10,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo } from 'react';
 
+import { hiddenFilterColumn } from '../../../../common/list-filter.js';
 import {
     applyPurchasableVariantIds,
     extractSearchVariantIds,
@@ -28,14 +29,6 @@ import { searchPurchasableVariantIdsDocument } from '../product-variants.graphql
 function hasPurchasableFilter(columnFilters: ColumnFiltersState | undefined) {
     return !!columnFilters?.some(f => f.id === PURCHASABLE_FILTER_ID);
 }
-
-const hiddenColumn: ColumnDefWithMetaDependencies<any> = {
-    header: '',
-    cell: () => null,
-    enableSorting: false,
-    enableHiding: false,
-    enableColumnFilter: false,
-};
 
 interface PurchasableSearchResult {
     ids: string[];
@@ -70,7 +63,7 @@ async function fetchPurchasableVariantIds(
  * Provides the Purchasable faceted filter for the Product Variants list page.
  * Shown only in Store scopes with a resolved Market (where `SearchInput.purchasable` has price
  * rows); hidden and stripped in Global, Seller (with or without Store), and Market-less scopes.
- * The scope is the page's: the Store which the list's "Sold in" picker sets.
+ * The scope is the page's: the Store which the Store filter of the list sets.
  */
 export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
     const { t } = useLingui();
@@ -185,7 +178,7 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
             ],
         };
         return {
-            additionalColumns: (showFilter ? { [PURCHASABLE_FILTER_ID]: hiddenColumn } : {}) as Record<
+            additionalColumns: (showFilter ? { [PURCHASABLE_FILTER_ID]: hiddenFilterColumn } : {}) as Record<
                 string,
                 ColumnDefWithMetaDependencies<any>
             >,

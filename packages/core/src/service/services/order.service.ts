@@ -179,9 +179,16 @@ import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
+    getUnfinishedRefundTotal,
+    isCoveredByEarlierPayments,
+    isFirstCompletion,
+    recordOverpayment,
+} from '../helpers/utils/order-overpayment';
+import {
     assertOrderIsVisible,
     getOrdersFromLines,
     isSameSeller,
+    orderTotalIsCovered,
     restrictOrdersToReadStore,
     restrictToVisibleOrders,
     totalCoveredByPayments,
@@ -2117,7 +2124,9 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Transitions the Order to the given state.
+     * Transitions the Order to the given state. When this completes the Order for the first time and
+     * its Payments cover more than its total, the excess is recorded in the metadata of a Payment. A
+     * job refunds it once the Order is in `PaymentSettled`.
      */
     async transitionToState(
         ctx: RequestContext,
@@ -2146,6 +2155,12 @@ export class OrderService implements OnApplicationBootstrap {
                 }
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
+            }
+            // A payment, a capture and a request of the storefront all complete the Order here
+            if (isFirstCompletion(order, fromState)) {
+                for (const payment of recordOverpayment(order)) {
+                    await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
+                }
             }
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
             await this.eventBus.publish(new OrderStateTransitionEvent(fromState, state, txCtx, order));
@@ -2186,6 +2201,8 @@ export class OrderService implements OnApplicationBootstrap {
         // Wrapped in withTransaction so the state save and onTransitionEnd hooks
         // are atomic — see the equivalent comment on transitionToState. #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
+            // The refund of an overpayment can be on its way to the payment provider
+            await this.lockOrderOfRefund(txCtx, refundId);
             const refund = await this.connection.getEntityOrThrow(txCtx, Refund, refundId, {
                 relations: ['payment', 'payment.order'],
             });
@@ -2293,6 +2310,14 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Adds a new Payment to the Order. If the Order totalWithTax is covered by Payments, then the Order
      * state will get automatically transitioned to the `PaymentSettled` or `PaymentAuthorized` state.
+     *
+     * When the customer paid a part and then made the cart cheaper, the Payments of the Order can
+     * already cover its total. No Payment is added then, and the method of the input is ignored,
+     * so its eligibility is not checked. The Order goes to `PaymentSettled`, or to `PaymentAuthorized`
+     * if it needs an authorized Payment. What was paid above the total is refunded in a job, the
+     * newest Payment first, once the Order is in `PaymentSettled`. The excess is refunded only when the
+     * Order is completed for the first time, and not after staff modified it. An Order which was
+     * already placed is refused with an `OrderPaymentStateError`.
      */
     async addPaymentToOrder(
         ctx: RequestContext,
@@ -2307,6 +2332,26 @@ export class OrderService implements OnApplicationBootstrap {
         // The price was frozen on the move to ArrangingPayment, where the coupons were checked
         // too. The customer pays exactly that price.
         order.payments = await this.getOrderPayments(ctx, order.id);
+        if (isCoveredByEarlierPayments(order)) {
+            if (order.state !== 'ArrangingPayment' && order.orderPlacedAt) {
+                return new OrderPaymentStateError();
+            }
+            const transitionError = await this.completeCoveredOrder(ctx, order);
+            if (transitionError) {
+                return transitionError;
+            }
+            if (await this.isKnownPaymentMethod(ctx, order, input.method)) {
+                // With some payment providers the customer pays before this method is called. The
+                // handler does not run for a covered Order, so core cannot know about such a payment.
+                await this.addPrivateNote(
+                    ctx,
+                    order,
+                    'The earlier payments already covered the total of this order, so no payment was made with ' +
+                        `"${input.method}". If the payment provider shows another payment for this order, refund it there.`,
+                );
+            }
+            return assertFound(this.findOne(ctx, order.id));
+        }
         const amountToPay = order.totalWithTax - totalCoveredByPayments(order);
         const payment = await this.paymentService.createPayment(
             ctx,
@@ -2328,6 +2373,61 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         return assertFound(this.findOne(ctx, order.id));
+    }
+
+    /**
+     * Completes an Order whose Payments cover its total, without a new Payment. `transitionToState()`
+     * records the excess.
+     */
+    private async completeCoveredOrder(
+        ctx: RequestContext,
+        order: Order,
+    ): Promise<OrderStateTransitionError | undefined> {
+        const toState = orderTotalIsCovered(order, 'Settled') ? 'PaymentSettled' : 'PaymentAuthorized';
+        const result = await this.transitionToState(ctx, order.id, toState);
+        if (result instanceof OrderStateTransitionError) {
+            return result;
+        }
+        if (isGraphQlErrorResult(result)) {
+            // Only the move out of `AddingItems` checks the lines
+            throw new InternalServerError(result.message);
+        }
+        if (result.state !== toState) {
+            // An OrderProcess can refuse the move without a message
+            const fromState = order.state;
+            return new OrderStateTransitionError({
+                transitionError: ctx.translate('message.cannot-transition-order-from-to', {
+                    fromState,
+                    toState,
+                }),
+                fromState,
+                toState,
+            });
+        }
+    }
+
+    private async isKnownPaymentMethod(ctx: RequestContext, order: Order, code: string): Promise<boolean> {
+        return this.paymentMethodService
+            .getMethodAndOperations(ctx, code, order)
+            .then(() => true)
+            .catch(() => false);
+    }
+
+    private async addUnrecordedPaymentNote(ctx: RequestContext, order: Order, input: ManualPaymentInput) {
+        const transaction = input.transactionId ? ` (${input.transactionId})` : '';
+        await this.addPrivateNote(
+            ctx,
+            order,
+            `A manual payment with "${input.method}"${transaction} was not recorded, because the earlier ` +
+                'payments already covered the total of this order. If this money was received, refund it by hand.',
+        );
+    }
+
+    private async addPrivateNote(ctx: RequestContext, order: Order, note: string) {
+        await this.historyService.createHistoryEntryForOrder(
+            { ctx, orderId: order.id, type: HistoryEntryType.ORDER_NOTE, data: { note } },
+            false,
+        );
     }
 
     /**
@@ -2466,6 +2566,17 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * This method allows you to add a new Payment and assumes the actual processing has been done manually, e.g. in the
      * dashboard of your payment provider.
+     *
+     * It also accepts an Order in `ArrangingPayment`. When the Payments of that Order already cover its
+     * total, no Payment is added, and the Order goes to `PaymentSettled`, or to `PaymentAuthorized` if
+     * it needs an authorized Payment. What was paid above the total is refunded as with
+     * `addPaymentToOrder()`. A private note on the Order names the method and the transaction ID of
+     * the input. It throws a `UserInputError` if the {@link OrderProcess} refuses to complete the Order.
+     *
+     * In `ArrangingAdditionalPayment`, no Payment is added either when nothing is left to pay and every
+     * modification is settled. The Order then only gets the private note. Staff refund what the
+     * customer paid above the total. If a modification raised the total while such a refund is not
+     * finished, a `UserInputError` asks to finish the refund first.
      */
     async addManualPaymentToOrder(
         ctx: RequestContext,
@@ -2478,12 +2589,35 @@ export class OrderService implements OnApplicationBootstrap {
         }
         const existingPayments = await this.getOrderPayments(ctx, order.id);
         order.payments = existingPayments;
+        if (order.state === 'ArrangingPayment' && isCoveredByEarlierPayments(order)) {
+            const refusal = await this.completeCoveredOrder(ctx, order);
+            if (refusal) {
+                // The result type of the mutation has no error for this
+                throw new UserInputError(refusal.transitionError);
+            }
+            await this.addUnrecordedPaymentNote(ctx, order, input);
+            return assertFound(this.findOne(ctx, order.id));
+        }
         const amount = order.totalWithTax - totalCoveredByPayments(order);
         const modifications = await this.getOrderModifications(ctx, order.id);
         const unsettledModifications = modifications.filter(m => !m.isSettled);
+        if (
+            order.state === 'ArrangingAdditionalPayment' &&
+            amount <= 0 &&
+            unsettledModifications.length === 0
+        ) {
+            // A Payment with a negative amount would hide what the customer is owed
+            await this.addUnrecordedPaymentNote(ctx, order, input);
+            return assertFound(this.findOne(ctx, order.id));
+        }
         if (0 < unsettledModifications.length) {
             const outstandingModificationsTotal = summate(unsettledModifications, 'priceChange');
-            if (outstandingModificationsTotal !== amount) {
+            const excess = outstandingModificationsTotal - amount;
+            if (0 < excess && excess <= getUnfinishedRefundTotal(order)) {
+                // The excess would pay a part of the modification, and then be refunded as well
+                throw new UserInputError('error.manual-payment-refund-not-finished');
+            }
+            if (excess !== 0) {
                 throw new InternalServerError(
                     `The outstanding order amount (${amount}) should equal the unsettled OrderModifications total (${outstandingModificationsTotal})`,
                 );
@@ -3104,6 +3238,8 @@ export class OrderService implements OnApplicationBootstrap {
         // Wrapped in withTransaction so the state save and onTransitionEnd hooks
         // are atomic — see the equivalent comment on transitionToState. #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
+            // The refund of an overpayment can be on its way to the payment provider
+            await this.lockOrderOfRefund(txCtx, input.id);
             const refund = await this.connection.getEntityOrThrow(txCtx, Refund, input.id, {
                 relations: ['payment', 'payment.order'],
             });
@@ -3579,6 +3715,21 @@ export class OrderService implements OnApplicationBootstrap {
             .innerJoin('payment.order', 'order')
             .select('order.id', 'orderId')
             .where('payment.id = :paymentId', { paymentId })
+            .getRawOne<{ orderId: ID }>();
+        if (row) {
+            await this.connection.lockRow(ctx, Order, row.orderId, READ_COMMITTED_LOCK);
+        }
+    }
+
+    /** Locks the Order which the given Refund belongs to. */
+    private async lockOrderOfRefund(ctx: RequestContext, refundId: ID): Promise<void> {
+        const row = await this.connection
+            .getRepository(ctx, Refund)
+            .createQueryBuilder('refund')
+            .innerJoin('refund.payment', 'payment')
+            .innerJoin('payment.order', 'order')
+            .select('order.id', 'orderId')
+            .where('refund.id = :refundId', { refundId })
             .getRawOne<{ orderId: ID }>();
         if (row) {
             await this.connection.lockRow(ctx, Order, row.orderId, READ_COMMITTED_LOCK);

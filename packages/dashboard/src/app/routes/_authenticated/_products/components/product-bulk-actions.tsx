@@ -6,7 +6,7 @@ import { setProductsStoreListingDocument } from '@/vdb/graphql/store-listings.gr
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
-import { Plural, Trans } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -32,10 +32,12 @@ function useInvalidateStoreListings() {
 }
 
 export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductsDocument}
-            entityName="products"
+            entityName={t`products`}
+            description={<Trans>This also deletes the variants, in every Store.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
             selectedRowIds={selectedRowIds}
@@ -158,10 +160,13 @@ export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ se
             label={<Trans>Unlist from Store…</Trans>}
             dialogTitle={<Trans>Unlist products from Store</Trans>}
             dialogDescription={
-                <Trans>
-                    Select one or more Stores to unlist{' '}
-                    <Plural value={count} one="# selected product" other="# selected products" /> from.
-                </Trans>
+                <>
+                    <Trans>
+                        Select one or more Stores to unlist{' '}
+                        <Plural value={count} one="# selected product" other="# selected products" /> from.
+                    </Trans>{' '}
+                    <Trans>This can also delete their base prices in those Stores.</Trans>
+                </>
             }
             confirmLabel={<Trans>Unlist from Store</Trans>}
             icon={XCircleIcon}

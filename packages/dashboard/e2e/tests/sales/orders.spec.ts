@@ -9,8 +9,14 @@ import { createBackToListSuite } from '../../utils/back-to-list-suite.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
+import {
+    addStoreFilter,
+    openNewStoreFilter,
+    removeStoreFilter,
+    storeFilterChip,
+} from '../../utils/store-filter.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 /**
@@ -35,6 +41,7 @@ createBackToListSuite({
     search: { sort: 'code', filters: JSON.stringify([{ id: 'state', value: ['Draft'] }]) },
     detailPath: /\/orders\/draft\/[^/]+$/,
     permissions: ['ReadOrder', 'ReadCustomer'],
+    hasStoreFilter: true,
     create: async (fixtures, customerId) => {
         const { createDraftOrder } = await fixtures.gql(
             `mutation { createDraftOrder { id } }`,
@@ -1167,7 +1174,7 @@ test.describe('Orders', () => {
             const choice = dialog.getByTestId('promotion-freeze-choice');
             await expect(choice).toBeVisible({ timeout: 10_000 });
             await expect(choice.getByText('E2E 10% off paid orders')).toBeVisible();
-            const confirmButton = dialog.getByRole('button', { name: 'Confirm' });
+            const confirmButton = dialog.getByRole('button', { name: 'Apply changes' });
             await expect(confirmButton).toBeDisabled();
 
             await choice.getByText('Keep the discounts the order was paid with').click();
@@ -2070,13 +2077,13 @@ test.describe('Orders', () => {
                 timeout: 10_000,
             });
 
-            // The "Refund & Cancel" option is in the page action bar dropdown
+            // The "Refund order" option is in the page action bar dropdown
             // Open the more actions dropdown (ellipsis in the action bar)
             const actionBarEllipsis = page.getByTestId('action-bar-dropdown-trigger');
             await expect(actionBarEllipsis).toBeVisible({ timeout: 10_000 });
             await actionBarEllipsis.click();
 
-            // Click "Refund & Cancel"
+            // Click "Refund order"
             const menu = page.locator('[data-slot="dropdown-menu-content"]');
             await expect(menu).toBeVisible();
             await menu
@@ -2678,7 +2685,7 @@ test.describe('Orders', () => {
             expect(refunds[0].destination).toBeNull();
         });
 
-        // #5803 — Refund & Cancel must not cancel the order items when the refund fails
+        // #5803 — A refund must not cancel the order items when the refund fails
         test('should not cancel the order items when the refund fails', async ({ page }) => {
             test.setTimeout(60_000);
 
@@ -2888,7 +2895,7 @@ test.describe('Orders', () => {
             });
         });
 
-        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        // #6037 — "Refund order" must open the refund dialog on a mobile viewport
         test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
             page,
         }) => {
@@ -2931,11 +2938,11 @@ test.describe('Orders', () => {
         });
     });
 
-    // OSS-2005 — the order list works in the Store picked or in All Stores, and a draft order is
-    // created in the Store chosen
+    // OSS-2005 — the order list shows the orders of every Store or of the Store in its filter, and a
+    // draft order is created in the Store chosen
     test.describe('Stores', () => {
         // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
-        test('lists the orders of the Store picked, and creates a draft order in the Store chosen', async ({
+        test('lists the orders of the Store in the filter, and creates a draft order in the Store chosen', async ({
             browser,
         }) => {
             await withOwnSession(browser, async page => {
@@ -2960,19 +2967,18 @@ test.describe('Orders', () => {
                     const storeRow = lp.getRows().filter({ hasText: storeOrder.code });
                     const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
 
-                    await test.step('All Stores lists the orders of every Store, with their Store', async () => {
-                        await page.goto('/orders?store=all');
+                    await test.step('Without the filter it lists the orders of every Store, with their Store', async () => {
+                        await startInAllStores(page);
+                        await lp.goto();
                         await lp.expectLoaded();
-                        await expect(page.getByTestId('store-picker')).toContainText('All Stores');
+                        await expect(storeFilterChip(page)).toHaveCount(0);
                         await expect(storeRow).toContainText(storeCode, { timeout: 15_000 });
                         await expect(defaultStoreRow).toBeVisible();
                     });
 
-                    await test.step('Picking a Store lists its orders only, and keeps it in the URL', async () => {
-                        await page.getByTestId('store-picker').click();
-                        await page.getByRole('option', { name: storeCode }).click();
+                    await test.step('The Store filter lists the orders of a Store, and is in the URL', async () => {
+                        await addStoreFilter(page, storeCode);
                         await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                        await expect(page.getByTestId('store-picker')).toContainText(storeCode);
                         await expect(storeRow).toBeVisible({ timeout: 15_000 });
                         await expect(defaultStoreRow).toBeHidden();
                         // An order opens in its own Store
@@ -2982,8 +2988,9 @@ test.describe('Orders', () => {
                     });
 
                     await test.step('A new draft order in All Stores asks for its Store', async () => {
-                        await page.goto('/orders?store=all');
-                        await lp.expectLoaded();
+                        await removeStoreFilter(page);
+                        await expect(page).not.toHaveURL(/[?&]store=/);
+                        await expect(defaultStoreRow).toBeVisible({ timeout: 15_000 });
                         await lp.newButton.click();
                         const dialog = page.getByTestId('store-picker-dialog');
                         await expect(dialog).toBeVisible();
@@ -3025,9 +3032,9 @@ test.describe('Orders', () => {
                 const { page, close } = await fixtures.signIn(browser, 'e2e-order-list-admin@test.com');
                 try {
                     await page.goto('/orders');
-                    await expect(page.getByTestId('store-picker')).toBeVisible({ timeout: 15_000 });
-                    await page.getByTestId('store-picker').click();
-                    await expect(page.getByRole('option', { name: 'e2e-order-list-second' })).toBeVisible();
+                    await openNewStoreFilter(page);
+                    // The Dashboard works in one of the two Stores, so the filter offers the other one
+                    await expect(page.getByRole('option', { name: /^e2e-order-list-/ })).toHaveCount(1);
                     await expect(page.getByRole('option', { name: 'All Stores' })).toHaveCount(0);
                 } finally {
                     await close();
@@ -3274,7 +3281,7 @@ async function createFulfilledOrder(client: VendureAdminClient): Promise<string>
 async function deleteCurrentDraft(page: Page) {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Delete draft/i }).click();
-    await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+    await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete draft' }).click();
     await expect(page).not.toHaveURL(/\/draft\//, { timeout: 15_000 });
 }
 
@@ -3697,7 +3704,7 @@ async function confirmQuantityChangeAnsweredWith(page: Page, confirmResponse: ob
     await quantityInput.press('Enter');
     await page.getByRole('button', { name: /Preview/i }).click();
 
-    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Apply changes' });
     await expect(confirmButton).toBeEnabled({ timeout: 10_000 });
     await confirmButton.click();
 

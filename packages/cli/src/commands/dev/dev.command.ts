@@ -21,7 +21,7 @@ export const devDefinition = defineCommand({
             inspectBrk: { placeholder: 'host:port' },
         },
     },
-    examples: ['vendure dev', 'vendure dev server --project apps/server', 'vendure dev --inspect'],
+    examples: ['vendure dev', 'vendure dev server --dir apps/server', 'vendure dev --inspect'],
     run: () => import('./dev.run.js'),
     render: () => import('./dev.render.js'),
 });
