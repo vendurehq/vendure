@@ -1,4 +1,7 @@
+import * as fs from 'fs';
 import i18next from 'i18next';
+import { IntlMessageFormat } from 'intl-messageformat';
+import { basename, join } from 'path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { I18nService } from './i18n.service';
@@ -68,6 +71,92 @@ describe('I18nService', () => {
         i18nService.addTranslation('yy', { errorResult: {} });
         await i18next.loadLanguages('yy');
         expect(i18next.options.preload).toContain('yy');
+    });
+
+    // https://github.com/vendurehq/vendure/issues/6680
+    describe('language codes with an underscore', () => {
+        it('formats a bundled message', () => {
+            const t = i18next.getFixedT('pt_BR');
+
+            expect(t('message.country-used-in-addresses', { count: 2 })).toBe(
+                'O país selecionado não pode ser excluído, pois é usado em 2 Addresses',
+            );
+        });
+
+        it('formats a message added with addTranslation', () => {
+            i18nService.addTranslation('zh_Hant', {
+                errorResult: { PLUGIN_ERROR: '{count, plural, other {# 件商品}}' },
+            });
+            const error = { message: 'PLUGIN_ERROR', count: 1234 } as any;
+
+            i18nService.translateErrorResult({ t: i18next.getFixedT('zh_Hant') } as any, error);
+
+            expect(error.message).toBe('1,234 件商品');
+        });
+    });
+
+    // https://github.com/vendurehq/vendure/issues/6680
+    describe('bundled messages', () => {
+        const messagesDir = join(__dirname, 'messages');
+        const languageCodes = fs.readdirSync(messagesDir).map(file => basename(file, '.json'));
+        const english = readMessages('en');
+
+        function readMessages(languageCode: string): Map<string, string> {
+            const messages = new Map<string, string>();
+            const collect = (node: any, keyPath: string) => {
+                for (const [key, value] of Object.entries(node)) {
+                    if (typeof value === 'string') {
+                        messages.set(keyPath + key, value);
+                    } else {
+                        collect(value, `${keyPath}${key} > `);
+                    }
+                }
+            };
+            collect(JSON.parse(fs.readFileSync(join(messagesDir, `${languageCode}.json`), 'utf-8')), '');
+            return messages;
+        }
+
+        function getVariables(message: string): Set<string> {
+            const variables = new Set<string>();
+            const collect = (elements: any[]) => {
+                for (const element of elements) {
+                    // A single apostrophe before a brace quotes the argument, so it is never replaced
+                    if (element.type === 0 && /[{}]/.test(element.value)) {
+                        throw new Error(`quoted argument in "${element.value as string}"`);
+                    }
+                    // A literal (0) and the `#` of a plural (7) are the only elements without a variable
+                    if (element.type !== 0 && element.type !== 7) {
+                        variables.add(element.value);
+                    }
+                    Object.values<any>(element.options ?? {}).forEach(option => collect(option.value));
+                }
+            };
+            // `ignoreTag` is what i18next-icu uses
+            collect(new IntlMessageFormat(message, 'en', undefined, { ignoreTag: true }).getAst());
+            return variables;
+        }
+
+        it.each(languageCodes)('%s has valid ICU syntax and only the variables of English', languageCode => {
+            const errors: string[] = [];
+            for (const [key, message] of readMessages(languageCode)) {
+                try {
+                    const variables = getVariables(message);
+                    const englishMessage = english.get(key);
+                    // The English text of a configurable operation is in its definition, not in en.json
+                    if (englishMessage !== undefined) {
+                        const englishVariables = getVariables(englishMessage);
+                        for (const variable of variables) {
+                            if (!englishVariables.has(variable)) {
+                                errors.push(`${key}: unknown variable "${variable}"`);
+                            }
+                        }
+                    }
+                } catch (e: any) {
+                    errors.push(`${key}: ${e.message as string}`);
+                }
+            }
+            expect(errors).toEqual([]);
+        });
     });
 
     describe('getConfigurableOperationTranslation', () => {
