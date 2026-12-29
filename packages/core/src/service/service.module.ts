@@ -30,6 +30,7 @@ import { OrderTaxTargetResolver } from './helpers/order-pricing/order-tax-target
 import { OrderPurchasabilityChecker } from './helpers/order-purchasability/order-purchasability-checker';
 import { OrderSplitter } from './helpers/order-splitter/order-splitter';
 import { OrderStateMachine } from './helpers/order-state-machine/order-state-machine';
+import { OverpaymentRefunder } from './helpers/overpayment-refunder/overpayment-refunder';
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
@@ -174,6 +175,7 @@ const helpers = [
     OrderMarketFollower,
     OrderModifier,
     OrderPurchasabilityChecker,
+    OverpaymentRefunder,
     OrderSplitter,
     PaymentStateMachine,
     ListQueryBuilder,

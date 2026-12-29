@@ -37,6 +37,7 @@ import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-st
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
+import { toPaymentMetadata, withoutCoreAmounts } from '../helpers/utils/order-overpayment';
 import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
@@ -174,9 +175,15 @@ export class PaymentService {
         // higher level, and the transaction is not retried, so that the gateway is not
         // charged twice. Likewise, the `order` entity was loaded by the caller.
         return this.connection.withTransaction(ctx, async txCtx => {
-            const payment = await this.connection
-                .getRepository(txCtx, Payment)
-                .save(new Payment({ ...result, method, state: initialState, order }));
+            const payment = await this.connection.getRepository(txCtx, Payment).save(
+                new Payment({
+                    ...result,
+                    metadata: toPaymentMetadata(result.metadata, amount, result.amount),
+                    method,
+                    state: initialState,
+                    order,
+                }),
+            );
             const { finalize } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
@@ -325,7 +332,7 @@ export class PaymentService {
                     amount,
                     order,
                     transactionId: input.transactionId,
-                    metadata: input.metadata ?? {},
+                    metadata: withoutCoreAmounts(input.metadata) ?? {},
                     method: input.method,
                     state: initialState,
                 }),
@@ -666,6 +673,108 @@ export class PaymentService {
         );
     }
 
+    /**
+     * Whether the PaymentMethodHandler of the Payment can create a refund at the payment provider.
+     *
+     * @internal
+     */
+    async canRefundWithHandler(ctx: RequestContext, order: Order, payment: Payment): Promise<boolean> {
+        return !!(await this.findHandler(ctx, order, payment))?.hasCreateRefund;
+    }
+
+    /**
+     * Whether the PaymentMethodHandler of the Payment can cancel it at the payment provider.
+     *
+     * @internal
+     */
+    async canCancelWithHandler(ctx: RequestContext, order: Order, payment: Payment): Promise<boolean> {
+        return !!(await this.findHandler(ctx, order, payment))?.hasCancelPayment;
+    }
+
+    private async findHandler(
+        ctx: RequestContext,
+        order: Order,
+        payment: Payment,
+    ): Promise<PaymentMethodHandler | undefined> {
+        try {
+            const result = await this.paymentMethodService.getMethodAndOperations(ctx, payment.method, order);
+            return result.handler;
+        } catch (e) {
+            // The PaymentMethod or its handler does not exist any more, or it is a manual payment
+            return undefined;
+        }
+    }
+
+    /**
+     * Saves a Refund in the `Pending` state, without calling the payment provider.
+     *
+     * @internal
+     */
+    async createPendingRefund(
+        ctx: RequestContext,
+        payment: Payment,
+        amount: number,
+        reason: string,
+        metadata: PaymentMetadata,
+    ): Promise<Refund> {
+        return this.connection.getRepository(ctx, Refund).save(
+            new Refund({
+                payment,
+                total: amount,
+                reason,
+                method: payment.method,
+                destination: null,
+                state: 'Pending',
+                metadata,
+                items: 0,
+                adjustment: 0,
+                shipping: 0,
+            }),
+        );
+    }
+
+    /**
+     * Calls the payment provider for a Refund of `createPendingRefund()` and saves the result. Does
+     * nothing if the Refund is no longer `Pending`, for example because staff settled it. Returns
+     * undefined if the PaymentMethod or its handler does not exist any more, so nothing was sent.
+     *
+     * @internal
+     */
+    async sendPendingRefund(
+        ctx: RequestContext,
+        order: Order,
+        payment: Payment,
+        refundId: ID,
+    ): Promise<Refund | RefundStateTransitionError | undefined> {
+        const refund = await this.connection.getEntityOrThrow(ctx, Refund, refundId);
+        if (refund.state !== 'Pending') {
+            return refund;
+        }
+        const input: RefundOrderInput = {
+            paymentId: payment.id,
+            amount: refund.total,
+            reason: refund.reason,
+            lines: [],
+        };
+        const result = await this.createRefundViaPaymentMethodHandler(
+            ctx,
+            input,
+            refund.total,
+            order,
+            payment,
+        );
+        if (!result) {
+            return;
+        }
+        refund.transactionId = result.transactionId || '';
+        refund.metadata = { ...result.metadata, ...refund.metadata };
+        await this.connection.getRepository(ctx, Refund).save(refund, { reload: false });
+        if (result.state === 'Pending') {
+            return refund;
+        }
+        return (await this.transitionRefundState(ctx, order, refund, result.state)) ?? refund;
+    }
+
     private async createRefundLines(ctx: RequestContext, refund: Refund, input: RefundOrderInput) {
         for (const { orderLineId, quantity } of input.lines || []) {
             await this.connection.getRepository(ctx, RefundLine).save(
@@ -794,7 +903,7 @@ export class PaymentService {
         if (!m2) {
             return m1;
         }
-        const merged = { ...m1, ...m2 };
+        const merged = { ...m1, ...withoutCoreAmounts(m2) };
         if (m1.public && m1.public) {
             merged.public = { ...m1.public, ...m2.public };
         }
