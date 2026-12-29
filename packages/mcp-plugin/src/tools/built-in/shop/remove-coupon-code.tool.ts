@@ -43,7 +43,7 @@ export class RemoveCouponCodeTool implements McpToolHandler<RemoveCouponCodeInpu
             return this.serializer.orderOrError(ctx, order);
         }
         return {
-            order: this.serializer.order(
+            order: await this.serializer.order(
                 ctx,
                 await this.orderService.removeCouponCode(ctx, order.id, input.code),
             ),

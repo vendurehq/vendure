@@ -100,7 +100,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         txCtx: RequestContext,
         current: Order,
     ): Promise<
-        | { kind: 'error'; result: ReturnType<McpToolSerializerService['orderOrError']> }
+        | { kind: 'error'; result: Awaited<ReturnType<McpToolSerializerService['orderOrError']>> }
         | { kind: 'ok'; movedOutOfCart: boolean }
     > {
         if (current.state !== 'AddingItems') {
@@ -121,7 +121,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
                         'lastName } first, or sign in as a customer.',
                 );
             }
-            return { kind: 'error', result: this.serializer.orderOrError(txCtx, transition) };
+            return { kind: 'error', result: await this.serializer.orderOrError(txCtx, transition) };
         }
         return { kind: 'ok', movedOutOfCart: true };
     }
@@ -164,7 +164,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
             if (txCtx.session && idsAreEqual(txCtx.session.activeOrderId, orderId)) {
                 await this.sessionService.unsetActiveOrder(txCtx, txCtx.session);
             }
-            return { status: 'placed' as const, order: this.serializer.order(txCtx, result) };
+            return { status: 'placed' as const, order: await this.serializer.order(txCtx, result) };
         }
 
         let message =
@@ -175,7 +175,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         }
         return {
             status: 'awaiting_payment' as const,
-            order: this.serializer.order(txCtx, result),
+            order: await this.serializer.order(txCtx, result),
             message,
         };
     }

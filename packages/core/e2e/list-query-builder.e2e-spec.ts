@@ -1422,7 +1422,7 @@ describe('ListQueryBuilder', () => {
 
     describe('customPropertyMap', () => {
         it('filter by custom string field', async () => {
-            const { testEntities } = await shopClient.query(GET_LIST_WITH_ORDERS, {
+            const { testEntities } = await adminClient.query(GET_LIST_WITH_ORDERS, {
                 options: {
                     sort: {
                         label: SortOrder.ASC,
@@ -1472,7 +1472,7 @@ describe('ListQueryBuilder', () => {
         });
 
         it('sort by custom string field', async () => {
-            const { testEntities } = await shopClient.query(GET_LIST_WITH_ORDERS, {
+            const { testEntities } = await adminClient.query(GET_LIST_WITH_ORDERS, {
                 options: {
                     sort: {
                         customerLastName: SortOrder.ASC,

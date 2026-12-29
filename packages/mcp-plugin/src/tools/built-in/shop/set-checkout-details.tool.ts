@@ -137,7 +137,7 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
             }
 
             return {
-                order: this.serializer.order(ctx, order),
+                order: await this.serializer.order(ctx, order),
                 ...this.shippingMethodChange(methodsBefore, order),
             };
         });
@@ -154,7 +154,9 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
         if (isGraphQlErrorResult(customer)) {
             return customer;
         }
-        return this.orderService.addCustomerToOrder(ctx, order.id, customer);
+        const updatedOrder = await this.orderService.addCustomerToOrder(ctx, order.id, customer);
+        await this.orderService.setGuestCustomerDetails(ctx, updatedOrder, input);
+        return updatedOrder;
     }
 
     // Lets the agent tell the shopper when the address change swapped or dropped the shipping method.

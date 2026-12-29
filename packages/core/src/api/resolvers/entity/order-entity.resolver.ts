@@ -3,7 +3,7 @@ import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/c
 
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Order } from '../../../entity/order/order.entity';
-import { CustomerService, TranslatorService } from '../../../service/index';
+import { TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { ApiType } from '../../common/get-api-type';
@@ -15,7 +15,6 @@ import { Ctx } from '../../decorators/request-context.decorator';
 export class OrderEntityResolver {
     constructor(
         private orderService: OrderService,
-        private customerService: CustomerService,
         private historyService: HistoryService,
         private translator: TranslatorService,
     ) {}
@@ -46,12 +45,7 @@ export class OrderEntityResolver {
 
     @ResolveField()
     async customer(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        if (order.customer) {
-            return order.customer;
-        }
-        if (order.customerId) {
-            return this.customerService.findOne(ctx, order.customerId);
-        }
+        return this.orderService.getOrderCustomer(ctx, order);
     }
 
     @ResolveField()
