@@ -105,8 +105,8 @@ export function useOrderHistory({
             toast.success(i18n.t('Note added successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to add note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to add note'), { description: error.message });
         },
     });
 
@@ -126,8 +126,8 @@ export function useOrderHistory({
             toast.success(i18n.t('Note updated successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to update note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to update note'), { description: error.message });
         },
     });
     const updateNote = (noteId: string, note: string, isPrivate: boolean) => {
@@ -147,8 +147,8 @@ export function useOrderHistory({
             toast.success(i18n.t('Note deleted successfully'));
             void refetch();
         },
-        onError: () => {
-            toast.error(i18n.t('Failed to delete note'));
+        onError: error => {
+            toast.error(i18n.t('Failed to delete note'), { description: error.message });
         },
     });
     const deleteNote = (noteId: string) => {

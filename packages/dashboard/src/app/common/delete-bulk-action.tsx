@@ -5,6 +5,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TrashIcon } from 'lucide-react';
+import { ReactNode } from 'react';
 import { toast } from 'sonner';
 
 interface DeleteBulkActionProps {
@@ -12,6 +13,8 @@ interface DeleteBulkActionProps {
     mutationDocument: any;
     /** The entity name for localization (e.g., "products", "administrators") */
     entityName: string;
+    /** What else the deletion changes. The confirm shows it before "This cannot be undone." */
+    description?: ReactNode;
     /** The required permissions for this action */
     requiredPermissions: string[];
     /** Optional callback for additional cleanup after successful deletion */
@@ -83,6 +86,7 @@ interface DeleteBulkActionProps {
 export function DeleteBulkAction({
     mutationDocument,
     entityName,
+    description,
     requiredPermissions,
     onSuccess,
     invalidateQueries = [],
@@ -118,12 +122,17 @@ export function DeleteBulkAction({
             let deleted = 0;
             let failed = 0;
             const errors: string[] = [];
+            // A result can be DELETED with a message, such as a customer removed from one Store only
+            const notices = new Set<string>();
 
             const deleteResults = result[mutationResultFieldName];
 
             for (const item of deleteResults) {
                 if (item.result === 'DELETED') {
                     deleted++;
+                    if (item.message) {
+                        notices.add(item.message);
+                    }
                 } else {
                     failed++;
                     if (item.message) {
@@ -133,7 +142,9 @@ export function DeleteBulkAction({
             }
 
             if (0 < deleted) {
-                toast.success(t`Deleted ${deleted} ${entityName}`);
+                toast.success(t`Deleted ${deleted} ${entityName}`, {
+                    description: notices.size ? [...notices].join(', ') : undefined,
+                });
             }
             if (0 < failed) {
                 const allErrors = errors.join(', ');
@@ -155,8 +166,8 @@ export function DeleteBulkAction({
             // Call additional success callback if provided
             onSuccess?.();
         },
-        onError: () => {
-            toast.error(t`Failed to delete ${count} ${entityName}`);
+        onError: error => {
+            toast.error(t`Failed to delete ${count} ${entityName}`, { description: error.message });
         },
     });
 
@@ -175,7 +186,12 @@ export function DeleteBulkAction({
                     </Trans>
                 )
             }
-            confirmationText={<Trans>This cannot be undone.</Trans>}
+            confirmationText={
+                <>
+                    {description && <>{description} </>}
+                    <Trans>This cannot be undone.</Trans>
+                </>
+            }
             confirmLabel={<Trans>Delete</Trans>}
             icon={TrashIcon}
         />

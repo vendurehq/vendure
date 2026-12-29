@@ -183,6 +183,10 @@ msgstr "Comută toate"
 msgid "Edit JSON value"
 msgstr "Editează valoare JSON"
 
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#~ msgid "The deletion applies to every Store. This cannot be undone."
+#~ msgstr ""
+
 #~ msgid "item"
 #~ msgstr "element"
 
@@ -300,6 +304,10 @@ msgstr "Țările de pe aceeași piață au aceleași prețuri și setări."
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "Are întâietate față de prețul pieței pentru acest public-țintă."
+
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+msgid "Discarding also removes stock that is allocated to open orders."
+msgstr "Eliminarea stocului șterge și stocul alocat comenzilor deschise."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -646,8 +654,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "Nu au fost definite încă grupuri de opțiuni. Adaugă grupuri de opțiuni atunci când variantele diferă printr-o proprietate comună (ex., Mărime, Culoare, Material). Fără ele, adaugă variantele una câte una mai jos."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "Are you sure you want to delete this variant?"
-msgstr "Ești sigur că vrei să ștergi această variantă?"
+#~ msgid "Are you sure you want to delete this variant?"
+#~ msgstr "Ești sigur că vrei să ștergi această variantă?"
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -917,8 +925,8 @@ msgid "List variants in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Return to stock"
-msgstr "Returnează în stoc"
+#~ msgid "Return to stock"
+#~ msgstr "Returnează în stoc"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
@@ -1411,6 +1419,10 @@ msgstr "După salvare, alocați o locație comună sau creați una pentru acest 
 msgid "Move Collections"
 msgstr "Mută Colecții"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "This marks the refund as settled and records the transaction ID. It does not send money to the customer."
+msgstr "Rambursarea este marcată ca finalizată, iar ID-ul tranzacției este înregistrat. Nu se trimit bani clientului."
+
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1438,6 +1450,10 @@ msgstr ""
 msgid "Grid view"
 msgstr "Vizualizare grilă"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "API keys"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
 msgstr "Nu s-a putut șterge adresa"
@@ -1457,6 +1473,10 @@ msgstr "Statusul livrării a fost schimbat"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #~ msgid "Are you sure you want to delete {selectionLength} assets?"
 #~ msgstr "Ești sigur că vrei să ștergi {selectionLength} resurse?"
+
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Edit or delete tags. When you save, deleted tags are removed from every asset."
+msgstr "Editează sau șterge etichete. La salvare, etichetele șterse sunt eliminate din toate resursele."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1793,8 +1813,8 @@ msgid "Find pages and settings."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-msgid "Enter the transaction ID for this refund settlement"
-msgstr "Introdu ID-ul tranzacției pentru această soluționare rambursare"
+#~ msgid "Enter the transaction ID for this refund settlement"
+#~ msgstr "Introdu ID-ul tranzacției pentru această soluționare rambursare"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/keyboard-shortcuts.tsx
@@ -1804,8 +1824,8 @@ msgid "Keyboard shortcuts"
 msgstr "Comenzi rapide de la tastatură"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-msgid "Are you sure you want to delete this draft order?"
-msgstr "Ești sigur că vrei să ștergi această comandă ciornă?"
+#~ msgid "Are you sure you want to delete this draft order?"
+#~ msgstr "Ești sigur că vrei să ștergi această comandă ciornă?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -1886,6 +1906,11 @@ msgstr "Companie"
 msgid "Add column after"
 msgstr "Adaugă coloană după"
 
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End # session?} other {End # sessions?}}"
+msgstr "{0, plural, one {Închei # sesiune?} few {Închei # sesiuni?} other {Închei # de sesiuni?}}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1915,6 +1940,10 @@ msgstr "Introdu notă rambursare"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1958,7 +1987,6 @@ msgstr ""
 msgid "Key"
 msgstr "Cheie"
 
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -1977,6 +2005,10 @@ msgstr "{entityIdsLength, plural, one {Adaugă sau elimină valori de atribut pe
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
 msgstr "Nu s-a putut crea colecția"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The Store's base prices change to the new currency without conversion: the amounts stay the same. They do not change if the Store already has a base price list in the new currency, or if another Market of the Store keeps the old currency."
+msgstr "Prețurile de bază ale magazinului trec la noua monedă fără conversie: sumele rămân aceleași. Ele nu se schimbă dacă magazinul are deja o listă de prețuri de bază în noua monedă sau dacă o altă piață a magazinului păstrează moneda veche."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
@@ -2068,6 +2100,10 @@ msgstr "Eroare la încărcarea istoricului comenzii: {0}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "Adresa de livrare setată pentru comandă"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Select items to refund. Items with “Cancel items” checked are also cancelled and returned to available stock."
+msgstr "Selectează articolele de rambursat. Articolele pentru care „Anulează articolele” este bifat sunt și anulate și revin în stocul disponibil."
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
@@ -3047,6 +3083,10 @@ msgstr "Nu s-a putut crea vânzătorul"
 msgid "Configure duplication settings for {0}s"
 msgstr "Configurează setările de duplicare pentru {0}"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept. The items are still on the order."
+msgstr "{cancelError}. Rambursarea a fost păstrată. Articolele sunt în continuare în comandă."
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "Nicio variantă nu corespunde filtrului curent."
@@ -3106,6 +3146,10 @@ msgstr "Se verifică partea {part} din {parts}…"
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Selectează clientul"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "Customers that other Stores also use might be removed from this Store only."
+msgstr "Clienții folosiți și de alte magazine ar putea fi eliminați doar din acest magazin."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search pages and settings…"
@@ -3339,6 +3383,7 @@ msgstr "Comenzi rapide de navigare disponibile. Apasă o tastă evidențiată."
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -3497,6 +3542,11 @@ msgstr "Creează prima ta colecție"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Select a zone or a country"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "The deletion applies to every Store."
+msgstr "Ștergerea se aplică tuturor magazinelor."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
@@ -3823,6 +3873,7 @@ msgid "Add Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "Șterge varianta"
 
@@ -4027,6 +4078,10 @@ msgstr "Livrare comandă"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr "Trimite linkul de resetare"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#~ msgid "If you change the currency, price lists in other currencies stop applying to this Market. A price list that applies only to this Market is disabled."
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 #~ msgid "You don't have permission to view channel settings"
@@ -4339,8 +4394,8 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-msgid "Are you sure you want to delete this address?"
-msgstr "Ești sigur că vrei să ștergi această adresă?"
+#~ msgid "Are you sure you want to delete this address?"
+#~ msgstr "Ești sigur că vrei să ștergi această adresă?"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
@@ -5097,6 +5152,10 @@ msgstr "Expediată"
 msgid "Return to variant"
 msgstr "Înapoi la variantă"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Cancel items"
+msgstr "Anulează articolele"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Salvează vizualizarea"
@@ -5427,6 +5486,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "De la {minQuantity}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This can also delete their base prices in those Stores."
+msgstr "Acest lucru poate șterge și prețurile lor de bază din acele magazine."
 
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
@@ -5876,6 +5940,10 @@ msgstr "Niciun canal de vânzare"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Șterge vizualizarea globală"
+
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are also deleted."
+msgstr "Canalele de vânzări, piețele, listele de prețuri, rolurile, coșurile și comenzile ciornă ale unui magazin șters sunt și ele șterse."
 
 #: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -6746,7 +6814,7 @@ msgstr "Gestionează Vizualizări Globale"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
-msgstr ""
+msgstr "Selectează unul sau mai multe magazine din care să retragi {count, plural, one {# variantă selectată} few {# variante selectate} other {# de variante selectate}}."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
@@ -6989,7 +7057,7 @@ msgstr "Nu a fost găsit"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
-msgstr ""
+msgstr "Selectează unul sau mai multe magazine din care să retragi {count, plural, one {# produs selectat} few {# produse selectate} other {# de produse selectate}}."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7060,8 +7128,8 @@ msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
-msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
-msgstr "Acest grup de opțiuni este folosit de variante existente. Eliminarea forțată îl poate afecta. Ești sigur?"
+#~ msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
+#~ msgstr "Acest grup de opțiuni este folosit de variante existente. Eliminarea forțată îl poate afecta. Ești sigur?"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -7687,6 +7755,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "Unele prețuri nu au fost salvate."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
 msgstr ""
@@ -7706,6 +7778,11 @@ msgstr "{markets, plural, one {# piață} few {# piețe} other {# de piețe}}"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
 #~ msgstr ""
+
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End session} other {End sessions}}"
+msgstr "{0, plural, one {Încheie sesiunea} few {Încheie sesiunile} other {Încheie sesiunile}}"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -8010,6 +8087,11 @@ msgstr "produse"
 msgid "Address created"
 msgstr "Adresă creată"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund order"
+msgstr "Rambursează comanda"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "This channel can take orders. These items are worth a look."
@@ -8286,6 +8368,10 @@ msgstr ""
 msgid "Clear date range"
 msgstr "Șterge intervalul de date"
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
+msgid "facet values"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Vizualizare duplicată cu succes"
@@ -8455,10 +8541,14 @@ msgstr "Nu s-a putut actualiza administratorul"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "This cannot be undone."
-msgstr ""
+msgstr "Această acțiune nu poate fi anulată."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -9246,6 +9336,10 @@ msgstr "Acțiuni în masă"
 msgid "New seller"
 msgstr "Vânzător nou"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "Apply changes"
+msgstr "Aplică modificările"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -9538,8 +9632,8 @@ msgid "Variant paused in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+#~ msgid "{cancelError}. The refund was kept; cancel the items separately."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -9611,8 +9705,8 @@ msgstr "Mută"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-msgid "Edit or delete existing tags"
-msgstr "Editează sau șterge etichete existente"
+#~ msgid "Edit or delete existing tags"
+#~ msgstr "Editează sau șterge etichete existente"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
@@ -10046,6 +10140,10 @@ msgstr "Editează membri"
 msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
 msgstr "{seller, plural, one {# modificare a prețurilor vânzătorilor nu este verificată.} few {# modificări ale prețurilor vânzătorilor nu sunt verificate.} other {# de modificări ale prețurilor vânzătorilor nu sunt verificate.}}"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "API keys that a deleted administrator created keep working."
+msgstr "Cheile API create de un administrator șters continuă să funcționeze."
+
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "Stoc disponibil"
@@ -10122,6 +10220,10 @@ msgstr "Previzualizează modificările"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
 msgstr "Variantă ștearsă cu succes"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This also deletes the variants, in every Store."
+msgstr "Acest lucru șterge și variantele, în toate magazinele."
 
 #~ msgid "Edit the selected link properties"
 #~ msgstr "Editează proprietățile linkului selectat"
@@ -10220,6 +10322,10 @@ msgstr "Vânzători"
 #: src/lib/components/layout/settings-level.ts
 msgid "Selling"
 msgstr "Vânzări"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "Price lists that apply only to deleted Markets are disabled."
+msgstr "Listele de prețuri care se aplică doar piețelor șterse sunt dezactivate."
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
@@ -10602,8 +10708,8 @@ msgid "Stock locations"
 msgstr "Locații Stoc"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Select items to refund and optionally return to stock"
-msgstr "Selectează articolele de rambursat și, opțional, returnează-le în stoc"
+#~ msgid "Select items to refund and optionally return to stock"
+#~ msgstr "Selectează articolele de rambursat și, opțional, returnează-le în stoc"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
@@ -11158,6 +11264,10 @@ msgstr "Doar citire"
 msgid "Transition to selected state"
 msgstr "Tranziție la statusul selectat"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request."
+msgstr "Fiecare sesiune selectată este deconectată din magazinul online la următoarea cerere."
+
 #: src/app/common/owner/new-entity-owner-picker.tsx
 msgid "Pick a Seller to create this for."
 msgstr ""
@@ -11658,8 +11768,8 @@ msgstr "Rolul dvs. nu poate salva prețuri pentru această piață. Cereți ajut
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Refund and cancel order"
-msgstr "Rambursează și anulează comanda"
+#~ msgid "Refund and cancel order"
+#~ msgstr "Rambursează și anulează comanda"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11716,8 +11826,8 @@ msgid "is between"
 msgstr "este între"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-msgid "Refund & Cancel"
-msgstr "Rambursare și anulare"
+#~ msgid "Refund & Cancel"
+#~ msgstr "Rambursare și anulare"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
@@ -11755,9 +11865,17 @@ msgstr "Înregistrări noi în perioada selectată"
 msgid "We could not check this Store."
 msgstr "Nu am putut verifica acest magazin."
 
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+#~ msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it. Discarding also removes stock that is allocated to open orders. This cannot be undone."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "Roles and role assignments of a deleted Seller are also deleted."
+msgstr "Rolurile și atribuirile de roluri ale unui vânzător șters sunt și ele șterse."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
@@ -11772,6 +11890,7 @@ msgstr "Administrator nou"
 msgid "Re-apply the promotions to the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft"
 msgstr "Șterge ciorna"
@@ -11961,6 +12080,10 @@ msgstr "Setarea de activare"
 #~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 #~ msgstr "{cancellableCount, plural, one {Ești sigur că vrei să anulezi {cancellableCount} job? Această acțiune nu poate fi anulată.} few {Ești sigur că vrei să anulezi {cancellableCount} joburi? Această acțiune nu poate fi anulată.} other {Ești sigur că vrei să anulezi {cancellableCount} de joburi? Această acțiune nu poate fi anulată.}}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "This also deletes all subcollections."
+msgstr "Acest lucru șterge și toate subcolecțiile."
+
 #. placeholder {0}: price.currencyCode
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Remove {0} price"
@@ -11969,6 +12092,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
+msgid "Cancel fulfillment"
+msgstr "Anulează livrarea"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
@@ -11986,6 +12113,10 @@ msgstr "Următoarea execuție"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Saleable stock at or below {threshold}, from a sample of {CANDIDATE_POOL_SIZE} variants"
 msgstr "Stoc vandabil la sau sub {threshold}, dintr-un eșantion de {CANDIDATE_POOL_SIZE} variante"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "The customers are kept. Price lists and promotions for a deleted group stop applying to them."
+msgstr "Clienții sunt păstrați. Listele de prețuri și promoțiile pentru un grup șters nu li se mai aplică."
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Note is private"
@@ -12101,6 +12232,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "Store (legacy)"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "Each role is removed from every administrator and API key that has it."
+msgstr "Fiecare rol este eliminat de la toți administratorii și toate cheile API care îl au."
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -12313,8 +12448,8 @@ msgid "Search tax categories..."
 msgstr "Caută categorii de taxă..."
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
-msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
-msgstr ""
+#~ msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -12730,6 +12865,10 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
+msgid "Variants of this product still use this option group. Force removing it clears their options in this group. The variants and the group are kept."
+msgstr "Unele variante ale acestui produs folosesc încă acest grup de opțiuni. Eliminarea forțată le șterge opțiunile din acest grup. Variantele și grupul sunt păstrate."
+
 #: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
@@ -12787,6 +12926,10 @@ msgstr "Stocul a fost șters deoarece locația stocului s-a schimbat."
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "Apps that use a deleted API key lose access."
+msgstr "Aplicațiile care folosesc o cheie API ștearsă își pierd accesul."
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
@@ -13092,6 +13235,10 @@ msgstr "Număr de telefon"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "If you change the currency, price lists in other currencies stop applying to this Market. If such a list applies only to this Market, it is disabled."
+msgstr "Dacă schimbi moneda, listele de prețuri în alte monede nu se mai aplică acestei piețe. Dacă o astfel de listă se aplică doar acestei piețe, este dezactivată."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx

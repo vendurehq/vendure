@@ -208,8 +208,8 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
             setNewAddressOpen(false);
             refreshEntity();
         },
-        onError: () => {
-            toast.error(t`Failed to create address`);
+        onError: error => {
+            toast.error(t`Failed to create address`, { description: error.message });
         },
     });
 
@@ -218,8 +218,8 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
         onSuccess: () => {
             refreshEntity();
         },
-        onError: () => {
-            toast(t`Failed to add customer to group`);
+        onError: error => {
+            toast(t`Failed to add customer to group`, { description: error.message });
         },
     });
 

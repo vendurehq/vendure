@@ -32,8 +32,8 @@ export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({
             queryClient.invalidateQueries({ queryKey: ['AssetGallery'] });
             queryClient.invalidateQueries({ queryKey: [PaginatedListDataTableKey] });
         },
-        onError: () => {
-            toast.error(t`Failed to delete ${selectionLength} assets`);
+        onError: error => {
+            toast.error(t`Failed to delete ${selectionLength} assets`, { description: error.message });
         },
     });
 

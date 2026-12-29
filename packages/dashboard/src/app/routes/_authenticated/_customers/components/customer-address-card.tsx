@@ -48,8 +48,8 @@ export function CustomerAddressCard({
             toast.success(t`Address deleted successfully`);
             onDelete?.();
         },
-        onError: () => {
-            toast.error(t`Failed to delete address`);
+        onError: error => {
+            toast.error(t`Failed to delete address`, { description: error.message });
         },
     });
 
@@ -61,7 +61,7 @@ export function CustomerAddressCard({
             onUpdate?.();
         },
         onError: error => {
-            toast.error(t`Failed to update address`);
+            toast.error(t`Failed to update address`, { description: error.message });
             console.error('Error updating address:', error);
         },
     });
@@ -156,7 +156,8 @@ export function CustomerAddressCard({
                     {deletable && (
                         <ConfirmationDialog
                             title={t`Delete Address`}
-                            description={t`Are you sure you want to delete this address?`}
+                            description={t`This cannot be undone.`}
+                            confirmText={t`Delete`}
                             destructive
                             onConfirm={() => {
                                 deleteAddress({ id: address.id });

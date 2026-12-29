@@ -67,7 +67,9 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             setEditingName('');
         } catch (error) {
             const message = isGlobal ? t`Failed to rename global view` : t`Failed to rename view`;
-            toast.error(message);
+            toast.error(message, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         }
     };
 
@@ -86,7 +88,9 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             setDeleteConfirmId(null);
         } catch (error) {
             const message = isGlobal ? t`Failed to delete global view` : t`Failed to delete view`;
-            toast.error(message);
+            toast.error(message, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         }
     };
 
@@ -99,7 +103,9 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             toast.success(message);
         } catch (error) {
             const message = isGlobal ? t`Failed to duplicate global view` : t`Failed to duplicate view`;
-            toast.error(message);
+            toast.error(message, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         }
     };
 
@@ -108,7 +114,9 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             await duplicateView(view.id, 'user');
             toast.success(t`Global view converted to personal view successfully`);
         } catch (error) {
-            toast.error(t`Failed to convert global view to personal view`);
+            toast.error(t`Failed to convert global view to personal view`, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         }
     };
 
@@ -118,7 +126,9 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
             await deleteView(view.id);
             toast.success(t`View converted to global successfully`);
         } catch (error) {
-            toast.error(t`Failed to convert view to global`);
+            toast.error(t`Failed to convert view to global`, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         }
     };
 

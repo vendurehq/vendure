@@ -383,7 +383,7 @@ export function MoveCollectionsDialog({
             onOpenChange(false);
         },
         onError: error => {
-            toast.error(t`Failed to move collections`);
+            toast.error(t`Failed to move collections`, { description: error.message });
             console.error('Move collections error:', error);
         },
     });

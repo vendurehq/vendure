@@ -189,9 +189,11 @@ export function RichTextEditor({
                     }
                 }
             })
-            .catch(() => {
+            .catch(error => {
                 toast.dismiss(toastId);
-                toast.error(t`Failed to upload image`);
+                toast.error(t`Failed to upload image`, {
+                    description: error instanceof Error ? error.message : undefined,
+                });
             });
     };
 

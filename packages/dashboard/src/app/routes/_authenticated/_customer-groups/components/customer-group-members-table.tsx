@@ -71,8 +71,8 @@ export function CustomerGroupMembersTable({
                 queryKey: [PaginatedListDataTableKey, customerGroupMemberListDocument],
             });
         },
-        onError: () => {
-            toast.error(t`Failed to add customer to group`);
+        onError: error => {
+            toast.error(t`Failed to add customer to group`, { description: error.message });
         },
     });
 

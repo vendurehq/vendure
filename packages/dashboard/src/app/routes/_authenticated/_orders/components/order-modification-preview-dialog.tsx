@@ -601,7 +601,7 @@ export function OrderModificationPreviewDialog({
                         focusableWhenDisabled={locked}
                         disabled={loading || !!error || !previewOrder || locked || !isRefundComplete}
                     >
-                        <Trans>Confirm</Trans>
+                        <Trans>Apply changes</Trans>
                     </Button>
                 </DialogFooter>
             </DialogContent>

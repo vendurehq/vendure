@@ -494,7 +494,7 @@ export function DataTable<TData>({
         onReorder,
         disabled: disableDragAndDrop,
         onError: error => {
-            toast.error(t`Failed to reorder items`);
+            toast.error(t`Failed to reorder items`, { description: error.message });
         },
     });
 

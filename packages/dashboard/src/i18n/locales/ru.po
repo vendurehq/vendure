@@ -183,6 +183,10 @@ msgstr "Переключить всё"
 msgid "Edit JSON value"
 msgstr "Редактировать значение JSON"
 
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#~ msgid "The deletion applies to every Store. This cannot be undone."
+#~ msgstr ""
+
 #~ msgid "item"
 #~ msgstr "элемент"
 
@@ -300,6 +304,10 @@ msgstr "Страны одного рынка используют общие ц�
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "Имеет приоритет над ценой рынка для этой аудитории."
+
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+msgid "Discarding also removes stock that is allocated to open orders."
+msgstr "При списании также удаляются запасы, зарезервированные за открытыми заказами."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -658,8 +666,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "Группы опций ещё не определены. Добавляйте группы опций, когда варианты отличаются общим свойством (например, Размер, Цвет, Материал). Без них добавляйте варианты по одному ниже."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "Are you sure you want to delete this variant?"
-msgstr "Вы уверены, что хотите удалить этот вариант?"
+#~ msgid "Are you sure you want to delete this variant?"
+#~ msgstr "Вы уверены, что хотите удалить этот вариант?"
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -932,8 +940,8 @@ msgid "List variants in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Return to stock"
-msgstr "Вернуть на склад"
+#~ msgid "Return to stock"
+#~ msgstr "Вернуть на склад"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
@@ -1429,6 +1437,10 @@ msgstr "После сохранения назначьте общее место
 msgid "Move Collections"
 msgstr "Переместить коллекции"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "This marks the refund as settled and records the transaction ID. It does not send money to the customer."
+msgstr "Возврат будет отмечен как проведенный, а ID транзакции сохранен. Деньги клиенту не отправляются."
+
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1456,6 +1468,10 @@ msgstr ""
 msgid "Grid view"
 msgstr "Вид сеткой"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "API keys"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
 msgstr "Не удалось удалить адрес"
@@ -1475,6 +1491,10 @@ msgstr "Выполнение переведено"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #~ msgid "Are you sure you want to delete {selectionLength} assets?"
 #~ msgstr "Вы уверены, что хотите удалить {selectionLength} ресурсов?"
+
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Edit or delete tags. When you save, deleted tags are removed from every asset."
+msgstr "Изменяйте или удаляйте теги. При сохранении удаленные теги убираются со всех ресурсов."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1811,8 +1831,8 @@ msgid "Find pages and settings."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-msgid "Enter the transaction ID for this refund settlement"
-msgstr "Введите ID транзакции для этого расчёта возврата"
+#~ msgid "Enter the transaction ID for this refund settlement"
+#~ msgstr "Введите ID транзакции для этого расчёта возврата"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/keyboard-shortcuts.tsx
@@ -1822,8 +1842,8 @@ msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-msgid "Are you sure you want to delete this draft order?"
-msgstr "Вы уверены, что хотите удалить этот черновик заказа?"
+#~ msgid "Are you sure you want to delete this draft order?"
+#~ msgstr "Вы уверены, что хотите удалить этот черновик заказа?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -1904,6 +1924,11 @@ msgstr "Компания"
 msgid "Add column after"
 msgstr "Добавить столбец после"
 
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End # session?} other {End # sessions?}}"
+msgstr "{0, plural, one {Завершить # сеанс?} few {Завершить # сеанса?} many {Завершить # сеансов?} other {Завершить # сеанса?}}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1933,6 +1958,10 @@ msgstr "Введите примечание к возврату"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1976,7 +2005,6 @@ msgstr ""
 msgid "Key"
 msgstr "Ключ"
 
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -1995,6 +2023,10 @@ msgstr "{entityIdsLength, plural, one {Добавить или удалить з
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
 msgstr "Не удалось создать коллекцию"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The Store's base prices change to the new currency without conversion: the amounts stay the same. They do not change if the Store already has a base price list in the new currency, or if another Market of the Store keeps the old currency."
+msgstr "Базовые цены магазина переходят на новую валюту без пересчета: суммы остаются прежними. Они не меняются, если у магазина уже есть базовый прайс-лист в новой валюте или если другой рынок магазина сохраняет старую валюту."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
@@ -2086,6 +2118,10 @@ msgstr "Ошибка загрузки истории заказов: {0}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "Адрес доставки установлен для заказа"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Select items to refund. Items with “Cancel items” checked are also cancelled and returned to available stock."
+msgstr "Выберите товары для возврата средств. Товары с отметкой «Отменить товары» также отменяются и возвращаются в доступные запасы."
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
@@ -3077,6 +3113,10 @@ msgstr "Не удалось создать продавца"
 msgid "Configure duplication settings for {0}s"
 msgstr "Настройте параметры дублирования для {0}s"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept. The items are still on the order."
+msgstr "{cancelError}. Возврат сохранен. Товары по-прежнему в заказе."
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "Нет вариантов, соответствующих текущему фильтру."
@@ -3136,6 +3176,10 @@ msgstr "Проверка части {part} из {parts}…"
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Выбрать клиента"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "Customers that other Stores also use might be removed from this Store only."
+msgstr "Клиенты, которых используют и другие магазины, могут быть убраны только из этого магазина."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search pages and settings…"
@@ -3372,6 +3416,7 @@ msgstr "Доступны сочетания клавиш для навигаци
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -3533,6 +3578,11 @@ msgstr "Создайте свою первую коллекцию"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Select a zone or a country"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "The deletion applies to every Store."
+msgstr "Удаление действует для всех магазинов."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
@@ -3865,6 +3915,7 @@ msgid "Add Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "Удалить вариант"
 
@@ -4069,6 +4120,10 @@ msgstr "Выполнить заказ"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr "Отправить ссылку для сброса"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#~ msgid "If you change the currency, price lists in other currencies stop applying to this Market. A price list that applies only to this Market is disabled."
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 #~ msgid "You don't have permission to view channel settings"
@@ -4388,8 +4443,8 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-msgid "Are you sure you want to delete this address?"
-msgstr "Вы уверены, что хотите удалить этот адрес?"
+#~ msgid "Are you sure you want to delete this address?"
+#~ msgstr "Вы уверены, что хотите удалить этот адрес?"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
@@ -5146,6 +5201,10 @@ msgstr "Отправлен"
 msgid "Return to variant"
 msgstr "Вернуться к варианту"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Cancel items"
+msgstr "Отменить товары"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Сохранить вид"
@@ -5482,6 +5541,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "От {minQuantity}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This can also delete their base prices in those Stores."
+msgstr "При этом также могут быть удалены их базовые цены в этих магазинах."
 
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
@@ -5938,6 +6002,10 @@ msgstr "Нет канала продаж"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Удалить глобальное представление"
+
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are also deleted."
+msgstr "Каналы продаж, рынки, прайс-листы, роли, корзины и черновики заказов удаленного магазина также удаляются."
 
 #: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -6814,7 +6882,7 @@ msgstr "Управление глобальными представлениям
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
-msgstr ""
+msgstr "Выберите один или несколько магазинов, из которых нужно убрать {count, plural, one {# выбранный вариант} few {# выбранных варианта} many {# выбранных вариантов} other {# выбранного варианта}}."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
@@ -7057,7 +7125,7 @@ msgstr "Не найдено"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
-msgstr ""
+msgstr "Выберите один или несколько магазинов, из которых нужно убрать {count, plural, one {# выбранный товар} few {# выбранных товара} many {# выбранных товаров} other {# выбранного товара}}."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7128,8 +7196,8 @@ msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
-msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
-msgstr "Эта группа опций используется существующими вариантами. Принудительное удаление может повлиять на эти варианты. Вы уверены?"
+#~ msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
+#~ msgstr "Эта группа опций используется существующими вариантами. Принудительное удаление может повлиять на эти варианты. Вы уверены?"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -7764,6 +7832,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "Некоторые цены не сохранены."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
 msgstr ""
@@ -7783,6 +7855,11 @@ msgstr "{markets, plural, one {# рынок} few {# рынка} many {# рынк
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
 #~ msgstr ""
+
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End session} other {End sessions}}"
+msgstr "{0, plural, one {Завершить сеанс} few {Завершить сеансы} many {Завершить сеансы} other {Завершить сеансы}}"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -8087,6 +8164,11 @@ msgstr "товары"
 msgid "Address created"
 msgstr "Адрес создан"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund order"
+msgstr "Вернуть деньги за заказ"
+
 #~ msgid "Add an option group to get started with variants."
 #~ msgstr ""
 
@@ -8366,6 +8448,10 @@ msgstr ""
 msgid "Clear date range"
 msgstr "Очистить диапазон дат"
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
+msgid "facet values"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Представление успешно дублировано"
@@ -8538,10 +8624,14 @@ msgstr "Не удалось обновить администратора"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "This cannot be undone."
-msgstr ""
+msgstr "Это действие нельзя отменить."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -9347,6 +9437,10 @@ msgstr "Массовые действия"
 msgid "New seller"
 msgstr "Новый продавец"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "Apply changes"
+msgstr "Применить изменения"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -9648,8 +9742,8 @@ msgid "Variant paused in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+#~ msgid "{cancelError}. The refund was kept; cancel the items separately."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -9721,8 +9815,8 @@ msgstr "Переместить"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-msgid "Edit or delete existing tags"
-msgstr "Редактировать или удалить существующие теги"
+#~ msgid "Edit or delete existing tags"
+#~ msgstr "Редактировать или удалить существующие теги"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
@@ -10156,6 +10250,10 @@ msgstr "Редактировать участников"
 msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
 msgstr "{seller, plural, one {# изменение цен продавцов не проверяется.} few {# изменения цен продавцов не проверяются.} many {# изменений цен продавцов не проверяются.} other {# изменения цен продавцов не проверяются.}}"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "API keys that a deleted administrator created keep working."
+msgstr "API-ключи, созданные удаленным администратором, продолжают работать."
+
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "Запас в наличии"
@@ -10232,6 +10330,10 @@ msgstr "Просмотр изменений"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
 msgstr "Вариант успешно удалён"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This also deletes the variants, in every Store."
+msgstr "При этом удаляются и варианты, во всех магазинах."
 
 #~ msgid "Edit the selected link properties"
 #~ msgstr "Редактировать свойства выбранной ссылки"
@@ -10330,6 +10432,10 @@ msgstr "Продавцы"
 #: src/lib/components/layout/settings-level.ts
 msgid "Selling"
 msgstr "Продажи"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "Price lists that apply only to deleted Markets are disabled."
+msgstr "Прайс-листы, которые действуют только для удаленных рынков, отключаются."
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
@@ -10721,8 +10827,8 @@ msgid "Stock locations"
 msgstr "Складские местоположения"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Select items to refund and optionally return to stock"
-msgstr "Выберите позиции для возврата и при необходимости верните на склад"
+#~ msgid "Select items to refund and optionally return to stock"
+#~ msgstr "Выберите позиции для возврата и при необходимости верните на склад"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
@@ -11292,6 +11398,10 @@ msgstr "Только чтение"
 msgid "Transition to selected state"
 msgstr "Перейти в выбранное состояние"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request."
+msgstr "Для каждого выбранного сеанса выход из витрины произойдет при следующем запросе."
+
 #: src/app/common/owner/new-entity-owner-picker.tsx
 msgid "Pick a Seller to create this for."
 msgstr ""
@@ -11795,8 +11905,8 @@ msgstr "Ваша роль не позволяет сохранять цены д
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Refund and cancel order"
-msgstr "Возврат и отмена заказа"
+#~ msgid "Refund and cancel order"
+#~ msgstr "Возврат и отмена заказа"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11853,8 +11963,8 @@ msgid "is between"
 msgstr "между"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-msgid "Refund & Cancel"
-msgstr "Возврат и отмена"
+#~ msgid "Refund & Cancel"
+#~ msgstr "Возврат и отмена"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
@@ -11892,9 +12002,17 @@ msgstr "Новые регистрации за выбранный период"
 msgid "We could not check this Store."
 msgstr "Не удалось проверить этот магазин."
 
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+#~ msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it. Discarding also removes stock that is allocated to open orders. This cannot be undone."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "Roles and role assignments of a deleted Seller are also deleted."
+msgstr "Роли и назначения ролей удаленного продавца также удаляются."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
@@ -11909,6 +12027,7 @@ msgstr "Новый администратор"
 msgid "Re-apply the promotions to the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft"
 msgstr "Удалить черновик"
@@ -12101,6 +12220,10 @@ msgstr "Настройка «Включено»"
 #~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 #~ msgstr "{cancellableCount, plural, one {Вы уверены, что хотите отменить {cancellableCount} задачу? Это действие нельзя отменить.} few {Вы уверены, что хотите отменить {cancellableCount} задачи? Это действие нельзя отменить.} many {Вы уверены, что хотите отменить {cancellableCount} задач? Это действие нельзя отменить.} other {Вы уверены, что хотите отменить {cancellableCount} задачи? Это действие нельзя отменить.}}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "This also deletes all subcollections."
+msgstr "При этом удаляются и все вложенные коллекции."
+
 #. placeholder {0}: price.currencyCode
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Remove {0} price"
@@ -12109,6 +12232,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
+msgid "Cancel fulfillment"
+msgstr "Отменить выполнение"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
@@ -12126,6 +12253,10 @@ msgstr "Следующее выполнение"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Saleable stock at or below {threshold}, from a sample of {CANDIDATE_POOL_SIZE} variants"
 msgstr "Доступный для продажи запас на уровне {threshold} или ниже, из выборки в {CANDIDATE_POOL_SIZE} вариантов"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "The customers are kept. Price lists and promotions for a deleted group stop applying to them."
+msgstr "Клиенты сохраняются. Прайс-листы и акции для удаленной группы перестают на них действовать."
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Note is private"
@@ -12244,6 +12375,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "Store (legacy)"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "Each role is removed from every administrator and API key that has it."
+msgstr "Каждая роль снимается со всех администраторов и API-ключей, у которых она есть."
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -12456,8 +12591,8 @@ msgid "Search tax categories..."
 msgstr "Поиск налоговых категорий..."
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
-msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
-msgstr ""
+#~ msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -12879,6 +13014,10 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
+msgid "Variants of this product still use this option group. Force removing it clears their options in this group. The variants and the group are kept."
+msgstr "Варианты этого товара еще используют эту группу опций. Принудительное удаление уберет их опции из этой группы. Варианты и группа сохранятся."
+
 #: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
@@ -12936,6 +13075,10 @@ msgstr "Введённый остаток очищен из-за смены ск
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "Apps that use a deleted API key lose access."
+msgstr "Приложения, которые используют удаленный API-ключ, теряют доступ."
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
@@ -13244,6 +13387,10 @@ msgstr "Номер телефона"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "If you change the currency, price lists in other currencies stop applying to this Market. If such a list applies only to this Market, it is disabled."
+msgstr "Если изменить валюту, прайс-листы в других валютах перестанут действовать для этого рынка. Если такой прайс-лист действует только для этого рынка, он отключается."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx

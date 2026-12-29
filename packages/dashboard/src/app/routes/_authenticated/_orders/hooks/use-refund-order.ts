@@ -520,7 +520,7 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                     // The refund has already been made, so the Order is reloaded instead of keeping the dialog
                     // open (resubmitting would refund again). The items stay as they were.
                     toast.warning(t`Refund processed, but the order items were not cancelled`, {
-                        description: t`${cancelError}. The refund was kept; cancel the items separately.`,
+                        description: t`${cancelError}. The refund was kept. The items are still on the order.`,
                         duration: Infinity,
                     });
                     onSuccess?.();

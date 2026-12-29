@@ -44,8 +44,8 @@ export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionCompo
                 queryClient.invalidateQueries({ queryKey: ['zone', zoneId] });
                 table.resetRowSelection();
             },
-            onError: () => {
-                toast.error(t`Failed to remove countries from zone`);
+            onError: error => {
+                toast.error(t`Failed to remove countries from zone`, { description: error.message });
             },
         });
 

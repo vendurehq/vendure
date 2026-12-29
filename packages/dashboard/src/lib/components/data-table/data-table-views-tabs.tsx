@@ -124,7 +124,9 @@ export const DataTableViewsTabs: React.FC = () => {
             });
             toast.success(t`View "${viewName}" updated`);
         } catch (error) {
-            toast.error(t`Failed to update view "${viewName}"`);
+            toast.error(t`Failed to update view "${viewName}"`, {
+                description: error instanceof Error ? error.message : undefined,
+            });
         } finally {
             setUpdating(false);
         }

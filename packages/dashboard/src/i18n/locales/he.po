@@ -183,6 +183,10 @@ msgstr "החלף הכל"
 msgid "Edit JSON value"
 msgstr "עריכת ערך JSON"
 
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#~ msgid "The deletion applies to every Store. This cannot be undone."
+#~ msgstr ""
+
 #~ msgid "item"
 #~ msgstr "פריט"
 
@@ -300,6 +304,10 @@ msgstr "מדינות באותו שוק חולקות את המחירים וההג
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Beats the Market price for this audience."
 msgstr "גובר על המחיר לשוק עבור קהל היעד הזה."
+
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+msgid "Discarding also removes stock that is allocated to open orders."
+msgstr "מחיקת המלאי מסירה גם מלאי שהוקצה להזמנות פתוחות."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -658,8 +666,8 @@ msgid "No option groups defined yet. Add option groups when variants differ by a
 msgstr "עדיין לא הוגדרו קבוצות אפשרויות. הוסף קבוצות אפשרויות כאשר הגרסאות שונות במאפיין משותף (לדוגמה גודל, צבע, חומר). בלעדיהן, הוסף את הגרסאות אחת אחת למטה."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
-msgid "Are you sure you want to delete this variant?"
-msgstr "האם אתה בטוח שברצונך למחוק גרסה זו?"
+#~ msgid "Are you sure you want to delete this variant?"
+#~ msgstr "האם אתה בטוח שברצונך למחוק גרסה זו?"
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -932,8 +940,8 @@ msgid "List variants in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Return to stock"
-msgstr "החזר למלאי"
+#~ msgid "Return to stock"
+#~ msgstr "החזר למלאי"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
@@ -1429,6 +1437,10 @@ msgstr "לאחר השמירה, הקצו מיקום משותף או צרו מיק
 msgid "Move Collections"
 msgstr "העבר אוספים"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "This marks the refund as settled and records the transaction ID. It does not send money to the customer."
+msgstr "פעולה זו מסמנת את ההחזר כמסולק ושומרת את מזהה העסקה. לא נשלח כסף ללקוח."
+
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1456,6 +1468,10 @@ msgstr ""
 msgid "Grid view"
 msgstr "תצוגת רשת"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "API keys"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
 msgstr "מחיקת הכתובת נכשלה"
@@ -1475,6 +1491,10 @@ msgstr "המשלוח הועבר"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #~ msgid "Are you sure you want to delete {selectionLength} assets?"
 #~ msgstr "האם אתה בטוח שברצונך למחוק {selectionLength} קבצים?"
+
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Edit or delete tags. When you save, deleted tags are removed from every asset."
+msgstr "ערוך או מחק תגיות. בעת השמירה, תגיות שנמחקו מוסרות מכל הנכסים."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1811,8 +1831,8 @@ msgid "Find pages and settings."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-msgid "Enter the transaction ID for this refund settlement"
-msgstr "הזן את מזהה העסקה לסילוק החזר זה"
+#~ msgid "Enter the transaction ID for this refund settlement"
+#~ msgstr "הזן את מזהה העסקה לסילוק החזר זה"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/keyboard-shortcuts.tsx
@@ -1822,8 +1842,8 @@ msgid "Keyboard shortcuts"
 msgstr "קיצורי מקלדת"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
-msgid "Are you sure you want to delete this draft order?"
-msgstr "האם אתה בטוח שברצונך למחוק הזמנת טיוטה זו?"
+#~ msgid "Are you sure you want to delete this draft order?"
+#~ msgstr "האם אתה בטוח שברצונך למחוק הזמנת טיוטה זו?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -1904,6 +1924,11 @@ msgstr "חברה"
 msgid "Add column after"
 msgstr "הוסף עמודה אחרי"
 
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End # session?} other {End # sessions?}}"
+msgstr "{0, plural, one {לסיים הפעלה אחת?} two {לסיים # הפעלות?} other {לסיים # הפעלות?}}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1933,6 +1958,10 @@ msgstr "הזן הערת החזר"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1976,7 +2005,6 @@ msgstr ""
 msgid "Key"
 msgstr "מפתח"
 
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -1995,6 +2023,10 @@ msgstr "{entityIdsLength, plural, one {הוספה או הסרה של ערכי מ
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
 msgstr "יצירת האוסף נכשלה"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The Store's base prices change to the new currency without conversion: the amounts stay the same. They do not change if the Store already has a base price list in the new currency, or if another Market of the Store keeps the old currency."
+msgstr "מחירי הבסיס של החנות עוברים למטבע החדש ללא המרה: הסכומים נשארים זהים. הם אינם משתנים אם לחנות כבר יש מחירון בסיס במטבע החדש, או אם שוק אחר של החנות שומר על המטבע הישן."
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
@@ -2086,6 +2118,10 @@ msgstr "שגיאה בטעינת היסטוריית הזמנה: {0}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "כתובת משלוח הוגדרה להזמנה"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Select items to refund. Items with “Cancel items” checked are also cancelled and returned to available stock."
+msgstr "בחר פריטים להחזר. פריטים שמסומנת בהם האפשרות \"בטל פריטים\" גם מבוטלים ומוחזרים למלאי הזמין."
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
@@ -3077,6 +3113,10 @@ msgstr "יצירת המוכר נכשלה"
 msgid "Configure duplication settings for {0}s"
 msgstr "הגדרת אפשרויות שכפול עבור {0}s"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept. The items are still on the order."
+msgstr "{cancelError}. ההחזר נשמר. הפריטים עדיין בהזמנה."
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "אין וריאנטים התואמים את הסינון הנוכחי."
@@ -3136,6 +3176,10 @@ msgstr "בודק חלק {part} מתוך {parts}…"
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "בחר לקוח"
+
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
+msgid "Customers that other Stores also use might be removed from this Store only."
+msgstr "לקוחות שגם חנויות אחרות משתמשות בהם עשויים להיות מוסרים מחנות זו בלבד."
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search pages and settings…"
@@ -3372,6 +3416,7 @@ msgstr "קיצורי ניווט זמינים. לחץ על מקש מודגש."
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -3533,6 +3578,11 @@ msgstr "צור את האוסף הראשון שלך"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Select a zone or a country"
 msgstr ""
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "The deletion applies to every Store."
+msgstr "המחיקה חלה על כל החנויות."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
@@ -3865,6 +3915,7 @@ msgid "Add Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
 msgstr "מחיקת גרסה"
 
@@ -4069,6 +4120,10 @@ msgstr "מלא הזמנה"
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Send reset link"
 msgstr "שלח קישור איפוס"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#~ msgid "If you change the currency, price lists in other currencies stop applying to this Market. A price list that applies only to this Market is disabled."
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 #~ msgid "You don't have permission to view channel settings"
@@ -4388,8 +4443,8 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-msgid "Are you sure you want to delete this address?"
-msgstr "האם אתה בטוח שברצונך למחוק כתובת זו?"
+#~ msgid "Are you sure you want to delete this address?"
+#~ msgstr "האם אתה בטוח שברצונך למחוק כתובת זו?"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
@@ -5146,6 +5201,10 @@ msgstr "נשלח"
 msgid "Return to variant"
 msgstr "חזרה לגרסה"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Cancel items"
+msgstr "בטל פריטים"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "שמור תצוגה"
@@ -5482,6 +5541,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "החל מ־{minQuantity}"
+
+#: src/app/common/variants/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This can also delete their base prices in those Stores."
+msgstr "פעולה זו עשויה גם למחוק את מחירי הבסיס שלהם בחנויות אלה."
 
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
@@ -5938,6 +6002,10 @@ msgstr "אין ערוץ מכירה"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "מחק תצוגה גלובלית"
+
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
+msgid "Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are also deleted."
+msgstr "ערוצי המכירה, השווקים, המחירונים, התפקידים, העגלות והזמנות הטיוטה של חנות שנמחקה נמחקים גם הם."
 
 #: src/app/common/role-assignment/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -6814,7 +6882,7 @@ msgstr "נהל תצוגות גלובליות"
 
 #: src/app/common/variants/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
-msgstr ""
+msgstr "בחר חנות אחת או יותר שמהן יש להסיר {count, plural, one {גרסה אחת שנבחרה} two {# גרסאות שנבחרו} other {# גרסאות שנבחרו}}."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
@@ -7057,7 +7125,7 @@ msgstr "לא נמצא"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
-msgstr ""
+msgstr "בחר חנות אחת או יותר שמהן יש להסיר {count, plural, one {מוצר אחד שנבחר} two {# מוצרים שנבחרו} other {# מוצרים שנבחרו}}."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7128,8 +7196,8 @@ msgid "The assigned roles grant no permissions on this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
-msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
-msgstr "קבוצת האפשרויות הזו בשימוש על ידי גרסאות קיימות. הסרה מאולצת עלולה להשפיע על גרסאות אלו. האם אתה בטוח?"
+#~ msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
+#~ msgstr "קבוצת האפשרויות הזו בשימוש על ידי גרסאות קיימות. הסרה מאולצת עלולה להשפיע על גרסאות אלו. האם אתה בטוח?"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -7764,6 +7832,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "חלק מהמחירים לא נשמרו."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from. This can also delete their base prices in those Stores."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
 msgstr ""
@@ -7783,6 +7855,11 @@ msgstr "{markets, plural, one {שוק אחד} two {שני שווקים} other {#
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
 #~ msgstr ""
+
+#. placeholder {0}: selection.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "{0, plural, one {End session} other {End sessions}}"
+msgstr "{0, plural, one {סיים הפעלה} two {סיים הפעלות} other {סיים הפעלות}}"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -8087,6 +8164,11 @@ msgstr "מוצרים"
 msgid "Address created"
 msgstr "הכתובת נוצרה"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund order"
+msgstr "החזר כספי על ההזמנה"
+
 #~ msgid "Add an option group to get started with variants."
 #~ msgstr ""
 
@@ -8366,6 +8448,10 @@ msgstr ""
 msgid "Clear date range"
 msgstr "נקה טווח תאריכים"
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
+msgid "facet values"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "התצוגה שוכפלה בהצלחה"
@@ -8538,10 +8624,14 @@ msgstr "עדכון מנהל נכשל"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "This cannot be undone."
-msgstr ""
+msgstr "לא ניתן לבטל פעולה זו."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -9347,6 +9437,10 @@ msgstr "פעולות מרובות"
 msgid "New seller"
 msgstr "מוכר חדש"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "Apply changes"
+msgstr "החל שינויים"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -9648,8 +9742,8 @@ msgid "Variant paused in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+#~ msgid "{cancelError}. The refund was kept; cancel the items separately."
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -9721,8 +9815,8 @@ msgstr "העבר"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
-msgid "Edit or delete existing tags"
-msgstr "ערוך או מחק תגיות קיימות"
+#~ msgid "Edit or delete existing tags"
+#~ msgstr "ערוך או מחק תגיות קיימות"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "List collections in Store"
@@ -10156,6 +10250,10 @@ msgstr "ערוך חברים"
 msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
 msgstr "{seller, plural, one {שינוי אחד במחירי מוכרים לא נבדק.} two {שני שינויים במחירי מוכרים לא נבדקים.} other {# שינויים במחירי מוכרים לא נבדקים.}}"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
+msgid "API keys that a deleted administrator created keep working."
+msgstr "מפתחות API שיצר מנהל שנמחק ממשיכים לפעול."
+
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "מלאי זמין"
@@ -10232,6 +10330,10 @@ msgstr "תצוגה מקדימה של שינויים"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
 msgstr "הגרסה נמחקה בהצלחה"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "This also deletes the variants, in every Store."
+msgstr "פעולה זו מוחקת גם את הגרסאות, בכל החנויות."
 
 #~ msgid "Edit the selected link properties"
 #~ msgstr "עריכת מאפייני הקישור הנבחר"
@@ -10330,6 +10432,10 @@ msgstr "מוכרים"
 #: src/lib/components/layout/settings-level.ts
 msgid "Selling"
 msgstr "מכירות"
+
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
+msgid "Price lists that apply only to deleted Markets are disabled."
+msgstr "מחירונים שחלים רק על שווקים שנמחקו מושבתים."
 
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
@@ -10721,8 +10827,8 @@ msgid "Stock locations"
 msgstr "מיקומי מלאי"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Select items to refund and optionally return to stock"
-msgstr "בחר פריטים להחזר ואופציונלית החזר למלאי"
+#~ msgid "Select items to refund and optionally return to stock"
+#~ msgstr "בחר פריטים להחזר ואופציונלית החזר למלאי"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
@@ -11292,6 +11398,10 @@ msgstr "לקריאה בלבד"
 msgid "Transition to selected state"
 msgstr "מעבר למצב שנבחר"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request."
+msgstr "כל הפעלה שנבחרה מנותקת מחזית החנות בבקשה הבאה שלה."
+
 #: src/app/common/owner/new-entity-owner-picker.tsx
 msgid "Pick a Seller to create this for."
 msgstr ""
@@ -11795,8 +11905,8 @@ msgstr "התפקיד שלך לא יכול לשמור מחירים לשוק הז�
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
-msgid "Refund and cancel order"
-msgstr "החזר ובטל הזמנה"
+#~ msgid "Refund and cancel order"
+#~ msgstr "החזר ובטל הזמנה"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -11853,8 +11963,8 @@ msgid "is between"
 msgstr "בין"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-msgid "Refund & Cancel"
-msgstr "החזר ובטל"
+#~ msgid "Refund & Cancel"
+#~ msgstr "החזר ובטל"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder {rowLabel}"
@@ -11892,9 +12002,17 @@ msgstr "הרשמות חדשות בתקופה שנבחרה"
 msgid "We could not check this Store."
 msgstr "לא הצלחנו לבדוק את החנות הזו."
 
+#: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
+#~ msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it. Discarding also removes stock that is allocated to open orders. This cannot be undone."
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
+msgid "Roles and role assignments of a deleted Seller are also deleted."
+msgstr "התפקידים והקצאות התפקידים של מוכר שנמחק נמחקים גם הם."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
@@ -11909,6 +12027,7 @@ msgstr "מנהל חדש"
 msgid "Re-apply the promotions to the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft"
 msgstr "מחק טיוטה"
@@ -12101,6 +12220,10 @@ msgstr "הגדרת ההפעלה"
 #~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 #~ msgstr "{cancellableCount, plural, one {האם אתה בטוח שברצונך לבטל {cancellableCount} משימה? לא ניתן לבטל פעולה זו.} other {האם אתה בטוח שברצונך לבטל {cancellableCount} משימות? לא ניתן לבטל פעולה זו.}}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "This also deletes all subcollections."
+msgstr "פעולה זו מוחקת גם את כל תתי-האוספים."
+
 #. placeholder {0}: price.currencyCode
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Remove {0} price"
@@ -12109,6 +12232,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
+msgid "Cancel fulfillment"
+msgstr "בטל משלוח"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
@@ -12126,6 +12253,10 @@ msgstr "הרצה הבאה"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Saleable stock at or below {threshold}, from a sample of {CANDIDATE_POOL_SIZE} variants"
 msgstr "מלאי זמין למכירה ברמה של {threshold} או מתחתיה, מתוך מדגם של {CANDIDATE_POOL_SIZE} גרסאות"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
+msgid "The customers are kept. Price lists and promotions for a deleted group stop applying to them."
+msgstr "הלקוחות נשמרים. מחירונים ומבצעים עבור קבוצה שנמחקה מפסיקים לחול עליהם."
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Note is private"
@@ -12244,6 +12375,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "Store (legacy)"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
+msgid "Each role is removed from every administrator and API key that has it."
+msgstr "כל תפקיד מוסר מכל המנהלים ומפתחות ה-API שמחזיקים בו."
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -12456,8 +12591,8 @@ msgid "Search tax categories..."
 msgstr "חיפוש קטגוריות מס..."
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
-msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
-msgstr ""
+#~ msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -12879,6 +13014,10 @@ msgstr ""
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
+msgid "Variants of this product still use this option group. Force removing it clears their options in this group. The variants and the group are kept."
+msgstr "גרסאות של מוצר זה עדיין משתמשות בקבוצת אפשרויות זו. הסרה מאולצת מנקה את האפשרויות שלהן בקבוצה זו. הגרסאות והקבוצה נשמרות."
+
 #: src/app/common/prices/use-price-list-entries.ts
 msgid "Saved the price"
 msgstr ""
@@ -12936,6 +13075,10 @@ msgstr "המלאי נמחק כי מיקום המלאי השתנה."
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-bulk-actions.tsx
+msgid "Apps that use a deleted API key lose access."
+msgstr "יישומים שמשתמשים במפתח API שנמחק מאבדים גישה."
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
 #~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
@@ -13244,6 +13387,10 @@ msgstr "מספר טלפון"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "If you change the currency, price lists in other currencies stop applying to this Market. If such a list applies only to this Market, it is disabled."
+msgstr "אם תשנה את המטבע, מחירונים במטבעות אחרים יפסיקו לחול על שוק זה. אם מחירון כזה חל רק על שוק זה, הוא מושבת."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx

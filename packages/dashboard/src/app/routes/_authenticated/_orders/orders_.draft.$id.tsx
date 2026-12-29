@@ -475,7 +475,8 @@ function DraftOrder() {
                 <ActionBarItem itemId="delete-button" requiresPermission={['DeleteOrder']}>
                     <ConfirmationDialog
                         title={t`Delete draft order`}
-                        description={t`Are you sure you want to delete this draft order?`}
+                        description={t`This cannot be undone.`}
+                        confirmText={t`Delete draft`}
                         destructive
                         onConfirm={() => {
                             deleteDraftOrder({ orderId: entity.id });

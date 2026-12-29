@@ -64,7 +64,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
             }
         },
         onError: error => {
-            toast.error(t`Failed to update fulfillment state`);
+            toast.error(t`Failed to update fulfillment state`, { description: error.message });
         },
     });
 
@@ -110,7 +110,10 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
 
         nextOtherStates().forEach(state => {
             actions.push({
-                label: t`Transition to ${getTranslatedFulfillmentState(state)}`,
+                label:
+                    state === 'Cancelled'
+                        ? t`Cancel fulfillment`
+                        : t`Transition to ${getTranslatedFulfillmentState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
                 icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),

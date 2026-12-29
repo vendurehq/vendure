@@ -165,7 +165,9 @@ export function DeleteStockLocationsDialog({
                             <Plural value={count} one="# stock location" other="# stock locations" /> you are
                             deleting. All selected locations transfer their remaining stock into the single
                             location you choose, or discard it.
-                        </Trans>
+                        </Trans>{' '}
+                        <Trans>Discarding also removes stock that is allocated to open orders.</Trans>{' '}
+                        <Trans>This cannot be undone.</Trans>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">

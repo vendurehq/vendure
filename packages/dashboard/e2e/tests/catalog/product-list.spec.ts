@@ -1010,7 +1010,7 @@ test.describe('the Store which sells the products of the list', () => {
                             response.url().includes('/admin-api') &&
                             (response.request().postData() ?? '').includes('DeleteProductVariant'),
                     ),
-                    page.getByRole('button', { name: 'Continue' }).click(),
+                    page.getByRole('button', { name: 'Delete variant' }).click(),
                 ]);
                 expect(response.request().headers()['vendure-store']).toBe(storeId);
                 expect((await response.json()).errors).toBeUndefined();

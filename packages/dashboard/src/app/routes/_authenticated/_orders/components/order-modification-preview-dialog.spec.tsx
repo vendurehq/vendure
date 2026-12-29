@@ -134,7 +134,7 @@ vi.mock('./order-table.js', async () => {
             // After the DOM of the commit is updated, so the Confirm button is the one on screen
             useLayoutEffect(() => {
                 const confirm = Array.from(document.querySelectorAll('button')).find(
-                    b => b.textContent === 'Confirm',
+                    b => b.textContent === 'Apply changes',
                 );
                 shown.push({
                     request: order.request,
@@ -227,7 +227,7 @@ function renderPreview(saved: Order, { divergent = false, discardOnSave = false 
     alerts.length = 0;
     clicks.length = 0;
     const confirmButton = () =>
-        Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Confirm');
+        Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Apply changes');
     const preview = () => container.querySelector('[data-testid=preview]')?.textContent ?? null;
     onTestFinished(() => {
         act(() => root.unmount());

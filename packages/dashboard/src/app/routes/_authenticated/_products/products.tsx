@@ -76,8 +76,8 @@ function ProductList() {
         onSuccess: () => {
             toast.success(t`Search index rebuild started`);
         },
-        onError: () => {
-            toast.error(t`Search index rebuild could not be started`);
+        onError: error => {
+            toast.error(t`Search index rebuild could not be started`, { description: error.message });
         },
     });
 

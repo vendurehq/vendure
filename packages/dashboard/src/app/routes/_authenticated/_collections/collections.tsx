@@ -296,7 +296,7 @@ function CollectionListPage() {
         } catch (error) {
             console.error('Failed to reorder collection:', error);
             if (error instanceof Error && error.message !== 'Circular reference detected') {
-                toast.error(t`Failed to update collection position`);
+                toast.error(t`Failed to update collection position`, { description: error.message });
             }
             throw error;
         }

@@ -63,8 +63,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.settlePayment.message ?? t`Failed to settle payment`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to settle payment`);
+        onError: error => {
+            toast.error(t`Failed to settle payment`, { description: error.message });
         },
     });
 
@@ -78,8 +78,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.transitionPaymentToState.message ?? t`Failed to update payment state`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to update payment state`);
+        onError: error => {
+            toast.error(t`Failed to update payment state`, { description: error.message });
         },
     });
 
@@ -93,8 +93,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.cancelPayment.message ?? t`Failed to cancel payment`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to cancel payment`);
+        onError: error => {
+            toast.error(t`Failed to cancel payment`, { description: error.message });
         },
     });
 
@@ -109,8 +109,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.settleRefund.message ?? t`Failed to settle refund`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to settle refund`);
+        onError: error => {
+            toast.error(t`Failed to settle refund`, { description: error.message });
         },
     });
 

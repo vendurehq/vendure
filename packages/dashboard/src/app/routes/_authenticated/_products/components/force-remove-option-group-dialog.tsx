@@ -38,8 +38,8 @@ export function ForceRemoveOptionGroupDialog({
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         <Trans>
-                            This option group is in use by existing variants. Force removing it may affect
-                            those variants. Are you sure?
+                            Variants of this product still use this option group. Force removing it clears
+                            their options in this group. The variants and the group are kept.
                         </Trans>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
