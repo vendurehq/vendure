@@ -74,12 +74,6 @@ function BasePricesCell({ row }: Readonly<CellContext<PricesRow, unknown>>) {
 }
 
 const basePricesColumn: ColumnDefWithMetaDependencies<any> = {
-    header: ({ table }) =>
-        table.getRowModel().rows.some(row => (row.original.basePriceSummaries?.length ?? 0) > 1) ? (
-            <Trans>Prices</Trans>
-        ) : (
-            <Trans>Price</Trans>
-        ),
     enableSorting: false,
     enableColumnFilter: false,
     meta: { width: '14rem' },
@@ -92,15 +86,20 @@ const basePricesColumn: ColumnDefWithMetaDependencies<any> = {
  * `isWithoutListStore()`. In a list of one Store, `price` and `priceWithTax` have what it sells at.
  */
 export function useBasePricesColumn({ isShown }: Readonly<{ isShown: boolean }>) {
-    return useMemo(
-        () => ({
+    const severalStores = useStoreCount() > 1;
+    return useMemo(() => {
+        const column: ColumnDefWithMetaDependencies<any> = {
+            ...basePricesColumn,
+            // By the number of Stores and not by the rows, so that the next page has the same header
+            header: () => (severalStores ? <Trans>Prices</Trans> : <Trans>Price</Trans>),
+        };
+        return {
             /** For `customizeColumns`. */
             customizeColumns: {
-                basePriceSummaries: isShown ? basePricesColumn : { meta: { disabled: true } },
+                basePriceSummaries: isShown ? column : { meta: { disabled: true } },
             },
             /** For `defaultVisibility`. */
             defaultVisibility: isShown ? { basePriceSummaries: true } : {},
-        }),
-        [isShown],
-    );
+        };
+    }, [isShown, severalStores]);
 }
