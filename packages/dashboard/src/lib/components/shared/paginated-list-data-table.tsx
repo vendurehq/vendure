@@ -27,12 +27,8 @@ import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/da
 import React from 'react';
 
 import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
-import {
-    getColumnVisibility,
-    getFilterControls,
-    getStandardizedDefaultColumnOrder,
-    withControlledFilters,
-} from '../data-table/data-table-utils.js';
+import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
+import { getFilterControls, withControlledFilters } from '../data-table/filter-controls.js';
 import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
 

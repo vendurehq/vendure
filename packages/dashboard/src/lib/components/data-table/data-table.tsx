@@ -57,14 +57,13 @@ import {
 import { DataTableFilterChipLabel } from './data-table-filter-chip-label.js';
 import { DataTableFilterEditor } from './data-table-filter-editor.js';
 import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
+import { type FacetedFilterControl, SORTING_TABLE_OPTIONS } from './data-table-utils.js';
 import {
-    type FacetedFilterControl,
     getFilterControls,
-    SORTING_TABLE_OPTIONS,
     updateFilterControls,
     withControlledFilters,
     withoutControlledFilters,
-} from './data-table-utils.js';
+} from './filter-controls.js';
 
 // Skeleton rows are capped so a large pageSize doesn't bloat the DOM during
 // the initial fetch.
