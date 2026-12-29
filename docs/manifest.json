@@ -6783,7 +6783,7 @@
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-12-27T09:05:11Z"
+                  "lastModified": "2026-12-29T14:24:48Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6807,7 +6807,7 @@
                   "title": "DataTableViewsTabs",
                   "slug": "data-table-views-tabs",
                   "file": "docs/reference/dashboard/list-views/data-table-views-tabs.mdx",
-                  "lastModified": "2026-12-15T16:25:01Z"
+                  "lastModified": "2026-12-29T14:24:48Z"
                 },
                 {
                   "title": "ListPage",
