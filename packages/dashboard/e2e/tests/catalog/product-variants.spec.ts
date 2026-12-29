@@ -326,11 +326,11 @@ test.describe('manage product variants', () => {
         // The confirmation dialog should appear (AlertDialog, not native window.confirm)
         const alertDialog = page.locator('[role="alertdialog"]');
         await expect(alertDialog).toBeVisible();
-        await expect(alertDialog.getByText('Delete variant')).toBeVisible();
-        await expect(alertDialog.getByText('Are you sure you want to delete this variant?')).toBeVisible();
+        await expect(alertDialog.getByRole('heading', { name: 'Delete variant' })).toBeVisible();
+        await expect(alertDialog.getByText('The deletion applies to every Store.')).toBeVisible();
 
         // Confirm the deletion
-        await alertDialog.getByRole('button', { name: 'Continue' }).click();
+        await alertDialog.getByRole('button', { name: 'Delete variant' }).click();
 
         // Wait for success toast
         await expect(

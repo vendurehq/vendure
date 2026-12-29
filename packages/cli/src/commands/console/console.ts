@@ -83,14 +83,14 @@ const DOCS_MCP_URL = 'https://docs.vendure.io/mcp';
 
 export interface ConsoleCommandOptions {
     /** The Vendure project directory. Without it, the project is found from the working directory. */
-    project?: string;
+    dir?: string;
     /**
      * The caller gave the consent for this change: `replaceLink` for a link that replaces another,
      * `removeLink` for an unlink. The host asks for it before the command runs.
      */
     force?: boolean;
     /**
-     * Whether `consoleProject` names the Project of a valid link, as the command found it before the run.
+     * Whether `project` names the Project of a valid link, as the command found it before the run.
      * Given, the link does not look the Project up again.
      */
     linked?: LinkedProject;
@@ -102,7 +102,7 @@ export interface ConsoleCommandOptions {
     /** The organization to link a project of: its Account identifier or its name. */
     organization?: string;
     /** The Console Project to link: its id or its slug. Replaces the project prompt. */
-    consoleProject?: string;
+    project?: string;
 }
 
 export interface ConsoleCommandDependencies {
@@ -207,12 +207,12 @@ function personStepError(need: PersonNeed, message: string): ConsoleInputError {
     return new ConsoleInputError(message, need, []);
 }
 
-/** The `input` need for `--console-project`, the Console Project to link. */
+/** The `input` need for `--project`, the Console Project to link. */
 function consoleProjectNeed(projects?: Array<{ id: string; slug?: string }>): InputNeed {
     const choices = projects?.map(project => project.slug ?? project.id);
     return {
         kind: 'input',
-        field: 'consoleProject',
+        field: 'project',
         description: 'The Console Project to link, by its id or slug',
         ...(choices?.length ? { choices } : {}),
     };
@@ -242,7 +242,7 @@ function loginNextStep(organization?: string, rerun = 'this command'): string {
     );
 }
 
-/** Whether `--console-project` names the Project of a valid link, or the CLI cannot tell. */
+/** Whether `--project` names the Project of a valid link, or the CLI cannot tell. */
 export type LinkedProject = 'same' | 'different' | 'unknown';
 
 /** What a `vendure console` action did: its exit code, and the result the command reports. */
@@ -322,7 +322,7 @@ export async function runConsole(
 export interface ConsoleChangePreview {
     preview: Record<string, unknown>;
     requiredConsents: Array<'replaceLink' | 'removeLink'>;
-    /** For a link over a valid link: whether `--console-project` names the linked Project. */
+    /** For a link over a valid link: whether `--project` names the linked Project. */
     linked?: LinkedProject;
     /**
      * The manifest the preview is of, by {@link manifestIdentity}. A run refuses to change a
@@ -370,7 +370,7 @@ function assertUnchanged(existing: ManifestReadResult, options: ConsoleCommandOp
 /**
  * The change `vendure console link` or `unlink` would make to the Project Link, and whether it
  * needs a consent. A link needs `replaceLink` when it would replace a valid link with another
- * Project, when the CLI cannot tell whether `--console-project` names the linked one, or when the manifest
+ * Project, when the CLI cannot tell whether `--project` names the linked one, or when the manifest
  * cannot be read. An unlink needs `removeLink` whenever there is a manifest. A lookup of the
  * Project that fails counts as one the CLI cannot tell.
  *
@@ -391,7 +391,7 @@ export async function previewConsoleChange(
         requiredConsents: [],
     });
     try {
-        const projectRoot = resolveConsoleProjectRoot(resolved.cwd, options.project);
+        const projectRoot = resolveConsoleProjectRoot(resolved.cwd, options.dir);
         const existing = readProjectLinkManifest(projectRoot);
         const identity = manifestIdentity(existing);
         const previewed = await (async (): Promise<ConsoleChangePreview> => {
@@ -422,7 +422,7 @@ export async function previewConsoleChange(
                     requiredConsents: [consent],
                 };
             }
-            const requested = options.consoleProject?.trim() || undefined;
+            const requested = options.project?.trim() || undefined;
             if (!requested) {
                 return {
                     ...none({ action: 'Repair the Project Link', manifestPath: existing.path, current }),
@@ -466,10 +466,10 @@ export async function previewConsoleChange(
                     action:
                         linked === 'different'
                             ? 'Replace the Project Link with another Console Project'
-                            : 'Replace the Project Link. The CLI could not check whether --console-project names the linked Project',
+                            : 'Replace the Project Link. The CLI could not check whether --project names the linked Project',
                     manifestPath: existing.path,
                     current,
-                    requested: { consoleProject: requested, ...(organization ? { organization } : {}) },
+                    requested: { project: requested, ...(organization ? { organization } : {}) },
                 },
                 requiredConsents: [consent],
                 linked,
@@ -587,7 +587,7 @@ async function runConsoleCommand(
 ): Promise<number> {
     assertNoRemovedConsoleEnvironment(dependencies.env);
 
-    const projectRoot = resolveConsoleProjectRoot(dependencies.cwd, options.project);
+    const projectRoot = resolveConsoleProjectRoot(dependencies.cwd, options.dir);
     if (action === 'unlink') {
         return unlink(projectRoot, options, dependencies, signal, state);
     }
@@ -675,8 +675,8 @@ async function link(
         dependencies.env,
         existing.kind === 'valid' ? existing.manifest.console : undefined,
     );
-    const requestedProject = options.consoleProject?.trim() || undefined;
-    // A valid link is repaired, unless --console-project names another Project. Replacing it needs the
+    const requestedProject = options.project?.trim() || undefined;
+    // A valid link is repaired, unless --project names another Project. Replacing it needs the
     // replaceLink consent, which the command asks for before the run.
     const linked =
         existing.kind !== 'valid'
@@ -701,9 +701,9 @@ async function link(
                 (linked === 'different'
                     ? `This project is already linked to ${current}.`
                     : `This project is already linked to ${current}, and the CLI could not check whether ` +
-                      `--console-project ${String(requestedProject)} names that Project.`) +
+                      `--project ${String(requestedProject)} names that Project.`) +
                     ' Replacing the link needs the replaceLink consent, which the command asks for. ' +
-                    `To keep the link, pass the linked Project's id, ${existing.manifest.project.id}, as consoleProject.`,
+                    `To keep the link, pass the linked Project's id, ${existing.manifest.project.id}, as project.`,
             );
         }
         // A repeated link reuses the manifest and reruns plugin setup.
@@ -736,7 +736,7 @@ async function link(
         );
         const nextStep = loginNextStep(
             requestedOrganization,
-            `vendure console link --project ${JSON.stringify(projectRoot)}`,
+            `vendure console link --dir ${JSON.stringify(projectRoot)}`,
         );
         state.result.nextSteps.push(nextStep);
         dependencies.reporter.info(nextStep);
@@ -945,7 +945,7 @@ async function signIn(
 }
 
 /**
- * Whether `--console-project` names the Project the manifest links. The
+ * Whether `--project` names the Project the manifest links. The
  * manifest holds only the Project's id, so a slug is looked up with the stored
  * login for the manifest's account. `'unknown'` when there is no such login
  * or Console sends no slug for the linked Project. A failed lookup throws, and
@@ -1232,7 +1232,7 @@ async function listProjects(
 }
 
 /**
- * The project to link: the one `--console-project` names by id or slug. Without
+ * The project to link: the one `--project` names by id or slug. Without
  * it, an organization with one active project links that project. With more,
  * the user chooses, which needs a terminal.
  */
@@ -1271,7 +1271,7 @@ async function chooseProject(
             `${accountName} has ${projects.length} projects.`,
             consoleProjectNeed(projects),
             [
-                'Choose one with vendure console link --console-project <id|slug>, or run vendure console link ' +
+                'Choose one with vendure console link --project <id|slug>, or run vendure console link ' +
                     `in a terminal:\n${describeProjects(projects)}`,
             ],
         );
@@ -1287,7 +1287,7 @@ async function chooseProject(
     return chosen;
 }
 
-/** The project that `--console-project` names by id or slug, ignoring case. */
+/** The project that `--project` names by id or slug, ignoring case. */
 function findProject(projects: ConsoleProject[], requested: string): ConsoleProject | undefined {
     const wanted = requested.toLowerCase();
     return projects.find(
@@ -1301,11 +1301,11 @@ function projectNotFound(
     projects: ConsoleProject[],
 ): ConsoleInputError {
     return new ConsoleInputError(
-        `--console-project ${requested} is not an active project of ${accountName}, the Customer Account ` +
+        `--project ${requested} is not an active project of ${accountName}, the Customer Account ` +
             'this login uses.',
         consoleProjectNeed(projects),
         [
-            `Pass the id or slug of one of the projects of ${accountName} to --console-project:\n${describeProjects(projects)}`,
+            `Pass the id or slug of one of the projects of ${accountName} to --project:\n${describeProjects(projects)}`,
             'To link a project of another Customer Account, add --organization <Account identifier>.',
         ],
     );
@@ -1440,7 +1440,7 @@ async function repair(
         `Already linked to ${currentManifest.project.name} in ${currentManifest.account.name}.`,
     );
     dependencies.reporter.info(
-        `${upgraded ? 'Updated' : 'Kept'} ${manifestPath}. To link this project to a different Console Project, run vendure console link --console-project <id|slug>.`,
+        `${upgraded ? 'Updated' : 'Kept'} ${manifestPath}. To link this project to a different Console Project, run vendure console link --project <id|slug>.`,
     );
     reportProjectLinkGitignore(projectRoot, dependencies.reporter);
     if (!(await confirmRepair(currentManifest, options, dependencies))) {
@@ -1635,7 +1635,7 @@ function reportInaccessibleAccount(
             organizations.length
                 ? `Your Customer Accounts:\n${describeOrganizations(organizations)}`
                 : 'Your login is not a member of any Customer Account.',
-            'To link this project to one of your own Projects, run vendure console link --console-project <id|slug>. ' +
+            'To link this project to one of your own Projects, run vendure console link --project <id|slug>. ' +
                 `To keep this link, ask an administrator of "${manifest.account.name}" to add you to that account.`,
             'If you use another Vendure Console login for that account, run vendure auth login with it.',
             'Plugin setup runs without a Console session.',
@@ -1796,9 +1796,9 @@ function createConsoleLinkContext(
             structuredClone(
                 Object.fromEntries(
                     Object.entries({
-                        project: options.project,
+                        dir: options.dir,
                         // The name a hook has read the Console Project by since 3.8.
-                        consoleProject: options.consoleProject,
+                        consoleProject: options.project,
                         organization: options.organization,
                     }).filter(([, value]) => value !== undefined),
                 ),

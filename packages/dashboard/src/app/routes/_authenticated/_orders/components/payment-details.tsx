@@ -21,6 +21,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -63,8 +64,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.settlePayment.message ?? t`Failed to settle payment`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to settle payment`);
+        onError: error => {
+            toast.error(t`Failed to settle payment`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -78,8 +79,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.transitionPaymentToState.message ?? t`Failed to update payment state`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to update payment state`);
+        onError: error => {
+            toast.error(t`Failed to update payment state`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -93,8 +94,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.cancelPayment.message ?? t`Failed to cancel payment`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to cancel payment`);
+        onError: error => {
+            toast.error(t`Failed to cancel payment`, { description: getUserFacingErrorMessage(error) });
         },
     });
 
@@ -109,8 +110,8 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 toast.error(result.settleRefund.message ?? t`Failed to settle refund`);
             }
         },
-        onError: () => {
-            toast.error(t`Failed to settle refund`);
+        onError: error => {
+            toast.error(t`Failed to settle refund`, { description: getUserFacingErrorMessage(error) });
         },
     });
 

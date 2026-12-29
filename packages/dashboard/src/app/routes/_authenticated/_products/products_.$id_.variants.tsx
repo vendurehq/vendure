@@ -587,7 +587,8 @@ function ManageProductVariants() {
                                         <TableCell>
                                             <ConfirmationDialog
                                                 title={t`Delete variant`}
-                                                description={t`Are you sure you want to delete this variant?`}
+                                                description={`${t`The deletion applies to every Store.`} ${t`This cannot be undone.`}`}
+                                                confirmText={t`Delete variant`}
                                                 destructive
                                                 onConfirm={() => deleteVariant(variant.id)}
                                             >

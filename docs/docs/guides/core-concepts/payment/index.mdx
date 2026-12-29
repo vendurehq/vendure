@@ -57,6 +57,46 @@ If the `createPayment()` function returns a result with the state set to `'Autho
 
 For details on creating custom payment integrations and custom payment flows, see the [Developer Guide](/developer-guide/strategies-configurable-operations/).
 
+### When the order is already paid
+
+A customer can pay for a part of an order, go back to the cart and make it cheaper than the amount already paid. The next `addPaymentToOrder` mutation
+then does not call the payment method handler. The order is completed with the payments it has, and it returns the order in the `PaymentSettled` or
+`PaymentAuthorized` state.
+
+The order can also be completed in another way: the storefront moves it to `PaymentSettled` itself, or an authorized payment is captured
+before the customer completes the order. The `addManualPaymentToOrder` mutation of the Admin API also completes such an order without a new payment.
+
+In each of these cases, a job in the `refund-overpaid-orders` queue then refunds the difference:
+
+- It refunds the newest payment first, up to what is left of it, and then the one before. The reason of each refund is "Overpayment".
+- It does not capture an authorized payment. After an administrator or the payment provider has captured it in full, the job refunds the difference. If the settled payments
+  cover the total, the job cancels an authorized payment.
+- If no payment can be refunded, for example because the handler has no `createRefund()` function, the refund stays `Pending`, and a private note on the order gives the
+  amount that an administrator has to refund by hand.
+
+The job does not refund these amounts:
+
+- What a handler takes above the `amount` that it gets in `createPayment()`, because it can be a surcharge.
+- A difference that comes from a change which staff make after the order is completed. Staff refund it as part of that change. There is one exception: when the
+  order is not placed yet and goes from `PaymentAuthorized` through a custom state to `PaymentSettled`, the job refunds what is still overpaid.
+- The difference on an order that a custom `OrderPlacedStrategy` places in a custom state before it is paid. Vendure adds no note, so an administrator has to check such an order.
+- With a custom order process, a payment that is settled after the order has left `PaymentAuthorized` for another state than `PaymentSettled`, for example a capture on shipment.
+- A payment in a custom payment state, such as `Validating`, that is settled after the job has run.
+
+If the authorized payment has a handler without a `cancelPayment()` function, the job does not cancel it. A private note asks an administrator to do that at the payment provider.
+
+An order that is already paid goes straight from `ArrangingPayment` to `PaymentSettled` or `PaymentAuthorized`. If a custom order process does not allow this, `addPaymentToOrder`
+returns an `OrderStateTransitionError` for such an order. Allow this transition, or let the storefront move the order to your custom state.
+
+Because the handler is not called, Vendure does not know about a payment that the customer already made at the payment provider before the mutation. A private note
+on the order names the payment method, so that an administrator can check this. After `addManualPaymentToOrder`, the note also gives the transaction ID of the input.
+
+In the `ArrangingAdditionalPayment` state, `addManualPaymentToOrder` adds no payment either when nothing is left to pay and every modification is settled. The order only gets
+the private note. An administrator refunds what the customer paid above the total.
+
+If staff raise the total while a refund is not finished, `addManualPaymentToOrder` throws an error. If the order has a pending refund, settle it first. If it has none, first refund
+what the customer paid above the earlier total. Then add the payment.
+
 ## Code Examples
 
 ### Creating a PaymentMethodHandler

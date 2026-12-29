@@ -129,7 +129,7 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                 const parent = path.dirname(project.dir);
                 const name = path.basename(project.dir);
                 const fromParent = project.cli(
-                    ['migrate', 'upgrade', 'preview', '--project', name, '--out', `${name}/again.json`],
+                    ['migrate', 'upgrade', 'preview', '--dir', name, '--out', `${name}/again.json`],
                     {},
                     parent,
                 );
@@ -177,7 +177,7 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                 const name = path.basename(project.dir);
 
                 const verified = project.cli(
-                    ['migrate', 'upgrade', 'verify', '--project', name, '--compare', `${name}/preview.json`],
+                    ['migrate', 'upgrade', 'verify', '--dir', name, '--compare', `${name}/preview.json`],
                     {},
                     parent,
                 );

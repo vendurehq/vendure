@@ -8,7 +8,7 @@ import { projectField } from '../../../shared/project-field.js';
  * spreads them into its own `z.object()`, so the flags are the same on every phase.
  */
 export const upgradeInputFields = {
-    project: projectField,
+    dir: projectField,
     config: z.string().optional().describe('The path to a custom Vendure config file'),
     dbUrl: z
         .string()

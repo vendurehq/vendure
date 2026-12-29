@@ -125,6 +125,29 @@ describe('registerManifestCommands', () => {
         expect(thing.registeredArguments).toHaveLength(0);
     });
 
+    it('advises --dir instead of --project only on a command of the CLI itself', async () => {
+        // In a plugin command, `dir` can be something else than the project directory.
+        const publish = defineCommand({
+            ...demo,
+            path: ['publish'],
+            schemas: async () => ({ input: z.object({ dir: z.string().optional() }) }),
+            cli: {},
+        });
+        const refusedBy = async (source: string) => {
+            const built = await buildCommandManifest(source, '1.0.0', [publish]);
+            const root = new Command('vendure');
+            registerManifestCommands(root, mergeManifests([built]), { loadDefinitions: async () => [] });
+            let written = '';
+            root.commands[0]
+                .configureOutput()
+                .outputError?.("error: unknown option '--project'\n", text => (written += text));
+            return written;
+        };
+
+        expect(await refusedBy('@test/pkg')).toBe("error: unknown option '--project'\n");
+        expect(await refusedBy('@vendure/cli')).toContain('Use --dir <dir>');
+    });
+
     it('accepts only json and text for --format, the alias of --json', async () => {
         const root = await program();
         const thing = (root.commands.find(c => c.name() === 'add') as Command).commands[0];

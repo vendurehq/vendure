@@ -20,9 +20,9 @@ export const input = z.object({
         .string()
         .optional()
         .describe(
-            'The path to a custom Vendure config file, relative to the current directory or else to the project. Its project is used unless --project is given',
+            'The path to a custom Vendure config file, relative to the current directory or else to the project. Its project is used unless --dir is given',
         ),
-    project: z
+    dir: z
         .string()
         .optional()
         .describe(

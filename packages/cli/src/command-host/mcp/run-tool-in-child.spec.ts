@@ -89,15 +89,15 @@ describe('runToolInChild', () => {
         expect(logs).toEqual(['library noise', '{"not":"an event"}']);
     });
 
-    // `vendure console` loads the plugins of the project that --project names, before it reads stdin.
+    // `vendure console` loads the plugins of the project that --dir names, before it reads stdin.
     it('passes a dir that selects whose plugins load on the command line too', async () => {
         const envelope = await run(['console', 'link'], {
-            project: 'apps/server',
-            consoleProject: 'storefront',
+            dir: 'apps/server',
+            project: 'storefront',
         }).result;
         expect(envelope.output).toMatchObject({
-            input: { project: 'apps/server', consoleProject: 'storefront' },
-            args: ['link', '--project', 'apps/server', '--json', '--input', '-'],
+            input: { dir: 'apps/server', project: 'storefront' },
+            args: ['link', '--dir', 'apps/server', '--json', '--input', '-'],
         });
     });
 

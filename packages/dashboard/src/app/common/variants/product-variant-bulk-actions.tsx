@@ -42,6 +42,7 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({
         <DeleteBulkAction
             mutationDocument={deleteProductVariantsDocument}
             entityName="product variants"
+            description={<Trans>The deletion applies to every Store.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
             selectedRowIds={selectedRowIds}
@@ -173,10 +174,13 @@ export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> 
             label={<Trans>Unlist from Store…</Trans>}
             dialogTitle={<Trans>Unlist variants from Store</Trans>}
             dialogDescription={
-                <Trans>
-                    Select one or more Stores to unlist{' '}
-                    <Plural value={count} one="# selected variant" other="# selected variants" /> from.
-                </Trans>
+                <>
+                    <Trans>
+                        Select one or more Stores to unlist{' '}
+                        <Plural value={count} one="# selected variant" other="# selected variants" /> from.
+                    </Trans>{' '}
+                    <Trans>This can also delete their base prices in those Stores.</Trans>
+                </>
             }
             confirmLabel={<Trans>Unlist from Store</Trans>}
             icon={XCircleIcon}

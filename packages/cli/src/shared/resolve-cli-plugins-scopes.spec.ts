@@ -114,7 +114,7 @@ describe('CLI plugin scopes', () => {
             {
                 scope: 'project',
                 origin: root,
-                reason: `Multiple Vendure projects found in "${root}": other, server. Use --project <dir> to select one.`,
+                reason: `Multiple Vendure projects found in "${root}": other, server. Use --dir <dir> to select one.`,
             },
         ]);
         const selected = resolveCliPlugins({ cwd: root, project: 'server', scopes: ['project'] });
@@ -122,7 +122,7 @@ describe('CLI plugin scopes', () => {
         expect(selected.loaded).toHaveLength(1);
         expect(selected.projectRoot).toBe(fs.realpathSync(path.join(root, 'server')));
         expect(() => resolveCliPlugins({ cwd: root, project: 'missing', scopes: ['project'] })).toThrow(
-            'Invalid --project directory',
+            'Invalid --dir directory',
         );
     });
 

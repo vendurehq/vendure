@@ -10,4 +10,11 @@ export const commands = [
         schemas: () => import('./project-list.schema.js'),
         run: () => import('./project-list.run.js'),
     }),
+    defineCommand({
+        path: ['cloud', 'context'],
+        description: 'Show the Cloud project that the commands use',
+        behavior: 'readonly',
+        schemas: () => import('./cloud-context.schema.js'),
+        run: () => import('./cloud-context.run.js'),
+    }),
 ];

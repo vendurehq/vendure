@@ -16,13 +16,13 @@ import {
     setCommanderPaths,
     TakenCommandPath,
 } from './command-host/manifest.js';
+import { readProjectSelection } from './command-host/project-selection.js';
 import { registerMcpCommand } from './commands/mcp/register-mcp-command.js';
 import {
     CliPluginExtensions,
     setPluginExtensionAccessor,
     setPluginProjectRoot,
 } from './shared/plugin-extensions.js';
-import { readProjectSelection } from './shared/project-flag.js';
 import {
     CliPluginScopeError,
     CliPluginScopeKind,
@@ -81,13 +81,14 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
 
     // A broken plugin must not take down the CLI: the CLI's own commands (including the
     // `plugins` command needed to disable it) stay available.
-    // `--project`, or the project of `--config`, selects a project directory, whose plugins are the
+    // `--dir`, or the project of `--config`, selects a project directory, whose plugins are the
     // ones loaded, such as a plugin that extends `dev`. Read it before loading plugins, and parse the
-    // full command only after they have been registered. A `project` inside `--input` is read once
+    // full command only after they have been registered. A `dir` inside `--input` is read once
     // the plugins are loaded, so a caller that passes the input that way passes the flag too, as
-    // the Developer MCP does.
+    // the Developer MCP does. The core manifest tells the commands of the CLI itself from those of a
+    // plugin, whose own `--dir` selects nothing here.
     const pluginOptions: ResolveCliPluginsOptions = {
-        project: readProjectSelection(process.argv.slice(2)).project,
+        project: readProjectSelection(process.argv.slice(2), coreManifest?.commands ?? []).project,
     };
     const { loaded, manifests, failures, scopeErrors, projectRoot } = resolveCliPlugins(pluginOptions);
     // The project the plugins came from, so a command that works on another one can say so.
@@ -224,7 +225,7 @@ function writeScopeError({ scope, origin, reason }: CliPluginScopeError): void {
     process.stderr.write(pc.red(`${reason}\n`));
     if (scope === 'project') {
         process.stderr.write(
-            'No project CLI plugins were loaded. Run from a project directory or use --project <dir>.\n',
+            'No project CLI plugins were loaded. Run from a project directory or use --dir <dir>.\n',
         );
     } else {
         process.stderr.write(

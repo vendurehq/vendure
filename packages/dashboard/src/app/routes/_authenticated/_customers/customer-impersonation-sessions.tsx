@@ -5,7 +5,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { getCustomerName } from '@/vdb/utils/customer-name.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { LogOutIcon } from 'lucide-react';
@@ -95,12 +95,13 @@ const EndImpersonationSessionsBulkAction: BulkActionComponent<any> = ({ selectio
             requiresPermission={['ImpersonateCustomer']}
             onClick={() => mutate(selection.map(session => session.id))}
             label={<Trans>End session</Trans>}
-            confirmationText={
-                <Trans>
-                    The storefront of each selected session is logged out at its next request. Do you want to
-                    continue?
-                </Trans>
+            confirmationTitle={
+                <Plural value={selection.length} one="End # session?" other="End # sessions?" />
             }
+            confirmationText={
+                <Trans>The storefront of each selected session is logged out at its next request.</Trans>
+            }
+            confirmLabel={<Plural value={selection.length} one="End session" other="End sessions" />}
             icon={LogOutIcon}
             className="text-destructive"
         />

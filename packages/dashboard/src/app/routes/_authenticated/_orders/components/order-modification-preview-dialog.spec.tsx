@@ -18,7 +18,7 @@ const server = vi.hoisted(() => ({
 }));
 // What each click handler returned, so a test can await the confirmation
 const clicks = vi.hoisted(() => [] as unknown[]);
-// Each commit which shows a preview: the request it answers, and whether Confirm is enabled
+// Each commit which shows a preview: the request it answers, and whether "Apply changes" is enabled
 const shown = vi.hoisted(() => [] as Array<{ request: number; confirm: boolean }>);
 // Each commit which shows an error alert: its test id
 const alerts = vi.hoisted(() => [] as Array<string | null>);
@@ -131,10 +131,10 @@ vi.mock('./order-table.js', async () => {
     const { useLayoutEffect } = await import('react');
     return {
         OrderTable: ({ order }: { order: { totalWithTax: number; request: number } }) => {
-            // After the DOM of the commit is updated, so the Confirm button is the one on screen
+            // After the DOM of the commit is updated, so the "Apply changes" button is the one on screen
             useLayoutEffect(() => {
                 const confirm = Array.from(document.querySelectorAll('button')).find(
-                    b => b.textContent === 'Confirm',
+                    b => b.textContent === 'Apply changes',
                 );
                 shown.push({
                     request: order.request,
@@ -227,7 +227,7 @@ function renderPreview(saved: Order, { divergent = false, discardOnSave = false 
     alerts.length = 0;
     clicks.length = 0;
     const confirmButton = () =>
-        Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Confirm');
+        Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Apply changes');
     const preview = () => container.querySelector('[data-testid=preview]')?.textContent ?? null;
     onTestFinished(() => {
         act(() => root.unmount());
@@ -349,7 +349,7 @@ function renderPreview(saved: Order, { divergent = false, discardOnSave = false 
             container.querySelector('[data-testid=order-modification-error]')?.textContent ?? null,
         /** The input of each request sent */
         inputs: () => server.requests.map(r => r.input),
-        /** Clicks Confirm, and returns what its click handler returned, when it was called */
+        /** Clicks "Apply changes", and returns what its click handler returned, when it was called */
         confirm: () => {
             const before = clicks.length;
             act(() => confirmButton()?.click());
@@ -596,7 +596,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
     });
 
-    it('keeps Confirm disabled until both previews return', async () => {
+    it('keeps "Apply changes" disabled until both previews return', async () => {
         const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
         view.edit('shirt', 12);
         view.render({ open: true });
@@ -690,7 +690,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect((await view.requests()).slice(5)).toEqual(['confirm mug=9']);
     });
 
-    // From Confirm until the page closes it, the preview sends its modification once
+    // From "Apply changes" until the page closes it, the preview sends its modification once
     describe('a confirmation which saved the modification', () => {
         it('confirms nothing more while the page moves the order on', async () => {
             const view = await previewOfBoth();
@@ -722,7 +722,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(view.onResolve).toHaveBeenCalledTimes(1);
         });
 
-        it('keeps the focus on Confirm, which sends nothing from the keyboard', async () => {
+        it('keeps the focus on "Apply changes", which sends nothing from the keyboard', async () => {
             const view = await previewOfBoth();
             const confirm = view.confirmButton()!;
             act(() => confirm.focus());
@@ -830,8 +830,8 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
     });
 
-    // From Confirm until the result, Cancel, Escape and the backdrop do not close the preview
-    describe('dismissal from Confirm until the result', () => {
+    // From "Apply changes" until the result, Cancel, Escape and the backdrop do not close the preview
+    describe('dismissal from "Apply changes" until the result', () => {
         const cancelOf = (view: ReturnType<typeof renderPreview>) =>
             getByText(view.container, 'Cancel').closest('button')!;
         const escape = () => userEvent.setup().keyboard('{Escape}');
@@ -961,8 +961,8 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
     });
 
-    // From Confirm until the result, the discount choice and the refunds cannot change
-    describe('the approved choices from Confirm until the result', () => {
+    // From "Apply changes" until the result, the discount choice and the refunds cannot change
+    describe('the approved choices from "Apply changes" until the result', () => {
         const refundInput = (view: ReturnType<typeof renderPreview>) =>
             getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
         /** Reduces the shirt and the mug, enters a refund of 4500, and confirms it, held */
@@ -985,7 +985,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
 
         it('keeps the refunds while the modification is sent, and lets them change after a rejection', async () => {
             const view = await heldRefund();
-            // Disabled from the render after Confirm, before the request shows as pending
+            // Disabled from the render after "Apply changes", before the request shows as pending
             expect(refundInput(view).matches(':disabled')).toBe(true);
             expect(await view.requests()).toHaveLength(3);
             expect(
@@ -1191,7 +1191,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             // The scroll region of the dialog, which holds the preview
             const region = view.container.querySelector('[data-testid=preview]')?.closest('.overflow-y-auto');
             expect(region).toBeInstanceOf(HTMLElement);
-            // The region starts 100px down the viewport and is scrolled 500px down, to Confirm. The error
+            // The region starts 100px down the viewport and is scrolled 500px down, to "Apply changes". The error
             // is at the start of its content, so above the visible area.
             let scrollTop = 500;
             Object.defineProperty(region, 'scrollTop', {
@@ -1223,7 +1223,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(scrollTop).toBe(0);
         });
 
-        it('keeps the focus on Confirm while the modification is sent, and confirms again from it', async () => {
+        it('keeps the focus on "Apply changes" while the modification is sent, and confirms again from it', async () => {
             const view = await previewOfBoth();
             const confirm = view.confirmButton()!;
             act(() => confirm.focus());
@@ -1245,7 +1245,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(await view.requests()).toHaveLength(4);
         });
 
-        it('takes Confirm out of the tab order when it is disabled for another reason', async () => {
+        it('takes "Apply changes" out of the tab order when it is disabled for another reason', async () => {
             const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
             view.edit('shirt', 1);
             view.render({ open: true });
@@ -1270,7 +1270,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
                 return view;
             }
 
-            it('moves the focus once to the title, and never to the new Confirm', async () => {
+            it('moves the focus once to the title, and never to the new "Apply changes"', async () => {
                 const view = await confirmFromKeyboard();
                 const heading = title(view);
                 const focusins: Element[] = [];
@@ -1375,7 +1375,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
                 expect(document.activeElement).not.toBe(title(view));
             });
 
-            it('keeps the focus on Confirm for a refetch which returns the same order', async () => {
+            it('keeps the focus on "Apply changes" for a refetch which returns the same order', async () => {
                 const view = await confirmFromKeyboard();
                 const confirm = view.confirmButton()!;
                 view.render({ order: savedOrder({ shirt: 1, mug: 2 }) });
@@ -1543,7 +1543,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
     );
 });
 
-// The dialog disables the discount choice from Confirm until the result
+// The dialog disables the discount choice from "Apply changes" until the result
 describe('PromotionFreezeChoice', () => {
     async function renderChoice(disabled: boolean) {
         const { PromotionFreezeChoice } = await vi.importActual<

@@ -12,6 +12,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -80,6 +81,9 @@ const PAGE_ID = 'collection-list';
 const CHILDREN_PAGE_SIZE = 20;
 
 type CollectionOrLoadMore = Collection | LoadMoreRow;
+
+/** A drop which this page cannot turn into a move. */
+class ReorderError extends Error {}
 
 async function moveOnServer(
     input: VariablesOf<typeof moveCollectionDocument>['input'],
@@ -233,7 +237,7 @@ function CollectionListPage() {
             const sourceParentId = getItemParentId(item);
 
             if (!sourceParentId) {
-                throw new Error('Unable to determine parent collection ID');
+                throw new ReorderError('Unable to determine parent collection ID');
             }
 
             const {
@@ -272,7 +276,7 @@ function CollectionListPage() {
                 void reload();
             }
             if (serverIndex === 'stale' || serverIndex === 'unknown') {
-                throw new Error('Unable to determine the position among all siblings');
+                throw new ReorderError('Unable to determine the position among all siblings');
             }
 
             await moveOnServer(
@@ -296,7 +300,10 @@ function CollectionListPage() {
         } catch (error) {
             console.error('Failed to reorder collection:', error);
             if (error instanceof Error && error.message !== 'Circular reference detected') {
-                toast.error(t`Failed to update collection position`);
+                toast.error(t`Failed to update collection position`, {
+                    description:
+                        error instanceof ReorderError ? error.message : getUserFacingErrorMessage(error),
+                });
             }
             throw error;
         }

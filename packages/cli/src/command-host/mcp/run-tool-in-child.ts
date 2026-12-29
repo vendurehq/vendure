@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 
 import { authEnvironment } from '../../auth/startup-environment.js';
-import { projectArgs } from '../../shared/project-flag.js';
+import { projectArgs } from '../command-flags.js';
 import { hostErrors } from '../host-errors.js';
 import { errorResult } from '../host.js';
 

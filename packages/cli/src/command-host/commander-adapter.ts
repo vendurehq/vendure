@@ -5,14 +5,21 @@ import {
     isIncompleteResult,
     JSON_SCHEMA_TARGET,
 } from '@vendure/common/lib/command';
-import { flagValueSyntax, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
-import { Command, Option } from 'commander';
+import { MergedManifestCommand } from '@vendure/common/lib/command/manifest';
+import { Command } from 'commander';
 import fs from 'node:fs';
 
 import { describeAccount, renewCredential, requireCredential } from '../auth/credential.js';
 import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
+import {
+    commandArguments,
+    commandOptions,
+    explainProjectFlag,
+    misplacedProjectInput,
+    readConsoleProjectAlias,
+} from './command-flags.js';
 import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
@@ -252,45 +259,18 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         command.helpGroup(pluginCommandsHeading(manifestCommand.source));
     }
     const positional = manifestCommand.cli.positional ?? [];
-    const properties = (manifestCommand.input.properties ?? {}) as Record<string, Record<string, any>>;
-
-    for (const field of positional) {
-        command.argument(`[${kebab(field)}]`, properties[field]?.description);
+    for (const { syntax, description } of commandArguments(manifestCommand)) {
+        command.argument(syntax, description);
     }
-    // A positional field is also a flag, so that a fix or a need can always name it as one.
-    for (const [field, schema] of Object.entries(properties)) {
-        const flag = `--${kebab(field)}`;
-        const short = manifestCommand.cli.flags?.[field]?.short;
-        const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
-        const { value, negatable } = flagValueSyntax(manifestCommand, field, schema, kebab(field));
-        const flags = `${short ? `${short}, ` : ''}${flag}${value}`;
-        const option = new Option(flags, (schema.description as string | undefined) ?? '');
-        if (type === 'number' || type === 'integer') {
-            option.argParser(raw => Number(raw));
-        }
-        if (Array.isArray(schema.enum) && type === 'string') {
-            option.choices(schema.enum as string[]);
-        }
+    for (const option of commandOptions(manifestCommand)) {
         command.addOption(option);
-        if (negatable) {
-            // `--no-<flag>` sets the field to false. Defined after `--<flag>`, it leaves the value
-            // undefined when neither is given, so the command's own default applies, for example
-            // a `wait` field that is true for people and false under `vendure mcp`.
-            command.addOption(new Option(`--no-${kebab(field)}`, `Sets ${flag} to false`));
-        }
     }
-    command.addOption(new Option('--json', 'Write one JSON document to stdout, and events to stderr'));
-    command.addOption(new Option('--input <json|->', 'Pass the whole input as a JSON document'));
-    // Only `json`, and `text` for the output a person reads, mean something. Any other value is
-    // refused rather than ignored, so `vendure schema --format sdl` does not quietly write the
-    // default format.
-    command.addOption(
-        new Option('--format <type>', 'Alias for --json when set to "json"')
-            .choices(['json', 'text'])
-            .hideHelp(),
-    );
 
+    // In a plugin command, `dir` can be something else than the directory of the Vendure project.
+    const explain = (text: string) =>
+        manifestCommand.source === CORE_SOURCE ? explainProjectFlag(command, text) : text;
     command.configureOutput({
+        outputError: (text, write) => write(explain(text)),
         writeErr: text => {
             if (!jsonRequested(process.argv)) {
                 process.stderr.write(text);
@@ -301,7 +281,8 @@ function registerLeaf(parent: Command, manifestCommand: MergedManifestCommand, o
         const passThrough =
             error.exitCode === 0 || error.code === 'commander.help' || error.code === 'commander.version';
         if (jsonRequested(process.argv) && !passThrough) {
-            stop(errorResult(hostErrors.usage, { message: error.message.replace(/^error: /, '') }));
+            const message = explain(error.message).replace(/^error: /, '');
+            stop(errorResult(hostErrors.usage, { message }));
         }
         process.exit(error.exitCode);
     });
@@ -440,6 +421,16 @@ async function runLeaf(
         }
     } catch (e) {
         return finish(errorResult(hostErrors.inputUnreadable, { reason: (e as Error).message }));
+    }
+    if (manifestCommand.source === CORE_SOURCE) {
+        const { project, refused } = readConsoleProjectAlias(manifestCommand, command);
+        const message = misplacedProjectInput(manifestCommand, input) ?? refused;
+        if (message) {
+            return finish(errorResult(hostErrors.usage, { message }));
+        }
+        if (project !== undefined) {
+            input.project = project;
+        }
     }
     Object.assign(input, collectFlagInput(command, properties, positionalValues));
 

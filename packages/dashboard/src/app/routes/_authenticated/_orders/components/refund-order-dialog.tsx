@@ -373,10 +373,13 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                 <DialogContent size="xl" className="max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
-                            <Trans>Refund and cancel order</Trans>
+                            <Trans>Refund order</Trans>
                         </DialogTitle>
                         <DialogDescription>
-                            <Trans>Select items to refund and optionally return to stock</Trans>
+                            <Trans>
+                                Select items to refund. Items with “Cancel items” checked are also cancelled
+                                and returned to available stock.
+                            </Trans>
                         </DialogDescription>
                     </DialogHeader>
 
@@ -405,7 +408,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                             <Trans>Refund</Trans>
                                         </TableHead>
                                         <TableHead className="text-center">
-                                            <Trans>Return to stock</Trans>
+                                            <Trans>Cancel items</Trans>
                                         </TableHead>
                                     </TableRow>
                                 </TableHeader>

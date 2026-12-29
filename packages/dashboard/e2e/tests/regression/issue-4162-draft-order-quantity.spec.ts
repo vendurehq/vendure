@@ -64,7 +64,7 @@ test.describe('Issue #4162: Draft order quantity editing', () => {
 
         // Clean up: delete the draft
         await page.getByRole('button', { name: /Delete draft/i }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete draft' }).click();
         await expect(page).not.toHaveURL(/\/draft\//, { timeout: 15_000 });
     });
 });

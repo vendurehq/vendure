@@ -48,7 +48,7 @@ const defaultFileOperations: AtomicFileOperations = {
 };
 
 /**
- * The Vendure project a `vendure console` command works on: the one `project` names, or else the
+ * The Vendure project a `vendure console` command works on: the one `dir` names, or else the
  * one found from `cwd`. Refuses a project when a Project Link Manifest above it belongs to another.
  */
 export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string): string {
@@ -67,7 +67,7 @@ export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string)
         const found = resolveProjectRoot(resolvedCwd);
         if (found.kind === 'not-found') {
             throw new ConsoleCliError(
-                'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as project.' +
+                'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as dir.' +
                     projectDirectoryHint(resolvedCwd, found.hints),
             );
         }
@@ -75,7 +75,7 @@ export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string)
             throw new ConsoleCliError(
                 `Multiple Vendure projects were found:\n${found.candidates
                     .map(candidate => `   ${candidate}`)
-                    .join('\n')}\nPass the path of one of them as project.`,
+                    .join('\n')}\nPass the path of one of them as dir.`,
             );
         }
         projectRoot = projectRootOrThrow(found, resolvedCwd);
@@ -85,17 +85,17 @@ export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string)
     return projectRoot;
 }
 
-/** Names the likely project directories, to pass as `project`. Empty when there are none. */
+/** Names the likely project directories, to pass as `dir`. Empty when there are none. */
 function projectDirectoryHint(cwd: string, hints: string[]): string {
     const relative = hints.map(hint => path.relative(cwd, hint));
     if (relative.length === 0) {
         return '';
     }
     if (relative.length === 1) {
-        return `\nFound a Vendure project in \`${relative[0]}\`. Run the command there, or pass \`${relative[0]}\` as project.`;
+        return `\nFound a Vendure project in \`${relative[0]}\`. Run the command there, or pass \`${relative[0]}\` as dir.`;
     }
     const list = relative.map(hint => `   ${hint}`).join('\n');
-    return `\nFound Vendure projects in:\n${list}\nRun the command in one of them, or pass its path as project, for example \`${relative[0]}\`.`;
+    return `\nFound Vendure projects in:\n${list}\nRun the command in one of them, or pass its path as dir, for example \`${relative[0]}\`.`;
 }
 
 export function getProjectLinkManifestPath(projectRoot: string): string {

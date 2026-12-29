@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { graphql, VariablesOf } from './graphql/graphql-admin';
 import { updateVariantDocument } from './graphql/shared-definitions';
 import { createAdminWithRole } from './utils/admin-with-role';
+import { awaitRunningJobs } from './utils/await-running-jobs';
 import {
     createListingDocument,
     createPriceListDocument,
@@ -472,6 +473,8 @@ describe('ProductVariant.basePriceSummaries', () => {
             });
             const productIds = [...new Set(productVariants.items.map(v => v.productId))];
             await listProductsInStores(adminClient, productIds, [euStoreId]);
+            // The jobs which this starts also run queries
+            await awaitRunningJobs(adminClient, 10_000, 1000);
 
             const connection = server.app.get(TransactionalConnection).rawConnection;
             const countQueries = async (query: () => Promise<unknown>) => {
