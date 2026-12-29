@@ -11,6 +11,7 @@ import {
     GuestCheckoutStrategy,
     Injector,
     Order,
+    OrderService,
     Product,
     RequestContext,
     TransactionalConnection,
@@ -24,7 +25,7 @@ import {
 import gql from 'graphql-tag';
 import path from 'path';
 import { IsNull } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AlreadyLoggedInError } from '../src/common/error/generated-graphql-shop-errors';
 
@@ -300,7 +301,7 @@ describe('GuestCheckoutStrategy', () => {
         let firstClient: SimpleGraphQLClient;
         let secondClient: SimpleGraphQLClient;
 
-        beforeAll(() => {
+        beforeEach(() => {
             TestGuestCheckoutStrategy.allowGuestCheckout = true;
             TestGuestCheckoutStrategy.allowGuestCheckoutForRegisteredCustomers = false;
             TestGuestCheckoutStrategy.createNewCustomerOnEmailAddressConflict = false;
@@ -366,6 +367,9 @@ describe('GuestCheckoutStrategy', () => {
         });
 
         it('all orders of the email address belong to one customer', async () => {
+            const sharedEmailAddress = 'two-checkouts@test.com';
+            await startGuestCheckout({ emailAddress: sharedEmailAddress, ...firstDetails });
+            await startGuestCheckout({ emailAddress: sharedEmailAddress, ...secondDetails });
             const { customers: result } = await adminClient.query(
                 gql`
                     query ($emailAddress: String!) {
@@ -378,9 +382,9 @@ describe('GuestCheckoutStrategy', () => {
                         }
                     }
                 `,
-                { emailAddress },
+                { emailAddress: sharedEmailAddress },
             );
-            expect(result.items).toEqual([{ orders: { totalItems: 4 } }]);
+            expect(result.items).toEqual([{ orders: { totalItems: 2 } }]);
         });
 
         it('returns only the entered details when the email address has an account', async () => {
@@ -417,6 +421,34 @@ describe('GuestCheckoutStrategy', () => {
                 input: { emailAddress: 'other-guest@test.com', ...secondDetails },
             });
             expect(other.customer).toEqual({ ...secondCustomer, emailAddress: 'other-guest@test.com' });
+        });
+
+        it('setGuestCustomerDetails() on an order loaded earlier keeps the newer totals', async () => {
+            const { client } = await startGuestCheckout({ emailAddress, ...firstDetails });
+            const { activeOrder } = await client.query(GET_ACTIVE_ORDER_DETAILS);
+            const orderRepository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order);
+            const where = { code: activeOrder.code };
+            const loadedEarlier = await orderRepository.findOneOrFail({
+                where,
+                relations: { lines: true, shippingLines: true, surcharges: true },
+            });
+            await addItemToOrder(client);
+            const newer = await orderRepository.findOneByOrFail(where);
+            expect(newer.subTotal).toBeGreaterThan(loadedEarlier.subTotal);
+
+            const result = await server.app
+                .get(OrderService)
+                .setGuestCustomerDetails(RequestContext.empty(), loadedEarlier, {
+                    emailAddress,
+                    ...secondDetails,
+                });
+
+            expect(result.guestCustomerDetails).toMatchObject(secondDetails);
+            const stored = await orderRepository.findOneByOrFail(where);
+            expect(stored.guestCustomerDetails).toMatchObject(secondDetails);
+            expect(stored.subTotal).toBe(newer.subTotal);
         });
 
         it('returns the id of the customer, the dates of the order and only entered custom fields', async () => {
@@ -554,6 +586,7 @@ describe('GuestCheckoutStrategy', () => {
         });
 
         it('another signed-in customer reads the entered details', async () => {
+            TestGuestCheckoutStrategy.allowGuestCheckoutForRegisteredCustomers = true;
             const { client } = await startGuestCheckout({
                 emailAddress: customers[2].emailAddress,
                 ...firstDetails,

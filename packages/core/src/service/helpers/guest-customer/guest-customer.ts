@@ -6,8 +6,14 @@ import { Customer } from '../../../entity/customer/customer.entity';
 import { GuestCustomerDetails, Order } from '../../../entity/order/order.entity';
 
 /**
+ * @description
  * The Customer which the Shop API returns for an Order placed as a guest. It has the id of the
  * Customer of the Order and the details entered in that checkout, so nothing may be loaded by its id.
+ *
+ * A resolver on the `Customer` type of the Shop API recognizes it with `instanceof GuestCustomer`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
  */
 export class GuestCustomer extends Customer {}
 

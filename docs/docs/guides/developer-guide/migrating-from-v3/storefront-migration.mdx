@@ -116,7 +116,7 @@ The customer pays exactly the price of the Order when it moves to `ArrangingPaym
 An order placed as a guest returns the details entered in that checkout. In the Shop API, `Order.customer` is:
 
 - the Customer record, if the active customer is the customer of the order;
-- otherwise the details entered with `setCustomerForOrder` on this order. Fields that were left out are `null`, also when a Customer with the same email address already exists. A second `setCustomerForOrder` with the same email address adds to the details;
+- otherwise the details entered with `setCustomerForOrder` on this order. Fields that were left out are `null`, also when a Customer with the same email address already exists. A second `setCustomerForOrder` with the same email address adds to the details, except in the `ArrangingPayment` state, where it changes nothing;
 - `null` for an anonymous session, if no details were entered on the order. Examples are an order placed before the upgrade, a draft order created by an administrator, and an order of a signed-in customer that is read with `orderByCode`.
 
 With the entered details, `Customer.id` is the id of the Customer, `createdAt` and `updatedAt` are the dates of the order, `user` is `null`, and `addresses` and `orders` are empty. Relation, secret and read-only custom fields are `null`, or an empty list.

@@ -394,7 +394,20 @@ An order placed as a guest returns the details entered in that checkout. They ar
 
 - The `setCustomerForOrder` mutation and the `set_checkout_details` MCP tool store the details, with any `GuestCheckoutStrategy`.
 - `OrderService.addCustomerToOrder()` clears the details when the customer of the order changes, and does not store new ones. If your plugin calls it in its own mutation, an anonymous session reads `null` for `Order.customer`. To return the entered details, call `OrderService.setGuestCustomerDetails()` after it, in the same transaction. Do not write the column yourself: the method merges the input and leaves out the custom fields which are not stored.
-- A resolver that a plugin adds to the `Customer` type of the Shop API also gets the entered details as its parent, with the id of the Customer. Do not load data by that id without checking the active user.
+- A resolver that a plugin adds to the `Customer` type of the Shop API also gets the entered details as its parent: a `GuestCustomer`, with the id of the Customer. Do not load data by that id:
+
+  ```ts
+  import { Customer, GuestCustomer, RequestContext } from '@vendure/core';
+
+  @ResolveField()
+  loyaltyPoints(@Ctx() ctx: RequestContext, @Parent() customer: Customer) {
+      if (customer instanceof GuestCustomer) {
+          return null;
+      }
+      return this.loyaltyService.getPoints(ctx, customer.id);
+  }
+  ```
+
 - `OrderService.getOrderCustomer()` returns the customer of an order as the API of the `RequestContext` reads it. Call it when your plugin returns the customer of an order in its own Shop API operation. The MCP shop tools use it.
 - In the Admin API and the MCP admin tools, the customer of an order is the Customer record.
 

@@ -3339,7 +3339,10 @@ export class OrderService implements OnApplicationBootstrap {
             input,
             this.configService.customFields.Customer,
         );
-        await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+        // Only this column, as the given Order can be older than the stored one
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { guestCustomerDetails: order.guestCustomerDetails });
         return order;
     }
 
