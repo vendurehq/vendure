@@ -1,4 +1,5 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
+import { useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deletePaymentMethodsDocument } from '../payment-methods.graphql.js';
@@ -8,10 +9,11 @@ export const DeletePaymentMethodsBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deletePaymentMethodsDocument}
-            entityName="payment methods"
+            entityName={t`Payment methods`}
             requiredPermissions={['DeletePaymentMethod']}
             selection={selection}
             selectedRowIds={selectedRowIds}

@@ -1,17 +1,18 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteStoreDocument } from '../stores.graphql.js';
 
 export const DeleteStoresBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
     const { refresh } = useScope();
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteStoreDocument}
             deletesOne={true}
-            entityName="stores"
+            entityName={t`Stores`}
             description={
                 <Trans>
                     Sales Channels, Markets, price lists, roles, carts and draft orders of a deleted Store are

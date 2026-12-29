@@ -4,7 +4,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { setCollectionsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
 import { plural } from '@lingui/core/macro';
-import { Plural, Trans } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { EyeOffIcon, FolderTree, StoreIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -118,10 +118,11 @@ export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteCollectionsDocument}
-            entityName="collections"
+            entityName={t`Collections`}
             description={<Trans>This also deletes all subcollections.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
             invalidateQueries={['childCollections']}

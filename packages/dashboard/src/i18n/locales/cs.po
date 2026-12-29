@@ -332,8 +332,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "V tomto ceníku není cena od množství {minQuantity}. Kupující dostanou další platný ceník."
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Delete {count} {entityName}?"
-msgstr ""
+#~ msgid "Delete {count} {entityName}?"
+#~ msgstr ""
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -521,8 +521,8 @@ msgid "You can copy or download the API key only now."
 msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Deleted {deleted} {entityName}"
-msgstr "Smazáno {deleted} {entityName}"
+#~ msgid "Deleted {deleted} {entityName}"
+#~ msgstr "Smazáno {deleted} {entityName}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -542,6 +542,7 @@ msgid "File Size"
 msgstr "Velikost souboru"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -733,8 +734,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {failed} {entityName}: {allErrors}"
-msgstr "Nepodařilo se smazat {failed} {entityName}: {allErrors}"
+#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
+#~ msgstr "Nepodařilo se smazat {failed} {entityName}: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -815,6 +816,7 @@ msgstr "Nezkontrolováno: kontrola selhala"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -952,6 +954,7 @@ msgid "Choose a Market"
 msgstr "Vyberte trh"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1114,6 +1117,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Nastavit daňovou zónu"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "Enter transaction ID..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
 msgstr "{readOnly, plural, one {# buňka byla jen pro čtení} few {# buňky byly jen pro čtení} many {Buněk jen pro čtení: #} other {# buněk bylo jen pro čtení}}"
@@ -1164,6 +1171,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr ""
 
@@ -1444,6 +1452,7 @@ msgstr "Vrácení peněz se označí jako vypořádané a uloží se ID transakc
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1626,6 +1635,7 @@ msgid "Order draft is ready to be completed"
 msgstr "Koncept objednávky je připraven k dokončení"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1954,6 +1964,10 @@ msgstr "Slevy"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
 msgstr "Zadejte poznámku k refundu"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({failed})"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
@@ -2561,6 +2575,7 @@ msgid "Not placed"
 msgstr ""
 
 #: src/app/common/market-setup/store-market-setup.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -3588,6 +3603,10 @@ msgstr "Smazání platí pro všechny obchody."
 msgid "Loading global settings..."
 msgstr "Načítání globálních nastavení..."
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
+msgstr ""
+
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Sdílet projekt"
@@ -3898,6 +3917,7 @@ msgstr "Nastavit vlastní pole"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "kolekce"
 
@@ -3994,6 +4014,7 @@ msgstr "Doručovací adresa"
 msgid "Transition to {0}"
 msgstr "Převést na {0}"
 
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -5266,6 +5287,7 @@ msgstr ""
 msgid "Failed to delete the price"
 msgstr "Cenu se nepodařilo smazat"
 
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6164,6 +6186,10 @@ msgstr "Přidávání {0} příplatků"
 msgid "Customer group"
 msgstr "Skupina zákazníků"
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({count})"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
 msgstr "Nastavte kritéria filtru pro sloupec {columnName}"
@@ -6730,6 +6756,7 @@ msgstr "Fronta úloh"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr ""
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6804,8 +6831,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "Všichni administrátoři o tento výběr přijdou. Ceny se nezmění."
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {count} {entityName}"
-msgstr ""
+#~ msgid "Failed to delete {count} {entityName}"
+#~ msgstr ""
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7030,6 +7057,7 @@ msgstr "Přetažením změnit pořadí"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "Varianta nebo její produkt není v tomto obchodě povolen, nebo zde nemá cenu."
 
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7127,6 +7155,7 @@ msgstr "Nenalezeno"
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "Vyberte jeden nebo více obchodů, ze kterých chcete stáhnout {count, plural, one {# vybraný produkt} few {# vybrané produkty} many {# vybraného produktu} other {# vybraných produktů}}."
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7274,6 +7303,7 @@ msgstr "{deleted, plural, one {Smazáno {deleted} skladové místo} few {Smazán
 msgid "Reorder {label}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7804,6 +7834,7 @@ msgstr "Koncept objednávky smazán"
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage} % přirážka pro celý ceník"
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8126,6 +8157,7 @@ msgid "Failed to create role"
 msgstr "Nepodařilo se vytvořit roli"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "Způsoby platby"
 
@@ -8152,6 +8184,7 @@ msgstr "Stav expedice úspěšně aktualizován"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8185,6 +8218,7 @@ msgstr "Rotace API key proběhla úspěšně"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8321,6 +8355,7 @@ msgid "Failed to update Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8449,8 +8484,8 @@ msgid "Clear date range"
 msgstr "Vymazat rozsah dat"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-msgid "facet values"
-msgstr "hodnoty vlastností"
+#~ msgid "facet values"
+#~ msgstr "hodnoty vlastností"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8498,6 +8533,7 @@ msgstr "Žádný trh"
 msgid "Your password is set. Signing you in…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -9000,8 +9036,8 @@ msgid "Super Admin"
 msgstr "Super Admin"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-msgid "price lists"
-msgstr ""
+#~ msgid "price lists"
+#~ msgstr ""
 
 #~ msgid "Some resources are down"
 #~ msgstr "Některé zdroje nefungují"
@@ -11490,6 +11526,7 @@ msgstr "Skupina voleb úspěšně vytvořena"
 msgid "Reserved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11718,6 +11755,7 @@ msgstr "Přidat ceníky"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, one {# hodnota} few {# hodnoty} many {# hodnoty} other {# hodnot}}"
 
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Skupiny zákazníků"
@@ -11730,6 +11768,7 @@ msgstr "Skupiny zákazníků"
 msgid "Check for missing prices"
 msgstr "Zkontrolovat chybějící ceny"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12478,6 +12517,7 @@ msgstr ""
 msgid "Continue"
 msgstr "Pokračovat"
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13150,6 +13190,10 @@ msgstr ""
 msgid "Buyers pay {amount} incl. tax"
 msgstr "Kupující platí {amount} včetně daně"
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Deleted ({deleted})"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Přidat platbu k objednávce"
@@ -13213,8 +13257,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr "Stránka, kterou hledáte, neexistuje nebo mohla být přesunuta."
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {failed} {entityName}"
-msgstr "Nepodařilo se smazat {failed} {entityName}"
+#~ msgid "Failed to delete {failed} {entityName}"
+#~ msgstr "Nepodařilo se smazat {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13378,6 +13422,10 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "Žádná výchozí daňová zóna"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Delete selection ({count})?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx

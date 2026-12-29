@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 interface DeleteBulkActionProps {
     /** The GraphQL mutation document to execute */
     mutationDocument: any;
-    /** The entity name for localization (e.g., "products", "administrators") */
+    /** The translated list heading, e.g. "Products" */
     entityName: string;
     /** What else the deletion changes. The confirm shows it before "This cannot be undone." */
     description?: ReactNode;
@@ -53,10 +53,11 @@ interface DeleteBulkActionProps {
  * ```tsx
  * // Basic usage
  * export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+ *     const { t } = useLingui();
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteProductsDocument}
- *             entityName="products"
+ *             entityName={t`Products`}
  *             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
  *             selection={selection}
  *             selectedRowIds={selectedRowIds}
@@ -67,10 +68,11 @@ interface DeleteBulkActionProps {
  *
  * // With additional cleanup
  * export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+ *     const { t } = useLingui();
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteCollectionsDocument}
- *             entityName="collections"
+ *             entityName={t`Collections`}
  *             requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
  *             invalidateQueries={['childCollections']}
  *             onSuccess={() => {
@@ -143,7 +145,7 @@ export function DeleteBulkAction({
             }
 
             if (0 < deleted) {
-                toast.success(t`Deleted ${deleted} ${entityName}`, {
+                toast.success(t`${entityName}: Deleted (${deleted})`, {
                     description: notices.size ? [...notices].join(', ') : undefined,
                 });
             }
@@ -151,8 +153,8 @@ export function DeleteBulkAction({
                 const allErrors = errors.join(', ');
                 const errorMessage =
                     errors.length > 0
-                        ? t`Failed to delete ${failed} ${entityName}: ${allErrors}`
-                        : t`Failed to delete ${failed} ${entityName}`;
+                        ? t`${entityName}: Failed to delete (${failed}): ${allErrors}`
+                        : t`${entityName}: Failed to delete (${failed})`;
                 toast.error(errorMessage);
             }
 
@@ -168,7 +170,7 @@ export function DeleteBulkAction({
             onSuccess?.();
         },
         onError: error => {
-            toast.error(t`Failed to delete ${count} ${entityName}`, {
+            toast.error(t`${entityName}: Failed to delete (${count})`, {
                 description: getUserFacingErrorMessage(error),
             });
         },
@@ -185,7 +187,7 @@ export function DeleteBulkAction({
                     <Trans>Delete "{singleName}"?</Trans>
                 ) : (
                     <Trans>
-                        Delete {count} {entityName}?
+                        {entityName}: Delete selection ({count})?
                     </Trans>
                 )
             }

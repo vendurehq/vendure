@@ -6,7 +6,7 @@ import { setProductVariantsStoreListingDocument } from '@/vdb/graphql/store-list
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
-import { Plural, Trans } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -38,10 +38,11 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductVariantsDocument}
-            entityName="product variants"
+            entityName={t`Product variants`}
             description={<Trans>The deletion applies to every Store.</Trans>}
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}

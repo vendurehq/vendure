@@ -42,13 +42,16 @@ vi.mock('@/vdb/framework/document-introspection/get-document-structure.js', () =
 vi.mock('@/vdb/components/data-table/data-table-bulk-action-item.js', () => ({
     DataTableBulkActionItem: ({
         onClick,
+        confirmationTitle,
         confirmationText,
     }: {
         onClick: () => void;
+        confirmationTitle: ReactNode;
         confirmationText: ReactNode;
     }) => (
         <button data-testid="item" onClick={onClick}>
-            {confirmationText}
+            <strong>{confirmationTitle}</strong>
+            <span>{confirmationText}</span>
         </button>
     ),
 }));
@@ -100,6 +103,13 @@ async function deleteRows(deletesOne: boolean, description?: ReactNode) {
 // OSS-2005 — 24 lists share DeleteBulkAction. A list with a scope of its own, such as the customer
 // pools' global one, deletes in that scope, and every other list as before.
 describe('DeleteBulkAction', () => {
+    it('keeps the entity label separate from the count in the confirmation and result', async () => {
+        await deleteRows(true);
+
+        expect(container.querySelector('strong')?.textContent).toBe('things: Delete selection (2)?');
+        expect(toast.success).toHaveBeenCalledWith('things: Deleted (2)', expect.anything());
+    });
+
     it("sends each delete in the page's scope inside a LocalScopeProvider", async () => {
         mocks.localScope = { requestHeaders: STORE_HEADERS };
         await deleteRows(true);
@@ -127,7 +137,9 @@ describe('DeleteBulkAction', () => {
     it('says what else the deletion changes before it says that it cannot be undone', async () => {
         await deleteRows(true, 'The parts are kept.');
 
-        expect(container.textContent).toBe('The parts are kept. This cannot be undone.');
+        expect(container.querySelector('span')?.textContent).toBe(
+            'The parts are kept. This cannot be undone.',
+        );
     });
 
     it('shows the message of a deletion once, when several results have it', async () => {

@@ -1,17 +1,18 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteMarketDocument } from '../markets.graphql.js';
 
 export const DeleteMarketsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
     const { refresh } = useScope();
+    const { t } = useLingui();
     return (
         <DeleteBulkAction
             mutationDocument={deleteMarketDocument}
             deletesOne={true}
-            entityName="markets"
+            entityName={t`Markets`}
             description={<Trans>Price lists that apply only to deleted Markets are disabled.</Trans>}
             requiredPermissions={['DeleteSettings', 'DeleteMarket']}
             // The Market picker lists the active Store's Markets

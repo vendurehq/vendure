@@ -332,8 +332,8 @@ msgid "No price from quantity {minQuantity} in this list. Buyers get the next li
 msgstr "이 가격표에 수량 {minQuantity}부터의 가격이 없습니다. 구매자에게는 다음으로 적용되는 가격표가 적용됩니다."
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Delete {count} {entityName}?"
-msgstr ""
+#~ msgid "Delete {count} {entityName}?"
+#~ msgstr ""
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -518,8 +518,8 @@ msgid "You can copy or download the API key only now."
 msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Deleted {deleted} {entityName}"
-msgstr "{deleted}개 {entityName}이(가) 삭제되었습니다"
+#~ msgid "Deleted {deleted} {entityName}"
+#~ msgstr "{deleted}개 {entityName}이(가) 삭제되었습니다"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "There are no items to display yet."
@@ -539,6 +539,7 @@ msgid "File Size"
 msgstr "파일 용량"
 
 #: src/app/common/role-assignment/scope-picker.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -730,8 +731,8 @@ msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {failed} {entityName}: {allErrors}"
-msgstr "{failed}개 {entityName} 삭제 실패: {allErrors}"
+#~ msgid "Failed to delete {failed} {entityName}: {allErrors}"
+#~ msgstr "{failed}개 {entityName} 삭제 실패: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
@@ -812,6 +813,7 @@ msgstr "확인 안 됨: 확인에 실패했습니다"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -949,6 +951,7 @@ msgid "Choose a Market"
 msgstr "마켓 선택"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/variants/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -1105,6 +1108,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "세금 지역 설정"
 
+#: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+msgid "Enter transaction ID..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
 msgstr "{readOnly, plural, other {셀 #개는 읽기 전용이었습니다}}"
@@ -1155,6 +1162,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-bulk-actions.tsx
 msgid "Administrators"
 msgstr ""
 
@@ -1435,6 +1443,7 @@ msgstr "환불을 정산됨으로 표시하고 거래 ID를 기록합니다. 고
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/common/role-assignment/roles-page-block.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/app/routes/_authenticated/_roles/components/role-bulk-actions.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -1617,6 +1626,7 @@ msgid "Order draft is ready to be completed"
 msgstr "임시 저장 주문은 완료할 준비가 되었습니다"
 
 #: src/app/common/prices/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_markets/components/market-bulk-actions.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1945,6 +1955,10 @@ msgstr "할인"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
 msgstr "환불 메모 입력"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({failed})"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
@@ -2555,6 +2569,7 @@ msgid "Not placed"
 msgstr ""
 
 #: src/app/common/market-setup/store-market-setup.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -3582,6 +3597,10 @@ msgstr "삭제는 모든 스토어에 적용됩니다."
 msgid "Loading global settings..."
 msgstr "전역 설정 로딩 중..."
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({failed}): {allErrors}"
+msgstr ""
+
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "프로젝트 공유"
@@ -3892,6 +3911,7 @@ msgstr "사용자 정의 필드 설정"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Collections"
 msgstr "컬렉션"
 
@@ -3988,6 +4008,7 @@ msgstr "배송지 주소"
 msgid "Transition to {0}"
 msgstr "{0}(으)로 전환"
 
+#: src/app/routes/_authenticated/_tax-categories/components/tax-category-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -5253,6 +5274,7 @@ msgstr ""
 msgid "Failed to delete the price"
 msgstr "가격을 삭제하지 못했습니다"
 
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets.tsx
@@ -6148,6 +6170,10 @@ msgstr "{0}개 추가 요금 추가 중"
 msgid "Customer group"
 msgstr "고객 그룹"
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Failed to delete ({count})"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
 msgstr "{columnName} 열의 필터 조건 설정"
@@ -6714,6 +6740,7 @@ msgstr "작업 큐"
 msgid "The draft order is created in this Store, with its products, prices and customers."
 msgstr ""
 
+#: src/app/routes/_authenticated/_sales-channels/components/sales-channel-bulk-actions.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -6788,8 +6815,8 @@ msgid "Every administrator loses this selection. Prices do not change."
 msgstr "모든 관리자가 이 선택을 더 이상 사용할 수 없습니다. 가격은 변경되지 않습니다."
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {count} {entityName}"
-msgstr ""
+#~ msgid "Failed to delete {count} {entityName}"
+#~ msgstr ""
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
@@ -7011,6 +7038,7 @@ msgstr "드래그하여 순서 변경"
 #~ msgid "The variant or its product is not enabled in this Store, or has no price here."
 #~ msgstr "이 변형 또는 해당 상품이 이 스토어에서 활성화되지 않았거나 여기에서 가격이 없습니다."
 
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7108,6 +7136,7 @@ msgstr ""
 msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
 msgstr "{count, plural, one {선택한 상품 #개} other {선택한 상품 #개}}의 등록을 해제할 스토어를 하나 이상 선택하세요."
 
+#: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -7255,6 +7284,7 @@ msgstr "{deleted, plural, other {{deleted}개 재고 위치를 삭제했습니�
 msgid "Reorder {label}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
@@ -7785,6 +7815,7 @@ msgstr "임시 저장 주문이 삭제되었습니다"
 msgid "{percentage}% markup list-wide"
 msgstr "가격표 전체 {percentage}% 인상"
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -8104,6 +8135,7 @@ msgid "Failed to create role"
 msgstr "역할 생성 실패"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 msgid "Payment methods"
 msgstr "결제 방법"
 
@@ -8130,6 +8162,7 @@ msgstr "이행 상태가 업데이트되었습니다"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -8160,6 +8193,7 @@ msgstr "API 키가 교체되었습니다"
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-bulk-actions.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -8296,6 +8330,7 @@ msgid "Failed to update Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -8424,8 +8459,8 @@ msgid "Clear date range"
 msgstr "날짜 범위 지우기"
 
 #: src/app/routes/_authenticated/_facets/components/facet-value-bulk-actions.tsx
-msgid "facet values"
-msgstr "속성 값"
+#~ msgid "facet values"
+#~ msgstr "속성 값"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -8473,6 +8508,7 @@ msgstr "마켓 없음"
 msgid "Your password is set. Signing you in…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_countries/components/country-bulk-actions.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8969,8 +9005,8 @@ msgid "Super Admin"
 msgstr "최고 관리자"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
-msgid "price lists"
-msgstr ""
+#~ msgid "price lists"
+#~ msgstr ""
 
 #~ msgid "Some resources are down"
 #~ msgstr "일부 리소스가 다운되었습니다"
@@ -11438,6 +11474,7 @@ msgstr "옵션 그룹이 생성되었습니다"
 msgid "Reserved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_tax-rates/components/tax-rate-bulk-actions.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -11666,6 +11703,7 @@ msgstr "가격표 추가"
 msgid "{0, plural, one {# value} other {# values}}"
 msgstr "{0, plural, other {값 #개}}"
 
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "고객 그룹"
@@ -11678,6 +11716,7 @@ msgstr "고객 그룹"
 msgid "Check for missing prices"
 msgstr "누락된 가격 확인"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -12417,6 +12456,7 @@ msgstr ""
 msgid "Continue"
 msgstr "계속"
 
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
@@ -13089,6 +13129,10 @@ msgstr ""
 msgid "Buyers pay {amount} incl. tax"
 msgstr "구매자 결제 금액: {amount} (세금 포함)"
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Deleted ({deleted})"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "주문에 결제 추가"
@@ -13152,8 +13196,8 @@ msgid "The page you are looking for does not exist or may have been moved."
 msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
-msgid "Failed to delete {failed} {entityName}"
-msgstr "{failed}개 {entityName} 삭제 실패"
+#~ msgid "Failed to delete {failed} {entityName}"
+#~ msgstr "{failed}개 {entityName} 삭제 실패"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
@@ -13314,6 +13358,10 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
 msgstr "기본 세금 지역 없음"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "{entityName}: Delete selection ({count})?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
