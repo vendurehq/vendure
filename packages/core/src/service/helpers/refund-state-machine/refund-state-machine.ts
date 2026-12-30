@@ -35,7 +35,7 @@ export class RefundStateMachine {
     async transition(ctx: RequestContext, order: Order, refund: Refund, state: RefundState) {
         const fsm = new FSM(this.config, refund.state);
         const result = await fsm.transitionTo(state, { ctx, order, refund });
-        refund.state = state;
+        refund.state = fsm.currentState;
         return result;
     }
 

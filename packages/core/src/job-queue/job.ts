@@ -155,7 +155,7 @@ export class Job<T extends JobData<T> = any> {
      * Sets the progress (0 - 100) of the job.
      */
     setProgress(percent: number) {
-        this._progress = Math.min(percent || 0, 100);
+        this._progress = Math.max(0, Math.min(percent || 0, 100));
         this.fireEvent('progress');
     }
 
@@ -179,7 +179,10 @@ export class Job<T extends JobData<T> = any> {
     fail(err?: any) {
         this._error = err?.message ? err.message : String(err);
         this._progress = 0;
-        if (this.retries >= this._attempts) {
+        if (this._state === JobState.CANCELLED) {
+            // A job which was cancelled while running stays cancelled, so it is not retried.
+            this._settledAt = new Date();
+        } else if (this.retries >= this._attempts) {
             this._state = JobState.RETRYING;
             Logger.warn(
                 `Job ${this.id?.toString() ?? 'null'} [${this.queueName}] failed (attempt ${
@@ -187,12 +190,10 @@ export class Job<T extends JobData<T> = any> {
                 } of ${this.retries + 1})`,
             );
         } else {
-            if (this._state !== JobState.CANCELLED) {
-                this._state = JobState.FAILED;
-                Logger.warn(
-                    `Job ${this.id?.toString() ?? 'null'} [${this.queueName}] failed and will not retry.`,
-                );
-            }
+            this._state = JobState.FAILED;
+            Logger.warn(
+                `Job ${this.id?.toString() ?? 'null'} [${this.queueName}] failed and will not retry.`,
+            );
             this._settledAt = new Date();
         }
     }
@@ -243,11 +244,17 @@ export class Job<T extends JobData<T> = any> {
      * the data is a class instance with getters. Even though technically the "data" object should
      * already be serializable per the TS type, in practice data can slip through due to loss of
      * type safety.
+     *
+     * `ancestors` holds the objects on the path from the root to the current value. A value is only
+     * a circular reference when it is one of its own ancestors. An object that is reachable from
+     * several places without being its own ancestor is serialized in full each time. Shared values
+     * are duplicated by design, in the same way as `JSON.stringify()`. The output can therefore be
+     * considerably larger than the input graph when many objects point to the same values.
      */
     private ensureDataIsSerializable(
         data: any,
         depth = 0,
-        seen = new WeakMap<any, string[]>(),
+        ancestors = new Set<any>(),
         path: string[] = [],
     ): any {
         if (10 < depth) {
@@ -261,12 +268,11 @@ export class Job<T extends JobData<T> = any> {
             return data.toISOString();
         }
 
-        if (typeof data === 'object' && data !== null) {
-            const seenData = seen.get(data);
-            if (seenData && seenData.length < path.length) {
+        if (typeof data === 'object') {
+            if (ancestors.has(data)) {
                 return `[circular *${path.join('.')}]`;
             }
-            seen.set(data, path);
+            ancestors.add(data);
         }
 
         depth++;
@@ -282,7 +288,7 @@ export class Job<T extends JobData<T> = any> {
                     output[key] = this.ensureDataIsSerializable(
                         (data as any)[key],
                         depth,
-                        seen,
+                        ancestors,
                         path.concat(key),
                     );
                 }
@@ -301,11 +307,13 @@ export class Job<T extends JobData<T> = any> {
                 output = [];
             }
             data.forEach((item, i) => {
-                output[i] = this.ensureDataIsSerializable(item, depth, seen, path.concat(i.toString()));
+                output[i] = this.ensureDataIsSerializable(item, depth, ancestors, path.concat(i.toString()));
             });
         } else {
+            ancestors.delete(data);
             return data;
         }
+        ancestors.delete(data);
         return output;
     }
 

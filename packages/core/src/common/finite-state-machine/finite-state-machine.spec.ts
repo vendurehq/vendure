@@ -113,8 +113,9 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe(initialState);
+        expect(result.cancelled).toBe(true);
     });
 
     it('onTransitionStart() cancels transition when it returns Promise<false>', async () => {
@@ -127,8 +128,9 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe(initialState);
+        expect(result.cancelled).toBe(true);
     });
 
     it('onTransitionStart() cancels transition when it returns Observable<false>', async () => {
@@ -141,8 +143,9 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe(initialState);
+        expect(result.cancelled).toBe(true);
     });
 
     it('onTransitionStart() cancels transition when it returns a string', async () => {
@@ -155,8 +158,23 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe(initialState);
+        expect(result).not.toHaveProperty('cancelled');
+    });
+
+    it('onTransitionStart() cancels a self-transition when it returns false', async () => {
+        const fsm = new FSM<TestState>(
+            {
+                transitions: { ...transitions, DoorsClosed: { to: ['DoorsClosed', 'Moving', 'DoorsOpen'] } },
+                onTransitionStart: () => false,
+            },
+            'DoorsClosed',
+        );
+
+        const result = await fsm.transitionTo('DoorsClosed', {});
+        expect(fsm.currentState).toBe('DoorsClosed');
+        expect(result.cancelled).toBe(true);
     });
 
     it('onTransitionStart() allows transition when it returns true', async () => {
@@ -169,8 +187,9 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe('Moving');
+        expect(result).not.toHaveProperty('cancelled');
     });
 
     it('onTransitionStart() allows transition when it returns void', async () => {
@@ -185,8 +204,9 @@ describe('Finite State Machine', () => {
             initialState,
         );
 
-        await fsm.transitionTo('Moving', {});
+        const result = await fsm.transitionTo('Moving', {});
         expect(fsm.currentState).toBe('Moving');
+        expect(result).not.toHaveProperty('cancelled');
     });
 
     it('onError() is invoked for invalid transitions', async () => {

@@ -593,8 +593,8 @@ msgid "Go to dashboard"
 msgstr "Mergi la panoul de control"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
-msgstr "{fulfilled, plural, one {{fulfilled} job anulat cu succes} few {{fulfilled} joburi anulate cu succes} other {{fulfilled} de joburi anulate cu succes}}"
+#~ msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
+#~ msgstr "{fulfilled, plural, one {{fulfilled} job anulat cu succes} few {{fulfilled} joburi anulate cu succes} other {{fulfilled} de joburi anulate cu succes}}"
 
 #: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Single-key shortcuts"
@@ -3304,8 +3304,8 @@ msgid "Successfully updated promotion"
 msgstr "Promoția a fost actualizată cu succes"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
-msgstr "{rejected, plural, one {Nu s-a putut anula {rejected} job} few {Nu s-au putut anula {rejected} joburi} other {Nu s-au putut anula {rejected} de joburi}}"
+#~ msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
+#~ msgstr "{rejected, plural, one {Nu s-a putut anula {rejected} job} few {Nu s-au putut anula {rejected} joburi} other {Nu s-au putut anula {rejected} de joburi}}"
 
 #. placeholder {0}: failedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
@@ -3935,6 +3935,10 @@ msgstr "Nicio listă de prețuri de comparat"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Column options"
 msgstr "Opțiuni coloană"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
+msgstr "{settled, plural, one {{settled} job se terminase deja, deci nu a fost anulat} few {{settled} joburi se terminaseră deja, deci nu au fost anulate} other {{settled} de joburi se terminaseră deja, deci nu au fost anulate}}"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to create Store"
@@ -7750,6 +7754,10 @@ msgstr "Varianta își urmărește stocul și nu are stoc vandabil."
 msgid "Failed to update fulfillment state"
 msgstr "Nu s-a putut actualiza statusul livrării"
 
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{cancelled, plural, one {Successfully cancelled {cancelled} job} other {Successfully cancelled {cancelled} jobs}}"
+msgstr "{cancelled, plural, one {{cancelled} job anulat cu succes} few {{cancelled} joburi anulate cu succes} other {{cancelled} de joburi anulate cu succes}}"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select orders"
 msgstr "Selectează comenzile"
@@ -11347,6 +11355,10 @@ msgstr "Limbă implicită"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
 msgstr "Lista conține deja un preț de {amount} pentru această variantă și cantitate. Apasă „Salvează prețul” pentru a-l înlocui."
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{unconfirmed, plural, one {Could not confirm whether {unconfirmed} job was cancelled} other {Could not confirm whether {unconfirmed} jobs were cancelled}}"
+msgstr "{unconfirmed, plural, one {Nu s-a putut confirma dacă {unconfirmed} job a fost anulat} few {Nu s-a putut confirma dacă {unconfirmed} joburi au fost anulate} other {Nu s-a putut confirma dacă {unconfirmed} de joburi au fost anulate}}"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
