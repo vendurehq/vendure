@@ -1364,7 +1364,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-30T14:15:43Z"
+                  "lastModified": "2026-12-30T20:02:08Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -6154,7 +6154,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-30T19:49:09Z"
+                  "lastModified": "2026-12-30T20:02:08Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6192,7 +6192,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-30T19:49:09Z"
+                  "lastModified": "2026-12-30T20:02:08Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
