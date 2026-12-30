@@ -103,6 +103,14 @@ describe('Default search plugin with UUIDs', () => {
         ]);
     });
 
+    it('filters by Seller with UUID ids', async () => {
+        const result = await shopClient.query(searchProductsShopDocument, {
+            input: { sellerId: '9f0c1f0e-7a43-4a53-9d0a-2f1d4d5b6c7e', groupByProduct: true },
+        });
+        expect(result.search.items).toEqual([]);
+        expect(result.search.totalItems).toBe(0);
+    });
+
     it('applies buyer visibility with UUID ids', async () => {
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
         const customer = customers.items[0];

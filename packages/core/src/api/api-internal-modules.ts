@@ -127,6 +127,7 @@ import {
     SalesChannelAdminEntityResolver,
     SalesChannelEntityResolver,
 } from './resolvers/entity/sales-channel-entity.resolver';
+import { SearchResultEntityResolver } from './resolvers/entity/search-result-entity.resolver';
 import { SellerAdminEntityResolver } from './resolvers/entity/seller-admin-entity.resolver';
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-method-admin-entity.resolver';
@@ -231,6 +232,7 @@ export const entityResolvers = [
     OfferEntityResolver,
     RefundEntityResolver,
     RefundLineEntityResolver,
+    SearchResultEntityResolver,
     ShippingLineEntityResolver,
     SurchargeEntityResolver,
     UserEntityResolver,

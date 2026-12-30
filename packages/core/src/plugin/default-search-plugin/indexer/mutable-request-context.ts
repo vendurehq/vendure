@@ -28,7 +28,11 @@ export class MutableRequestContext extends RequestContext {
     private mutatedScope: RequestContextScope | undefined;
 
     setScope(scope?: RequestContextScope) {
-        this.mutatedScope = scope && { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
+        this.mutatedScope = scope && {
+            store: scope.store,
+            market: scope.market,
+            salesChannel: scope.salesChannel,
+        };
     }
 
     get currencyCode(): CurrencyCode | undefined {
