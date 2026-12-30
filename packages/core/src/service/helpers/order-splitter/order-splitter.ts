@@ -11,6 +11,7 @@ import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Asset } from '../../../entity/asset/asset.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -143,6 +144,8 @@ export class OrderSplitter {
     }
 
     private async duplicateOrderLine(ctx: RequestContext, line: OrderLine): Promise<OrderLine> {
+        // The Order is often loaded without the images of its lines, which the copies must keep
+        const featuredAsset = line.featuredAsset ?? (await this.getFeaturedAsset(ctx, line));
         const newLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
                 ...pick(line, [
@@ -151,7 +154,6 @@ export class OrderSplitter {
                     'productVariantId',
                     'taxCategory',
                     'taxCategoryId',
-                    'featuredAsset',
                     'shippingLine',
                     'shippingLineId',
                     'customFields',
@@ -165,11 +167,21 @@ export class OrderSplitter {
                     'orderPlacedQuantity',
                     'groupQuantity',
                 ]),
+                ...(featuredAsset ? { featuredAsset } : {}),
                 aggregateLineId: line.id,
             }),
         );
         // The seller line is priced like the line it copies, which may have a quote.
         return Object.assign(newLine, lineQuoteOf(line));
+    }
+
+    private async getFeaturedAsset(ctx: RequestContext, line: OrderLine): Promise<Asset | undefined> {
+        const lineWithAsset = await this.connection.getRepository(ctx, OrderLine).findOne({
+            where: { id: line.id },
+            relations: { featuredAsset: true },
+            loadEagerRelations: false,
+        });
+        return lineWithAsset?.featuredAsset ?? undefined;
     }
 
     private async duplicateShippingLine(
