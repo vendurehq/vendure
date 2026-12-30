@@ -189,7 +189,7 @@
           "title": "Stores, Markets and Sales Channels",
           "slug": "channels",
           "file": "docs/guides/core-concepts/channels/index.mdx",
-          "lastModified": "2026-12-22T17:33:53+01:00"
+          "lastModified": "2026-12-30T20:47:40+01:00"
         },
         {
           "title": "Email",
@@ -546,7 +546,7 @@
           "title": "Multi-vendor Marketplaces",
           "slug": "multi-vendor-marketplaces",
           "file": "docs/guides/how-to/multi-vendor-marketplaces/index.mdx",
-          "lastModified": "2026-12-30T15:13:51+01:00"
+          "lastModified": "2026-12-30T20:47:59+01:00"
         },
         {
           "title": "Paginated List",
