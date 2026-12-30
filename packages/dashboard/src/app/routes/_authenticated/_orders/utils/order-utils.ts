@@ -74,13 +74,24 @@ function withoutLinesOf(order: Order, sellerOrders: NonNullable<NonNullable<Orde
         return order;
     }
     const sellerIds = sellerOrders.map(sellerOrder => sellerOrder.seller?.id);
-    const sellerMethodIds = sellerOrders.flatMap(sellerOrder =>
-        sellerOrder.shippingLines.map(line => line.shippingMethod?.id),
-    );
+    // The shop and a Seller can ship with the same ShippingMethod, so each shipping line of a seller
+    // Order takes away one line: the one with the same price, if there is one
+    const shippingLines = [...order.shippingLines];
+    for (const sellersLine of sellerOrders.flatMap(sellerOrder => sellerOrder.shippingLines)) {
+        const sameMethod = shippingLines.filter(
+            line => line.shippingMethod?.id === sellersLine.shippingMethod?.id,
+        );
+        const copied =
+            sameMethod.find(line => line.discountedPriceWithTax === sellersLine.discountedPriceWithTax) ??
+            sameMethod[0];
+        if (copied) {
+            shippingLines.splice(shippingLines.indexOf(copied), 1);
+        }
+    }
     return {
         ...order,
         lines: order.lines.filter(line => !line.sellerId || !sellerIds.includes(line.sellerId)),
-        shippingLines: order.shippingLines.filter(line => !sellerMethodIds.includes(line.shippingMethod?.id)),
+        shippingLines,
     };
 }
 

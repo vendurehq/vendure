@@ -510,26 +510,31 @@ describe('Seller Orders and their aggregate Order', () => {
 
     it('shows a customer one order with the parts of the Sellers', async () => {
         const order = await placeOrder({ own: 1, bob: 1, alice: 1 });
-        const { activeCustomer } = await shop(`{
-            activeCustomer {
-                orders { items {
-                    code
-                    sellerOrders { code state seller { name } lines { quantity } fulfillments { state } }
-                } }
+        await moveFulfillment(await fulfill(order.bob.lines), 'Shipped');
+        const { activeCustomer, orderByCode } = await shop(
+            `query ($code: String!) {
+                activeCustomer { orders { items { ...Parts } } }
+                orderByCode(code: $code) { ...Parts }
             }
-        }`);
+            fragment Parts on Order {
+                code
+                sellerOrders { code state seller { name } lines { quantity } fulfillments { state } }
+            }`,
+            { code: order.code },
+        );
         const { items } = activeCustomer.orders;
         const codes = items.map((item: any) => item.code);
         expect(codes).toContain(order.code);
         expect(codes).not.toContain(order.bob.code);
         const placed = items.find((item: any) => item.code === order.code);
+        expect(orderByCode).toEqual(placed);
         expect(placed.sellerOrders).toEqual(
             ['Bob', 'Alice'].map(name => ({
                 code: (name === 'Bob' ? order.bob : order.alice).code,
-                state: 'PaymentSettled',
+                state: name === 'Bob' ? 'Shipped' : 'PaymentSettled',
                 seller: { name },
                 lines: [{ quantity: 1 }],
-                fulfillments: [],
+                fulfillments: name === 'Bob' ? [{ state: 'Shipped' }] : [],
             })),
         );
     });

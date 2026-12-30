@@ -328,7 +328,7 @@ export class AdminApiModule {}
  */
 @Module({
     imports: [ApiSharedModule, ...createDynamicGraphQlModulesForPlugins('shop')],
-    providers: [...shopResolvers, ...entityResolvers],
+    providers: [...shopResolvers, ...entityResolvers, ...shopEntityResolvers],
     exports: [...shopResolvers],
 })
 export class ShopApiModule {}

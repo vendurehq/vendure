@@ -244,6 +244,7 @@ export const orderDetailFragment = graphql(
                     name
                 }
                 shippingLines {
+                    discountedPriceWithTax
                     shippingMethod {
                         id
                     }

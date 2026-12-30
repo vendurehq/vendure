@@ -110,6 +110,19 @@ describe('an aggregate order with items of a seller and of the shop', () => {
         expect(order.shippingLines).toEqual([{ shippingMethod: { id: 'M0' } }]);
     });
 
+    it('keeps the shipping of the shop when a seller ships with the same method', () => {
+        const [shops, sellersCopy] = [390, 490].map(discountedPriceWithTax => ({
+            discountedPriceWithTax,
+            shippingMethod: { id: 'M1' },
+        }));
+        const order = {
+            ...aggregateOrder([own, sellers]),
+            shippingLines: [shops, sellersCopy],
+            sellerOrders: [{ seller: { id: sellers.sellerId }, shippingLines: [sellersCopy], payments: [] }],
+        } as any;
+        expect(withoutSellerLines(order).shippingLines).toEqual([shops]);
+    });
+
     it('can be fulfilled and refunded only when the shop has items in it', () => {
         expect(canAddFulfillment(aggregateOrder([own, sellers]))).toBe(true);
         expect(canRefundOrder(aggregateOrder([own, sellers]))).toBe(true);

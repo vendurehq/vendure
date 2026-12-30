@@ -269,8 +269,9 @@ describe('DefaultOrderProcess fulfillment state checks', () => {
         order: Order,
         toState: 'PartiallyShipped' | 'Shipped' | 'PartiallyDelivered' | 'Delivered',
         sellerOrders: Order[] = [],
+        options: DefaultOrderProcessOptions = {},
     ) {
-        const process = configureDefaultOrderProcess({});
+        const process = configureDefaultOrderProcess(options);
         const getEntityOrThrow = vi.fn((_ctx: RequestContext, _entity: unknown, _id: ID) =>
             Promise.resolve(order),
         );
@@ -319,6 +320,12 @@ describe('DefaultOrderProcess fulfillment state checks', () => {
             }
         },
     );
+
+    it('leaves the state of an Aggregate Order to custom code without syncAggregateOrder', async () => {
+        const order = new Order({ id: 10, type: OrderType.Aggregate, lines: [], fulfillments: [] });
+        const { result } = await transitionFulfillment(order, 'Shipped', [], { syncAggregateOrder: false });
+        expect(result).toBeUndefined();
+    });
 
     it.each([OrderType.Regular, OrderType.Seller])(
         'still enforces fulfillment-line checks for %s Orders',

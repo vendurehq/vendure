@@ -164,7 +164,7 @@ export interface DefaultOrderProcessOptions {
      * the Order are part of a Fulfillment which itself is in the `Shipped` state.
      *
      * For an `OrderType.Aggregate` Order, the states of its seller Orders are checked together with the
-     * Fulfillments of the lines that the shop sells itself.
+     * Fulfillments of the lines that the shop sells itself, unless `syncAggregateOrder` is `false`.
      *
      * @default true
      */
@@ -560,6 +560,8 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             }
             if (
                 options.checkFulfillmentStates !== false &&
+                // Code that moves the aggregate Order itself may have other rules for its state
+                options.syncAggregateOrder !== false &&
                 order.type === OrderType.Aggregate &&
                 FULFILLED_ORDER_STATES.includes(toState) &&
                 (await findFulfilledOrderState(ctx, connection, order.id)) !== toState
