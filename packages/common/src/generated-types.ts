@@ -5540,6 +5540,8 @@ export type OrderLine = Node & {
   /** The quantity of items purchased */
   quantity: Scalars['Int']['output'];
   /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
+  seller?: Maybe<Seller>;
+  /** The ID of the Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
   sellerId?: Maybe<Scalars['ID']['output']>;
   /**
    * When the stock reservation of the line expires, or null when the line holds no active
@@ -9021,6 +9023,13 @@ export type ShippingLine = {
   id: Scalars['ID']['output'];
   price: Scalars['Money']['output'];
   priceWithTax: Scalars['Money']['output'];
+  /** The Seller of the sellerId. Since 4.0.0 */
+  seller?: Maybe<Seller>;
+  /**
+   * The ID of the Seller which owns the ShippingMethod, and ships only its own lines with it. Null for a
+   * ShippingMethod of the shop. Since 4.0.0
+   */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   /**
    * Null for a shipping line with no ShippingMethod, such as the shipping of an order imported
    * from another platform. Its price is fixed.
@@ -9112,6 +9121,13 @@ export type ShippingMethodQuote = {
   options: Array<ShippingOptionQuote>;
   price: Scalars['Money']['output'];
   priceWithTax: Scalars['Money']['output'];
+  /** The Seller of the sellerId. Since 4.0.0 */
+  seller?: Maybe<Seller>;
+  /**
+   * The ID of the Seller which owns the ShippingMethod. The price is then for the lines of that Seller
+   * only. Null for a ShippingMethod of the shop. Since 4.0.0
+   */
+  sellerId?: Maybe<Scalars['ID']['output']>;
 };
 
 export type ShippingMethodSelectionInput = {

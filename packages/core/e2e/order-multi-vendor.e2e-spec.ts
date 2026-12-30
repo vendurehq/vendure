@@ -39,7 +39,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
-import { FragmentOf } from './graphql/graphql-shop';
+import { FragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createFulfillmentDocument,
@@ -138,6 +138,42 @@ const customerOrderTreeDocument = graphql(`
                             id
                         }
                     }
+                }
+            }
+        }
+    }
+`);
+
+const shippingLineSellersDocument = graphql(`
+    query MultivendorShippingLineSellers($id: ID!) {
+        order(id: $id) {
+            shippingLines {
+                sellerId
+                seller {
+                    id
+                    name
+                }
+            }
+        }
+    }
+`);
+
+const shopSellersDocument = shopGraphql(`
+    query MultivendorShopSellers {
+        eligibleShippingMethods {
+            code
+            sellerId
+            seller {
+                id
+                name
+            }
+        }
+        activeOrder {
+            lines {
+                sellerId
+                seller {
+                    id
+                    name
                 }
             }
         }
@@ -255,6 +291,22 @@ describe('Multi-vendor orders', () => {
             'alices-wares-shipping',
             'bobs-parts-shipping',
         ]);
+
+        // The Shop API names the Seller of each line and of each method
+        const bob = { sellerId: bobsParts.sellerId, seller: { id: bobsParts.sellerId, name: "Bob's Parts" } };
+        const alice = {
+            sellerId: alicesWares.sellerId,
+            seller: { id: alicesWares.sellerId, name: "Alice's Wares" },
+        };
+        const sellers = await shopClient.query(shopSellersDocument);
+        expect(sellers.activeOrder?.lines).toEqual([bob, alice]);
+        expect(sellers.eligibleShippingMethods).toHaveLength(2);
+        expect(sellers.eligibleShippingMethods).toEqual(
+            expect.arrayContaining([
+                { code: 'bobs-parts-shipping', ...bob },
+                { code: 'alices-wares-shipping', ...alice },
+            ]),
+        );
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
             shippingMethods: [
@@ -423,6 +475,15 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.[1]?.shippingLines.length).toBe(1);
         expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod?.code).toBe('bobs-parts-shipping');
         expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod?.code).toBe('alices-wares-shipping');
+    });
+
+    it('names the Seller of each ShippingLine', async () => {
+        const { order } = await adminClient.query(shippingLineSellersDocument, { id: orderId });
+        expect(order?.shippingLines.map(line => line.seller?.name).sort()).toEqual([
+            "Alice's Wares",
+            "Bob's Parts",
+        ]);
+        expect(order?.shippingLines.every(line => line.sellerId === line.seller?.id)).toBe(true);
     });
 
     it('transitions aggregate Order to PartiallyShipped, Shipped, PartiallyDelivered and Delivered as SellerOrders fulfill', async () => {

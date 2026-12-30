@@ -14,6 +14,7 @@ import { CustomFieldRelationResolverService } from './common/custom-field-relati
 import { IdArgumentDecoder } from './common/id-argument-decoder';
 import { IdCodecService } from './common/id-codec.service';
 import { PurchasableBuyerArg } from './common/purchasable-buyer-arg';
+import { SellerLoader } from './common/seller-loader';
 import { AdministratorResolver } from './resolvers/admin/administrator.resolver';
 import { ApiKeyResolver } from './resolvers/admin/api-key.resolver';
 import { AssetResolver } from './resolvers/admin/asset.resolver';
@@ -131,6 +132,7 @@ import { SellerAdminEntityResolver } from './resolvers/entity/seller-admin-entit
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-method-admin-entity.resolver';
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
+import { ShippingMethodQuoteEntityResolver } from './resolvers/entity/shipping-method-quote-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
 import { StockLocationAdminEntityResolver } from './resolvers/entity/stock-location-entity.resolver';
 import {
@@ -232,6 +234,7 @@ export const entityResolvers = [
     RefundEntityResolver,
     RefundLineEntityResolver,
     ShippingLineEntityResolver,
+    ShippingMethodQuoteEntityResolver,
     SurchargeEntityResolver,
     UserEntityResolver,
     TaxRateEntityResolver,
@@ -290,6 +293,7 @@ export const shopEntityResolvers = [OrderShopEntityResolver, SellerOrderEntityRe
         IdCodecService,
         IdArgumentDecoder,
         PurchasableBuyerArg,
+        SellerLoader,
         ConfigurableOperationCodec,
         CustomFieldRelationResolverService,
     ],
@@ -297,6 +301,7 @@ export const shopEntityResolvers = [OrderShopEntityResolver, SellerOrderEntityRe
         IdCodecService,
         IdArgumentDecoder,
         PurchasableBuyerArg,
+        SellerLoader,
         CacheModule,
         ConfigModule,
         ConfigurableOperationCodec,

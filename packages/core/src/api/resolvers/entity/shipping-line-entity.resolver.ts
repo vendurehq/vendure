@@ -1,13 +1,19 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { ID } from '@vendure/common/lib/shared-types';
 
+import { Seller } from '../../../entity/seller/seller.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../../service/services/shipping-method.service';
 import { RequestContext } from '../../common/request-context';
+import { SellerLoader } from '../../common/seller-loader';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 @Resolver('ShippingLine')
 export class ShippingLineEntityResolver {
-    constructor(private shippingMethodService: ShippingMethodService) {}
+    constructor(
+        private shippingMethodService: ShippingMethodService,
+        private sellerLoader: SellerLoader,
+    ) {}
 
     @ResolveField()
     async shippingMethod(@Ctx() ctx: RequestContext, @Parent() shippingLine: ShippingLine) {
@@ -23,5 +29,21 @@ export class ShippingLineEntityResolver {
         } else {
             return null;
         }
+    }
+
+    @ResolveField()
+    async sellerId(
+        @Ctx() ctx: RequestContext,
+        @Parent() shippingLine: ShippingLine,
+    ): Promise<ID | null | undefined> {
+        return (await this.shippingMethod(ctx, shippingLine))?.ownerSellerId;
+    }
+
+    @ResolveField()
+    async seller(
+        @Ctx() ctx: RequestContext,
+        @Parent() shippingLine: ShippingLine,
+    ): Promise<Seller | undefined> {
+        return this.sellerLoader.load(ctx, await this.sellerId(ctx, shippingLine));
     }
 }
