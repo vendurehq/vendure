@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {Havolaning amal qilish muddati # kundan keyin tugaydi.} other {Havolaning amal qilish muddati # kundan keyin tugaydi.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "Savdo kanalining standart bozori boshqa bo'lishi mumkin."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "Savdo kanalining standart bozori boshqa bo'lishi mumkin."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -654,6 +654,7 @@ msgstr "Bajarish ishlovchisi"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "Buyurtmalar"
 
@@ -1555,6 +1556,10 @@ msgstr "Ro'yxat ko'rinishi"
 msgid "Test Order"
 msgstr "Sinov buyurtmasi"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "Doʻkonlar bir qarashda"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "Davom etish uchun mijozni tanlang"
@@ -1680,6 +1685,7 @@ msgstr "Metama'lumotlar"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2256,6 +2262,7 @@ msgstr "Assetlar yo‘q"
 msgid "Billing address set for order"
 msgstr "Buyurtma uchun hisob-kitob manzili o'rnatildi"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "Daromad"
@@ -2758,6 +2765,10 @@ msgstr "Narxlarga soliq kiritilgan"
 msgid "Open options"
 msgstr "Variantlarni ochish"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "Doʻkonlarning buyurtmalarini yuklab bo‘lmadi."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "To'lovni bekor qilish"
@@ -3071,7 +3082,6 @@ msgstr "To'lov usullari"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Zaxira"
 
@@ -3856,6 +3866,10 @@ msgstr "Barcha qamrovlardan olib tashlash"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "Qidiruv indeksiga so‘rov yuborib bo‘lmadi. Qayta urining yoki xarid qilish imkoniyati filtrini tozalang."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "Savdo mamlakatlari: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4162,6 +4176,10 @@ msgstr "Vitrinaga xaridor sifatida kiring va manzilni tanlang. Savdo kanali, fao
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Aniq qamrovni ro‘yxat sozlamalaridan tekshiring."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "Har bir doʻkon oʻz valyutasida hisobot beradi. Quyida uning tendensiyasini koʻrish uchun birini tanlang."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7203,6 +7221,10 @@ msgstr "{count, plural, one {Bu guruhdan {count} ta mijoz olib tashlansinmi?} ot
 msgid "Excluded"
 msgstr "Kiritilmagan"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "Savdo mamlakatlari: <0>barcha mamlakatlar ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} ta narx saqlandi} other {{saved} ta narx saqlandi}}"
@@ -7405,8 +7427,6 @@ msgid "Market"
 msgstr "Bozor"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "Do‘konning standart qiymati"
 
@@ -8076,6 +8096,10 @@ msgstr "Sotuvchini tanlang"
 msgid "Could not load the prices"
 msgstr "Narxlarni yuklab bo‘lmadi"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Standart bozor: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Ushbu saqlashdagi boshqa narx saqlanmadi."
@@ -8289,6 +8313,7 @@ msgstr "Natija topilmadi."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9113,6 +9138,8 @@ msgstr "Quyidagi muammolar tuzatilmaguncha saqlab bo‘lmaydi:"
 msgid "Updated the price list"
 msgstr "Narxlar ro‘yxati yangilandi"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Standart"
@@ -9243,6 +9270,10 @@ msgstr "Hududni tanlang"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Do‘konda savdoni davom ettirish…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "Bozorlar va savdo kanallarini koʻrsatish"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9683,6 +9714,7 @@ msgstr "Boshqa bozor, o‘zgarmagan"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "Valyuta"
 
@@ -9856,6 +9888,10 @@ msgstr "Teglarni boshqarish"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "kiritilganidek soliq bilan, soliq stavkasi noma’lum"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {# ta doʻkonni koʻrsatish} other {Barcha # ta doʻkonni koʻrsatish}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11744,6 +11780,10 @@ msgstr "Qo'shish uchun yangi faset qiymatlari:"
 #~ msgid "Check {code}"
 #~ msgstr "{code} ni tekshirish"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "Zaxiraning standart qiymatlari"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12406,6 +12446,10 @@ msgstr "Bozor qo‘shish"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Soliq har bir manzilning stavkasi bo‘yicha hisoblanadi. Vitrina xaridorlarni qaysi bozorga yo‘naltirishi, savatlar, aksiyalar va yetkazib berish tekshirilmaydi."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "Mamlakat / vitrina qoʻshish"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "To'lov usulini tanlang"
@@ -12426,7 +12470,6 @@ msgstr "Bu o'zgartirishlar uchun to'lov yoki pul qaytarish talab qilinmaydi."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "Standart bozor"
@@ -12738,6 +12781,7 @@ msgstr "Xatolik xabari"
 #~ msgstr "Boshqa joy uchun zaxira darajasini qo'shish"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13227,6 +13271,7 @@ msgstr "Soliq asosi"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13317,6 +13362,8 @@ msgstr "O'chirilgan API kalitidan foydalanadigan ilovalar kirish huquqini yo'qot
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

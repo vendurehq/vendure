@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {Срок действия ссылки истечёт через # день.} few {Срок действия ссылки истечёт через # дня.} many {Срок действия ссылки истечёт через # дней.} other {Срок действия ссылки истечёт через # дня.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "У канала продаж может быть другой рынок по умолчанию."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "У канала продаж может быть другой рынок по умолчанию."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -666,6 +666,7 @@ msgstr "Обработчик выполнения"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "Заказы"
 
@@ -1573,6 +1574,10 @@ msgstr "Вид списком"
 msgid "Test Order"
 msgstr "Тестовый заказ"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "Сводка по магазинам"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "Выберите клиента для продолжения"
@@ -1698,6 +1703,7 @@ msgstr "Метаданные"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2274,6 +2280,7 @@ msgstr "Нет ресурсов"
 msgid "Billing address set for order"
 msgstr "Адрес выставления счета установлен для заказа"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "Выручка"
@@ -2779,6 +2786,10 @@ msgstr "Цены включают налог"
 msgid "Open options"
 msgstr "Открыть варианты"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "Не удалось загрузить заказы магазинов."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Отменить платеж"
@@ -3095,7 +3106,6 @@ msgstr "Способы оплаты"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Запас"
 
@@ -3892,6 +3902,10 @@ msgstr "Удалить из всех областей действия"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "Не удалось выполнить запрос к поисковому индексу. Повторите попытку или сбросьте фильтр доступности для покупки."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "Страны продаж: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4204,6 +4218,10 @@ msgstr "Откройте витрину как покупатель и выбе�
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Точную область действия см. в настройках прайс-листа."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "Каждый магазин отчитывается в своей валюте. Выберите магазин, чтобы увидеть его динамику ниже."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7271,6 +7289,10 @@ msgstr "{count, plural, one {Удалить {count} клиента из этой
 msgid "Excluded"
 msgstr "Не включён"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "Страны продаж: <0>все страны ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Сохранена {saved} цена} few {Сохранены {saved} цены} many {Сохранено {saved} цен} other {Сохранено {saved} цены}}"
@@ -7473,8 +7495,6 @@ msgid "Market"
 msgstr "Рынок"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "По умолчанию для магазина"
 
@@ -8153,6 +8173,10 @@ msgstr "Выбрать продавца"
 msgid "Could not load the prices"
 msgstr "Не удалось загрузить цены"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Рынок по умолчанию: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Не удалось сохранить другую цену из этого сохранения."
@@ -8366,6 +8390,7 @@ msgstr "Ничего не найдено."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9205,6 +9230,8 @@ msgstr "Прайс-лист обновлён"
 #~ msgid "Monitored Resources"
 #~ msgstr "Отслеживаемые ресурсы"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "По умолчанию"
@@ -9338,6 +9365,10 @@ msgstr "Выберите зону"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Возобновить продажу в магазине…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "Показать рынки и каналы продаж"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9784,6 +9815,7 @@ msgstr "Другой рынок, без изменений"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "Валюта"
 
@@ -9963,6 +9995,10 @@ msgstr "Управление тегами"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "с налогом, как введено, ставка налога неизвестна"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {Показать # магазин} few {Показать все # магазина} many {Показать все # магазинов} other {Показать все # магазина}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11878,6 +11914,10 @@ msgstr "Новые значения фасета для добавления:"
 #~ msgid "Check {code}"
 #~ msgstr "Проверить {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "Настройки запаса по умолчанию"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12546,6 +12586,10 @@ msgstr "Добавить рынок"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Налог рассчитывается по ставке каждого места доставки. Не проверяется, на какой рынок витрина направляет покупателей, а также корзины, акции и доставка."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "Добавить страну / витрину"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Выберите способ оплаты"
@@ -12566,7 +12610,6 @@ msgstr "Для этих изменений не требуется платёж 
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "Рынок по умолчанию"
@@ -12881,6 +12924,7 @@ msgstr "Сообщение об ошибке"
 #~ msgstr "Добавить уровень запасов для другого местоположения"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13376,6 +13420,7 @@ msgstr "Налоговая база"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13466,6 +13511,8 @@ msgstr "Приложения, которые используют удаленн
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

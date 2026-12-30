@@ -103,7 +103,7 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Page                           | Useful `blockId` values                                                                                                                              |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Standard data table list pages | `list-table`                                                                                                                                         |
-| Insights                       | `widgets`                                                                                                                                            |
+| Insights                       | `filters` (on small screens), `stores`, `setup-checklist`, `widgets`                                                                                 |
 | Asset list                     | `asset-gallery`                                                                                                                                      |
 | Product detail                 | `main-form`, `custom-fields`, `product-variants-table`, `generate-variants`, `option-groups`, `facet-values`, `stores`, `assets` |
 | Manage product variants        | `option-groups`, `product-variants`                                                                                                                  |
@@ -120,7 +120,7 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Order modification             | `order-lines`, `add-surcharge`, `modification-summary`, `customer`, `addresses`                                                                      |
 | Asset detail                   | `asset-name`, `asset-preview`, `custom-fields`, `asset-properties`, `asset-size`, `asset-tags`                                                       |
 | Promotion detail               | `enabled`, `main-form`, `custom-fields`, `conditions`, `actions`                                                                                     |
-| Store detail                   | `main-form`, `default-market-settings`, `stock`, `markets`, `sales-channels`, `default-market`, `appearance`, `custom-fields`                       |
+| Store detail                   | `main-form`, `default-market-settings`, `custom-fields`, `markets`, `sales-channels`, `stock`, `appearance`                                         |
 | Market detail                  | `main-form`, `tax`, `reach`, `assortment`, `store`, `custom-fields`                                                                                  |
 | Sales channel detail           | `main-form`, `custom-fields`, `assortment`, `store`                                                                                                  |
 | Customer pool detail           | `main-form`, `stores`                                                                                                                                |
@@ -136,6 +136,8 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Payment method detail          | `enabled`, `availability`, `main-form`, `custom-fields`, `payment-eligibility-checker`, `payment-handler`                                            |
 
 For data table extensions, `blockId` targets the table block. For page block extensions, `location.position.blockId` targets the block you want to place your block before, after, or in place of.
+
+Some blocks show only when the page has a use for them. The `stores` block of Insights needs several Stores. The Store detail page of a shop with one Store, one Market and one Sales Channel has no `sales-channels` block until the administrator opens its tables, so target `markets`, which is always there.
 
 ## Common Action Bar Item IDs
 

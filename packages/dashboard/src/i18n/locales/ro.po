@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {Linkul expiră în # zi.} few {Linkul expiră în # zile.} other {Linkul expiră în # de zile.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "Un canal de vânzare poate avea altă piață implicită."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "Un canal de vânzare poate avea altă piață implicită."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -654,6 +654,7 @@ msgstr "Procesator livrare"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "Comenzi"
 
@@ -1555,6 +1556,10 @@ msgstr "Vizualizare listă"
 msgid "Test Order"
 msgstr "Comandă de test"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "Magazinele pe scurt"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "Selectează un client pentru a continua"
@@ -1680,6 +1685,7 @@ msgstr "Metadate"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2256,6 +2262,7 @@ msgstr "Nicio resursă"
 msgid "Billing address set for order"
 msgstr "Adresă de facturare setată pentru comandă"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "Venituri"
@@ -2758,6 +2765,10 @@ msgstr "Prețurile includ taxa"
 msgid "Open options"
 msgstr "Deschide opțiunile"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "Nu s-au putut încărca comenzile magazinelor."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Anulează plata"
@@ -3071,7 +3082,6 @@ msgstr "Metode de Plată"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Stoc"
 
@@ -3856,6 +3866,10 @@ msgstr "Elimină din toate domeniile"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "Nu s-a putut interoga indexul de căutare. Încearcă din nou sau elimină filtrul de disponibilitate pentru cumpărare."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "Țări de vânzare: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4162,6 +4176,10 @@ msgstr "Vizitați magazinul online în calitate de cumpărător și alegeți des
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Verifică în setările listei unde se aplică exact."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "Fiecare magazin raportează în moneda proprie. Selectați unul pentru a-i vedea evoluția mai jos."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7203,6 +7221,10 @@ msgstr "{count, plural, one {Elimini {count} client din acest grup?} few {Elimin
 msgid "Excluded"
 msgstr "Exclusă"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "Țări de vânzare: <0>toate țările ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {S-a salvat {saved} preț} few {S-au salvat {saved} prețuri} other {S-au salvat {saved} de prețuri}}"
@@ -7405,8 +7427,6 @@ msgid "Market"
 msgstr "Piață"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "Valoarea implicită a magazinului"
 
@@ -8076,6 +8096,10 @@ msgstr "Selectează vânzătorul"
 msgid "Could not load the prices"
 msgstr "Prețurile nu au putut fi încărcate"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Piață implicită: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Un alt preț din această salvare nu a fost salvat."
@@ -8289,6 +8313,7 @@ msgstr "Nu s-au găsit rezultate."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9113,6 +9138,8 @@ msgstr "Înainte de a salva, rezolvă următoarele probleme:"
 msgid "Updated the price list"
 msgstr "Listă de prețuri actualizată"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Implicit"
@@ -9243,6 +9270,10 @@ msgstr "Selectează o zonă"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Reactivează în magazin…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "Afișați piețele și canalele de vânzare"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9683,6 +9714,7 @@ msgstr "Altă piață, nemodificată"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "Monedă"
 
@@ -9856,6 +9888,10 @@ msgstr "Gestionează etichete"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "cu taxe, așa cum a fost introdus, cotă de taxă necunoscută"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {Afișați # magazin} few {Afișați toate cele # magazine} other {Afișați toate cele # de magazine}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11744,6 +11780,10 @@ msgstr "Valori atribut noi de adăugat:"
 #~ msgid "Check {code}"
 #~ msgstr "Verifică {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "Valori implicite pentru stoc"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12406,6 +12446,10 @@ msgstr "Adaugă o piață"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Taxa folosește cota fiecărei destinații. Nu se verifică pe ce piață trimite un magazin online cumpărătorii și nici coșurile, promoțiile sau livrarea."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "Adăugați o țară / un magazin online"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Selectează metoda de plată"
@@ -12426,7 +12470,6 @@ msgstr "Nu este necesară plată sau rambursare pentru aceste modificări."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "Piață implicită"
@@ -12738,6 +12781,7 @@ msgstr "Mesaj eroare"
 #~ msgstr "Adaugă nivel de stoc pentru altă locație"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13227,6 +13271,7 @@ msgstr "Baza de taxare"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13317,6 +13362,8 @@ msgstr "Aplicațiile care folosesc o cheie API ștearsă își pierd accesul."
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

@@ -18,6 +18,7 @@ import { adminApiExtensions } from './api/api-extensions.js';
 import { MetricsResolver } from './api/metrics.resolver.js';
 import { loggerCtx, manageDashboardGlobalViews } from './constants.js';
 import { MetricsService } from './service/metrics.service.js';
+import { StoreSummariesService } from './service/store-summaries.service.js';
 import { createDashboardStaticServer, isStaticAssetRequest } from './static-server.js';
 import { legacyChannelColorsSettingsStoreField, storeColorsSettingsStoreField } from './store-colors.js';
 import { isViteDevServerRunning } from './vite-dev-server-check.js';
@@ -124,7 +125,7 @@ export interface DashboardPluginOptions {
         schema: adminApiExtensions,
         resolvers: [MetricsResolver],
     },
-    providers: [MetricsService],
+    providers: [MetricsService, StoreSummariesService],
     configuration: config => {
         config.authOptions.customPermissions.push(manageDashboardGlobalViews);
 

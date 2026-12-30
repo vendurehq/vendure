@@ -34,7 +34,7 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => {
     return { usePermissions: () => ({ hasPermissions }) };
 });
 
-// The admin of one Store by default: Home works in the Dashboard's Store and offers no Store select
+// The admin of one Store by default: Home works in the Dashboard's Store and has no table of Stores
 const oneStoreAdmin = () => ({
     scope: { kind: 'STORE', storeId: '1' } as Record<string, unknown>,
     stores: { items: [{ id: '1' }], totalItems: 1, isLoading: false },
@@ -69,10 +69,8 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     },
 }));
 
-vi.mock('@/vdb/components/shared/store-selector.js', () => ({
-    StoreSelector: ({ onChange }: { onChange: (storeId: string) => void }) => (
-        <button data-testid="store-picker" onClick={() => onChange('2')} />
-    ),
+vi.mock('../../../app/routes/_authenticated/components/store-overview-table.js', () => ({
+    StoreOverviewTable: () => <div data-testid="store-overview" />,
 }));
 
 vi.mock('@/vdb/hooks/use-insights-refresh.js', () => ({
@@ -110,6 +108,7 @@ vi.mock('@/vdb/framework/layout-engine/page-layout.js', () => {
         PageTitle: Passthrough,
         PageActionBar: Passthrough,
         PageLayout: Passthrough,
+        PageBlock: Passthrough,
         FullWidthPageBlock: Passthrough,
     };
 });
@@ -348,7 +347,7 @@ describe('Store of Home', () => {
             );
         });
     };
-    const picker = () => container.querySelector<HTMLButtonElement>('[data-testid="store-picker"]');
+    const table = () => container.querySelector('[data-testid="store-overview"]');
     /** The search the last navigation computes from `prev`. */
     const nextSearch = (prev: Record<string, unknown>) => navigate.mock.lastCall?.[0].search(prev);
 
@@ -380,20 +379,22 @@ describe('Store of Home', () => {
         home.scope = oneStoreAdmin();
     });
 
-    it('shows the first Store in the All Stores scope, and picks another on the page', async () => {
+    it('shows the first Store in the All Stores scope, and a table to pick another', async () => {
         home.scope = allStoresAdmin(2);
         await render();
         expect(home.providerScope).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(table()).not.toBeNull();
 
-        await act(async () => picker()!.click());
+        // A widget can change the Store too
+        await act(async () => home.scope.setScope({ kind: 'STORE', storeId: '2' }));
         expect(nextSearch({ setup: true })).toEqual({ setup: true, store: '2' });
     });
 
-    it('stays in the global scope of an installation with one Store, without a Store select', async () => {
+    it('stays in the global scope of an installation with one Store, without a table of Stores', async () => {
         home.scope = allStoresAdmin(1);
         await render();
         expect(home.providerScope).toBeUndefined();
-        expect(picker()).toBeNull();
+        expect(table()).toBeNull();
     });
 
     it('ignores a Store in the link which the role assignments do not cover', async () => {
@@ -405,7 +406,7 @@ describe('Store of Home', () => {
         vi.spyOn(Route, 'useSearch').mockReturnValue({ store: '9' });
         await render();
         expect(home.providerScope).toBeUndefined();
-        expect(picker()).not.toBeNull();
+        expect(table()).not.toBeNull();
     });
 
     it('leaves a Store the server refuses, such as a deleted one', async () => {

@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, zero {تنتهي صلاحية الرابط اليوم (# يوم).} one {تنتهي صلاحية الرابط بعد يوم واحد (#).} two {تنتهي صلاحية الرابط بعد يومين (#).} few {تنتهي صلاحية الرابط بعد # أيام.} many {تنتهي صلاحية الرابط بعد # يومًا.} other {تنتهي صلاحية الرابط بعد # يوم.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "يمكن أن يكون لقناة البيع سوق افتراضي مختلف."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "يمكن أن يكون لقناة البيع سوق افتراضي مختلف."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -666,6 +666,7 @@ msgstr "معالج التنفيذ"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "الطلبات"
 
@@ -1573,6 +1574,10 @@ msgstr "عرض قائمة"
 msgid "Test Order"
 msgstr "طلب تجريبي"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "المتاجر في لمحة"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "اختر عميلاً للمتابعة"
@@ -1698,6 +1703,7 @@ msgstr "البيانات الوصفية"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2274,6 +2280,7 @@ msgstr "لا توجد ملفات"
 msgid "Billing address set for order"
 msgstr "تم تعيين عنوان الفوترة للطلب"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "الإيرادات"
@@ -2779,6 +2786,10 @@ msgstr "الأسعار تشمل الضريبة"
 msgid "Open options"
 msgstr "فتح الخيارات"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "تعذّر تحميل طلبات المتاجر."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "إلغاء الدفع"
@@ -3095,7 +3106,6 @@ msgstr "طرق الدفع"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "المخزون"
 
@@ -3892,6 +3902,10 @@ msgstr "إزالة من جميع النطاقات"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "تعذر الاستعلام من فهرس البحث. أعد المحاولة أو أزل فلتر إمكانية الشراء."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "بلدان البيع: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4204,6 +4218,10 @@ msgstr "زر واجهة المتجر بصفتك مشتريًا واختر الو
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "تحقق من إعدادات القائمة لمعرفة نطاقها الدقيق."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "يعرض كل متجر أرقامه بعملته الخاصة. اختر متجرًا لرؤية اتجاهه أدناه."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7271,6 +7289,10 @@ msgstr "{count, plural, zero {هل تريد إزالة العملاء المحد
 msgid "Excluded"
 msgstr "غير مشمولة"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "بلدان البيع: <0>كل البلدان ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, zero {لم يتم حفظ أي سعر} one {تم حفظ سعر واحد} two {تم حفظ سعرين} few {تم حفظ {saved} أسعار} many {تم حفظ {saved} سعرًا} other {تم حفظ {saved} سعر}}"
@@ -7473,8 +7495,6 @@ msgid "Market"
 msgstr "السوق"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "الإعداد الافتراضي للمتجر"
 
@@ -8153,6 +8173,10 @@ msgstr "تحديد البائع"
 msgid "Could not load the prices"
 msgstr "تعذّر تحميل الأسعار"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "السوق الافتراضي: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "فشل حفظ سعر آخر في عملية الحفظ هذه."
@@ -8366,6 +8390,7 @@ msgstr "لم يتم العثور على نتائج."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9205,6 +9230,8 @@ msgstr "تم تحديث قائمة الأسعار"
 #~ msgid "Monitored Resources"
 #~ msgstr "الموارد المراقبة"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "افتراضي"
@@ -9338,6 +9365,10 @@ msgstr "حدد منطقة"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "استئناف العرض في المتجر…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "عرض الأسواق وقنوات البيع"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9784,6 +9815,7 @@ msgstr "سوق آخر، لم يتغير"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "العملة"
 
@@ -9963,6 +9995,10 @@ msgstr "إدارة العلامات"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "شامل الضريبة كما أُدخل، معدل الضريبة غير معروف"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, zero {عرض كل المتاجر (#)} one {عرض متجر واحد} two {عرض المتجرين} few {عرض كل المتاجر (#)} many {عرض كل المتاجر (#)} other {عرض كل المتاجر (#)}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11878,6 +11914,10 @@ msgstr "قيم خصائص جديدة للإضافة:"
 #~ msgid "Check {code}"
 #~ msgstr "تحقق من {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "الإعدادات الافتراضية للمخزون"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12546,6 +12586,10 @@ msgstr "إضافة سوق"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "تُحسب الضريبة بمعدل كل وجهة. ولا يتحقق التقدير من السوق الذي توجّه إليه واجهة المتجر المشترين، ولا من السلال والعروض الترويجية والتوصيل."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "إضافة بلد / واجهة متجر"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "تحديد طريقة الدفع"
@@ -12566,7 +12610,6 @@ msgstr "لا يلزم دفع أو استرداد لهذه التغييرات."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "السوق الافتراضية"
@@ -12881,6 +12924,7 @@ msgstr "رسالة الخطأ"
 #~ msgstr "إضافة مستوى المخزون لموقع آخر"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13376,6 +13420,7 @@ msgstr "أساس الضريبة"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13466,6 +13511,8 @@ msgstr "تفقد التطبيقات التي تستخدم مفتاح API محذ�
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx
