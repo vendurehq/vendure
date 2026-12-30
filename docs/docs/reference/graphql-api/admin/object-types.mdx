@@ -2870,6 +2870,7 @@ type ItemsAlreadyFulfilledError {
     Store: '/reference/graphql-api/admin/object-types#store',
     Seller: '/reference/graphql-api/admin/object-types#seller',
     ListingStatus: '/reference/graphql-api/admin/enums#listingstatus',
+    StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -2890,6 +2891,11 @@ type Listing {
   sellerId: ID
   seller: Seller
   status: ListingStatus!
+  """
+  The stock of the offer, at the StockLocations of its Seller. Null for the shop's own offer: see
+  \`ProductVariant.stockLevels\`.
+  """
+  stockLevels: [StockLevel!]
   customFields: JSON
 }`}
 </GraphQLDoc>

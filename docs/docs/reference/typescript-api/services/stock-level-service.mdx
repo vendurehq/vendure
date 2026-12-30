@@ -15,6 +15,7 @@ class StockLevelService {
     isKit(ctx: RequestContext, productVariant: ID | ProductVariant) => Promise<boolean>;
     getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]) => Promise<ID[]>;
     getStockLevel(ctx: RequestContext, productVariantId: ID, stockLocationId: ID) => Promise<StockLevel>;
+    getStockLevelsOfSeller(ctx: RequestContext, productVariantId: ID, sellerId: ID) => Promise<StockLevel[]>;
     getStockLevelsForVariant(ctx: RequestContext, productVariantId: ID) => Promise<StockLevel[]>;
     getAvailableStock(ctx: RequestContext, productVariantId: ID, options?: StockLevelReadOptions) => Promise<AvailableStock>;
     hasUntrackedStock(ctx: RequestContext, productVariant: Pick<ProductVariant, 'id' | 'trackInventory'>, available?: AvailableStock) => Promise<boolean>;
@@ -57,11 +58,17 @@ Returns an empty list when the strategy does not have that method.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>>`}   />
 
 Returns the StockLevel for the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation).
+### getStockLevelsOfSeller
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>[]>`}  since="4.0.0"  />
+
+Returns the StockLevels of a ProductVariant at the StockLocations which the Seller owns: the
+stock of the Seller's offer.
 ### getStockLevelsForVariant
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>[]>`}   />
 
-
+Returns the StockLevels of a ProductVariant which the context reads.
 ### getAvailableStock
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<<a href='/reference/typescript-api/products-stock/stock-location-strategy#availablestock'>AvailableStock</a>>`}  since="3.7.4 - Added the `options` parameter"  />

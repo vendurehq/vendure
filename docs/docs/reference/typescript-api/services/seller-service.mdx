@@ -10,7 +10,7 @@ Contains methods relating to [Seller](/reference/typescript-api/entities/seller#
 class SellerService {
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService, requestCache: RequestContextCacheService, marketService: MarketService, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
     initSellers() => ;
-    findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>, findOptions: { permissions?: Permission[] } = {}) => Promise<PaginatedList<Translated<Seller>>>;
+    findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>, findOptions: { permissions?: Permission[]; includeListedStores?: boolean } = {}) => Promise<PaginatedList<Translated<Seller>>>;
     findOne(ctx: RequestContext, sellerId: ID, options?: { permissions?: Permission[]; includeListedStores?: boolean }) => Promise<Translated<Seller> | undefined>;
     create(ctx: RequestContext, input: CreateSellerInput) => Promise<Translated<Seller>>;
     update(ctx: RequestContext, input: UpdateSellerInput) => Promise<Translated<Seller>>;
@@ -30,13 +30,14 @@ class SellerService {
 
 ### findAll
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>, findOptions: { permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[] } = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>, findOptions: { permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]; includeListedStores?: boolean } = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>>>`}   />
 
 Lists the Sellers the active user may see: every Seller for a user who holds one of the
 `permissions` globally, and otherwise the Sellers they hold one for. Without `permissions`,
 any permission counts. The totals and the pagination count only the visible rows. As in
 `findOne()`, the list is restricted on the Admin API or when `permissions` are given, and a
-context with no active user is not restricted.
+context with no active user is not restricted. With `includeListedStores`, the list also has
+the Sellers with a Listing in a Store where the user holds one of the `permissions`.
 ### findOne
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: { permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]; includeListedStores?: boolean }) => Promise<Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>> | undefined>`}   />

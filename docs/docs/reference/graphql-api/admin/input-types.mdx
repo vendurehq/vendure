@@ -1216,7 +1216,7 @@ input CreateApiKeyInput {
 >
 {`input CreateListingInput {
   productVariantId: ID!
-  """The Store of the Listing. Defaults to the context's Store"""
+  """The Store of the Listing. Defaults to the context's Store, or to the only Store"""
   storeId: ID
   sellerId: ID!
   customFields: JSON
@@ -5112,6 +5112,27 @@ input SellerTaxOriginInput {
   collectionIds: [ID!]!
   storeIds: [ID!]!
   status: StoreListingStatus!
+}`}
+</GraphQLDoc>
+
+<a name="setlistingstockinput"></a>
+
+## SetListingStockInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SetListingStockInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input SetListingStockInput {
+  """The ID of the Listing"""
+  id: ID!
+  stockOnHand: Int!
+  """A StockLocation of the Seller. Can be left out if the Seller has only one"""
+  stockLocationId: ID
 }`}
 </GraphQLDoc>
 

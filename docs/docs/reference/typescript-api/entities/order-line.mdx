@@ -46,6 +46,11 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     groupId?: ID | null;
     @Column({ type: 'int', nullable: true })
     groupQuantity?: number | null;
+    @Index()
+    @ManyToOne(type => OrderLine, { nullable: true, onDelete: 'SET NULL' })
+    aggregateLine?: OrderLine | null;
+    @EntityId({ nullable: true })
+    aggregateLineId?: ID | null;
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];
     @OneToMany(type => Sale, sale => sale.orderLine)
@@ -200,6 +205,17 @@ See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-
 
 For a line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup): the units of the component which one unit of the kit
 contains. Fixed when the group is created. `null` for a line which is not part of a kit.
+### aggregateLine
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | null`}  since="4.0.0"  />
+
+For a line of a seller Order: the line of the aggregate Order which it is a copy of. The seller
+Order is in charge of these units: they are fulfilled, cancelled and refunded there.
+### aggregateLineId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
 ### linesReferences
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-reference#orderlinereference'>OrderLineReference</a>[]`}   />

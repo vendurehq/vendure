@@ -650,6 +650,26 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="listingstores"></a>
+
+## listingStores
+
+<GraphQLDoc
+  type="query"
+  typeName="listingStores"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+  }}
+>
+{`"""
+The Stores in which the active user can create Listings. A Seller can offer its products to any
+Store, which approves them or not. Needs CreateListing. Since 4.0.0
+"""
+type Query {
+  listingStores: [Store!]!
+}`}
+</GraphQLDoc>
+
 <a name="listings"></a>
 
 ## listings
@@ -753,6 +773,29 @@ type Query {
 >
 {`type Query {
   me: CurrentUser
+}`}
+</GraphQLDoc>
+
+<a name="offerableproductvariants"></a>
+
+## offerableProductVariants
+
+<GraphQLDoc
+  type="query"
+  typeName="offerableProductVariants"
+  typeLinks={{
+    ProductVariantList: '/reference/graphql-api/admin/object-types#productvariantlist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    ProductVariantListOptions: '/reference/graphql-api/admin/input-types#productvariantlistoptions',
+  }}
+>
+{`"""
+Lists the ProductVariants which a Seller can offer with createListing: those of the global
+Products and of the Seller's own, and in a Store context those which the Store owns. The Seller
+defaults to that of a Seller context. Needs CreateListing. Since 4.0.0
+"""
+type Query {
+  offerableProductVariants(sellerId: ID, options: ProductVariantListOptions): ProductVariantList!
 }`}
 </GraphQLDoc>
 

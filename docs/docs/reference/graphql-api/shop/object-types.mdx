@@ -2078,6 +2078,7 @@ type Offer {
     OrderTaxSummary: '/reference/graphql-api/shop/object-types#ordertaxsummary',
     HistoryEntryList: '/reference/graphql-api/shop/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/shop/input-types#historyentrylistoptions',
+    SellerOrder: '/reference/graphql-api/shop/object-types#sellerorder',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2161,6 +2162,11 @@ type Offer {
   """A summary of the taxes being applied to this Order"""
   taxSummary: [OrderTaxSummary!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
+  """
+  The parts of the Order that Sellers sell and ship, for an Order with the offers of Sellers. The
+  \`fulfillments\` of the Order have only the parcels of the shop itself. Since 4.0.0
+  """
+  sellerOrders: [SellerOrder!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -3874,6 +3880,42 @@ union SearchResultPrice = PriceRange | SinglePrice`}
   name: String!
   translations: [SellerTranslation!]!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="sellerorder"></a>
+
+## SellerOrder
+
+<GraphQLDoc
+  type="type"
+  typeName="SellerOrder"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
+    OrderLine: '/reference/graphql-api/shop/object-types#orderline',
+    ShippingLine: '/reference/graphql-api/shop/object-types#shippingline',
+    Fulfillment: '/reference/graphql-api/shop/object-types#fulfillment',
+    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    Money: '/reference/graphql-api/shop/object-types#money',
+  }}
+>
+{`"""The part of an Order that one Seller sells and ships, as the Customer sees it. Since 4.0.0"""
+type SellerOrder {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  code: String!
+  state: String!
+  seller: Seller
+  lines: [OrderLine!]!
+  shippingLines: [ShippingLine!]!
+  fulfillments: [Fulfillment!]!
+  currencyCode: CurrencyCode!
+  shippingWithTax: Money!
+  totalWithTax: Money!
 }`}
 </GraphQLDoc>
 

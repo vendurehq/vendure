@@ -2,7 +2,7 @@
 title: "StockMovementService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="52" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="54" packageName="@vendure/core" />
 
 Contains methods relating to [StockMovement](/reference/typescript-api/entities/stock-movement#stockmovement) entities.
 
@@ -12,6 +12,7 @@ class StockMovementService {
     shippingCalculators: ShippingCalculator[];
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
     getStockMovementsByProductVariantId(ctx: RequestContext, productVariantId: ID, options?: StockMovementListOptions) => Promise<PaginatedList<StockMovement>>;
+    setListingStock(ctx: RequestContext, input: { id: ID; stockOnHand: number; stockLocationId?: ID | null }) => Promise<Listing>;
     adjustProductVariantStock(ctx: RequestContext, productVariantId: ID, stockOnHandNumberOrInput: number | StockLevelInput[]) => Promise<StockAdjustment[]>;
     createAllocationsForOrder(ctx: RequestContext, order: Order) => Promise<Allocation[]>;
     createAllocationsForOrderLines(ctx: RequestContext, lines: OrderLineInput[]) => Promise<Allocation[]>;
@@ -39,6 +40,16 @@ class StockMovementService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: StockMovementListOptions) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/stock-movement#stockmovement'>StockMovement</a>>>`}   />
 
 Returns a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) of all StockMovements associated with the specified ProductVariant.
+### setListingStock
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; stockOnHand: number; stockLocationId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>`}  since="4.0.0"  />
+
+Sets the stock on hand of a Seller's offer at one of the Seller's StockLocations. The Listing
+must be one which the context reads, and needs `UpdateListing`. The Seller need not own the
+ProductVariant: it sells its own stock of a shared one.
+
+The offers of the Seller in all Stores sell the same stock. So only the Seller can set it, or
+a user with a global `UpdateStockLocation` permission, but not an Administrator of the Store.
 ### adjustProductVariantStock
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, stockOnHandNumberOrInput: number | StockLevelInput[]) => Promise<<a href='/reference/typescript-api/entities/stock-movement#stockadjustment'>StockAdjustment</a>[]>`}   />

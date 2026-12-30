@@ -20,6 +20,7 @@ class ListingService {
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService, slugValidator: SlugValidator, configService: ConfigService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Listing>, relations?: RelationPaths<Listing>) => Promise<PaginatedList<Listing>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Listing | undefined>;
+    getStoresForNewListings(ctx: RequestContext) => Promise<Store[]>;
     create(ctx: RequestContext, input: CreateListingInput) => Promise<Listing>;
     setStatus(ctx: RequestContext, id: ID, status: ListingStatus) => Promise<Listing>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -42,6 +43,12 @@ not a list of everything a Store sells.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a> | undefined>`}   />
 
 Returns the Listing, if the context reads it.
+### getStoresForNewListings
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>[]>`}   />
+
+Returns the Stores in which the context can create Listings: its own Store, or every Store in
+a Seller context without a Store and in a global context.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateListingInput) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>`}   />

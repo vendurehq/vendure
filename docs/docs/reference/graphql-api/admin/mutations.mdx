@@ -2813,6 +2813,29 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="setlistingstock"></a>
+
+## setListingStock
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setListingStock"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    SetListingStockInput: '/reference/graphql-api/admin/input-types#setlistingstockinput',
+  }}
+>
+{`"""
+Set the stock on hand of a Seller's offer, at a StockLocation of the Seller. The Seller does not
+need to own the ProductVariant. The offers of the Seller in all Stores sell the same stock, so a
+Store cannot set it. Needs UpdateListing for the Seller, or global UpdateListing and
+UpdateStockLocation. Since 4.0.0
+"""
+type Mutation {
+  setListingStock(input: SetListingStockInput!): Listing!
+}`}
+</GraphQLDoc>
+
 <a name="setordercustomfields"></a>
 
 ## setOrderCustomFields
