@@ -389,6 +389,12 @@ navSections: config => keepOnlyNavEntries(config, { sections: ['pos'] }, isFloor
 
 A whitelist is usually what you want for a locked-down role, since a plugin installed later cannot widen what the user sees. If you would rather stay open to other plugins, name their ids alongside your own, or hide the specific built-in sections with `setNavVisibility` instead of keeping only your own. The trade-off is that a section added by a future Vendure release would then be visible until you exclude it.
 
+### Built-in entries that a small shop does not see
+
+The sidebar leaves out six built-in entries until the shop has a use for them: Price lists, Listings, Markets, Sales Channels, Customer pools and Sellers. The [user guide](/user-guide/settings/stores#pages-in-the-sidebar) says when each one appears. The command palette still lists these pages, and their URLs still work.
+
+This comes after `isVisible`, so a predicate can hide such an entry but not bring it back. To show one of the pages in every shop, add an entry of your own with its `url`. The sidebar never leaves out an entry that an extension adds.
+
 ### This is presentation only, not authorization
 
 Hiding a nav entry changes what the dashboard renders and nothing else. An administrator who can call an operation on the Admin API can still call it, whether or not the dashboard shows a link to it. Real access control belongs on the server, in the permissions attached to your GraphQL operations and resolvers.
