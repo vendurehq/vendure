@@ -1,12 +1,18 @@
 import { Trans } from '@lingui/react/macro';
 import {
+    ActionBarItem,
+    type AnyRoute,
     api,
     DashboardRouteDefinition,
+    type DashboardScope,
+    LocalScopeProvider,
     Page,
+    PageActionBar,
     PageBlock,
     PageLayout,
     PageTitle,
     PermissionGuard,
+    ScopeStorePicker,
     useQuery,
 } from '@vendure/dashboard';
 import { useState } from 'react';
@@ -18,6 +24,22 @@ import { emailOverviewQuery, EmailOverviewResult } from './email.graphql';
 
 function initialParam(name: string) {
     return new URLSearchParams(window.location.search).get(name) ?? undefined;
+}
+
+/** The page works in the Store of its `store` search param, or where the administrator works. */
+function EmailsPageScope({ route }: Readonly<{ route: AnyRoute }>) {
+    const search = route.useSearch();
+    const navigate = route.useNavigate();
+    return (
+        <LocalScopeProvider
+            scope={search.store ? { kind: 'STORE', storeId: String(search.store) } : undefined}
+            onScopeChange={(scope: DashboardScope) =>
+                navigate({ search: { ...search, store: scope.storeId } })
+            }
+        >
+            <EmailsPage />
+        </LocalScopeProvider>
+    );
 }
 
 function EmailsPage() {
@@ -43,6 +65,11 @@ function EmailsPage() {
             <PageTitle>
                 <Trans>Emails</Trans>
             </PageTitle>
+            <PageActionBar>
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
+            </PageActionBar>
             <PermissionGuard requires={['ReadSettings']}>
                 <PageLayout>
                     <PageBlock column="side" blockId="email-list" title={<Trans>Emails</Trans>}>
@@ -93,5 +120,5 @@ export const emailsRoute: DashboardRouteDefinition = {
     },
     path: '/emails',
     loader: () => ({ breadcrumb: () => <Trans>Emails</Trans> }),
-    component: () => <EmailsPage />,
+    component: route => <EmailsPageScope route={route} />,
 };
