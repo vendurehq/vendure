@@ -76,6 +76,7 @@ Check these too:
 
 - **`@vendure/common`:** if your code imports from it, list it in your dependencies. Otherwise the import can resolve to another copy, such as an older one which a third-party package installed, and TypeScript then reports that a type like `Permission` is not assignable to `Permission`.
 - **Build tooling:** the Dashboard needs Vite 8, and v4 needs Node.js 22.12 or newer. See [Upgrading to v4: Node.js and build tooling](/developer-guide/updating/#upgrading-to-v4-nodejs-and-build-tooling).
+- **pnpm with SQLite or SQL.js:** use Node.js 22.22.2 or newer, or 24.15.0 or newer. On Node.js 22.12 to 22.22.1 and 24.0 to 24.14, pnpm skips the optional `re2` package and shows no error. Vendure then runs `regex` list filters with the built-in `RegExp` engine, where a malicious pattern can block the server, and logs a warning at startup. After you update Node.js, delete `node_modules` and run `pnpm install`. PostgreSQL, MySQL and MariaDB do not use `re2`.
 - **`min-release-age`:** if your npm config sets it, npm refuses a version which was published more recently than that. To allow new Vendure releases, exclude both Vendure scopes in your `.npmrc`. `@vendure-io/*` holds the UI packages of the Dashboard.
 
   ```ini title=".npmrc"
