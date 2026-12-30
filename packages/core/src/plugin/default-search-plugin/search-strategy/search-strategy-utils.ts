@@ -72,6 +72,7 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         price: priceOf(raw.minPrice, raw.maxPrice, raw.price),
         priceWithTax: priceOf(raw.minPriceWithTax, raw.maxPriceWithTax, raw.priceWithTax),
         enabled: toBoolean(raw.enabled),
+        sellerId: raw.defaultSellerId ?? undefined,
         currencyCode: (raw.currencyCode ?? null) as CurrencyCode,
         productVariantId: raw.productVariantId,
         productId: raw.productId,

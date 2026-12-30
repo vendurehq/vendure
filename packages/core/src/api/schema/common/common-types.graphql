@@ -201,6 +201,11 @@ input SearchInput {
     priceRange: PriceRangeInput
     "Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"
     priceRangeWithTax: PriceRangeInput
+    """
+    Only results which the Seller offers: those with a LISTED Listing of the Seller in the Store of the
+    request. The price of a result is still that of its default offer. Since 4.0.0
+    """
+    sellerId: ID
     "Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"
     purchasable: Boolean
 }
