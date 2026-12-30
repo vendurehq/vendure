@@ -34,6 +34,8 @@ vi.mock('@lingui/react', () => ({
         _: (descriptor: { message?: string; id: string }) => descriptor.message ?? descriptor.id,
     }),
 }));
+// A shop that uses every entry
+vi.mock('./use-shop-nav-menu.js', () => ({ useShopNavMenu: (menu: unknown) => menu }));
 vi.mock('./nav-item-wrapper.js', () => ({
     NavItemWrapper: ({ children }: { children: React.ReactNode }) => children,
 }));

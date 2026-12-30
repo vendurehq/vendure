@@ -19,7 +19,13 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: useUserSet
 
 import { useScope } from '../hooks/use-scope.js';
 
-import { refreshScope, SCOPE_MAX_AGE_MS, ScopeContextValue, ScopeProvider } from './scope-provider.js';
+import {
+    changesScopeSummary,
+    refreshScope,
+    SCOPE_MAX_AGE_MS,
+    ScopeContextValue,
+    ScopeProvider,
+} from './scope-provider.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -321,6 +327,17 @@ describe('ScopeProvider', () => {
         });
         expect(result?.scope).toEqual({ kind: 'STORE', storeId: '2' });
         expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    it.each([
+        ['createMarket', true],
+        ['deletePriceLists', true],
+        ['deleteStore', true],
+        ['updateMarket', false],
+        ['createStockLocation', false],
+    ])('knows whether %s changes the numbers of the shop', (mutation, expected) => {
+        expect(changesScopeSummary({ [mutation]: { id: '1' } })).toBe(expected);
+        expect(changesScopeSummary(undefined)).toBe(false);
     });
 
     describe('refreshScope', () => {

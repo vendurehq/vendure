@@ -60,6 +60,22 @@ export const activeScopeDocument = graphql(
     [scopeStoreFragment, scopeMarketFragment, scopeSellerFragment],
 );
 
+/**
+ * How much of the shop the administrator sees in the active scope. A number is also 0 when they may
+ * not count the records.
+ */
+export const scopeSummaryDocument = graphql(`
+    query ScopeSummary {
+        scopeSummary {
+            storeCount
+            marketCount
+            salesChannelCount
+            sellerCount
+            priceListCount
+        }
+    }
+`);
+
 export const scopeStoresDocument = graphql(
     `
         query ScopeStores($options: StoreListOptions) {

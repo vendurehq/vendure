@@ -5,7 +5,7 @@ import { useDefaultContentLanguageReset } from '@/vdb/hooks/use-default-content-
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
-import { refreshScope, ScopeProvider } from '@/vdb/providers/scope-provider.js';
+import { changesScopeSummary, refreshScope, ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ServerConfigProvider } from '@/vdb/providers/server-config.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
 import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
@@ -15,6 +15,12 @@ import React from 'react';
 
 export const queryClient: QueryClient = new QueryClient({
     mutationCache: new MutationCache({
+        onSuccess: data => {
+            // The sidebar shows Markets, for example, once there are two
+            if (changesScopeSummary(data)) {
+                void queryClient.invalidateQueries({ queryKey: ['scopeSummary'] });
+            }
+        },
         onError: error => {
             // The page still works in the only Store, and another session has created a second one.
             // With the scope read again, the next save on the same page is sent without that Store's values.

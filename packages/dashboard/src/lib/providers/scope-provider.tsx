@@ -114,10 +114,15 @@ export const ScopeContext = React.createContext<ScopeContextValue | undefined>(u
 
 /**
  * The queries which a change of scope doesn't refetch: the lists sent with their own scope headers
- * or none, whose result doesn't depend on the scope, and the active scope, whose key holds the
- * scope and so is fetched anew.
+ * or none, whose result doesn't depend on the scope, and the active scope and its numbers, whose keys
+ * hold the scope and so are fetched anew.
  */
-const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = ['scopeStores', 'scopeSellers', 'activeScope'];
+const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = [
+    'scopeStores',
+    'scopeSellers',
+    'activeScope',
+    'scopeSummary',
+];
 
 const PAGES_IN_ONE_STORE_DOCS =
     'https://docs.vendure.io/current/framework/extending-the-dashboard/creating-pages#pages-that-work-in-one-store';
@@ -133,24 +138,33 @@ function warnMarketIsFixed() {
 /** From this age on, the answers about the scope are read again when a page opens. */
 export const SCOPE_MAX_AGE_MS = 60_000;
 
+const SCOPE_QUERY_KEYS: readonly unknown[] = ['activeScope', 'scopeStores', 'scopeSummary'];
+
 /**
- * Reads the scope and its Stores again in the background, when the last answer is at least
- * `minAgeMs` old. Another session may have created a Store since then: All Stores works in the
- * Store of an installation with one Store, and in no Store once there are several. The last answer
- * stays in use until the new one arrives, and an equal answer renders nothing again.
+ * Reads the scope, its Stores and the numbers of the shop again in the background, when the last
+ * answer is at least `minAgeMs` old. Another session may have created a Store since then: All Stores
+ * works in the Store of an installation with one Store, and in no Store once there are several. The
+ * last answer stays in use until the new one arrives, and an equal answer renders nothing again.
  */
 export function refreshScope(queryClient: QueryClient, minAgeMs = 0) {
     void queryClient.refetchQueries(
         {
             type: 'active',
             predicate: query =>
-                (query.queryKey[0] === 'activeScope' || query.queryKey[0] === 'scopeStores') &&
+                SCOPE_QUERY_KEYS.includes(query.queryKey[0]) &&
                 // The first answer is still loading or failed, and loading it again would show that
                 query.state.data !== undefined &&
                 query.isStaleByTime(minAgeMs),
         },
         { cancelRefetch: false },
     );
+}
+
+const COUNTED_RECORDS = /^(create|delete)(Store|Market|SalesChannel|Seller|PriceList)s?$/;
+
+/** Whether the answer of a mutation comes from one that changes the numbers of `scopeSummary`. */
+export function changesScopeSummary(data: unknown): boolean {
+    return typeof data === 'object' && !!data && Object.keys(data).some(name => COUNTED_RECORDS.test(name));
 }
 
 /**
@@ -336,6 +350,7 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         void queryClient.invalidateQueries({ queryKey: ['scopeStores'] });
         void queryClient.invalidateQueries({ queryKey: ['scopeSellers'] });
         void queryClient.invalidateQueries({ queryKey: ['activeScope'] });
+        void queryClient.invalidateQueries({ queryKey: ['scopeSummary'] });
     }, [refreshCurrentUser, queryClient]);
 
     const active = activeScopeQuery.data;
