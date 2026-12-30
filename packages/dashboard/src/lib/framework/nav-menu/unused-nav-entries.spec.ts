@@ -57,8 +57,13 @@ describe('getUnusedNavEntryIds', () => {
     });
 
     // 0 is also the number of records which the administrator may not count
-    it('takes no number for known that can be a missing permission', () => {
-        expect(unused({ salesChannelCount: 0 })).not.toContain('markets');
+    it('shows the entries of records whose count is 0', () => {
+        expect(unused({ salesChannelCount: 0 })).toEqual([
+            'customer-pools',
+            'listings',
+            'price-lists',
+            'sellers',
+        ]);
         expect(unused({ marketCount: 0 })).toEqual(['customer-pools', 'listings', 'sellers']);
         expect(unused({ sellerCount: 0 })).toEqual(['markets', 'price-lists', 'sales-channels']);
     });
