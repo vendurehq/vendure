@@ -10,6 +10,7 @@ import {
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
+    Asset,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     Facet,
@@ -39,6 +40,7 @@ import {
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { asSuperAdminIn } from './utils/clients';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { storeScope } from './utils/role-scope';
 import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 /**
@@ -231,6 +233,19 @@ const collectionPositionDocument = graphql(`
         collection(id: $id) {
             id
             position
+        }
+    }
+`);
+
+const shopProductAssetsDocument = shopGraphql(`
+    query OwnershipShopProductAssets($id: ID!) {
+        product(id: $id) {
+            featuredAsset {
+                id
+            }
+            assets {
+                id
+            }
         }
     }
 `);
@@ -785,6 +800,46 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
             // So that the Asset can be deleted below
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
+            });
+            await awaitRunningJobs(adminClient);
+        });
+
+        // The image which a Seller uploads for its Product is on sale with it in every Store
+        it('shows a Seller-owned Asset with its Product, but not on its own', async () => {
+            await asSuperAdminIn(adminClient, null);
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'Asset Seller' },
+            });
+            const sellerAssetId = await createAsset();
+            const assetRepository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Asset);
+            await assetRepository.update(sellerAssetId.replace('T_', ''), {
+                ownerSellerId: createSeller.id.replace('T_', ''),
+            });
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', featuredAssetId: sellerAssetId, assetIds: [sellerAssetId] },
+            });
+            await awaitRunningJobs(adminClient);
+
+            for (const token of [STORE_A_TOKEN, STORE_B_TOKEN]) {
+                shopClient.setSalesChannelToken(token);
+                const { product } = await shopClient.query(shopProductAssetsDocument, { id: 'T_1' });
+                expect(product?.featuredAsset?.id).toBe(sellerAssetId);
+                expect(product?.assets.map(a => a.id)).toEqual([sellerAssetId]);
+                const { search } = await shopClient.query(shopSearchDocument, {
+                    input: { groupByProduct: true, take: 100 },
+                });
+                const item = search.items.find(i => i.productId === 'T_1');
+                expect(item?.productAsset?.id).toBe(sellerAssetId);
+            }
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
+            const { asset } = await adminClient.query(assetDocument, { id: sellerAssetId });
+            expect(asset).toBeNull();
+
+            await asSuperAdminIn(adminClient, null);
             await adminClient.query(updateProductFacetValuesDocument, {
                 input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
             });

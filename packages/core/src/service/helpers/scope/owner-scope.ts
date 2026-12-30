@@ -246,8 +246,8 @@ export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
 
 /**
  * @description
- * The entity if it can be read in the context, and `undefined` otherwise. For example, a featured
- * Asset owned by another Store is not returned.
+ * The entity if it can be read in the context, and `undefined` otherwise. For an Asset reached
+ * through the entity which has it, use {@link shownWithHostOrUndefined}.
  *
  * @internal
  */
@@ -256,6 +256,36 @@ export function readableOrUndefined<T extends Owned>(
     entity: T | null | undefined,
 ): T | undefined {
     return entity && isReadableOwned(ctx, entity) ? entity : undefined;
+}
+
+/**
+ * @description
+ * True if an Asset is shown with an entity which the context can read, such as the featured Asset
+ * of a Product, or the logo in a custom field of a Seller. These are the Assets which the context
+ * can read, and also those of a Seller: a Store sells the Products of its Sellers, so it shows
+ * their images. The context still cannot find such an Asset by its id or in a list of Assets. An
+ * Asset of another Store is not shown, and a Seller context sees only its own Seller's.
+ *
+ * The caller has already checked that the context can read the entity which has the Asset.
+ *
+ * @internal
+ */
+export function isAssetShownWithHost(ctx: RequestContext, asset: Owned): boolean {
+    return isReadableOwned(ctx, asset) || (!ctx.isSellerContext && asset.ownerSellerId != null);
+}
+
+/**
+ * @description
+ * The Asset if it is shown with the entity which has it, and `undefined` otherwise (see
+ * {@link isAssetShownWithHost}).
+ *
+ * @internal
+ */
+export function shownWithHostOrUndefined<T extends Owned>(
+    ctx: RequestContext,
+    asset: T | null | undefined,
+): T | undefined {
+    return asset && isAssetShownWithHost(ctx, asset) ? asset : undefined;
 }
 
 /**

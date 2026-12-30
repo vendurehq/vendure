@@ -307,7 +307,7 @@ export class CustomFieldRelationResolverService {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
             }
         }
-        restrictToReadableOwnersAndCustomers(ctx, qb, qb.alias, scope);
+        restrictToReadableOwnersAndCustomers(ctx, qb, qb.alias, scope, undefined, true);
         if (scope.poolScoped) {
             const poolId = await getReadPoolId(ctx, this.connection);
             if (poolId != null) {
