@@ -327,7 +327,7 @@ There are 3 important branches to know about:
 * `minor` - a branch for commits which introduce new features which would go in the next [SemVer minor](https://semver.org/) release.
 * `major` - a branch for commits which introduce breaking changes which would go in the next [SemVer major](https://semver.org/) release.
 
-Bug fixes should go directly to the `master` branch, from which new patch releases will be made regularly. Periodically, the master branch will be merged into the `minor` and `major` branches.
+Bug fixes should go directly to the `master` branch, from which new patch releases will be made regularly. Each push to `master` is merged into `minor` automatically, and each push to `minor` is merged into `major`. If a merge has conflicts, the back-merge workflow opens a pull request that a maintainer resolves.
 
 ### Bug fixes
 
