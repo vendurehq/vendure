@@ -58,6 +58,7 @@ import {
     transitFulfillmentDocument,
     transitionPaymentToStateDocument,
     updateOrderNoteDocument,
+    updateShippingMethodDocument,
     createPaymentMethodIdDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
@@ -327,7 +328,13 @@ describe('Order child entity seller scoping', () => {
             .items[0].owner?.storeId;
         for (const store of [m.megaMart, m.outlet]) {
             adminClient.setSalesChannelToken(null);
-            await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
+            const methodIds = await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
+            // One method ships the lines of the shop and of its Sellers
+            for (const id of methodIds) {
+                await adminClient.query(updateShippingMethodDocument, {
+                    input: { id, availableToSellers: true, translations: [] },
+                });
+            }
             adminClient.setSalesChannelToken(store.token);
             await adminClient.query(createPaymentMethodIdDocument, {
                 input: {
@@ -422,7 +429,7 @@ describe('Order child entity seller scoping', () => {
             quantity: 2,
             sellerId: m.bolt.id,
         });
-        await proceedToArrangingPayment(shopClient);
+        await proceedToArrangingPayment(shopClient, 0);
         const aggOrder1 = await addPaymentToOrder(shopClient, spiedPaymentMethod);
 
         adminClient.setSalesChannelToken(m.megaMart.token);
@@ -465,7 +472,7 @@ describe('Order child entity seller scoping', () => {
             quantity: 1,
             sellerId: m.bolt.id,
         });
-        await proceedToArrangingPayment(shopClient);
+        await proceedToArrangingPayment(shopClient, 0);
         const aggOrder2 = await addPaymentToOrder(shopClient, spiedPaymentMethod);
 
         adminClient.setSalesChannelToken(m.megaMart.token);
