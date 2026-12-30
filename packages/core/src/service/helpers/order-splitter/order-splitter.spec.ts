@@ -1,7 +1,8 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { Asset } from '../../../entity/asset/asset.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -12,13 +13,17 @@ import { OrderSplitter } from './order-splitter';
 
 describe('OrderSplitter', () => {
     /**
-     * A repository for every entity: `save` returns the entity with an id.
+     * A repository for every entity: `save` returns the entity with an id, and `findOne` finds the
+     * stored line.
      */
-    function createConnection(save: (entity: any) => any = entity => ({ ...entity, id: 'new' })) {
+    function createConnection(
+        save: (entity: any) => any = entity => ({ ...entity, id: 'new' }),
+        findOne: () => Promise<OrderLine | null> = async () => null,
+    ) {
         return {
             getRepository: () => ({
                 save: async (entity: any) => save(entity),
-                findOne: async () => null,
+                findOne,
                 createQueryBuilder: () => ({
                     relation: () => ({ of: () => ({ add: async () => undefined }) }),
                 }),
@@ -80,6 +85,49 @@ describe('OrderSplitter', () => {
             listPrice: 1500,
             shippingOptionCode: 'next-day',
             shippingOptionName: 'Next day',
+        });
+    });
+
+    describe('image of a line', () => {
+        async function splitLine(line: OrderLine, storedLine: OrderLine | null) {
+            const savedLines: OrderLine[] = [];
+            const findOne = vi.fn(async () => storedLine);
+            const splitter = new OrderSplitter(
+                createConnection(entity => {
+                    if (entity instanceof OrderLine) {
+                        savedLines.push(entity);
+                    }
+                    return { ...entity, id: 'new' };
+                }, findOne),
+                createConfig({ state: 'ArrangingPayment', lines: [line], shippingLines: [] }),
+                { repriceOrder: async () => undefined } as any,
+            );
+            await splitter.createSellerOrders(
+                createRequestContext({ pricesIncludeTax: false }),
+                aggregateOrder(),
+            );
+            expect(savedLines).toHaveLength(1);
+            return { savedLine: savedLines[0], findOne };
+        }
+
+        const featuredAsset = new Asset({ id: 'A1' });
+        const createLine = (input: Partial<OrderLine> = {}) =>
+            new OrderLine({ id: 'L1', quantity: 1, adjustments: [], taxLines: [], charges: [], ...input });
+
+        it('copies a loaded image without a query', async () => {
+            const { savedLine, findOne } = await splitLine(createLine({ featuredAsset }), null);
+            expect(savedLine.featuredAsset).toBe(featuredAsset);
+            expect(findOne).not.toHaveBeenCalled();
+        });
+
+        it('loads the image when the Order was loaded without it', async () => {
+            const { savedLine } = await splitLine(createLine(), createLine({ featuredAsset }));
+            expect(savedLine.featuredAsset).toBe(featuredAsset);
+        });
+
+        it('copies a line which has no image', async () => {
+            const { savedLine } = await splitLine(createLine(), createLine());
+            expect(savedLine.featuredAsset).toBeUndefined();
         });
     });
 
