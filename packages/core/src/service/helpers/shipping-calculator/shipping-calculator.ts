@@ -126,6 +126,7 @@ export function toShippingMethodQuote(eligible: EligibleShippingMethod): Shippin
     const cheapest = options[0];
     return {
         id: method.id,
+        sellerId: method.ownerSellerId ?? undefined,
         name: method.name,
         code: method.code,
         description: method.description,

@@ -136,6 +136,40 @@ mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
 }
 ```
 
+An eligible method, a ShippingLine and an OrderLine each have a `sellerId` and a `seller`. With them, the checkout can show who ships what, and the delivery price of each parcel. Both are `null` for the shop's own lines and methods.
+
+```graphql
+query GetParcels {
+  eligibleShippingMethods {
+    id
+    name
+    priceWithTax
+    sellerId
+    seller {
+      name
+    }
+  }
+  activeOrder {
+    lines {
+      productVariant {
+        name
+      }
+      sellerId
+      seller {
+        name
+      }
+    }
+    shippingLines {
+      priceWithTax
+      sellerId
+      seller {
+        name
+      }
+    }
+  }
+}
+```
+
 The default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy/) assigns to each ShippingLine the lines which its method ships, so you do not need your own. The default [OrderProcess](/reference/typescript-api/orders/order-process/) refuses the move to `ArrangingPayment` when the lines of a Seller, or the shop's own lines next to them, have no ShippingLine. So a customer can't pay for one parcel and get several.
 
 ## Splitting orders & payment

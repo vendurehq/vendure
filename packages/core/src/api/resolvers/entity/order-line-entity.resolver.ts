@@ -1,6 +1,14 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
-import { Asset, FulfillmentLine, Order, OrderLine, OrderLineGroup, ProductVariant } from '../../../entity';
+import {
+    Asset,
+    FulfillmentLine,
+    Order,
+    OrderLine,
+    OrderLineGroup,
+    ProductVariant,
+    Seller,
+} from '../../../entity';
 import {
     AssetService,
     FulfillmentService,
@@ -11,6 +19,7 @@ import {
 import { getDryRunLineGroup } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { RequestContext } from '../../common/request-context';
+import { SellerLoader } from '../../common/seller-loader';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -22,7 +31,13 @@ export class OrderLineEntityResolver {
         private orderService: OrderService,
         private fulfillmentService: FulfillmentService,
         private stockReservationService: StockReservationService,
+        private sellerLoader: SellerLoader,
     ) {}
+
+    @ResolveField()
+    seller(@Ctx() ctx: RequestContext, @Parent() orderLine: OrderLine): Promise<Seller | undefined> {
+        return this.sellerLoader.load(ctx, orderLine.sellerId);
+    }
 
     @ResolveField()
     async productVariant(

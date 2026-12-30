@@ -281,6 +281,13 @@ type Success {
 
 type ShippingMethodQuote {
     id: ID!
+    """
+    The ID of the Seller which owns the ShippingMethod. The price is then for the lines of that Seller
+    only. Null for a ShippingMethod of the shop. Since 4.0.0
+    """
+    sellerId: ID
+    "The Seller of the sellerId. Since 4.0.0"
+    seller: Seller
     price: Money!
     priceWithTax: Money!
     code: String!

@@ -12,6 +12,7 @@ import {
     Permission,
 } from '@vendure/common/lib/generated-types';
 import {
+    Listing,
     manualFulfillmentHandler,
     mergeConfig,
     Order,
@@ -40,7 +41,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
-import { FragmentOf } from './graphql/graphql-shop';
+import { FragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createFulfillmentDocument,
@@ -63,7 +64,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { setListingStatusDocument } from './utils/marketplace-fixture';
-import { globalScope } from './utils/role-scope';
+import { globalScope, storeScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
 import { sellerInput } from './utils/untyped-input';
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
@@ -140,6 +141,49 @@ const customerOrderTreeDocument = graphql(`
                             id
                         }
                     }
+                }
+            }
+        }
+    }
+`);
+
+const shippingLineSellersDocument = graphql(`
+    query MultivendorShippingLineSellers($id: ID!) {
+        order(id: $id) {
+            lines {
+                sellerId
+                seller {
+                    id
+                    name
+                }
+            }
+            shippingLines {
+                sellerId
+                seller {
+                    id
+                    name
+                }
+            }
+        }
+    }
+`);
+
+const shopSellersDocument = shopGraphql(`
+    query MultivendorShopSellers {
+        eligibleShippingMethods {
+            code
+            sellerId
+            seller {
+                id
+                name
+            }
+        }
+        activeOrder {
+            lines {
+                sellerId
+                seller {
+                    id
+                    name
                 }
             }
         }
@@ -270,6 +314,22 @@ describe('Multi-vendor orders', () => {
             'alices-wares-shipping',
             'bobs-parts-shipping',
         ]);
+
+        // The Shop API names the Seller of each line and of each method
+        const bob = { sellerId: bobsParts.sellerId, seller: { id: bobsParts.sellerId, name: "Bob's Parts" } };
+        const alice = {
+            sellerId: alicesWares.sellerId,
+            seller: { id: alicesWares.sellerId, name: "Alice's Wares" },
+        };
+        const sellers = await shopClient.query(shopSellersDocument);
+        expect(sellers.activeOrder?.lines).toEqual([bob, alice]);
+        expect(sellers.eligibleShippingMethods).toHaveLength(2);
+        expect(sellers.eligibleShippingMethods).toEqual(
+            expect.arrayContaining([
+                { code: 'bobs-parts-shipping', ...bob },
+                { code: 'alices-wares-shipping', ...alice },
+            ]),
+        );
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
             shippingMethods: [
@@ -470,6 +530,59 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.[1]?.shippingLines.length).toBe(1);
         expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod?.code).toBe('bobs-parts-shipping');
         expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod?.code).toBe('alices-wares-shipping');
+    });
+
+    it('names the Seller of each ShippingLine', async () => {
+        const { order } = await adminClient.query(shippingLineSellersDocument, { id: orderId });
+        expect(order?.shippingLines.map(line => line.seller?.name).sort()).toEqual([
+            "Alice's Wares",
+            "Bob's Parts",
+        ]);
+        expect(order?.shippingLines.every(line => line.sellerId === line.seller?.id)).toBe(true);
+    });
+
+    it('hides a Seller from a Store administrator who may not see it', async () => {
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: { code: 'store-orders', description: '', permissions: [Permission.ReadOrder] },
+        });
+        const emailAddress = 'store-orders@test.com';
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress,
+                firstName: 'Store',
+                lastName: 'Admin',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+            },
+        });
+        const bob = { sellerId: bobsParts.sellerId, seller: { id: bobsParts.sellerId, name: "Bob's Parts" } };
+        const alice = {
+            sellerId: alicesWares.sellerId,
+            seller: { id: alicesWares.sellerId, name: "Alice's Wares" },
+        };
+        const expectSellers = async (expected: Array<{ sellerId: string; seller: object | null }>) => {
+            const { order } = await adminClient.query(shippingLineSellersDocument, { id: orderId });
+            for (const lines of [order?.lines, order?.shippingLines]) {
+                expect(lines).toHaveLength(expected.length);
+                expect(lines).toEqual(expect.arrayContaining(expected));
+            }
+        };
+
+        // The administrator sees a Seller which has a Listing in the Store
+        const listings = server.app.get(TransactionalConnection).rawConnection.getRepository(Listing);
+        const alicesListings = await listings.find({
+            where: { sellerId: toNumericId(alicesWares.sellerId) },
+        });
+        expect(alicesListings.length).toBeGreaterThan(0);
+        try {
+            await adminClient.asUserWithCredentials(emailAddress, 'test');
+            await expectSellers([bob, alice]);
+            await listings.delete({ sellerId: toNumericId(alicesWares.sellerId) });
+            await expectSellers([bob, { sellerId: alicesWares.sellerId, seller: null }]);
+        } finally {
+            await listings.save(alicesListings);
+            await adminClient.asSuperAdmin();
+        }
     });
 
     it('transitions aggregate Order to PartiallyShipped, Shipped, PartiallyDelivered and Delivered as SellerOrders fulfill', async () => {
@@ -733,6 +846,20 @@ describe('Multi-vendor orders', () => {
                 },
             );
             orderResultGuard.assertSuccess(setMixedShipping);
+
+            // The shop's own line and method have no Seller
+            const mixedSellers = await shopClient.query(shopSellersDocument);
+            expect(mixedSellers.activeOrder?.lines).toContainEqual({ sellerId: null, seller: null });
+            expect(mixedSellers.eligibleShippingMethods.find(m => m.code === 'standard-shipping')).toEqual({
+                code: 'standard-shipping',
+                sellerId: null,
+                seller: null,
+            });
+            const { order: mixedOrder } = await adminClient.query(shippingLineSellersDocument, {
+                id: setMixedShipping.id,
+            });
+            expect(mixedOrder?.shippingLines).toHaveLength(2);
+            expect(mixedOrder?.shippingLines).toContainEqual({ sellerId: null, seller: null });
 
             const { transitionOrderToState: mixedPayment } = await shopClient.query(
                 transitionToStateDocument,
