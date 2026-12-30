@@ -1,8 +1,6 @@
 import { getURLConfig, loadRef } from '@gql.tada/internal';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { posix, win32 } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { win32 } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 
 import { writeGqlTadaIntrospectionFile } from './gql-tada-output.js';
 
@@ -17,36 +15,24 @@ vi.mock('@gql.tada/internal', async importOriginal => ({
 }));
 
 describe('writeGqlTadaIntrospectionFile() with Windows paths', () => {
-    let tempDir: string;
-
-    beforeEach(async () => {
-        tempDir = await mkdtemp(posix.join(tmpdir(), 'vendure-gql-tada-windows-'));
-    });
-
-    afterEach(async () => {
-        await rm(tempDir, { recursive: true, force: true });
-    });
-
     // gql.tada fetches a schema that parses as a URL, and `new URL()` accepts `D:\...` with the
     // scheme `d:`. The Vite dev server then stopped with "[Network] fetch failed".
     it.each([
         'D:\\a\\_temp\\test-app\\schema.graphql',
         'C:\\Users\\Jane Doe\\test app\\schema.graphql',
         '\\\\server\\share\\test-app\\schema.graphql',
-    ])('gives gql.tada a file and not a URL for %s', { timeout: 30_000 }, async schemaPath => {
-        const realSchemaPath = posix.join(tempDir, 'schema.graphql');
-        await writeFile(realSchemaPath, 'type Query { ok: Boolean }');
-        const actual = await vi.importActual<typeof import('@gql.tada/internal')>('@gql.tada/internal');
-        const load = vi.fn(() => actual.loadRef({ schema: 'schema.graphql' }).load({ rootPath: tempDir }));
+    ])('gives gql.tada a file and not a URL for %s', async schemaPath => {
+        // The test needs only the arguments, so the load stops here and no file is written.
+        const load = vi.fn().mockRejectedValue(new Error('stop after load'));
         vi.mocked(loadRef).mockReturnValue({ load } as any);
-        const outputPath = posix.join(tempDir, 'graphql-env.d.ts');
 
-        await writeGqlTadaIntrospectionFile({ schemaPath, outputPath });
+        await expect(
+            writeGqlTadaIntrospectionFile({ schemaPath, outputPath: 'graphql-env.d.ts' }),
+        ).rejects.toThrow('stop after load');
 
         const { schema } = vi.mocked(loadRef).mock.lastCall![0] as { schema: string };
-        const { rootPath } = (load.mock.lastCall as any)[0];
+        const { rootPath } = load.mock.lastCall![0];
         expect(getURLConfig(schema)).toBeNull();
         expect(win32.resolve(rootPath, schema)).toBe(schemaPath);
-        expect(await readFile(outputPath, 'utf-8')).toContain("query: 'Query';");
     });
 });
