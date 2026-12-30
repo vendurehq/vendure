@@ -69,7 +69,7 @@ export function DataTableNumberFilter({
             setError('');
             onChange({ [operator]: numValue });
         }
-    }, [operator, value, minValue, maxValue]);
+    }, [operator, value, minValue, maxValue, t]);
 
     const renderInput = (value: string, onChange: (value: string) => void, placeholder: string) => {
         if (mode === 'money') {

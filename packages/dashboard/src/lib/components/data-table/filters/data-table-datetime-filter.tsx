@@ -100,7 +100,7 @@ export function DataTableDateTimeFilter({
         const result = buildDateTimeFilter(operator, value, startDate, endDate);
         onChange(result.filter);
         setError(result.error ?? '');
-    }, [operator, value, startDate, endDate]);
+    }, [operator, value, startDate, endDate, t]);
 
     const parseToDate = (input: unknown): Date | undefined => {
         if (input instanceof Date) {
