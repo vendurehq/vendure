@@ -150,7 +150,7 @@ test('a cell cut to its column shows its full text in a tooltip', async ({ page 
     // The token column fits a usual token, so give the first sales channel one that is too long for it.
     const longToken = 'e2e-a-token-that-is-far-too-long-for-the-token-column-of-the-channel-list';
     await page.route('**/admin-api**', async route => {
-        if (!(route.request().postData() ?? '').includes('SalesChannelList')) return route.continue();
+        if (!(route.request().postData() ?? '').includes('query SalesChannelList(')) return route.continue();
         const response = await route.fetch();
         const json = await response.json();
         json.data.salesChannels.items[0].token = longToken;
