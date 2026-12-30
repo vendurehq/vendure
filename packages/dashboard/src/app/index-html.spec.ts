@@ -67,15 +67,16 @@ describe('index.html', () => {
             href: string,
             base: string | null,
             dir: 'ltr' | 'rtl' = 'ltr',
-            filters?: unknown,
+            { filters, switcher }: { filters?: unknown; switcher?: unknown } = {},
         ) {
             root.removeAttribute('data-boot-shell');
             root.removeAttribute('data-boot-filters');
+            root.removeAttribute('data-boot-switcher');
             root.removeAttribute('dir');
             if (base === null) {
                 localStorage.removeItem(LS_KEY_BOOT_SHELL);
             } else {
-                localStorage.setItem(LS_KEY_BOOT_SHELL, JSON.stringify({ base, dir, filters }));
+                localStorage.setItem(LS_KEY_BOOT_SHELL, JSON.stringify({ base, dir, filters, switcher }));
             }
             vi.stubGlobal('matchMedia', () => ({ matches: false }));
             window.history.replaceState(null, '', href);
@@ -87,6 +88,7 @@ describe('index.html', () => {
             localStorage.removeItem(LS_KEY_BOOT_SHELL);
             root.removeAttribute('data-boot-shell');
             root.removeAttribute('data-boot-filters');
+            root.removeAttribute('data-boot-switcher');
             root.removeAttribute('dir');
             window.history.replaceState(null, '', '/');
         });
@@ -134,7 +136,7 @@ describe('index.html', () => {
         // The Insights filters of extensions sit above the widgets on a narrow screen
         it('draws a select per Insights filter on the home page, up to three', () => {
             const filtersFor = (href: string, filters: unknown) => {
-                bootShellFor(href, '/dashboard', 'ltr', filters);
+                bootShellFor(href, '/dashboard', 'ltr', { filters });
                 return root.getAttribute('data-boot-filters');
             };
             expect(filtersFor('/dashboard', 1)).toBe('1');
@@ -147,6 +149,18 @@ describe('index.html', () => {
             const home = initial.querySelector('#boot-splash .boot-home > .boot-filters');
             expect(home?.querySelectorAll('.boot-date')).toHaveLength(1);
             expect(home?.querySelectorAll('.boot-select')).toHaveLength(3);
+        });
+
+        it('draws "Working as" when the last load showed it', () => {
+            const drawsSwitcher = (base: string | null, switcher?: unknown) => {
+                bootShellFor('/dashboard/products', base, 'ltr', { switcher });
+                return root.hasAttribute('data-boot-switcher');
+            };
+            expect(drawsSwitcher('/dashboard', true)).toBe(true);
+            expect(drawsSwitcher('/dashboard', false)).toBe(false);
+            expect(drawsSwitcher('/dashboard', undefined)).toBe(false);
+            expect(drawsSwitcher('/admin', true)).toBe(false);
+            expect(drawsSwitcher(null)).toBe(false);
         });
 
         it('knows every page outside the shell', () => {

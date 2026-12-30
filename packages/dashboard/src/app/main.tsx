@@ -22,6 +22,8 @@ import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { toBcp47Tag } from '@/vdb/lib/utils.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
+import { refreshScope, SCOPE_MAX_AGE_MS } from '@/vdb/providers/scope-provider.js';
+import { canSwitchScope } from '@/vdb/utils/scope.js';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AnyRoute, createRouter, RouterOptions, RouterProvider } from '@tanstack/react-router';
 import React, { useEffect } from 'react';
@@ -110,18 +112,9 @@ function InnerApp() {
         document.documentElement.lang = toBcp47Tag(settings.displayLanguage);
     }, [isRTL, settings.displayLanguage]);
 
-    useEffect(() => {
-        rememberBootShell(
-            auth.status,
-            router.basepath,
-            isRTL ? 'rtl' : 'ltr',
-            getDashboardWidgetFilters().length,
-        );
-    }, [auth.status, router, isRTL]);
-
     // The first page waits for the first answer about the scope: what a page shows, such as the
     // Owner column of a list, depends on it. Later changes of scope keep the page on screen.
-    const scopeLoading = useScope().isLoading;
+    const { isLoading: scopeLoading, coverage } = useScope();
     const [scopeResolved, setScopeResolved] = React.useState(false);
     useEffect(() => {
         if (!auth.isAuthenticated) {
@@ -130,6 +123,30 @@ function InnerApp() {
             setScopeResolved(true);
         }
     }, [auth.isAuthenticated, scopeLoading]);
+
+    // As soon as the navigation starts, so that the answer is usually there before the page shows
+    useEffect(
+        () =>
+            router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
+                if (pathChanged) {
+                    refreshScope(queryClient, SCOPE_MAX_AGE_MS);
+                }
+            }),
+        [router],
+    );
+
+    const switcher = canSwitchScope(coverage);
+    useEffect(() => {
+        // Until the scope is known, the hint of the last load stays
+        if (auth.isAuthenticated && !scopeResolved) {
+            return;
+        }
+        rememberBootShell(auth.status, router.basepath, {
+            dir: isRTL ? 'rtl' : 'ltr',
+            filters: getDashboardWidgetFilters().length,
+            switcher,
+        });
+    }, [auth.status, auth.isAuthenticated, scopeResolved, router, isRTL, switcher]);
 
     const isReady = (hasSetCustomFieldsMap && scopeResolved) || auth.status === 'unauthenticated';
 

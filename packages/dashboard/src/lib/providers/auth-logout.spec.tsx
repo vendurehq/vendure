@@ -24,6 +24,7 @@ import { NavigationConfirmation } from '../components/shared/navigation-confirma
 import { getRememberedTerms } from '../framework/page/remembered-search-terms.js';
 import { useAuth } from '../hooks/use-auth.js';
 import { useUserSettings } from '../hooks/use-user-settings.js';
+import { LS_KEY_SESSION_TOKEN } from '../storage-keys.js';
 
 import { AuthContext, AuthProvider, CURRENT_USER_QUERY_KEY } from './auth.js';
 import { UserSettingsProvider } from './user-settings.js';
@@ -237,6 +238,8 @@ describe('Dashboard logout', () => {
     let logoutSucceeded: boolean;
     let requests: CurrentUserRequest[];
     let savedSettings: Array<{ session: Session; displayLanguage: string }>;
+    // The session token that api.ts would send with each request, in the order of the requests
+    let sentTokens: Array<{ operation: string; token: string | null }>;
     let hold: (request: CurrentUserRequest) => boolean;
     // Router events after the first page: `navigate:<path>` and `resolved:<path>`
     let routerEvents: string[];
@@ -342,10 +345,18 @@ describe('Dashboard logout', () => {
         expectLoginForm();
     }
 
+    function recordToken(document: any) {
+        const token = localStorage.getItem(LS_KEY_SESSION_TOKEN);
+        sentTokens.push({ operation: operationName(document), token });
+    }
+
     function mutate(document: any, variables: any) {
+        recordToken(document);
         switch (operationName(document)) {
             case 'Login':
                 session = variables.username.split('@')[0];
+                // As api.ts does with the token of the answer
+                localStorage.setItem(LS_KEY_SESSION_TOKEN, `token-of-${session}`);
                 return Promise.resolve({
                     login: { __typename: 'CurrentUser', id: session, identifier: variables.username },
                 });
@@ -371,6 +382,7 @@ describe('Dashboard logout', () => {
     }
 
     function query(document: any) {
+        recordToken(document);
         switch (operationName(document)) {
             case 'CurrentUserInformation': {
                 const request: CurrentUserRequest = { sentFor: session, sentAfterLogout: logoutSucceeded };
@@ -435,6 +447,7 @@ describe('Dashboard logout', () => {
         logoutSucceeded = false;
         requests = [];
         savedSettings = [];
+        sentTokens = [];
         routerEvents = [];
         statuses = [];
         hold = () => false;
@@ -489,6 +502,31 @@ describe('Dashboard logout', () => {
         expect(auth.user?.id).toBe('second');
         expect(savedSettings.filter(saved => saved.displayLanguage === 'de')).toEqual([]);
         expectNoUpdateDuringRender();
+    });
+
+    it('sends the token of the ended session with no request after the logout', async () => {
+        localStorage.setItem(LS_KEY_SESSION_TOKEN, 'token-of-first');
+        fireEvent.click(button('Log out'));
+        await waitUntil(expectSignedOut);
+        expect(localStorage.getItem(LS_KEY_SESSION_TOKEN)).toBeNull();
+
+        signIn('second');
+        await waitUntil(() => {
+            expectHomeOf('second');
+            expect(settings.displayLanguage).toBe('fr');
+            expect(queryClient.isFetching()).toBe(0);
+        });
+        const logoutIndex = sentTokens.findIndex(({ operation }) => operation === 'LogOut');
+        const loginIndex = sentTokens.findIndex(({ operation }) => operation === 'Login');
+        // The logout itself needs the token, to say which session ends
+        expect(sentTokens[logoutIndex].token).toBe('token-of-first');
+        // The sign-in page reads the user settings again
+        expect(sentTokens.slice(logoutIndex + 1, loginIndex + 1)).toEqual([
+            { operation: 'GetSettingsStoreValue', token: null },
+            { operation: 'Login', token: null },
+        ]);
+        const tokensAfterLogin = new Set(sentTokens.slice(loginIndex + 1).map(({ token }) => token));
+        expect([...tokensAfterLogin]).toEqual(['token-of-second']);
     });
 
     // AuthLayout stays mounted through the logout, so StrictMode shows no regression here
@@ -679,6 +717,11 @@ describe('Dashboard logout', () => {
         });
         expect(auth.isAuthenticated).toBe(false);
         expect(auth.user).toBeUndefined();
+        // The logout carried the token of the session it ended, and nothing keeps it
+        expect(sentTokens.findLast(({ operation }) => operation === 'LogOut')?.token).toBe(
+            'token-of-nostore',
+        );
+        expect(localStorage.getItem(LS_KEY_SESSION_TOKEN)).toBeNull();
 
         sinceNoStoreSignIn()
             .filter(request => request.sentFor === null)

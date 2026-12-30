@@ -21,7 +21,7 @@ export const DeleteStoresBulkAction: BulkActionComponent<any> = ({ selection, ta
             }
             requiredPermissions={['DeleteStore']}
             onSuccess={() => {
-                // The scope switcher lists the Stores, and the active Store may be gone
+                // The active Store may be gone, and other pages list the Stores to pick from
                 refresh();
             }}
             selection={selection}

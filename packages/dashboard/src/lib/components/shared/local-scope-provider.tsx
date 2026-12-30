@@ -2,6 +2,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { getScopeRequestHeaders } from '@/vdb/graphql/scope-request-headers.js';
 import { activeScopeDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { ScopeContext, type ScopeContextValue } from '@/vdb/providers/scope-provider.js';
 import {
@@ -242,7 +243,7 @@ function useStableScope(scope: DashboardScope | undefined): DashboardScope | und
 export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<LocalScopeProviderProps>) {
     const outer = useScope();
     // The scope of an enclosing page, such as the product page around its variants table
-    const outerLocal = React.useContext(LocalScopeContext);
+    const outerLocal = useLocalScope();
     const { isAuthenticated } = useAuth();
     const queryClient = useQueryClient();
     const requested = useStableScope(scope);
@@ -315,6 +316,7 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
         },
         [onScopeChange],
     );
+    const isScopeFixed = !onScopeChange;
     const pageScope = requested ?? outer.scope;
     const setMarket = React.useCallback(
         (marketCode: string | undefined) => {
@@ -344,11 +346,12 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
                       seller: data?.seller ?? undefined,
                       isGlobal: data?.isGlobal ?? activeScope.kind === 'GLOBAL',
                       setScope,
+                      isScopeFixed,
                       setMarket,
                       isLoading: isPending,
                   }
-                : { ...outer, setScope, setMarket },
-        [outer, activeScope, data, setScope, setMarket, isPending],
+                : { ...outer, setScope, isScopeFixed, setMarket },
+        [outer, activeScope, data, setScope, isScopeFixed, setMarket, isPending],
     );
 
     return (

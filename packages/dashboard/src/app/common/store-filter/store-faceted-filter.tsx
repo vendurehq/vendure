@@ -16,7 +16,6 @@ import {
 } from '@/vdb/components/ui/combobox.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import type { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -40,7 +39,7 @@ const toScope = (value: string): RoleScope =>
 /**
  * The popup of the Store filter of a list: one Store of the administrator's Stores, which it loads
  * page by page and searches on the server. The table draws the filter's chip. The Store in which the
- * Dashboard works is no option, because the list shows it without a filter. "All Stores" is one then.
+ * Dashboard works is no option, because the list shows it without a filter.
  */
 export function StoreFacetedFilter<TData, TValue>({
     column,
@@ -54,7 +53,6 @@ export function StoreFacetedFilter<TData, TValue>({
     const ownAnchor = useComboboxAnchor();
     const anchor = chipAnchor ?? ownAnchor;
     const { outerScope } = useStoreFilterScope();
-    const { canUseGlobal } = useScope();
     const storeCodeLabel = useStoreCodeLabel();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
@@ -75,10 +73,6 @@ export function StoreFacetedFilter<TData, TValue>({
     const options: StoreOption[] = stores.items
         .filter(store => store.id !== outerScope?.storeId)
         .map(store => ({ value: store.id, label: storeCodeLabel(store.code) }));
-    // "All Stores" is not a Store, so a search for Stores leaves it out
-    if (canUseGlobal && outerScope?.kind !== 'GLOBAL' && !searchTerm) {
-        options.unshift({ value: ALL_STORES_SEARCH, label: t`All Stores` });
-    }
 
     return (
         <Combobox

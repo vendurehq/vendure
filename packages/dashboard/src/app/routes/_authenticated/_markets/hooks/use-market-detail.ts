@@ -100,7 +100,7 @@ export function useMarketDetail(
             toast.success(
                 creatingNewEntity ? t`Successfully created Market` : t`Successfully updated Market`,
             );
-            // The Market picker lists the active Store's Markets
+            // The scope holds the active Store's default Market
             refresh();
             detail.resetForm();
             if (creatingNewEntity) {

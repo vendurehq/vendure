@@ -1,4 +1,4 @@
-import { LS_KEY_SELECTED_CHANNEL_TOKEN } from '@/vdb/constants.js';
+import { LS_KEY_SELECTED_CHANNEL_TOKEN, LS_KEY_SESSION_TOKEN } from '@/vdb/constants.js';
 import { forgetRememberedNavEntries } from '@/vdb/framework/nav-menu/remembered-nav-menu.js';
 import { forgetRememberedTerms } from '@/vdb/framework/page/remembered-search-terms.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
@@ -235,6 +235,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         } catch {
             // The session has no access anyway, so the local state is cleared regardless
         }
+        localStorage.removeItem(LS_KEY_SESSION_TOKEN);
         queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
         setSignedOutUser(queryClient);
         setAuthenticationError(noStoreAccessError);
@@ -349,6 +350,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                     // mode, security errors, storage disabled). The server-side
                     // logout already succeeded — don't let storage cleanup
                     // failure block the UI state transition below.
+                    localStorage.removeItem(LS_KEY_SESSION_TOKEN);
                     localStorage.removeItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
                     writeStoredScope(undefined);
                 } catch {

@@ -522,10 +522,18 @@ function CustomFieldFormItem({
  * Stores where {@link CustomFieldsFormProps.canPickStore} allows it.
  */
 function StoreNeededHint({ canPickStore }: Readonly<{ canPickStore?: boolean }>) {
+    const { isScopeFixed } = useScope();
     if (!canPickStore) {
         return (
             <FieldDescription data-testid="store-needed-hint">
                 <Trans>Each Store has its own value. You can set it after you save.</Trans>
+            </FieldDescription>
+        );
+    }
+    if (isScopeFixed) {
+        return (
+            <FieldDescription data-testid="store-needed-hint">
+                <Trans>Each Store has its own value. You can't edit it on this page.</Trans>
             </FieldDescription>
         );
     }

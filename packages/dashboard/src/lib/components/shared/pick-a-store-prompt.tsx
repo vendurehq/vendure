@@ -31,8 +31,10 @@ export interface PickAStorePromptProps {
 /**
  * @description
  * Asks the administrator to pick a Store, where a value only exists per Store: prices, stock and
- * whether a variant can be bought, in the global scope. Picking a Store makes it the active scope.
- * It lists the Stores which {@link useScope} has loaded, with "Load more" for the next page.
+ * whether a variant can be bought, in the global scope. Picking a Store makes it the scope of the
+ * page, so the page needs a {@link LocalScopeProvider} with an `onScopeChange`. Where the scope is
+ * fixed, the prompt is text only. It lists the Stores which {@link useScope} has loaded, with "Load
+ * more" for the next page.
  *
  * @docsCategory components
  * @docsPage PickAStorePrompt
@@ -41,7 +43,7 @@ export interface PickAStorePromptProps {
 export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickAStorePromptProps>) {
     const { t } = useLingui();
     const storeCodeLabel = useStoreCodeLabel();
-    const { stores, setScope } = useScope();
+    const { stores, setScope, isScopeFixed } = useScope();
     const text = message ?? <Trans>Pick a Store to see prices</Trans>;
     const labelOf = (store: ScopeStore) => storeCodeLabel(store.code);
     const pick = (store: ScopeStore) => setScope({ kind: 'STORE', storeId: store.id });
@@ -56,6 +58,14 @@ export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickA
             <Trans>Load more</Trans>
         </Button>
     ) : null;
+
+    if (isScopeFixed) {
+        return (
+            <span className="text-sm text-muted-foreground" data-testid="pick-a-store-prompt">
+                {text}
+            </span>
+        );
+    }
 
     if (variant === 'page') {
         return (

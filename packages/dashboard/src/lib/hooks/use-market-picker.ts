@@ -11,9 +11,9 @@ const MARKET_PICKER_LIMIT = 100;
 
 /**
  * @description
- * The Markets of the active Store and the means to pick one, without rendering. `isVisible` is
- * true only when the Store has more than one Market. It lists up to 100 Markets, by code.
- * Inside a {@link LocalScopeProvider} it lists and picks the Markets of the page's Store.
+ * The Markets of the active Store and the means to pick one, without rendering. It lists up to 100
+ * Markets, by code. A page can pick a Market in a scope of its own only (see
+ * {@link LocalScopeProvider}), so `isVisible` is true there, when the Store has more than one Market.
  *
  * @docsCategory hooks
  * @docsPage useMarketPicker
@@ -23,7 +23,8 @@ export function useMarketPicker() {
     const { scope, market, setMarket } = useScope();
     // The page's Store can be one the Dashboard's scope can't read
     const scopedApi = useScopedApi();
-    const localQueryKey = useLocalScope()?.queryKey;
+    const localScope = useLocalScope();
+    const localQueryKey = localScope?.queryKey;
     const storeId = scope?.storeId;
     const { data } = useQuery({
         queryKey: ['storeMarkets', storeId, localQueryKey],
@@ -41,6 +42,6 @@ export function useMarketPicker() {
         markets,
         activeMarketCode: scope?.marketCode ?? market?.code,
         setMarket,
-        isVisible: markets.length > 1,
+        isVisible: !!localScope && markets.length > 1,
     };
 }

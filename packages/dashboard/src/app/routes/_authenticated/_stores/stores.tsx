@@ -51,7 +51,7 @@ function StoreListPage() {
             ? soleStoreId(stores, scope)
             : undefined;
 
-    // Confirm the scope switcher's cached total before ListPage records its
+    // Confirm the cached total before ListPage records its
     // defaults or the user starts a search.
     const check = useQuery({
         queryKey: ['soleStore', headers, candidate],

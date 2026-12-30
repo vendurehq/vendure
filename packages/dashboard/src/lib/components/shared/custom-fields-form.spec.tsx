@@ -114,6 +114,14 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
         expect(container.querySelector('[data-testid="pick-a-store-prompt"]')).toBeNull();
     });
 
+    it('offers no Stores on a page whose scope is fixed', () => {
+        render({ ...allStores, isScopeFixed: true });
+
+        expect(input('storeNote').disabled).toBe(true);
+        expect(hint()?.textContent).toBe("Each Store has its own value. You can't edit it on this page.");
+        expect(container.querySelector('[data-testid="pick-a-store-prompt"]')).toBeNull();
+    });
+
     it('edits the field in a Store, and names the Store', () => {
         render(inStore);
 
