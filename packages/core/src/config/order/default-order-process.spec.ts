@@ -9,6 +9,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { OrderService } from '../../service/services/order.service';
 import { ProductVariantService } from '../../service/services/product-variant.service';
@@ -78,6 +79,52 @@ describe('DefaultOrderProcess line check', () => {
         await expect(
             transition({ arrangingPaymentRequiresPurchasableLines: false }, [unavailable]),
         ).rejects.toThrow('passed the line check');
+    });
+});
+
+describe('DefaultOrderProcess shipping check', () => {
+    const line = (id: number, sellerId: number | null, shippingLineId?: number) =>
+        new OrderLine({ id, quantity: 1, sellerId, shippingLineId });
+
+    async function transition(lines: OrderLine[], options: DefaultOrderProcessOptions = {}) {
+        const process = configureDefaultOrderProcess({
+            checkAllVariantsExist: false,
+            arrangingPaymentRequiresCustomer: false,
+            ...options,
+        });
+        const passed = () => Promise.reject(new Error('passed the shipping check'));
+        const orderService = { checkOrderLines: passed };
+        const injector = {
+            get: (token: unknown) => (token === OrderService ? orderService : {}),
+        } as unknown as Injector;
+        await process.init?.(injector);
+        const order = new Order({ id: 1, lines, shippingLines: [new ShippingLine({ id: 1 })] });
+        return process.onTransitionStart?.('AddingItems', 'ArrangingPayment', {
+            ctx: RequestContext.empty(),
+            order,
+        });
+    }
+
+    it.each([
+        ['a Seller', [line(1, 5, 1), line(2, 6)]],
+        ['the shop next to a Seller', [line(1, 5, 1), line(2, null)]],
+    ])('refuses the transition when the lines of %s are not shipped', async (_, lines) => {
+        expect(await transition(lines)).toBe(
+            'message.cannot-transition-to-payment-without-shipping-method-of-each-seller',
+        );
+    });
+
+    it.each([
+        ['every Seller has a shipped line', [line(1, 5, 1), line(2, 5), line(3, 6, 2)]],
+        ['the Order has no Seller', [line(1, null, 1), line(2, null)]],
+    ])('lets the Order through when %s', async (_, lines) => {
+        await expect(transition(lines)).rejects.toThrow('passed the shipping check');
+    });
+
+    it('does not check the lines when the option is off', async () => {
+        await expect(
+            transition([line(1, 5, 1), line(2, 6)], { arrangingPaymentRequiresShipping: false }),
+        ).rejects.toThrow('passed the shipping check');
     });
 });
 

@@ -324,6 +324,7 @@
     "cannot-transition-to-payment-without-customer": "Cannot transition Order to the \"ArrangingPayment\" state without Customer details",
     "cannot-transition-to-payment-with-unpurchasable-lines": "Cannot transition Order to the \"ArrangingPayment\" state because some of its lines can't be bought",
     "cannot-transition-to-payment-without-shipping-method": "Cannot transition Order to the \"ArrangingPayment\" state without a ShippingMethod",
+    "cannot-transition-to-payment-without-shipping-method-of-each-seller": "Cannot transition Order to the \"ArrangingPayment\" state without a ShippingMethod for the items of each Seller",
     "cannot-transition-to-payment-with-ineligible-shipping-method": "Cannot transition Order to the \"ArrangingPayment\" state because the selected ShippingMethod is no longer eligible",
     "cannot-transition-to-payment-with-estimated-prices": "Cannot transition Order to the \"ArrangingPayment\" state while its prices are an estimate",
     "cannot-transition-unless-all-cancelled": "Cannot transition Order to the \"Cancelled\" state unless all OrderItems are cancelled",

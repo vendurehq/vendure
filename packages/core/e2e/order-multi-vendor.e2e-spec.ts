@@ -273,6 +273,26 @@ describe('Multi-vendor orders', () => {
         ]);
     });
 
+    it('needs a shipping method for the lines of each Seller before payment', async () => {
+        const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+        const shippingMethodIds = eligibleShippingMethods.map(m => m.id);
+        const setMethods = (ids: string[]) =>
+            shopClient.query(setShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
+
+        // The customer would pay for the parcel of one Seller, and get those of both
+        await setMethods(shippingMethodIds.slice(0, 1));
+        const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
+            state: 'ArrangingPayment',
+        });
+        expect((transitionOrderToState as { transitionError?: string }).transitionError).toBe(
+            'Cannot transition Order to the "ArrangingPayment" state without a ShippingMethod for the items of each Seller',
+        );
+
+        await setMethods(shippingMethodIds);
+    });
+
     it('completing checkout splits order', async () => {
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
