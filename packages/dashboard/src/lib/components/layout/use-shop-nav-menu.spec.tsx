@@ -56,13 +56,14 @@ const MENU: Array<NavMenuSection | NavMenuItem> = [
 const SMALL = ['Store', 'Roles'];
 const FULL = ['Stores', 'Markets', 'Roles'];
 
+let menu: typeof MENU;
 let root: Root;
 let queryClient: QueryClient;
 /** The titles of each render, without repeats. */
 let shown: string[][];
 
 function Sidebar() {
-    const [section] = useShopNavMenu(MENU);
+    const [section] = useShopNavMenu(menu);
     const titles = 'items' in section ? (section.items ?? []).map(({ title }) => title) : [];
     if (shown.at(-1)?.join() !== titles.join()) shown.push(titles);
     return null;
@@ -96,6 +97,7 @@ const answer = (summary: Partial<ShopSummary> = {}) =>
 describe('useShopNavMenu', () => {
     beforeEach(() => {
         localStorage.clear();
+        menu = MENU;
         root = createRoot(document.createElement('div'));
         Object.assign(mocks, { scope: { kind: 'GLOBAL' }, storeCount: 1, permissionsLoaded: true });
         mocks.query.mockReset();
@@ -137,6 +139,22 @@ describe('useShopNavMenu', () => {
     it('shows every entry when the numbers can not be read', async () => {
         mocks.query.mockRejectedValue(new Error('refused'));
         expect((await visit()).at(-1)).toEqual(['Store', 'Markets', 'Roles']);
+    });
+
+    it('keeps the last numbers when they can not be read again', async () => {
+        await visit();
+        mocks.query.mockRejectedValue(new Error('offline'));
+        await act(async () => queryClient.invalidateQueries({ queryKey: ['scopeSummary'] }));
+        const states = () => queryClient.getQueryCache().getAll();
+        await vi.waitFor(() => act(async () => expect(states()[0].state.status).toBe('error')));
+        await draw();
+        expect(shown).toEqual([SMALL]);
+    });
+
+    it('keeps the name of a page which an extension puts in the place of the Stores', async () => {
+        const items = [{ id: 'stores', title: 'Stores', url: '/my-stores' }];
+        menu = [{ id: 'settings', title: 'Settings', items }];
+        expect(await visit()).toEqual([['Stores']]);
     });
 
     it('leaves nothing out for the staff of a Seller', async () => {

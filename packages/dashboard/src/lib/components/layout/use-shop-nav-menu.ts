@@ -48,10 +48,13 @@ function useUnusedNavEntryIds(): string[] {
         if (settled) rememberUnusedNavEntries(settled);
     }, [isSeller, known]);
 
-    if (isSeller || isError) {
+    if (isSeller) {
         return NO_IDS;
     }
-    return known ?? remembered ?? SHOP_SIZE_NAV_ENTRY_IDS;
+    if (known) {
+        return known;
+    }
+    return isError ? NO_IDS : (remembered ?? SHOP_SIZE_NAV_ENTRY_IDS);
 }
 
 /**
@@ -68,7 +71,7 @@ export function useShopNavMenu(resolved: Array<NavMenuSection | NavMenuItem>) {
     }, [resolved, unusedIds, hasOnlyStore]);
 }
 
-/** `/stores` opens the page of the only Store */
+/** `/stores` opens the page of the only Store. An extension that puts its own page under the id names it. */
 function nameOnlyStore(section: NavMenuSection | NavMenuItem) {
     if (!('items' in section)) {
         return section;
@@ -76,7 +79,7 @@ function nameOnlyStore(section: NavMenuSection | NavMenuItem) {
     return {
         ...section,
         items: section.items?.map(item =>
-            item.id === BUILT_IN_NAV_ITEM_IDS.Stores && item.title === 'Stores'
+            item.id === BUILT_IN_NAV_ITEM_IDS.Stores && item.url === '/stores' && item.title === 'Stores'
                 ? { ...item, title: /* i18n*/ 'Store' }
                 : item,
         ),
