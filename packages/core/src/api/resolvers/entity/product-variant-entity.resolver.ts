@@ -23,7 +23,7 @@ import {
     VariantBasePriceSummary,
 } from '../../../service/helpers/price-list/base-price-summary.service';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
-import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/scope/owner-scope';
+import { isReadableOwned, shownWithHostOrUndefined } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import {
     ApiPurchasableStatus,
@@ -172,7 +172,7 @@ export class ProductVariantEntityResolver {
     ): Promise<Asset | undefined> {
         if (productVariant.featuredAsset !== undefined) {
             // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
-            return readableOrUndefined(ctx, productVariant.featuredAsset);
+            return shownWithHostOrUndefined(ctx, productVariant.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, productVariant);
     }

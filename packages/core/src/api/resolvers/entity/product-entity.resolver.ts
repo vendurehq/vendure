@@ -13,7 +13,11 @@ import { ProductOptionGroup } from '../../../entity/product-option-group/product
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
-import { getOwnerOf, readableOrUndefined, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
+import {
+    getOwnerOf,
+    shownWithHostOrUndefined,
+    toGraphQLOwner,
+} from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
@@ -133,7 +137,7 @@ export class ProductEntityResolver {
     async featuredAsset(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Asset | undefined> {
         if (product.featuredAsset !== undefined) {
             // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
-            return readableOrUndefined(ctx, product.featuredAsset);
+            return shownWithHostOrUndefined(ctx, product.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, product);
     }

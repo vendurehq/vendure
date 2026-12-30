@@ -10,6 +10,7 @@ import {
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
+    Asset,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     Facet,
@@ -20,6 +21,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -39,6 +41,7 @@ import {
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { asSuperAdminIn } from './utils/clients';
+import { createListingDocument, createSellerDocument } from './utils/marketplace-fixture';
 import { storeScope } from './utils/role-scope';
 import { setCollectionsStoreListingDocument } from './utils/store-catalog-listing';
 /**
@@ -235,6 +238,19 @@ const collectionPositionDocument = graphql(`
     }
 `);
 
+const shopProductAssetsDocument = shopGraphql(`
+    query OwnershipShopProductAssets($id: ID!) {
+        product(id: $id) {
+            featuredAsset {
+                id
+            }
+            assets {
+                id
+            }
+        }
+    }
+`);
+
 const shopSearchDocument = shopGraphql(`
     query OwnershipShopSearch($input: SearchInput!) {
         search(input: $input) {
@@ -349,7 +365,15 @@ function facetInput(code: string) {
 
 describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
-        mergeConfig(testConfig(), { plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin] }),
+        mergeConfig(testConfig(), {
+            plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
+            customFields: {
+                Product: [
+                    { name: 'logo', type: 'relation', entity: Asset },
+                    { name: 'gallery', type: 'relation', entity: Asset, list: true },
+                ],
+            },
+        }),
     );
     let storeAId: string;
     let storeBId: string;
@@ -789,6 +813,252 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
             });
             await awaitRunningJobs(adminClient);
+        });
+
+        // The image which a Seller uploads for its Product is on sale with it in every Store
+        it('shows a Seller-owned Asset with its Product, but not on its own', async () => {
+            await asSuperAdminIn(adminClient, null);
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'Asset Seller' },
+            });
+            const sellerAssetId = await createAsset();
+            const assetRepository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Asset);
+            await assetRepository.update(sellerAssetId.replace('T_', ''), {
+                ownerSellerId: createSeller.id.replace('T_', ''),
+            });
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', featuredAssetId: sellerAssetId, assetIds: [sellerAssetId] },
+            });
+            await awaitRunningJobs(adminClient);
+
+            for (const token of [STORE_A_TOKEN, STORE_B_TOKEN]) {
+                shopClient.setSalesChannelToken(token);
+                const { product } = await shopClient.query(shopProductAssetsDocument, { id: 'T_1' });
+                expect(product?.featuredAsset?.id).toBe(sellerAssetId);
+                expect(product?.assets.map(a => a.id)).toEqual([sellerAssetId]);
+                const { search } = await shopClient.query(shopSearchDocument, {
+                    input: { groupByProduct: true, take: 100 },
+                });
+                const item = search.items.find(i => i.productId === 'T_1');
+                expect(item?.productAsset?.id).toBe(sellerAssetId);
+            }
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
+            const { asset } = await adminClient.query(assetDocument, { id: sellerAssetId });
+            expect(asset).toBeNull();
+
+            await asSuperAdminIn(adminClient, null);
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
+            });
+            await awaitRunningJobs(adminClient);
+        });
+
+        describe('Assets of a Seller on shared entities', () => {
+            // The custom fields are not in the typed schema of the tests
+            const hostAssetsDocument = gql`
+                query OwnershipHostAssets($id: ID!) {
+                    product(id: $id) {
+                        featuredAsset {
+                            id
+                        }
+                        assets {
+                            id
+                        }
+                        customFields {
+                            logo {
+                                id
+                            }
+                            gallery {
+                                id
+                            }
+                        }
+                        variants {
+                            featuredAsset {
+                                id
+                            }
+                            assets {
+                                id
+                            }
+                        }
+                    }
+                }
+            `;
+            const listedAssetsDocument = gql`
+                query OwnershipListedAssets {
+                    listings {
+                        items {
+                            productVariant {
+                                featuredAsset {
+                                    id
+                                }
+                                assets {
+                                    id
+                                }
+                                product {
+                                    featuredAsset {
+                                        id
+                                    }
+                                    assets {
+                                        id
+                                    }
+                                    customFields {
+                                        logo {
+                                            id
+                                        }
+                                        gallery {
+                                            id
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            `;
+            const shopCollectionAssetsDocument = shopGraphql(`
+                query OwnershipShopCollectionAssets($id: ID!) {
+                    collection(id: $id) {
+                        featuredAsset {
+                            id
+                        }
+                        assets {
+                            id
+                        }
+                    }
+                }
+            `);
+            // Prices need a Store, and these variants are created outside of one
+            const createVariantsDocument = graphql(`
+                mutation OwnershipCreateVariants($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) {
+                        id
+                    }
+                }
+            `);
+            let ownerId: string;
+            let otherSellerId: string;
+            let sellerAsset: string;
+            let productId: string;
+            let variantId: string;
+            let collectionId: string;
+
+            beforeAll(async () => {
+                await asSuperAdminIn(adminClient, null);
+                const createSeller = async (name: string) =>
+                    (await adminClient.query(createSellerDocument, { input: { name } })).createSeller.id;
+                ownerId = await createSeller('Owner of the Asset');
+                otherSellerId = await createSeller('Other Seller');
+                sellerAsset = await createAsset();
+                await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(Asset)
+                    .update(sellerAsset.replace('T_', ''), { ownerSellerId: ownerId.replace('T_', '') });
+
+                const images = { featuredAssetId: sellerAsset, assetIds: [sellerAsset] };
+                const { createProduct } = await adminClient.query(createProductDocument, {
+                    input: {
+                        ...images,
+                        customFields: { logoId: sellerAsset, galleryIds: [sellerAsset] },
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Shared product',
+                                slug: 'shared-product',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                productId = createProduct.id;
+                const { createProductVariants } = await adminClient.query(createVariantsDocument, {
+                    input: [
+                        {
+                            ...images,
+                            productId,
+                            sku: 'SHARED',
+                            translations: [{ languageCode: LanguageCode.en, name: 'Shared product' }],
+                        },
+                    ],
+                });
+                variantId = createProductVariants[0]!.id;
+                await listProduct(productId, storeAId);
+                // The shop shows a variant once it has a price
+                adminClient.setSalesChannelToken(STORE_A_TOKEN);
+                await adminClient.query(updateVariantDocument, { input: [{ id: variantId, price: 1000 }] });
+                adminClient.setSalesChannelToken(null);
+
+                const { createCollection } = await adminClient.query(createCollectionDocument, {
+                    input: {
+                        ...images,
+                        filters: [],
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Shared collection',
+                                slug: 'shared-collection',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                collectionId = createCollection.id;
+                await listCollections([collectionId], storeAId);
+                await awaitRunningJobs(adminClient);
+            });
+
+            afterAll(() => {
+                adminClient.setSellerHeader(undefined);
+            });
+
+            const shown = () => ({
+                featuredAsset: { id: sellerAsset },
+                assets: [{ id: sellerAsset }],
+            });
+            const hidden = { featuredAsset: null, assets: [] };
+
+            it('shows them in the shop, also in custom fields and on variants', async () => {
+                shopClient.setSalesChannelToken(STORE_A_TOKEN);
+                const { product } = await shopClient.query(hostAssetsDocument, { id: productId });
+                expect(product).toEqual({
+                    ...shown(),
+                    customFields: { logo: { id: sellerAsset }, gallery: [{ id: sellerAsset }] },
+                    variants: [shown()],
+                });
+            });
+
+            it('shows them on a Collection in the shop', async () => {
+                shopClient.setSalesChannelToken(STORE_A_TOKEN);
+                const { collection } = await shopClient.query(shopCollectionAssetsDocument, {
+                    id: collectionId,
+                });
+                expect(collection).toEqual(shown());
+            });
+
+            // A Seller reads a shared Product through its own Listing of it
+            it('shows them to the Seller which owns them, and to no other Seller', async () => {
+                const readAsSeller = async (sellerId: string) => {
+                    adminClient.setSellerHeader(undefined);
+                    await asSuperAdminIn(adminClient, null);
+                    await adminClient.query(createListingDocument, {
+                        input: { productVariantId: variantId, storeId: storeAId, sellerId },
+                    });
+                    adminClient.setSellerHeader(sellerId);
+                    const { listings } = await adminClient.query(listedAssetsDocument);
+                    expect(listings.items).toHaveLength(1);
+                    return listings.items[0].productVariant;
+                };
+                const customFields = { logo: { id: sellerAsset }, gallery: [{ id: sellerAsset }] };
+                expect(await readAsSeller(ownerId)).toEqual({
+                    ...shown(),
+                    product: { ...shown(), customFields },
+                });
+                expect(await readAsSeller(otherSellerId)).toEqual({
+                    ...hidden,
+                    product: { ...hidden, customFields: { logo: null, gallery: [] } },
+                });
+            });
         });
 
         // Deleting needs the rights to edit the Asset, which a Store has on its own Assets only

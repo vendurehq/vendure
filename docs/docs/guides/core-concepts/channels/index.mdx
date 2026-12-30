@@ -60,7 +60,7 @@ A Product created in a Store's context belongs to that Store. An Admin API reque
 
 These entities belong to a Store, or are global, or are assigned to Stores:
 
-- [`Asset`](/reference/typescript-api/entities/asset/), [`Facet`](/reference/typescript-api/entities/facet/), [`FacetValue`](/reference/typescript-api/entities/facet-value/) and [`Collection`](/reference/typescript-api/entities/collection/) have an owner: global, or one Store.
+- [`Asset`](/reference/typescript-api/entities/asset/), [`Facet`](/reference/typescript-api/entities/facet/), [`FacetValue`](/reference/typescript-api/entities/facet-value/) and [`Collection`](/reference/typescript-api/entities/collection/) have an owner: global, or one Store. A Seller can also own Assets. A Store shows them with the entity which has them, such as a Product of that Seller.
 - [`Product`](/reference/typescript-api/entities/product/) and [`ProductVariant`](/reference/typescript-api/entities/product-variant/) are listed in the Stores which sell them.
 - [`Order`](/reference/typescript-api/entities/order/) belongs to one Store, Market and SalesChannel.
 - [`PaymentMethod`](/reference/typescript-api/entities/payment-method/), [`ShippingMethod`](/reference/typescript-api/entities/shipping-method/), [`Promotion`](/reference/typescript-api/entities/promotion/) and [`Role`](/reference/typescript-api/entities/role/) have an owner.

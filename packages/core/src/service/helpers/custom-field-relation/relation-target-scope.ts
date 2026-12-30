@@ -2,7 +2,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { applyOwnerFilter } from '../../../connection/scope/owner-filter';
+import { applyOwnerFilter, buildOwnerCondition } from '../../../connection/scope/owner-filter';
 import { isPoolScoped } from '../../../connection/scope/pool-scope';
 import { getStoreCatalogAssignment } from '../../../connection/scope/store-catalog-membership';
 import { getStoreScope, StoreScope } from '../../../connection/scope/store-scope';
@@ -179,6 +179,9 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
  * Customers the context may read (see {@link RelationTargetScope}). With a `storeId`, the owned entities are
  * the global ones and those of that Store. Not for a Seller context, which reads only its Seller's
  * own rows (see `restrictToSellerRows()`).
+ *
+ * `includesSellerAssets` is for reading the values of a field: the Assets of a Seller are then
+ * included, as `isAssetShownWithHost()` says. Leave it out to check which entities may be linked.
  */
 export function restrictToReadableOwnersAndCustomers(
     ctx: RequestContext,
@@ -186,11 +189,15 @@ export function restrictToReadableOwnersAndCustomers(
     alias: string,
     scope: RelationTargetScope,
     storeId?: ID,
+    includesSellerAssets = false,
 ): void {
     if (scope.owned) {
         const owners: readonly EntityOwner[] | undefined =
             storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadScope(ctx).owners;
-        if (owners) {
+        if (owners && includesSellerAssets && scope.libraryAssets) {
+            const { condition, parameters } = buildOwnerCondition(alias, owners);
+            qb.andWhere(`(${condition} OR ${alias}.ownerSellerId IS NOT NULL)`, parameters);
+        } else if (owners) {
             applyOwnerFilter(qb, owners, alias);
         }
     }
