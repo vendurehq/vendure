@@ -864,9 +864,37 @@ The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with 
 
 - Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
 - `useChannel()` and `ChannelProvider` are removed. Use `useScope()`.
+- An administrator whose global role assignments grant everything they may do always works in all Stores. Outside a page with a scope of its own, `setScope()` does nothing for them and logs a warning, and `useScope().isScopeFixed` is `true`. `setMarket()` works only on a page with a scope of its own, for every administrator. An extension page that needs a Store, for example because it has custom fields with a value per Store, gets a Store picker of its own with `LocalScopeProvider` and `ScopeStorePicker`:
+
+  ```tsx
+  function ReviewsPage() {
+      const [scope, setScope] = useState<DashboardScope>();
+      return (
+          <LocalScopeProvider scope={scope} onScopeChange={setScope}>
+              <Page pageId="reviews">
+                  <PageActionBar>
+                      <ActionBarItem itemId="store-picker">
+                          <ScopeStorePicker />
+                      </ActionBarItem>
+                  </PageActionBar>
+                  {/* useScope() returns the Store picked */}
+              </Page>
+          </LocalScopeProvider>
+      );
+  }
+  ```
+
+  See [Pages that work in one Store](/extending-the-dashboard/creating-pages/#pages-that-work-in-one-store) for a full example which keeps the Store in the URL.
 - `usePermissions().hasPermissions()` checks the active scope: the global permissions in an all-Stores scope, and the Store's or Seller's permissions too in a Store or Seller scope.
 - `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`. A saved `activeChannelId` is read once as a Store scope.
 - The `channelTokenKey` option of the Dashboard plugin's `api` options is removed. Set `storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey` there only if the Dashboard reaches the server under other header names.
+- The sidebar has no Channel switcher, content language menu or colour dialog any more. Only an administrator with roles in several Stores or Sellers, or with a role in a Store or for a Seller that grants more than their global role, still picks where they work, under "Working as".
+
+| Removed component                                 | Use instead                                                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ContentLanguageMenu`                             | `useContentLanguages()`. The default content language is set in the administrator's profile.   |
+| `ManageLanguagesDialog`                           | The Global settings page for all languages, and the Market page for the languages of a Market. |
+| `StoreColorsDialog` (`ChannelColorsDialog` in v3) | `StoreColorPicker`, which the Store page shows. A colour is set for one Store at a time.       |
 
 ## Store, Market, SalesChannel and CustomerPool pages
 

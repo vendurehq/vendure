@@ -30,12 +30,14 @@ who manage the AI integration.
 
 ## Which Store the agent works on
 
-Approving an admin consent request binds the client to the Store the dashboard was on at the time. The
-agent then works on that Store only, and its grant and call logs show up on that Store. An operator
-looking at a different Store cannot see the grant, revoke it, or prune its log rows.
+An admin consent request has a **Store** picker for an administrator of several Stores. Approving the
+request binds the client to the Store picked there. The agent then works on that Store only, and its grant
+and call logs show up on that Store. An operator looking at a different Store cannot see the grant, revoke
+it, or prune its log rows.
 
-So switch to the Store you want the agent to work on before you approve. A superadmin who wants the agent
-to cover every Store approves while in the global scope.
+A superadmin who wants the agent to cover every Store picks **All Stores**. The Overview, Activity and
+Grants pages have the same picker: with **All Stores** they show only the clients which cover every Store,
+so pick a Store to see the clients of that Store.
 
 ## Registry visibility
 

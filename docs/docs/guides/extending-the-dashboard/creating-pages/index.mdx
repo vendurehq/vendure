@@ -151,5 +151,82 @@ For pages that load breadcrumb labels from the API, see [Breadcrumbs while loadi
 For a complete guide to the navigation options available, see the [Navigation guide](/extending-the-dashboard/navigation/)
 :::
 
+## Pages that work in one Store
 
+An administrator with a global role works in all Stores. A page which shows data of one Store, such
+as prices or stock, lets them pick that Store on the page itself. Give the page a scope of its own
+with a [LocalScopeProvider](/reference/dashboard/components/local-scope-provider), and add a
+[ScopeStorePicker](/reference/dashboard/components/scope-store-picker) to its action bar:
 
+```tsx title="src/plugins/example/dashboard/store-page.tsx"
+import {
+    ActionBarItem,
+    AnyRoute,
+    DashboardScope,
+    LocalScopeProvider,
+    Page,
+    PageActionBar,
+    PageBlock,
+    PageLayout,
+    PageTitle,
+    PickAStorePrompt,
+    ScopeStorePicker,
+    useScope,
+} from '@vendure/dashboard';
+
+export function StorePage({ route }: { route: AnyRoute }) {
+    // The Store is kept in the URL, such as `?store=2`, so a link or a reload opens the page in it
+    const search = route.useSearch();
+    const navigate = route.useNavigate();
+    const setPageScope = (scope: DashboardScope) =>
+        navigate({ search: { ...search, store: scope.storeId } });
+
+    return (
+        <LocalScopeProvider
+            scope={search.store ? { kind: 'STORE', storeId: String(search.store) } : undefined}
+            onScopeChange={setPageScope}
+        >
+            <Page pageId="store-page">
+                <PageTitle>Store page</PageTitle>
+                <PageActionBar>
+                    <ActionBarItem itemId="store-picker">
+                        <ScopeStorePicker />
+                    </ActionBarItem>
+                </PageActionBar>
+                <PageLayout>
+                    <PageBlock column="main" blockId="store-currency">
+                        <StoreCurrency />
+                    </PageBlock>
+                </PageLayout>
+            </Page>
+        </LocalScopeProvider>
+    );
+}
+
+function StoreCurrency() {
+    const { store, market } = useScope();
+    if (!store) {
+        return <PickAStorePrompt message="Pick a Store to see its currency" />;
+    }
+    return (
+        <p>
+            {store.code} sells in {market?.currencyCode}
+        </p>
+    );
+}
+```
+
+Pass the route to the page in your route definition: `component: route => <StorePage route={route} />`.
+
+- The choice applies to this page only. Without a `scope`, the page works where the administrator
+  works: in all Stores, or in their own Store.
+- `ScopeStorePicker` renders nothing for an administrator of one Store.
+- On a phone, the action bar shows only its last item. On a page with other actions, such as a save
+  button, put the `ScopeStorePicker` in a `PageBlock`.
+- Inside the `LocalScopeProvider`, `useScope()` returns the Store and Market of the page. Send your
+  requests in the same Store with [useScopedApi()](/extending-the-dashboard/data-fetching/#requests-in-a-pages-scope).
+- Custom fields with a value per Store can only be edited on a page which works in a Store.
+
+Outside a `LocalScopeProvider`, `setScope()` does nothing for an administrator whose global role
+grants everything they may do, and logs a warning. `useScope().isScopeFixed` is `true` there. `setMarket()` works only inside a
+`LocalScopeProvider`, for every administrator.
