@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {پیوند پس از # روز منقضی می‌شود.} other {پیوند پس از # روز منقضی می‌شود.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "یک کانال فروش می‌تواند بازار پیش‌فرض متفاوتی داشته باشد."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "یک کانال فروش می‌تواند بازار پیش‌فرض متفاوتی داشته باشد."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -665,6 +665,7 @@ msgstr "مدیریت تحویل"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "سفارش‌ها"
 
@@ -1572,6 +1573,10 @@ msgstr "نمای فهرست"
 msgid "Test Order"
 msgstr "سفارش آزمایشی"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "فروشگاه‌ها در یک نگاه"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "یک مشتری انتخاب کنید تا ادامه دهید"
@@ -1697,6 +1702,7 @@ msgstr "فراداده"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2268,6 +2274,7 @@ msgstr "فایلی وجود ندارد"
 msgid "Billing address set for order"
 msgstr "آدرس صورتحساب برای سفارش تنظیم شد"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "درآمد"
@@ -2761,6 +2768,10 @@ msgstr "قیمت‌ها شامل مالیات هستند"
 msgid "Open options"
 msgstr "باز کردن گزینه‌ها"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "بارگیری سفارش‌های فروشگاه‌ها ممکن نشد."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "لغو پرداخت"
@@ -3072,7 +3083,6 @@ msgid "Payment Methods"
 msgstr "روش‌های پرداخت"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "موجودی"
 
@@ -3864,6 +3874,10 @@ msgstr "حذف از همهٔ دامنه‌ها"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "جستجو در نمایهٔ جستجو ممکن نبود. دوباره تلاش کنید یا فیلتر امکان خرید را پاک کنید."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "کشورهای فروش: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4176,6 +4190,10 @@ msgstr "به‌عنوان خریدار از ویترین فروشگاه بازد
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "برای اطلاع از دامنهٔ دقیق، تنظیمات فهرست را بررسی کنید."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "هر فروشگاه با ارز خود گزارش می‌دهد. برای دیدن روند آن در پایین، یکی را انتخاب کنید."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7230,6 +7248,10 @@ msgstr "{count, plural, one {{count} مشتری از این گروه حذف شو
 msgid "Excluded"
 msgstr "شامل نمی‌شود"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "کشورهای فروش: <0>همه کشورها ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} قیمت ذخیره شد} other {{saved} قیمت ذخیره شد}}"
@@ -7427,8 +7449,6 @@ msgid "Market"
 msgstr "بازار"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "پیش‌فرض فروشگاه"
 
@@ -8107,6 +8127,10 @@ msgstr "انتخاب فروشنده"
 msgid "Could not load the prices"
 msgstr "بارگیری قیمت‌ها ممکن نشد"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "بازار پیش‌فرض: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "ذخیره قیمت دیگری در این ذخیره‌سازی ناموفق بود."
@@ -8320,6 +8344,7 @@ msgstr "نتیجه‌ای یافت نشد."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9155,6 +9180,8 @@ msgstr "فهرست قیمت به‌روز شد"
 #~ msgid "Monitored Resources"
 #~ msgstr "منابع نظارت شده"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "پیش‌فرض"
@@ -9288,6 +9315,10 @@ msgstr "یک منطقه انتخاب کنید"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "ازسرگیری عرضه در فروشگاه…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "نمایش بازارها و کانال‌های فروش"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9734,6 +9765,7 @@ msgstr "بازار دیگر، بدون تغییر"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "ارز"
 
@@ -9913,6 +9945,10 @@ msgstr "مدیریت برچسب‌ها"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "با مالیات طبق مقدار وارد‌شده، نرخ مالیات نامشخص"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {نمایش # فروشگاه} other {نمایش همه # فروشگاه}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11827,6 +11863,10 @@ msgstr "مقادیر ویژگی جدید برای افزودن:"
 #~ msgid "Check {code}"
 #~ msgstr "بررسی {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "پیش‌فرض‌های موجودی"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12486,6 +12526,10 @@ msgstr "افزودن بازار"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "مالیات با نرخ هر مقصد محاسبه می‌شود. بررسی نمی‌شود که ویترین فروشگاه خریداران را به کدام بازار می‌فرستد، و سبدهای خرید، تبلیغات و ارسال نیز بررسی نمی‌شوند."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "افزودن کشور / ویترین فروشگاه"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "انتخاب روش پرداخت"
@@ -12506,7 +12550,6 @@ msgstr "برای این تغییرات هیچ پرداخت یا بازپرداخ
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "بازار پیش‌فرض"
@@ -12821,6 +12864,7 @@ msgstr "پیام خطا"
 #~ msgstr "افزودن سطح موجودی برای مکان دیگر"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13316,6 +13360,7 @@ msgstr "پایه مالیاتی"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13406,6 +13451,8 @@ msgstr "برنامه‌هایی که از کلید API حذف‌شده استف�
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

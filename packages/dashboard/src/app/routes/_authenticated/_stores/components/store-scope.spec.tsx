@@ -164,7 +164,7 @@ describe('StoreScope', () => {
                                     <StoreScope key={storeId} storeId={storeId} record="Market">
                                         <StoreMarketsTable
                                             storeId={storeId}
-                                            defaultMarketId="none"
+                                            defaultMarket={{ id: 'none', code: 'none', currencyCode: 'EUR' }}
                                             dashboardScope={dashboardScope}
                                         />
                                     </StoreScope>

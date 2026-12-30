@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreMarketsTable } from '../../routes/_authenticated/_stores/components/store-markets-table.js';
 import { StoreSalesChannelsTable } from '../../routes/_authenticated/_stores/components/store-sales-channels-table.js';
 
-import { ReturnToVariant, StorePriceCoverage } from './store-market-setup.js';
+import { StorePriceCoverage } from './store-market-setup.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -89,12 +89,11 @@ describe('Store Market and channel settings', () => {
                         <I18nProvider i18n={i18n}>
                             <StoreMarketsTable
                                 storeId="7"
-                                defaultMarketId={de.id}
+                                defaultMarket={{ ...de, currencyCode: 'EUR' }}
                                 variantId="42"
                                 dashboardScope={dashboardScope}
                             />
                             <StoreSalesChannelsTable storeId="7" defaultMarket={de} variantId="42" />
-                            <ReturnToVariant variantId="42" />
                         </I18nProvider>
                     </QueryClientProvider>
                 </RouterContextProvider>,
@@ -204,6 +203,27 @@ describe('Store Market and channel settings', () => {
         await flush();
         expect(markets.getByText('Web')).toBeTruthy();
         expect(query).toHaveBeenCalledTimes(3);
+    });
+
+    it('links the default Market when its row is on a page that is not loaded', async () => {
+        query.mockResolvedValue({
+            markets: { items: [{ ...market, ...at }], totalItems: 30 },
+            salesChannels: { items: [web], totalItems: 1 },
+        });
+        await render();
+        const markets = within(screen.getByTestId('store-markets'));
+        const link = markets.getByRole<HTMLAnchorElement>('link', { name: 'DE' });
+        expect(link.closest('p')?.textContent).toBe('Default Market: DE (EUR)');
+        expect(link.pathname).toBe('/markets/1');
+        expect(defaultParseSearch(link.search)).toEqual({ variantId: '42', store: '7' });
+    });
+
+    it('names the default Market without a link for someone who cannot read the Markets', async () => {
+        permissions.clear();
+        await render();
+        const markets = within(screen.getByTestId('store-markets'));
+        expect(markets.getByText('DE').closest('p')?.textContent).toBe('Default Market: DE (EUR)');
+        expect(markets.queryByRole('link', { name: 'DE' })).toBeNull();
     });
 
     it('preserves Market access without making a forbidden channel request or offering edits', async () => {

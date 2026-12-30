@@ -287,7 +287,7 @@ test.describe('Setup checklist', () => {
     });
 });
 
-// OSS-2005 — Home shows one Store, which an administrator of several Stores picks on the page.
+// OSS-2005 — Home lists the Stores of the administrator side by side, and shows one of them below.
 // The Dashboard's scope stays as it is.
 test.describe('Store of Home', () => {
     const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
@@ -313,7 +313,6 @@ test.describe('Store of Home', () => {
         dashboardUrl: '/payment-methods',
     });
 
-    /** Answers the setup check of each Store with a finding that names the Store. */
     /** Answers the readiness check with a finding which names the Store of the request's header. */
     async function mockReadinessPerStore(page: Page) {
         await page.route('**/admin-api**', async route => {
@@ -338,6 +337,43 @@ test.describe('Store of Home', () => {
         });
     }
 
+    /** The orders of the Stores. The e2e server has no DashboardPlugin, so they are mocked. */
+    async function mockStoreSummaries(page: Page) {
+        await page.route('**/admin-api**', async route => {
+            const body = route.request().postDataJSON() as {
+                query?: string;
+                variables?: { input: { storeIds?: string[] } };
+            } | null;
+            if (!body?.query?.includes('HomeStoreSummaries')) {
+                return route.fallback();
+            }
+            const summary = (id: string, code: string, currencyCode: string, orderCount: number) => ({
+                store: { id, code, defaultMarket: { id, currencyCode } },
+                orderCount,
+                revenue: [{ currencyCode, totalWithTax: orderCount * 1000 }],
+            });
+            const summaries = [
+                summary(defaultStoreId, '__default_store__', 'USD', 3),
+                summary(storeId, storeCode, 'USD', 12),
+            ];
+            const storeIds = body.variables?.input.storeIds;
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    data: {
+                        dashboardStoreSummaries: storeIds
+                            ? summaries.filter(({ store }) => storeIds.includes(store.id))
+                            : summaries,
+                    },
+                }),
+            });
+        });
+    }
+
+    const storeTable = (page: Page) => page.getByTestId('store-overview');
+    const selectedRow = (page: Page) => storeTable(page).locator('tbody tr[data-state="selected"]');
+
     /** The next widget request, which shows the Store that Home's widgets ask for. */
     const widgetRequest = (page: Page) =>
         page.waitForRequest(
@@ -346,22 +382,25 @@ test.describe('Store of Home', () => {
                 (request.postData() ?? '').includes('GetOrderSummaryComparison'),
         );
 
-    test('lets an administrator of all Stores pick the Store of Home', async ({ browser }) => {
+    test('shows the Stores side by side, and the picked one below', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
             await mockReadinessPerStore(page);
+            await mockStoreSummaries(page);
             await page.goto(`/?store=${defaultStoreId}`);
             const checklist = page.getByTestId('setup-checklist');
             await expect(checklist).toContainText(`Finding of Store ${defaultStoreId}`, { timeout: 10_000 });
-            const picker = page.getByTestId('store-picker');
-            await expect(picker).toBeVisible();
+            // Each Store has its own orders and amount, in its own currency
+            const row = storeTable(page).locator('tbody tr').filter({ hasText: storeCode });
+            await expect(row.getByRole('cell')).toHaveText([storeCode, 'USD', '$120.00', '12']);
+            await expect(selectedRow(page)).not.toContainText(storeCode);
 
             const pickedStoreRequest = widgetRequest(page);
-            await picker.click();
-            await page.getByPlaceholder('Search Stores...').fill(storeCode);
-            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            // The whole row is the link
+            await row.click();
             await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-            await expect(picker).toContainText(storeCode);
+            await expect(selectedRow(page)).toContainText(storeCode);
+            await expect(page.getByTestId('home-store')).toContainText(storeCode);
             await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
             expect((await pickedStoreRequest).headers()['vendure-store']).toBe(storeId);
             // The Dashboard stays on All Stores
@@ -370,8 +409,23 @@ test.describe('Store of Home', () => {
 
             // A link or a reload keeps the Store
             await page.reload();
-            await expect(picker).toContainText(storeCode, { timeout: 10_000 });
+            await expect(selectedRow(page)).toContainText(storeCode, { timeout: 10_000 });
             await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
+        });
+    });
+
+    test('has the date range above the table which it changes, also on a small screen', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await startInAllStores(page);
+            await mockStoreSummaries(page);
+            await page.goto('/');
+            await expect(selectedRow(page)).toHaveCount(1);
+            const dateRange = await page.locator('[data-slot="date-range-picker"]').boundingBox();
+            const table = await storeTable(page).boundingBox();
+            expect(dateRange!.y + dateRange!.height).toBeLessThan(table!.y);
         });
     });
 
@@ -389,12 +443,12 @@ test.describe('Store of Home', () => {
                 { timeout: 10_000 },
             );
             expect((await firstRequest).headers()['vendure-store']).toBe(defaultStoreId);
-            await expect(page.getByTestId('store-picker')).toBeVisible();
+            await expect(selectedRow(page)).toHaveCount(1);
             await saveScreenshot(page, 'oss-2005-6-home-all-stores');
         });
     });
 
-    test('offers no Store select to the administrator of one Store', async ({ browser }) => {
+    test('has no table of Stores for the administrator of one Store', async ({ browser }) => {
         const emailAddress = await fixtures.createAdministratorWithRole(
             `home-store-admin-${suffix}`,
             ['ReadSettings', 'ReadOrder', 'ReadCustomer', 'ReadCatalog'],
@@ -407,7 +461,8 @@ test.describe('Store of Home', () => {
             await expect(page.getByTestId('setup-checklist')).toContainText(`Finding of Store ${storeId}`, {
                 timeout: 10_000,
             });
-            await expect(page.getByTestId('store-picker')).toHaveCount(0);
+            await expect(storeTable(page)).toHaveCount(0);
+            await expect(page.getByTestId('home-store')).toHaveCount(0);
         } finally {
             await close();
         }

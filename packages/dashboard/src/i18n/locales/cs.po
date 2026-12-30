@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {Platnost odkazu vyprší za # den.} few {Platnost odkazu vyprší za # dny.} many {Platnost odkazu vyprší za # dne.} other {Platnost odkazu vyprší za # dní.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "Prodejní kanál může mít jiný výchozí trh."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "Prodejní kanál může mít jiný výchozí trh."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -665,6 +665,7 @@ msgstr "Správce expedice"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "Objednávky"
 
@@ -1572,6 +1573,10 @@ msgstr "Zobrazení seznamu"
 msgid "Test Order"
 msgstr "Testovací objednávka"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "Přehled obchodů"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "Vyberte zákazníka pro pokračování"
@@ -1697,6 +1702,7 @@ msgstr "Metadata"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2268,6 +2274,7 @@ msgstr "Žádné soubory"
 msgid "Billing address set for order"
 msgstr "Fakturační adresa nastavena pro objednávku"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "Tržby"
@@ -2761,6 +2768,10 @@ msgstr "Ceny zahrnují daň"
 msgid "Open options"
 msgstr "Otevřít možnosti"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "Objednávky obchodů se nepodařilo načíst."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Zrušit platbu"
@@ -3072,7 +3083,6 @@ msgid "Payment Methods"
 msgstr "Způsoby platby"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Sklad"
 
@@ -3864,6 +3874,10 @@ msgstr "Odebrat ze všech rozsahů"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "V indexu vyhledávání se nepodařilo vyhledávat. Zkuste to znovu nebo zrušte filtr možnosti nákupu."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "Země prodeje: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4176,6 +4190,10 @@ msgstr "Navštivte e-shop jako kupující a vyberte místo doručení. Ověřte 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Přesný rozsah ověřte v nastavení ceníku."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "Každý obchod vykazuje ve své měně. Vyberte obchod a níže uvidíte jeho vývoj."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7230,6 +7248,10 @@ msgstr "{count, plural, one {Odebrat {count} zákazníka z této skupiny?} few {
 msgid "Excluded"
 msgstr "Nezahrnuta"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "Země prodeje: <0>všechny země ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Uložena {saved} cena} few {Uloženy {saved} ceny} many {Uloženo cen: {saved}} other {Uloženo {saved} cen}}"
@@ -7427,8 +7449,6 @@ msgid "Market"
 msgstr "Trh"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "Výchozí nastavení obchodu"
 
@@ -8107,6 +8127,10 @@ msgstr "Vybrat prodejce"
 msgid "Could not load the prices"
 msgstr "Ceny se nepodařilo načíst"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Výchozí trh: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Jinou cenu v tomto uložení se nepodařilo uložit."
@@ -8320,6 +8344,7 @@ msgstr "Nebyly nalezeny žádné výsledky."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9155,6 +9180,8 @@ msgstr "Ceník byl aktualizován"
 #~ msgid "Monitored Resources"
 #~ msgstr "Monitorované zdroje"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Výchozí"
@@ -9288,6 +9315,10 @@ msgstr "Vyberte zónu"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Obnovit prodej v obchodě…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "Zobrazit trhy a prodejní kanály"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9734,6 +9765,7 @@ msgstr "Jiný trh, beze změny"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "Měna"
 
@@ -9913,6 +9945,10 @@ msgstr "Spravovat štítky"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "vč. daně podle zadání, sazba daně neznámá"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {Zobrazit # obchod} few {Zobrazit všechny # obchody} many {Zobrazit všech # obchodu} other {Zobrazit všech # obchodů}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11827,6 +11863,10 @@ msgstr "Nové hodnoty vlastností k přidání:"
 #~ msgid "Check {code}"
 #~ msgstr "Ověřit {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "Výchozí nastavení skladu"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12486,6 +12526,10 @@ msgstr "Přidat trh"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Daň používá sazbu každého místa doručení. Nekontroluje se, na který trh e-shop kupující posílá, ani košíky, akce a doprava."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "Přidat zemi / e-shop"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Vyberte způsob platby"
@@ -12506,7 +12550,6 @@ msgstr "Pro tyto změny není vyžadována žádná platba ani refund."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "Výchozí trh"
@@ -12821,6 +12864,7 @@ msgstr "Chybová zpráva"
 #~ msgstr "Přidat úroveň skladu pro jiné místo"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13316,6 +13360,7 @@ msgstr "Základ daně"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13406,6 +13451,8 @@ msgstr "Aplikace, které používají smazaný klíč API, ztratí přístup."
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

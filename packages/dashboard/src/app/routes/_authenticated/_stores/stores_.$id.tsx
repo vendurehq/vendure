@@ -29,17 +29,19 @@ import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
+import { useState } from 'react';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
 import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
 
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
-import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
 import { StoreSalesChannelsTable } from './components/store-sales-channels-table.js';
 import { StoreScope } from './components/store-scope.js';
+import { StoreSellingIn } from './components/store-selling-in.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
+import { useStoreSetup } from './hooks/use-store-setup.js';
 import { storeDetailDocument } from './stores.graphql.js';
 
 // A literal, so the skeleton check can read it; the type keeps it equal to the hook's
@@ -53,11 +55,11 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form', rows: 3 },
-                { column: 'main', blockId: 'stock', title: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Store' },
+                // The route does not know how much of the Store is set up. A small shop gets one line, and
+                // others a second table. Both change only the end of the main column.
                 { column: 'main', blockId: 'markets', content: 'list', rows: 2, title: true },
-                { column: 'main', blockId: 'sales-channels', content: 'list', rows: 2, title: true },
-                { column: 'side', blockId: 'default-market', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'stock', rows: 2, title: true },
             ],
         },
     },
@@ -97,6 +99,10 @@ function StoreDetailPage() {
     );
     const { canEdit: canEditColors, isAvailable: colorsAvailable } = useStoreColors();
     const availableLanguageCodes = form.watch('availableLanguageCodes');
+    const setup = useStoreSetup(entity?.id);
+    const [tablesRequested, setTablesRequested] = useState(false);
+    // A visit from a variant is there for the Markets and their prices
+    const showLine = setup.isSimple && !tablesRequested && !variantId;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -297,10 +303,55 @@ function StoreDetailPage() {
                         </DetailFormGrid>
                     </PageBlock>
                 ) : null}
+                <CustomFieldsPageBlock column="main" entityType="Store" control={form.control} />
+                {entity && showLine ? (
+                    <PageBlock column="main" blockId="markets">
+                        <StoreScope storeId={entity.id} record="Market">
+                            <StoreSellingIn
+                                storeId={entity.id}
+                                market={setup.market}
+                                onShowTables={() => setTablesRequested(true)}
+                            />
+                        </StoreScope>
+                    </PageBlock>
+                ) : null}
+                {entity && !showLine ? (
+                    <PageBlock column="main" blockId="markets" title={<Trans>Markets</Trans>}>
+                        <StoreScope storeId={entity.id} record="Market">
+                            <StoreMarketsTable
+                                storeId={entity.id}
+                                defaultMarket={entity.defaultMarket}
+                                variantId={variantId}
+                                dashboardScope={dashboardScope}
+                                takesFocus={tablesRequested}
+                            />
+                        </StoreScope>
+                    </PageBlock>
+                ) : null}
+                {entity && !showLine ? (
+                    <PageBlock
+                        column="main"
+                        blockId="sales-channels"
+                        title={<Trans>Sales Channels</Trans>}
+                        description={
+                            <Trans>
+                                Connect a web shop, app or till that shares this Store's orders and team.
+                            </Trans>
+                        }
+                    >
+                        <StoreScope storeId={entity.id} record="SalesChannel">
+                            <StoreSalesChannelsTable
+                                storeId={entity.id}
+                                defaultMarket={entity.defaultMarket}
+                                variantId={variantId}
+                            />
+                        </StoreScope>
+                    </PageBlock>
+                ) : null}
                 <PageBlock
-                    column="main"
+                    column="side"
                     blockId="stock"
-                    title={<Trans>Stock</Trans>}
+                    title={<Trans>Stock defaults</Trans>}
                     description={
                         hasPermissions(['ReadStockLocation']) ? (
                             <Trans>
@@ -344,52 +395,6 @@ function StoreDetailPage() {
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Store" control={form.control} />
-                {entity ? (
-                    <>
-                        <PageBlock column="main" blockId="markets" title={<Trans>Markets</Trans>}>
-                            <StoreScope storeId={entity.id} record="Market">
-                                <StoreMarketsTable
-                                    storeId={entity.id}
-                                    defaultMarketId={entity.defaultMarket.id}
-                                    variantId={variantId}
-                                    dashboardScope={dashboardScope}
-                                />
-                            </StoreScope>
-                        </PageBlock>
-                        <PageBlock
-                            column="main"
-                            blockId="sales-channels"
-                            title={<Trans>Sales Channels</Trans>}
-                            description={
-                                <Trans>
-                                    Connect a web shop, app or till that shares this Store's orders and team.
-                                </Trans>
-                            }
-                        >
-                            <StoreScope storeId={entity.id} record="SalesChannel">
-                                <StoreSalesChannelsTable
-                                    storeId={entity.id}
-                                    defaultMarket={entity.defaultMarket}
-                                    variantId={variantId}
-                                />
-                            </StoreScope>
-                        </PageBlock>
-                        <PageBlock
-                            column="side"
-                            blockId="default-market"
-                            title={<Trans>Default Market</Trans>}
-                        >
-                            <StoreScope storeId={entity.id} record="Market">
-                                <StoreDefaultMarket
-                                    storeId={entity.id}
-                                    market={entity.defaultMarket}
-                                    variantId={variantId}
-                                />
-                            </StoreScope>
-                        </PageBlock>
-                    </>
-                ) : null}
                 {!creatingNewEntity && entity && canEditColors && colorsAvailable ? (
                     <PageBlock
                         column="side"

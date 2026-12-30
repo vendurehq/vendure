@@ -261,8 +261,8 @@ msgid "{days, plural, one {The link expires in # day.} other {The link expires i
 msgstr "{days, plural, one {Poveznica istječe za # dan.} few {Poveznica istječe za # dana.} other {Poveznica istječe za # dana.}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "A Sales Channel can have a different default Market."
-msgstr "Prodajni kanal može imati drugo zadano tržište."
+#~ msgid "A Sales Channel can have a different default Market."
+#~ msgstr "Prodajni kanal može imati drugo zadano tržište."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -665,6 +665,7 @@ msgstr "Rukovatelj izvršenja"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Orders"
 msgstr "Narudžbe"
 
@@ -1572,6 +1573,10 @@ msgstr "Prikaz popisa"
 msgid "Test Order"
 msgstr "Testna narudžba"
 
+#: src/app/routes/_authenticated/index.tsx
+msgid "Stores at a glance"
+msgstr "Pregled trgovina"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Select a customer to continue"
 msgstr "Odaberite kupca za nastavak"
@@ -1697,6 +1702,7 @@ msgstr "Metapodaci"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/command-palette-sources.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2268,6 +2274,7 @@ msgstr "Nema datoteka"
 msgid "Billing address set for order"
 msgstr "Adresa za naplatu postavljena za narudžbu"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
 msgstr "Prihod"
@@ -2761,6 +2768,10 @@ msgstr "Cijene uključuju porez"
 msgid "Open options"
 msgstr "Otvori opcije"
 
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "Could not load the orders of the Stores."
+msgstr "Nije moguće učitati narudžbe trgovina."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Otkaži uplatu"
@@ -3072,7 +3083,6 @@ msgid "Payment Methods"
 msgstr "Načini plaćanja"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Zaliha"
 
@@ -3864,6 +3874,10 @@ msgstr "Ukloni iz svih opsega"
 msgid "The search index could not be queried. Retry or clear the purchasable filter."
 msgstr "Pretraživanje indeksa nije uspjelo. Pokušajte ponovno ili uklonite filtar mogućnosti kupnje."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>{countryNames} ({currencyCode})</0>"
+msgstr "Zemlje prodaje: <0>{countryNames} ({currencyCode})</0>"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -4176,6 +4190,10 @@ msgstr "Posjetite web-trgovinu kao kupac i odaberite odredište. Provjerite prod
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Check list settings for exact coverage."
 msgstr "Točan opseg provjerite u postavkama cjenika."
+
+#: src/app/routes/_authenticated/index.tsx
+msgid "Each Store reports in its own currency. Select one to see its trend below."
+msgstr "Svaka trgovina izvještava u svojoj valuti. Odaberite trgovinu da biste ispod vidjeli njezin trend."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -7230,6 +7248,10 @@ msgstr "{count, plural, one {Ukloniti {count} kupca iz ove grupe?} few {Ukloniti
 msgid "Excluded"
 msgstr "Nije uključen"
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Selling in <0>all countries ({currencyCode})</0>"
+msgstr "Zemlje prodaje: <0>sve zemlje ({currencyCode})</0>"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Spremljena je {saved} cijena} few {Spremljene su {saved} cijene} other {Spremljeno je {saved} cijena}}"
@@ -7427,8 +7449,6 @@ msgid "Market"
 msgstr "Tržište"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr "Zadana postavka trgovine"
 
@@ -8107,6 +8127,10 @@ msgstr "Odaberi prodavača"
 msgid "Could not load the prices"
 msgstr "Cijene se nisu mogle učitati"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Default Market: <0>{defaultCode}</0> ({defaultCurrency})"
+msgstr "Zadano tržište: <0>{defaultCode}</0> ({defaultCurrency})"
+
 #: src/app/common/prices/use-variant-price-editor.ts
 msgid "Another price in this save failed."
 msgstr "Druga cijena u ovom spremanju nije spremljena."
@@ -8320,6 +8344,7 @@ msgstr "Nema rezultata."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-selector.tsx
@@ -9155,6 +9180,8 @@ msgstr "Cjenik je ažuriran"
 #~ msgid "Monitored Resources"
 #~ msgstr "Praćeni resursi"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Zadano"
@@ -9288,6 +9315,10 @@ msgstr "Odaberite zonu"
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Resume in Store…"
 msgstr "Nastavi prodaju u trgovini…"
+
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Show Markets and Sales Channels"
+msgstr "Prikaži tržišta i prodajne kanale"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -9734,6 +9765,7 @@ msgstr "Drugo tržište, nepromijenjeno"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 msgid "Currency"
 msgstr "Valuta"
 
@@ -9913,6 +9945,10 @@ msgstr "Upravljaj oznakama"
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "incl. tax as entered, tax rate unknown"
 msgstr "s porezom kako je uneseno, porezna stopa nepoznata"
+
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+msgid "{storeCount, plural, one {Show # Store} other {Show all # Stores}}"
+msgstr "{storeCount, plural, one {Prikaži # trgovinu} few {Prikaži sve # trgovine} other {Prikaži svih # trgovina}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Availability</0>."
@@ -11827,6 +11863,10 @@ msgstr "Nove vrijednosti svojstava za dodavanje:"
 #~ msgid "Check {code}"
 #~ msgstr "Provjeri {code}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stock defaults"
+msgstr "Zadane postavke zaliha"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -12486,6 +12526,10 @@ msgstr "Dodaj tržište"
 msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
 msgstr "Porez koristi stopu svakog odredišta. Ne provjerava se na koje tržište web-trgovina šalje kupce, kao ni košarice, promocije i dostava."
 
+#: src/app/routes/_authenticated/_stores/components/store-selling-in.tsx
+msgid "Add country / storefront"
+msgstr "Dodaj zemlju / web-trgovinu"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Odaberite način plaćanja"
@@ -12506,7 +12550,6 @@ msgstr "Za ove izmjene nije potrebno plaćanje ili povrat."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default Market"
 msgstr "Zadano tržište"
@@ -12821,6 +12864,7 @@ msgstr "Poruka greške"
 #~ msgstr "Dodaj razinu zaliha za drugu lokaciju"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No Stores found."
@@ -13316,6 +13360,7 @@ msgstr "Porezna osnovica"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -13406,6 +13451,8 @@ msgstr "Aplikacije koje koriste obrisani API ključ gube pristup."
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/common/owner/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
+#: src/app/routes/_authenticated/components/store-overview-table.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/components/shared/store-selector.tsx

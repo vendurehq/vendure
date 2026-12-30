@@ -1,27 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import { canPickHomeStore, getFindingLink, resolveHomeScope } from './home-store.js';
+import { canShowHomeStoreTable, getFindingLink, resolveHomeScope } from './home-store.js';
 
 const allStores = { global: true, storeIds: [], sellerIds: [] };
 const twoStores = { global: false, storeIds: ['1', '2'], sellerIds: [] };
+const scope = { kind: 'GLOBAL' as const };
 
-describe('canPickHomeStore', () => {
-    it('offers the Store select to an administrator with a global role assignment', () => {
-        expect(canPickHomeStore({ coverage: allStores, storeCount: 2 })).toBe(true);
+describe('canShowHomeStoreTable', () => {
+    it('lists the Stores for an administrator with a global role assignment', () => {
+        expect(canShowHomeStoreTable({ scope, coverage: allStores, storeCount: 2 })).toBe(true);
     });
 
-    it('offers it to an administrator of several Stores', () => {
-        expect(canPickHomeStore({ coverage: twoStores, storeCount: 2 })).toBe(true);
+    it('lists them for an administrator of several Stores', () => {
+        expect(canShowHomeStoreTable({ scope, coverage: twoStores, storeCount: 2 })).toBe(true);
     });
 
     it('offers nothing to the administrator of one Store', () => {
         expect(
-            canPickHomeStore({ coverage: { global: false, storeIds: ['1'], sellerIds: [] }, storeCount: 1 }),
+            canShowHomeStoreTable({
+                scope,
+                coverage: { global: false, storeIds: ['1'], sellerIds: [] },
+                storeCount: 1,
+            }),
         ).toBe(false);
     });
 
     it('offers nothing to the superadmin of an installation with one Store', () => {
-        expect(canPickHomeStore({ coverage: allStores, storeCount: 1 })).toBe(false);
+        expect(canShowHomeStoreTable({ scope, coverage: allStores, storeCount: 1 })).toBe(false);
+    });
+
+    it('offers nothing in a Seller scope, where Home shows the orders of the Seller', () => {
+        expect(
+            canShowHomeStoreTable({
+                scope: { kind: 'SELLER', sellerId: '5' },
+                coverage: allStores,
+                storeCount: 2,
+            }),
+        ).toBe(false);
     });
 });
 
@@ -51,8 +66,9 @@ describe('resolveHomeScope', () => {
         expect(resolve({})).toBeUndefined();
     });
 
-    it("works in the Dashboard's Seller scope without a pick", () => {
+    it("works in the Dashboard's Seller scope, also with a Store in the link", () => {
         expect(resolve({ scope: { kind: 'SELLER', sellerId: '5' } })).toBeUndefined();
+        expect(resolve({ scope: { kind: 'SELLER', sellerId: '5' }, pickedStoreId: '2' })).toBeUndefined();
     });
 
     it('keeps the global scope of an installation with one Store', () => {
