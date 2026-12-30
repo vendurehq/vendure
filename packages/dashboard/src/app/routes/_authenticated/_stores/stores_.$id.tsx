@@ -26,6 +26,7 @@ import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
+import { useHasOnlyStore } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -68,13 +69,18 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
         queryDocument: storeDetailDocument,
         breadcrumb(isNew, entity) {
             return [
-                { path: '/stores', label: <Trans>Stores</Trans> },
+                { path: '/stores', label: <StoresCrumb /> },
                 isNew ? <Trans>New Store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
             ];
         },
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** Named like the entry of the sidebar */
+function StoresCrumb() {
+    return useHasOnlyStore() ? <Trans>Store</Trans> : <Trans>Stores</Trans>;
+}
 
 // On a phone the action bar shows only the primary action, and /stores opens a sole Store
 // again, so the way back to the list moves into the page menu.

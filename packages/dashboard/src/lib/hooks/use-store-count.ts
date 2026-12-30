@@ -10,3 +10,9 @@ export function useStoreCount(): number {
     const { stores } = useScope();
     return useRememberedTotal('stores', stores.isLoading ? undefined : stores.totalItems) ?? 0;
 }
+
+/** Whether the administrator covers one Store, whose page `/stores` then opens. */
+export function useHasOnlyStore(): boolean {
+    const { scope } = useScope();
+    return useStoreCount() === 1 && scope?.kind !== 'SELLER';
+}

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
 vi.mock('@/vdb/graphql/scope.graphql.js', () => ({ scopeSummaryDocument: 'summary' }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: mocks.scope }) }));
-vi.mock('@/vdb/hooks/use-store-count.js', () => ({ useStoreCount: () => mocks.storeCount }));
+vi.mock('@/vdb/hooks/use-store-count.js', () => ({ useHasOnlyStore: () => mocks.storeCount === 1 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => {
     const allow = () => true;
     const deny = () => false;
@@ -140,7 +140,7 @@ describe('useShopNavMenu', () => {
     });
 
     it('leaves nothing out for the staff of a Seller', async () => {
-        mocks.scope = { kind: 'SELLER' };
+        Object.assign(mocks, { scope: { kind: 'SELLER' }, storeCount: 0 });
         expect(await visit()).toEqual([FULL]);
         expect(mocks.query).not.toHaveBeenCalled();
     });

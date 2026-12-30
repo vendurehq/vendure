@@ -13,7 +13,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { scopeSummaryDocument } from '@/vdb/graphql/scope.graphql.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
+import { useHasOnlyStore } from '@/vdb/hooks/use-store-count.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
@@ -60,13 +60,12 @@ function useUnusedNavEntryIds(): string[] {
  * read the resolved menu itself, so a page left out here still opens with them and with its URL.
  */
 export function useShopNavMenu(resolved: Array<NavMenuSection | NavMenuItem>) {
-    const { scope } = useScope();
     const unusedIds = useUnusedNavEntryIds();
-    const hasOneStore = useStoreCount() === 1 && scope?.kind !== 'SELLER';
+    const hasOnlyStore = useHasOnlyStore();
     return React.useMemo(() => {
         const used = withoutUnusedNavEntries(resolved, unusedIds);
-        return hasOneStore ? used.map(nameOnlyStore) : used;
-    }, [resolved, unusedIds, hasOneStore]);
+        return hasOnlyStore ? used.map(nameOnlyStore) : used;
+    }, [resolved, unusedIds, hasOnlyStore]);
 }
 
 /** `/stores` opens the page of the only Store */
