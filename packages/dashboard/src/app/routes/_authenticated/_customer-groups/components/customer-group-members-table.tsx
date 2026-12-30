@@ -7,6 +7,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { buildCustomerSearchFilter } from '@/vdb/utils/customer-search.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -108,14 +109,7 @@ export function CustomerGroupMembersTable({
                     setFilters(filters);
                 }}
                 searchPlaceholder={t`Search customers...`}
-                onSearchTermChange={searchTerm => {
-                    return {
-                        _or: [
-                            { lastName: { contains: searchTerm } },
-                            { emailAddress: { contains: searchTerm } },
-                        ],
-                    };
-                }}
+                onSearchTermChange={searchTerm => buildCustomerSearchFilter(searchTerm)}
                 additionalColumns={{
                     name: {
                         header: 'Name',

@@ -15,6 +15,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { type CreateCustomerInput } from '@/vdb/graphql/common-operations.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { buildCustomerSearchFilter } from '@/vdb/utils/customer-search.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -81,14 +82,7 @@ function CustomerSearch({ onSelect }: Readonly<{ onSelect: (value: Customer) => 
             api.query(customersDocument, {
                 options: {
                     sort: { lastName: 'ASC' },
-                    filter: debouncedSearchTerm
-                        ? {
-                              firstName: { contains: debouncedSearchTerm },
-                              lastName: { contains: debouncedSearchTerm },
-                              emailAddress: { contains: debouncedSearchTerm },
-                          }
-                        : undefined,
-                    filterOperator: debouncedSearchTerm ? 'OR' : undefined,
+                    filter: debouncedSearchTerm ? buildCustomerSearchFilter(debouncedSearchTerm) : undefined,
                 },
             }),
     });

@@ -5,6 +5,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { NoCustomersIllustration } from '@/vdb/components/ui/illustrations.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { buildCustomerSearchFilter } from '@/vdb/utils/customer-search.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
@@ -26,17 +27,7 @@ function CustomerListPage() {
             emptyStateIllustration={<NoCustomersIllustration />}
             listQuery={customerListDocument}
             searchPlaceholder={t`Search customers...`}
-            onSearchTermChange={searchTerm => {
-                return searchTerm
-                    ? {
-                          _or: [
-                              { lastName: { contains: searchTerm } },
-                              { emailAddress: { contains: searchTerm } },
-                              { phoneNumber: { contains: searchTerm } },
-                          ],
-                      }
-                    : {};
-            }}
+            onSearchTermChange={searchTerm => buildCustomerSearchFilter(searchTerm)}
             route={Route}
             customizeColumns={{
                 user: {
