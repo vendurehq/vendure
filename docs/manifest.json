@@ -2612,7 +2612,7 @@
                   "title": "FulfillmentProcess",
                   "slug": "fulfillment-process",
                   "file": "docs/reference/typescript-api/fulfillment/fulfillment-process.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-30T06:42:07Z"
                 },
                 {
                   "title": "FulfillmentState",
@@ -4150,7 +4150,7 @@
                   "title": "BuyerTargetStrategy",
                   "slug": "buyer-target-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-target-strategy.mdx",
-                  "lastModified": "2026-12-28T10:26:59Z"
+                  "lastModified": "2026-12-30T06:42:07Z"
                 },
                 {
                   "title": "BuyerVisibilityStrategy",
@@ -4778,7 +4778,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-29T19:29:14Z"
+                  "lastModified": "2026-12-30T06:42:07Z"
                 },
                 {
                   "title": "OrderTestingService",
