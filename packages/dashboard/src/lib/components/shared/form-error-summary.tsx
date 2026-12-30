@@ -58,7 +58,8 @@ function humanizeFieldName(name: string, values: Record<string, any> | undefined
         return languageCode ? `${label} (${languageCode})` : label;
     }
     // A field which picks a record holds its id. The id in the name of a custom field can be its own.
-    const path = name.startsWith('customFields.') ? name : name.replace(/(?<=[a-z0-9])Id$/, '');
+    const isCustomField = name.split('.').includes('customFields');
+    const path = isCustomField ? name : name.replace(/(?<=[a-z0-9])Id$/, '');
     return (
         path
             .split('.')
