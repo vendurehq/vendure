@@ -99,6 +99,9 @@ export class StockMovementService {
      * must be one which the context reads, and needs `UpdateListing`. The Seller need not own the
      * ProductVariant: it sells its own stock of a shared one.
      *
+     * The offers of the Seller in all Stores sell the same stock. So only the Seller can set it, or
+     * a user with a global `UpdateStockLocation` permission, but not an Administrator of the Store.
+     *
      * @since 4.0.0
      */
     async setListingStock(

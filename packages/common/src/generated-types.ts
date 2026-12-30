@@ -3994,8 +3994,9 @@ export type Mutation = {
   setListingStatus: Listing;
   /**
    * Set the stock on hand of a Seller's offer, at a StockLocation of the Seller. The Seller does not
-   * need to own the ProductVariant. The offers of the Seller in all Stores sell the same stock. Needs
-   * UpdateListing in the Listing's Store, or for a Seller its own Listing. Since 4.0.0
+   * need to own the ProductVariant. The offers of the Seller in all Stores sell the same stock, so a
+   * Store cannot set it. Needs UpdateListing for the Seller, or global UpdateListing and
+   * UpdateStockLocation. Since 4.0.0
    */
   setListingStock: Listing;
   setOrderCustomFields?: Maybe<Order>;

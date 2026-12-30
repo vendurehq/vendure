@@ -205,7 +205,7 @@ import {
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
-import { findSellerOrdersOfLines } from '../helpers/utils/seller-order-parts';
+import { findAggregateLineIds, findSellerOrdersOfLines } from '../helpers/utils/seller-order-parts';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { CountryService } from './country.service';
@@ -2325,7 +2325,8 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * Cancels the same units on the aggregate Order, so that it shows what the customer still gets.
-     * They have no stock there. The Payments are not touched.
+     * Only an Order split before `OrderLine.aggregateLineId` was added has stock there. The Payments
+     * are not touched.
      */
     private async cancelLinesOfAggregateOrder(
         ctx: RequestContext,
@@ -2340,10 +2341,11 @@ export class OrderService implements OnApplicationBootstrap {
         await this.lockOrders(found.ctx, [found.order.id]);
         const order = await this.getOrderOrThrow(found.ctx, found.order.id, CANCELLATION_ORDER_RELATIONS);
         const remaining = new Map(order.lines.map(line => [String(line.id), line.quantity]));
+        const aggregateLineIds = await findAggregateLineIds(ctx, this.connection, sellerOrder);
         const cancelled: OrderLineInput[] = [];
         for (const { orderLineId, quantity } of input.lines ??
             sellerLines.map(line => ({ orderLineId: line.id, quantity: line.quantity }))) {
-            const id = sellerLines.find(line => idsAreEqual(line.id, orderLineId))?.aggregateLineId;
+            const id = aggregateLineIds.get(String(orderLineId));
             const available = id == null ? 0 : (remaining.get(String(id)) ?? 0);
             if (id != null && 0 < Math.min(quantity, available)) {
                 cancelled.push({ orderLineId: id, quantity: Math.min(quantity, available) });

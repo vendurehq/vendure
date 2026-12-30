@@ -45,6 +45,7 @@ import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
 import { toPaymentMetadata, withoutCoreAmounts } from '../helpers/utils/order-overpayment';
 import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
+import { findAggregateLineIds } from '../helpers/utils/seller-order-parts';
 
 import { PaymentMethodService } from './payment-method.service';
 
@@ -867,7 +868,7 @@ export class PaymentService {
             );
             payment.refunds = [...(payment.refunds ?? []), refund];
             if (isFirst) {
-                await this.copyRefundLines(ctx, sellerRefund, refund);
+                await this.copyRefundLines(ctx, sellerOrder, sellerRefund, refund);
                 isFirst = false;
             }
             if (sellerRefund.state !== 'Pending') {
@@ -877,16 +878,22 @@ export class PaymentService {
     }
 
     /** Gives the Refund on the aggregate Order the lines which the refunded lines are copies of. */
-    private async copyRefundLines(ctx: RequestContext, from: Refund, to: Refund): Promise<void> {
+    private async copyRefundLines(
+        ctx: RequestContext,
+        sellerOrder: Order,
+        from: Refund,
+        to: Refund,
+    ): Promise<void> {
         const refundLines = await this.connection.getRepository(ctx, RefundLine).find({
             where: { refund: { id: from.id } },
-            relations: { orderLine: true },
         });
-        for (const { orderLine, quantity } of refundLines) {
-            if (orderLine.aggregateLineId != null) {
+        const aggregateLineIds = await findAggregateLineIds(ctx, this.connection, sellerOrder);
+        for (const { orderLineId, quantity } of refundLines) {
+            const aggregateLineId = aggregateLineIds.get(String(orderLineId));
+            if (aggregateLineId != null) {
                 await this.connection
                     .getRepository(ctx, RefundLine)
-                    .save(new RefundLine({ refund: to, orderLineId: orderLine.aggregateLineId, quantity }));
+                    .save(new RefundLine({ refund: to, orderLineId: aggregateLineId, quantity }));
             }
         }
     }

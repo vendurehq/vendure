@@ -65,7 +65,7 @@ The `offerableProductVariants` query of the Admin API lists the variants a Selle
 
 ### Stock of the offers
 
-Each Seller sells its own stock, from its own StockLocations. The `setListingStock` mutation sets the stock of an offer, also of a variant which the Seller does not own. It needs `UpdateListing`. `Listing.stockLevels` reads the stock. In the Dashboard, the Seller sets it on the Listings page.
+Each Seller sells its own stock, from its own StockLocations. The `setListingStock` mutation sets the stock of an offer, also of a variant which the Seller does not own. It needs `UpdateListing`. An Administrator of a Store cannot set it, because the offers of the Seller in all Stores sell the same stock. `Listing.stockLevels` reads the stock. In the Dashboard, the Seller sets it on the Listings page.
 
 ```graphql title="Admin API"
 mutation {

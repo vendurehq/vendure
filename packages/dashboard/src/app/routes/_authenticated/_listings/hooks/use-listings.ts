@@ -78,7 +78,7 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
 
 export function useListings() {
     const { scope } = useScope();
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, hasGlobalPermissions } = usePermissions();
     const queryClient = useQueryClient();
     const { t } = useLingui();
     const severalStores = useStoreCount() > 1;
@@ -133,7 +133,10 @@ export function useListings() {
         setNewDialogOpen,
         stores: stores.data?.listingStores ?? [],
         isLoadingStores: stores.isLoading,
-        canSetStock: hasPermissions(['UpdateListing']),
+        // The stock is the Seller's own, for its offers in every Store, so a Store cannot set it
+        canSetStock:
+            hasPermissions(['UpdateListing']) &&
+            (mode.isSellerScope || hasGlobalPermissions(['UpdateStockLocation'])),
         pendingOnly: mode.showPendingPreset && pendingOnly,
         setPendingOnly,
         togglePendingOnly,

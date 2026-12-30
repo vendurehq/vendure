@@ -79,8 +79,8 @@ function ListingStockForm({ listing, onClose }: Readonly<{ listing: ListingRow; 
     const [values, setValues] = useState<Record<string, string>>({});
     const levels = listing.stockLevels ?? [];
 
-    // In a Seller scope these are the locations of the Seller. A Store's administrator sees only
-    // the locations at which the offer has stock.
+    // In a Seller scope these are the locations of the Seller. A global administrator sees those of
+    // all owners, so only the ones at which the offer has stock are shown.
     const { data, isLoading } = useQuery({
         queryKey: ['listingStockLocations', listing.sellerId],
         queryFn: () => scopedApi.query(listingStockLocationsDocument),

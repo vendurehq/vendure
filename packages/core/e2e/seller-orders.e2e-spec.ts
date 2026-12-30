@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { mergeConfig, Order, StockLevel, TransactionalConnection } from '@vendure/core';
+import { mergeConfig, Order, OrderLine, StockLevel, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
@@ -385,6 +385,28 @@ describe('Seller Orders and their aggregate Order', () => {
             });
         });
 
+        // As in v3, which has no link between the lines of the Orders
+        it('follows the seller Order of an Order which was split before the lines were linked', async () => {
+            const order = await placeOrder({ own: 1, bob: 2, alice: 1 });
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .createQueryBuilder()
+                .update()
+                .set({ aggregateLineId: null })
+                .execute();
+            const [line] = order.bob.lines;
+            const lines = [{ orderLineId: line.id, quantity: 1 }];
+            await cancel({ orderId: order.bob.id, lines });
+            await refund({ paymentId: order.bob.payments[0].id, amount: line.linePriceWithTax / 2, lines });
+
+            const after = await loadOrder(order.id);
+            expect([after.own, after.bobsLine, after.alice.lines[0]].map(l => l.quantity)).toEqual([1, 1, 1]);
+            expect(after.payments[0].refunds.map((r: any) => r.lines)).toEqual([
+                [{ orderLineId: order.bobsLine.id, quantity: 1 }],
+            ]);
+        });
+
         it('does not refund more on a seller Order than is left of the payment of the customer', async () => {
             const order = await placeOrder({ own: 1, bob: 2 });
             await refund({ paymentId: order.payments[0].id, amount: order.totalWithTax });
@@ -454,6 +476,41 @@ describe('Seller Orders and their aggregate Order', () => {
                 ),
             );
             await admin(SET_STOCK, { input: { id: offer.id, stockOnHand: 100 } });
+        });
+
+        // The Seller sells the same stock in every Store
+        it('does not let an Administrator of the Store set the stock', async () => {
+            const { stores } = await admin(`{ stores { items { id } } }`);
+            const { createRole } = await admin(
+                `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
+                {
+                    input: {
+                        code: 'store-stock',
+                        description: 'store-stock',
+                        permissions: ['ReadCatalog', 'UpdateListing', 'UpdateStockLocation'],
+                    },
+                },
+            );
+            await admin(
+                `mutation ($input: CreateAdministratorInput!) { createAdministrator(input: $input) { id } }`,
+                {
+                    input: {
+                        firstName: 'Store',
+                        lastName: 'Admin',
+                        emailAddress: 'store@example.com',
+                        password: 'test',
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: stores.items[0].id } },
+                        ],
+                    },
+                },
+            );
+            await adminClient.asUserWithCredentials('store@example.com', 'test');
+            const { listings } = await admin(LISTINGS);
+            const offer = listings.items.find((listing: any) => listing.sellerId === bobId);
+            await expect(admin(SET_STOCK, { input: { id: offer.id, stockOnHand: 7 } })).rejects.toThrow(
+                'not currently authorized',
+            );
         });
 
         it('finds the variants and Stores which it can offer', async () => {
