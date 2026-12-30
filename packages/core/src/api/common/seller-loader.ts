@@ -1,21 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Seller } from '../../entity/seller/seller.entity';
 import { EntityLoaderService } from '../../service/helpers/entity-loader/entity-loader.service';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { SellerService } from '../../service/services/seller.service';
 
 import { RequestContext } from './request-context';
 
 /**
- * Loads the Seller of a line, an offer or a shipping method, for the `seller` field next to its
- * `sellerId`. The Sellers of one request are loaded in one query. It checks no permission: whoever
- * reads the line, the offer or the method may know who sells it.
+ * Loads the Seller for a `seller` field next to a `sellerId`.
+ *
+ * The Shop API names the Seller of anything the buyer can see, so the Sellers of one request are
+ * loaded in one query. The Admin API applies the same check as `Order.seller`: the Seller is
+ * `undefined` if the administrator may not see it. It is checked once for each Seller in a request.
  */
 @Injectable()
 export class SellerLoader {
     constructor(
         private entityLoader: EntityLoaderService,
+        private requestContextCache: RequestContextCacheService,
+        private sellerService: SellerService,
         private translator: TranslatorService,
     ) {}
 
@@ -23,9 +29,12 @@ export class SellerLoader {
         if (sellerId == null) {
             return undefined;
         }
-        const seller = await this.entityLoader
-            .byId(ctx, Seller, { relations: { translations: true } })
-            .load(sellerId);
+        if (ctx.apiType !== 'shop') {
+            return this.requestContextCache.get(ctx, `SellerLoader:${sellerId}`, () =>
+                this.sellerService.findOne(ctx, sellerId, { includeListedStores: true }),
+            );
+        }
+        const seller = await this.entityLoader.byId(ctx, Seller).load(sellerId);
         return seller && this.translator.translate(seller, ctx);
     }
 }

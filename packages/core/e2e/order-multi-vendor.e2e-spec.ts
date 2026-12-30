@@ -748,6 +748,20 @@ describe('Multi-vendor orders', () => {
             );
             orderResultGuard.assertSuccess(setMixedShipping);
 
+            // The shop's own line and method have no Seller
+            const mixedSellers = await shopClient.query(shopSellersDocument);
+            expect(mixedSellers.activeOrder?.lines).toContainEqual({ sellerId: null, seller: null });
+            expect(mixedSellers.eligibleShippingMethods.find(m => m.code === 'standard-shipping')).toEqual({
+                code: 'standard-shipping',
+                sellerId: null,
+                seller: null,
+            });
+            const { order: mixedOrder } = await adminClient.query(shippingLineSellersDocument, {
+                id: setMixedShipping.id,
+            });
+            expect(mixedOrder?.shippingLines).toHaveLength(2);
+            expect(mixedOrder?.shippingLines).toContainEqual({ sellerId: null, seller: null });
+
             const { transitionOrderToState: mixedPayment } = await shopClient.query(
                 transitionToStateDocument,
                 {
