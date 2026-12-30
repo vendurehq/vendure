@@ -1,4 +1,5 @@
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import type { ReactNode } from 'react';
 
 import { type SettingsRecord, type SettingsPageStore, useSettingsPageStore } from './settings-page-store.js';
@@ -22,6 +23,12 @@ export function SettingsPageStoreScope({
     children,
 }: Readonly<SettingsPageStoreScopeProps>) {
     const { pageScope, ...settingsPageStore } = useSettingsPageStore(record, pickedStoreId);
-    // The provider stays without a scope too, so that picking a Store keeps what the form holds
-    return <LocalScopeProvider scope={pageScope}>{children(settingsPageStore)}</LocalScopeProvider>;
+    const { setScope } = useScope();
+    // The provider stays without a scope too, so that picking a Store keeps what the form holds.
+    // The page then works in the Dashboard's scope, and a change of scope changes that one.
+    return (
+        <LocalScopeProvider scope={pageScope} onScopeChange={pageScope ? undefined : setScope}>
+            {children(settingsPageStore)}
+        </LocalScopeProvider>
+    );
 }

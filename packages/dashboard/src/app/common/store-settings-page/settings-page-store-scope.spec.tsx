@@ -13,11 +13,15 @@ const mocks = vi.hoisted(() => ({
     scope: { kind: 'STORE', storeId: '2' } as unknown,
     // The scope of the LocalScopeProvider around the page
     providerScope: 'no LocalScopeProvider' as unknown,
+    onScopeChange: undefined as unknown,
+    // Changes the Dashboard's scope
+    setScope: () => {},
 }));
 
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: mocks.scope,
+        setScope: mocks.setScope,
         canUseGlobal: mocks.canUseGlobal,
         coverage: {
             global: mocks.global.length > 0,
@@ -34,9 +38,10 @@ vi.mock('@/vdb/hooks/use-auth.js', () => ({
     }),
 }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
-    LocalScopeProvider: ({ scope, children }: { scope?: unknown; children: unknown }) => {
-        mocks.providerScope = scope;
-        return children;
+    LocalScopeProvider: (props: { scope?: unknown; onScopeChange?: unknown; children: unknown }) => {
+        mocks.providerScope = props.scope;
+        mocks.onScopeChange = props.onScopeChange;
+        return props.children;
     },
 }));
 
@@ -74,6 +79,8 @@ describe('SettingsPageStoreScope', () => {
     it("runs the page of an administrator of all Stores in the global scope, in the Dashboard's Store", () => {
         expect(render()).toEqual({ needsStore: true, picksStore: true, storeId: '2' });
         expect(mocks.providerScope).toEqual({ kind: 'GLOBAL' });
+        // The scope of the page is fixed
+        expect(mocks.onScopeChange).toBeUndefined();
     });
 
     it('uses the Store picked on the page', () => {
@@ -93,6 +100,8 @@ describe('SettingsPageStoreScope', () => {
         expect(render()?.storeId).toBe('2');
         // The provider stays, so that picking a Store keeps what the form holds
         expect(mocks.providerScope).toBeUndefined();
+        // "Pick a Store to edit it" at a custom field changes the Dashboard's scope
+        expect(mocks.onScopeChange).toBe(mocks.setScope);
     });
 
     it("keeps an administrator without a global role assignment in the Dashboard's scope for a Store they don't cover", () => {
