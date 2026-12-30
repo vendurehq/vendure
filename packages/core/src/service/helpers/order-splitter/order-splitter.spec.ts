@@ -18,6 +18,7 @@ describe('OrderSplitter', () => {
         return {
             getRepository: () => ({
                 save: async (entity: any) => save(entity),
+                findOne: async () => null,
                 createQueryBuilder: () => ({
                     relation: () => ({ of: () => ({ add: async () => undefined }) }),
                 }),
