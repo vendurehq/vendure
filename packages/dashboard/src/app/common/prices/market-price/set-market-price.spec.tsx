@@ -412,6 +412,21 @@ describe('SetMarketPrice', () => {
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
     });
 
+    it('reads the numbers of the shop again for the sidebar when it creates the first price list', async () => {
+        mutate.mockImplementation(async document =>
+            operation(document) === 'CreatePriceList'
+                ? { createPriceList: { id: 'new' } }
+                : { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } },
+        );
+        client.setQueryData(['scopeSummary', 'GLOBAL'], { priceListCount: 0 });
+        await open();
+        await type('109');
+        expect(client.getQueryState(['scopeSummary', 'GLOBAL'])?.isInvalidated).toBe(false);
+        await save();
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
+        expect(client.getQueryState(['scopeSummary', 'GLOBAL'])?.isInvalidated).toBe(true);
+    });
+
     it('uses the list that a concurrent first save created, and asks for a second save', async () => {
         mutate.mockImplementation(async document => {
             if (operation(document) === 'CreatePriceList') {
