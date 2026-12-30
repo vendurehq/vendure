@@ -8,8 +8,9 @@ const search = (page: Page) => page.getByRole('textbox', { name: 'Search Stores 
 export async function openWorkingAs(page: Page) {
     await workingAs(page).getByRole('button').first().click();
     await expect(search(page)).toBeVisible();
-    // Wait for the opening animation, so that screenshots show the menu fully opaque
-    await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
+    // Wait for the opening animation, so that screenshots show the menu fully opaque. Another menu can
+    // still be closing.
+    await expect(page.getByRole('menu').filter({ has: search(page) })).toHaveCSS('opacity', '1');
 }
 
 /** Picks the Store or Seller to work in, by its name. */
