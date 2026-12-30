@@ -44,7 +44,7 @@ function humanizeSegment(segment: string): string {
 
 /**
  * Turns a dotted error path into a readable label, e.g. "customFields.myField" -> "My Field",
- * "stockLevels.0.stockOnHand" -> "Stock Levels › #1 › Stock On Hand", and
+ * "stockLevels.0.stockOnHand" -> "Stock Levels › #1 › Stock On Hand", "storeId" -> "Store", and
  * "translations.1.name" -> "Name (de)", using the row's language code.
  *
  * The label is derived from the path, so it is not translated and does not use the
@@ -57,8 +57,10 @@ function humanizeFieldName(name: string, values: Record<string, any> | undefined
         const label = humanizeFieldName(translation[2], undefined);
         return languageCode ? `${label} (${languageCode})` : label;
     }
+    // A field which picks a record holds its id. The id in the name of a custom field can be its own.
+    const path = name.startsWith('customFields.') ? name : name.replace(/(?<=[a-z0-9])Id$/, '');
     return (
-        name
+        path
             .split('.')
             // The "customFields" wrapper segment is noise on every custom field.
             .filter(segment => segment !== 'customFields')
