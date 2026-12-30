@@ -26,8 +26,8 @@ export const marketItemFragment = graphql(`
 
 export const marketListQuery = graphql(
     `
-        query MarketList($storeId: ID, $options: MarketListOptions) {
-            markets(storeId: $storeId, options: $options) {
+        query MarketList($allStores: Boolean, $options: MarketListOptions) {
+            markets(allStores: $allStores, options: $options) {
                 items {
                     ...MarketItem
                 }
@@ -37,6 +37,19 @@ export const marketListQuery = graphql(
     `,
     [marketItemFragment],
 );
+
+export const marketTotalsOfStoresDocument = graphql(`
+    query MarketTotalsOfStores($stores: StoreListOptions, $markets: MarketListOptions) {
+        stores(options: $stores) {
+            items {
+                id
+                markets(options: $markets) {
+                    totalItems
+                }
+            }
+        }
+    }
+`);
 
 export const marketDetailDocument = graphql(
     `

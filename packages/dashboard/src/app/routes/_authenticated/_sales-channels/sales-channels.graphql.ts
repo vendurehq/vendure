@@ -19,8 +19,8 @@ export const salesChannelItemFragment = graphql(`
 
 export const salesChannelListQuery = graphql(
     `
-        query SalesChannelList($storeId: ID, $options: SalesChannelListOptions) {
-            salesChannels(storeId: $storeId, options: $options) {
+        query SalesChannelList($allStores: Boolean, $options: SalesChannelListOptions) {
+            salesChannels(allStores: $allStores, options: $options) {
                 items {
                     ...SalesChannelItem
                 }
@@ -30,6 +30,19 @@ export const salesChannelListQuery = graphql(
     `,
     [salesChannelItemFragment],
 );
+
+export const salesChannelTotalsOfStoresDocument = graphql(`
+    query SalesChannelTotalsOfStores($stores: StoreListOptions, $salesChannels: SalesChannelListOptions) {
+        stores(options: $stores) {
+            items {
+                id
+                salesChannels(options: $salesChannels) {
+                    totalItems
+                }
+            }
+        }
+    }
+`);
 
 export const salesChannelDetailDocument = graphql(
     `

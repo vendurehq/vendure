@@ -9,6 +9,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
 import { withDefaultLanguage } from '../../../../common/language-codes.js';
+import { useNewRecordStore } from '../../../../common/store-settings-page/settings-page-store-field.js';
+import type { SettingsPageStore } from '../../../../common/store-settings-page/settings-page-store.js';
 import {
     addToMarketAssortmentDocument,
     createMarketDocument,
@@ -21,9 +23,13 @@ export const MARKET_DETAIL_PAGE_ID = 'market-detail';
 
 /**
  * The form, the mutations and the permission checks of the Market detail page. A new Market is
- * created in the Store given by `storeId`, or in the active Store.
+ * created in the Store of the page, or in the active Store.
  */
-export function useMarketDetail(id: string, storeId: string | undefined, variantId?: string) {
+export function useMarketDetail(
+    id: string,
+    { storeId, needsStore }: Pick<SettingsPageStore, 'storeId' | 'needsStore'>,
+    variantId?: string,
+) {
     const navigate = useNavigate();
     const { t } = useLingui();
     const { refresh } = useScope();
@@ -32,6 +38,10 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
     const { hasPermissions } = usePermissions();
     const creatingNewEntity = id === NEW_ENTITY_PATH;
     const required = { message: t`This field is required` };
+    const requiredChoice = z
+        .string()
+        .nullish()
+        .refine(value => !!value, required);
 
     const detail = useDetailPage({
         pageId: MARKET_DETAIL_PAGE_ID,
@@ -53,7 +63,7 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
             customFields: entity.customFields,
         }),
         // A non-nullable enum would otherwise preselect the first currency there is
-        setValuesForCreate: () => ({ currencyCode: null as any }),
+        setValuesForCreate: () => ({ currencyCode: null as any, storeId }),
         transformCreateInput: input => ({
             ...input,
             storeId,
@@ -80,10 +90,8 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
                 code: z.string().min(1, required),
                 ...(creatingNewEntity
                     ? {
-                          currencyCode: z
-                              .string()
-                              .nullish()
-                              .refine(value => !!value, required),
+                          ...(needsStore ? { storeId: requiredChoice } : {}),
+                          currencyCode: requiredChoice,
                       }
                     : {}),
             }),
@@ -109,6 +117,12 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
                 description: err instanceof Error ? err.message : undefined,
             });
         },
+    });
+
+    useNewRecordStore(detail.form, {
+        isNew: creatingNewEntity,
+        storeId,
+        storeFields: { stockLocationIds: [] },
     });
 
     const marketId = detail.entity?.id;

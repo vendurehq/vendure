@@ -12,7 +12,7 @@ export interface SettingsPageStoreScopeProps {
 }
 
 /**
- * Gives a Markets or SalesChannels page the Store it shows, and runs the page in the scope of
+ * Gives the page of a Market or SalesChannel the Store of a new one, and runs the page in the scope of
  * `getSettingsPageScope`. The Store is resolved out here, so the Store of the Dashboard's scope is
  * the default.
  */
@@ -22,6 +22,6 @@ export function SettingsPageStoreScope({
     children,
 }: Readonly<SettingsPageStoreScopeProps>) {
     const { pageScope, ...settingsPageStore } = useSettingsPageStore(record, pickedStoreId);
-    const page = children(settingsPageStore);
-    return pageScope ? <LocalScopeProvider scope={pageScope}>{page}</LocalScopeProvider> : page;
+    // The provider stays without a scope too, so that picking a Store keeps what the form holds
+    return <LocalScopeProvider scope={pageScope}>{children(settingsPageStore)}</LocalScopeProvider>;
 }

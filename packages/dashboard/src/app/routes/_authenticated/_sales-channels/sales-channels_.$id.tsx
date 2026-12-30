@@ -16,6 +16,7 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -27,8 +28,8 @@ import { validateSetupSearch } from '../../../common/market-setup/market-setup.j
 import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreField } from '../../../common/store-settings-page/settings-page-store-field.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
-import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
@@ -100,6 +101,7 @@ function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore:
     const params = Route.useParams();
     const search = Route.useSearch();
     const { variantId } = search;
+    const severalStores = useStoreCount() > 1;
     const { t } = useLingui();
     const {
         form,
@@ -112,7 +114,7 @@ function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore:
         marketOptions,
         canUpdate,
         assortmentLists,
-    } = useSalesChannelDetail(params.id, settingsPageStore.storeId, variantId);
+    } = useSalesChannelDetail(params.id, settingsPageStore, variantId);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -136,6 +138,9 @@ function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore:
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
+                        {creatingNewEntity && settingsPageStore.picksStore ? (
+                            <SettingsPageStoreField form={form} />
+                        ) : null}
                         <FormFieldWrapper
                             control={form.control}
                             name="code"
@@ -228,13 +233,15 @@ function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore:
                             render={({ field }) => (
                                 <StockLocationMultiSelector
                                     storeId={storeId}
+                                    disabled={!storeId}
                                     value={field.value}
                                     onChange={field.onChange}
                                 />
                             )}
                         />
                     </DetailFormGrid>
-                    {markets.loading || markets.fetching ? (
+                    {/* Without a Store there are no Markets to choose from yet */}
+                    {!storeId ? null : markets.loading || markets.fetching ? (
                         <LoadingState variant="spinner" label={<Trans>Loading Markets…</Trans>} />
                     ) : markets.hasMore && !markets.error ? (
                         <Button type="button" variant="outline" size="sm" onClick={markets.loadMore}>
@@ -270,16 +277,15 @@ function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore:
                     </PageBlock>
                 ) : null}
                 {creatingNewEntity && settingsPageStore.needsStore ? (
-                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
-                        <SettingsPageStorePicker value={settingsPageStore.storeId} />
-                        <ReturnToVariant variantId={variantId} />
-                    </PageBlock>
+                    variantId ? (
+                        <PageBlock column="side" blockId="store">
+                            <ReturnToVariant variantId={variantId} />
+                        </PageBlock>
+                    ) : null
                 ) : storeId ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
-                            {settingsPageStore.storeId && !settingsPageStore.needsStore ? (
-                                <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
-                            ) : null}
+                            {severalStores ? <SettingsPageStoreLabel storeId={storeId} /> : null}
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink
                                     render={

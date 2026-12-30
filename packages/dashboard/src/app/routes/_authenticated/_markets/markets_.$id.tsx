@@ -19,6 +19,7 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -29,8 +30,8 @@ import { validateSetupSearch } from '../../../common/market-setup/market-setup.j
 import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreField } from '../../../common/store-settings-page/settings-page-store-field.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
-import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
@@ -93,11 +94,15 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
     const params = Route.useParams();
     const search = Route.useSearch();
     const { variantId } = search;
+    const severalStores = useStoreCount() > 1;
     const { hasPermissions } = usePermissions();
     const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, assortment } =
-        useMarketDetail(params.id, settingsPageStore.storeId, variantId);
+        useMarketDetail(params.id, settingsPageStore, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
+    const isStoreMissing = settingsPageStore.needsStore && !settingsPageStore.storeId;
+    // The Store of a new Market which the administrator doesn't pick, as from the page of that Store
+    const fixedStoreId = settingsPageStore.needsStore ? undefined : settingsPageStore.storeId;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -119,6 +124,9 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
+                        {creatingNewEntity && settingsPageStore.picksStore ? (
+                            <SettingsPageStoreField form={form} />
+                        ) : null}
                         <FormFieldWrapper
                             control={form.control}
                             name="code"
@@ -273,6 +281,7 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                             render={({ field }) => (
                                 <StockLocationMultiSelector
                                     storeId={entity?.storeId ?? settingsPageStore.storeId}
+                                    disabled={creatingNewEntity && isStoreMissing}
                                     value={field.value}
                                     onChange={field.onChange}
                                 />
@@ -295,20 +304,20 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity &&
-                (settingsPageStore.needsStore || settingsPageStore.storeId || variantId) ? (
-                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
-                        {settingsPageStore.needsStore ? (
-                            <SettingsPageStorePicker value={settingsPageStore.storeId} />
-                        ) : settingsPageStore.storeId ? (
-                            <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
-                        ) : null}
+                {creatingNewEntity && (fixedStoreId || variantId) ? (
+                    <PageBlock
+                        column="side"
+                        blockId="store"
+                        title={fixedStoreId ? <Trans>Store</Trans> : undefined}
+                    >
+                        {fixedStoreId ? <SettingsPageStoreLabel storeId={fixedStoreId} /> : null}
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : null}
                 {entity ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
+                            {severalStores ? <SettingsPageStoreLabel storeId={entity.storeId} /> : null}
                             {hasPermissions(['ReadStore']) ? (
                                 <p className="text-foreground-secondary">
                                     <Trans>
