@@ -20,6 +20,7 @@ import {
     Separator,
     Skeleton,
     useAuth,
+    useLocalScope,
     useMutation,
     useQuery,
     useScope,
@@ -165,7 +166,14 @@ function ConsentDetails({
         ? { name: `${user.firstName} ${user.lastName}`.trim(), emailAddress: user.emailAddress }
         : undefined;
     // The grant is bound to the Store picked on this page, or to the one the administrator works in.
-    const { store } = useScope();
+    const { scope: pageScope, store, stores } = useScope();
+    // An administrator of all Stores says how far the access goes: it must not cover all Stores by default
+    const isPickedOnPage = useLocalScope()?.isCovered ?? false;
+    const mustPickStore =
+        info.toolset === 'admin' &&
+        !isPickedOnPage &&
+        pageScope?.kind === 'GLOBAL' &&
+        (stores.isLoading || stores.totalItems > 1);
 
     const redirectHost = hostnameOf(info.redirect_uri);
     const isCimdClient = info.client_id_source === 'cimd';
@@ -217,7 +225,7 @@ function ConsentDetails({
                         <Button variant="outline" disabled={isPending} onClick={onDeny}>
                             <Trans>Deny</Trans>
                         </Button>
-                        <Button disabled={isPending} onClick={onApprove}>
+                        <Button disabled={isPending || mustPickStore} onClick={onApprove}>
                             <Trans>Approve</Trans>
                         </Button>
                     </CardFooter>
@@ -279,22 +287,30 @@ function ConsentDetails({
             </div>
             {info.toolset === 'admin' ? (
                 <div className="space-y-2">
-                    <ScopeStorePicker />
-                    {store ? (
-                        <p className="text-sm text-muted-foreground">
-                            <Trans>The client will act on this store:</Trans>{' '}
-                            <span className="font-medium text-foreground">
-                                <StoreCodeLabel code={store.code} />
-                            </span>
-                        </p>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            <Trans>The client will act across all stores (global scope).</Trans>
-                        </p>
-                    )}
+                    <ScopeStorePicker isPicked={!mustPickStore} />
+                    <p className="text-sm text-muted-foreground">
+                        <AccessScope store={store} mustPickStore={mustPickStore} />
+                    </p>
                 </div>
             ) : null}
         </ConsentShell>
+    );
+}
+
+function AccessScope({ store, mustPickStore }: { store?: { code: string }; mustPickStore: boolean }) {
+    if (mustPickStore) {
+        return <Trans>Choose the Store the client may act on, or all Stores.</Trans>;
+    }
+    if (!store) {
+        return <Trans>The client will act across all stores (global scope).</Trans>;
+    }
+    return (
+        <>
+            <Trans>The client will act on this store:</Trans>{' '}
+            <span className="font-medium text-foreground">
+                <StoreCodeLabel code={store.code} />
+            </span>
+        </>
     );
 }
 

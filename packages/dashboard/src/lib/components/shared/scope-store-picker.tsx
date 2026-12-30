@@ -16,6 +16,13 @@ import { StoreSelector } from './store-selector.js';
 export interface ScopeStorePickerProps {
     /** What the picker names the picked Store, such as "Sold in" on a list of products. Defaults to "Store". */
     label?: ReactNode;
+    /**
+     * `false` shows no choice, for a page which must not start in all Stores: the administrator has to
+     * pick a Store or "All Stores" first, such as before they give access to them.
+     *
+     * @default true
+     */
+    isPicked?: boolean;
 }
 
 /**
@@ -44,7 +51,7 @@ export interface ScopeStorePickerProps {
  * @docsWeight 0
  * @since 4.0.0
  */
-export function ScopeStorePicker({ label }: Readonly<ScopeStorePickerProps>) {
+export function ScopeStorePicker({ label, isPicked = true }: Readonly<ScopeStorePickerProps>) {
     const { scope, coverage, canUseGlobal, isScopeFixed, setScope } = useScope();
     const severalStores = useStoreCount() > 1;
     if (isScopeFixed || !severalStores || !canPickScopeStore(scope, coverage)) {
@@ -52,12 +59,15 @@ export function ScopeStorePicker({ label }: Readonly<ScopeStorePickerProps>) {
     }
     return (
         <StoreSelector
-            value={scope?.kind === 'STORE' ? scope.storeId : undefined}
+            value={isPicked && scope?.kind === 'STORE' ? scope.storeId : undefined}
             onChange={storeId => setScope({ kind: 'STORE', storeId })}
             label={label}
             allStores={
                 canUseGlobal
-                    ? { selected: scope?.kind === 'GLOBAL', onSelect: () => setScope({ kind: 'GLOBAL' }) }
+                    ? {
+                          selected: isPicked && scope?.kind === 'GLOBAL',
+                          onSelect: () => setScope({ kind: 'GLOBAL' }),
+                      }
                     : undefined
             }
         />
