@@ -157,7 +157,11 @@ test('a cell cut to its column shows its full text in a tooltip', async ({ page 
         await route.fulfill({ response, json });
     });
     await page.goto('/sales-channels');
-    const row = page.locator(ROWS).first();
+    // The first row can be the heading of a Store
+    const row = page
+        .locator(ROWS)
+        .filter({ has: page.locator('[data-slot="fit-to-column"]') })
+        .first();
     await row.waitFor();
     const token = row.locator('[data-slot="fit-to-column"]').nth(1);
     const tooltip = page.locator('[data-slot="tooltip-content"]', {
