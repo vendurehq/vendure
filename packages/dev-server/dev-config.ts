@@ -133,7 +133,6 @@ const baseDevConfig: VendureConfig = {
     plugins: [
         // MultivendorPlugin.init({
         //     platformFeePercent: 10,
-        //     platformFeeSKU: 'FEE',
         // }),
         ReadonlySettingsTestPlugin,
         // ReviewsPlugin,

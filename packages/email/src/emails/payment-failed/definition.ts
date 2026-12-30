@@ -6,6 +6,7 @@ import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrderWithTarget,
     formatOrderAmount,
+    isCustomerOrder,
     loadOrderForEmail,
     orderEmailContext,
 } from '../order-helpers';
@@ -16,7 +17,8 @@ const FAILED_STATES = new Set(['Declined', 'Error']);
 const SUCCESSFUL_STATES = new Set(['Authorized', 'Settled']);
 
 function targets(order: Order): OrderEmailTarget[] {
-    const payments = order.payments ?? [];
+    // The payment of a seller order moves the money of the customer on to the seller
+    const payments = isCustomerOrder(order) ? (order.payments ?? []) : [];
     const paid = payments.some(p => SUCCESSFUL_STATES.has(p.state));
     return payments
         .filter(p => p.state !== 'Cancelled')
@@ -65,7 +67,8 @@ export const paymentFailedEmail = defineEmail({
     label: 'Payment failed',
     event: PaymentStateTransitionEvent,
     context: orderEmailContext<PaymentStateTransitionEvent>(event => event.order.id),
-    filter: event => FAILED_STATES.has(event.toState) && !!event.order.customer,
+    filter: event =>
+        FAILED_STATES.has(event.toState) && !!event.order.customer && isCustomerOrder(event.order),
     data: async ({ event, ctx, injector }) => {
         const order = await loadOrderForEmail(ctx, injector, event.order.id);
         const { payment } = event;

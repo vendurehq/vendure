@@ -15,7 +15,6 @@ import { MultivendorPlugin } from './plugins/multivendor-plugin/multivendor.plug
 plugins: [
     MultivendorPlugin.init({
         platformFeePercent: 10,
-        platformFeeSKU: 'FEE',
     }),
     // ...
 ];

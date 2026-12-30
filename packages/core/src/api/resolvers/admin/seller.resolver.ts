@@ -31,6 +31,7 @@ export class SellerResolver {
     ): Promise<PaginatedList<Translated<Seller>>> {
         return this.sellerService.findAll(ctx, args.options || undefined, {
             permissions: [Permission.ReadSeller],
+            includeListedStores: true,
         });
     }
 
@@ -40,7 +41,10 @@ export class SellerResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySellerArgs,
     ): Promise<Translated<Seller> | undefined> {
-        return this.sellerService.findOne(ctx, args.id, { permissions: [Permission.ReadSeller] });
+        return this.sellerService.findOne(ctx, args.id, {
+            permissions: [Permission.ReadSeller],
+            includeListedStores: true,
+        });
     }
 
     @Transaction()

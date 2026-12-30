@@ -1,8 +1,11 @@
+import { getColumnVisibility } from '@/vdb/components/data-table/data-table-utils.js';
 import { describe, expect, it } from 'vitest';
 
 import { Order } from './order-types.js';
 import {
+    canAddFulfillment,
     canCancelOrderWithoutRefund,
+    canRefundOrder,
     compareModificationDiscounts,
     computePendingOrder,
     couponCodesChanged,
@@ -17,6 +20,9 @@ import {
     toCustomFieldsInput,
     toModifyOrderInput,
     transformOrderListVariables,
+    getDefaultOrderTableColumns,
+    withoutLinesRefundedBySellers,
+    withoutSellerLines,
 } from './order-utils.js';
 
 // #4728 — refund dialog must reflect quantities/items changed during order modification.
@@ -80,6 +86,73 @@ describe('lineCanBeRefunded', () => {
     });
 });
 
+describe('an aggregate order with items of a seller and of the shop', () => {
+    const own = { id: 'own', quantity: 1, sellerId: null };
+    const sellers = { id: 'sellers', quantity: 1, sellerId: 'S1' };
+    const aggregateOrder = (lines: unknown[], payments = [{ state: 'Settled' }]): Order =>
+        ({
+            type: 'Aggregate',
+            state: 'PaymentSettled',
+            nextStates: ['PartiallyShipped'],
+            totalWithTax: 100,
+            payments: [{ state: 'Settled', amount: 100, refunds: [] }],
+            modifications: [],
+            lines,
+            shippingLines: [{ shippingMethod: { id: 'M0' } }, { shippingMethod: { id: 'M1' } }],
+            sellerOrders: [
+                { seller: { id: 'S1' }, shippingLines: [{ shippingMethod: { id: 'M1' } }], payments },
+            ],
+        }) as any;
+
+    it('leaves out the lines and the shipping of the seller', () => {
+        const order = withoutSellerLines(aggregateOrder([own, sellers]));
+        expect(order.lines).toEqual([own]);
+        expect(order.shippingLines).toEqual([{ shippingMethod: { id: 'M0' } }]);
+    });
+
+    it('keeps the shipping of the shop when a seller ships with the same method', () => {
+        const [shops, sellersCopy] = [390, 490].map(discountedPriceWithTax => ({
+            discountedPriceWithTax,
+            shippingMethod: { id: 'M1' },
+        }));
+        const order = {
+            ...aggregateOrder([own, sellers]),
+            shippingLines: [shops, sellersCopy],
+            sellerOrders: [{ seller: { id: sellers.sellerId }, shippingLines: [sellersCopy], payments: [] }],
+        } as any;
+        expect(withoutSellerLines(order).shippingLines).toEqual([shops]);
+    });
+
+    it('can be fulfilled and refunded only when the shop has items in it', () => {
+        expect(canAddFulfillment(aggregateOrder([own, sellers]))).toBe(true);
+        expect(canRefundOrder(aggregateOrder([own, sellers]))).toBe(true);
+        expect(canAddFulfillment(aggregateOrder([sellers]))).toBe(false);
+        expect(canRefundOrder(aggregateOrder([sellers]))).toBe(false);
+    });
+
+    it('refunds the items of a seller whose order has no payment', () => {
+        const order = aggregateOrder([own, sellers], []);
+        expect(withoutLinesRefundedBySellers(order).lines).toEqual([own, sellers]);
+        expect(canRefundOrder(aggregateOrder([sellers], []))).toBe(true);
+        expect(canAddFulfillment(aggregateOrder([sellers], []))).toBe(false);
+    });
+});
+
+describe('getDefaultOrderTableColumns', () => {
+    const columns = [{ id: 'productVariant' }, { id: 'sellerId' }, { id: 'linePrice' }] as any;
+
+    it.each([
+        ['Regular', false],
+        ['Aggregate', true],
+    ])('of a %s order leave out the other columns, and show the Seller: %s', (type, sellerId) => {
+        expect(getColumnVisibility(columns, getDefaultOrderTableColumns({ type }))).toMatchObject({
+            productVariant: true,
+            linePrice: false,
+            sellerId,
+        });
+    });
+});
+
 describe('canCancelOrderWithoutRefund', () => {
     function placedOrder(overrides: Record<string, unknown> = {}): Order {
         return {
@@ -135,9 +208,11 @@ describe('canCancelOrderWithoutRefund', () => {
         );
     });
 
-    it('does not allow it for seller and aggregate orders', () => {
+    it('allows cancelling an aggregate order, but not a seller order', () => {
         expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Seller', payments: [] }))).toBe(false);
-        expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Aggregate' }))).toBe(false);
+        expect(
+            canCancelOrderWithoutRefund(placedOrder({ type: 'Aggregate', payments: [{ state: 'Settled' }] })),
+        ).toBe(true);
     });
 });
 

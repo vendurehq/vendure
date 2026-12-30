@@ -1,8 +1,8 @@
 import { ID } from '@vendure/core';
 
 export interface MultivendorPluginOptions {
+    /** The share of each seller Order which the marketplace keeps back from the transfer to the Seller. */
     platformFeePercent: number;
-    platformFeeSKU: string;
 }
 
 export interface CreateSellerInput {

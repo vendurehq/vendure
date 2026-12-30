@@ -28,6 +28,10 @@ export const orderListDocument = graphql(`
                 totalWithTax
                 currencyCode
                 storeId
+                store {
+                    id
+                    code
+                }
                 market {
                     id
                     code
@@ -159,6 +163,12 @@ export const orderLineFragment = graphql(
                 trackInventory
                 tracksInventory
                 stockOnHand
+                product {
+                    id
+                    owner {
+                        sellerId
+                    }
+                }
             }
             discounts {
                 ...Discount
@@ -185,6 +195,7 @@ export const orderLineFragment = graphql(
                 id
             }
             groupQuantity
+            sellerId
         }
     `,
     [assetFragment, discountFragment, chargeFragment],
@@ -228,6 +239,20 @@ export const orderDetailFragment = graphql(
             sellerOrders {
                 id
                 code
+                seller {
+                    id
+                    name
+                }
+                shippingLines {
+                    discountedPriceWithTax
+                    shippingMethod {
+                        id
+                    }
+                }
+                payments {
+                    id
+                    state
+                }
             }
             sellerId
             seller {

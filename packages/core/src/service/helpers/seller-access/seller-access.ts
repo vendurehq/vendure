@@ -116,6 +116,30 @@ export function canSetListingStatus(
 }
 
 /**
+ * True if the context may change the stock of the seller Listing, with `UpdateListing`: a context
+ * of the Listing's Store, or of its Seller, or a global one. A context with no active user is
+ * trusted server code, and may.
+ *
+ * @internal
+ */
+export function canUpdateSellerListing(
+    ctx: RequestContext,
+    listing: { storeId: ID; sellerId: ID },
+    scope: EntityOwner = getSellerActingScope(ctx),
+): boolean {
+    if (ctx.activeUserId == null) {
+        return true;
+    }
+    return (
+        canCreateSellerListing(ctx, listing, scope) &&
+        ctx.userHasPermissions(
+            [Permission.UpdateListing],
+            scope.kind === 'global' ? { kind: 'global' } : undefined,
+        )
+    );
+}
+
+/**
  * True if the context may delete the seller Listing, with `DeleteListing`: a global context, a
  * context of the Listing's Store, or a context of its Seller. A context with no active user is
  * trusted server code, and may.

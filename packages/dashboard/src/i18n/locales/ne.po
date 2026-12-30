@@ -610,6 +610,7 @@ msgid "Single-key shortcuts"
 msgstr "एकल-कुञ्जी सर्टकटहरू"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
@@ -2262,6 +2263,11 @@ msgstr "अर्डरमा भुक्तानी सफलतापूर�
 msgid "Set up shipping"
 msgstr "ढुवानी सेटअप गर्नुहोस्"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "The seller's own stock of {0}. The offers of the seller in all Stores sell from it."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-stock.tsx
 msgid "Store defaults: {defaults}"
 msgstr "स्टोरका पूर्वनिर्धारित मानहरू: {defaults}"
@@ -2459,6 +2465,10 @@ msgstr "{count, plural, one {चयन गरिएको # वटा संग�
 #: src/app/common/prices/market-price/market-price-preview.tsx
 msgid "Choose a Sales Channel and a quantity to estimate the buyer price."
 msgstr "खरिदकर्ता मूल्यको अनुमान गर्न बिक्री च्यानल र मात्रा छान्नुहोस्।"
+
+#: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+msgid "This cancels every item in the order and in its seller orders, and releases the allocated stock. No payment is refunded: refund the items of each seller in the seller order."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -2706,6 +2716,10 @@ msgstr "पहिले चयन गरिएका सबै कार्य �
 #~ msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
 #~ msgstr "ट्र्याक गर्दा, उत्पादन भेरियन्ट स्टक स्तरहरू बिक्री हुँदा स्वचालित रूपमा समायोजन गरिनेछ। यो सेटिङ व्यक्तिगत उत्पादन भेरियन्टहरूद्वारा ओभरराइड गर्न सकिन्छ।"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping method set for order"
 msgstr "अर्डरको लागि ढुवानी विधि सेट गरियो"
@@ -2728,6 +2742,10 @@ msgstr "छविहरू"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr "यस स्टोरको साझा चिन्हका लागि रङ छान्नुहोस्।"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Refund the items of a seller in the seller order."
+msgstr ""
 
 #: src/app/common/listings/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -2833,6 +2851,10 @@ msgstr "यसले सुरक्षित गरिएको भेरिय
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Regenerate slug from source field"
 msgstr "स्रोत फिल्डबाट स्लग पुन: उत्पन्न गर्नुहोस्"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select a Store"
+msgstr ""
 
 #. placeholder {0}: markets.items.length
 #. placeholder {1}: markets.total
@@ -3082,6 +3104,7 @@ msgstr "अधिभार"
 msgid "Payment Methods"
 msgstr "भुक्तानी विधिहरू"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Stock"
 msgstr "स्टक"
@@ -3174,6 +3197,10 @@ msgstr "फोकल पोइन्ट सम्पादन गर्नुह
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
 msgid "Asset"
 msgstr "सम्पत्ति"
+
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Stock updated"
+msgstr ""
 
 #: src/app/common/option-groups/shared-option-group-warning.tsx
 msgid "{productCount, plural, one {This option group is used by one other product. Changes will affect it too.} other {This option group is shared across # products. Changes will affect all of them.}}"
@@ -3827,6 +3854,7 @@ msgstr "मूल्यसूची खोज्नुहोस्…"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -5084,6 +5112,11 @@ msgstr "विक्रेता"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.sellerId"
+msgstr "विक्रेता ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.settledAt"
 msgstr "मिलान मिति"
 
@@ -5602,6 +5635,10 @@ msgstr "संग्रहलाई आफ्नै उत्तराधिक�
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Sales Channel changed"
 msgstr "बिक्री च्यानल परिवर्तन गरियो"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Shop listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -6364,6 +6401,10 @@ msgstr "ओभरराइड"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #~ msgid "Edit channel"
 #~ msgstr "च्यानल सम्पादन गर्नुहोस्"
+
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders for the selected period"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Failed to update Sales Channel"
@@ -7381,6 +7422,11 @@ msgstr "मूल्यहरू सुरक्षित भए। समूह
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Shipping"
 msgstr "ढुवानी"
+
+#. placeholder {0}: row.stockAllocated
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "{0} allocated to orders"
+msgstr ""
 
 #: src/lib/hooks/use-widget-dimensions.ts
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
@@ -9146,6 +9192,10 @@ msgstr "भुक्तानी सम्पन्न"
 msgid "orderState.Shipped"
 msgstr "पठाइएको"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Failed to update the stock"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/components/layout/settings-level.ts
 msgid "Organization"
@@ -10549,6 +10599,7 @@ msgstr "{seller, plural, one {विक्रेताका मूल्यह�
 msgid "API keys that a deleted administrator created keep working."
 msgstr "मेटिएको प्रशासकले सिर्जना गरेका API कुञ्जीहरूले काम गरिरहन्छन्।"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
 msgstr "हातमा स्टक"
@@ -11138,6 +11189,7 @@ msgstr "स्टक स्थानहरू"
 msgid "Enter a whole number of 1 or more."
 msgstr "१ वा सोभन्दा बढीको पूर्ण संख्या प्रविष्ट गर्नुहोस्।"
 
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -11535,7 +11587,6 @@ msgstr "{unconfirmed, plural, one {{unconfirmed} कार्य रद्द �
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-dynamic-translations.ts
 msgid "Status"
@@ -12003,6 +12054,11 @@ msgstr "परीक्षण डेटा अपडेट गरिएको �
 msgid "is not in"
 msgstr "मा छैन"
 
+#. placeholder {0}: listing.productVariant?.name ?? listing.id
+#: src/app/routes/_authenticated/_listings/components/listing-stock-cell.tsx
+msgid "Set stock of {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line updated"
 msgstr "अर्डर लाइन अपडेट गरियो"
@@ -12215,8 +12271,8 @@ msgid "Metrics"
 msgstr "मेट्रिक्स"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
-msgid "Enter Store ID"
-msgstr "स्टोर ID प्रविष्ट गर्नुहोस्"
+#~ msgid "Enter Store ID"
+#~ msgstr "स्टोर ID प्रविष्ट गर्नुहोस्"
 
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/page-language-select.tsx
@@ -12496,6 +12552,10 @@ msgstr "विक्रेता अर्डर"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "New facet"
 msgstr "नयाँ विशेषता"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "The items of a seller are fulfilled in the seller order."
+msgstr ""
 
 #: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"

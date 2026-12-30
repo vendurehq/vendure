@@ -280,6 +280,9 @@ export class MultivendorService {
                 Permission.ReadTag,
                 Permission.UpdateTag,
                 Permission.DeleteTag,
+                Permission.CreateListing,
+                Permission.ReadListing,
+                Permission.UpdateListing,
             ],
         });
         await this.administratorService.create(ctx, {

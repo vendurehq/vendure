@@ -232,6 +232,12 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      */
     ignoreQueryLimits?: boolean;
     /**
+     * In a Seller context, lists the rows of other owners too. The caller limits the list itself.
+     *
+     * @internal
+     */
+    ignoreSellerScope?: boolean;
+    /**
      * @description
      * When the list is scoped to a Store (`storeId`) and the entity has a Store assignment entity
      * (see {@link StoreAssignment}), loads the assignment row of that Store onto each entity.
@@ -923,7 +929,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         extendedOptions: ExtendedListQueryOptions<T>,
     ): { extendedOptions: ExtendedListQueryOptions<T>; ctx?: RequestContext } {
         const { ctx } = extendedOptions;
-        if (!ctx || !readsSellerRowsOnly(ctx)) {
+        if (!ctx || !readsSellerRowsOnly(ctx) || extendedOptions.ignoreSellerScope) {
             return { extendedOptions };
         }
         const metadata = this.connection.rawConnection.getMetadata(entity);

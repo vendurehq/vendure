@@ -24,8 +24,9 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
 
 /**
  * Splits the Order by the Seller of each line, which the customer chose when adding it (the
- * `sellerId` of `addItemToOrder`). Each seller Order is then charged the platform fee and paid
- * through the Seller's connected account.
+ * `sellerId` of `addItemToOrder`). Each seller Order is then paid in full, as the customer paid for
+ * it. The platform fee is kept back from the transfer to the Seller's connected account. It is not
+ * a part of the Order: a refund can then return all that the customer paid.
  */
 export class MultivendorSellerStrategy implements OrderSellerStrategy {
     private connection: TransactionalConnection;
@@ -62,24 +63,12 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
             if (!seller) {
                 throw new InternalServerError(`Could not determine the Seller of Order ${sellerOrder.code}`);
             }
-            // addSurchargeToOrder prices the seller Order with the fee, in the Store and Market of
-            // its aggregate Order, so the fee has its tax lines and the totals include it. A seller
-            // Order keeps its line and shipping prices.
-            const withFee = await this.orderService.addSurchargeToOrder(ctx, sellerOrder.id, {
-                sku: this.options.platformFeeSKU,
-                description: 'Platform fee',
-                // The OrderSplitter priced the seller Order before this runs
-                listPrice: Math.round(sellerOrder.totalWithTax * -(this.options.platformFeePercent / 100)),
-                listPriceIncludesTax: true,
-            });
-            if (isGraphQlErrorResult(withFee)) {
-                throw new InternalServerError(withFee.message);
-            }
             const result = await this.orderService.addPaymentToOrder(ctx, sellerOrder.id, {
                 method: paymentMethod.code,
                 metadata: {
                     transfer_group: aggregateOrder.code,
                     connectedAccountId: seller.customFields.connectedAccountId,
+                    platformFeePercent: this.options.platformFeePercent,
                 },
             });
             if (isGraphQlErrorResult(result)) {

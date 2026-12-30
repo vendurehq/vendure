@@ -794,8 +794,10 @@ describe('Order child entity seller scoping', () => {
                 });
                 const settledPayment = order!.payments!.find(p => p.id === fixture.settledPaymentId)!;
                 expect(settledPayment.state).toBe('Settled');
-                expect(settledPayment.refunds).toHaveLength(1);
-                expect(settledPayment.refunds[0].state).toBe('Pending');
+                // The aggregate Order of the Store also records the refunds of its seller Orders
+                expect(settledPayment.refunds.find(r => r.id === fixture.pendingRefundId)!.state).toBe(
+                    'Pending',
+                );
                 expect(order!.fulfillments!.find(f => f.id === fixture.fulfillmentId)!.state).toBe('Pending');
 
                 const { order: withHistory } = await adminClient.query(getOrderHistoryDocument, {

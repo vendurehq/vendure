@@ -1,0 +1,25 @@
+type Order {
+    """
+    The parts of the Order that Sellers sell and ship, for an Order with the offers of Sellers. The
+    `fulfillments` of the Order have only the parcels of the shop itself. Since 4.0.0
+    """
+    sellerOrders: [SellerOrder!]!
+}
+
+"""
+The part of an Order that one Seller sells and ships, as the Customer sees it. Since 4.0.0
+"""
+type SellerOrder implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    code: String!
+    state: String!
+    seller: Seller
+    lines: [OrderLine!]!
+    shippingLines: [ShippingLine!]!
+    fulfillments: [Fulfillment!]!
+    currencyCode: CurrencyCode!
+    shippingWithTax: Money!
+    totalWithTax: Money!
+}

@@ -9,7 +9,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { LocationWithQuantity } from '../../config/catalog/stock-location-strategy';
@@ -17,6 +17,7 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { ShippingCalculator } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Listing } from '../../entity/listing/listing.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -35,6 +36,7 @@ import { StockShortfall, StockShortfallEvent } from '../../event-bus/events/stoc
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { canUpdateSellerListing, getReadableListingFilter } from '../helpers/seller-access/seller-access';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
 import { StockLevelService } from './stock-level.service';
@@ -89,6 +91,53 @@ export class StockMovementService {
             items,
             totalItems,
         }));
+    }
+
+    /**
+     * @description
+     * Sets the stock on hand of a Seller's offer at one of the Seller's StockLocations. The Listing
+     * must be one which the context reads, and needs `UpdateListing`. The Seller need not own the
+     * ProductVariant: it sells its own stock of a shared one.
+     *
+     * The offers of the Seller in all Stores sell the same stock. So only the Seller can set it, or
+     * a user with a global `UpdateStockLocation` permission, but not an Administrator of the Store.
+     *
+     * @since 4.0.0
+     */
+    async setListingStock(
+        ctx: RequestContext,
+        input: { id: ID; stockOnHand: number; stockLocationId?: ID | null },
+    ): Promise<Listing> {
+        const listing = await this.connection.getRepository(ctx, Listing).findOne({
+            where: { id: input.id, ...getReadableListingFilter(ctx) },
+        });
+        if (!listing) {
+            throw new EntityNotFoundError('Listing', input.id);
+        }
+        const { sellerId, storeId, productVariantId } = listing;
+        if (sellerId == null) {
+            throw new UserInputError('error.listing-stock-shop');
+        }
+        if (!canUpdateSellerListing(ctx, { sellerId, storeId })) {
+            throw new ForbiddenError();
+        }
+        if (input.stockOnHand < 0) {
+            throw new UserInputError('error.stockonhand-cannot-be-negative');
+        }
+        const locationIds = await this.stockLocationService.getSellerStockLocationIds(ctx, sellerId);
+        if (input.stockLocationId == null && locationIds.length !== 1) {
+            throw locationIds.length
+                ? new UserInputError('error.listing-stock-location-required', { count: locationIds.length })
+                : new UserInputError('error.seller-has-no-stock-location');
+        }
+        const stockLocationId = input.stockLocationId ?? locationIds[0];
+        if (!locationIds.some(id => idsAreEqual(id, stockLocationId))) {
+            throw new UserInputError('error.listing-stock-location', { stockLocationId });
+        }
+        await this.adjustProductVariantStock(ctx, productVariantId, [
+            { stockLocationId, stockOnHand: input.stockOnHand },
+        ]);
+        return listing;
     }
 
     /**

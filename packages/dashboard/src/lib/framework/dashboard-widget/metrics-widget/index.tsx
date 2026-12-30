@@ -4,7 +4,6 @@ import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -13,6 +12,7 @@ import { ChartColumn } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
+import { useOrdersCurrency } from '../use-orders-currency.js';
 import { ChartSkeleton } from '../widget-skeletons.js';
 
 import { MetricsChart } from './chart.js';
@@ -32,8 +32,7 @@ export function MetricsWidget() {
     const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatDate, formatCurrency } = useLocalFormat();
-    const { market, store } = useScope();
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
+    const { currencyCode, isLoading: isCurrencyLoading } = useOrdersCurrency();
     const { dateRange } = useWidgetFilters();
     const [config, setConfig] = useWidgetConfig<MetricsWidgetConfig>();
     const dataType = config.dataType;
@@ -116,7 +115,7 @@ export function MetricsWidget() {
                 </>
             }
         >
-            {isPending ? (
+            {isPending || isCurrencyLoading ? (
                 <ChartSkeleton />
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
@@ -133,7 +132,8 @@ export function MetricsWidget() {
                             return value;
                         }
 
-                        return formatCurrency(value, currencyCode, 0);
+                        // Without a currency there are no orders, so the amounts are 0
+                        return currencyCode ? formatCurrency(value, currencyCode, 0) : value;
                     }}
                     chartData={chartData.values}
                     dataLabel={dataTypeLabel}

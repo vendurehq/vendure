@@ -1,5 +1,5 @@
 import { RelationSelector } from '@/vdb/components/data-input/relation-selector.js';
-import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -11,20 +11,21 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Field, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { catalogVariantOptionsDocument } from '../../../../common/catalog-item-lists/catalog-item-lists.graphql.js';
+import { offerableVariantOptionsDocument } from '../listings.graphql.js';
 
 export interface NewListingDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     sellerId: string;
     defaultStoreId?: string;
-    hasCoveredStores: boolean;
+    /** The Stores in which the Seller can offer its products. */
+    stores: Array<{ id: string; code: string }>;
     isLoadingStores: boolean;
     isCreating: boolean;
     onCreate: (input: { productVariantId: string; storeId?: string; sellerId: string }) => Promise<unknown>;
@@ -35,7 +36,7 @@ export function NewListingDialog({
     onOpenChange,
     sellerId,
     defaultStoreId,
-    hasCoveredStores,
+    stores,
     isLoadingStores,
     isCreating,
     onCreate,
@@ -43,7 +44,10 @@ export function NewListingDialog({
     const { t } = useLingui();
     const [productVariantId, setProductVariantId] = useState('');
     const [storeId, setStoreId] = useState(defaultStoreId ?? '');
-    const effectiveStoreId = defaultStoreId ?? storeId.trim();
+    const storeCodeLabel = useStoreCodeLabel();
+    const onlyStoreId = stores.length === 1 ? stores[0].id : '';
+    const effectiveStoreId = defaultStoreId ?? (storeId || onlyStoreId);
+    const storeLabels = Object.fromEntries(stores.map(store => [store.id, storeCodeLabel(store.code)]));
 
     const handleOpenChange = (next: boolean) => {
         onOpenChange(next);
@@ -100,7 +104,7 @@ export function NewListingDialog({
                             </FieldLabel>
                             <RelationSelector<{ id: string; name: string; sku?: string }>
                                 config={{
-                                    listQuery: catalogVariantOptionsDocument,
+                                    listQuery: offerableVariantOptionsDocument,
                                     idKey: 'id',
                                     labelKey: 'name',
                                     placeholder: t`Search variants...`,
@@ -122,18 +126,24 @@ export function NewListingDialog({
                                 </FieldLabel>
                                 {isLoadingStores ? (
                                     <Skeleton className="h-8.5 w-full" />
-                                ) : hasCoveredStores ? (
-                                    <div>
-                                        <StoreSelector value={storeId || undefined} onChange={setStoreId} />
-                                    </div>
                                 ) : (
-                                    <Input
-                                        id="listing-store-id"
-                                        placeholder={t`Enter Store ID`}
-                                        value={storeId}
-                                        onChange={e => setStoreId(e.target.value)}
+                                    <Select
+                                        items={storeLabels}
+                                        value={effectiveStoreId || null}
+                                        onValueChange={value => setStoreId(value ?? '')}
                                         disabled={isCreating}
-                                    />
+                                    >
+                                        <SelectTrigger id="listing-store-id" className="w-full">
+                                            <SelectValue placeholder={t`Select a Store`} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {stores.map(store => (
+                                                <SelectItem key={store.id} value={store.id}>
+                                                    {storeLabels[store.id]}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 )}
                             </Field>
                         ) : null}

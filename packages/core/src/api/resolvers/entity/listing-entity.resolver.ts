@@ -8,9 +8,11 @@ import { idsAreEqual } from '../../../common/utils';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { StockLevel } from '../../../entity/stock-level/stock-level.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { SellerService } from '../../../service/services/seller.service';
+import { StockLevelService } from '../../../service/services/stock-level.service';
 import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -22,7 +24,15 @@ export class ListingEntityResolver {
         private sellerService: SellerService,
         private storeService: StoreService,
         private requestContextCache: RequestContextCacheService,
+        private stockLevelService: StockLevelService,
     ) {}
+
+    @ResolveField()
+    stockLevels(@Ctx() ctx: RequestContext, @Parent() listing: Listing): Promise<StockLevel[]> | null {
+        return listing.sellerId == null
+            ? null
+            : this.stockLevelService.getStockLevelsOfSeller(ctx, listing.productVariantId, listing.sellerId);
+    }
 
     @ResolveField()
     async store(@Ctx() ctx: RequestContext, @Parent() listing: Listing): Promise<Store | undefined> {

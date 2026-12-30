@@ -82,7 +82,6 @@ export const marketplaceScenarioConfig: ScenarioConfigCustomizer = config => ({
     plugins: [
         MultivendorPlugin.init({
             platformFeePercent: 10,
-            platformFeeSKU: 'FEE',
         }),
         ...(config.plugins ?? []),
     ],

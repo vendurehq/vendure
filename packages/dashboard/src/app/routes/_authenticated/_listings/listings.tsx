@@ -1,4 +1,4 @@
-import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
@@ -8,15 +8,13 @@ import { createFileRoute } from '@tanstack/react-router';
 import { ListingStatusActions } from '../../../common/listings/listing-status-actions.js';
 import { ListingStatusBadge } from '../../../common/listings/listing-status-badge.js';
 import { StoreSearchFilterScope } from '../../../common/store-filter/store-filter-scope.js';
-import {
-    type RowStoreCellProps,
-    useRowStoreLabels,
-} from '../../../common/store-filter/use-row-store-labels.js';
 import { useStoreFilter } from '../../../common/store-filter/use-store-filter.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
+import { VariantLink } from '../../../common/variant-link.js';
 
+import { ListingStockCell } from './components/listing-stock-cell.js';
 import { NewListingDialog } from './components/new-listing-dialog.js';
-import { useHasStoreAccess, useListings } from './hooks/use-listings.js';
+import { useListings } from './hooks/use-listings.js';
 import { listingsListDocument } from './listings.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_listings/listings')({
@@ -35,13 +33,6 @@ function ListingsPage() {
     );
 }
 
-const getListingStoreIds = ({ storeId }: { storeId: string }) => [storeId];
-
-function ListingStoreCell({ row, table }: Readonly<RowStoreCellProps<{ storeId: string }>>) {
-    const labelFor = useRowStoreLabels(table, getListingStoreIds, { enabled: useHasStoreAccess() });
-    return <span>{labelFor(row.original.storeId)}</span>;
-}
-
 function ListingList() {
     const { t } = useLingui();
     const storeFilter = useStoreFilter();
@@ -53,9 +44,10 @@ function ListingList() {
         sellerId,
         storeId,
         canCreateListing,
+        canSetStock,
         newDialogOpen,
         setNewDialogOpen,
-        hasCoveredStores,
+        stores,
         isLoadingStores,
         pendingOnly,
         togglePendingOnly,
@@ -100,8 +92,8 @@ function ListingList() {
                             return <span>{row.original.productVariantId}</span>;
                         }
                         return (
-                            <DetailPageButton
-                                href={`/product-variants/${variant.id}`}
+                            <VariantLink
+                                variant={variant}
                                 label={
                                     <span className="flex flex-col">
                                         <span>{variant.name}</span>
@@ -124,12 +116,18 @@ function ListingList() {
                         return seller ? seller.name : null;
                     },
                 },
+                store: { meta: { disabled: true } },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
-                    meta: { width: '10rem' },
+                    meta: { width: '10rem', dependencies: ['store'] },
                     // The Store filter picks a Store by its name. A Seller has no Store filter.
                     enableColumnFilter: isSellerScope,
-                    cell: ListingStoreCell,
+                    cell: ({ row }) => <StoreCodeLabel code={row.original.store.code} />,
+                },
+                stockLevels: {
+                    header: () => <Trans>Stock</Trans>,
+                    meta: { dependencies: ['productVariant', 'sellerId'], width: '8rem' },
+                    cell: ({ row }) => <ListingStockCell listing={row.original} canSetStock={canSetStock} />,
                 },
                 status: {
                     header: () => <Trans>Status</Trans>,
@@ -167,6 +165,7 @@ function ListingList() {
                 ...storeFilter.defaultVisibility,
                 seller: true,
                 storeId: true,
+                stockLevels: true,
             }}
             facetedFilters={{
                 ...storeFilter.facetedFilters,
@@ -200,7 +199,7 @@ function ListingList() {
                         onOpenChange={setNewDialogOpen}
                         sellerId={sellerId}
                         defaultStoreId={storeId}
-                        hasCoveredStores={hasCoveredStores}
+                        stores={stores}
                         isLoadingStores={isLoadingStores}
                         isCreating={isCreating}
                         onCreate={createListing}

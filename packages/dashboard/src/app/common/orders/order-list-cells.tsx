@@ -5,9 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 import { orderSalesChannelDocument } from '../../routes/_authenticated/_orders/orders.graphql.js';
 import { type RowStoreCellProps, useRowStoreLabels } from '../store-filter/use-row-store-labels.js';
 
-type OrderStoreRow = { storeId?: string | null; market?: { code: string } | null };
+type OrderStoreRow = {
+    storeId?: string | null;
+    // A Seller's administrator can't look up the Stores, so a list can select the Store itself
+    store?: { code: string } | null;
+    market?: { code: string } | null;
+};
 
-const getOrderStoreIds = ({ storeId }: OrderStoreRow) => (storeId ? [storeId] : []);
+const getOrderStoreIds = ({ storeId, store }: OrderStoreRow) => (storeId && !store ? [storeId] : []);
 
 /**
  * The Store of an order in the order list, by its code, and the Market in which the buyer ordered.
@@ -20,7 +25,7 @@ export function OrderStoreCell({ row, table }: Readonly<RowStoreCellProps<OrderS
     if (!storeId) {
         return null;
     }
-    const store = labelFor(storeId);
+    const store = row.original.store?.code ?? labelFor(storeId);
     const showsMarket = !!market && market.code !== store && !table.getColumn('market')?.getIsVisible();
     return (
         <div className="flex min-w-0 flex-col">

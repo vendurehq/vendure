@@ -60,6 +60,13 @@ const GLOBAL_ONLY: Array<EntityOwner['kind']> = ['global'];
 const GLOBAL_STORE: Array<EntityOwner['kind']> = ['global', 'store'];
 // What a Seller can also own or work on: its products, orders, fulfilment setup and team
 const GLOBAL_STORE_SELLER: Array<EntityOwner['kind']> = ['global', 'store', 'seller'];
+// Shared data which every Store and Seller refers to, but which only a global role changes
+const GLOBAL_READ_ANYWHERE = {
+    create: GLOBAL_ONLY,
+    read: GLOBAL_STORE_SELLER,
+    update: GLOBAL_ONLY,
+    delete: GLOBAL_ONLY,
+};
 // Only a global role creates or deletes the entity, while `scopes` can read and update it
 const globalLifecycle = (scopes: Array<EntityOwner['kind']>) => ({
     create: GLOBAL_ONLY,
@@ -146,7 +153,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('ApiKey', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Asset', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Collection', { scopes: GLOBAL_STORE }),
-    new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('Country', { scopes: GLOBAL_READ_ANYWHERE }),
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
     // CustomerPools are global-only: the permissions grant nothing in a Store or Seller role.
@@ -172,7 +179,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),
     new CrudPermissionDefinition('Tag', { scopes: GLOBAL_STORE }),
-    new CrudPermissionDefinition('TaxCategory', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('TaxCategory', { scopes: GLOBAL_READ_ANYWHERE }),
     new CrudPermissionDefinition('TaxRate', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Seller', { scopes: globalLifecycle(GLOBAL_STORE_SELLER) }),
     new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),

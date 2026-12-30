@@ -17,6 +17,8 @@ import { cancelOrderDocument } from '../orders.graphql.js';
 
 interface CancelOrderDialogProps {
     orderId: string;
+    /** Whether the seller orders of the order are cancelled with it */
+    hasSellerOrders?: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSettled?: () => void;
@@ -24,6 +26,7 @@ interface CancelOrderDialogProps {
 
 export function CancelOrderDialog({
     orderId,
+    hasSellerOrders,
     open,
     onOpenChange,
     onSettled,
@@ -63,10 +66,18 @@ export function CancelOrderDialog({
                         <Trans>Cancel order</Trans>
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                        <Trans>
-                            This cancels every item in the order and releases the allocated stock. No payment
-                            is refunded or cancelled.
-                        </Trans>
+                        {hasSellerOrders ? (
+                            <Trans>
+                                This cancels every item in the order and in its seller orders, and releases
+                                the allocated stock. No payment is refunded: refund the items of each seller
+                                in the seller order.
+                            </Trans>
+                        ) : (
+                            <Trans>
+                                This cancels every item in the order and releases the allocated stock. No
+                                payment is refunded or cancelled.
+                            </Trans>
+                        )}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

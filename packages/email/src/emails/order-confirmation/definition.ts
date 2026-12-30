@@ -5,6 +5,7 @@ import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrder,
+    isCustomerOrder,
     loadOrderForEmail,
     shippingLinesWithMethod,
     orderEmailContext,
@@ -36,7 +37,10 @@ export const orderConfirmationEmail = defineEmail({
     event: OrderStateTransitionEvent,
     context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),
     filter: event =>
-        event.toState === 'PaymentSettled' && event.fromState !== 'Modifying' && !!event.order.customer,
+        event.toState === 'PaymentSettled' &&
+        event.fromState !== 'Modifying' &&
+        !!event.order.customer &&
+        isCustomerOrder(event.order),
     data: async ({ event, ctx, injector }) => {
         const order = await loadOrderForEmail(ctx, injector, event.order.id);
         return { order, shippingLines: shippingLinesWithMethod(order) };
@@ -49,16 +53,19 @@ export const orderConfirmationEmail = defineEmail({
         return order && new OrderStateTransitionEvent('ArrangingPayment', 'PaymentSettled', ctx, order);
     },
     orderSend: {
-        targets: ({ order }) => [
-            {
-                id: String(order.id),
-                label: `Order ${order.code}`,
-                eligible: CONFIRMED_STATES.has(order.state),
-                reason: CONFIRMED_STATES.has(order.state)
-                    ? undefined
-                    : `The order is "${order.state}". The confirmation is sent once payment is settled.`,
-            },
-        ],
+        targets: ({ order }) =>
+            !isCustomerOrder(order)
+                ? []
+                : [
+                      {
+                          id: String(order.id),
+                          label: `Order ${order.code}`,
+                          eligible: CONFIRMED_STATES.has(order.state),
+                          reason: CONFIRMED_STATES.has(order.state)
+                              ? undefined
+                              : `The order is "${order.state}". The confirmation is sent once payment is settled.`,
+                      },
+                  ],
         createEvent: ({ ctx, order }) =>
             new OrderStateTransitionEvent('ArrangingPayment', 'PaymentSettled', ctx, order),
     },

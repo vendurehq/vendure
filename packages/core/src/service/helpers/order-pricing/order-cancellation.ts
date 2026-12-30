@@ -420,7 +420,8 @@ function diffTaxLines(before: PricedTaxLine[], after: PricedTaxLine[]): PricedTa
     });
 }
 
-function cancelShippingLine(shippingLine: ShippingLinePriceResult): ShippingLinePriceResult {
+/** Takes a ShippingLine to 0 with a `CANCEL_ORDER` discount. */
+export function cancelShippingLine(shippingLine: ShippingLinePriceResult): ShippingLinePriceResult {
     const discountedPrice = shippingLine.price + sumBy(shippingLine.discounts, d => d.amount);
     const discountedPriceWithTax =
         shippingLine.priceWithTax + sumBy(shippingLine.discounts, d => d.amountWithTax);

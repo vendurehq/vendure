@@ -2338,6 +2338,11 @@ export type Order = Node & {
     pricingStatus: OrderPricingStatus;
     /** Promotions applied to the order. Only gets populated after the payment process has completed. */
     promotions: Array<Promotion>;
+    /**
+     * The parts of the Order that Sellers sell and ship, for an Order with the offers of Sellers. The
+     * `fulfillments` of the Order have only the parcels of the shop itself. Since 4.0.0
+     */
+    sellerOrders: Array<SellerOrder>;
     shipping: Scalars['Money']['output'];
     shippingAddress?: Maybe<OrderAddress>;
     shippingLines: Array<ShippingLine>;
@@ -3929,6 +3934,23 @@ export type Seller = Node & {
     id: Scalars['ID']['output'];
     name: Scalars['String']['output'];
     translations: Array<SellerTranslation>;
+    updatedAt: Scalars['DateTime']['output'];
+};
+
+/** The part of an Order that one Seller sells and ships, as the Customer sees it. Since 4.0.0 */
+export type SellerOrder = Node & {
+    __typename?: 'SellerOrder';
+    code: Scalars['String']['output'];
+    createdAt: Scalars['DateTime']['output'];
+    currencyCode: CurrencyCode;
+    fulfillments: Array<Fulfillment>;
+    id: Scalars['ID']['output'];
+    lines: Array<OrderLine>;
+    seller?: Maybe<Seller>;
+    shippingLines: Array<ShippingLine>;
+    shippingWithTax: Scalars['Money']['output'];
+    state: Scalars['String']['output'];
+    totalWithTax: Scalars['Money']['output'];
     updatedAt: Scalars['DateTime']['output'];
 };
 

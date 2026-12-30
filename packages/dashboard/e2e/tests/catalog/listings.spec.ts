@@ -108,7 +108,8 @@ test.describe('Listings', () => {
                         await sellerPage.getByPlaceholder('Search variants...').fill('B3 Listing Mug');
                         await sellerPage.getByRole('option', { name: /B3 Listing Mug/i }).click();
 
-                        await dialog.locator('#listing-store-id').fill(storeId);
+                        await dialog.locator('#listing-store-id').click();
+                        await sellerPage.getByRole('option', { name: 'b3-listings-store' }).click();
                         await dialog.getByRole('button', { name: 'Create listing' }).click();
                         await expect(dialog).toBeHidden();
 
@@ -118,6 +119,8 @@ test.describe('Listings', () => {
                         const headers = sellerPage.locator('thead th');
                         await expect(headers.filter({ hasText: /^Seller$/ })).toHaveCount(0);
                         await expect(headers.filter({ hasText: /^Store$/ })).toBeVisible();
+
+                        await expect(row.getByRole('button', { name: /^Set stock/ })).toBeVisible();
 
                         await saveScreenshot(sellerPage, 'b3-seller-my-listings');
                     },
@@ -141,6 +144,8 @@ test.describe('Listings', () => {
                         const row = storePage.locator('tbody tr').filter({ hasText: 'B3 Listing Mug' });
                         await expect(row).toBeVisible({ timeout: 15_000 });
                         await expect(row).toContainText('B3 Listings Seller');
+                        // The stock is the Seller's own, for its offers in every Store
+                        await expect(row.getByRole('button', { name: /^Set stock/ })).toHaveCount(0);
                         await expect(row.getByTestId('listing-status-pending')).toBeVisible();
 
                         await saveScreenshot(storePage, 'b3-listings-pending');

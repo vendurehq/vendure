@@ -339,24 +339,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "sharedStockLocations": [],
     "skuConflicts": [],
     "slugConflicts": [],
-    "storeRolesWithGlobalOnlyPermissions": [
-      {
-        "channelCode": "alices-wares",
-        "permissions": [
-          "ReadCountry",
-        ],
-        "roleCode": "alices-wares-admin",
-        "roleId": "4",
-      },
-      {
-        "channelCode": "bobs-parts",
-        "permissions": [
-          "ReadCountry",
-        ],
-        "roleCode": "bobs-parts-admin",
-        "roleId": "3",
-      },
-    ],
+    "storeRolesWithGlobalOnlyPermissions": [],
   },
 }
 `;
@@ -718,24 +701,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "sharedStockLocations": [],
     "skuConflicts": [],
     "slugConflicts": [],
-    "storeRolesWithGlobalOnlyPermissions": [
-      {
-        "channelCode": "alices-wares",
-        "permissions": [
-          "ReadCountry",
-        ],
-        "roleCode": "alices-wares-admin",
-        "roleId": "4",
-      },
-      {
-        "channelCode": "bobs-parts",
-        "permissions": [
-          "ReadCountry",
-        ],
-        "roleCode": "bobs-parts-admin",
-        "roleId": "3",
-      },
-    ],
+    "storeRolesWithGlobalOnlyPermissions": [],
   },
 }
 `;

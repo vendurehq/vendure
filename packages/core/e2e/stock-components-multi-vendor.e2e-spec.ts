@@ -137,7 +137,6 @@ describe('Kits in multi-vendor orders', () => {
             plugins: [
                 MultivendorPlugin.init({
                     platformFeePercent: 10,
-                    platformFeeSKU: 'FEE',
                 }),
             ],
         }),

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { OrderType } from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
     AdministratorInvitedEvent,
@@ -39,7 +40,11 @@ export const orderConfirmationHandler = new EmailEventListener('order-confirmati
     .on(OrderStateTransitionEvent)
     .filter(
         event =>
-            event.toState === 'PaymentSettled' && event.fromState !== 'Modifying' && !!event.order.customer,
+            event.toState === 'PaymentSettled' &&
+            event.fromState !== 'Modifying' &&
+            !!event.order.customer &&
+            // The customer gets one email, about the whole order
+            event.order.type !== OrderType.Seller,
     )
     .loadData(async ({ event, injector }) => {
         const entityHydrator = injector.get(EntityHydrator);

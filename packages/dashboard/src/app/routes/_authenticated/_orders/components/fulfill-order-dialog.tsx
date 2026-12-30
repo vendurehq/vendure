@@ -308,7 +308,10 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
                             <Trans>Fulfill order</Trans>
                         </DialogTitle>
                         <DialogDescription>
-                            <Trans>Select quantities to fulfill and configure the fulfillment handler</Trans>
+                            <Trans>Select quantities to fulfill and configure the fulfillment handler</Trans>{' '}
+                            {order.type === 'Aggregate' && (
+                                <Trans>The items of a seller are fulfilled in the seller order.</Trans>
+                            )}
                         </DialogDescription>
                     </DialogHeader>
                     <Form {...form}>

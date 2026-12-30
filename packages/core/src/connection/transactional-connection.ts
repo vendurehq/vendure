@@ -398,7 +398,7 @@ export class TransactionalConnection {
      *
      * 1. Session
      * 2. User
-     * 3. Order, several of them in ascending id order
+     * 3. Order: aggregate Orders before seller Orders, and several of them in ascending id order
      * 4. the rows an order operation goes on to lock: the Promotion of a coupon code, then StockLevels
      *    in ascending ProductVariant id order
      * 5. PriceListEntries, which a save of price list entry changes locks with `lockRows()`

@@ -1,4 +1,4 @@
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
     EntityHydrator,
@@ -50,6 +50,45 @@ export async function loadOrderForEmail(
         ],
     });
     toAbsoluteAssetUrls(ctx, order, injector);
+    return order;
+}
+
+/**
+ * @description
+ * Whether the customer placed this order. A seller order, which holds the items of one seller, was
+ * split from the order of the customer. The customer gets the emails about that order instead.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Order email helpers
+ * @since 4.0.0
+ */
+export function isCustomerOrder(order: Order): boolean {
+    return order.type !== OrderType.Seller;
+}
+
+/**
+ * @description
+ * Like {@link loadOrderForEmail}, but a seller order has the code of the order that the customer
+ * placed, which is the only code that the customer knows. Use it in an email to the customer about
+ * a part of an order, for example a parcel.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Order email helpers
+ * @since 4.0.0
+ */
+export async function loadOrderForCustomerEmail(
+    ctx: RequestContext,
+    injector: Injector,
+    orderId: ID,
+): Promise<Order> {
+    const order = await loadOrderForEmail(ctx, injector, orderId);
+    if (order.aggregateOrderId != null) {
+        const aggregateOrder = await injector
+            .get(TransactionalConnection)
+            .getRepository(ctx, Order)
+            .findOne({ where: { id: order.aggregateOrderId }, select: { id: true, code: true } });
+        order.code = aggregateOrder?.code ?? order.code;
+    }
     return order;
 }
 
@@ -177,6 +216,7 @@ export async function findSampleOrder(
         .where('order.storeId = :storeId', { storeId: requireStore(ctx).id })
         .andWhere('order.orderPlacedAt IS NOT NULL')
         .andWhere('order.customerId IS NOT NULL')
+        .andWhere('order.type != :sellerOrderType', { sellerOrderType: OrderType.Seller })
         .orderBy('order.orderPlacedAt', 'DESC')
         .select(['order.id']);
     if (where?.states?.length) {

@@ -3,7 +3,6 @@ import { Money } from '@/vdb/components/data-display/money.js';
 import { getColumnVisibility } from '@/vdb/components/data-table/data-table-utils.js';
 import { DataTable } from '@/vdb/components/data-table/data-table.js';
 import { useGeneratedColumns } from '@/vdb/components/data-table/use-generated-columns.js';
-import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { VendureImage } from '@/vdb/components/shared/vendure-image.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/vdb/components/ui/dropdown-menu.js';
@@ -15,7 +14,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, ReactNode, useMemo } from 'react';
 
+import { VariantLink } from '../../../../common/variant-link.js';
 import { orderDetailDocument, orderLineFragment } from '../orders.graphql.js';
+import { getDefaultOrderTableColumns } from '../utils/order-utils.js';
 
 import { MoneyGrossNet } from './money-gross-net.js';
 import { OrderCharges } from './order-charges.js';
@@ -52,8 +53,12 @@ function FulfillmentLinesMenu({ fulfillmentLines }: Readonly<{ fulfillmentLines:
     );
 }
 
-function createCustomizeColumns(currencyCode: string) {
+function createCustomizeColumns(currencyCode: string, sellerNames: Map<string, string>) {
     return {
+        sellerId: {
+            header: () => <Trans>Seller</Trans>,
+            cell: ({ row }: { row: any }) => sellerNames.get(row.original.sellerId) ?? null,
+        },
         featuredAsset: {
             header: () => <Trans>Image</Trans>,
             accessorKey: 'featuredAsset',
@@ -76,14 +81,7 @@ function createCustomizeColumns(currencyCode: string) {
                 if (kitCell) {
                     return kitCell;
                 }
-                const productVariant = row.original.productVariant;
-                return (
-                    <DetailPageButton
-                        id={productVariant.id}
-                        label={productVariant.name}
-                        href={`/product-variants/${productVariant.id}`}
-                    />
-                );
+                return <VariantLink variant={row.original.productVariant} />;
             },
         },
         unitPriceWithTax: {
@@ -227,18 +225,15 @@ function createCustomizeColumns(currencyCode: string) {
 
 export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
     const { setTableSettings, settings } = useUserSettings();
-    const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
+    // An order that Sellers fulfil has the Seller column, so it keeps its own column settings
+    const settingsId = order.type === 'Aggregate' ? `${pageId}-aggregate` : pageId;
+    const tableSettings = settings.tableSettings?.[settingsId];
 
-    const defaultColumnVisibility = tableSettings?.columnVisibility ?? {
-        featuredAsset: true,
-        productVariant: true,
-        unitPriceWithTax: true,
-        quantity: true,
-        linePriceWithTax: true,
-    };
+    const defaultColumnVisibility = tableSettings?.columnVisibility ?? getDefaultOrderTableColumns(order);
     const columnOrder = tableSettings?.columnOrder ?? [
         'featuredAsset',
         'productVariant',
+        'sellerId',
         'unitPriceWithTax',
         'quantity',
         'linePriceWithTax',
@@ -250,7 +245,11 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
         ['order', 'lines'],
     );
 
-    const customizeColumns = useMemo(() => createCustomizeColumns(currencyCode), [currencyCode]);
+    const { sellerOrders } = order;
+    const customizeColumns = useMemo(() => {
+        const sellers = (sellerOrders ?? []).flatMap(({ seller }) => (seller ? [seller] : []));
+        return createCustomizeColumns(currencyCode, new Map(sellers.map(({ id, name }) => [id, name])));
+    }, [currencyCode, sellerOrders]);
 
     const { columns, customFieldColumnNames } = useGeneratedColumns({
         fields,
@@ -277,7 +276,7 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
                 disableViewOptions={false}
                 defaultColumnVisibility={columnVisibility}
                 onColumnVisibilityChange={(_, columnVisibility) => {
-                    setTableSettings(pageId, 'columnVisibility', columnVisibility);
+                    setTableSettings(settingsId, 'columnVisibility', columnVisibility);
                 }}
                 setTableOptions={options => ({
                     ...options,

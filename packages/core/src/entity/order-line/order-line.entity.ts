@@ -127,6 +127,20 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     @Column({ type: 'int', nullable: true })
     groupQuantity?: number | null;
 
+    /**
+     * @description
+     * For a line of a seller Order: the line of the aggregate Order which it is a copy of. The seller
+     * Order is in charge of these units: they are fulfilled, cancelled and refunded there.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => OrderLine, { nullable: true, onDelete: 'SET NULL' })
+    aggregateLine?: OrderLine | null;
+
+    @EntityId({ nullable: true })
+    aggregateLineId?: ID | null;
+
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];
 

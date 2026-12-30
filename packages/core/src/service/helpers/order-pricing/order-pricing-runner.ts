@@ -43,6 +43,7 @@ import {
     CancellationValue,
     cancellationValues,
     cancelOrderUnits,
+    cancelShippingLine,
     readStoredPriceResult,
 } from './order-cancellation';
 import {
@@ -299,6 +300,8 @@ export class OrderPricingRunner {
 export interface OrderCancellationRequest {
     cancelled: CancelledOrderLine[];
     cancelShipping: boolean;
+    /** Cancels only these ShippingLines. The strategy does not price it. */
+    cancelShippingLineIds?: ID[];
 }
 
 /**
@@ -346,7 +349,7 @@ async function priceOrderCancellation(
 ): Promise<OrderCancellationPricing> {
     const lines = order.lines ?? [];
     const stored = readStoredPriceResult(order);
-    const next = strategy.priceCancellation
+    const priced = strategy.priceCancellation
         ? await strategy.priceCancellation(
               ctx,
               createPricingWorkingCopy(order),
@@ -361,6 +364,14 @@ async function priceOrderCancellation(
                   .filter(surcharge => surcharge.source === SurchargeSource.PRICING)
                   .map(surcharge => surcharge.id),
           });
+    const next = {
+        ...priced,
+        shippingLines: priced.shippingLines.map(line =>
+            request.cancelShippingLineIds?.some(id => idsAreEqual(id, line.shippingLineId))
+                ? cancelShippingLine(line)
+                : line,
+        ),
+    };
     const problems = cancellationResultProblems(order, stored, next, request);
     if (problems.length) {
         throw new InternalServerError(

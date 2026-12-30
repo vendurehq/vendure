@@ -14,7 +14,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
-import { In, IsNull, SelectQueryBuilder } from 'typeorm';
+import { Brackets, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -251,6 +251,56 @@ export class ProductVariantService {
                 ]);
             }
         });
+    }
+
+    /**
+     * @description
+     * Returns the enabled ProductVariants of which a Seller can create a Listing: those of the global
+     * Products, those of the Products which the Seller owns, and in a Store context those of the
+     * Products which the Store owns. A Seller context lists the variants which the Seller does not
+     * own too, unlike `findAll()`.
+     *
+     * @since 4.0.0
+     */
+    async findOfferable(
+        ctx: RequestContext,
+        sellerId: ID | undefined,
+        options?: ListQueryOptions<ProductVariant>,
+    ): Promise<PaginatedList<Translated<ProductVariant>>> {
+        const { relations, customPropertyMap } = this.getListFilterMapping(options);
+        const qb = this.listQueryBuilder.build(ProductVariant, options, {
+            relations: ['featuredAsset', 'taxCategory', ...relations],
+            where: { deletedAt: IsNull(), enabled: true },
+            ctx,
+            customPropertyMap,
+            ignoreSellerScope: true,
+        });
+        // The owners which ListingService.create() accepts
+        const storeId = ctx.isSellerContext ? undefined : ctx.store?.id;
+        qb.innerJoin(
+            `${qb.alias}.product`,
+            'offerable_product',
+            'offerable_product.deletedAt IS NULL AND offerable_product.enabled = :offerableEnabled',
+            { offerableEnabled: true },
+        ).andWhere(
+            new Brackets(owner => {
+                owner.where(
+                    'offerable_product.ownerSellerId IS NULL AND offerable_product.ownerStoreId IS NULL',
+                );
+                if (sellerId != null) {
+                    owner.orWhere('offerable_product.ownerSellerId = :offerableSellerId', {
+                        offerableSellerId: sellerId,
+                    });
+                }
+                if (storeId != null) {
+                    owner.orWhere('offerable_product.ownerStoreId = :offerableStoreId', {
+                        offerableStoreId: storeId,
+                    });
+                }
+            }),
+        );
+        const [variants, totalItems] = await qb.getManyAndCount();
+        return { items: await this.applyPricesAndTranslateVariants(ctx, variants), totalItems };
     }
 
     /**
