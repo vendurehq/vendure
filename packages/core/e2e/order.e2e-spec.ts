@@ -44,6 +44,7 @@ import {
     onCancelPaymentSpy,
     onTransitionSpy,
     partialPaymentMethod,
+    pendingRefundPaymentMethod,
     singleStageRefundFailingPaymentMethod,
     singleStageRefundablePaymentMethod,
     twoStagePaymentMethod,
@@ -116,6 +117,7 @@ describe('Orders resolver', () => {
                     partialPaymentMethod,
                     singleStageRefundFailingPaymentMethod,
                     failsToCancelPaymentMethod,
+                    pendingRefundPaymentMethod,
                 ],
             },
         }),
@@ -183,6 +185,10 @@ describe('Orders resolver', () => {
                     {
                         name: partialPaymentMethod.code,
                         handler: { code: partialPaymentMethod.code, arguments: [] },
+                    },
+                    {
+                        name: pendingRefundPaymentMethod.code,
+                        handler: { code: pendingRefundPaymentMethod.code, arguments: [] },
                     },
                 ],
             },
@@ -1734,6 +1740,33 @@ describe('Orders resolver', () => {
             expect(refundOrder.state).toBe('Settled');
             expect(refundOrder.total).toBe(totalWithTax3);
             expect(refundOrder.metadata.amount).toBe(totalWithTax3);
+        });
+
+        it('allows PaymentMethodHandler.createRefund() to return a Pending Refund', async () => {
+            await createTestOrder(adminClient, shopClient, customers[0].emailAddress, password);
+            await proceedToArrangingPayment(shopClient, 2);
+            const order = await addPaymentToOrder(shopClient, pendingRefundPaymentMethod);
+            shopOrderGuard.assertSuccess(order);
+
+            const { refundOrder } = await adminClient.query(refundOrderDocument, {
+                input: {
+                    lines: order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
+                    amount: order.totalWithTax,
+                    reason: 'foo',
+                    paymentId: order.payments![0].id,
+                },
+            });
+            refundGuard.assertSuccess(refundOrder);
+            expect(refundOrder.state).toBe('Pending');
+            expect(refundOrder.total).toBe(order.totalWithTax);
+            expect(refundOrder.transactionId).toBe('pending-refund-123');
+            expect(refundOrder.metadata).toEqual({ amount: order.totalWithTax });
+
+            const { settleRefund } = await adminClient.query(settleRefundDocument, {
+                input: { id: refundOrder.id, transactionId: 'settled-refund-123' },
+            });
+            refundGuard.assertSuccess(settleRefund);
+            expect(settleRefund.state).toBe('Settled');
         });
     });
 

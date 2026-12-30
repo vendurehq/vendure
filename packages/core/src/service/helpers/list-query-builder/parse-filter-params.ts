@@ -166,6 +166,9 @@ export function parseFilterParams<T extends VendureEntity>(
         const result: Array<WhereCondition | WhereGroup> = [];
         for (const [key, operation] of Object.entries(param)) {
             if (key === '_and' || key === '_or') {
+                if (!operation) {
+                    continue;
+                }
                 const isAndOperator = key === '_and';
                 result.push({
                     operator: isAndOperator ? LogicalOperator.AND : LogicalOperator.OR,

@@ -9,6 +9,9 @@ import {
     isInputObjectType,
     isListType,
     isNonNullType,
+    isObjectType,
+    Kind,
+    OperationDefinitionNode,
     TypeInfo,
     visit,
     visitWithTypeInfo,
@@ -40,7 +43,7 @@ export type TypeTreeNode = {
  * This class is used to transform the values of input variables or an output object.
  */
 export class GraphqlValueTransformer {
-    private outputCache = new WeakMap<DocumentNode, TypeTree>();
+    private outputCache = new WeakMap<OperationDefinitionNode, TypeTree>();
     private argumentCache = new WeakMap<GraphQLField<unknown, unknown>, TypeTree>();
     constructor(private schema: GraphQLSchema) {}
 
@@ -53,17 +56,23 @@ export class GraphqlValueTransformer {
         visitorFn: (value: any, type: GraphQLNamedType, parentType?: GraphQLNamedType) => any,
     ) {
         this.traverse(data, (key, value, path) => {
-            const typeTreeNode = this.getTypeNodeByPath(typeTree, path);
-            const type = (typeTreeNode && typeTreeNode.type) as GraphQLNamedType;
-            return visitorFn(value, type, typeTreeNode?.parentType);
+            const { node, enclosingNode } = this.getTypeNodeByPath(typeTree, path);
+            const type = (node && node.type) as GraphQLNamedType;
+            // A field in a fragment on an interface has the interface as its `parentType`. The object
+            // type of the enclosing field is more exact.
+            const parentType =
+                !isObjectType(node?.parentType) && isObjectType(enclosingNode?.type)
+                    ? enclosingNode.type
+                    : node?.parentType;
+            return visitorFn(value, type, parentType);
         });
     }
 
     /**
-     * Constructs a tree of TypeTreeNodes for the output of a GraphQL operation.
+     * Constructs a tree of TypeTreeNodes for the output of the given operation of the document.
      */
-    getOutputTypeTree(document: DocumentNode): TypeTree {
-        const cached = this.outputCache.get(document);
+    getOutputTypeTree(document: DocumentNode, operation: OperationDefinitionNode): TypeTree {
+        const cached = this.outputCache.get(operation);
         if (cached) {
             return cached;
         }
@@ -77,7 +86,7 @@ export class GraphqlValueTransformer {
             isList: false,
             parent: typeTree,
             fragmentRefs: [],
-            children: {},
+            children: this.createChildren(),
         };
         typeTree.operation = rootNode;
         let currentNode = rootNode;
@@ -92,9 +101,19 @@ export class GraphqlValueTransformer {
                         isList: this.isList(type),
                         fragmentRefs: [],
                         parent: currentNode,
-                        children: {},
+                        children: this.createChildren(),
                     };
-                    currentNode.children[node.alias?.value ?? node.name.value] = newNode;
+                    // A selection can contain the same field more than once, for example in several
+                    // inline fragments of a union. The sub-fields of the earlier selection stay in the
+                    // tree. `type` and `parentType` come from the last selection, also when the
+                    // branches of a union select different types with the same key.
+                    const key = node.alias?.value ?? node.name.value;
+                    const existingNode = currentNode.children[key];
+                    if (existingNode) {
+                        newNode.children = existingNode.children;
+                        newNode.fragmentRefs = existingNode.fragmentRefs;
+                    }
+                    currentNode.children[key] = newNode;
                     currentNode = newNode;
                 }
                 if (node.kind === 'FragmentSpread') {
@@ -106,7 +125,7 @@ export class GraphqlValueTransformer {
                         isList: false,
                         fragmentRefs: [],
                         parent: typeTree,
-                        children: {},
+                        children: this.createChildren(),
                     };
                     currentNode = rootFragmentNode;
                     typeTree.fragments[node.name.value] = rootFragmentNode;
@@ -123,10 +142,14 @@ export class GraphqlValueTransformer {
                 }
             },
         };
-        for (const operation of document.definitions) {
-            visit(operation, visitWithTypeInfo(typeInfo, visitor));
+        for (const definition of document.definitions) {
+            // Other operations in the document can use the same keys for different types.
+            if (definition.kind === Kind.OPERATION_DEFINITION && definition !== operation) {
+                continue;
+            }
+            visit(definition, visitWithTypeInfo(typeInfo, visitor));
         }
-        this.outputCache.set(document, typeTree);
+        this.outputCache.set(operation, typeTree);
         return typeTree;
     }
 
@@ -147,7 +170,7 @@ export class GraphqlValueTransformer {
             isList: false,
             parent: typeTree,
             fragmentRefs: [],
-            children: {},
+            children: this.createChildren(),
         };
         typeTree.operation = rootNode;
         for (const arg of field.args) {
@@ -157,7 +180,7 @@ export class GraphqlValueTransformer {
                 isList: this.isList(arg.type),
                 parent: rootNode,
                 fragmentRefs: [],
-                children: {},
+                children: this.createChildren(),
             };
             if (isInputObjectType(inputType)) {
                 argNode.children = this.getChildrenTreeNodes(inputType, argNode);
@@ -174,7 +197,7 @@ export class GraphqlValueTransformer {
         ancestors: ReadonlySet<GraphQLInputObjectType> = new Set([inputType]),
         depth = 0,
     ): { [name: string]: TypeTreeNode } {
-        if (depth > 3) return {};
+        if (depth > 3) return this.createChildren();
 
         return Object.entries(inputType.getFields()).reduce(
             (result, [key, field]) => {
@@ -184,7 +207,7 @@ export class GraphqlValueTransformer {
                     isList: this.isList(field.type),
                     parent,
                     fragmentRefs: [],
-                    children: {},
+                    children: this.createChildren(),
                 };
                 if (isInputObjectType(namedType)) {
                     // `ancestors` holds the input types on the path from the argument to this field.
@@ -210,6 +233,14 @@ export class GraphqlValueTransformer {
         );
     }
 
+    /**
+     * The keys come from the client, so the object has no prototype. Otherwise a key such as
+     * `constructor` would find an inherited property.
+     */
+    private createChildren(): { [name: string]: TypeTreeNode } {
+        return Object.create(null);
+    }
+
     private isList(t: any): boolean {
         return isListType(t) || (isNonNullType(t) && isListType(t.ofType));
     }
@@ -218,37 +249,42 @@ export class GraphqlValueTransformer {
         target: { [name: string]: TypeTreeNode },
         source: { [name: string]: TypeTreeNode },
     ): { [name: string]: TypeTreeNode } {
-        const merged = { ...target };
+        const merged = Object.assign(this.createChildren(), target);
         for (const key in source) {
-            if (source.hasOwnProperty(key)) {
-                if (merged[key]) {
-                    // If the key already exists, merge recursively
-                    if (source[key].children && Object.keys(source[key].children).length > 0) {
-                        merged[key].children = this.deepMergeChildren(
-                            merged[key].children,
-                            source[key].children,
-                        );
-                    }
-                    // Merge fragmentRefs from both nodes, avoiding duplicates
-                    if (source[key].fragmentRefs && source[key].fragmentRefs.length > 0) {
-                        const existingRefs = new Set(merged[key].fragmentRefs);
-                        const newRefs = source[key].fragmentRefs.filter(ref => !existingRefs.has(ref));
-                        if (newRefs.length > 0) {
-                            merged[key].fragmentRefs = [...merged[key].fragmentRefs, ...newRefs];
-                        }
-                    }
-                } else {
-                    merged[key] = source[key];
+            if (merged[key]) {
+                // The node can belong to a fragment that other fields use too, so change a copy
+                merged[key] = { ...merged[key] };
+                // If the key already exists, merge recursively
+                if (source[key].children && Object.keys(source[key].children).length > 0) {
+                    merged[key].children = this.deepMergeChildren(merged[key].children, source[key].children);
                 }
+                // Merge fragmentRefs from both nodes, avoiding duplicates
+                if (source[key].fragmentRefs && source[key].fragmentRefs.length > 0) {
+                    const existingRefs = new Set(merged[key].fragmentRefs);
+                    const newRefs = source[key].fragmentRefs.filter(ref => !existingRefs.has(ref));
+                    if (newRefs.length > 0) {
+                        merged[key].fragmentRefs = [...merged[key].fragmentRefs, ...newRefs];
+                    }
+                }
+            } else {
+                merged[key] = source[key];
             }
         }
         return merged;
     }
 
-    private getTypeNodeByPath(typeTree: TypeTree, path: Array<string | number>): TypeTreeNode | undefined {
+    /**
+     * Returns the node of the field at the given path, and the node of the field which encloses it.
+     */
+    private getTypeNodeByPath(
+        typeTree: TypeTree,
+        path: Array<string | number>,
+    ): { node?: TypeTreeNode; enclosingNode?: TypeTreeNode } {
         let targetNode: TypeTreeNode | undefined = typeTree.operation;
+        let enclosingNode: TypeTreeNode | undefined;
         for (const segment of path) {
             if (Number.isNaN(Number.parseInt(segment as string, 10))) {
+                enclosingNode = targetNode;
                 if (targetNode) {
                     let children: { [name: string]: TypeTreeNode } = targetNode.children;
                     if (targetNode.fragmentRefs.length) {
@@ -271,7 +307,7 @@ export class GraphqlValueTransformer {
                 }
             }
         }
-        return targetNode;
+        return { node: targetNode, enclosingNode };
     }
 
     private traverse(

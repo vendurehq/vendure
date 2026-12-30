@@ -602,8 +602,8 @@ msgid "Go to dashboard"
 msgstr "前往儀表板"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
-msgstr "{fulfilled, plural, other {已成功取消 {fulfilled} 個任務}}"
+#~ msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
+#~ msgstr "{fulfilled, plural, other {已成功取消 {fulfilled} 個任務}}"
 
 #: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Single-key shortcuts"
@@ -3337,8 +3337,8 @@ msgid "Successfully updated promotion"
 msgstr "已成功更新促銷"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
-msgstr "{rejected, plural, other {取消 {rejected} 個任務失敗}}"
+#~ msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
+#~ msgstr "{rejected, plural, other {取消 {rejected} 個任務失敗}}"
 
 #. placeholder {0}: failedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
@@ -3977,6 +3977,10 @@ msgstr "沒有可比較的價目表"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Column options"
 msgstr "欄選項"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
+msgstr "{settled, plural, other {{settled} 個任務已經結束，因此未被取消}}"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to create Store"
@@ -7824,6 +7828,10 @@ msgstr "此變體追蹤庫存，且沒有可售庫存。"
 msgid "Failed to update fulfillment state"
 msgstr "更新履行狀態失敗"
 
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{cancelled, plural, one {Successfully cancelled {cancelled} job} other {Successfully cancelled {cancelled} jobs}}"
+msgstr "{cancelled, plural, other {已成功取消 {cancelled} 個任務}}"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select orders"
 msgstr "選取訂單"
@@ -11478,6 +11486,10 @@ msgstr "預設語言"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
 msgstr "此價目表中該變體在此數量下的價格已為 {amount}。按一下「儲存價格」會取代該價格。"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{unconfirmed, plural, one {Could not confirm whether {unconfirmed} job was cancelled} other {Could not confirm whether {unconfirmed} jobs were cancelled}}"
+msgstr "{unconfirmed, plural, other {無法確認 {unconfirmed} 個任務是否已取消}}"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

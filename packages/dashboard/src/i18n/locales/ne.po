@@ -602,8 +602,8 @@ msgid "Go to dashboard"
 msgstr "ड्यासबोर्डमा जानुहोस्"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
-msgstr "{fulfilled, plural, one {{fulfilled} कार्य सफलतापूर्वक रद्द गरियो} other {{fulfilled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
+#~ msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
+#~ msgstr "{fulfilled, plural, one {{fulfilled} कार्य सफलतापूर्वक रद्द गरियो} other {{fulfilled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
 
 #: src/lib/components/layout/keyboard-shortcuts.tsx
 msgid "Single-key shortcuts"
@@ -3337,8 +3337,8 @@ msgid "Successfully updated promotion"
 msgstr "प्रमोशन सफलतापूर्वक अपडेट गरियो"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
-msgstr "{rejected, plural, one {{rejected} कार्य रद्द गर्न असफल भयो} other {{rejected} कार्यहरू रद्द गर्न असफल भयो}}"
+#~ msgid "{rejected, plural, one {Failed to cancel {rejected} job} other {Failed to cancel {rejected} jobs}}"
+#~ msgstr "{rejected, plural, one {{rejected} कार्य रद्द गर्न असफल भयो} other {{rejected} कार्यहरू रद्द गर्न असफल भयो}}"
 
 #. placeholder {0}: failedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
@@ -3977,6 +3977,10 @@ msgstr "तुलना गर्न कुनै मूल्यसूची �
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Column options"
 msgstr "स्तम्भका विकल्पहरू"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{settled, plural, one {{settled} job had already finished, so it was not cancelled} other {{settled} jobs had already finished, so they were not cancelled}}"
+msgstr "{settled, plural, one {{settled} कार्य पहिले नै समाप्त भइसकेको थियो, त्यसैले रद्द गरिएन} other {{settled} कार्यहरू पहिले नै समाप्त भइसकेका थिए, त्यसैले रद्द गरिएनन्}}"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to create Store"
@@ -7824,6 +7828,10 @@ msgstr "भेरियन्टले आफ्नो इन्भेन्ट�
 msgid "Failed to update fulfillment state"
 msgstr "पूर्ति स्थिति अपडेट गर्न असफल"
 
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{cancelled, plural, one {Successfully cancelled {cancelled} job} other {Successfully cancelled {cancelled} jobs}}"
+msgstr "{cancelled, plural, one {{cancelled} कार्य सफलतापूर्वक रद्द गरियो} other {{cancelled} कार्यहरू सफलतापूर्वक रद्द गरियो}}"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select orders"
 msgstr "अर्डरहरू चयन गर्नुहोस्"
@@ -11478,6 +11486,10 @@ msgstr "पूर्वनिर्धारित भाषा"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
 msgstr "यस सूचीमा यो भेरियन्ट र मात्राका लागि पहिले नै {amount} मूल्य छ। “मूल्य सुरक्षित गर्नुहोस्” थिच्दा त्यो मूल्य बदलिन्छ।"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{unconfirmed, plural, one {Could not confirm whether {unconfirmed} job was cancelled} other {Could not confirm whether {unconfirmed} jobs were cancelled}}"
+msgstr "{unconfirmed, plural, one {{unconfirmed} कार्य रद्द भयो कि भएन पुष्टि गर्न सकिएन} other {{unconfirmed} कार्यहरू रद्द भए कि भएनन् पुष्टि गर्न सकिएन}}"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
