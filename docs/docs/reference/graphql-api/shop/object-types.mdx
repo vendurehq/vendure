@@ -3775,6 +3775,7 @@ type SearchResponsePriceData {
     ID: '/reference/graphql-api/shop/object-types#id',
     SearchResultAsset: '/reference/graphql-api/shop/object-types#searchresultasset',
     SearchResultPrice: '/reference/graphql-api/shop/object-types#searchresultprice',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     Float: '/reference/graphql-api/shop/object-types#float',
     PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
@@ -3794,6 +3795,14 @@ type SearchResponsePriceData {
   price: SearchResultPrice
   """The price with tax in the Market of the request, or null without one: see SearchResultPrice"""
   priceWithTax: SearchResultPrice
+  """
+  The ID of the Seller of the default offer (the buy box) of the productVariantId, or null for the
+  shop's own offer. Pass it to addItemToOrder to buy at the price of the default offer. In a grouped
+  result, the offers of the other variants can be of other Sellers. Since 4.0.0
+  """
+  sellerId: ID
+  """The Seller of the sellerId. Since 4.0.0"""
+  seller: Seller
   """The currency of the Market of the request, or null when the request has no Market"""
   currencyCode: CurrencyCode
   description: String!

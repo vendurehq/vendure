@@ -121,7 +121,8 @@ associated with it.
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+method set, if none of its shipping methods ships the lines of one of its Sellers or the shop's
+own lines next to those of a Seller, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
 such as a ShippingMethod that is no longer eligible: see [OrderPricingReason](/reference/typescript-api/orders/order-pricing-reason#orderpricingreason). With an
 [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) that doesn't set `reportsShippingProblems`, the eligibility of the
 chosen ShippingMethods is also checked directly.
@@ -189,7 +190,7 @@ cancelled one by one.
 </div>
 ## configureDefaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="223" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="240" packageName="@vendure/core" since="2.0.0" />
 
 Used to configure a customized instance of the default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure.
 Using this function allows you to turn off certain checks and constraints that are enabled by default.
@@ -224,7 +225,7 @@ Parameters
 
 ## defaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="751" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="771" packageName="@vendure/core" since="2.0.0" />
 
 This is the built-in [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure. A customized version of this process
 can be created using the [configureDefaultOrderProcess](/reference/typescript-api/orders/order-process#configuredefaultorderprocess) function, which allows you to pass in an object
