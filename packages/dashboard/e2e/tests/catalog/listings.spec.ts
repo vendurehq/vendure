@@ -63,7 +63,13 @@ test.describe('Listings', () => {
                 {
                     code: 'b3-seller-listings-role',
                     description: 'B3 seller listings role',
-                    permissions: ['ReadCatalog', 'ReadProduct', 'CreateListing', 'UpdateListing'],
+                    permissions: [
+                        'ReadCatalog',
+                        'ReadProduct',
+                        'ReadSeller',
+                        'CreateListing',
+                        'UpdateListing',
+                    ],
                 },
                 { sellerId },
             );
@@ -122,7 +128,19 @@ test.describe('Listings', () => {
 
                         await expect(row.getByRole('button', { name: /^Set stock/ })).toBeVisible();
 
+                        await expect(row.getByRole('cell', { name: 'b3-listings-store' })).toBeVisible();
+
                         await saveScreenshot(sellerPage, 'b3-seller-my-listings');
+
+                        // A Seller may not look up the Stores, so the page of the Seller reads their names with its Listings
+                        await sellerPage.goto(`/sellers/${sellerId}`);
+                        const sellerPageRow = sellerPage
+                            .getByTestId('seller-listings-table')
+                            .locator('tbody tr')
+                            .filter({ hasText: 'B3 Listing Mug' });
+                        await expect(
+                            sellerPageRow.getByRole('cell', { name: 'b3-listings-store' }),
+                        ).toBeVisible({ timeout: 15_000 });
                     },
                     { username: `${sellerEmail}@test.com`, password: E2E_ADMIN_PASSWORD },
                 );

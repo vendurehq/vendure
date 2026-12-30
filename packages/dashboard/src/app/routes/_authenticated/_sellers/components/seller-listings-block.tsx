@@ -1,3 +1,4 @@
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
@@ -23,7 +24,6 @@ export function SellerListingsBlock({ sellerId }: Readonly<SellerListingsBlockPr
         setPage,
         isLoading,
         error,
-        storeLabel,
         approve,
         pause,
         resume,
@@ -102,7 +102,9 @@ export function SellerListingsBlock({ sellerId }: Readonly<SellerListingsBlockPr
                                     <span>{listing.productVariantId}</span>
                                 )}
                             </TableCell>
-                            <TableCell>{storeLabel(listing.storeId)}</TableCell>
+                            <TableCell>
+                                <StoreCodeLabel code={listing.store.code} />
+                            </TableCell>
                             <TableCell>
                                 <ListingStatusBadge status={listing.status} />
                             </TableCell>
