@@ -23,7 +23,9 @@ export async function transformImage(
         options.fit = 'inside';
     }
 
-    const image = sharp(originalImage).rotate();
+    // `animated: true` keeps every frame of animated WebP/GIF inputs;
+    // without it sharp loads only the first frame.
+    const image = sharp(originalImage, { animated: true }).rotate();
 
     // Merge alpha transparency channel with the specified background color
     if (parameters.backgroundColor) {
@@ -37,15 +39,18 @@ export async function transformImage(
     }
     if (parameters.fpx && parameters.fpy && width && height && mode === 'crop') {
         const metadata = await image.metadata();
-        if (metadata.width && metadata.height) {
+        // For animated images `height` is all frames stacked; `pageHeight`
+        // is the height of a single frame.
+        const frameHeight = metadata.pageHeight ?? metadata.height;
+        if (metadata.width && frameHeight) {
             const xCenter = parameters.fpx * metadata.width;
-            const yCenter = parameters.fpy * metadata.height;
+            const yCenter = parameters.fpy * frameHeight;
             const {
                 width: resizedWidth,
                 height: resizedHeight,
                 region,
             } = resizeToFocalPoint(
-                { w: metadata.width, h: metadata.height },
+                { w: metadata.width, h: frameHeight },
                 { w: width, h: height },
                 { x: xCenter, y: yCenter },
             );
