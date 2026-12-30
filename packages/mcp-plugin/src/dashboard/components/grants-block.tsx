@@ -17,6 +17,7 @@ import {
     useMutation,
     usePermissions,
     useQuery,
+    useScopedApi,
 } from '@vendure/dashboard';
 import { BanIcon, EllipsisIcon, InfoIcon } from 'lucide-react';
 import { useRef } from 'react';
@@ -57,6 +58,7 @@ function GrantStatusBadge({ status }: { status: Grant['status'] }) {
 export function GrantsBlock() {
     const { t } = useLingui();
     const { hasPermissions } = usePermissions();
+    const scopedApi = useScopedApi();
     const canUpdate = hasPermissions(['UpdateMcpServer']);
     const tableState = useMcpTableState({
         defaultSorting: [{ id: 'lastActivityAt', desc: true }],
@@ -80,7 +82,7 @@ export function GrantsBlock() {
     const oauthMissing = configData?.mcpServerConfig.oauthConfigured === false;
 
     const revoke = useMutation({
-        mutationFn: (vars: { id: string }) => api.mutate(revokeMcpOauthGrantMutation, vars),
+        mutationFn: (vars: { id: string }) => scopedApi.mutate(revokeMcpOauthGrantMutation, vars),
         onSuccess: result => {
             if (result.revokeMcpOauthGrant) {
                 toast.success(t`Grant revoked`);

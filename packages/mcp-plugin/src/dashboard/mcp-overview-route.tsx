@@ -12,6 +12,7 @@ import {
 
 import { ConnectionDialog } from './components/connection-dialog';
 import { StatsBlock } from './components/stats-block';
+import { StoreScope } from './components/store-scope';
 
 export const mcpOverviewRoute: DashboardRouteDefinition = {
     navMenuItem: {
@@ -24,23 +25,25 @@ export const mcpOverviewRoute: DashboardRouteDefinition = {
     },
     path: '/mcp-server/overview',
     loader: () => ({ breadcrumb: () => <Trans>Overview</Trans> }),
-    component: () => (
-        <Page pageId="mcp-server-overview">
-            <PageTitle>
-                <Trans>MCP Server</Trans>
-            </PageTitle>
-            <PageActionBar>
-                <ActionBarItem itemId="mcp-connect-client">
-                    <ConnectionDialog />
-                </ActionBarItem>
-            </PageActionBar>
-            <PermissionGuard requires={['ReadMcpServer']}>
-                <PageLayout>
-                    <PageBlock column="full" blockId="mcp-stats" title={<Trans>Health & usage</Trans>}>
-                        <StatsBlock />
-                    </PageBlock>
-                </PageLayout>
-            </PermissionGuard>
-        </Page>
+    component: route => (
+        <StoreScope route={route}>
+            <Page pageId="mcp-server-overview">
+                <PageTitle>
+                    <Trans>MCP Server</Trans>
+                </PageTitle>
+                <PageActionBar>
+                    <ActionBarItem itemId="mcp-connect-client">
+                        <ConnectionDialog />
+                    </ActionBarItem>
+                </PageActionBar>
+                <PermissionGuard requires={['ReadMcpServer']}>
+                    <PageLayout>
+                        <PageBlock column="full" blockId="mcp-stats" title={<Trans>Health & usage</Trans>}>
+                            <StatsBlock />
+                        </PageBlock>
+                    </PageLayout>
+                </PermissionGuard>
+            </Page>
+        </StoreScope>
     ),
 };
