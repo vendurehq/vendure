@@ -6,7 +6,7 @@ import { filter, mergeMap, takeUntil } from 'rxjs/operators';
 import { EntityManager } from 'typeorm';
 
 import { RequestContext } from '../api/common/request-context';
-import { TRANSACTION_MANAGER_KEY } from '../common/constants';
+import { EVENT_SCOPE_KEY, EventScope, TRANSACTION_MANAGER_KEY } from '../common/constants';
 import { Instrument } from '../common/instrument-decorator';
 import { Logger } from '../config/logger/vendure-logger';
 import { TransactionSubscriber, TransactionSubscriberError } from '../connection/transaction-subscriber';
@@ -359,6 +359,13 @@ export class EventBus implements OnModuleDestroy {
 
         try {
             await this.transactionSubscriber.awaitCommit(transactionManager.queryRunner);
+
+            let scope: EventScope | undefined = (ctx as any)[EVENT_SCOPE_KEY];
+            for (; scope; scope = scope.parent) {
+                if (scope.discarded) {
+                    return;
+                }
+            }
 
             // Copy context and remove transaction manager
             // This will prevent queries to released query runner

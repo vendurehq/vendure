@@ -52,7 +52,13 @@ import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { LocalizedStringArray } from '../../common/configurable-operation';
-import { CacheKey, DEFAULT_LANGUAGE_CODE, TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import {
+    CacheKey,
+    DEFAULT_LANGUAGE_CODE,
+    EVENT_SCOPE_KEY,
+    EventScope,
+    TRANSACTION_MANAGER_KEY,
+} from '../../common/constants';
 import {
     ErrorResultUnion,
     GraphQLErrorResult,
@@ -178,6 +184,7 @@ import {
 } from '../helpers/shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
+import { findFulfilledOrderState } from '../helpers/utils/find-fulfilled-order-state';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
@@ -2129,6 +2136,11 @@ export class OrderService implements OnApplicationBootstrap {
      * Transitions the Order to the given state. When this completes the Order for the first time and
      * its Payments cover more than its total, the excess is recorded in the metadata of a Payment. A
      * job refunds it once the Order is in `PaymentSettled`.
+     *
+     * When the Order reaches `PaymentSettled` and some of its Fulfillments are already shipped or
+     * delivered, it then moves on to `PartiallyShipped`, `Shipped`, `PartiallyDelivered` or
+     * `Delivered`, and is returned in that state. If the {@link OrderProcess} does not allow this, the
+     * Order stays in `PaymentSettled`.
      */
     async transitionToState(
         ctx: RequestContext,
@@ -2158,6 +2170,10 @@ export class OrderService implements OnApplicationBootstrap {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
             }
+            if (order.state !== state) {
+                // An OrderProcess refused the transition with `false`, so nothing is announced
+                return order;
+            }
             // A payment, a capture and a request of the storefront all complete the Order here
             if (isFirstCompletion(order, fromState)) {
                 for (const payment of recordOverpayment(order)) {
@@ -2167,9 +2183,61 @@ export class OrderService implements OnApplicationBootstrap {
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
             await this.eventBus.publish(new OrderStateTransitionEvent(fromState, state, txCtx, order));
             await finalize();
+            const isNowPaid = state === 'PaymentSettled' && fromState !== 'PaymentSettled';
+            if (isNowPaid) {
+                // An OrderProcess can ship the Order in onTransitionEnd, which already moved it on. The
+                // save below must not undo that.
+                const stored = await this.connection.getRepository(txCtx, Order).findOne({
+                    where: { id: order.id },
+                    select: { id: true, state: true },
+                    loadEagerRelations: false,
+                });
+                order.state = stored?.state ?? order.state;
+            }
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
+            if (isNowPaid && order.state === 'PaymentSettled') {
+                return this.followFulfillments(txCtx, order);
+            }
             return order;
         });
+    }
+
+    /**
+     * Moves an Order which reached `PaymentSettled` on to the state of its Fulfillments, because these
+     * can be shipped or delivered before the Order is paid. The payment provider may already have
+     * captured the money, so neither a refusal nor an error of an OrderProcess undoes the payment: the
+     * Order then stays in `PaymentSettled`.
+     */
+    private async followFulfillments(ctx: RequestContext, order: Order): Promise<Order> {
+        const state = await findFulfilledOrderState(ctx, this.connection, order.id);
+        if (!state || !this.orderStateMachine.canTransition(order.state, state)) {
+            return order;
+        }
+        let reason: string;
+        // An error rolls back only the savepoint of this transition, so its events must not be
+        // delivered with the payment
+        const eventScope: EventScope = { discarded: false, parent: (ctx as any)[EVENT_SCOPE_KEY] };
+        const scopedCtx = ctx.copy();
+        (scopedCtx as any)[EVENT_SCOPE_KEY] = eventScope;
+        try {
+            const result = await this.transitionToState(scopedCtx, order.id, state);
+            if (!isGraphQlErrorResult(result) && result.state !== order.state) {
+                return result;
+            }
+            reason =
+                result instanceof OrderStateTransitionError
+                    ? result.transitionError
+                    : 'an OrderProcess refused it';
+        } catch (e: unknown) {
+            if (isDeadlockOrSerializationFailure(e)) {
+                // The database may have rolled back the whole transaction
+                throw e;
+            }
+            eventScope.discarded = true;
+            reason = e instanceof Error ? e.message : String(e);
+        }
+        Logger.warn(`Order ${order.code} is paid, but could not move on to "${state}": ${reason}`);
+        return order;
     }
 
     /**
@@ -2394,7 +2462,7 @@ export class OrderService implements OnApplicationBootstrap {
             // Only the move out of `AddingItems` checks the lines
             throw new InternalServerError(result.message);
         }
-        if (result.state !== toState) {
+        if (result.state === order.state) {
             // An OrderProcess can refuse the move without a message
             const fromState = order.state;
             return new OrderStateTransitionError({

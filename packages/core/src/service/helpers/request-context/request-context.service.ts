@@ -13,7 +13,7 @@ import {
     RequestContextScope,
     SerializedRequestContext,
 } from '../../../api/common/request-context';
-import { TRANSACTION_MANAGER_KEY } from '../../../common/constants';
+import { EVENT_SCOPE_KEY, TRANSACTION_MANAGER_KEY } from '../../../common/constants';
 import {
     EntityNotFoundError,
     SalesChannelNotFoundError,
@@ -243,6 +243,7 @@ export class RequestContextService {
             config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
         if (transactionManager?.queryRunner && !transactionManager.queryRunner.isReleased) {
             (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
+            (ctx as any)[EVENT_SCOPE_KEY] = (config.ctx as any)[EVENT_SCOPE_KEY];
         }
         if (marketCode != null) {
             return this.forMarketCode(ctx, marketCode, currencyCode, languageCode != null);

@@ -40,6 +40,33 @@ Let's take a look at each of these states, and the transitions between them:
 * **`Shipped:`** When all fulfillments have been shipped, the order will transition to the `Shipped` state. This means the goods have left the warehouse and are en route to the customer.
 * **`Delivered:`** When all fulfillments have been delivered, the order will transition to the `Delivered` state. This means the goods have arrived at the customer's address. This is the final state of the order.
 
+### Orders that ship before they are paid
+
+An order can ship while its payment is only authorized, for example an order on account that is paid 30 days later. The order then stays in
+`PaymentAuthorized` until the payment is settled, whatever the state of its fulfillments. When it reaches `PaymentSettled`, it moves on by itself to
+the state that matches its fulfillments: `PartiallyShipped`, `Shipped`, `PartiallyDelivered` or `Delivered`. An order with no shipped or delivered items, such as
+an order of digital goods without a fulfillment, stays in `PaymentSettled`.
+
+These are two normal transitions, each with its own `OrderStateTransitionEvent` and history entry. The same happens when an order goes back to
+`PaymentSettled` from `Modifying` or `ArrangingAdditionalPayment`. If a custom `OrderProcess` refuses the second transition, or throws an error in it, the order stays in
+`PaymentSettled`, the payment stays settled, and Vendure logs a warning.
+
+Orders that shipped and then reached `PaymentSettled` before the upgrade to v4 are not corrected. To move such an order, select the state on the order detail page of the Dashboard, or use the
+[`transitionOrderToState` mutation](/reference/graphql-api/admin/mutations/#transitionordertostate):
+
+```graphql
+mutation {
+    transitionOrderToState(id: "123", state: "Shipped") {
+        ... on Order {
+            state
+        }
+        ... on OrderStateTransitionError {
+            transitionError
+        }
+    }
+}
+```
+
 ## Order Interceptors
 
 [Order Interceptors](/reference/typescript-api/orders/order-interceptor/) allow you to intercept operations that add, modify, or remove order lines. Example use-cases include:

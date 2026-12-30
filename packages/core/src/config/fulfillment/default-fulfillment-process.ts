@@ -1,15 +1,12 @@
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
 import { InternalServerError } from '../../common/error/errors';
 import { awaitPromiseOrObservable } from '../../common/utils';
-import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { Order } from '../../entity/order/order.entity';
 import { FulfillmentState } from '../../service/helpers/fulfillment-state-machine/fulfillment-state';
-import { OrderState } from '../../service/helpers/order-state-machine/order-state';
-import { orderItemsAreDelivered, orderItemsAreShipped } from '../../service/helpers/utils/order-utils';
+import { findFulfilledOrderState } from '../../service/helpers/utils/find-fulfilled-order-state';
 
 import { FulfillmentProcess } from './fulfillment-process';
 
@@ -123,52 +120,23 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
 
         await Promise.all(historyEntryPromises);
 
-        await Promise.all(
-            orders.map(order =>
-                handleFulfillmentStateTransitByOrder(ctx, order, fulfillment, fromState, toState),
-            ),
-        );
+        await Promise.all(orders.map(order => handleFulfillmentStateTransitByOrder(ctx, order, toState)));
     },
 };
 
 async function handleFulfillmentStateTransitByOrder(
     ctx: RequestContext,
     order: Order,
-    fulfillment: Fulfillment,
-    fromState: FulfillmentState,
     toState: FulfillmentState,
 ): Promise<void> {
-    const nextOrderStates = orderService.getNextOrderStates(order);
-
-    const transitionOrderIfStateAvailable = async (state: OrderState) => {
-        if (nextOrderStates.includes(state)) {
-            const result = await orderService.transitionToState(ctx, order.id, state);
-            if (isGraphQlErrorResult(result)) {
-                throw new InternalServerError(result.message);
-            }
-        }
-    };
-
-    if (toState === 'Shipped') {
-        const orderWithFulfillment = await getOrderWithFulfillments(ctx, order.id);
-        if (orderItemsAreShipped(orderWithFulfillment)) {
-            await transitionOrderIfStateAvailable('Shipped');
-        } else {
-            await transitionOrderIfStateAvailable('PartiallyShipped');
+    if (toState !== 'Shipped' && toState !== 'Delivered') {
+        return;
+    }
+    const state = await findFulfilledOrderState(ctx, connection, order.id);
+    if (state && orderService.getNextOrderStates(order).includes(state)) {
+        const result = await orderService.transitionToState(ctx, order.id, state);
+        if (isGraphQlErrorResult(result)) {
+            throw new InternalServerError(result.message);
         }
     }
-    if (toState === 'Delivered') {
-        const orderWithFulfillment = await getOrderWithFulfillments(ctx, order.id);
-        if (orderItemsAreDelivered(orderWithFulfillment)) {
-            await transitionOrderIfStateAvailable('Delivered');
-        } else {
-            await transitionOrderIfStateAvailable('PartiallyDelivered');
-        }
-    }
-}
-
-async function getOrderWithFulfillments(ctx: RequestContext, orderId: ID) {
-    return await connection.getEntityOrThrow(ctx, Order, orderId, {
-        relations: ['lines', 'fulfillments', 'fulfillments.lines', 'fulfillments.lines.fulfillment'],
-    });
 }
