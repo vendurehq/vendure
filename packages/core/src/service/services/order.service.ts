@@ -3209,7 +3209,7 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<ErrorResultUnion<CancelOrderResult, Order>> {
         try {
             return await this.connection.withTransaction(ctx, async txCtx => {
-                await this.connection.lockRow(txCtx, Order, input.orderId, READ_COMMITTED_LOCK);
+                await this.lockOrders(txCtx, [input.orderId]);
                 const linesBefore = await this.connection.getRepository(txCtx, OrderLine).find({
                     where: { order: { id: input.orderId } },
                     relations: { order: true },
@@ -4126,19 +4126,46 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * Locks the given Orders for the rest of the transaction, in ascending id order. Two requests
-     * which lock the same set of Orders then take the locks in the same order and cannot deadlock.
-     * See {@link TransactionalConnection.lockRow}.
+     * Locks the given Orders for the rest of the transaction. A change of a seller Order can change
+     * its aggregate Order too, and the other way round. So the aggregate Order of a seller Order is
+     * always locked with it, and first. Within each of the two groups, the locks are taken in
+     * ascending id order. Two requests then take the locks which they share in the same order and
+     * cannot deadlock. See {@link TransactionalConnection.lockRow}.
      */
     private async lockOrders(
         ctx: RequestContext,
         orderIds: ID[],
         options: LockRowOptions = READ_COMMITTED_LOCK,
     ): Promise<void> {
-        const ids = uniqueIds(orderIds).sort(compareIdsForLockOrder);
-        for (const id of ids) {
-            await this.connection.lockRow(ctx, Order, id, options);
+        const sellerOrders = await this.findSellerOrdersToLock(ctx, orderIds, options);
+        const isSellerOrder = (id: ID) => sellerOrders.some(order => idsAreEqual(order.id, id));
+        const first = [
+            ...orderIds.filter(id => !isSellerOrder(id)),
+            ...sellerOrders.map(order => order.aggregateOrderId),
+        ];
+        for (const ids of [first, sellerOrders.map(order => order.id)]) {
+            for (const id of uniqueIds(ids).sort(compareIdsForLockOrder)) {
+                await this.connection.lockRow(ctx, Order, id, options);
+            }
         }
+    }
+
+    private async findSellerOrdersToLock(
+        ctx: RequestContext,
+        orderIds: ID[],
+        options: LockRowOptions,
+    ): Promise<Array<{ id: ID; aggregateOrderId: ID }>> {
+        // The Shop API changes the Order which the customer placed, never a seller Order by itself.
+        // Without `requireReadCommitted` the lock must come before any read, and only carts are locked.
+        if (ctx.apiType === 'shop' || !options.requireReadCommitted || !orderIds.length) {
+            return [];
+        }
+        const orders = await this.connection.getRepository(ctx, Order).find({
+            where: { id: In(orderIds), aggregateOrderId: Not(IsNull()) },
+            select: { id: true, aggregateOrderId: true },
+            loadEagerRelations: false,
+        });
+        return orders.map(({ id, aggregateOrderId }) => ({ id, aggregateOrderId: aggregateOrderId as ID }));
     }
 
     /** Locks the Order which the given Payment belongs to. */
@@ -4148,15 +4175,10 @@ export class OrderService implements OnApplicationBootstrap {
             .createQueryBuilder('payment')
             .innerJoin('payment.order', 'order')
             .select('order.id', 'orderId')
-            .addSelect('order.aggregateOrderId', 'aggregateOrderId')
             .where('payment.id = :paymentId', { paymentId })
-            .getRawOne<{ orderId: ID; aggregateOrderId: ID | null }>();
+            .getRawOne<{ orderId: ID }>();
         if (row) {
-            // The refunds of all seller Orders share the money that the customer paid
-            if (row.aggregateOrderId != null) {
-                await this.connection.lockRow(ctx, Order, row.aggregateOrderId, READ_COMMITTED_LOCK);
-            }
-            await this.connection.lockRow(ctx, Order, row.orderId, READ_COMMITTED_LOCK);
+            await this.lockOrders(ctx, [row.orderId]);
         }
     }
 
@@ -4171,7 +4193,7 @@ export class OrderService implements OnApplicationBootstrap {
             .where('refund.id = :refundId', { refundId })
             .getRawOne<{ orderId: ID }>();
         if (row) {
-            await this.connection.lockRow(ctx, Order, row.orderId, READ_COMMITTED_LOCK);
+            await this.lockOrders(ctx, [row.orderId]);
         }
     }
 
@@ -4253,7 +4275,7 @@ export class OrderService implements OnApplicationBootstrap {
         // It is taken before the read, so that what is read is what the lock protects.
         // No-op outside a transaction and on databases without row locking, which is what keeps
         // read-only requests from locking anything. See TransactionalConnection.lockRow.
-        await this.connection.lockRow(ctx, Order, orderId, READ_COMMITTED_LOCK);
+        await this.lockOrders(ctx, [orderId]);
         const order = await this.findOne(
             ctx,
             orderId,

@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { mergeConfig, StockLevel, TransactionalConnection } from '@vendure/core';
+import { mergeConfig, Order, StockLevel, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listSellerOffers } from './utils/seller-offers';
 
@@ -506,6 +506,42 @@ describe('Seller Orders and their aggregate Order', () => {
             expect(sellers.totalItems).toBe(2);
             expect(seller.name).toBe('Bob');
         });
+    });
+
+    // Otherwise a cancellation of the whole order and one of a seller Order can deadlock
+    it('locks the aggregate Order before a seller Order', async () => {
+        const order = await placeOrder({ own: 1, bob: 2, alice: 1 });
+        const lockRow = vi.spyOn(server.app.get(TransactionalConnection), 'lockRow');
+        const lockedBy = async (change: () => Promise<unknown>) => {
+            lockRow.mockClear();
+            await change();
+            const ids = lockRow.mock.calls.filter(call => call[1] === Order).map(call => `T_${call[2]}`);
+            return [...new Set(ids)];
+        };
+        const bobFirst = [order.id, order.bob.id];
+        try {
+            const [line] = allUnits(order.bob.lines);
+            expect(
+                await lockedBy(() =>
+                    cancel({ orderId: order.bob.id, lines: [{ ...line, quantity: 1 }], reason: 'x' }),
+                ),
+            ).toEqual(bobFirst);
+            let fulfillmentId = '';
+            expect(
+                await lockedBy(async () => {
+                    fulfillmentId = await fulfill([{ id: line.orderLineId, quantity: 1 }]);
+                }),
+            ).toEqual(bobFirst);
+            expect(await lockedBy(() => moveFulfillment(fulfillmentId, 'Shipped'))).toEqual(bobFirst);
+            const [payment] = order.bob.payments;
+            expect(await lockedBy(() => refund({ paymentId: payment.id, amount: 1 }))).toEqual(bobFirst);
+            expect(await lockedBy(() => cancel({ orderId: order.alice.id, reason: 'x' }))).toEqual([
+                order.id,
+                order.alice.id,
+            ]);
+        } finally {
+            lockRow.mockRestore();
+        }
     });
 
     it('shows a customer one order with the parts of the Sellers', async () => {
